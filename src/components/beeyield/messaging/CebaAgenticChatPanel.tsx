@@ -101,12 +101,70 @@ const QUICK_PROMPTS: { label: string; prompt: string; kind: 'qa' | 'agent' }[] =
 ];
 
 interface AttachedMediaDraft {
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'document';
   mediaBase64: string;
   mimeType: string;
   filename: string;
   sizeBytes: number;
   previewUrl?: string;
+}
+
+const DOC_EXTENSION_MIME_MAP: Record<string, string> = {
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  md: 'text/markdown',
+  json: 'application/json',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+const AUDIO_EXTENSION_MIME_MAP: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  opus: 'audio/opus',
+  m4a: 'audio/mp4',
+  webm: 'audio/webm',
+  aac: 'audio/aac',
+  amr: 'audio/amr',
+};
+
+const IMAGE_EXTENSION_MIME_MAP: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+};
+
+function inferUploadMimeAndType(
+  file: File,
+  preferredType?: 'image' | 'audio' | 'document'
+): { mediaType: 'image' | 'audio' | 'document'; mimeType: string } | null {
+  const rawMime = (file.type || '').split(';')[0].trim().toLowerCase();
+  const ext = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() || '' : '';
+
+  if (rawMime.startsWith('image/') || ext in IMAGE_EXTENSION_MIME_MAP) {
+    if (preferredType && preferredType !== 'image') return null;
+    return { mediaType: 'image', mimeType: rawMime || IMAGE_EXTENSION_MIME_MAP[ext] || 'image/jpeg' };
+  }
+  if (rawMime.startsWith('audio/') || ext in AUDIO_EXTENSION_MIME_MAP) {
+    if (preferredType && preferredType !== 'audio') return null;
+    return { mediaType: 'audio', mimeType: rawMime || AUDIO_EXTENSION_MIME_MAP[ext] || 'audio/mpeg' };
+  }
+  const docMimes = new Set(Object.values(DOC_EXTENSION_MIME_MAP));
+  if (docMimes.has(rawMime) || ext in DOC_EXTENSION_MIME_MAP) {
+    if (preferredType && preferredType !== 'document') return null;
+    return {
+      mediaType: 'document',
+      mimeType: docMimes.has(rawMime) ? rawMime : DOC_EXTENSION_MIME_MAP[ext] || 'application/pdf',
+    };
+  }
+  return null;
 }
 
 const BUTTON_ID_COMMAND_MAP: Record<string, string> = {
@@ -154,7 +212,7 @@ const AGENTIC_EXAMPLES: { action: string; example: string }[] = [
 ];
 
 export interface CebaMediaSendInput {
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'document';
   mediaBase64: string;
   mimeType: string;
   filename?: string;
@@ -386,16 +444,12 @@ function getAudioKindLabel(raw: string | null): string {
 
 function getDspModeLabel(raw: string | null): string {
   switch ((raw || '').toLowerCase()) {
-    case 'edgesound_dsp_v5':
-      return 'Edge Sound v5.0 DSP';
     case 'voice_transcription_only':
       return 'EN/SW/Sheng Transcription';
-    case 'cloud_audio_screening':
-      return 'Cloud Audio Screening';
     case 'unavailable':
-      return 'DSP Unavailable';
+      return 'Audio Screening Unavailable';
     default:
-      return raw ? formatSnakeLabel(raw) : 'Audio Analysis';
+      return 'Acoustic Screening';
   }
 }
 
@@ -456,7 +510,9 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
 
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const documentInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDragActive, setIsDragActive] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
@@ -520,11 +576,15 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
     const channelPreviews = previewMessages.filter((preview) => {
       if ((preview.channel || 'whatsapp') !== selectedChannel) return false;
       if (persistedIds.has(preview.id)) return false;
-      if (preview.id.startsWith('media-out-') && preview.direction === 'outbound') {
+      if (
+        preview.id.startsWith('media-out-') ||
+        preview.id.startsWith('preview-in-') ||
+        preview.id.startsWith('preview-out-')
+      ) {
         const previewBody = (preview.body || '').trim();
         const previewMs = new Date(preview.created_at).getTime();
         const isDuplicatePersisted = channelMsgs.some((persisted) => {
-          if (persisted.direction !== 'outbound') return false;
+          if (persisted.direction !== preview.direction) return false;
           if (!previewBody || (persisted.body || '').trim() !== previewBody) return false;
           const persistedMs = new Date(persisted.created_at).getTime();
           if (!Number.isFinite(previewMs) || !Number.isFinite(persistedMs)) return true;
@@ -550,47 +610,54 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
   const handleClearAttachment = () => {
     setAttachedMedia(null);
     if (imageInputRef.current) imageInputRef.current.value = '';
+    if (documentInputRef.current) documentInputRef.current.value = '';
     if (audioInputRef.current) audioInputRef.current.value = '';
   };
 
-  const handleFileSelected = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-    mediaType: 'image' | 'audio'
+  const attachFileObject = async (
+    file: File,
+    preferredType?: 'image' | 'audio' | 'document'
   ) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-
     if (file.size > MAX_MEDIA_BYTES) {
       toast.error(`File is too large (${formatFileSize(file.size)}). Maximum size is 10 MB.`);
       return;
     }
 
-    const mimeType =
-      file.type || (mediaType === 'image' ? 'image/jpeg' : 'audio/mpeg');
-    if (
-      (mediaType === 'image' && !mimeType.startsWith('image/')) ||
-      (mediaType === 'audio' && !mimeType.startsWith('audio/'))
-    ) {
-      toast.error(`Please select a valid ${mediaType} file.`);
+    const inferred = inferUploadMimeAndType(file, preferredType);
+    if (!inferred) {
+      toast.error(
+        preferredType
+          ? `Please select a valid ${preferredType} file.`
+          : 'Unsupported file type. Upload a photo, document (PDF/CSV/TXT/DOCX/XLSX), or audio file.'
+      );
       return;
     }
 
     try {
       const base64 = await blobToBase64(file);
       const previewUrl =
-        mediaType === 'image' ? URL.createObjectURL(file) : undefined;
+        inferred.mediaType === 'image' ? URL.createObjectURL(file) : undefined;
       setAttachedMedia({
-        mediaType,
+        mediaType: inferred.mediaType,
         mediaBase64: base64,
-        mimeType,
+        mimeType: inferred.mimeType,
         filename: file.name,
         sizeBytes: file.size,
         previewUrl,
       });
     } catch {
-      toast.error(`Could not read ${mediaType} file. Please try again.`);
+      toast.error(`Could not read ${inferred.mediaType} file. Please try again.`);
     }
+  };
+
+  const handleFileSelected = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    mediaType: 'image' | 'audio' | 'document'
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await attachFileObject(file, mediaType);
   };
 
   const stopMicTracks = () => {
@@ -867,21 +934,33 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
             (!isImage && Boolean(readStringField(analysis, 'transcript'))))
       );
 
+    const isDocument =
+      rawMediaType === 'document' ||
+      Boolean(analysis && ('document_kind' in analysis || 'extracted_excerpt' in analysis));
+
     if (msg.direction === 'inbound') {
-      if (!isImage && !isAudio) return null;
+      if (!isImage && !isAudio && !isDocument) return null;
       return (
         <div className="mb-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-600/15 dark:bg-emerald-400/15 text-emerald-900 dark:text-emerald-200 text-[11px] font-semibold">
           {isImage ? (
             <ImageIcon className="w-3 h-3 shrink-0" />
+          ) : isDocument ? (
+            <FileText className="w-3 h-3 shrink-0" />
           ) : (
             <AudioLines className="w-3 h-3 shrink-0" />
           )}
-          <span>{isImage ? 'Comb / Bee Photo Attached' : 'Hive Audio / Voice Clip Attached'}</span>
+          <span>
+            {isImage
+              ? 'Comb / Bee Photo Attached'
+              : isDocument
+                ? 'Farm / Apiary Document Attached'
+                : 'Hive Audio / Voice Clip Attached'}
+          </span>
         </div>
       );
     }
 
-    if (!analysis && !fusionObj && !isTemplate && !isImage && !isAudio) {
+    if (!analysis && !fusionObj && !isTemplate && !isImage && !isAudio && !isDocument) {
       return null;
     }
 
@@ -948,6 +1027,55 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
           </div>
         )}
 
+        {isDocument && analysis && (
+          <div className="rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/80 dark:bg-stone-950/60 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800/60">
+                  <FileText className="w-3 h-3" />
+                  CEBA Document Reader
+                </span>
+                {readStringField(analysis, 'document_kind') && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-background border border-border text-foreground uppercase">
+                    {readStringField(analysis, 'document_kind')}
+                  </span>
+                )}
+              </div>
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border',
+                  getSeverityBadgeClass(severityNormalized)
+                )}
+              >
+                {severityNormalized}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+              {readStringField(analysis, 'filename') && (
+                <span className="font-semibold text-foreground">{readStringField(analysis, 'filename')}</span>
+              )}
+              {readNumberField(analysis, 'word_count') !== null && (
+                <span>{readNumberField(analysis, 'word_count')} words</span>
+              )}
+              {readNumberField(analysis, 'row_count') !== null && (
+                <span>{readNumberField(analysis, 'row_count')} rows</span>
+              )}
+            </div>
+            {Array.isArray(analysis.detected_signals) && analysis.detected_signals.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {(analysis.detected_signals as unknown[]).slice(0, 5).map((sig, sIdx) => (
+                  <span
+                    key={`${msg.id}-sig-${sIdx}`}
+                    className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                  >
+                    {formatSnakeLabel(String(sig))}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {isImage && analysis && (
           <div className="rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/80 dark:bg-stone-950/60 p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -989,7 +1117,7 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
               <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-900 dark:text-amber-200">
                 {isOpticalQualityRejected
                   ? 'Optical quality gate did not pass — retake a sharper comb photo in indirect daylight.'
-                  : 'Cloud vision provider unavailable — no synthetic scores were generated.'}
+                  : 'Image diagnostic service is temporarily unavailable — please try again shortly.'}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1204,7 +1332,25 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Mobile-style Multi-Channel Chat Thread */}
-      <div className="lg:col-span-8 rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
+      <div
+        className={cn(
+          'lg:col-span-8 rounded-2xl border bg-card overflow-hidden flex flex-col transition-colors',
+          isDragActive ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-border'
+        )}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDragActive) setIsDragActive(true);
+        }}
+        onDragLeave={() => setIsDragActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragActive(false);
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped) {
+            void attachFileObject(dropped);
+          }
+        }}
+      >
         {/* Top Bar with 24h Meta Session Window Pill */}
         <div className="px-4 py-3 bg-[#075E54] text-white flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -1470,9 +1616,16 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
               onChange={(e) => void handleFileSelected(e, 'image')}
             />
             <input
+              ref={documentInputRef}
+              type="file"
+              accept=".pdf,.txt,.csv,.md,.json,.doc,.docx,.xls,.xlsx,application/pdf,text/plain,text/csv,text/markdown,application/json,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              onChange={(e) => void handleFileSelected(e, 'document')}
+            />
+            <input
               ref={audioInputRef}
               type="file"
-              accept="audio/*"
+              accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.webm,.aac,.amr"
               className="hidden"
               onChange={(e) => void handleFileSelected(e, 'audio')}
             />
@@ -1487,6 +1640,10 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                       alt={attachedMedia.filename}
                       className="w-10 h-10 rounded-lg object-cover border border-emerald-200 dark:border-emerald-800 shrink-0"
                     />
+                  ) : attachedMedia.mediaType === 'document' ? (
+                    <div className="w-10 h-10 rounded-lg bg-sky-100 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0">
+                      <FileText className="w-5 h-5 text-sky-700 dark:text-sky-300" />
+                    </div>
                   ) : (
                     <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
                       <FileAudio className="w-5 h-5 text-amber-700 dark:text-amber-300" />
@@ -1501,7 +1658,9 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                       <span className="px-1.5 py-0.5 rounded bg-background border border-border text-[10px] font-semibold text-muted-foreground shrink-0">
                         {attachedMedia.mediaType === 'image'
                           ? 'Photo · BeeVision'
-                          : 'Audio · EdgeSound v5'}
+                          : attachedMedia.mediaType === 'document'
+                            ? 'Document · CEBA Reader'
+                            : 'Audio · EdgeSound v5'}
                       </span>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
@@ -1562,6 +1721,17 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                 aria-label="Upload or capture comb photo"
               >
                 <Camera className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy || isRecording}
+                onClick={() => documentInputRef.current?.click()}
+                className="h-10 w-10 rounded-xl border border-border bg-background hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:border-sky-400/60 text-sky-700 dark:text-sky-400 inline-flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                title="Upload farm/apiary document (PDF, CSV, TXT, Word, Excel)"
+                aria-label="Upload document"
+              >
+                <FileText className="w-4 h-4" />
               </button>
 
               <button

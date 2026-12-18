@@ -1,4 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/services/api';
+import { beeyieldService } from '@/services/beeyieldService';
+import { isApiarySyncedToLiveGps } from '@/services/gpsSyncService';
+import { fetchLiveWeather } from '@/services/weatherService';
 import {
   computeWhatsApp24hWindow,
   type WhatsApp24hWindowStatus,
@@ -210,11 +213,86 @@ export interface UnifiedMessagesResponse {
   sensors_connected?: boolean;
 }
 
+export interface DashboardWeatherSnapshot {
+  apiaryId?: string;
+  apiaryName?: string;
+  outsideTemp?: number;
+  feelsLikeC?: number;
+  outsideHumidity?: number;
+  outsideWind?: number;
+  gustKph?: number;
+  outsidePrecipMm?: number;
+  pressureAtm?: number;
+  pressureHpa?: number;
+  surfacePressureHpa?: number;
+  pressureDelta3hHpa?: number;
+  pressureTrend?: 'rising' | 'steady' | 'falling' | 'rapid_drop';
+  vpdKpa?: number;
+  uvIndex?: number;
+  cloudPct?: number;
+  todayMin?: number;
+  todayMax?: number;
+  sunrise?: string;
+  sunset?: string;
+  conditionText?: string;
+  aqiValue?: number;
+  weatherSource?: string;
+}
+
+export async function getLiveDashboardWeatherSnapshot(): Promise<DashboardWeatherSnapshot | null> {
+  try {
+    const apiaries = await beeyieldService.getApiaries().catch(() => []);
+    if (!Array.isArray(apiaries) || apiaries.length === 0) return null;
+    const primary = apiaries[0] as any;
+    const syncedGps = isApiarySyncedToLiveGps(primary?.id, primary?.latitude, primary?.longitude);
+    const rawLat = syncedGps?.latitude ?? primary?.latitude ?? primary?.lat;
+    const rawLon = syncedGps?.longitude ?? primary?.longitude ?? primary?.lng;
+    const lat = typeof rawLat === 'number' ? rawLat : rawLat != null && String(rawLat).trim() !== '' ? Number(rawLat) : NaN;
+    const lon = typeof rawLon === 'number' ? rawLon : rawLon != null && String(rawLon).trim() !== '' ? Number(rawLon) : NaN;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      return null;
+    }
+    const wx = await fetchLiveWeather(lat, lon);
+    const pressureHpa = wx.currentPressureHpa;
+    const pressureAtm =
+      wx.pressureAtm ??
+      (typeof pressureHpa === 'number' ? Number((pressureHpa / 1013.25).toFixed(2)) : undefined);
+    return {
+      apiaryId: primary?.id ? String(primary.id) : undefined,
+      apiaryName: primary?.name ? String(primary.name) : wx.locationName || 'Primary Apiary',
+      outsideTemp: wx.currentTemp,
+      feelsLikeC: wx.feelsLikeC,
+      outsideHumidity: wx.currentHumidity,
+      outsideWind: wx.currentWind,
+      gustKph: wx.gustKph,
+      outsidePrecipMm: wx.currentPrecipMm,
+      pressureAtm,
+      pressureHpa,
+      surfacePressureHpa: wx.surfacePressureHpa,
+      pressureDelta3hHpa: wx.pressureDelta3hHpa,
+      pressureTrend: wx.pressureTrend,
+      vpdKpa: wx.vpdKpa,
+      uvIndex: wx.uvIndex,
+      cloudPct: wx.cloudPct,
+      todayMin: wx.todayMin,
+      todayMax: wx.todayMax,
+      sunrise: wx.sunrise,
+      sunset: wx.sunset,
+      conditionText: wx.conditionText,
+      aqiValue: wx.airQuality?.aqiValue,
+      weatherSource: wx.source,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface SendChannelMessagePayload {
   channel?: MessagingChannel;
   category?: MessageCategory;
   message?: string;
   language?: MessagingLanguage;
+  dashboard_weather?: DashboardWeatherSnapshot | null;
 }
 
 export interface SendChannelMessageResponse {
@@ -246,6 +324,7 @@ export interface CebaMessagingTestPayload {
   deliver?: boolean;
   image_base64?: string;
   image_type?: string;
+  dashboard_weather?: DashboardWeatherSnapshot | null;
 }
 
 export interface CebaMessagingTestResponse {
@@ -260,6 +339,7 @@ export interface CebaMessagingTestResponse {
   tool_result?: AgentToolExecutionResult | null;
   action?: AgentToolExecutionResult | null;
   memories_used?: number;
+  conversation_id?: string | null;
   buttons?: Array<{ id: string; title: string }>;
   image_analyzed?: boolean;
 }
@@ -485,7 +565,7 @@ export interface AgronomistEscalation {
 
 export interface CebaMediaTestPayload {
   channel: MessagingChannel;
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'document';
   mediaBase64: string;
   mimeType: string;
   filename?: string;
@@ -497,7 +577,7 @@ export interface CebaMediaTestPayload {
 
 export interface CebaMediaTestResponse {
   ok: boolean;
-  media_type: 'image' | 'audio';
+  media_type: 'image' | 'audio' | 'document';
   analysis: Record<string, unknown>;
   fusion?: Record<string, unknown> | null;
   reply: string;
@@ -507,6 +587,7 @@ export interface CebaMediaTestResponse {
   escalation_id?: string | null;
   delivered?: boolean;
   delivery?: Record<string, unknown> | null;
+  conversation_id?: string | null;
 }
 
 export interface SendMetaUtilityTemplatePayload {
@@ -708,7 +789,16 @@ export async function confirmChannelVerification(
 export async function sendChannelMessage(
   payload: SendChannelMessagePayload
 ): Promise<SendChannelMessageResponse> {
-  return apiPost<SendChannelMessageResponse>('/messaging/send', payload);
+  const body: Record<string, unknown> = {
+    channel: payload.channel,
+    category: payload.category,
+    message: payload.message,
+    language: payload.language,
+  };
+  if (payload.dashboard_weather) {
+    body.dashboard_weather = payload.dashboard_weather;
+  }
+  return apiPost<SendChannelMessageResponse>('/messaging/send', body);
 }
 
 export async function testCebaMessaging(
@@ -728,6 +818,9 @@ export async function testCebaMessaging(
     if (payload.image_type) {
       body.image_type = payload.image_type;
     }
+  }
+  if (payload.dashboard_weather) {
+    body.dashboard_weather = payload.dashboard_weather;
   }
   return apiPost<CebaMessagingTestResponse>('/messaging/ceba-test', body);
 }

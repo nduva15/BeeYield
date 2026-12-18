@@ -522,7 +522,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               {!workspace.online
                 ? "Offline"
                 : workspace.systemStatus?.vision.onnx_deployed
-                  ? "AI ONNX Live"
+                  ? "CEBA AI Live"
                   : "AI Ready"}
             </span>
           </button>

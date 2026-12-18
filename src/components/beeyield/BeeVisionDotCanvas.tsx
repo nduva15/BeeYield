@@ -326,7 +326,7 @@ export default function BeeVisionDotCanvas({
 
       {showLegend && !realCellSummary && detections.length === 0 && scientificMetrics && (
         <p className="text-xs text-muted-foreground px-1">
-          No localized object boxes returned (custom YOLO detector weights not mounted or no targets above threshold) — zero simulated dots drawn.
+          No localized targets detected above threshold — zero simulated markers drawn.
         </p>
       )}
 

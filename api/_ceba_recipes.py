@@ -1311,8 +1311,10 @@ def evaluate_recipe_against_context(
         temp = _safe_float(wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC"))
         wind = _safe_float(wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph"))
         precip = _safe_float(wx.get("outsidePrecipMm") if wx.get("outsidePrecipMm") is not None else hourly.get("latestPrecipMm"))
+        pressure_hpa = _safe_float(wx.get("pressureHpa") if wx.get("pressureHpa") is not None else hourly.get("latestPressureMslHpa"))
+        pressure_atm = _safe_float(wx.get("pressureAtm") if wx.get("pressureAtm") is not None else hourly.get("latestPressureAtm"))
 
-        if temp is None and wind is None and precip is None:
+        if temp is None and wind is None and precip is None and pressure_hpa is None and pressure_atm is None:
             return False, "missing_ground_truth", ""
 
         reasons: List[str] = []
@@ -1324,6 +1326,10 @@ def evaluate_recipe_against_context(
         t_lte = _safe_float(cond.get("temp_c_lte"))
         p_gte = _safe_float(cond.get("precip_mm_gte"))
         p_gt = _safe_float(cond.get("precip_mm_gt"))
+        pr_hpa_lt = _safe_float(cond.get("pressure_hpa_lt"))
+        pr_hpa_lte = _safe_float(cond.get("pressure_hpa_lte"))
+        pr_atm_lt = _safe_float(cond.get("pressure_atm_lt"))
+        pr_atm_lte = _safe_float(cond.get("pressure_atm_lte"))
 
         if w_gte is not None and wind is not None and wind >= w_gte:
             reasons.append(f"wind {wind} km/h >= {w_gte} km/h")
@@ -1341,6 +1347,14 @@ def evaluate_recipe_against_context(
             reasons.append(f"rain {precip} mm >= {p_gte} mm")
         if p_gt is not None and precip is not None and precip > p_gt:
             reasons.append(f"rain {precip} mm > {p_gt} mm")
+        if pr_hpa_lt is not None and pressure_hpa is not None and pressure_hpa < pr_hpa_lt:
+            reasons.append(f"pressure {pressure_hpa} hPa < {pr_hpa_lt} hPa")
+        if pr_hpa_lte is not None and pressure_hpa is not None and pressure_hpa <= pr_hpa_lte:
+            reasons.append(f"pressure {pressure_hpa} hPa <= {pr_hpa_lte} hPa")
+        if pr_atm_lt is not None and pressure_atm is not None and pressure_atm < pr_atm_lt:
+            reasons.append(f"pressure {pressure_atm} atm < {pr_atm_lt} atm")
+        if pr_atm_lte is not None and pressure_atm is not None and pressure_atm <= pr_atm_lte:
+            reasons.append(f"pressure {pressure_atm} atm <= {pr_atm_lte} atm")
 
         if not reasons:
             return False, "threshold_not_met", ""
@@ -1530,6 +1544,8 @@ def evaluate_recipe_against_context(
                     "temp_c": ev.get("temp_c") if ev.get("temp_c") is not None else wx.get("outsideTemp"),
                     "wind_kph": ev.get("wind_kph") if ev.get("wind_kph") is not None else wx.get("outsideWind"),
                     "precip_mm": ev.get("precip_mm") if ev.get("precip_mm") is not None else wx.get("outsidePrecipMm"),
+                    "pressure_msl_hpa": ev.get("pressure_msl_hpa") if ev.get("pressure_msl_hpa") is not None else wx.get("pressureHpa"),
+                    "pressure_atm": ev.get("pressure_atm") if ev.get("pressure_atm") is not None else wx.get("pressureAtm"),
                     "ndvi": ev.get("ndvi") if ev.get("ndvi") is not None else hourly.get("latestNdviForage1500m"),
                 }
                 if not bool(evaluate_jsonlogic(jl_rule, flat_data)):

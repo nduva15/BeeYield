@@ -89,8 +89,8 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "Link to Hive (Optional)": "Chagua Mzinga (Hiari)",
     "Confidence Threshold": "Kiwango cha Uhakika",
     "IoU Overlap": "Kiwango cha Mwingiliano",
-    "Full Pipeline (YOLO + Health Classifier)": "Uchambuzi Kamili (Utambuzi + Afya)",
-    "Detection Only (YOLO)": "Tambua Nyuki na Wadudu Pekee",
+    "Full Analysis (Detection + Health Screening)": "Uchambuzi Kamili (Utambuzi + Afya)",
+    "Detection Only": "Tambua Nyuki na Wadudu Pekee",
     "Whole-Image Health Only": "Afya ya Picha Nzima Pekee",
     "4-View TTA (Higher Accuracy)": "Ukaguzi wa Pande 4 (Usahihi Zaidi)",
     "Running CV Pipeline...": "Inachambua picha...",
@@ -115,7 +115,7 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "No Varroa, DWV, wasp, or brood disease indicators triggered above threshold.":
       "Hakuna dalili za kupe wa Varroa, mabawa yaliyopinda, nyigu, au magonjwa ya mabuu zilizozidi kiwango cha tahadhari.",
     "Single-Bee Health Classifier (BeeImage)": "Uchunguzi wa Afya ya Nyuki Mmoja",
-    "Best for close-up single-bee photos. Uses EfficientNetV2 / Swin / MobileNetV3 trained with class weighting and 4-view Test-Time Augmentation.":
+    "Best for close-up single-bee photos. Runs multi-view Ceba AI health screening for higher field reliability.":
       "Bora kwa picha ya karibu ya nyuki mmoja. AI hukagua picha kutoka pande 4 ili kutoa matokeo sahihi zaidi.",
     "Upload single-bee crop": "Pakia picha ya karibu ya nyuki",
     "Bee crop preview": "Mwonekano wa picha ya nyuki",
@@ -208,7 +208,7 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "Empty": "Tupu",
     "Uncapped / Suspect Cell": "Seli Wazi / Yenye Shaka",
     "Suspect": "Yenye Shaka",
-    "No localized object boxes returned (custom YOLO detector weights not mounted or no targets above threshold) — zero simulated dots drawn.":
+    "No localized targets detected above threshold — zero simulated markers drawn.":
       "Hakuna alama zilizopatikana kwenye picha hii (hakuna lengo lililovuka kiwango cha uhakika) — hakuna nukta za kubahatisha zilizochorwa.",
     "Scientific Abstention: epistemic uncertainty exceeded selective-prediction threshold. Diagnosis withheld.":
       "Uhakika ni mdogo sana kutoa uamuzi sahihi. Tafadhali piga picha nyingine iliyo wazi zaidi au kagua mzinga moja kwa moja.",
@@ -431,15 +431,12 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "No archived scans yet.": "Hujachambua sauti ya mzinga bado.",
     "piping": "mlio wa malkia",
     "Delete scan": "Futa rekodi",
-    "Model card & how the confidence score is computed": "Jinsi uchambuzi na uhakika wa sauti unavyofanya kazi",
-    "Model": "Mfumo wa AI",
-    "Version": "Toleo",
+    "How Ceba AI Sound Analysis & confidence work": "Jinsi uchambuzi na uhakika wa sauti unavyofanya kazi",
+    "System": "Mfumo wa AI",
     "Runs on": "Mahali inapofanya kazi",
-    "Feature dimensions": "Vipimo vya Sauti",
     "States": "Hali Zinazotambuliwa",
     "Noise gate": "Kichujio cha Kelele",
-    "Signal pipeline:": "Hatua za Uchambuzi:",
-    "Training corpora": "Data Iliyofundisha AI",
+    "Screening process:": "Hatua za Uchambuzi:",
     "Confidence": "Uhakika",
     "Recording inconclusive — see quality guidance": "Sauti haiko wazi — soma ushauri wa kurekodi vizuri",
     "Could not decode this audio": "Imeshindwa kufungua faili hii ya sauti",
@@ -456,7 +453,7 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "Not detected": "Haijaonekana",
     "Bioacoustics can reliably screen colony states (queenlessness, swarm piping, agitation, fanning). It CANNOT directly diagnose AFB, EFB, Nosemosis, or Chalkbrood — physical brood inspection and mite washes remain mandatory.":
       "Sauti ya mzinga hutambua vizuri hali ya kundi (kukosa malkia, maandalizi ya kuhama, hasira, au kupunga hewa). HAIWEZI kuthibitisha moja kwa moja magonjwa ya mabuu (kama kuoza mabuu au kuvu) — bado unahitaji kufungua mzinga na kukagua masega na kupe.",
-    "Confidence = bee-weighted probability of the winning state across quality-gated STFT windows, paired with SNR & abstention checks.":
+    "Confidence reflects how clearly the bee sound matches the winning colony state across clean recording segments.":
       "Uhakika hupimwa kutokana na nguvu na uwazi wa sauti halisi ya nyuki kwenye rekodi yako, baada ya kuchuja kelele za nje.",
     "Good quality + above 70% — clear acoustic signature; verify against the hive's longitudinal baseline and physical check.":
       "Ubora mzuri na uhakika zaidi ya 70% — sauti iko wazi; linganisha na hali ya kawaida ya mzinga huu na ukague mzinga kwa macho.",
@@ -464,7 +461,7 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
       "Uhakika 45–70% au ubora wa wastani — ni dalili ya awali pekee; rekodi tena kwa sekunde 20–30 mlangoni wakati hakuna upepo.",
     "Inconclusive or Poor quality — clip had low SNR, clipping, mains hum, or predominantly non-bee audio; discard and re-record.":
       "Haiko wazi au ubora dhaifu — kulikuwa na kelele nyingi, sauti kukatika, mvumo wa umeme, au sauti za nje; futa na urekodi tena.",
-    "On-device (browser Web Audio + STFT/YIN DSP) & synced Python backend":
+    "On-device in your browser & synced to your BeeYield account":
       "Moja kwa moja kwenye simu yako (na husawazishwa mtandaoni ukipata mtandao)",
 
     // ── 7. AcousticV3Extensions.tsx & bee-sound-ceba.ts ───────────────────

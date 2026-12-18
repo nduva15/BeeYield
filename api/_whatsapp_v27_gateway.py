@@ -33,7 +33,7 @@ except ImportError:
 
 logger = logging.getLogger("beeyield.whatsapp_v27_gateway")
 
-_SUPPORTED_MESSAGE_TYPES = frozenset({"text", "audio", "voice", "image", "interactive", "button"})
+_SUPPORTED_MESSAGE_TYPES = frozenset({"text", "audio", "voice", "image", "document", "interactive", "button"})
 _SESSION_WINDOW_DELTA = timedelta(hours=24)
 
 _OVERRIDE_PUBLISHER: Any = None
@@ -158,6 +158,22 @@ def normalize_inbound_message(
             "media_id": media_id,
             "mime_type": img_obj.get("mime_type"),
             "sha256": img_obj.get("sha256"),
+            "caption": text_val,
+        }
+    elif norm_type == "document":
+        doc_obj = msg.get("document")
+        if not isinstance(doc_obj, dict):
+            return None
+        media_id = str(doc_obj.get("id") or "").strip() or None
+        if not media_id:
+            return None
+        caption = doc_obj.get("caption")
+        text_val = str(caption) if caption is not None else None
+        media_val = {
+            "media_id": media_id,
+            "mime_type": doc_obj.get("mime_type"),
+            "sha256": doc_obj.get("sha256"),
+            "filename": doc_obj.get("filename"),
             "caption": text_val,
         }
     elif norm_type == "interactive":

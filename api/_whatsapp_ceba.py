@@ -35,6 +35,8 @@ import httpx
 try:
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._beegpt import generate_beegpt_completion
+    from api._ceba_history_sync import sync_whatsapp_turn_to_ceba_history
+    from api._ceba_memory import contains_sensitive_secret
     from api._ceba_recipes import resolve_local_hour, validate_timezone_name
     from api._satellite_hourly import _is_valid_cron_or_admin, _verify_bearer_user
     from api._security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers
@@ -42,6 +44,8 @@ try:
 except ImportError:
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _beegpt import generate_beegpt_completion  # type: ignore
+    from _ceba_history_sync import sync_whatsapp_turn_to_ceba_history  # type: ignore
+    from _ceba_memory import contains_sensitive_secret  # type: ignore
     from _ceba_recipes import resolve_local_hour, validate_timezone_name  # type: ignore
     from _satellite_hourly import _is_valid_cron_or_admin, _verify_bearer_user  # type: ignore
     from _security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers  # type: ignore
@@ -718,8 +722,15 @@ async def _handle_guest_whatsapp_turn(
         wx = None
         if merged_guest.get("latitude") is not None and merged_guest.get("longitude") is not None:
             wx = await _fetch_open_meteo_current(float(merged_guest["latitude"]), float(merged_guest["longitude"]))
+        p_disp = _format_pressure_display(
+            wx.get("pressureAtm") if wx else None,
+            wx.get("pressureHpa") if wx else None,
+            wx.get("surfacePressureHpa") if wx else None,
+            wx.get("pressureTrend") if wx else None,
+        )
+        p_part = f", pressure {p_disp}" if p_disp else ""
         wx_line = (
-            f" Outside weather right now: {wx['outsideTemp']}°C, wind {wx['outsideWind']} km/h, bee flight *{str(wx['flightViability']).upper()}*."
+            f" Outside weather right now: {wx['outsideTemp']}°C, wind {wx['outsideWind']} km/h{p_part}, bee flight *{str(wx['flightViability']).upper()}*."
             if wx and wx.get("outsideTemp") is not None
             else ""
         )
@@ -1850,6 +1861,136 @@ async def send_whatsapp_audio(
             await http_client.aclose()
 
 
+async def send_whatsapp_document(
+    phone_e164: str,
+    document_url: str,
+    filename: str = "document.pdf",
+    caption: str = "",
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send an outbound document attachment via Meta Cloud API, Twilio, or honest dry_run fallback."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Invalid phone number",
+        }
+    clean_url = (document_url or "").strip()
+    if not clean_url.startswith(("https://", "http://")):
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Valid http(s) document_url is required",
+        }
+    clean_name = (filename or "document.pdf").strip()[:128] or "document.pdf"
+    clean_caption = (caption or "").strip()[:1024]
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "document",
+            "document_url": clean_url,
+            "filename": clean_name,
+            "provider_message_id": None,
+        }
+
+    if provider == "twilio":
+        sid = (os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
+        auth = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+        from_num = (os.environ.get("TWILIO_WHATSAPP_FROM") or "").strip()
+        if not from_num.startswith("whatsapp:"):
+            from_num = f"whatsapp:{from_num}"
+        url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+        owns_client = client is None
+        http_client = client or httpx.AsyncClient(timeout=15.0)
+        try:
+            resp = await http_client.post(
+                url,
+                auth=(sid, auth),
+                data={
+                    "From": from_num,
+                    "To": f"whatsapp:{phone}",
+                    "MediaUrl": clean_url,
+                    **({"Body": clean_caption} if clean_caption else {}),
+                },
+            )
+            data = resp.json() if resp.content else {}
+            if resp.status_code >= 400:
+                return {"ok": False, "sent": False, "provider": "twilio", "status": "failed", "error": data.get("message")}
+            return {
+                "ok": True,
+                "sent": True,
+                "dry_run": False,
+                "provider": "twilio",
+                "status": "sent",
+                "phone_e164": phone,
+                "type": "document",
+                "document_url": clean_url,
+                "filename": clean_name,
+                "provider_message_id": data.get("sid"),
+            }
+        finally:
+            if owns_client:
+                await http_client.aclose()
+
+    access_token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+    phone_number_id = (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
+    api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip()
+    url = f"https://graph.facebook.com/{api_ver}/{phone_number_id}/messages"
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=15.0)
+    try:
+        doc_obj: Dict[str, Any] = {"link": clean_url, "filename": clean_name}
+        if clean_caption:
+            doc_obj["caption"] = clean_caption
+        resp = await http_client.post(
+            url,
+            headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": phone.lstrip("+"),
+                "type": "document",
+                "document": doc_obj,
+            },
+        )
+        data = resp.json() if resp.content else {}
+        if resp.status_code >= 400:
+            return {"ok": False, "sent": False, "provider": "meta_cloud", "status": "failed", "error": (data.get("error") or {}).get("message")}
+        msgs = data.get("messages") or []
+        msg_id = msgs[0].get("id") if msgs and isinstance(msgs[0], dict) else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "document",
+            "document_url": clean_url,
+            "filename": clean_name,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp document send failed: %s", exc)
+        return {"ok": False, "sent": False, "provider": provider, "status": "failed", "type": "document", "error": "Upstream WhatsApp document delivery failed"}
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
 async def mark_whatsapp_message_read(
     message_id: str,
     client: Optional[httpx.AsyncClient] = None,
@@ -2414,52 +2555,13 @@ async def _list_user_messages(user_id: str, limit: int = 50) -> List[Dict[str, A
     return [dict(m) for m in _MEM_MESSAGES if m.get("user_id") == user_id][:cap]
 
 
-async def _fetch_open_meteo_current(lat: float, lon: float) -> Optional[Dict[str, Any]]:
-    url = (
-        f"https://api.open-meteo.com/v1/forecast?latitude={lat:.5f}&longitude={lon:.5f}"
-        "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation"
-        "&daily=temperature_2m_min,temperature_2m_max&forecast_days=1&timezone=auto"
-    )
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(url, headers={"User-Agent": "BeeYield/1.0"})
-            if resp.status_code != 200:
-                return None
-            data = resp.json()
-    except Exception:
-        return None
-
-    cur = data.get("current") or {}
-    daily = data.get("daily") or {}
-    temp = cur.get("temperature_2m")
-    hum = cur.get("relative_humidity_2m")
-    wind = cur.get("wind_speed_10m")
-    precip = cur.get("precipitation") or 0
-    mins = daily.get("temperature_2m_min") or []
-    maxs = daily.get("temperature_2m_max") or []
-
-    viability = "moderate"
-    if isinstance(temp, (int, float)) and isinstance(wind, (int, float)):
-        if 16 <= temp <= 34 and wind < 20 and float(precip or 0) < 0.3:
-            viability = "optimal"
-        elif 12 <= temp <= 37 and wind < 28 and float(precip or 0) < 1.5:
-            viability = "moderate"
-        else:
-            viability = "restricted"
-
-    return {
-        "outsideTemp": round(float(temp), 1) if isinstance(temp, (int, float)) else None,
-        "outsideHumidity": round(float(hum)) if isinstance(hum, (int, float)) else None,
-        "outsideWind": round(float(wind), 1) if isinstance(wind, (int, float)) else None,
-        "outsidePrecipMm": round(float(precip), 1) if isinstance(precip, (int, float)) else None,
-        "todayMin": round(float(mins[0]), 1) if mins and isinstance(mins[0], (int, float)) else None,
-        "todayMax": round(float(maxs[0]), 1) if maxs and isinstance(maxs[0], (int, float)) else None,
-        "flightViability": viability,
-        "conditionText": f"Precip {precip} mm" if isinstance(precip, (int, float)) else "Clear",
-    }
+_OPEN_METEO_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_OPEN_METEO_CACHE_TTL_S = 300.0
 
 
 def _to_float(val: Any) -> Optional[float]:
+    if isinstance(val, bool):
+        return None
     if isinstance(val, (int, float)):
         return float(val)
     if isinstance(val, str) and val.strip():
@@ -2470,12 +2572,342 @@ def _to_float(val: Any) -> Optional[float]:
     return None
 
 
+def _compute_pressure_atm(pressure_hpa: Optional[float], explicit_atm: Optional[float] = None) -> Optional[float]:
+    if explicit_atm is not None:
+        return explicit_atm
+    if pressure_hpa is None:
+        return None
+    if pressure_hpa < 50:
+        return pressure_hpa
+    return round(pressure_hpa / 1013.25, 2)
+
+
+def _format_num_clean(val: float, decimals: int = 2) -> str:
+    if val == int(val):
+        return str(int(val))
+    rounded = round(val, decimals)
+    if rounded == int(rounded):
+        return str(int(rounded))
+    return f"{rounded:.{decimals}f}".rstrip("0").rstrip(".")
+
+
+def _format_pressure_display(
+    pressure_atm: Optional[float],
+    pressure_hpa: Optional[float],
+    surface_hpa: Optional[float] = None,
+    pressure_trend: Optional[str] = None,
+) -> Optional[str]:
+    if pressure_atm is None and pressure_hpa is None and surface_hpa is None:
+        return None
+
+    parts: List[str] = []
+    if pressure_atm is not None:
+        if pressure_hpa is not None and pressure_hpa >= 50:
+            atm_txt = f"{pressure_atm:.2f} atm" if pressure_atm != int(pressure_atm) else f"{int(pressure_atm)} ({pressure_atm:.2f} atm)"
+            parts.append(atm_txt)
+        else:
+            parts.append(f"{_format_num_clean(pressure_atm, 2)} atm")
+
+    if pressure_hpa is not None:
+        if pressure_hpa < 50 and pressure_atm is None:
+            parts.append(_format_num_clean(pressure_hpa, 2))
+        elif pressure_hpa >= 50:
+            parts.append(f"{round(pressure_hpa)} hPa MSL")
+
+    if surface_hpa is not None and surface_hpa >= 50:
+        parts.append(f"Surface {round(surface_hpa)} hPa")
+
+    if not parts:
+        return None
+
+    main = parts[0]
+    details = parts[1:]
+    if pressure_trend:
+        details.append(str(pressure_trend).replace("_", " "))
+    if details:
+        return f"{main} ({', '.join(details)})"
+    return main
+
+
+def _sanitize_dashboard_weather(raw: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(raw, dict) or not raw:
+        return None
+
+    out: Dict[str, Any] = {}
+    if raw.get("apiaryId") is not None:
+        out["apiaryId"] = str(raw["apiaryId"]).strip()
+    if raw.get("apiaryName") is not None:
+        out["apiaryName"] = str(raw["apiaryName"]).strip()
+
+    temp = _to_float(raw.get("outsideTemp") if raw.get("outsideTemp") is not None else raw.get("currentTemp"))
+    if temp is not None:
+        out["outsideTemp"] = temp
+    feels = _to_float(raw.get("feelsLikeC"))
+    if feels is not None:
+        out["feelsLikeC"] = feels
+    hum = _to_float(raw.get("outsideHumidity") if raw.get("outsideHumidity") is not None else raw.get("currentHumidity"))
+    if hum is not None:
+        out["outsideHumidity"] = round(hum)
+    wind = _to_float(raw.get("outsideWind") if raw.get("outsideWind") is not None else raw.get("currentWind"))
+    if wind is not None:
+        out["outsideWind"] = wind
+    gust = _to_float(raw.get("gustKph"))
+    if gust is not None:
+        out["gustKph"] = gust
+    precip = _to_float(raw.get("outsidePrecipMm") if raw.get("outsidePrecipMm") is not None else raw.get("currentPrecipMm"))
+    if precip is not None:
+        out["outsidePrecipMm"] = precip
+
+    raw_p_atm = _to_float(raw.get("pressureAtm"))
+    raw_p_hpa = _to_float(raw.get("pressureHpa") if raw.get("pressureHpa") is not None else raw.get("currentPressureHpa"))
+    raw_surf_hpa = _to_float(raw.get("surfacePressureHpa"))
+    raw_p_delta = _to_float(raw.get("pressureDelta3hHpa"))
+
+    if raw_p_hpa is not None:
+        out["pressureHpa"] = raw_p_hpa
+        out["currentPressureHpa"] = raw_p_hpa
+    if raw_surf_hpa is not None:
+        out["surfacePressureHpa"] = raw_surf_hpa
+    p_atm = _compute_pressure_atm(raw_p_hpa, raw_p_atm)
+    if p_atm is not None:
+        out["pressureAtm"] = p_atm
+    if raw_p_delta is not None:
+        out["pressureDelta3hHpa"] = raw_p_delta
+    if isinstance(raw.get("pressureTrend"), str) and raw["pressureTrend"].strip():
+        out["pressureTrend"] = raw["pressureTrend"].strip()
+
+    vpd = _to_float(raw.get("vpdKpa"))
+    if vpd is not None:
+        out["vpdKpa"] = vpd
+    uv = _to_float(raw.get("uvIndex"))
+    if uv is not None:
+        out["uvIndex"] = uv
+    cloud = _to_float(raw.get("cloudPct"))
+    if cloud is not None:
+        out["cloudPct"] = round(cloud)
+    tmin = _to_float(raw.get("todayMin"))
+    if tmin is not None:
+        out["todayMin"] = tmin
+    tmax = _to_float(raw.get("todayMax"))
+    if tmax is not None:
+        out["todayMax"] = tmax
+    aqi = _to_float(raw.get("aqiValue"))
+    if aqi is not None:
+        out["aqiValue"] = round(aqi)
+
+    for str_key in ("sunrise", "sunset", "conditionText", "flightViability", "weatherSource"):
+        val = raw.get(str_key)
+        if isinstance(val, str) and val.strip():
+            out[str_key] = val.strip()
+
+    if "flightViability" not in out and temp is not None and wind is not None:
+        p_val = precip or 0.0
+        if 16 <= temp <= 34 and wind < 20 and p_val < 0.3:
+            out["flightViability"] = "optimal"
+        elif 12 <= temp <= 37 and wind < 28 and p_val < 1.5:
+            out["flightViability"] = "moderate"
+        else:
+            out["flightViability"] = "restricted"
+
+    return out or None
+
+
+async def _fetch_open_meteo_current(lat: float, lon: float) -> Optional[Dict[str, Any]]:
+    cache_key = f"{lat:.2f},{lon:.2f}"
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached = _OPEN_METEO_CACHE.get(cache_key)
+    if cached and (now_ts - cached[0]) < _OPEN_METEO_CACHE_TTL_S:
+        return dict(cached[1])
+
+    om_url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lat:.5f}&longitude={lon:.5f}"
+        "&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,"
+        "precipitation,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,"
+        "wind_gusts_10m,vapour_pressure_deficit"
+        "&hourly=pressure_msl,surface_pressure,uv_index,vapour_pressure_deficit"
+        "&daily=temperature_2m_min,temperature_2m_max,uv_index_max,sunrise,sunset"
+        "&forecast_days=1&timezone=auto"
+    )
+    metno_url = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat:.4f}&lon={lon:.4f}"
+
+    om_data: Optional[Dict[str, Any]] = None
+    metno_data: Optional[Dict[str, Any]] = None
+
+    async def _get_json(client: httpx.AsyncClient, url: str, headers: Dict[str, str]) -> Optional[Dict[str, Any]]:
+        try:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code == 200:
+                payload = resp.json()
+                return payload if isinstance(payload, dict) else None
+        except Exception:
+            return None
+        return None
+
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            om_res, metno_res = await asyncio.gather(
+                _get_json(client, om_url, {"User-Agent": "BeeYield/1.0"}),
+                _get_json(
+                    client,
+                    metno_url,
+                    {
+                        "User-Agent": "BeeYield/1.0 (https://www.beeyield.com; info@beeyield.com)",
+                        "Accept": "application/json",
+                    },
+                ),
+            )
+            om_data = om_res
+            metno_data = metno_res
+    except Exception:
+        return None
+
+    if not om_data and not metno_data:
+        return None
+
+    cur = (om_data or {}).get("current") or {}
+    hourly = (om_data or {}).get("hourly") or {}
+    daily = (om_data or {}).get("daily") or {}
+
+    metno_ts = ((metno_data or {}).get("properties") or {}).get("timeseries") or []
+    metno_first = metno_ts[0] if metno_ts and isinstance(metno_ts[0], dict) else {}
+    metno_inst = ((metno_first.get("data") or {}).get("instant") or {}).get("details") or {}
+    metno_1h = ((metno_first.get("data") or {}).get("next_1_hours") or {})
+
+    # Reconcile MET Norway (primary) + Open-Meteo (agronomy/fallback) identically to weatherService.ts
+    metno_temp = _to_float(metno_inst.get("air_temperature"))
+    om_temp = _to_float(cur.get("temperature_2m"))
+    temp = round(metno_temp) if metno_temp is not None else (round(om_temp, 1) if om_temp is not None else None)
+
+    metno_hum = _to_float(metno_inst.get("relative_humidity"))
+    om_hum = _to_float(cur.get("relative_humidity_2m"))
+    hum = round(metno_hum) if metno_hum is not None else (round(om_hum) if om_hum is not None else None)
+
+    metno_wind_ms = _to_float(metno_inst.get("wind_speed"))
+    om_wind = _to_float(cur.get("wind_speed_10m"))
+    wind = round(metno_wind_ms * 3.6, 1) if metno_wind_ms is not None else (round(om_wind, 1) if om_wind is not None else None)
+
+    metno_precip = _to_float((metno_1h.get("details") or {}).get("precipitation_amount"))
+    om_precip = _to_float(cur.get("precipitation"))
+    precip = metno_precip if (metno_precip is not None and metno_precip >= 0.05) else (om_precip if om_precip is not None else metno_precip)
+
+    metno_p_msl = _to_float(metno_inst.get("air_pressure_at_sea_level"))
+    om_p_msl = _to_float(cur.get("pressure_msl"))
+    primary_p_hpa = (
+        round(metno_p_msl, 1)
+        if metno_p_msl is not None
+        else (round(om_p_msl, 1) if om_p_msl is not None else None)
+    )
+    surface_p_hpa = _to_float(cur.get("surface_pressure"))
+    if surface_p_hpa is not None:
+        surface_p_hpa = round(surface_p_hpa, 1)
+
+    pressure_atm = _compute_pressure_atm(primary_p_hpa)
+
+    # 3-hour barometric trend matching weatherService.ts
+    pressure_delta_3h: Optional[float] = None
+    pressure_trend: Optional[str] = None
+    h_times = hourly.get("time") or []
+    h_pressures = hourly.get("pressure_msl") or []
+    cur_idx = -1
+    cur_time = str(cur.get("time") or "")
+    if cur_time and isinstance(h_times, list) and h_times:
+        for i, ht in enumerate(h_times):
+            if str(ht) == cur_time or str(ht)[:13] == cur_time[:13]:
+                cur_idx = i
+                break
+    if cur_idx < 0 and isinstance(h_pressures, list) and h_pressures:
+        cur_idx = 0
+    if cur_idx >= 0 and isinstance(h_pressures, list) and cur_idx < len(h_pressures):
+        p_now = _to_float(h_pressures[cur_idx])
+        p_next = _to_float(h_pressures[min(len(h_pressures) - 1, cur_idx + 3)])
+        p_prev = _to_float(h_pressures[max(0, cur_idx - 3)])
+        delta = (
+            round(p_next - p_now, 1)
+            if (p_next is not None and p_now is not None and cur_idx + 3 < len(h_pressures))
+            else (round(p_now - p_prev, 1) if (p_now is not None and p_prev is not None) else None)
+        )
+        if delta is not None:
+            pressure_delta_3h = delta
+            if delta <= -3.0:
+                pressure_trend = "rapid_drop"
+            elif delta <= -1.0:
+                pressure_trend = "falling"
+            elif delta >= 1.0:
+                pressure_trend = "rising"
+            else:
+                pressure_trend = "steady"
+
+    mins = daily.get("temperature_2m_min") or []
+    maxs = daily.get("temperature_2m_max") or []
+    uv_maxs = daily.get("uv_index_max") or []
+    h_uvs = hourly.get("uv_index") or []
+    h_vpds = hourly.get("vapour_pressure_deficit") or []
+    sunrises = daily.get("sunrise") or []
+    sunsets = daily.get("sunset") or []
+
+    uv_idx = _to_float(h_uvs[cur_idx]) if (0 <= cur_idx < len(h_uvs)) else None
+    if uv_idx is None and uv_maxs:
+        uv_idx = _to_float(uv_maxs[0])
+
+    vpd_kpa = _to_float(cur.get("vapour_pressure_deficit"))
+    if vpd_kpa is None and 0 <= cur_idx < len(h_vpds):
+        vpd_kpa = _to_float(h_vpds[cur_idx])
+
+    viability = "moderate"
+    if temp is not None and wind is not None:
+        p_val = float(precip or 0.0)
+        if 16 <= temp <= 34 and wind < 20 and p_val < 0.3:
+            viability = "optimal"
+        elif 12 <= temp <= 37 and wind < 28 and p_val < 1.5:
+            viability = "moderate"
+        else:
+            viability = "restricted"
+
+    metno_sym = ((metno_1h.get("summary") or {}).get("symbol_code")) or None
+    cond_txt = (
+        str(metno_sym).replace("_", " ").title()
+        if metno_sym
+        else (f"Precip {round(precip, 1)} mm" if precip is not None else "Clear")
+    )
+
+    result = {
+        "outsideTemp": temp,
+        "feelsLikeC": round(_to_float(cur.get("apparent_temperature"))) if _to_float(cur.get("apparent_temperature")) is not None else None,
+        "dewpointC": round(_to_float(cur.get("dew_point_2m")), 1) if _to_float(cur.get("dew_point_2m")) is not None else None,
+        "outsideHumidity": hum,
+        "outsideWind": wind,
+        "gustKph": round(_to_float(cur.get("wind_gusts_10m")), 1) if _to_float(cur.get("wind_gusts_10m")) is not None else None,
+        "outsidePrecipMm": round(precip, 1) if precip is not None else None,
+        "pressureHpa": primary_p_hpa,
+        "currentPressureHpa": primary_p_hpa,
+        "surfacePressureHpa": surface_p_hpa,
+        "pressureAtm": pressure_atm,
+        "pressureDelta3hHpa": pressure_delta_3h,
+        "pressureTrend": pressure_trend,
+        "vpdKpa": round(vpd_kpa, 2) if vpd_kpa is not None else None,
+        "uvIndex": round(uv_idx, 1) if uv_idx is not None else None,
+        "cloudPct": round(_to_float(metno_inst.get("cloud_area_fraction"))) if _to_float(metno_inst.get("cloud_area_fraction")) is not None else (round(_to_float(cur.get("cloud_cover"))) if _to_float(cur.get("cloud_cover")) is not None else None),
+        "todayMin": round(float(mins[0]), 1) if mins and isinstance(mins[0], (int, float)) else None,
+        "todayMax": round(float(maxs[0]), 1) if maxs and isinstance(maxs[0], (int, float)) else None,
+        "sunrise": str(sunrises[0]).split("T")[1][:5] if sunrises and "T" in str(sunrises[0]) else None,
+        "sunset": str(sunsets[0]).split("T")[1][:5] if sunsets and "T" in str(sunsets[0]) else None,
+        "flightViability": viability,
+        "conditionText": cond_txt,
+        "weatherSource": "MET Norway (Yr.no) + Open-Meteo" if (metno_first and om_data) else ("MET Norway (Yr.no)" if metno_first else "Open-Meteo"),
+    }
+    if len(_OPEN_METEO_CACHE) >= 200:
+        _OPEN_METEO_CACHE.clear()
+    _OPEN_METEO_CACHE[cache_key] = (now_ts, dict(result))
+    return result
+
+
 async def _load_user_whatsapp_context(
     user_id: str,
     user_email: str = "",
     user_name: str = "",
+    dashboard_weather: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Load real per-user apiaries, hives, harvests, hourly datapoints, and live weather (sensors_connected=False)."""
+    """Load real per-user apiaries, hives, harvests, hourly datapoints, IoT hardware, and live weather."""
     q_uid = quote(user_id, safe="")
     sb_url, sb_key = _sb_creds()
 
@@ -2490,9 +2922,13 @@ async def _load_user_whatsapp_context(
     notes: List[Dict[str, Any]] = []
     tasks: List[Dict[str, Any]] = []
     memories: List[Dict[str, Any]] = []
+    sensor_readings: List[Dict[str, Any]] = []
+    ceba_sensor_readings: List[Dict[str, Any]] = []
+    iot_devices: List[Dict[str, Any]] = []
+    ceba_devices: List[Dict[str, Any]] = []
 
     if sb_url and sb_key:
-        async with httpx.AsyncClient(timeout=4.5) as sb_client:
+        async with httpx.AsyncClient(timeout=3.5) as sb_client:
             (
                 profiles,
                 apiaries,
@@ -2505,6 +2941,10 @@ async def _load_user_whatsapp_context(
                 notes,
                 tasks,
                 memories,
+                sensor_readings,
+                ceba_sensor_readings,
+                iot_devices,
+                ceba_devices,
             ) = await asyncio.gather(
                 _sb_get_rows(f"profiles?id=eq.{q_uid}&select=id,email,full_name&limit=1", client=sb_client),
                 _sb_get_rows(f"apiaries?user_id=eq.{q_uid}&limit=20", client=sb_client),
@@ -2517,6 +2957,10 @@ async def _load_user_whatsapp_context(
                 _sb_get_rows(f"notes?user_id=eq.{q_uid}&order=created_at.desc&limit=10", client=sb_client),
                 _sb_get_rows(f"tasks?user_id=eq.{q_uid}&order=due_date.asc&limit=20", client=sb_client),
                 _sb_get_rows(f"ceba_memories?user_id=eq.{q_uid}&order=is_pinned.desc,updated_at.desc&limit=15", client=sb_client),
+                _sb_get_rows(f"sensor_readings?user_id=eq.{q_uid}&order=recorded_at.desc&limit=25", client=sb_client),
+                _sb_get_rows(f"ceba_sensor_readings?user_id=eq.{q_uid}&order=recorded_at.desc&limit=25", client=sb_client),
+                _sb_get_rows(f"iot_devices?user_id=eq.{q_uid}&limit=50", client=sb_client),
+                _sb_get_rows(f"ceba_sensor_devices?user_id=eq.{q_uid}&limit=50", client=sb_client),
             )
 
     try:
@@ -2567,43 +3011,239 @@ async def _load_user_whatsapp_context(
         or (resolved_email.split("@")[0] if resolved_email else "Beekeeper")
     ).strip()
 
+    inactive_statuses = {"inactive", "dormant", "standby", "dead", "archived"}
     active_hives = sum(
         1
         for h in hives
-        if str(h.get("status") or "").strip().lower() in ("active", "active colony", "healthy", "strong")
+        if str(h.get("status") or "active").strip().lower() not in inactive_statuses
     )
     total_yield = sum(_to_float(hr.get("quantity_kg") or hr.get("weight_kg")) or 0.0 for hr in harvests)
 
     weather_by_apiary: Dict[str, Any] = {}
-    if apiaries:
-        primary = apiaries[0]
-        lat = _to_float(primary.get("latitude") if primary.get("latitude") is not None else primary.get("lat"))
-        lon = _to_float(primary.get("longitude") if primary.get("longitude") is not None else primary.get("lng"))
+    coord_apiaries: List[Tuple[Dict[str, Any], float, float]] = []
+    for ap in apiaries:
+        if len(coord_apiaries) >= 5:
+            break
+        lat = _to_float(ap.get("latitude") if ap.get("latitude") is not None else ap.get("lat"))
+        lon = _to_float(ap.get("longitude") if ap.get("longitude") is not None else ap.get("lng"))
         if lat is not None and lon is not None and (-90.0 <= lat <= 90.0) and (-180.0 <= lon <= 180.0):
-            wx = await _fetch_open_meteo_current(lat, lon)
-            if wx:
-                ap_name = primary.get("name") or "Primary Apiary"
-                weather_by_apiary[str(primary.get("id") or ap_name)] = {
+            coord_apiaries.append((ap, lat, lon))
+
+    if coord_apiaries:
+        wx_results = await asyncio.gather(
+            *(_fetch_open_meteo_current(lat, lon) for _, lat, lon in coord_apiaries),
+            return_exceptions=True,
+        )
+        for (ap, _, _), wx in zip(coord_apiaries, wx_results):
+            if isinstance(wx, dict) and wx:
+                ap_name = ap.get("name") or "Primary Apiary"
+                weather_by_apiary[str(ap.get("id") or ap_name)] = {
                     "apiaryName": ap_name,
                     **wx,
                 }
 
     latest_h = hourly_rows[0] if hourly_rows else {}
     latest_rep = daily_reports[0] if daily_reports else {}
+    latest_p_msl = _to_float(latest_h.get("pressure_msl_hpa"))
+    latest_p_surf = _to_float(latest_h.get("surface_pressure_hpa"))
+    latest_p_atm = _compute_pressure_atm(latest_p_msl)
     hourly_summary: Dict[str, Any] = {
         "hourlyPointsCount": len(hourly_rows),
         "dailyReportsCount": len(daily_reports),
         "cebaTrainingQueued": len(training_rows),
         "latestObservedHour": latest_h.get("observed_hour"),
         "latestTempC": _to_float(latest_h.get("temp_c")),
+        "latestFeelsLikeC": _to_float(latest_h.get("feels_like_c")),
+        "latestDewpointC": _to_float(latest_h.get("dewpoint_c")),
         "latestHumidityPct": _to_float(latest_h.get("humidity_pct")),
         "latestWindKph": _to_float(latest_h.get("wind_10m_kph")),
         "latestPrecipMm": _to_float(latest_h.get("precip_mm")),
+        "latestPressureMslHpa": latest_p_msl,
+        "latestSurfacePressureHpa": latest_p_surf,
+        "latestPressureAtm": latest_p_atm,
+        "latestVpdKpa": _to_float(latest_h.get("vpd_kpa")),
+        "latestUvIndex": _to_float(latest_h.get("uv_index")),
+        "latestCloudPct": _to_float(latest_h.get("cloud_pct")),
+        "latestSoilMoisture": _to_float(latest_h.get("soil_moisture_0_to_1")),
+        "latestUsAqi": _to_float(latest_h.get("us_aqi")),
         "latestFlightVerdict": latest_h.get("flight_verdict"),
         "latestNdviForage1500m": _to_float(latest_h.get("ndvi_forage_1500m")),
         "optimalFlightHours": _to_float(latest_rep.get("optimal_flight_hours")),
         "forageDearthRisk": latest_rep.get("forage_dearth_risk"),
     }
+
+    # Backfill missing live weather fields from fresh Dashboard-synced hourly datapoints
+    if weather_by_apiary:
+        first_key = next(iter(weather_by_apiary))
+        first_wx = weather_by_apiary[first_key]
+        if first_wx.get("pressureHpa") is None and latest_p_msl is not None:
+            first_wx["pressureHpa"] = latest_p_msl
+            first_wx["currentPressureHpa"] = latest_p_msl
+        if first_wx.get("surfacePressureHpa") is None and latest_p_surf is not None:
+            first_wx["surfacePressureHpa"] = latest_p_surf
+        if first_wx.get("pressureAtm") is None and latest_p_atm is not None:
+            first_wx["pressureAtm"] = latest_p_atm
+        if first_wx.get("vpdKpa") is None and hourly_summary["latestVpdKpa"] is not None:
+            first_wx["vpdKpa"] = hourly_summary["latestVpdKpa"]
+        if first_wx.get("uvIndex") is None and hourly_summary["latestUvIndex"] is not None:
+            first_wx["uvIndex"] = hourly_summary["latestUvIndex"]
+    elif latest_h:
+        fallback_ap_name = apiaries[0].get("name") if apiaries else "Primary Apiary"
+        fallback_ap_id = str(apiaries[0].get("id") or fallback_ap_name) if apiaries else "primary"
+        weather_by_apiary[fallback_ap_id] = {
+            "apiaryName": fallback_ap_name,
+            "outsideTemp": hourly_summary["latestTempC"],
+            "feelsLikeC": hourly_summary["latestFeelsLikeC"],
+            "outsideHumidity": hourly_summary["latestHumidityPct"],
+            "outsideWind": hourly_summary["latestWindKph"],
+            "outsidePrecipMm": hourly_summary["latestPrecipMm"],
+            "pressureHpa": latest_p_msl,
+            "currentPressureHpa": latest_p_msl,
+            "surfacePressureHpa": latest_p_surf,
+            "pressureAtm": latest_p_atm,
+            "vpdKpa": hourly_summary["latestVpdKpa"],
+            "uvIndex": hourly_summary["latestUvIndex"],
+            "flightViability": hourly_summary["latestFlightVerdict"],
+            "weatherSource": "Dashboard Hourly Sync",
+        }
+
+    # Exact 1:1 Dashboard weather overlay when authenticated Dashboard passes live gauge state
+    dash_wx = _sanitize_dashboard_weather(dashboard_weather)
+    if dash_wx:
+        target_key = str(dash_wx.get("apiaryId") or "")
+        if not target_key:
+            if weather_by_apiary:
+                target_key = next(iter(weather_by_apiary))
+            elif apiaries:
+                target_key = str(apiaries[0].get("id") or apiaries[0].get("name") or "primary")
+            else:
+                target_key = "primary"
+        existing = weather_by_apiary.get(target_key, {})
+        ap_name_default = existing.get("apiaryName") or (apiaries[0].get("name") if apiaries else "Primary Apiary")
+        merged_wx = {**existing, "apiaryName": dash_wx.get("apiaryName") or ap_name_default, **dash_wx}
+        if "pressureAtm" in dash_wx and "pressureHpa" not in dash_wx:
+            merged_wx.pop("pressureHpa", None)
+            merged_wx.pop("currentPressureHpa", None)
+            merged_wx.pop("surfacePressureHpa", None)
+            merged_wx.pop("pressureDelta3hHpa", None)
+        elif "pressureHpa" in dash_wx and "pressureAtm" not in dash_wx:
+            merged_wx["pressureAtm"] = _compute_pressure_atm(_to_float(dash_wx["pressureHpa"]))
+        weather_by_apiary[target_key] = merged_wx
+
+        if merged_wx.get("outsideTemp") is not None:
+            hourly_summary["latestTempC"] = merged_wx["outsideTemp"]
+        if merged_wx.get("outsideHumidity") is not None:
+            hourly_summary["latestHumidityPct"] = merged_wx["outsideHumidity"]
+        if merged_wx.get("outsideWind") is not None:
+            hourly_summary["latestWindKph"] = merged_wx["outsideWind"]
+        if merged_wx.get("outsidePrecipMm") is not None:
+            hourly_summary["latestPrecipMm"] = merged_wx["outsidePrecipMm"]
+        if merged_wx.get("pressureHpa") is not None:
+            hourly_summary["latestPressureMslHpa"] = merged_wx["pressureHpa"]
+        elif "pressureAtm" in dash_wx and "pressureHpa" not in dash_wx:
+            hourly_summary["latestPressureMslHpa"] = None
+        if merged_wx.get("surfacePressureHpa") is not None:
+            hourly_summary["latestSurfacePressureHpa"] = merged_wx["surfacePressureHpa"]
+        elif "pressureAtm" in dash_wx and "surfacePressureHpa" not in dash_wx:
+            hourly_summary["latestSurfacePressureHpa"] = None
+        if merged_wx.get("pressureAtm") is not None:
+            hourly_summary["latestPressureAtm"] = merged_wx["pressureAtm"]
+        if merged_wx.get("vpdKpa") is not None:
+            hourly_summary["latestVpdKpa"] = merged_wx["vpdKpa"]
+        if merged_wx.get("uvIndex") is not None:
+            hourly_summary["latestUvIndex"] = merged_wx["uvIndex"]
+
+    # Real IoT hardware & sensor readings (strictly per-user; sensors_connected=False if none)
+    all_readings = [*sensor_readings, *ceba_sensor_readings]
+    all_devices = [*iot_devices, *ceba_devices]
+    sensors_connected = bool(all_readings or all_devices)
+
+    latest_reading_by_hive: Dict[str, Dict[str, Any]] = {}
+    latest_reading_by_device: Dict[str, Dict[str, Any]] = {}
+    for r in all_readings:
+        if not isinstance(r, dict):
+            continue
+        metrics_json = r.get("metrics_json") if isinstance(r.get("metrics_json"), dict) else {}
+        raw_json = (
+            r.get("raw_payload_json")
+            if isinstance(r.get("raw_payload_json"), dict)
+            else (r.get("raw_payload") if isinstance(r.get("raw_payload"), dict) else {})
+        )
+        r_merged = {**raw_json, **metrics_json, **r}
+        for hk in (r.get("hive_id"), r.get("hive_name"), r.get("hive_code")):
+            if hk:
+                key = str(hk).strip().lower()
+                if key not in latest_reading_by_hive:
+                    latest_reading_by_hive[key] = r_merged
+        for dk in (r.get("device_id"), r.get("device_uid"), r.get("external_device_id")):
+            if dk:
+                key = str(dk).strip().lower()
+                if key not in latest_reading_by_device:
+                    latest_reading_by_device[key] = r_merged
+
+    synced_devices: List[Dict[str, Any]] = []
+    if sensors_connected:
+        seen_serials: set[str] = set()
+        for dev in all_devices:
+            if not isinstance(dev, dict):
+                continue
+            serial = str(dev.get("serial_number") or dev.get("device_uid") or dev.get("external_device_id") or dev.get("id") or "").strip()
+            if not serial or serial in seen_serials:
+                continue
+            seen_serials.add(serial)
+            r_match = (
+                latest_reading_by_device.get(serial.lower())
+                or latest_reading_by_device.get(str(dev.get("id") or "").strip().lower())
+                or latest_reading_by_hive.get(str(dev.get("hive_id") or "").strip().lower())
+                or latest_reading_by_hive.get(str(dev.get("hive_name") or "").strip().lower())
+                or {}
+            )
+            p_raw = _to_float(
+                r_match.get("pressure_hpa")
+                if r_match.get("pressure_hpa") is not None
+                else (r_match.get("pressure") if r_match.get("pressure") is not None else r_match.get("pressureHpa"))
+            )
+            synced_devices.append(
+                {
+                    "serial": serial,
+                    "name": dev.get("name") or dev.get("device_name") or serial,
+                    "hiveId": dev.get("hive_id"),
+                    "hiveCode": dev.get("hive_name") or dev.get("hive_code") or r_match.get("hive_name"),
+                    "syncStatus": dev.get("status") or dev.get("sync_status") or "online",
+                    "batteryPct": _to_float(r_match.get("battery_pct") or r_match.get("battery_percentage") or dev.get("battery_percentage")),
+                    "rssiDbm": _to_float(r_match.get("rssi_dbm") or dev.get("rssi_dbm")),
+                    "broodTempC": _to_float(r_match.get("brood_temp_c") or r_match.get("temperature") or r_match.get("broodTempC")),
+                    "internalHumidityPct": _to_float(r_match.get("humidity_pct") or r_match.get("humidity") or r_match.get("internalHumidityPct")),
+                    "pressureHpa": p_raw,
+                    "pressureAtm": _compute_pressure_atm(p_raw),
+                    "hiveWeightKg": _to_float(r_match.get("weight_kg") or r_match.get("weight") or r_match.get("hiveWeightKg")),
+                    "acousticHz": _to_float(r_match.get("acoustic_peak_hz") or r_match.get("acoustic_hz") or r_match.get("acousticHz")),
+                    "acousticVerdict": r_match.get("acoustic_event") or r_match.get("acousticVerdict"),
+                    "lastReport": r_match.get("recorded_at") or dev.get("last_seen_at"),
+                }
+            )
+        if not synced_devices and all_readings:
+            r0 = all_readings[0]
+            metrics_json = r0.get("metrics_json") if isinstance(r0.get("metrics_json"), dict) else {}
+            raw_json = r0.get("raw_payload_json") if isinstance(r0.get("raw_payload_json"), dict) else {}
+            r_merged = {**raw_json, **metrics_json, **r0}
+            p_raw = _to_float(r_merged.get("pressure_hpa") if r_merged.get("pressure_hpa") is not None else r_merged.get("pressure"))
+            synced_devices.append(
+                {
+                    "serial": str(r0.get("device_uid") or r0.get("device_id") or "IOT-SENSOR"),
+                    "name": str(r0.get("hive_name") or "Connected Hive Sensor"),
+                    "hiveId": r0.get("hive_id"),
+                    "hiveCode": r0.get("hive_name"),
+                    "syncStatus": "online",
+                    "broodTempC": _to_float(r_merged.get("brood_temp_c") or r_merged.get("temperature")),
+                    "internalHumidityPct": _to_float(r_merged.get("humidity_pct") or r_merged.get("humidity")),
+                    "pressureHpa": p_raw,
+                    "pressureAtm": _compute_pressure_atm(p_raw),
+                    "hiveWeightKg": _to_float(r_merged.get("weight_kg") or r_merged.get("weight")),
+                    "acousticHz": _to_float(r_merged.get("acoustic_peak_hz") or r_merged.get("acoustic_hz")),
+                    "lastReport": r0.get("recorded_at") or r0.get("created_at"),
+                }
+            )
 
     # Inject recent BeeVision & BeeSound media diagnostics from stored user messages
     recent_vision_analyses: List[Dict[str, Any]] = []
@@ -2657,6 +3297,40 @@ async def _load_user_whatsapp_context(
     except Exception:
         pass
 
+    enriched_hives: List[Dict[str, Any]] = []
+    for h in hives:
+        h_id = str(h.get("id") or "").strip().lower()
+        h_code = str(h.get("hive_code") or "").strip().lower()
+        h_name = str(h.get("nickname") or h.get("name") or "").strip().lower()
+        r_match = (
+            (latest_reading_by_hive.get(h_id) if h_id else None)
+            or (latest_reading_by_hive.get(h_code) if h_code else None)
+            or (latest_reading_by_hive.get(h_name) if h_name else None)
+        )
+        has_iot = sensors_connected and (
+            r_match is not None
+            or any(str(d.get("hiveId") or "").strip().lower() == h_id for d in synced_devices if h_id)
+        )
+        p_val = (
+            _to_float(
+                (r_match or {}).get("pressure_hpa")
+                if (r_match or {}).get("pressure_hpa") is not None
+                else (r_match or {}).get("pressure")
+            )
+            if has_iot
+            else None
+        )
+        enriched_hives.append(
+            {
+                **h,
+                "has_sensors": has_iot,
+                "latest_temp": _to_float((r_match or {}).get("brood_temp_c") or (r_match or {}).get("temperature")) if has_iot else None,
+                "latest_humidity": _to_float((r_match or {}).get("humidity_pct") or (r_match or {}).get("humidity")) if has_iot else None,
+                "latest_weight": _to_float((r_match or {}).get("weight_kg") or (r_match or {}).get("weight")) if has_iot else None,
+                "latest_pressure": p_val,
+            }
+        )
+
     return {
         "user": {
             "id": user_id,
@@ -2670,16 +3344,7 @@ async def _load_user_whatsapp_context(
             "totalBatches": len(harvests),
         },
         "apiaries": apiaries,
-        "hives": [
-            {
-                **h,
-                "has_sensors": False,
-                "latest_temp": None,
-                "latest_humidity": None,
-                "latest_weight": None,
-            }
-            for h in hives
-        ],
+        "hives": enriched_hives,
         "harvests": harvests,
         "recentInspections": inspections[:5],
         "recentNotes": notes[:5],
@@ -2693,9 +3358,11 @@ async def _load_user_whatsapp_context(
         "tasks": tasks[:20],
         "memories": memories[:12],
         "weatherByApiary": weather_by_apiary,
-        "syncedDevices": [],
+        "syncedDevices": synced_devices,
         "hourlySummary": hourly_summary,
-        "sensors_connected": False,
+        "userHourlyDataPoints": hourly_rows[:24],
+        "userDailyReports": daily_reports[:5],
+        "sensors_connected": sensors_connected,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -2705,7 +3372,7 @@ def _build_user_daily_briefing_text(
     language: str = "en",
     category: str = "daily_briefing",
 ) -> str:
-    """Build concise EN/SW WhatsApp briefing grounded strictly in real user context & sensors_connected=False."""
+    """Build concise EN/SW WhatsApp briefing grounded strictly in real BeeYield Dashboard context."""
     lang = "sw" if (language or "en").strip().lower().startswith("sw") else "en"
     user = ctx.get("user") or {}
     name = user.get("name") or ("Mfugaji" if lang == "sw" else "Beekeeper")
@@ -2716,10 +3383,22 @@ def _build_user_daily_briefing_text(
     wx_map = ctx.get("weatherByApiary") or {}
     wx = next(iter(wx_map.values()), {}) if isinstance(wx_map, dict) and wx_map else {}
     hourly = ctx.get("hourlySummary") or {}
+    synced_devices = ctx.get("syncedDevices") or []
+    sensors_connected = bool(ctx.get("sensors_connected")) and bool(synced_devices)
 
     temp = wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC")
     hum = wx.get("outsideHumidity") if wx.get("outsideHumidity") is not None else hourly.get("latestHumidityPct")
     wind = wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph")
+    pressure_hpa = _to_float(wx.get("pressureHpa") if wx.get("pressureHpa") is not None else hourly.get("latestPressureMslHpa"))
+    surface_hpa = _to_float(wx.get("surfacePressureHpa") if wx.get("surfacePressureHpa") is not None else hourly.get("latestSurfacePressureHpa"))
+    pressure_atm = _compute_pressure_atm(
+        pressure_hpa,
+        _to_float(wx.get("pressureAtm") if wx.get("pressureAtm") is not None else hourly.get("latestPressureAtm")),
+    )
+    pressure_trend = wx.get("pressureTrend")
+    vpd_kpa = _to_float(wx.get("vpdKpa") if wx.get("vpdKpa") is not None else hourly.get("latestVpdKpa"))
+    pressure_str = _format_pressure_display(pressure_atm, pressure_hpa, surface_hpa, pressure_trend)
+
     viability = wx.get("flightViability") or hourly.get("latestFlightVerdict") or "N/A"
     opt_hours = hourly.get("optimalFlightHours")
     ndvi = hourly.get("latestNdviForage1500m")
@@ -2730,6 +3409,27 @@ def _build_user_daily_briefing_text(
         if temp is not None
         else ("Haijapakuliwa (ongeza GPS ya kiota)" if lang == "sw" else "Not reported (add apiary GPS)")
     )
+
+    if sensors_connected:
+        d0 = synced_devices[0]
+        sensor_bits: List[str] = []
+        if d0.get("broodTempC") is not None:
+            sensor_bits.append(f"Brood {d0['broodTempC']}°C")
+        if d0.get("internalHumidityPct") is not None:
+            sensor_bits.append(f"RH {d0['internalHumidityPct']}%")
+        if d0.get("hiveWeightKg") is not None:
+            sensor_bits.append(f"Weight {d0['hiveWeightKg']} kg")
+        dev_p_str = _format_pressure_display(d0.get("pressureAtm"), d0.get("pressureHpa"))
+        if dev_p_str:
+            sensor_bits.append(f"Pressure {dev_p_str}")
+        if d0.get("acousticHz") is not None:
+            sensor_bits.append(f"Acoustic {d0['acousticHz']} Hz")
+        sensor_detail = ", ".join(sensor_bits) if sensor_bits else f"{len(synced_devices)} device(s) online"
+        iot_line_sw = f"• *Sensor za IoT ({len(synced_devices)})*: {sensor_detail} (sensors_connected: true)."
+        iot_line_en = f"• *IoT Hardware Sensors ({len(synced_devices)})*: {sensor_detail} (sensors_connected: true)."
+    else:
+        iot_line_sw = "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false — hakuna vipimo bandia)."
+        iot_line_en = "• *IoT Hardware Sensors*: Not connected (sensors_connected: false — weather & satellite active)."
 
     if lang == "sw":
         title_map = {
@@ -2744,13 +3444,22 @@ def _build_user_daily_briefing_text(
             f"• *Viota (Apiaries)*: {len(apiaries)} | *Mizinga*: {total_hives} ({active_hives} hai)",
             f"• *Mavuno yote*: {total_yield:.1f} kg",
             f"• *Hali ya Hewa*: {wx_str} | *Kuruka kwa Nyuki*: {str(viability).upper()}",
-            f"• *Data ya Saa (CEBA)*: nukta {pts_cnt}"
-            + (f" | saa bora: {opt_hours}h" if opt_hours is not None else "")
-            + (f" | NDVI: {ndvi}" if ndvi is not None else ""),
-            "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false — hakuna vipimo bandia).",
-            "",
-            "Jibu kwa swali lolote la ufugaji nyuki, *MUHTASARI*/*BRIEF*, *MSAADA*/*HELP*, tuma *picha* au *sauti* ya mzinga, au *ACHA*/*STOP* kusitisha.",
         ]
+        if pressure_str or vpd_kpa is not None:
+            p_line = f"• *Shinikizo la Hewa (Pressure)*: {pressure_str or 'N/A'}"
+            if vpd_kpa is not None:
+                p_line += f" | *VPD*: {vpd_kpa} kPa"
+            lines.append(p_line)
+        lines.extend(
+            [
+                f"• *Data ya Saa (CEBA)*: nukta {pts_cnt}"
+                + (f" | saa bora: {opt_hours}h" if opt_hours is not None else "")
+                + (f" | NDVI: {ndvi}" if ndvi is not None else ""),
+                iot_line_sw,
+                "",
+                "Jibu kwa swali lolote la ufugaji nyuki, *MUHTASARI*/*BRIEF*, *MSAADA*/*HELP*, tuma *picha* au *sauti* ya mzinga, au *ACHA*/*STOP* kusitisha.",
+            ]
+        )
         return "\n".join(lines)
 
     title_map_en = {
@@ -2765,13 +3474,22 @@ def _build_user_daily_briefing_text(
         f"• *Apiaries*: {len(apiaries)} | *Hives*: {total_hives} ({active_hives} active)",
         f"• *Recorded Yield*: {total_yield:.1f} kg",
         f"• *Outside Weather*: {wx_str} | *Flight*: {str(viability).upper()}",
-        f"• *Hourly Datapoints*: {pts_cnt}"
-        + (f" | Optimal flight: {opt_hours}h" if opt_hours is not None else "")
-        + (f" | NDVI 1.5km: {ndvi}" if ndvi is not None else ""),
-        "• *IoT Hardware Sensors*: Not connected (sensors_connected: false — weather & satellite active).",
-        "",
-        "Reply with any beekeeping question, *BRIEF*, *HELP*, send a hive *photo* or *voice note*, or *STOP* to unsubscribe.",
     ]
+    if pressure_str or vpd_kpa is not None:
+        p_line = f"• *Pressure*: {pressure_str or 'N/A'}"
+        if vpd_kpa is not None:
+            p_line += f" | *VPD*: {vpd_kpa} kPa"
+        lines.append(p_line)
+    lines.extend(
+        [
+            f"• *Hourly Datapoints*: {pts_cnt}"
+            + (f" | Optimal flight: {opt_hours}h" if opt_hours is not None else "")
+            + (f" | NDVI 1.5km: {ndvi}" if ndvi is not None else ""),
+            iot_line_en,
+            "",
+            "Reply with any beekeeping question, *BRIEF*, *HELP*, send a hive *photo* or *voice note*, or *STOP* to unsubscribe.",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -2888,14 +3606,30 @@ def _guess_media_filename(mime_type: str, media_type: str) -> str:
         "audio/x-wav": ".wav",
         "audio/amr": ".amr",
         "audio/webm": ".webm",
+        "application/pdf": ".pdf",
+        "text/plain": ".txt",
+        "text/csv": ".csv",
+        "text/markdown": ".md",
+        "application/json": ".json",
+        "application/msword": ".doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+        "application/vnd.ms-excel": ".xls",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
     }
     if clean in ext_map:
-        prefix = "whatsapp_photo" if clean.startswith("image/") else "whatsapp_voice"
+        if clean.startswith("image/"):
+            prefix = "whatsapp_photo"
+        elif clean.startswith("audio/"):
+            prefix = "whatsapp_voice"
+        else:
+            prefix = "whatsapp_doc"
         return f"{prefix}{ext_map[clean]}"
     if media_type == "image":
         return "whatsapp_photo.jpg"
     if media_type in ("audio", "voice"):
         return "whatsapp_voice.ogg"
+    if media_type == "document":
+        return "whatsapp_doc.pdf"
     return "whatsapp_media.bin"
 
 
@@ -3030,6 +3764,9 @@ async def _analyze_whatsapp_media(
     """
     raw_media_type = str(media.get("media_type") or "").strip().lower()
     raw_mime = str(media.get("mime_type") or "").split(";")[0].strip().lower()
+    explicit_filename = str(media.get("filename") or "").strip() or None
+    if not raw_mime and explicit_filename and _media_pipe is not None:
+        raw_mime = _media_pipe.infer_mime_from_filename(explicit_filename) or ""
     if raw_media_type == "voice":
         raw_media_type = "audio"
     if not raw_media_type:
@@ -3037,24 +3774,31 @@ async def _analyze_whatsapp_media(
             raw_media_type = "image"
         elif raw_mime.startswith("audio/"):
             raw_media_type = "audio"
+        elif _media_pipe is not None and _media_pipe.is_document_mime(raw_mime):
+            raw_media_type = "document"
 
     media_bytes: Optional[bytes] = None
     resolved_mime = raw_mime
-    filename = _guess_media_filename(raw_mime, raw_media_type)
+    filename = explicit_filename or _guess_media_filename(raw_mime, raw_media_type)
     dl_error: Optional[str] = None
 
     if isinstance(media.get("media_bytes"), (bytes, bytearray)):
         media_bytes = bytes(media["media_bytes"])
-        resolved_mime = raw_mime or ("image/jpeg" if raw_media_type == "image" else "audio/ogg")
-        filename = _guess_media_filename(resolved_mime, raw_media_type)
+        resolved_mime = raw_mime or (
+            "image/jpeg"
+            if raw_media_type == "image"
+            else ("application/pdf" if raw_media_type == "document" else "audio/ogg")
+        )
+        filename = explicit_filename or _guess_media_filename(resolved_mime, raw_media_type)
     else:
         try:
-            media_bytes, resolved_mime, filename = await _download_whatsapp_media(
+            media_bytes, resolved_mime, dl_filename = await _download_whatsapp_media(
                 provider=provider,
                 media_id=media.get("media_id"),
                 media_url=media.get("media_url"),
                 mime_type=raw_mime or None,
             )
+            filename = explicit_filename or dl_filename
         except ValueError as exc:
             logger.warning("WhatsApp media rejected (%s): %s", provider, exc)
             err_reply = (
@@ -3094,6 +3838,9 @@ async def _analyze_whatsapp_media(
 
     is_image = raw_media_type == "image" or resolved_mime.startswith("image/")
     is_audio = raw_media_type == "audio" or resolved_mime.startswith("audio/")
+    is_document = raw_media_type == "document" or (
+        _media_pipe is not None and _media_pipe.is_document_mime(resolved_mime)
+    )
     fusion_hive_id = str(hive_id or hive_name or "default_hive")
     fusion_user_id = str(user_id or "guest")
 
@@ -3414,10 +4161,65 @@ async def _analyze_whatsapp_media(
             "caption": caption or None,
         }
 
+    if is_document and _media_pipe is not None:
+        try:
+            doc_analysis = await _media_pipe.analyze_whatsapp_document(
+                media_bytes,
+                mime_type=resolved_mime or "application/pdf",
+                filename=filename,
+                hive_id=hive_id,
+                hive_name=hive_name,
+                caption=caption,
+                preferred_language=lang,
+                ctx=ctx,
+            )
+            escalated, escalation_id = await _maybe_auto_escalate(
+                m_type="document",
+                analysis_dict=doc_analysis,
+                fusion_dict=None,
+            )
+            summary_txt = str(doc_analysis.get("whatsapp_summary") or "📄 *Document Analyzed*.").strip()
+            if escalated and escalation_id:
+                short_esc = escalation_id[:8]
+                summary_txt += (
+                    f"\n\n🚨 *Imetumwa kwa Mtaalamu wa BeeYield* (#{short_esc})."
+                    if lang == "sw"
+                    else f"\n\n🚨 *Auto-escalated to BeeYield Field Agronomist* (#{short_esc})."
+                )
+            chunks = format_for_whatsapp(summary_txt)
+            formatted = "\n\n".join(chunks) if chunks else summary_txt
+            return formatted, "media_diagnostic", "ceba_document_reader", {
+                "media_scan": True,
+                "media_type": "document",
+                "mime_type": doc_analysis.get("mime_type") or resolved_mime,
+                "filename": doc_analysis.get("filename") or filename,
+                "caption": caption or None,
+                "analysis": doc_analysis,
+                "media_analysis_json": {"analysis": doc_analysis},
+                "quick_reply_buttons": doc_analysis.get("quick_reply_buttons") or list(_IMAGE_DIAGNOSTIC_BUTTONS),
+                "escalated": escalated,
+                "escalation_id": escalation_id,
+            }
+        except ValueError as exc:
+            err_reply = (
+                f"⚠️ Hati haikuweza kusomwa: {exc}"
+                if lang == "sw"
+                else f"⚠️ Could not process document: {exc}"
+            )
+            return err_reply, "ceba_chat", "whatsapp_document_guard", {
+                "media_scan": False,
+                "media_type": "document",
+                "mime_type": resolved_mime,
+                "filename": filename,
+                "error": str(exc),
+            }
+        except Exception as exc:
+            logger.warning("WhatsApp document analysis failed: %s", exc)
+
     unsupported = (
-        "⚠️ Aina hii ya faili haitumiki. Tuma *picha* (JPEG/PNG) au *sauti / voice note* ya mzinga."
+        "⚠️ Aina hii ya faili haitumiki. Tuma *picha* (JPEG/PNG), *hati* (PDF/CSV/Word/Excel), au *sauti / voice note* ya mzinga."
         if lang == "sw"
-        else "⚠️ Unsupported media type. Please send a hive *photo* (JPEG/PNG) or *voice note / audio* clip."
+        else "⚠️ Unsupported media type. Please send a hive *photo* (JPEG/PNG), *document* (PDF/CSV/DOCX/XLSX/TXT), or *voice note / audio* clip."
     )
     return unsupported, "ceba_chat", "whatsapp_media_unsupported", {
         "media_scan": False,
@@ -3459,6 +4261,12 @@ def _build_location_weather_reply(
     hum = wx.get("outsideHumidity")
     wind = wx.get("outsideWind")
     precip = wx.get("outsidePrecipMm")
+    pressure_str = _format_pressure_display(
+        _compute_pressure_atm(_to_float(wx.get("pressureHpa")), _to_float(wx.get("pressureAtm"))),
+        _to_float(wx.get("pressureHpa")),
+        _to_float(wx.get("surfacePressureHpa")),
+        wx.get("pressureTrend"),
+    )
     viability = str(wx.get("flightViability") or "moderate").upper()
     t_min = wx.get("todayMin")
     t_max = wx.get("todayMax")
@@ -3474,12 +4282,14 @@ def _build_location_weather_reply(
                 else "Hali ya wastani — fanya ukaguzi mfupi asubuhi au jioni."
             )
         )
+        p_line = f"• *Shinikizo la Hewa (Pressure)*: {pressure_str}\n" if pressure_str else ""
         return (
             f"📍 *Hali ya Hewa ya Eneo — {loc_label}*\n"
             f"• *Joto*: {temp}°C{range_str} | *Unyevu*: {hum if hum is not None else 'N/A'}%\n"
             f"• *Upepo*: {wind if wind is not None else 'N/A'} km/h | *Mvua*: {precip if precip is not None else 0} mm\n"
+            f"{p_line}"
             f"• *Kuruka kwa Nyuki*: *{viability}* — {guidance}\n"
-            "• _Open-Meteo live GPS weather (sensors_connected: false)._"
+            "• _MET Norway + Open-Meteo live GPS weather (sensors_connected: false)._"
         )
     if lang == "sheng":
         guidance = (
@@ -3491,12 +4301,14 @@ def _build_location_weather_reply(
                 else "Weather iko kiasi — fanya quick check asubuhi."
             )
         )
+        p_line = f"• *Pressure*: {pressure_str}\n" if pressure_str else ""
         return (
             f"📍 *Weather ya GPS Pin — {loc_label}*\n"
             f"• *Temp*: {temp}°C{range_str} | *Humidity*: {hum if hum is not None else 'N/A'}%\n"
             f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Rain*: {precip if precip is not None else 0} mm\n"
+            f"{p_line}"
             f"• *Flight Window*: *{viability}* — {guidance}\n"
-            "• _Open-Meteo live GPS weather (sensors_connected: false)._"
+            "• _MET Norway + Open-Meteo live GPS weather (sensors_connected: false)._"
         )
     guidance = (
         "Good bee foraging and brood-inspection window."
@@ -3507,12 +4319,14 @@ def _build_location_weather_reply(
             else "Moderate flight conditions — keep hive openings brief."
         )
     )
+    p_line = f"• *Pressure*: {pressure_str}\n" if pressure_str else ""
     return (
         f"📍 *Live Apiary Weather — {loc_label}*\n"
         f"• *Temperature*: {temp}°C{range_str} | *Humidity*: {hum if hum is not None else 'N/A'}%\n"
         f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Precip*: {precip if precip is not None else 0} mm\n"
+        f"{p_line}"
         f"• *Bee Flight Window*: *{viability}* — {guidance}\n"
-        "• _Live Open-Meteo GPS forecast (sensors_connected: false)._"
+        "• _Live MET Norway + Open-Meteo GPS forecast (sensors_connected: false)._"
     )
 
 
@@ -3609,7 +4423,7 @@ async def process_inbound_whatsapp_image(
     lang = _resolve_lang(str(settings.get("preferred_language") or "auto"), caption)
     inbound_body = f"[Photo] {caption}".strip() if caption.strip() else "[Photo]"
 
-    await _insert_whatsapp_message(
+    in_img_msg = await _insert_whatsapp_message(
         user_id=user_id,
         phone_e164=phone,
         direction="inbound",
@@ -3657,6 +4471,22 @@ async def process_inbound_whatsapp_image(
         ceba_provider=ceba_provider,
         metadata={"media_analysis": "beevision", "sensors_connected": False},
     )
+    synced_conv_id: Optional[str] = None
+    try:
+        sync_res = await sync_whatsapp_turn_to_ceba_history(
+            user_id=user_id,
+            user_prompt=inbound_body,
+            assistant_reply=reply_text,
+            channel="whatsapp",
+            category="ceba_chat",
+            media_type="image",
+            inbound_external_id=f"wa:{in_img_msg['id']}" if isinstance(in_img_msg, dict) and in_img_msg.get("id") else None,
+            outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+        )
+        if sync_res:
+            synced_conv_id = sync_res.get("conversation_id")
+    except Exception as exc:
+        logger.warning("process_inbound_whatsapp_image history sync failed for %s: %s", user_id, exc)
     return {
         "ok": True,
         "linked": True,
@@ -3666,6 +4496,7 @@ async def process_inbound_whatsapp_image(
         "reply": reply_text,
         "delivery": delivery,
         "message_id": out_msg["id"],
+        "conversation_id": synced_conv_id,
         "roboflow_detections": triage.get("roboflow_detections", []),
         "sensors_connected": False,
     }
@@ -3693,7 +4524,7 @@ async def process_inbound_whatsapp_audio(
 
     user_id = str(settings["user_id"])
     lang = _resolve_lang(str(settings.get("preferred_language") or "auto"), "")
-    await _insert_whatsapp_message(
+    in_aud_msg = await _insert_whatsapp_message(
         user_id=user_id,
         phone_e164=phone,
         direction="inbound",
@@ -3722,6 +4553,22 @@ async def process_inbound_whatsapp_audio(
         ceba_provider="system",
         metadata={"media_type": "audio"},
     )
+    synced_conv_id: Optional[str] = None
+    try:
+        sync_res = await sync_whatsapp_turn_to_ceba_history(
+            user_id=user_id,
+            user_prompt="[Audio]",
+            assistant_reply=reply_text,
+            channel="whatsapp",
+            category="ceba_chat",
+            media_type="audio",
+            inbound_external_id=f"wa:{in_aud_msg['id']}" if isinstance(in_aud_msg, dict) and in_aud_msg.get("id") else None,
+            outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+        )
+        if sync_res:
+            synced_conv_id = sync_res.get("conversation_id")
+    except Exception as exc:
+        logger.warning("process_inbound_whatsapp_audio history sync failed for %s: %s", user_id, exc)
     return {
         "ok": True,
         "linked": True,
@@ -3730,6 +4577,7 @@ async def process_inbound_whatsapp_audio(
         "reply": reply_text,
         "delivery": delivery,
         "message_id": out_msg["id"],
+        "conversation_id": synced_conv_id,
         "sensors_connected": False,
     }
 
@@ -3792,7 +4640,7 @@ async def process_inbound_whatsapp_message(
                 "Nitakutumia taarifa za viota, hali ya hewa na uchavushaji moja kwa moja hapa.\n\n"
             )
             reply_text = f"{welcome_header}{brief}"
-            await _insert_whatsapp_message(
+            in_magic_msg = await _insert_whatsapp_message(
                 user_id=linked_uid,
                 phone_e164=phone,
                 direction="inbound",
@@ -3815,6 +4663,21 @@ async def process_inbound_whatsapp_message(
                 provider_message_id=send_res.get("provider_message_id"),
                 metadata={"magic_connect": True},
             )
+            magic_conv_id: Optional[str] = None
+            try:
+                sync_res = await sync_whatsapp_turn_to_ceba_history(
+                    user_id=linked_uid,
+                    user_prompt=cleaned,
+                    assistant_reply=reply_text,
+                    channel="whatsapp",
+                    category="daily_briefing",
+                    inbound_external_id=f"wa:{in_magic_msg['id']}" if isinstance(in_magic_msg, dict) and in_magic_msg.get("id") else None,
+                    outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+                )
+                if sync_res:
+                    magic_conv_id = sync_res.get("conversation_id")
+            except Exception as exc:
+                logger.warning("magic_connect history sync failed for %s: %s", linked_uid, exc)
             return {
                 "ok": True,
                 "linked": True,
@@ -3823,6 +4686,7 @@ async def process_inbound_whatsapp_message(
                 "reply": reply_text,
                 "delivery": send_res,
                 "message_id": out_msg["id"],
+                "conversation_id": magic_conv_id,
                 "sensors_connected": False,
             }
         invalid_msg = (
@@ -3982,8 +4846,9 @@ async def process_inbound_whatsapp_message(
     elif upper in ("STATUS", "HIVES", "HALI"):
         inbound_cat = "hive_alert"
 
+    in_msg: Optional[Dict[str, Any]] = None
     if not _suppress_outbound_send:
-        await _insert_whatsapp_message(
+        in_msg = await _insert_whatsapp_message(
             user_id=user_id,
             phone_e164=phone,
             direction="inbound",
@@ -4011,6 +4876,7 @@ async def process_inbound_whatsapp_message(
     media_fusion: Optional[Dict[str, Any]] = None
     media_escalated = False
     media_escalation_id: Optional[str] = None
+    ctx: Optional[Dict[str, Any]] = None
 
     # 0. Inbound Photo / Voice Note / Audio Scan (Dashboard-parity BeeVision / BeeSound + Fusion)
     if media:
@@ -4031,7 +4897,8 @@ async def process_inbound_whatsapp_message(
             ctx=ctx,
         )
         outbound_meta.update(media_out_meta)
-        outbound_media_type = "image" if media_out_meta.get("media_type") == "image" else "audio"
+        resolved_out_mtype = str(media_out_meta.get("media_type") or "").lower()
+        outbound_media_type = resolved_out_mtype if resolved_out_mtype in ("image", "audio", "document") else "audio"
         outbound_media_analysis = media_out_meta.get("media_analysis_json")
         media_analysis = media_out_meta.get("analysis")
         media_fusion = media_out_meta.get("fusion")
@@ -4511,6 +5378,7 @@ async def process_inbound_whatsapp_message(
                     reply_text = "\n\n".join(chunks) if chunks else raw_reply
                     outbound_cat = "ceba_chat"
 
+    resolved_sensors_connected = bool((ctx or {}).get("sensors_connected", False))
     if _suppress_outbound_send:
         return {
             "ok": True,
@@ -4520,7 +5388,7 @@ async def process_inbound_whatsapp_message(
             "ceba_provider": ceba_provider,
             "reply": reply_text,
             "metadata": outbound_meta,
-            "sensors_connected": False,
+            "sensors_connected": resolved_sensors_connected,
         }
 
     if outbound_buttons:
@@ -4542,6 +5410,28 @@ async def process_inbound_whatsapp_message(
         media_type=outbound_media_type,
         media_analysis_json=outbound_media_analysis,
     )
+    synced_conv_id: Optional[str] = None
+    if inbound_cat != "verification" and outbound_cat != "verification":
+        try:
+            if media_transcript:
+                sync_prompt = f'{inbound_body}\n🎙️ "{media_transcript}"' if inbound_body else f"🎙️ {media_transcript}"
+            else:
+                sync_prompt = inbound_body
+            sync_res = await sync_whatsapp_turn_to_ceba_history(
+                user_id=user_id,
+                user_prompt=sync_prompt,
+                assistant_reply=reply_text,
+                channel="whatsapp",
+                category=outbound_cat,
+                media_type=inbound_media_type,
+                metadata=outbound_meta,
+                inbound_external_id=f"wa:{in_msg['id']}" if isinstance(in_msg, dict) and in_msg.get("id") else None,
+                outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+            )
+            if sync_res:
+                synced_conv_id = sync_res.get("conversation_id")
+        except Exception as exc:
+            logger.warning("process_inbound_whatsapp_message history sync failed for %s: %s", user_id, exc)
     result_payload: Dict[str, Any] = {
         "ok": True,
         "linked": True,
@@ -4552,7 +5442,8 @@ async def process_inbound_whatsapp_message(
         **({"buttons": outbound_buttons} if outbound_buttons else {}),
         "delivery": delivery,
         "message_id": out_msg["id"],
-        "sensors_connected": False,
+        "conversation_id": synced_conv_id,
+        "sensors_connected": resolved_sensors_connected,
     }
     if outbound_buttons:
         result_payload["quick_reply_buttons"] = outbound_buttons
@@ -4848,6 +5739,33 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                             "mime_type": str(aud_obj.get("mime_type") or "audio/ogg").strip(),
                             "caption": caption,
                         }
+                    elif msg_type == "document":
+                        doc_obj = msg.get("document") or {}
+                        caption = str(doc_obj.get("caption") or "").strip()
+                        doc_filename = str(doc_obj.get("filename") or "").strip() or None
+                        doc_mime = str(doc_obj.get("mime_type") or "").strip()
+                        if not doc_mime and doc_filename and _media_pipe is not None:
+                            doc_mime = _media_pipe.infer_mime_from_filename(doc_filename) or "application/pdf"
+                        inline_doc_b64 = doc_obj.get("base64") or doc_obj.get("data")
+                        media_bytes_inline: Optional[bytes] = None
+                        if inline_doc_b64:
+                            try:
+                                raw_doc_b64 = str(inline_doc_b64).strip()
+                                if raw_doc_b64.startswith("data:") and "," in raw_doc_b64:
+                                    raw_doc_b64 = raw_doc_b64.split(",", 1)[1].strip()
+                                media_bytes_inline = base64.b64decode(raw_doc_b64)
+                            except Exception:
+                                media_bytes_inline = None
+                        body_text = caption
+                        media_info = {
+                            "media_type": "document",
+                            "media_id": str(doc_obj.get("id") or "").strip() or None,
+                            "media_url": str(doc_obj.get("url") or "").strip() or None,
+                            "mime_type": doc_mime or "application/pdf",
+                            "filename": doc_filename,
+                            "caption": caption,
+                            **({"media_bytes": media_bytes_inline} if media_bytes_inline is not None else {}),
+                        }
                     if body_text.strip() or media_info or interactive_id:
                         if msg_id and detect_whatsapp_provider().get("provider") == "meta_cloud":
                             await mark_whatsapp_message_read(msg_id)
@@ -4893,9 +5811,10 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
         if num_media > 0:
             media_url0 = (params.get("MediaUrl0") or "").strip()
             media_ct0 = (params.get("MediaContentType0") or "").strip().lower()
-            if media_url0 and (media_ct0.startswith("image/") or media_ct0.startswith("audio/")):
+            is_tw_doc = _media_pipe is not None and _media_pipe.is_document_mime(media_ct0)
+            if media_url0 and (media_ct0.startswith("image/") or media_ct0.startswith("audio/") or is_tw_doc):
                 media_info = {
-                    "media_type": "image" if media_ct0.startswith("image/") else "audio",
+                    "media_type": "image" if media_ct0.startswith("image/") else ("document" if is_tw_doc else "audio"),
                     "media_url": media_url0,
                     "mime_type": media_ct0,
                     "caption": body_text.strip(),
@@ -5275,7 +6194,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             category = "system"
         lang = _resolve_lang(str(body.get("language") or settings.get("preferred_language") or "auto"), "")
         custom_msg = str(body.get("message") or "").strip()
+        dashboard_weather = body.get("dashboard_weather")
 
+        ctx: Optional[Dict[str, Any]] = None
         if custom_msg:
             message_text = custom_msg
         else:
@@ -5283,6 +6204,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 uid,
                 user_email=str(user.get("email") or ""),
                 user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+                dashboard_weather=dashboard_weather,
             )
             message_text = _build_user_daily_briefing_text(ctx, language=lang, category=category)
 
@@ -5298,12 +6220,28 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             status=str(delivery.get("status") or "dry_run"),
             provider_message_id=delivery.get("provider_message_id"),
         )
+        synced_conv_id: Optional[str] = None
+        if category != "verification":
+            try:
+                sync_res = await sync_whatsapp_turn_to_ceba_history(
+                    user_id=uid,
+                    user_prompt=None,
+                    assistant_reply=message_text,
+                    channel="whatsapp",
+                    category=category,
+                    outbound_external_id=f"wa:{msg_row['id']}" if isinstance(msg_row, dict) and msg_row.get("id") else None,
+                )
+                if sync_res:
+                    synced_conv_id = sync_res.get("conversation_id")
+            except Exception as exc:
+                logger.warning("send_whatsapp_message history sync failed for %s: %s", uid, exc)
         return JSONResponse(
             content={
                 "status": delivery.get("status"),
                 "delivery": delivery,
                 "message": msg_row,
-                "sensors_connected": False,
+                "conversation_id": synced_conv_id,
+                "sensors_connected": bool((ctx or {}).get("sensors_connected", False)),
             },
             headers=cors,
         )
@@ -5337,6 +6275,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             uid,
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+            dashboard_weather=body.get("dashboard_weather"),
         )
         resolved_lang = _resolve_lang(lang, prompt)
         agent_res: Optional[Dict[str, Any]] = None
@@ -5382,27 +6321,70 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
         delivery: Optional[Dict[str, Any]] = None
         if body.get("send_to_whatsapp") and settings.get("phone_e164") and settings.get("phone_verified"):
             delivery = await send_whatsapp_text(str(settings["phone_e164"]), formatted)
-            await _insert_whatsapp_message(
-                user_id=uid,
-                phone_e164=str(settings["phone_e164"]),
-                direction="outbound",
-                category="ceba_chat",
-                body=formatted,
-                provider=str(delivery.get("provider") or "dry_run"),
-                status=str(delivery.get("status") or "dry_run"),
-                provider_message_id=delivery.get("provider_message_id"),
-                ceba_provider=ceba_provider,
-                metadata={"agent_action": True, "tool_name": agent_res.get("tool_name")} if (agent_res and agent_res.get("handled")) else None,
-            )
+
+        is_secret_rejected = (
+            agent_res is not None and agent_res.get("status") == "rejected"
+        ) or contains_sensitive_secret(prompt)
+        effective_phone = str(settings.get("phone_e164") or f"dashboard:{uid}")
+        synced_conv_id: Optional[str] = None
+
+        if not is_secret_rejected:
+            in_msg: Optional[Dict[str, Any]] = None
+            out_msg: Optional[Dict[str, Any]] = None
+            try:
+                in_msg = await _insert_whatsapp_message(
+                    user_id=uid,
+                    phone_e164=effective_phone,
+                    direction="inbound",
+                    category="ceba_chat",
+                    body=prompt,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status="received",
+                    metadata={"source": "whatsapp_ceba_test"},
+                )
+            except Exception as exc:
+                logger.warning("whatsapp/ceba-test inbound log failed for %s: %s", uid, exc)
+
+            try:
+                out_msg = await _insert_whatsapp_message(
+                    user_id=uid,
+                    phone_e164=effective_phone,
+                    direction="outbound",
+                    category="ceba_chat",
+                    body=formatted,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status=str((delivery or {}).get("status") or "dry_run"),
+                    provider_message_id=(delivery or {}).get("provider_message_id"),
+                    ceba_provider=ceba_provider,
+                    metadata={"agent_action": True, "tool_name": agent_res.get("tool_name")} if (agent_res and agent_res.get("handled")) else {"source": "whatsapp_ceba_test"},
+                )
+            except Exception as exc:
+                logger.warning("whatsapp/ceba-test outbound log failed for %s: %s", uid, exc)
+
+            try:
+                sync_res = await sync_whatsapp_turn_to_ceba_history(
+                    user_id=uid,
+                    user_prompt=prompt,
+                    assistant_reply=formatted,
+                    channel="whatsapp",
+                    category="ceba_chat",
+                    inbound_external_id=f"wa:{in_msg['id']}" if isinstance(in_msg, dict) and in_msg.get("id") else None,
+                    outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+                )
+                if sync_res:
+                    synced_conv_id = sync_res.get("conversation_id")
+            except Exception as exc:
+                logger.warning("whatsapp/ceba-test history sync failed for %s: %s", uid, exc)
 
         return JSONResponse(
             content={
                 "reply": formatted,
                 "whatsapp_chunks": chunks,
                 "ceba_provider": ceba_provider,
-                "sensors_connected": False,
+                "sensors_connected": bool(ctx.get("sensors_connected", False)),
                 "sent": bool(delivery and delivery.get("sent")),
                 "delivery": delivery,
+                "conversation_id": synced_conv_id,
                 **({"action": agent_res} if (agent_res and agent_res.get("handled")) else {}),
             },
             headers=cors,

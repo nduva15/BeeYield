@@ -143,7 +143,7 @@ export const KAMUSI_CORE_OPS: SwahiliKamusiModule = {
     "Active workspace hive": "Mzinga uliochagua",
     "Open Hive Health & AI Telemetry": "Fungua Afya ya Mzinga na Vipimo vya Vihisi",
     "Offline": "Bila Mtandao",
-    "AI ONNX Live": "Uchunguzi Hai",
+    "CEBA AI Live": "CEBA AI Hai",
     "AI Ready": "Ceba AI Tayari",
     "Open Command Palette": "Tafuta Haraka",
     "Jump to any tool, apiary, or hive (Ctrl+K)":

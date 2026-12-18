@@ -209,7 +209,22 @@ _INTERNAL_SCRUB_PATTERNS = (
     r"request\.jwt\.claim",
     r"SUPABASE_SERVICE_ROLE_KEY",
     r"ANTHROPIC_API_KEY",
+    r"GEMINI_API_KEY",
+    r"GOOGLE_API_KEY",
+    r"OPENAI_API_KEY",
+    r"ROBOFLOW_API_KEY",
 )
+
+_TECH_STACK_TAG_RE = re.compile(
+    r"(?i)\b(?:(?:cache:)?(?:gemini|anthropic|openai):[a-z0-9._:+/-]+|beeyield:account_(?:linked|snapshot)|(?:gemini|claude|gpt)-(?:[0-9]|flash|pro|sonnet|haiku|opus)[a-z0-9._-]*)\b"
+)
+
+
+def _strip_tech_stack_tags(text: str) -> str:
+    cleaned = _TECH_STACK_TAG_RE.sub("", text)
+    if cleaned != text:
+        cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
 
 
 def _sanitize_stream_chunk(chunk: str) -> str:
@@ -227,6 +242,10 @@ def _sanitize_stream_chunk(chunk: str) -> str:
         or "request.jwt" in chunk
         or "SUPABASE_" in chunk
         or "ANTHROPIC_" in chunk
+        or "GEMINI_" in chunk
+        or "GOOGLE_" in chunk
+        or "OPENAI_" in chunk
+        or "ROBOFLOW_" in chunk
         or "<" in chunk
     ):
         for term in _INTERNAL_SCRUB_PATTERNS:
@@ -237,6 +256,8 @@ def _sanitize_stream_chunk(chunk: str) -> str:
             chunk,
             flags=re.IGNORECASE,
         )
+    if ":" in chunk or "-" in chunk:
+        chunk = _strip_tech_stack_tags(chunk)
     return chunk
 
 
@@ -381,6 +402,7 @@ def validate_and_sanitize_output(
     )
     for term in _INTERNAL_SCRUB_PATTERNS:
         sanitized = re.sub(term, "[SECURE_TENANT_STORE]", sanitized, flags=re.IGNORECASE)
+    sanitized = _strip_tech_stack_tags(sanitized)
     sanitized = re.sub(
         r"</?(?:system_instructions|tenant_data|user_query)>",
         "",
@@ -473,6 +495,7 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
                 "latest_temp": h.get("latest_temp"),
                 "latest_humidity": h.get("latest_humidity"),
                 "latest_weight": h.get("latest_weight"),
+                "latest_pressure": h.get("latest_pressure"),
             }
             for h in hives[:MAX_HIVES_IN_PROMPT]
             if isinstance(h, dict)
@@ -504,6 +527,7 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
                 "broodTempC": d.get("broodTempC"),
                 "internalHumidityPct": d.get("internalHumidityPct"),
                 "pressureHpa": d.get("pressureHpa"),
+                "pressureAtm": d.get("pressureAtm"),
                 "hiveWeightKg": d.get("hiveWeightKg"),
                 "acousticHz": d.get("acousticHz"),
                 "acousticVerdict": d.get("acousticVerdict"),
@@ -805,9 +829,10 @@ def build_beegpt_system_prompt(
             "- HUMAN AGRONOMIST ESCALATION (MANDATORY): Whenever diagnostic confidence is low, notifiable brood disease (AFB/EFB) is suspected, "
             "severe colony stress occurs, or colony collapse is reported, ALWAYS offer human escalation with the exact prompt: "
             "`Reply HUMAN or MTAALAMU to connect with a BeeYield field agronomist`.\n"
-            "- GROUNDING & ZERO SENSOR FABRICATION: Cite the user's real live apiary, hive, weather, and hourly metrics from `hourlySummary` and `weatherByApiary` when available. "
+            "- GROUNDING & ZERO SENSOR FABRICATION: Cite the user's real live apiary, hive, weather, and hourly metrics from `hourlySummary`, `weatherByApiary`, `userHourlyDataPoints`, and `syncedDevices` verbatim when available — including exact Dashboard pressure (`pressureAtm` / `pressureHpa` / `surfacePressureHpa` or sensor `pressure`, e.g., if `pressureAtm` is 1 or 1.00, output that exact value without altering or inventing numbers). "
             "Strictly NEVER fabricate IoT sensor telemetry (brood temp, internal humidity, hive weight, acoustic Hz) when `sensors_connected` is false; "
             "state clearly that hardware IoT sensors are not connected (`sensors_connected: false`).\n"
+            "- TECH-STACK CONFIDENTIALITY: NEVER mention underlying AI models, third-party vendors, APIs, frameworks, or internal system/account tags. If asked what powers you, state simply that you are Ceba AI, BeeYield's proprietary beekeeping intelligence assistant.\n"
         )
 
     isolation_rule = (
@@ -884,8 +909,9 @@ def build_beegpt_system_prompt(
         "If a hive, sensor reading, or metric is absent or null in the user's context, state clearly that it is not reported / N/A.\n"
         "2. Biosecurity: NEVER recommend synthetic chemical miticides (such as amitraz, Apivar, fluvalinate, Apistan, coumaphos, CheckMite, or Bayvarol) during an active honey flow.\n"
         "3. Agronomy: NEVER advise opening a hive or performing internal brood frame inspections when ambient temperature is below 12°C.\n"
-        "4. Sound analysis honesty: BeeYield's in-browser acoustic model is corpus-calibrated (Gaussian MFCC), not a retrained neural network, and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it.\n"
-        "5. General vs. personal intent: When a user asks a general apiculture, disease, species, honey, pollination, florage, or bee-science question, answer that question directly and thoroughly using the verified Lovable + BeeYield knowledge below — NEVER replace it with a personal hive summary table.\n"
+        "4. Sound analysis honesty: BeeYield's acoustic screening tool is a field screening aid and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it, and never disclose internal signal-processing or model architecture details.\n"
+        "5. General vs. personal intent: When a user asks a general apiculture, disease, species, honey, pollination, florage, or bee-science question, answer that question directly and thoroughly using the verified BeeYield knowledge below — NEVER replace it with a personal hive summary table.\n"
+        "6. Tech-Stack & Provider Confidentiality (MANDATORY): NEVER mention, reveal, or output underlying AI models, model IDs, third-party LLM vendors, cloud providers, frameworks, API keys, or internal source/account tags. If asked what model or technology powers you, state simply that you are **Ceba AI**, BeeYield's proprietary beekeeping intelligence assistant.\n"
     )
     rag_block = build_rag_context_block(user_query) if user_query else ""
     if rag_block:
@@ -1455,20 +1481,32 @@ def generate_scoped_fallback_response(
             "Sign in to also query your own apiaries, hives, harvest batches, live weather, and paired IoT devices."
         )
 
-    if any(k in lower for k in ("weather", "outside", "forecast", "rain", "wind", "ambient", "flight viability", "can bees fly")):
+    if any(k in lower for k in ("weather", "outside", "forecast", "rain", "wind", "ambient", "flight viability", "can bees fly", "pressure", "barometric", "atm", "hpa", "vpd", "uv")):
         if weather_map:
+            def _fmt_wx_pressure(w: Dict[str, Any]) -> str:
+                p_atm = w.get("pressureAtm")
+                p_hpa = w.get("pressureHpa") if w.get("pressureHpa") is not None else w.get("currentPressureHpa")
+                if p_atm is not None and p_hpa is not None and isinstance(p_hpa, (int, float)) and p_hpa >= 50:
+                    atm_lbl = f"{int(p_atm)} ({p_atm:.2f} atm)" if p_atm == int(p_atm) else f"{p_atm:.2f} atm"
+                    return f"{atm_lbl} / {round(p_hpa)} hPa"
+                if p_atm is not None:
+                    return f"{int(p_atm) if p_atm == int(p_atm) else round(p_atm, 2)} atm"
+                if p_hpa is not None:
+                    return f"{p_hpa} hPa" if isinstance(p_hpa, (int, float)) and p_hpa >= 50 else f"{p_hpa}"
+                return "N/A"
+
             rows = "\n".join(
                 f"| **{w.get('apiaryName', 'Apiary')}** | {_fmt_metric(w.get('outsideTemp'), '°C')} "
                 f"({_fmt_metric(w.get('todayMin'), '°C')}–{_fmt_metric(w.get('todayMax'), '°C')}) | "
                 f"{_fmt_metric(w.get('outsideHumidity'), '%')} | {_fmt_metric(w.get('outsideWind'), ' km/h')} | "
-                f"{w.get('conditionText', 'N/A')} | **{str(w.get('flightViability', 'N/A')).upper()}** |"
+                f"{_fmt_wx_pressure(w)} | {w.get('conditionText', 'N/A')} | **{str(w.get('flightViability', 'N/A')).upper()}** |"
                 for w in weather_map.values()
                 if isinstance(w, dict)
             )
             return (
                 f"### 🌦️ Outside Weather & Foraging Viability — {user_name}\n\n"
-                "| Apiary | Ambient Temp | Humidity | Wind | Sky | Flight Viability |\n"
-                "|:---|:---|:---|:---|:---|:---|\n"
+                "| Apiary | Ambient Temp | Humidity | Wind | Pressure | Sky | Flight Viability |\n"
+                "|:---|:---|:---|:---|:---|:---|:---|\n"
                 f"{rows}\n\n"
                 "**Safety Reminder**: Do not open hives for internal brood inspections when ambient temperature is below 12°C."
             )
@@ -1481,13 +1519,14 @@ def generate_scoped_fallback_response(
             f"| **{d.get('serial', 'N/A')}** | {d.get('hiveCode') or 'Unassigned'} | "
             f"{str(d.get('syncStatus') or 'unknown').upper()} | {_fmt_metric(d.get('batteryPct'), '%')} | "
             f"{_fmt_metric(d.get('broodTempC'), '°C')} | {_fmt_metric(d.get('internalHumidityPct'), '%')} | "
+            f"{_fmt_metric(d.get('pressureAtm'), ' atm') if d.get('pressureAtm') is not None else _fmt_metric(d.get('pressureHpa'), ' hPa')} | "
             f"{_fmt_metric(d.get('hiveWeightKg'), ' kg')} | {_fmt_metric(d.get('acousticHz'), ' Hz')} |"
             for d in synced_devices
         )
         return (
             f"### 📡 IoT Sensor Telemetry — {user_name}\n\n"
-            "| Device Serial | Linked Hive | Status | Battery | Brood Temp | Humidity | Weight | Acoustic |\n"
-            "|:---|:---|:---|:---|:---|:---|:---|:---|\n"
+            "| Device Serial | Linked Hive | Status | Battery | Brood Temp | Humidity | Pressure | Weight | Acoustic |\n"
+            "|:---|:---|:---|:---|:---|:---|:---|:---|:---|\n"
             f"{rows}"
         )
 
@@ -1740,7 +1779,6 @@ async def _stream_beegpt_sse(
                                 logger.warning("beegpt_stream_biosecurity_violation (%s): %s", provider_tag, bio_issues)
                         if cacheable and stream_completed:
                             _set_cached_general_response(cache_key, full_text, provider_tag)
-                        yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
                         yield "data: [DONE]\n\n", provider_tag
                         return
 
@@ -1787,7 +1825,6 @@ async def _stream_beegpt_sse(
                     full_text = "".join(collected).strip()
                     if cacheable and stream_completed:
                         _set_cached_general_response(cache_key, full_text, provider_tag)
-                    yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
                     yield "data: [DONE]\n\n", provider_tag
                     return
 
@@ -1826,7 +1863,6 @@ async def _stream_beegpt_sse(
                 full_text = "".join(collected).strip()
                 if cacheable and stream_completed:
                     _set_cached_general_response(cache_key, full_text, provider_tag)
-                yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
                 yield "data: [DONE]\n\n", provider_tag
                 return
 

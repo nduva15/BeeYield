@@ -5,6 +5,7 @@ import {
   CheckCheck,
   ExternalLink,
   FileAudio,
+  FileText,
   Link2,
   Loader2,
   Lock,
@@ -12,7 +13,6 @@ import {
   MessageCircle,
   Mic,
   Minimize2,
-  Paperclip,
   Phone,
   RefreshCw,
   Send,
@@ -30,6 +30,7 @@ import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterFor
 import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
 import {
   analyzeCebaMedia,
+  getLiveDashboardWeatherSnapshot,
   getUnifiedMessages,
   testCebaMessaging,
   type MessagingLanguage,
@@ -39,6 +40,7 @@ import {
   syncWhatsAppAccountPhone,
   type WhatsAppAccountSyncResponse,
 } from '@/services/whatsappService';
+import { recordWhatsAppTurnInLocalHistory } from '@/lib/ceba-chat-history';
 import { cn } from '@/lib/utils';
 
 type FloatingQuickButton = {
@@ -51,8 +53,7 @@ type FloatingMessage = {
   role: 'user' | 'assistant';
   text: string;
   time: string;
-  provider?: string;
-  mediaType?: 'image' | 'audio';
+  mediaType?: 'image' | 'audio' | 'document';
   mediaPreviewUrl?: string;
   mediaName?: string;
   analysis?: Record<string, unknown> | null;
@@ -168,14 +169,19 @@ function unwrapMediaJson(raw: unknown): {
 function unifiedToFloatingMessage(row: UnifiedMessage): FloatingMessage {
   const { analysis, fusion } = unwrapMediaJson(row.media_analysis_json);
   const rawMediaType = String(row.media_type || '').toLowerCase();
-  const mediaType: 'image' | 'audio' | undefined =
-    rawMediaType === 'image' ? 'image' : rawMediaType === 'audio' || rawMediaType === 'voice' ? 'audio' : undefined;
+  const mediaType: 'image' | 'audio' | 'document' | undefined =
+    rawMediaType === 'image'
+      ? 'image'
+      : rawMediaType === 'document'
+        ? 'document'
+        : rawMediaType === 'audio' || rawMediaType === 'voice'
+          ? 'audio'
+          : undefined;
   return {
     id: row.id || `hist-${row.created_at || Date.now()}`,
     role: row.direction === 'inbound' ? 'user' : 'assistant',
     text: String(row.body || ''),
     time: formatTimeLabel(row.created_at),
-    provider: row.provider || undefined,
     mediaType,
     analysis,
     fusion,
@@ -187,7 +193,6 @@ function buildWelcomeMessage(displayName: string): FloatingMessage {
     id: 'welcome-user-ceba',
     role: 'assistant',
     time: formatTimeLabel(),
-    provider: 'beeyield:account_linked',
     text:
       `🐝 *Karibu, ${displayName}!*\n\n` +
       'You are signed in to your private BeeYield account. Ask about *your hives, apiaries, tasks, or weather* (English, Kiswahili, or Sheng), upload a *comb photo*, or record a *voice note / hive buzz*.',
@@ -244,7 +249,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [pendingMedia, setPendingMedia] = useState<{
     file: File;
-    kind: 'image' | 'audio';
+    kind: 'image' | 'audio' | 'document';
     previewUrl?: string;
   } | null>(null);
   const [messages, setMessages] = useState<FloatingMessage[]>([]);
@@ -264,6 +269,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const documentInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -401,6 +407,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     setBusy(true);
 
     try {
+      const dashboardWeather = await getLiveDashboardWeatherSnapshot().catch(() => null);
       const res = await testCebaMessaging({
         prompt: cleanText,
         message: cleanText,
@@ -408,17 +415,24 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
         language: targetLang,
         execute_tools: true,
         deliver: false,
+        dashboard_weather: dashboardWeather,
       });
       const replyText =
         (typeof res.reply === 'string' && res.reply.trim()) ||
         'CEBA AI processed your request.';
+      recordWhatsAppTurnInLocalHistory({
+        userId,
+        conversationId: res.conversation_id,
+        userPrompt: cleanText,
+        assistantReply: replyText,
+        createdAt: new Date().toISOString(),
+      });
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
           time: formatTimeLabel(),
-          provider: String(res.ceba_provider || 'ceba:account'),
           text: replyText,
           quickButtons: normalizeQuickButtons(res.buttons),
         },
@@ -432,7 +446,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           id: `err-${Date.now()}`,
           role: 'assistant',
           time: formatTimeLabel(),
-          provider: 'error',
           text: `⚠️ ${msg}`,
         },
       ]);
@@ -443,7 +456,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
 
   const sendAccountMedia = async (
     file: Blob,
-    kind: 'image' | 'audio',
+    kind: 'image' | 'audio' | 'document',
     filename: string,
     caption: string,
     previewUrl?: string,
@@ -463,7 +476,11 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       mediaName: filename,
       text:
         caption.trim() ||
-        (kind === 'image' ? `📷 Uploaded comb/hive photo (${filename})` : `🎙️ Sent audio (${filename})`),
+        (kind === 'image'
+          ? `📷 Uploaded comb/hive photo (${filename})`
+          : kind === 'document'
+            ? `📄 Uploaded document (${filename})`
+            : `🎙️ Sent audio (${filename})`),
     };
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
@@ -472,7 +489,25 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
 
     try {
       const b64 = await readFileAsBase64(file);
-      const mimeType = file.type || (kind === 'image' ? 'image/jpeg' : 'audio/webm');
+      const ext = filename.includes('.') ? filename.split('.').pop()?.toLowerCase() || '' : '';
+      const docExtMime: Record<string, string> = {
+        pdf: 'application/pdf',
+        txt: 'text/plain',
+        csv: 'text/csv',
+        md: 'text/markdown',
+        json: 'application/json',
+        doc: 'application/msword',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        xls: 'application/vnd.ms-excel',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      };
+      const mimeType =
+        file.type ||
+        (kind === 'image'
+          ? 'image/jpeg'
+          : kind === 'document'
+            ? docExtMime[ext] || 'application/pdf'
+            : 'audio/webm');
       const res = await analyzeCebaMedia({
         mediaType: kind,
         mediaBase64: b64,
@@ -484,8 +519,18 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       });
       const analysis = (res.analysis || null) as Record<string, unknown> | null;
       const fusion = (res.fusion || null) as Record<string, unknown> | null;
-      const liveProvider =
-        strField(analysis, 'dsp_mode', 'source', 'status') || `beevision:${kind}`;
+      const replyText = String(res.reply || 'Media analyzed.');
+      const historyPrompt =
+        res.transcript && typeof res.transcript === 'string' && res.transcript.trim()
+          ? `${userMsg.text}\n🎙️ "${res.transcript.trim()}"`
+          : userMsg.text;
+      recordWhatsAppTurnInLocalHistory({
+        userId,
+        conversationId: res.conversation_id,
+        userPrompt: historyPrompt,
+        assistantReply: replyText,
+        createdAt: new Date().toISOString(),
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -493,8 +538,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           role: 'assistant',
           time: formatTimeLabel(),
           mediaType: kind,
-          provider: liveProvider,
-          text: String(res.reply || 'Media analyzed.'),
+          text: replyText,
           analysis,
           fusion,
           quickButtons: normalizeQuickButtons(res.quick_reply_buttons),
@@ -509,7 +553,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           id: `errm-${Date.now()}`,
           role: 'assistant',
           time: formatTimeLabel(),
-          provider: 'error',
           text: `⚠️ ${msg}`,
         },
       ]);
@@ -529,7 +572,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     await sendAccountText(input);
   };
 
-  const handleFilePick = (kind: 'image' | 'audio', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePick = (kind: 'image' | 'audio' | 'document', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -609,7 +652,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     const colossTier = strField(analysis, 'coloss_tier');
     const transcript = strField(analysis, 'transcript');
     const acousticState = strField(analysis, 'acoustic_state');
-    const dspMode = strField(analysis, 'dsp_mode');
     const status = strField(analysis, 'status');
     const fusionStatus = strField(fusion, 'status', 'alert_code', 'decision');
     const disclosure = strField(analysis, 'clinical_disclosure');
@@ -620,7 +662,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       colossTier ||
       transcript ||
       acousticState ||
-      dspMode ||
       fusionStatus ||
       status === 'optical_quality_rejected',
     );
@@ -652,11 +693,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           {acousticState && (
             <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-900">
               Audio: {acousticState}
-            </span>
-          )}
-          {dspMode && (
-            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">
-              {dspMode}
             </span>
           )}
           {fusionStatus && (
@@ -1005,11 +1041,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                           <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                           {renderDiagnosticSummary(msg)}
                           <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
-                            {msg.provider && !isUser && (
-                              <span className="truncate max-w-[170px] rounded bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-500">
-                                {msg.provider}
-                              </span>
-                            )}
                             <span>{msg.time}</span>
                             {isUser && <CheckCheck className="h-3 w-3 text-sky-500" />}
                           </div>
@@ -1055,6 +1086,8 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                         alt="Preview"
                         className="h-8 w-8 rounded object-cover border border-emerald-300"
                       />
+                    ) : pendingMedia.kind === 'document' ? (
+                      <FileText className="h-5 w-5 shrink-0 text-sky-700" />
                     ) : (
                       <FileAudio className="h-5 w-5 shrink-0 text-emerald-700" />
                     )}
@@ -1087,9 +1120,16 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                   onChange={(e) => handleFilePick('image', e)}
                 />
                 <input
+                  ref={documentInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.csv,.md,.json,.doc,.docx,.xls,.xlsx,application/pdf,text/plain,text/csv,text/markdown,application/json,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={(e) => handleFilePick('document', e)}
+                />
+                <input
                   ref={audioInputRef}
                   type="file"
-                  accept="audio/*"
+                  accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.webm,.aac,.amr"
                   className="hidden"
                   onChange={(e) => handleFilePick('audio', e)}
                 />
@@ -1107,11 +1147,21 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                 <button
                   type="button"
                   disabled={busy || recording}
+                  onClick={() => documentInputRef.current?.click()}
+                  title="Upload document (PDF, CSV, TXT, Word, Excel)"
+                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-sky-700 disabled:opacity-40"
+                >
+                  <FileText className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy || recording}
                   onClick={() => audioInputRef.current?.click()}
-                  title="Upload hive audio (Edge Sound v5.0)"
+                  title="Upload audio file (MP3, WAV, OGG, M4A)"
                   className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
                 >
-                  <Paperclip className="h-4 w-4" />
+                  <FileAudio className="h-4 w-4" />
                 </button>
 
                 <input

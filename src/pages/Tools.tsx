@@ -772,7 +772,7 @@ const Tools = () => {
               Our Technology
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-              Meet the tech stack behind your programme.
+              Meet the BeeYield platform behind your programme.
             </h2>
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
               Every device and AI layer supports our field beekeepers and partner farms — from
@@ -840,8 +840,8 @@ const Tools = () => {
                     Image Analysis (Frame &amp; Entrance AI)
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                    Upload bee, entrance, or brood frame photos for SAHI 640×640 Varroa mite and
-                    Deformed Wing Virus screening, BeeImage crop classification, and entrance video
+                    Upload bee, entrance, or brood frame photos for Varroa mite and
+                    Deformed Wing Virus screening, single-bee health classification, and entrance video
                     foraging traffic tracking.
                   </p>
                 </div>
@@ -909,7 +909,7 @@ const Tools = () => {
                     On-Device Audio Diagnostics
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
-                    Sound Analysis (Edge v4 Pipeline)
+                    Sound Analysis (On-Device Audio)
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                     Record or upload a 10–30 second entrance sample calibrated for{" "}

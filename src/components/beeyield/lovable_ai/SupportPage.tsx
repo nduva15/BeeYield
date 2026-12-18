@@ -337,9 +337,7 @@ export default function SupportPage({
             <Contact icon={MapPin} label="Location" value="Kibwezi, Kenya" />
             <div className="space-y-2 w-full lg:w-64">
               <a
-                href="https://docs.lovable.dev"
-                target="_blank"
-                rel="noreferrer"
+                href="mailto:info@beeyield.com"
                 className="w-full h-10 px-4 rounded-xl border border-border text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-muted transition-colors"
               >
                 <Activity className="w-4 h-4" /> Troubleshooting
@@ -535,7 +533,7 @@ export default function SupportPage({
               <Send className="w-10 h-10 mx-auto text-honey mb-3 opacity-60" />
               <p className="font-semibold text-foreground">No Tickets Found</p>
               <p className="text-xs text-muted-foreground mt-1">
-                All support channels are synchronized with backend and Supabase
+                All support channels are synchronized with your BeeYield account
               </p>
               <button
                 type="button"

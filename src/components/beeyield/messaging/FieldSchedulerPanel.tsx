@@ -125,6 +125,8 @@ export interface DispatchDueJobsResult {
 export interface FieldSchedulerPanelProps {
   jobs: ScheduledJob[];
   checklist: MorningChecklistResponse | null;
+  apiaries?: Array<{ id?: string; name?: string | null }>;
+  hives?: Array<{ id?: string; hive_code?: string | null; name?: string | null; nickname?: string | null }>;
   voiceResult?: VoiceToLogResult | null;
   pollinationResult?: PollinationPlanResult | null;
   dispatchResult?: DispatchDueJobsResult | null;
@@ -174,12 +176,12 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 const VOICE_EXAMPLES: { label: string; text: string }[] = [
   {
-    label: 'EN: Hive 14 Syrup + Hive 9 Queen Cells',
-    text: 'Just fed Hive 14 sugar syrup and saw two queen cells in Hive 9—remind me to re-check Hive 9 on Thursday at 6 AM',
+    label: 'EN: Feeding + Queen Check',
+    text: 'Fed primary hive sugar syrup and observed queen cells—remind me to re-check on Thursday at 6 AM',
   },
   {
-    label: 'SW: Mzinga 14 Sharubati + Mzinga 9 Malkia',
-    text: 'Nimelisha Mzinga 14 sharubati ya sukari na nimeona seli mbili za malkia katika Mzinga 9—nikumbushe kukagua Mzinga 9 Alhamisi saa 12 asubuhi',
+    label: 'SW: Kulisha + Kukagua Malkia',
+    text: 'Nimelisha mzinga sharubati ya sukari na nimeona seli za malkia—nikumbushe kukagua Alhamisi saa 12 asubuhi',
   },
 ];
 
@@ -239,6 +241,8 @@ function formatDueAt(iso: string): string {
 export const FieldSchedulerPanel: React.FC<FieldSchedulerPanelProps> = ({
   jobs,
   checklist,
+  apiaries = [],
+  hives = [],
   voiceResult,
   pollinationResult,
   dispatchResult,
@@ -262,18 +266,18 @@ export const FieldSchedulerPanel: React.FC<FieldSchedulerPanelProps> = ({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechSupported = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
 
-  // Pollination & Spray Safety state
+  // Pollination & Spray Safety state (sourced from real user apiaries/hives when available)
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const twoWeeksIso = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
     return d.toISOString().slice(0, 10);
   }, []);
-  const [farmBlock, setFarmBlock] = useState('Block B');
+  const [farmBlock, setFarmBlock] = useState(() => String(apiaries[0]?.name || '').trim());
   const [cropType, setCropType] = useState<PollinationCropType>('avocado');
   const [bloomStartDate, setBloomStartDate] = useState(todayIso);
   const [bloomEndDate, setBloomEndDate] = useState(twoWeeksIso);
-  const [hiveCount, setHiveCount] = useState('12');
+  const [hiveCount, setHiveCount] = useState(() => (hives.length > 0 ? String(hives.length) : ''));
   const [sprayScheduledAt, setSprayScheduledAt] = useState('');
   const [sprayChemical, setSprayChemical] = useState('');
   const [localPollinationResult, setLocalPollinationResult] =
@@ -479,7 +483,7 @@ export const FieldSchedulerPanel: React.FC<FieldSchedulerPanelProps> = ({
               rows={3}
               value={utterance}
               onChange={(e) => setUtterance(e.target.value)}
-              placeholder='e.g. "Just fed Hive 14 sugar syrup and saw two queen cells in Hive 9—remind me to re-check Hive 9 on Thursday at 6 AM"'
+              placeholder='Speak or type a field observation and reminder...'
               className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 pr-12 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 resize-y"
             />
             {speechSupported && (
@@ -638,7 +642,7 @@ export const FieldSchedulerPanel: React.FC<FieldSchedulerPanelProps> = ({
               type="text"
               value={farmBlock}
               onChange={(e) => setFarmBlock(e.target.value)}
-              placeholder="e.g. Block B"
+              placeholder="Apiary or farm block"
               required
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />

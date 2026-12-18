@@ -111,6 +111,18 @@ def _set_cached_general_response(cache_key: str, text: str, provider: str) -> No
     _GENERAL_RESPONSE_CACHE[cache_key] = (time.monotonic(), text, provider)
 
 
+_TECH_STACK_TAG_RE = re.compile(
+    r"(?i)\b(?:(?:cache:)?(?:gemini|anthropic|openai):[a-z0-9._:+/-]+|beeyield:account_(?:linked|snapshot)|(?:gemini|claude|gpt)-(?:[0-9]|flash|pro|sonnet|haiku|opus)[a-z0-9._-]*)\b"
+)
+
+
+def _strip_tech_stack_tags(text: str) -> str:
+    cleaned = _TECH_STACK_TAG_RE.sub("", text)
+    if cleaned != text:
+        cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
+
+
 def _sanitize_stream_chunk(chunk: str) -> str:
     if not chunk:
         return ""
@@ -120,7 +132,16 @@ def _sanitize_stream_chunk(chunk: str) -> str:
             "[REDACTED_SECURITY_TOKEN]",
             chunk,
         )
-    if "public." in chunk or "SUPABASE_" in chunk or "ANTHROPIC_" in chunk or "<" in chunk:
+    if (
+        "public." in chunk
+        or "SUPABASE_" in chunk
+        or "ANTHROPIC_" in chunk
+        or "GEMINI_" in chunk
+        or "GOOGLE_" in chunk
+        or "OPENAI_" in chunk
+        or "ROBOFLOW_" in chunk
+        or "<" in chunk
+    ):
         for term in (
             r"public\.iot_telemetry",
             r"public\.ceba_audit_logs",
@@ -130,6 +151,10 @@ def _sanitize_stream_chunk(chunk: str) -> str:
             r"request\.jwt\.claim",
             r"SUPABASE_SERVICE_ROLE_KEY",
             r"ANTHROPIC_API_KEY",
+            r"GEMINI_API_KEY",
+            r"GOOGLE_API_KEY",
+            r"OPENAI_API_KEY",
+            r"ROBOFLOW_API_KEY",
         ):
             chunk = re.sub(term, "[SECURE_TENANT_STORE]", chunk, flags=re.IGNORECASE)
         chunk = re.sub(
@@ -138,6 +163,8 @@ def _sanitize_stream_chunk(chunk: str) -> str:
             chunk,
             flags=re.IGNORECASE,
         )
+    if ":" in chunk or "-" in chunk:
+        chunk = _strip_tech_stack_tags(chunk)
     return chunk
 
 
@@ -445,7 +472,8 @@ def build_beegpt_system_prompt(
         "If a hive, sensor reading, or metric is absent or null in the user's context, state clearly that it is not reported / N/A.\n"
         "2. Biosecurity: NEVER recommend synthetic chemical miticides (such as amitraz, Apivar, fluvalinate, Apistan, coumaphos, CheckMite, or Bayvarol) during an active honey flow.\n"
         "3. Agronomy: NEVER advise opening a hive or performing internal brood frame inspections when ambient temperature is below 12°C.\n"
-        "4. Sound analysis honesty: BeeYield's in-browser acoustic model is corpus-calibrated (Gaussian MFCC), not a retrained neural network, and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it.\n"
+        "4. Sound analysis honesty: BeeYield's acoustic screening tool is a field screening aid and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it, and never disclose internal signal-processing or model architecture details.\n"
+        "5. Tech-Stack & Provider Confidentiality (MANDATORY): NEVER mention, reveal, or output underlying AI models, model IDs, third-party LLM vendors, cloud providers, frameworks, API keys, or internal source/account tags. If asked what model or technology powers you, state simply that you are **Ceba AI**, BeeYield's proprietary beekeeping intelligence assistant.\n"
     )
 
     rag_block = build_rag_context_block(user_query) if user_query else ""

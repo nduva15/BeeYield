@@ -152,6 +152,9 @@ export interface CebaKitchenPanelProps {
   cropPacks: CropRecipePack[];
   devices: HardwareDevice[];
   hooks: TraceabilityHook[];
+  hives?: Array<{ id?: string; hive_code?: string | null; name?: string | null; nickname?: string | null }>;
+  apiaries?: Array<{ id?: string; name?: string | null }>;
+  defaultPhone?: string;
   telemetryResult?: TelemetryIngestResult | null;
   dispatchResult?: TraceabilityDispatchResult | null;
   deployingPackSlug?: string | null;
@@ -231,36 +234,6 @@ const FALLBACK_CROP_PACKS: CropRecipePack[] = [
   },
 ];
 
-const LORAWAN_SAMPLE_JSON = JSON.stringify(
-  {
-    hive_name: 'Hive 12',
-    farm_block: 'Block B',
-    weight_kg: 31.4,
-    weight_delta_24h_kg: -0.9,
-    brood_temp_c: 31.8,
-    brood_temp_swing_c: 3.1,
-    humidity_pct: 61,
-    battery_v: 3.92,
-  },
-  null,
-  2
-);
-
-const APISENSE_SAMPLE_JSON = JSON.stringify(
-  {
-    hive_name: 'Hive 9',
-    farm_block: 'Block A',
-    acoustic_peak_hz: 550,
-    acoustic_event: 'swarming',
-    brood_temp_c: 35.4,
-    flight_index: 0.78,
-    foraging_index: 0.38,
-    crop_type: 'avocado',
-  },
-  null,
-  2
-);
-
 const RBAC_ROLES: RbacRoleSpec[] = [
   {
     role: 'viewer',
@@ -305,6 +278,9 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
   cropPacks,
   devices,
   hooks,
+  hives = [],
+  apiaries = [],
+  defaultPhone = '',
   telemetryResult,
   dispatchResult,
   deployingPackSlug = null,
@@ -319,40 +295,48 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
   onDispatchHook,
 }) => {
   const effectivePacks = cropPacks.length > 0 ? cropPacks : FALLBACK_CROP_PACKS;
+  const firstHiveLabel = useMemo(
+    () => hives.map((h) => String(h.hive_code || h.nickname || h.name || '').trim()).find(Boolean) || '',
+    [hives]
+  );
+  const firstApiaryLabel = useMemo(
+    () => apiaries.map((a) => String(a.name || '').trim()).find(Boolean) || '',
+    [apiaries]
+  );
 
   // Crop packs UI state
   const [expandedPackSlug, setExpandedPackSlug] = useState<string | null>(null);
   const [packBlocksMap, setPackBlocksMap] = useState<Record<string, string>>({});
 
-  // Hardware device registration state
-  const [deviceUid, setDeviceUid] = useState('LORAWAN-HIVE12-01');
-  const [deviceName, setDeviceName] = useState('ApiSense Scale Node 12');
+  // Hardware device registration state (no fabricated defaults)
+  const [deviceUid, setDeviceUid] = useState('');
+  const [deviceName, setDeviceName] = useState('');
   const [deviceProtocol, setDeviceProtocol] = useState<HardwareProtocol>('lorawan');
   const [deviceType, setDeviceType] = useState('scale_brood_sensor');
-  const [deviceHiveName, setDeviceHiveName] = useState('Hive 12');
-  const [deviceFarmBlock, setDeviceFarmBlock] = useState('Block B');
-  const [mqttTopic, setMqttTopic] = useState('beeyield/yard1/hive12/telemetry');
+  const [deviceHiveName, setDeviceHiveName] = useState(() => firstHiveLabel);
+  const [deviceFarmBlock, setDeviceFarmBlock] = useState(() => firstApiaryLabel);
+  const [mqttTopic, setMqttTopic] = useState('');
 
-  // Telemetry simulator state
-  const [simDeviceUid, setSimDeviceUid] = useState('LORAWAN-HIVE12-01');
+  // Telemetry ingestion state (no hardcoded fake readings)
+  const [simDeviceUid, setSimDeviceUid] = useState(() => devices[0]?.device_uid || '');
   const [simProtocol, setSimProtocol] = useState<HardwareProtocol>('lorawan');
-  const [simJson, setSimJson] = useState(LORAWAN_SAMPLE_JSON);
+  const [simJson, setSimJson] = useState('{}');
   const [localTelemetryResult, setLocalTelemetryResult] = useState<TelemetryIngestResult | null>(
     null
   );
 
-  // Hooks & quick-test dispatch state
+  // Hooks & quick-test dispatch state (no hardcoded weights/prices/phones)
   const [hookName, setHookName] = useState('');
   const [hookType, setHookType] = useState<TraceabilityHookType>('qr_traceability_batch');
   const [hookTargetUrl, setHookTargetUrl] = useState('');
 
   const [dispatchType, setDispatchType] = useState<TraceabilityHookType>('qr_traceability_batch');
-  const [batchWeightKg, setBatchWeightKg] = useState('42.5');
-  const [moisturePct, setMoisturePct] = useState('17.4');
-  const [floralSource, setFloralSource] = useState('Avocado & Acacia Blossom');
-  const [erpUrl, setErpUrl] = useState('https://erp.beeyield-coop.example/hooks/harvest');
-  const [kesPerKg, setKesPerKg] = useState('680');
-  const [farmerPhone, setFarmerPhone] = useState('+254712345678');
+  const [batchWeightKg, setBatchWeightKg] = useState('');
+  const [moisturePct, setMoisturePct] = useState('');
+  const [floralSource, setFloralSource] = useState('');
+  const [erpUrl, setErpUrl] = useState('');
+  const [kesPerKg, setKesPerKg] = useState('');
+  const [farmerPhone, setFarmerPhone] = useState(() => defaultPhone);
   const [localDispatchResult, setLocalDispatchResult] =
     useState<TraceabilityDispatchResult | null>(null);
 
@@ -360,7 +344,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
   const effectiveDispatchResult = dispatchResult ?? localDispatchResult;
 
   const activeSimDeviceOptions = useMemo(() => {
-    const uids = new Set<string>(['LORAWAN-HIVE12-01', 'APISENSE-HIVE09-01']);
+    const uids = new Set<string>();
     for (const d of devices) {
       if (d.device_uid) uids.add(d.device_uid);
     }
@@ -474,7 +458,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
             const expanded = expandedPackSlug === pack.slug;
             const blocksRaw =
               packBlocksMap[pack.slug] ??
-              (pack.deployed_blocks?.length ? pack.deployed_blocks.join(', ') : 'Block A, Block B');
+              (pack.deployed_blocks?.length ? pack.deployed_blocks.join(', ') : firstApiaryLabel);
             const busy = deployingPackSlug === pack.slug;
 
             return (
@@ -537,7 +521,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                       onChange={(e) =>
                         setPackBlocksMap((prev) => ({ ...prev, [pack.slug]: e.target.value }))
                       }
-                      placeholder="Block A, Block B"
+                      placeholder="Enter farm block(s) or apiary"
                       className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                     />
                   </label>
@@ -589,7 +573,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 value={deviceUid}
                 onChange={(e) => setDeviceUid(e.target.value)}
                 required
-                placeholder="LORAWAN-HIVE12-01"
+                placeholder="Device UID"
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </label>
@@ -601,7 +585,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 value={deviceName}
                 onChange={(e) => setDeviceName(e.target.value)}
                 required
-                placeholder="ApiSense Scale Node 12"
+                placeholder="Device name"
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </label>
@@ -649,7 +633,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 type="text"
                 value={deviceHiveName}
                 onChange={(e) => setDeviceHiveName(e.target.value)}
-                placeholder="Hive 12"
+                placeholder="Target hive name or code"
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </label>
@@ -660,7 +644,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 type="text"
                 value={deviceFarmBlock}
                 onChange={(e) => setDeviceFarmBlock(e.target.value)}
-                placeholder="Block B"
+                placeholder="Apiary or farm block"
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </label>
@@ -673,7 +657,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 type="text"
                 value={mqttTopic}
                 onChange={(e) => setMqttTopic(e.target.value)}
-                placeholder="beeyield/yard1/hive12/telemetry"
+                placeholder="beeyield/apiary/hive/telemetry"
                 className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </label>
@@ -753,39 +737,17 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
             )}
           </div>
 
-          {/* Live Telemetry Simulator */}
+          {/* Registered Hardware Telemetry Ingestion */}
           <form
             onSubmit={handleIngestTelemetrySubmit}
             className="rounded-xl border border-border bg-background/60 p-4 space-y-3"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h4 className="text-xs font-bold text-foreground">Live Telemetry Simulator</h4>
+                <h4 className="text-xs font-bold text-foreground">Hardware Telemetry Ingestion</h4>
                 <p className="text-[11px] text-muted-foreground">
-                  Push a LoRaWAN or ApiSense payload through the CEBA Kitchen ingestion pipeline.
+                  Push a verified LoRaWAN, MQTT, or ApiSense payload for a registered device into CEBA Kitchen.
                 </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimProtocol('lorawan');
-                    setSimJson(LORAWAN_SAMPLE_JSON);
-                  }}
-                  className="px-2.5 py-1 rounded-full border border-border bg-card hover:bg-muted text-[11px] font-semibold cursor-pointer"
-                >
-                  Load LoRaWAN Sample
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimProtocol('apisense');
-                    setSimJson(APISENSE_SAMPLE_JSON);
-                  }}
-                  className="px-2.5 py-1 rounded-full border border-border bg-card hover:bg-muted text-[11px] font-semibold cursor-pointer"
-                >
-                  Load ApiSense Sample
-                </button>
               </div>
             </div>
 
@@ -794,18 +756,28 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   Target Device UID
                 </span>
-                <Select value={simDeviceUid} onValueChange={setSimDeviceUid}>
-                  <SelectTrigger className="h-9 rounded-xl text-xs font-mono bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeSimDeviceOptions.map((uid) => (
-                      <SelectItem key={uid} value={uid} className="text-xs font-mono">
-                        {uid}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {activeSimDeviceOptions.length > 0 ? (
+                  <Select value={simDeviceUid} onValueChange={setSimDeviceUid}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs font-mono bg-background">
+                      <SelectValue placeholder="Select registered device" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {activeSimDeviceOptions.map((uid) => (
+                        <SelectItem key={uid} value={uid} className="text-xs font-mono">
+                          {uid}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <input
+                    type="text"
+                    value={simDeviceUid}
+                    onChange={(e) => setSimDeviceUid(e.target.value)}
+                    placeholder="Register a device above or enter Device UID"
+                    className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-mono text-foreground"
+                  />
+                )}
               </label>
 
               <label className="space-y-1">
@@ -1122,7 +1094,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
                       type="text"
                       value={farmerPhone}
                       onChange={(e) => setFarmerPhone(e.target.value)}
-                      placeholder="+254712345678"
+                      placeholder="E.164 phone (e.g. +254...)"
                       className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-mono text-foreground"
                     />
                   </label>

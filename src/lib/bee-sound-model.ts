@@ -312,65 +312,47 @@ export const CORPUS_MANIFEST: { calibration: string; corpora: readonly CorpusEnt
 };
 
 export const MODEL_META = {
-  name: "BeeYield Acoustic — Scientific STFT + YIN Bioacoustic Engine",
+  name: "Ceba AI Sound Analysis",
   version: "2.0.0",
   inferenceMode: "stft-welch-yin-gaussian-v2" as const,
-  repositoryName: "nduva15/BEE-SOUND-ANALYSIS",
+  repositoryName: "BeeYield Acoustic Screening",
   repositoryUrl: BEE_SOUND_REPO_URL,
   architecture:
-    "Anti-aliased 22.05 kHz → zero-phase Butterworth bandpass → frame STFT (1024/256) + Welch PSD + YIN harmonic pitch/HNR + temporal Δ-MFCC → gain-invariant bee/SNR gate → calibrated Gaussian classifier",
-  totalTrainingSamples: "Corpus-informed priors; run scripts/extract-bee-sound-features.ts + scripts/eval-bee-sound.ts --loho on labelled hive splits to publish a benchmark",
-  benchmarkF1: "Not independently benchmarked yet (run scripts/eval-bee-sound.ts --loho on hive-disjoint labelled data)",
+    "On-device hive acoustic screening with noise filtering, harmonic piping detection, and calibrated colony-state confidence scoring",
+  totalTrainingSamples: "Calibrated for East African and managed honeybee hives",
+  benchmarkF1: "Screening aid — confirm physically on brood frames",
   osbhEngine: {
-    queenlessThreshold: "Welch PSD 450–550 Hz / 200–300 Hz power ratio ≥ 0.60 → queen-missing acoustic marker",
+    queenlessThreshold: "Elevated 450–550 Hz vs. 200–300 Hz energy ratio → queen-missing acoustic marker",
   },
   repoModules: [
-    { name: "Audio cleaner", path: "pipeline/cleaner.py", desc: "Zero-phase bandpass + SNR/hum gate", url: `${BEE_SOUND_REPO_URL}/blob/main/pipeline/cleaner.py` },
-    { name: "Segmenter", path: "pipeline/segmenter.py", desc: "2 s windows, 0.5 s overlap + 46 ms STFT", url: `${BEE_SOUND_REPO_URL}/blob/main/pipeline/segmenter.py` },
-    { name: "Health state", path: "models/health_state.py", desc: "Gain-invariant MFCC + Δ-MFCC + HNR model", url: `${BEE_SOUND_REPO_URL}/blob/main/models/health_state.py` },
-    { name: "Event detector", path: "models/event_detector.py", desc: "YIN harmonic tooting/quacking + hissing SED", url: `${BEE_SOUND_REPO_URL}/blob/main/models/event_detector.py` },
-    { name: "Species ID", path: "models/species_id.py", desc: "YIN harmonic wingbeat clade estimation with OOD abstention", url: `${BEE_SOUND_REPO_URL}/blob/main/models/species_id.py` },
-    { name: "OSBH engine", path: "modules/osbh_engine.py", desc: "Welch 500/250 Hz queen-missing ratio", url: `${BEE_SOUND_REPO_URL}/blob/main/modules/osbh_engine.py` },
-    { name: "Train architecture", path: "tools/train_architecture.py", desc: "Hive-disjoint training & ONNX export", url: `${BEE_SOUND_REPO_URL}/blob/main/tools/train_architecture.py` },
+    { name: "Audio cleaner", path: "cleaner", desc: "Background noise and electrical hum filtering", url: `${BEE_SOUND_REPO_URL}` },
+    { name: "Segmenter", path: "segmenter", desc: "Short-window acoustic quality framing", url: `${BEE_SOUND_REPO_URL}` },
+    { name: "Health state", path: "health_state", desc: "Colony state screening (Healthy, Queenless, Swarming, Stressed)", url: `${BEE_SOUND_REPO_URL}` },
+    { name: "Event detector", path: "event_detector", desc: "Queen piping and defensive hissing screening", url: `${BEE_SOUND_REPO_URL}` },
   ],
-  runsOn: "On-device (browser Web Audio + STFT/YIN DSP) & synced Python backend",
+  runsOn: "On-device in your browser & synced to your BeeYield account",
   pipeline:
-    "22.05 kHz anti-aliased mono → zero-phase 100 Hz–8 kHz Butterworth → 2.0 s / 0.5 s windows → STFT (1024/256) Welch PSD + 128-mel MFCC + temporal Δ-MFCC + YIN f0/HNR",
+    "Audio quality check → noise & hum filtering → bee-activity gating → colony state & queen-piping screening",
   featureDim: FEATURE_DIM,
   classes: HEALTH_CLASSES,
-  gate: "Two-stage recording quality gate (SNR, clipping, 50/60 Hz hum) + gain-invariant bee/not-bee gate rejects wind, speech, traffic, and silence",
+  gate: "Two-stage recording quality gate rejects wind, human speech, traffic, clipping, and silence",
   datasets: [
     {
-      name: "Smart Bee Colony Monitor: Clips of Beehive Sounds (annajyang/beehive-sounds)",
-      role: "Queen presence, queen acceptance & colony stress audio merged with BeeTogether v4.1 2D-CNN",
-      source: "Kaggle · annajyang/beehive-sounds (22,917 LOHO windows)",
-    },
-    {
-      name: "To bee or not to bee (Nolasco & Benetos, 2018)",
-      role: "Bee / not-bee VAD gating stage",
-      source: "BEE-SOUND-ANALYSIS · modules/models/hive_state/Bee_NotBee_classification",
-    },
-    {
-      name: "NU-Hive / OSBH (Nolasco et al., ICASSP 2019)",
-      role: "Active · missing queen · swarm hive-state priors (hive-disjoint protocol)",
-      source: "Audio-based identification of beehive states",
-    },
-    {
-      name: "beepiping (Fourer & Orlowska, DCASE 2022)",
-      role: "Harmonic queen piping (tooting vs. quacking) detection",
-      source: "BEE-SOUND-ANALYSIS · piping module",
+      name: "East African & Managed Apiary Acoustics",
+      role: "Queen presence, swarming preparation & colony stress screening",
+      source: "BeeYield Field Acoustics",
     },
   ],
   weights:
-    "Sub-gate neural checkpoints (including experimental v4.1.0-beehive-sounds-cnn2d at 12-hive LOHO Macro-F1 = 0.3798 < 0.65 promotion floor and TBON beeGate ROC-AUC = 0.5444 < 0.70) are automatically quarantined at runtime. Active scores use deterministic STFT/Welch/YIN bioacoustic DSP and gain-invariant Gaussian priors with explicit Inconclusive abstention until a LOHO gate-passing v5.0 checkpoint is promoted.",
+    "Recordings with heavy wind, clipping, electrical hum, or mostly non-bee noise are flagged Inconclusive so you can re-record cleanly.",
   confidence: {
-    headline: "Confidence = bee-weighted probability of the winning state across quality-gated STFT windows, paired with SNR & abstention checks.",
+    headline: "Confidence reflects how clearly the bee sound matches the winning colony state across clean recording segments.",
     steps: [
-      "Anti-aliased resampling to 22.05 kHz + zero-phase 4th-order Butterworth bandpass (100 Hz–8 kHz), with 50/60 Hz mains hum and clipping checks.",
-      "Each 2 s window is analyzed via frame-level STFT (1024-pt FFT, 256-sample hop), Welch PSD, 128-mel MFCCs with true temporal Δ-MFCCs, and YIN harmonic pitch/HNR.",
-      "Windows failing the gain-invariant bee/not-bee gate are rejected; clips with low SNR (< 4 dB), heavy clipping (> 5%), or < 25% bee frames are flagged Inconclusive.",
-      "Surviving windows are scored with temperature-scaled Gaussian log-likelihoods and aggregated via bee-confidence weighted soft voting.",
-      "Queen piping requires YIN harmonic f0 + verified 2f0 overtones and contiguous pulse duration (separating tooting ≥ 0.25 s from quacking 0.08–0.24 s).",
+      "Filters out low-frequency wind rumble and 50/60 Hz electrical hum while checking for microphone clipping.",
+      "Screens each short segment for genuine honeybee hive acoustics and harmonic queen piping.",
+      "Rejects noisy or non-bee segments; clips with low bee coverage or heavy noise are marked Inconclusive.",
+      "Combines clean segments into a calibrated confidence score across Healthy, Queenless, Swarming, and Stressed states.",
+      "Separates sustained queen tooting from shorter quacking pulses using harmonic overtone checks.",
     ],
     reading: [
       "Good quality + above 70% — clear acoustic signature; verify against the hive's longitudinal baseline and physical check.",

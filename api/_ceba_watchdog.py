@@ -1380,8 +1380,12 @@ async def _load_recent_readings_and_context(user_id: str, hive_name: str) -> Tup
     """Load real sensor readings if any exist + user context; preserve sensors_connected=False if none."""
     readings: List[Dict[str, Any]] = []
     sb_rows = await _sb_get_rows(
-        f"ceba_sensor_readings?user_id=eq.{quote(user_id, safe='')}&order=observed_at.desc&limit=10"
+        f"ceba_sensor_readings?user_id=eq.{quote(user_id, safe='')}&order=recorded_at.desc&limit=10"
     )
+    if not sb_rows:
+        sb_rows = await _sb_get_rows(
+            f"sensor_readings?user_id=eq.{quote(user_id, safe='')}&order=recorded_at.desc&limit=10"
+        )
     if sb_rows:
         hive_low = hive_name.lower()
         matching = [r for r in sb_rows if str(r.get("hive_name") or r.get("hive_code") or "").strip().lower() == hive_low]
@@ -1444,8 +1448,18 @@ async def handle_watchdog_button_action(
         wx_map = ctx.get("weatherByApiary") if isinstance(ctx.get("weatherByApiary"), dict) else {}
         wx = next(iter(wx_map.values()), {}) if wx_map else {}
 
+        p_hpa = wx.get("pressureHpa") if wx.get("pressureHpa") is not None else wx.get("currentPressureHpa")
+        p_atm = wx.get("pressureAtm")
+        p_str = ""
+        if p_atm is not None:
+            p_str = f", pressure {int(p_atm) if p_atm == int(p_atm) else f'{float(p_atm):.2f}'} atm"
+            if isinstance(p_hpa, (int, float)) and float(p_hpa) >= 50:
+                p_str += f" ({round(float(p_hpa))} hPa MSL)"
+        elif p_hpa is not None:
+            p_str = f", pressure {p_hpa} hPa" if isinstance(p_hpa, (int, float)) and float(p_hpa) >= 50 else f", pressure {p_hpa}"
+
         wx_line = (
-            f"Weather: {wx.get('outsideTemp', 'N/A')}°C, wind {wx.get('outsideWind', 'N/A')} km/h"
+            f"Weather: {wx.get('outsideTemp', 'N/A')}°C, RH {wx.get('outsideHumidity', 'N/A')}%, wind {wx.get('outsideWind', 'N/A')} km/h{p_str}"
             if wx
             else "Weather: No live apiary weather coordinates configured"
         )

@@ -315,7 +315,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     image: "/images/dashboard/dashboard-beeyield-ai.png",
     thumbLabel: "Ceba AI",
     summary:
-      "Ceba AI is BeeYield's dedicated AI beekeeping assistant, combining LLM guidance (Anthropic Claude primary with Google Gemini backup), browser-based sound analysis, and a 25-disease reference library.",
+      "Ceba AI is BeeYield's dedicated AI beekeeping assistant, combining real-time apicultural guidance, on-device sound analysis, and a 25-disease reference library.",
     telemetryInsight:
       "Guides field technicians and partner beekeepers through rapid symptom triage, Varroa/Foulbrood biosecurity rules, and seasonal feeding or swarm-prevention protocols.",
     highlights: [
@@ -1086,9 +1086,8 @@ const Media: React.FC = () => {
                     </p>
                     <h3 className="text-xl font-bold text-neutral-900">Ceba AI</h3>
                     <p className="text-sm text-neutral-600 font-normal leading-relaxed">
-                      BeeYield&apos;s AI beekeeping assistant combining Claude &amp; Gemini
-                      reasoning, 10-minute Open-Meteo weather context, browser sound
-                      analysis, and a 25-disease biosecurity library.
+                      BeeYield&apos;s AI beekeeping assistant combining live apiary weather
+                      context, on-device sound analysis, and a 25-disease biosecurity library.
                     </p>
                     <Link
                       to="/partners"

@@ -150,6 +150,7 @@ _HOURLY_TELEMETRY_KEYS = (
     "wind_80m_kph",
     "wind_gust_kph",
     "pressure_msl_hpa",
+    "surface_pressure_hpa",
     "cloud_pct",
     "precip_mm",
     "rain_prob_pct",
@@ -1212,6 +1213,25 @@ async def execute_agent_tool(
             rh_pct = latest.get("humidity_pct")
             wind_kph = latest.get("wind_10m_kph")
             rain_mm = latest.get("precip_mm")
+            pressure_msl_hpa = latest.get("pressure_msl_hpa")
+            surface_pressure_hpa = latest.get("surface_pressure_hpa")
+            if pressure_msl_hpa is None and hourly_summary:
+                pressure_msl_hpa = hourly_summary.get("latestPressureMslHpa")
+            if surface_pressure_hpa is None and hourly_summary:
+                surface_pressure_hpa = hourly_summary.get("latestSurfacePressureHpa")
+            pressure_atm = (
+                hourly_summary.get("latestPressureAtm")
+                if hourly_summary.get("latestPressureAtm") is not None
+                else (
+                    pressure_msl_hpa
+                    if (isinstance(pressure_msl_hpa, (int, float)) and float(pressure_msl_hpa) < 50)
+                    else (
+                        round(float(pressure_msl_hpa) / 1013.25, 2)
+                        if isinstance(pressure_msl_hpa, (int, float))
+                        else None
+                    )
+                )
+            )
             vpd_kpa = latest.get("vpd_kpa")
             soil_m = latest.get("soil_moisture_0_to_1")
             aqi = latest.get("us_aqi")
@@ -1229,6 +1249,8 @@ async def execute_agent_tool(
                         "latestHumidityPct",
                         "latestWindKph",
                         "latestPrecipMm",
+                        "latestPressureMslHpa",
+                        "latestSurfacePressureHpa",
                         "latestVpdKpa",
                         "latestSoilMoisture",
                         "latestUsAqi",
@@ -1244,6 +1266,21 @@ async def execute_agent_tool(
             rh_pct = hourly_summary.get("latestHumidityPct")
             wind_kph = hourly_summary.get("latestWindKph")
             rain_mm = hourly_summary.get("latestPrecipMm")
+            pressure_msl_hpa = hourly_summary.get("latestPressureMslHpa")
+            surface_pressure_hpa = hourly_summary.get("latestSurfacePressureHpa")
+            pressure_atm = (
+                hourly_summary.get("latestPressureAtm")
+                if hourly_summary.get("latestPressureAtm") is not None
+                else (
+                    pressure_msl_hpa
+                    if (isinstance(pressure_msl_hpa, (int, float)) and float(pressure_msl_hpa) < 50)
+                    else (
+                        round(float(pressure_msl_hpa) / 1013.25, 2)
+                        if isinstance(pressure_msl_hpa, (int, float))
+                        else None
+                    )
+                )
+            )
             vpd_kpa = hourly_summary.get("latestVpdKpa")
             soil_m = hourly_summary.get("latestSoilMoisture")
             aqi = hourly_summary.get("latestUsAqi")
@@ -1284,12 +1321,32 @@ async def execute_agent_tool(
         def _fmt(val: Any, suffix: str = "") -> str:
             return f"{val}{suffix}" if val is not None else "N/A"
 
+        def _fmt_p() -> str:
+            if pressure_atm is not None:
+                atm_s = (
+                    f"{int(pressure_atm)} ({pressure_atm:.2f} atm)"
+                    if float(pressure_atm) == int(float(pressure_atm)) and isinstance(pressure_msl_hpa, (int, float)) and float(pressure_msl_hpa) >= 50
+                    else (
+                        f"{int(pressure_atm)} atm"
+                        if float(pressure_atm) == int(float(pressure_atm))
+                        else f"{float(pressure_atm):.2f} atm"
+                    )
+                )
+                if isinstance(pressure_msl_hpa, (int, float)) and float(pressure_msl_hpa) >= 50:
+                    return f"{atm_s} / {round(float(pressure_msl_hpa))} hPa MSL"
+                return atm_s
+            if pressure_msl_hpa is not None:
+                return f"{pressure_msl_hpa} hPa" if float(pressure_msl_hpa) >= 50 else f"{pressure_msl_hpa}"
+            return "N/A"
+
+        pressure_disp = _fmt_p()
         if is_sw:
             reply = (
                 f"⏱️ *Ripoti ya Saa ya CEBA* ({obs_hr})\n"
                 f"• *Nukta za data*: {total_datapoints} (rekodi {len(matching_rows) or summary_count})\n"
                 f"• *Joto / Unyevu (RH)*: {_fmt(temp_c, '°C')} | {_fmt(rh_pct, '%')}\n"
                 f"• *Upepo / Mvua / VPD*: {_fmt(wind_kph, ' km/h')} | {_fmt(rain_mm, ' mm')} | {_fmt(vpd_kpa, ' kPa')}\n"
+                f"• *Shinikizo la Hewa (Pressure)*: {pressure_disp}\n"
                 f"• *Unyevu wa Udongo / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
                 f"• *Sentinel-2 NDVI (1.5km) / Kuruka*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
                 "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
@@ -1300,6 +1357,7 @@ async def execute_agent_tool(
                 f"• *Total data points*: {total_datapoints} ({len(matching_rows) or summary_count} hourly rows)\n"
                 f"• *Temp / RH*: {_fmt(temp_c, '°C')} | {_fmt(rh_pct, '%')}\n"
                 f"• *Wind / Rain / VPD*: {_fmt(wind_kph, ' km/h')} | {_fmt(rain_mm, ' mm')} | {_fmt(vpd_kpa, ' kPa')}\n"
+                f"• *Pressure*: {pressure_disp}\n"
                 f"• *Soil Moisture / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
                 f"• *Sentinel-2 NDVI (1.5km) / Flight*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
                 "• *IoT Hardware Sensors*: Not connected (sensors_connected: false)."
@@ -1314,6 +1372,9 @@ async def execute_agent_tool(
             "humidity_pct": rh_pct,
             "wind_10m_kph": wind_kph,
             "precip_mm": rain_mm,
+            "pressure_msl_hpa": pressure_msl_hpa,
+            "surface_pressure_hpa": surface_pressure_hpa,
+            "pressure_atm": pressure_atm,
             "vpd_kpa": vpd_kpa,
             "soil_moisture_0_to_1": soil_m,
             "us_aqi": aqi,
@@ -2255,23 +2316,55 @@ async def execute_agent_tool(
             )
             if hr_rows:
                 lh = hr_rows[0]
+                p_msl = lh.get("pressure_msl_hpa")
+                p_atm = (
+                    p_msl
+                    if (isinstance(p_msl, (int, float)) and float(p_msl) < 50)
+                    else (round(float(p_msl) / 1013.25, 2) if isinstance(p_msl, (int, float)) else None)
+                )
                 hourly = {
                     "latestObservedHour": lh.get("observed_hour"),
                     "latestTempC": lh.get("temp_c"),
                     "latestHumidityPct": lh.get("humidity_pct"),
                     "latestWindKph": lh.get("wind_10m_kph"),
                     "latestPrecipMm": lh.get("precip_mm"),
+                    "latestPressureMslHpa": p_msl,
+                    "latestSurfacePressureHpa": lh.get("surface_pressure_hpa"),
+                    "latestPressureAtm": p_atm,
                     "latestFlightVerdict": lh.get("flight_verdict"),
                     "latestNdviForage1500m": lh.get("ndvi_forage_1500m"),
                 }
 
         primary_apiary_name = apiaries[0].get("name") if apiaries else None
+        p_hpa_val = wx_entry.get("pressureHpa") if wx_entry.get("pressureHpa") is not None else hourly.get("latestPressureMslHpa")
+        surf_hpa_val = wx_entry.get("surfacePressureHpa") if wx_entry.get("surfacePressureHpa") is not None else hourly.get("latestSurfacePressureHpa")
+        p_atm_val = (
+            wx_entry.get("pressureAtm")
+            if wx_entry.get("pressureAtm") is not None
+            else (
+                hourly.get("latestPressureAtm")
+                if hourly.get("latestPressureAtm") is not None
+                else (
+                    p_hpa_val
+                    if (isinstance(p_hpa_val, (int, float)) and float(p_hpa_val) < 50)
+                    else (
+                        round(float(p_hpa_val) / 1013.25, 2)
+                        if isinstance(p_hpa_val, (int, float))
+                        else None
+                    )
+                )
+            )
+        )
         weather_summary: Dict[str, Any] = {
             "apiary_name": wx_entry.get("apiaryName") or primary_apiary_name,
             "temp_c": wx_entry.get("outsideTemp") if wx_entry.get("outsideTemp") is not None else hourly.get("latestTempC"),
             "humidity_pct": wx_entry.get("outsideHumidity") if wx_entry.get("outsideHumidity") is not None else hourly.get("latestHumidityPct"),
             "wind_kph": wx_entry.get("outsideWind") if wx_entry.get("outsideWind") is not None else hourly.get("latestWindKph"),
             "precip_mm": wx_entry.get("outsidePrecipMm") if wx_entry.get("outsidePrecipMm") is not None else hourly.get("latestPrecipMm"),
+            "pressure_msl_hpa": p_hpa_val,
+            "surface_pressure_hpa": surf_hpa_val,
+            "pressure_atm": p_atm_val,
+            "pressure_trend": wx_entry.get("pressureTrend"),
             "flight_viability": wx_entry.get("flightViability") or hourly.get("latestFlightVerdict"),
             "condition": wx_entry.get("conditionText"),
         }
@@ -2287,7 +2380,7 @@ async def execute_agent_tool(
             if isinstance(ctx, dict) and isinstance(ctx.get("syncedDevices"), list)
             else []
         )
-        sensors_connected = bool(synced_devices) and any(bool(h.get("has_sensors")) for h in matched_hives)
+        sensors_connected = bool(ctx.get("sensors_connected")) and bool(synced_devices)
 
         hive_summaries: List[Dict[str, Any]] = []
         for h in matched_hives:
@@ -2307,6 +2400,7 @@ async def execute_agent_tool(
                     "latest_temp": h.get("latest_temp") if has_iot else None,
                     "latest_humidity": h.get("latest_humidity") if has_iot else None,
                     "latest_weight": h.get("latest_weight") if has_iot else None,
+                    "latest_pressure": h.get("latest_pressure") if has_iot else None,
                     "latest_inspection": latest_by_hive.get(hid),
                 }
             )
@@ -2316,6 +2410,15 @@ async def execute_agent_tool(
             wx_bits.append(f"{weather_summary['temp_c']}°C")
         if weather_summary["wind_kph"] is not None:
             wx_bits.append(f"wind {weather_summary['wind_kph']} km/h")
+        if weather_summary["pressure_atm"] is not None:
+            pa = float(weather_summary["pressure_atm"])
+            pa_txt = f"{int(pa)} ({pa:.2f} atm)" if (pa == int(pa) and isinstance(p_hpa_val, (int, float)) and float(p_hpa_val) >= 50) else (f"{int(pa)} atm" if pa == int(pa) else f"{pa:.2f} atm")
+            if isinstance(p_hpa_val, (int, float)) and float(p_hpa_val) >= 50:
+                wx_bits.append(f"pressure {pa_txt} / {round(float(p_hpa_val))} hPa")
+            else:
+                wx_bits.append(f"pressure {pa_txt}")
+        elif weather_summary["pressure_msl_hpa"] is not None:
+            wx_bits.append(f"pressure {weather_summary['pressure_msl_hpa']} hPa")
         if weather_summary["flight_viability"]:
             wx_bits.append(f"flight: {weather_summary['flight_viability']}")
         wx_str = ", ".join(wx_bits) if wx_bits else "N/A"

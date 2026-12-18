@@ -136,6 +136,7 @@ export interface WhatsAppCebaTestResponse {
   sensors_connected?: boolean;
   sent?: boolean;
   delivery?: WhatsAppDeliveryResult | null;
+  conversation_id?: string | null;
 }
 
 export interface WhatsAppMessagesResponse {

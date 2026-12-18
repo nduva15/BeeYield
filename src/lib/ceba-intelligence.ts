@@ -2486,15 +2486,11 @@ export async function executeCebaScopedChat(
         }
       }
       if (acc.trim()) {
-        const providerModel =
-          fallbackResp.headers.get("X-Ceba-Model") ||
-          fallbackResp.headers.get("X-Ceba-Provider") ||
-          "ceba-serverless-sse";
         return {
           response: acc.trim(),
           context_payload: contextPayload,
           latency_ms: Date.now() - startedAt,
-          model: providerModel,
+          model: "ceba-ai",
           audit_logged: false,
           target_decision: "TEACHER",
           routing_reason: "serverless_beegpt_fallback",
@@ -2509,7 +2505,7 @@ export async function executeCebaScopedChat(
     response: synthesizeCebaAnswer(query, ctx),
     context_payload: contextPayload,
     latency_ms: Date.now() - startedAt,
-    model: "deterministic-local-synthesis",
+    model: "ceba-ai",
     audit_logged: false,
     target_decision: "STUDENT",
     routing_reason: "deterministic_offline_fallback",

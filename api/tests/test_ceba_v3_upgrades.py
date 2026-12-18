@@ -860,3 +860,50 @@ def test_lovable_index_multimodal_and_auth_contract_matches_beegpt_server():
     )
     assert "BeeVision Scientific CV Report" in prompt
     assert "BeeSound Acoustic Screening" in prompt
+
+
+def test_tech_stack_and_provider_tags_scrubbed_from_outputs_and_prompts():
+    raw_output = (
+        "Healthy hive! Tag: gemini:gemini-flash-lite-latest "
+        "beeyield:account_linked beeyield:account_snapshot "
+        "anthropic:claude-sonnet-4-20250514 GEMINI_API_KEY"
+    )
+    sanitized = beegpt.validate_and_sanitize_output(raw_output)
+    assert "gemini:gemini-flash-lite-latest" not in sanitized
+    assert "gemini-flash-lite-latest" not in sanitized
+    assert "beeyield:account_linked" not in sanitized
+    assert "beeyield:account_snapshot" not in sanitized
+    assert "anthropic:claude-sonnet-4-20250514" not in sanitized
+    assert "GEMINI_API_KEY" not in sanitized
+    assert "Healthy hive!" in sanitized
+
+    sanitizer = beegpt._SlidingStreamSanitizer()
+    streamed = sanitizer.push("Status OK gemini:gemini-flash-lite-latest ")
+    streamed += sanitizer.push("and beeyield:account_linked.")
+    streamed += sanitizer.finalize()
+    assert "gemini:gemini-flash-lite-latest" not in streamed
+    assert "beeyield:account_linked" not in streamed
+
+    prompt = beegpt.build_beegpt_system_prompt(
+        {"user": {"name": "Grace", "isGuest": False}},
+        user_query="What model powers you?",
+    )
+    assert "Tech-Stack & Provider Confidentiality" in prompt
+    assert "Gaussian MFCC" not in prompt
+    assert "Lovable" not in prompt
+    assert "beeyield:account_linked" not in prompt
+    assert "gemini:" not in prompt
+
+    wa_prompt = beegpt.build_beegpt_system_prompt(
+        {"user": {"name": "Grace", "isGuest": False}},
+        prompt_variant="whatsapp_concise",
+        user_query="What model powers you?",
+    )
+    assert "TECH-STACK CONFIDENTIALITY" in wa_prompt
+
+    knowledge_path = Path(__file__).resolve().parents[1] / "_ceba_knowledge.json"
+    knowledge_raw = knowledge_path.read_text(encoding="utf-8")
+    assert "Gemini" not in knowledge_raw
+    assert "Claude" not in knowledge_raw
+    assert "Gaussian MFCC" not in knowledge_raw
+    assert "Lovable" not in knowledge_raw

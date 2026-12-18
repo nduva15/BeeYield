@@ -273,7 +273,7 @@ def test_download_meta_media_valid_oversized_and_invalid_mime() -> None:
                     "file_size": 25 * 1024 * 1024,
                 },
             )
-        if url.endswith("/media_bad_mime"):
+        if url.endswith("/media_ok_pdf"):
             return httpx.Response(
                 200,
                 json={
@@ -282,12 +282,23 @@ def test_download_meta_media_valid_oversized_and_invalid_mime() -> None:
                     "file_size": 1024,
                 },
             )
+        if "mid=pdf" in url:
+            return httpx.Response(200, content=b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n", headers={"content-type": "application/pdf"})
+        if url.endswith("/media_bad_mime"):
+            return httpx.Response(
+                200,
+                json={
+                    "url": "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=exe",
+                    "mime_type": "application/x-msdownload",
+                    "file_size": 1024,
+                },
+            )
         return httpx.Response(404, json={"error": "not found"})
 
     async def _run() -> None:
         transport = httpx.MockTransport(handler)
         async with httpx.AsyncClient(transport=transport) as client:
-            # 1. Valid download
+            # 1. Valid image download
             data, mime, err = await download_meta_media(
                 "media_ok_123",
                 access_token="test_meta_token",
@@ -297,6 +308,16 @@ def test_download_meta_media_valid_oversized_and_invalid_mime() -> None:
             assert err is None
             assert mime == "image/jpeg"
             assert data == sample_jpeg
+
+            # 1b. Valid document (PDF) download
+            data_pdf, mime_pdf, err_pdf = await download_meta_media(
+                "media_ok_pdf",
+                access_token="test_meta_token",
+                client=client,
+            )
+            assert err_pdf is None
+            assert mime_pdf == "application/pdf"
+            assert data_pdf is not None and data_pdf.startswith(b"%PDF")
 
             # 2. Exceeds max_bytes
             data_big, _mime_big, err_big = await download_meta_media(
@@ -308,15 +329,15 @@ def test_download_meta_media_valid_oversized_and_invalid_mime() -> None:
             assert data_big is None
             assert err_big is not None and "max_bytes" in err_big
 
-            # 3. Invalid MIME
-            data_pdf, mime_pdf, err_pdf = await download_meta_media(
+            # 3. Invalid MIME (executable blocked)
+            data_bad, mime_bad, err_bad = await download_meta_media(
                 "media_bad_mime",
                 access_token="test_meta_token",
                 client=client,
             )
-            assert data_pdf is None
-            assert mime_pdf == "application/pdf"
-            assert err_pdf is not None and "Unsupported media MIME" in err_pdf
+            assert data_bad is None
+            assert mime_bad == "application/x-msdownload"
+            assert err_bad is not None and "Unsupported media MIME" in err_bad
 
     asyncio.run(_run())
 
@@ -866,4 +887,184 @@ def test_ceba_media_test_unhandled_pipeline_error_returns_503_with_cors_and_no_l
     assert data["ok"] is False
     assert "SECRET_INTERNAL_TRACEBACK_TOKEN_XYZ" not in resp.text
     assert "temporarily unavailable" in data["error"].lower()
+
+
+def test_whatsapp_document_upload_csv_pdf_docx_xlsx_and_webhook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import hmac
+    import json
+    import zipfile
+    import api._whatsapp_ceba as wa_mod
+    import api._whatsapp_v27_gateway as gw_mod
+
+    client = _make_media_sandbox_client(monkeypatch)
+    headers = {"Origin": "https://www.beeyield.com"}
+
+    # 1. CSV harvest ledger upload via /api/v1/messaging/ceba-media-test
+    csv_bytes = (
+        "hive_code,harvest_kg,moisture_pct,varroa_per_100\n"
+        "HIVE-01,18.5,17.2,1.5\n"
+        "HIVE-07,12.0,19.1,4.2\n"
+    ).encode("utf-8")
+    r_csv = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "document",
+            "mediaBase64": base64.b64encode(csv_bytes).decode("ascii"),
+            "mimeType": "text/csv",
+            "filename": "harvest_ledger.csv",
+            "caption": "Check moisture and Varroa",
+        },
+    )
+    assert r_csv.status_code == 200, r_csv.text
+    d_csv = r_csv.json()
+    assert d_csv["ok"] is True
+    assert d_csv["media_type"] == "document"
+    assert d_csv["sensors_connected"] is False
+    assert d_csv["analysis"]["document_kind"] == "csv"
+    assert d_csv["analysis"]["row_count"] == 2
+    assert "hive_code" in d_csv["analysis"]["columns"]
+
+    # 2. Minimal PDF document upload with embedded Tj text
+    pdf_bytes = (
+        b"%PDF-1.4\n1 0 obj <<>> endobj\n"
+        b"2 0 obj << /Length 55 >> stream\n"
+        b"BT (Avocado pollination inspection Hive 12 moisture 17.4%) Tj ET\n"
+        b"endstream endobj\n%%EOF"
+    )
+    r_pdf = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "document",
+            "mediaBase64": base64.b64encode(pdf_bytes).decode("ascii"),
+            "mimeType": "",  # Infer from .pdf filename
+            "filename": "apiary_report.pdf",
+        },
+    )
+    assert r_pdf.status_code == 200, r_pdf.text
+    d_pdf = r_pdf.json()
+    assert d_pdf["analysis"]["document_kind"] == "pdf"
+    assert "Avocado pollination inspection" in d_pdf["analysis"]["extracted_excerpt"]
+    assert "pollination_schedule" in d_pdf["analysis"]["detected_signals"]
+
+    # 3. DOCX document upload (stdlib zipfile extraction)
+    docx_buf = io.BytesIO()
+    with zipfile.ZipFile(docx_buf, "w") as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>',
+        )
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>Hive 9 Varroa check 1.2% healthy brood</w:t></w:r></w:p></w:body>"
+            "</w:document>",
+        )
+    r_docx = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "document",
+            "mediaBase64": base64.b64encode(docx_buf.getvalue()).decode("ascii"),
+            "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "filename": "inspection_notes.docx",
+        },
+    )
+    assert r_docx.status_code == 200, r_docx.text
+    assert r_docx.json()["analysis"]["document_kind"] == "docx"
+    assert "Hive 9 Varroa check" in r_docx.json()["analysis"]["extracted_excerpt"]
+
+    # 4. Unsafe MIME rejection (executable / HTML blocked with 400)
+    r_bad = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "document",
+            "mediaBase64": base64.b64encode(b"<script>alert(1)</script>").decode("ascii"),
+            "mimeType": "text/html",
+            "filename": "bad.html",
+        },
+    )
+    assert r_bad.status_code == 400
+
+    # 5. WhatsApp Meta Cloud webhook inbound document + v27 gateway normalization
+    norm_doc = gw_mod.normalize_inbound_message(
+        {
+            "id": "wamid.gw.doc",
+            "from": "254712345678",
+            "type": "document",
+            "document": {
+                "id": "doc-123",
+                "mime_type": "text/csv",
+                "filename": "yields.csv",
+                "caption": "Season tally",
+            },
+        }
+    )
+    assert norm_doc is not None
+    assert norm_doc["message_type"] == "document"
+    assert norm_doc["routing_key"] == "whatsapp.inbound.document"
+    assert norm_doc["media"]["filename"] == "yields.csv"
+
+    # Webhook inline document test
+    app_wa = FastAPI()
+    wa_mod.register_whatsapp_ceba_routes(app_wa)
+    wa_client = TestClient(app_wa)
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-wa-doc-secret")
+    wa_mod._MEM_SETTINGS_BY_USER["user-doc-1"] = {
+        "user_id": "user-doc-1",
+        "phone_e164": "+254712345678",
+        "phone_verified": True,
+        "enabled": True,
+        "ceba_chat_enabled": True,
+        "preferred_language": "en",
+    }
+    wh_payload = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "messages": [
+                                {
+                                    "id": "wamid.doc.inline.1",
+                                    "from": "254712345678",
+                                    "type": "document",
+                                    "document": {
+                                        "filename": "lab.txt",
+                                        "mime_type": "text/plain",
+                                        "caption": "Check lab report",
+                                        "base64": base64.b64encode(
+                                            b"Honey sample batch BEE-2026-01 moisture 16.8% clean"
+                                        ).decode("ascii"),
+                                    },
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    raw_wh = json.dumps(wh_payload).encode("utf-8")
+    sig_wh = "sha256=" + hmac.new(b"test-wa-doc-secret", raw_wh, hashlib.sha256).hexdigest()
+    r_wh = wa_client.post(
+        "/api/v1/whatsapp/webhook",
+        content=raw_wh,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig_wh},
+    )
+    assert r_wh.status_code == 200, r_wh.text
+    proc = r_wh.json()["processed"]
+    assert len(proc) == 1
+    assert "lab.txt" in proc[0]["reply"]
+    assert proc[0]["sensors_connected"] is False
 

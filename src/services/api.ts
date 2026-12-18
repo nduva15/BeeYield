@@ -332,6 +332,25 @@ export function getBaseUrl(endpoint: string): string {
     return shouldUseRustApi(endpoint) ? RUST_API_V1_URL : API_V1_URL;
 }
 
+function getRequestTimeoutMs(endpoint: string): number {
+    const path = normalizeEndpointPath(endpoint);
+    if (
+        path.includes('/ceba-test') ||
+        path.includes('/ceba-media-test') ||
+        path.includes('/sync-account-phone') ||
+        path.includes('/beegpt') ||
+        path.includes('/beeyield-ai') ||
+        path.includes('/cv/') ||
+        path.includes('/acoustic') ||
+        path.includes('/vision') ||
+        path.includes('/sound') ||
+        path.includes('/ml/')
+    ) {
+        return 60000;
+    }
+    return 20000;
+}
+
 // Helper function for API calls with error handling
 export async function apiRequest<T>(
     endpoint: string,
@@ -360,7 +379,7 @@ export async function apiRequest<T>(
         };
 
         if (!fetchOptions.signal && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-            fetchOptions.signal = AbortSignal.timeout(15000);
+            fetchOptions.signal = AbortSignal.timeout(getRequestTimeoutMs(endpoint));
         }
 
         return fetch(url, fetchOptions);

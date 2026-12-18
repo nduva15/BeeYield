@@ -46,12 +46,14 @@ try:
         update_agronomist_escalation,
     )
     from api._ceba_memory import (
+        contains_sensitive_secret,
         delete_memory,
         extract_memory_candidates,
         list_memories,
         retrieve_relevant_memories,
         upsert_memory,
     )
+    from api._ceba_history_sync import sync_whatsapp_turn_to_ceba_history
     from api._ceba_recipes import (
         ALL_RECIPE_PRESETS,
         MULTIMODAL_RECIPE_PRESETS,
@@ -84,12 +86,14 @@ except ImportError:
         update_agronomist_escalation,
     )
     from _ceba_memory import (  # type: ignore
+        contains_sensitive_secret,
         delete_memory,
         extract_memory_candidates,
         list_memories,
         retrieve_relevant_memories,
         upsert_memory,
     )
+    from _ceba_history_sync import sync_whatsapp_turn_to_ceba_history  # type: ignore
     from _ceba_recipes import (  # type: ignore
         ALL_RECIPE_PRESETS,
         MULTIMODAL_RECIPE_PRESETS,
@@ -1855,7 +1859,9 @@ def register_messaging_routes(app: FastAPI) -> None:
             category = "system"
         lang = wa_mod._resolve_lang(str(body.get("language") or binding.get("preferred_language") or "auto"), "")
         custom_msg = str(body.get("message") or "").strip()
+        dashboard_weather = body.get("dashboard_weather")
 
+        ctx: Optional[Dict[str, Any]] = None
         if custom_msg:
             message_text = custom_msg
         else:
@@ -1863,6 +1869,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                 uid,
                 user_email=str(user.get("email") or ""),
                 user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+                dashboard_weather=dashboard_weather,
             )
             message_text = wa_mod._build_user_daily_briefing_text(ctx, language=lang, category=category)
 
@@ -1879,13 +1886,29 @@ def register_messaging_routes(app: FastAPI) -> None:
             status=str(delivery.get("status") or "dry_run"),
             provider_message_id=delivery.get("provider_message_id"),
         )
+        synced_conv_id: Optional[str] = None
+        if ch == "whatsapp" and category != "verification":
+            try:
+                sync_res = await sync_whatsapp_turn_to_ceba_history(
+                    user_id=uid,
+                    user_prompt=custom_msg if custom_msg else None,
+                    assistant_reply=message_text,
+                    channel="whatsapp",
+                    category=category,
+                    outbound_external_id=f"ceba_msg:{msg_row['id']}" if isinstance(msg_row, dict) and msg_row.get("id") else None,
+                )
+                if sync_res:
+                    synced_conv_id = sync_res.get("conversation_id")
+            except Exception as exc:
+                logger.warning("send_messaging sync_whatsapp_turn_to_ceba_history failed for %s: %s", uid, exc)
         return JSONResponse(
             content={
                 "status": delivery.get("status"),
                 "channel": ch,
                 "delivery": delivery,
                 "message": msg_row,
-                "sensors_connected": False,
+                "conversation_id": synced_conv_id,
+                "sensors_connected": bool((ctx or {}).get("sensors_connected", False)),
             },
             headers=cors,
         )
@@ -1929,6 +1952,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             uid,
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+            dashboard_weather=body.get("dashboard_weather"),
         )
 
         agent_res: Optional[Dict[str, Any]] = None
@@ -1956,6 +1980,12 @@ def register_messaging_routes(app: FastAPI) -> None:
             buttons_preview = wa_mod._onboarding_menu_buttons(resolved_lang)
             ceba_provider = "system"
             out_cat = "system"
+        elif prompt.upper() in ("STATUS", "HALI", "BRIEF", "MUHTASARI"):
+            brief_cat = "status_snapshot" if prompt.upper() in ("STATUS", "HALI") else "daily_briefing"
+            raw_reply = wa_mod._build_user_daily_briefing_text(ctx, language=resolved_lang, category=brief_cat)
+            buttons_preview = wa_mod._onboarding_menu_buttons(resolved_lang)
+            ceba_provider = "ceba_ai"
+            out_cat = "daily_briefing"
         else:
             if body.get("execute_tools", True):
                 agent_res = await detect_and_execute_agent_turn(uid, prompt, ch, ctx, lang=resolved_lang)
@@ -1965,26 +1995,39 @@ def register_messaging_routes(app: FastAPI) -> None:
                 ceba_provider = "ceba_agent_tools"
                 out_cat = "agent_action"
             else:
-                for cand in extract_memory_candidates(prompt):
-                    await upsert_memory(
-                        uid,
-                        memory_key=cand["memory_key"],
-                        content=cand["content"],
-                        category=cand["category"],
-                        source_channel=ch,
-                        is_pinned=bool(cand.get("is_pinned")),
-                        confidence=float(cand.get("confidence", 0.95)),
+                scope_blocked = False
+                if wa_mod._media_pipe is not None:
+                    scope = wa_mod._media_pipe.check_meta_2026_domain_scope(prompt, language=resolved_lang)
+                    if not scope.get("in_scope"):
+                        raw_reply = str(
+                            scope.get("refusal_reply")
+                            or "I am BeeYield CEBA AI, dedicated to beekeeping, pollination, and hive health."
+                        )
+                        ceba_provider = "meta_2026_domain_guardrail"
+                        out_cat = "ceba_chat"
+                        scope_blocked = True
+
+                if not scope_blocked:
+                    for cand in extract_memory_candidates(prompt):
+                        await upsert_memory(
+                            uid,
+                            memory_key=cand["memory_key"],
+                            content=cand["content"],
+                            category=cand["category"],
+                            source_channel=ch,
+                            is_pinned=bool(cand.get("is_pinned")),
+                            confidence=float(cand.get("confidence", 0.95)),
+                        )
+                    ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
+                    raw_reply, ceba_provider = await _resolve_beegpt(
+                        {
+                            "messages": [{"role": "user", "content": prompt}],
+                            "promptVariant": "whatsapp_concise",
+                            "language": lang_pref if lang_pref in ("en", "sw", "sheng") else "",
+                            "telemetryContext": ctx,
+                        }
                     )
-                ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
-                raw_reply, ceba_provider = await _resolve_beegpt(
-                    {
-                        "messages": [{"role": "user", "content": prompt}],
-                        "promptVariant": "whatsapp_concise",
-                        "language": lang_pref if lang_pref in ("en", "sw") else "",
-                        "telemetryContext": ctx,
-                    }
-                )
-                out_cat = "ceba_chat"
+                    out_cat = "ceba_chat"
 
         chunks = format_for_channel(ch, raw_reply)
         formatted = "\n\n".join(chunks) if chunks else raw_reply
@@ -1992,19 +2035,72 @@ def register_messaging_routes(app: FastAPI) -> None:
         delivery: Optional[Dict[str, Any]] = None
         if body.get("deliver") and binding.get("address") and binding.get("verified"):
             delivery = await send_channel_message(ch, str(binding["address"]), formatted, buttons=buttons_preview)
-            await insert_channel_message(
-                user_id=uid,
-                channel=ch,
-                address=str(binding["address"]),
-                direction="outbound",
-                category=out_cat,
-                body=formatted,
-                provider=str(delivery.get("provider") or "dry_run"),
-                status=str(delivery.get("status") or "dry_run"),
-                provider_message_id=delivery.get("provider_message_id"),
-                ceba_provider=ceba_provider,
-                metadata={"tool_name": agent_res.get("tool_name")} if (agent_res and agent_res.get("handled")) else {},
-            )
+
+        is_secret_rejected = (
+            agent_res is not None and agent_res.get("status") == "rejected"
+        ) or contains_sensitive_secret(prompt)
+        effective_addr = str(binding.get("address") or f"dashboard:{uid}")
+        synced_conv_id: Optional[str] = None
+
+        if not is_secret_rejected:
+            in_msg: Optional[Dict[str, Any]] = None
+            out_msg: Optional[Dict[str, Any]] = None
+            try:
+                in_msg = await insert_channel_message(
+                    user_id=uid,
+                    channel=ch,
+                    address=effective_addr,
+                    direction="inbound",
+                    category="ceba_chat" if out_cat == "agent_action" else out_cat,
+                    body=prompt,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status="received",
+                    media_type="image" if has_image else "text",
+                    metadata={"source": "dashboard_ceba_test"},
+                )
+            except Exception as exc:
+                logger.warning("ceba-test inbound insert_channel_message failed for %s: %s", uid, exc)
+
+            try:
+                out_meta = (
+                    {"tool_name": agent_res.get("tool_name"), "source": "dashboard_ceba_test"}
+                    if (agent_res and agent_res.get("handled"))
+                    else {"source": "dashboard_ceba_test"}
+                )
+                out_msg = await insert_channel_message(
+                    user_id=uid,
+                    channel=ch,
+                    address=effective_addr,
+                    direction="outbound",
+                    category=out_cat,
+                    body=formatted,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status=str((delivery or {}).get("status") or "dry_run"),
+                    provider_message_id=(delivery or {}).get("provider_message_id"),
+                    ceba_provider=ceba_provider,
+                    media_type="image" if has_image else "text",
+                    metadata=out_meta,
+                )
+            except Exception as exc:
+                logger.warning("ceba-test outbound insert_channel_message failed for %s: %s", uid, exc)
+
+            if ch == "whatsapp":
+                try:
+                    sync_res = await sync_whatsapp_turn_to_ceba_history(
+                        user_id=uid,
+                        user_prompt=prompt,
+                        assistant_reply=formatted,
+                        channel="whatsapp",
+                        category=out_cat,
+                        media_type="image" if has_image else "text",
+                        metadata={"source": "dashboard_ceba_test"},
+                        inbound_external_id=f"ceba_msg:{in_msg['id']}" if isinstance(in_msg, dict) and in_msg.get("id") else None,
+                        outbound_external_id=f"ceba_msg:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
+                    )
+                    if sync_res:
+                        synced_conv_id = sync_res.get("conversation_id")
+                except Exception as exc:
+                    logger.warning("ceba-test sync_whatsapp_turn_to_ceba_history failed for %s: %s", uid, exc)
 
         return JSONResponse(
             content={
@@ -2015,7 +2111,8 @@ def register_messaging_routes(app: FastAPI) -> None:
                 "action": agent_res if (agent_res and agent_res.get("handled")) else None,
                 **({"buttons": buttons_preview} if buttons_preview else {}),
                 "memories_used": len(ctx.get("memories") or []),
-                "sensors_connected": False,
+                "conversation_id": synced_conv_id,
+                "sensors_connected": bool(ctx.get("sensors_connected", False)),
                 "sent": bool(delivery and delivery.get("sent")),
                 "delivery": delivery,
             },
@@ -2223,6 +2320,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             uid,
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+            dashboard_weather=body.get("dashboard_weather"),
         )
         try:
             res = await execute_agent_tool(uid, tool_name, arguments, channel=channel, ctx=ctx)
@@ -2627,10 +2725,12 @@ def register_messaging_routes(app: FastAPI) -> None:
         media_type = str(body.get("mediaType") or body.get("media_type") or "").strip().lower()
         if media_type == "voice":
             media_type = "audio"
-        if media_type not in ("image", "audio"):
+        elif media_type in ("file", "doc", "pdf"):
+            media_type = "document"
+        if media_type not in ("image", "audio", "document"):
             return JSONResponse(
                 status_code=400,
-                content={"error": "mediaType must be 'image' or 'audio'"},
+                content={"error": "mediaType must be 'image', 'audio', or 'document'"},
                 headers=cors,
             )
 
@@ -2655,19 +2755,29 @@ def register_messaging_routes(app: FastAPI) -> None:
                 headers=cors,
             )
 
-        mime_type = str(
-            body.get("mimeType")
-            or body.get("mime_type")
-            or ("image/jpeg" if media_type == "image" else "audio/ogg")
-        ).split(";")[0].strip().lower()
-        if not (mime_type.startswith("image/") or mime_type.startswith("audio/")):
+        filename = str(body.get("filename") or "").strip() or None
+        raw_mime = str(body.get("mimeType") or body.get("mime_type") or "").split(";")[0].strip().lower()
+        if not raw_mime and filename:
+            raw_mime = _media_pipe.infer_mime_from_filename(filename) or ""
+        if raw_mime in ("application/octet-stream", "binary/octet-stream") and filename:
+            raw_mime = _media_pipe.infer_mime_from_filename(filename) or raw_mime
+        mime_type = raw_mime or (
+            "image/jpeg"
+            if media_type == "image"
+            else ("application/pdf" if media_type == "document" else "audio/ogg")
+        )
+        if not _media_pipe._is_valid_media_mime(mime_type):
             return JSONResponse(
                 status_code=400,
                 content={"error": f"Unsupported media MIME type: {mime_type}"},
                 headers=cors,
             )
-
-        filename = str(body.get("filename") or "").strip() or None
+        if media_type == "image" and not mime_type.startswith("image/"):
+            return JSONResponse(status_code=400, content={"error": f"Unsupported image MIME type: {mime_type}"}, headers=cors)
+        if media_type == "audio" and not mime_type.startswith("audio/"):
+            return JSONResponse(status_code=400, content={"error": f"Unsupported audio MIME type: {mime_type}"}, headers=cors)
+        if media_type == "document" and not _media_pipe.is_document_mime(mime_type):
+            return JSONResponse(status_code=400, content={"error": f"Unsupported document MIME type: {mime_type}"}, headers=cors)
         hive_id = str(body.get("hiveId") or body.get("hive_id") or "").strip() or None
         hive_name = str(body.get("hiveName") or body.get("hive_name") or "").strip() or None
         caption = str(body.get("caption") or "").strip()
@@ -2748,6 +2858,27 @@ def register_messaging_routes(app: FastAPI) -> None:
                 reply = "\n\n".join(p for p in summary_parts if p) or "📸 Hive image scan completed."
                 quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
                 ceba_provider = f"beevision:{analysis.get('pipeline', 'edge')}"
+            elif media_type == "document":
+                try:
+                    doc_ctx = await _get_full_ctx()
+                except Exception:
+                    doc_ctx = None
+                try:
+                    analysis = await _media_pipe.analyze_whatsapp_document(
+                        media_bytes,
+                        mime_type=mime_type,
+                        filename=filename,
+                        hive_id=hive_id,
+                        hive_name=hive_name,
+                        caption=caption,
+                        preferred_language=lang_pref,
+                        ctx=doc_ctx,
+                    )
+                except ValueError as exc:
+                    return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
+                reply = str(analysis.get("whatsapp_summary") or "📄 Document analyzed.")
+                quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
+                ceba_provider = "ceba_document_reader"
             else:
                 analysis = await _media_pipe.analyze_whatsapp_audio(
                     media_bytes,
@@ -2874,11 +3005,50 @@ def register_messaging_routes(app: FastAPI) -> None:
                     logger.warning("ceba-media-test delivery failed for %s: %s", uid, exc)
                     delivery = {"ok": False, "status": "failed", "error": "Channel delivery failed"}
 
+            media_addr = str(binding.get("address") or f"dashboard:{uid}")
+            media_label_parts = [f"[{media_type.upper()}]"]
+            if filename:
+                media_label_parts.append(filename)
+            if hive_name:
+                media_label_parts.append(f"({hive_name})")
+            inbound_media_body = " ".join(media_label_parts)
+            if caption and transcript:
+                inbound_media_body = f'{inbound_media_body}: {caption} — "{transcript}"'
+            elif caption:
+                inbound_media_body = f"{inbound_media_body}: {caption}"
+            elif transcript:
+                inbound_media_body = f'{inbound_media_body} — "{transcript}"'
+
+            in_media_msg: Optional[Dict[str, Any]] = None
+            out_media_msg: Optional[Dict[str, Any]] = None
             try:
-                await insert_channel_message(
+                in_media_msg = await insert_channel_message(
                     user_id=uid,
                     channel=ch,
-                    address=str(binding.get("address") or f"dashboard:{uid}"),
+                    address=media_addr,
+                    direction="inbound",
+                    category=msg_category,
+                    body=inbound_media_body,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status="received",
+                    media_type=media_type,
+                    media_mime_type=mime_type,
+                    metadata={
+                        "source": "dashboard_ceba_media_test",
+                        "filename": filename,
+                        "hive_id": hive_id,
+                        "hive_name": hive_name,
+                        "transcript": transcript,
+                    },
+                )
+            except Exception as exc:
+                logger.warning("ceba-media-test inbound insert_channel_message failed for %s: %s", uid, exc)
+
+            try:
+                out_media_msg = await insert_channel_message(
+                    user_id=uid,
+                    channel=ch,
+                    address=media_addr,
                     direction="outbound",
                     category=msg_category,
                     body=reply,
@@ -2901,6 +3071,30 @@ def register_messaging_routes(app: FastAPI) -> None:
             except Exception as exc:
                 logger.warning("ceba-media-test insert_channel_message failed for %s: %s", uid, exc)
 
+            synced_media_conv_id: Optional[str] = None
+            if ch == "whatsapp":
+                try:
+                    sync_res = await sync_whatsapp_turn_to_ceba_history(
+                        user_id=uid,
+                        user_prompt=inbound_media_body,
+                        assistant_reply=reply,
+                        channel="whatsapp",
+                        category=msg_category,
+                        media_type=media_type,
+                        metadata={
+                            "source": "dashboard_ceba_media_test",
+                            "filename": filename,
+                            "hive_name": hive_name,
+                            "transcript": transcript,
+                        },
+                        inbound_external_id=f"ceba_msg:{in_media_msg['id']}" if isinstance(in_media_msg, dict) and in_media_msg.get("id") else None,
+                        outbound_external_id=f"ceba_msg:{out_media_msg['id']}" if isinstance(out_media_msg, dict) and out_media_msg.get("id") else None,
+                    )
+                    if sync_res:
+                        synced_media_conv_id = sync_res.get("conversation_id")
+                except Exception as exc:
+                    logger.warning("ceba-media-test sync_whatsapp_turn_to_ceba_history failed for %s: %s", uid, exc)
+
             return JSONResponse(
                 content=_json_safe(
                     {
@@ -2915,6 +3109,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                         "escalation_id": escalation_id,
                         "delivered": delivered,
                         "delivery": delivery,
+                        "conversation_id": synced_media_conv_id,
                         "sensors_connected": False,
                     }
                 ),
@@ -3103,6 +3298,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             uid,
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+            dashboard_weather=body.get("dashboard_weather"),
         )
         res = await execute_agent_tool(uid, "escalate_to_agronomist", args, channel=ch, ctx=ctx)
         if not res.get("ok") or not isinstance(res.get("result"), dict):

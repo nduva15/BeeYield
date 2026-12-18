@@ -2,13 +2,13 @@
   "version": 50,
   "entry_count": 222,
   "sources": [
-    "Lovable Core Encyclopedia (12 KnowledgeDashboard domains)",
-    "BeeYield & Lovable Disease Reference Library (beeHealthData.ts)",
-    "BeeYield & Lovable Species Taxonomy (beeSpeciesData.ts)",
-    "BeeYield & Lovable Pollination Lookup (14+ commercial crops)",
-    "Lovable Melliferous Florage Directory (45 plants)",
-    "Lovable Peer-Reviewed Knowledge Facts (14 cited studies)",
-    "Lovable Varroa Population Simulator Model",
+    "BeeYield Core Encyclopedia (12 KnowledgeDashboard domains)",
+    "BeeYield Disease Reference Library (beeHealthData.ts)",
+    "BeeYield Species Taxonomy (beeSpeciesData.ts)",
+    "BeeYield Pollination Lookup (14+ commercial crops)",
+    "BeeYield Melliferous Florage Directory (45 plants)",
+    "BeeYield Peer-Reviewed Knowledge Facts (14 cited studies)",
+    "BeeYield Varroa Population Simulator Model",
     "ICIPE & KALRO East African Pollination & Melliferous Flora Trials (2024-2026)",
     "Pan-African Bloom Calendars (Kenya, Tanzania Miombo, Ethiopia Tigray/Kaffa, West Africa Shea/Cashew, Southern Africa Fynbos/Citrus)",
     "Honeybee Biometeorology & IoT Telemetry Anomaly Thresholds (Meikle, Ferrari, Klein, Garibaldi, Codex/KEBS)",
@@ -239,7 +239,7 @@
       ],
       "citation": "BeeYield 2020–2026 Impact & Operations Record",
       "summary": "BeeYield is a Kibwezi, Makueni County, Kenya precision pollination, colony health, and traceable honey company uniting 184+ managed hives, 23 live partner IoT devices, 105+ pollinated acres, Ceba AI, and Project Panda Miti.",
-      "body": "### BeeYield Operational Snapshot (Makueni County, Kenya — 2026)\n* **Active Region:** **Makueni County, Kenya** (Kibwezi, Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni, Kavita, Ndeini).\n* **Pollination Footprint:** **105+ contracted acres** across mango, oranges/citrus, maize, vegetables, beans, sunflower, and agroforestry — delivering **9–18% observed mango yield increases** alongside **50+ trained local farmers & beekeepers**.\n* **Hardware & Partner Attribution:**\n  * **ApiSense (Poland — Official June 2026 Partner):** **20 live in-hive VitalSensor IoT devices** deployed across Makueni Langstroth and traditional Kenyan log hives (brood temperature, humidity, acoustics; up to **95% disease recognition accuracy** and up to **85% spread prediction accuracy** for Foulbrood, Nosema, and Varroa).\n  * **Intelligent Hives (Poland — Hardware Partner) & PLIP:** **PLIP (Pollination Land Insight Platform)** is BeeYield's **in-land** pollination platform paired with **1 in-land station + 2 Intelligent Hives under-hive load-cell scales** (up to 150 kg at 0.1 kg resolution, IP66 weatherproof, solar MPPT + up to 5 months battery autonomy, LTE-M/NB-IoT + GPS anti-theft).\n* **Ceba AI:** BeeYield's apicultural intelligence assistant combining cloud LLM reasoning (Gemini / Claude), live Open-Meteo 10-minute apiary weather, client-side browser bioacoustic screening (Gaussian MFCC), strict per-user RLS isolation, biosecurity guardrails, and the unified BeeYield + Lovable apicultural knowledge corpus.\n* **Traceable Honey (HoneyTrace):** **184+ managed hives** (KIB-001 to KIB-184), **843.0 kg** certified raw honey harvested across **423 batches (2020–2026)**, cold-spun **< 35°C**, moisture **< 18%**, **0% added sugar**, and strict **50/50 ethical harvest rule** (leaving 50% in every hive for the bees).\n* **Project Panda Miti:** **2,500+ native trees planted** toward our **45,000-tree goal** (*Acacia tortilis*, *Acacia mellifera*, *Melia volkensii*, *Moringa oleifera*, *Adansonia digitata*), cooling hives by up to **6°C** and offsetting **~3.0 tons CO₂/yr**."
+      "body": "### BeeYield Operational Snapshot (Makueni County, Kenya — 2026)\n* **Active Region:** **Makueni County, Kenya** (Kibwezi, Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni, Kavita, Ndeini).\n* **Pollination Footprint:** **105+ contracted acres** across mango, oranges/citrus, maize, vegetables, beans, sunflower, and agroforestry — delivering **9–18% observed mango yield increases** alongside **50+ trained local farmers & beekeepers**.\n* **Hardware & Partner Attribution:**\n  * **ApiSense (Poland — Official June 2026 Partner):** **20 live in-hive VitalSensor IoT devices** deployed across Makueni Langstroth and traditional Kenyan log hives (brood temperature, humidity, acoustics; up to **95% disease recognition accuracy** and up to **85% spread prediction accuracy** for Foulbrood, Nosema, and Varroa).\n  * **Intelligent Hives (Poland — Hardware Partner) & PLIP:** **PLIP (Pollination Land Insight Platform)** is BeeYield's **in-land** pollination platform paired with **1 in-land station + 2 Intelligent Hives under-hive load-cell scales** (up to 150 kg at 0.1 kg resolution, IP66 weatherproof, solar MPPT + up to 5 months battery autonomy, LTE-M/NB-IoT + GPS anti-theft).\n* **Ceba AI:** BeeYield's proprietary apicultural intelligence assistant combining live apiary weather awareness, on-device hive acoustic screening, strict per-user account privacy, bee-safety biosecurity guardrails, and BeeYield's curated apicultural knowledge base.\n* **Traceable Honey (HoneyTrace):** **184+ managed hives** (KIB-001 to KIB-184), **843.0 kg** certified raw honey harvested across **423 batches (2020–2026)**, cold-spun **< 35°C**, moisture **< 18%**, **0% added sugar**, and strict **50/50 ethical harvest rule** (leaving 50% in every hive for the bees).\n* **Project Panda Miti:** **2,500+ native trees planted** toward our **45,000-tree goal** (*Acacia tortilis*, *Acacia mellifera*, *Melia volkensii*, *Moringa oleifera*, *Adansonia digitata*), cooling hives by up to **6°C** and offsetting **~3.0 tons CO₂/yr**."
     },
     {
       "id": "disease:american-foulbrood-afb-",
@@ -253,7 +253,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "American Foulbrood (AFB) (Paenibacillus larvae, Risk: CRITICAL) — Sunken, dark, perforated cappings; 'pupal tongue' protruding from remains.",
       "body": "**American Foulbrood (AFB)** (*Paenibacillus larvae*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Sunken, dark, perforated cappings; 'pupal tongue' protruding from remains.\n* **Symptoms:** Larvae turn coffee-brown and ropy; distinct 'foul' decayed-fish odor.\n* **Detection / Diagnosis:** Rope Test; Holst Milk Test; EFD Diagnostic Kits.\n* **Treatment:** Incineration of bees and equipment; scorching non-combustibles.\n* **Prevention:** Regular inspection; tool sterilization; hygienic queens.\n* **Transmission:** Robbing; drifting; contaminated equipment.\n* **Action Steps:** Execute Rope Test -> Contact apiary inspector -> Incinerate infected frames"
     },
@@ -269,7 +269,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "European Foulbrood (EFB) (Melissococcus plutonius, Risk: HIGH) — Twisted, yellow/brown larvae coiled in 'C' shape; die before capping.",
       "body": "**European Foulbrood (EFB)** (*Melissococcus plutonius*) — **Risk Level: HIGH**\n* **Visual Signs:** Twisted, yellow/brown larvae coiled in 'C' shape; die before capping.\n* **Symptoms:** Melted/rubbery larvae; sour/yeasty smell; spotty brood pattern.\n* **Detection / Diagnosis:** Visual inspection of coiled larvae; potash test.\n* **Treatment:** Re-queening; Shook Swarm; Terramycin (in some regions).\n* **Prevention:** Strong nutrition; reducing spring stress.\n* **Transmission:** Nurse bees; trophallaxis; contaminated pollen.\n* **Action Steps:** Identify twisted yellow larvae -> Feed syrup -> Re-queen"
     },
@@ -285,7 +285,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Parafoulbrood (Bacillus para-alvei, Risk: MEDIUM) — Variable symptoms; larvae may die at various stages; localized in specific regions.",
       "body": "**Parafoulbrood** (*Bacillus para-alvei*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Variable symptoms; larvae may die at various stages; localized in specific regions.\n* **Symptoms:** Putrid odor; larvae darkened or slightly reddish.\n* **Detection / Diagnosis:** Laboratory culturing.\n* **Treatment:** Sanitize equipment; re-queen.\n* **Prevention:** Maintain colony vigor; apiary sanitation.\n* **Transmission:** Fecal-oral; contaminated tools.\n* **Action Steps:** Capture larvae sample -> Place in quarantine -> Sanitize tools"
     },
@@ -301,7 +301,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Powdery Brood (Bacillus pulvifaciens, Risk: LOW) — Dry, powdery, light-brown larval remains; scales do not stick.",
       "body": "**Powdery Brood** (*Bacillus pulvifaciens*) — **Risk Level: LOW**\n* **Visual Signs:** Dry, powdery, light-brown larval remains; scales do not stick.\n* **Symptoms:** Larvae collapse and dehydrate; minimal odor.\n* **Detection / Diagnosis:** Microscopic ID of spores.\n* **Treatment:** Self-resolving; re-queen if persistent.\n* **Prevention:** Select for VSH behavior.\n* **Transmission:** Nurse bees; shared water.\n* **Action Steps:** Remove infected frames -> Boost with protein patties"
     },
@@ -317,7 +317,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Chronic Serratia Infection (Serratia marcescens, Risk: HIGH) — Reddish tint to dead bees; often occurs in high Varroa hives.",
       "body": "**Chronic Serratia Infection** (*Serratia marcescens*) — **Risk Level: HIGH**\n* **Visual Signs:** Reddish tint to dead bees; often occurs in high Varroa hives.\n* **Symptoms:** Septicemia; rapid adult death.\n* **Detection / Diagnosis:** Lab culture (red colonies).\n* **Treatment:** Varroa control; antibiotic syrup (rarely used).\n* **Prevention:** Maintain low Varroa count.\n* **Transmission:** Varroa wounds.\n* **Action Steps:** Treat for Varroa -> Cycle old frames"
     },
@@ -333,7 +333,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Chalkbrood (Ascosphaera apis, Risk: MEDIUM) — Hard, white/grey 'mummies' on bottom board; cotton-like growth in cells.",
       "body": "**Chalkbrood** (*Ascosphaera apis*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Hard, white/grey 'mummies' on bottom board; cotton-like growth in cells.\n* **Symptoms:** Larvae harden into blocks; reduced adult population.\n* **Detection / Diagnosis:** Visual 'mummy' identification.\n* **Treatment:** Strengthen colony; improve ventilation; remove infected frames.\n* **Prevention:** Dry apiary sites; tilt hives forward.\n* **Transmission:** Spores carried by workers; shared water.\n* **Action Steps:** Scrape bottom board -> Improve ventilation -> Tilt hive forward"
     },
@@ -349,7 +349,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Stonebrood (Aspergillus flavus, Risk: HIGH) — Rock-hard, greenish-yellow mummies; death of larvae and adults.",
       "body": "**Stonebrood** (*Aspergillus flavus*) — **Risk Level: HIGH**\n* **Visual Signs:** Rock-hard, greenish-yellow mummies; death of larvae and adults.\n* **Symptoms:** Paralysis in adults; zoonotic risk (human lung irritation).\n* **Detection / Diagnosis:** Visual stonework larvae; conidiophore microscopy.\n* **Treatment:** Incinerate severe infections; improve drainage; max ventilation.\n* **Prevention:** Avoid damp/shaded sites; elevate hives.\n* **Transmission:** Airborne spores; moldy pollen.\n* **Action Steps:** Wear a mask -> Incinerate frames -> Move to full sun"
     },
@@ -365,7 +365,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Nosema apis (Classic) (Nosema apis, Risk: HIGH) — Dysentery (brown streaks) on hive face; bees crawling; disjointed wings.",
       "body": "**Nosema apis (Classic)** (*Nosema apis*) — **Risk Level: HIGH**\n* **Visual Signs:** Dysentery (brown streaks) on hive face; bees crawling; disjointed wings.\n* **Symptoms:** Digestive tract destruction; winter collapse; queen supersedure.\n* **Detection / Diagnosis:** Spore count microscopy.\n* **Treatment:** Fumagillin-B (where legal); Nosevit; frame rotation.\n* **Prevention:** Clean water; high-quality winter stores.\n* **Transmission:** Fecal-oral; contaminated water.\n* **Action Steps:** Sample 30 foragers -> Add upper entrance -> Replace frames"
     },
@@ -381,7 +381,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Nosema ceranae (Disappearing) (Nosema ceranae, Risk: CRITICAL) — No dysentery; quiet dwindling; foragers 'disappear' away from hive.",
       "body": "**Nosema ceranae (Disappearing)** (*Nosema ceranae*) — **Risk Level: CRITICAL**\n* **Visual Signs:** No dysentery; quiet dwindling; foragers 'disappear' away from hive.\n* **Symptoms:** Chronic intestinal damage; suppressed immune system.\n* **Detection / Diagnosis:** PCR testing; quantitative microscopy.\n* **Treatment:** Keep colonies strong; probiotic supplements.\n* **Prevention:** Minimize pesticide exposure; diverse pollen.\n* **Transmission:** Queen trade; drifting; shared waterers.\n* **Action Steps:** PCR test -> Protein supplements -> Limit stress"
     },
@@ -397,7 +397,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Deformed Wing Virus (DWV) (DWV-A/B, Risk: CRITICAL) — Emerging bees with shriveled wings; truncated abdomens.",
       "body": "**Deformed Wing Virus (DWV)** (*DWV-A/B*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Emerging bees with shriveled wings; truncated abdomens.\n* **Symptoms:** Inability to fly; shortened lifestyle; population crash.\n* **Detection / Diagnosis:** Observation; RT-PCR.\n* **Treatment:** Aggressive Varroa suppression.\n* **Prevention:** Mite levels <1%; VSH queens.\n* **Transmission:** Varroa destructor (vector); vertical.\n* **Action Steps:** Alcohol Wash -> Miticide treatment -> Re-test count"
     },
@@ -413,7 +413,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Black Queen Cell Virus (BQCV) (Black Queen Cell Virus, Risk: MEDIUM) — Queen cells turn dark; larvae look pale/oily.",
       "body": "**Black Queen Cell Virus (BQCV)** (*Black Queen Cell Virus*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Queen cells turn dark; larvae look pale/oily.\n* **Symptoms:** Death of queen prepupae; linked to Nosema.\n* **Detection / Diagnosis:** Visual of cells; PCR.\n* **Treatment:** Control Nosema; re-queen; sanitize gear.\n* **Prevention:** Spring Nosema management; frame rotation.\n* **Transmission:** Nurse bees; contaminated royal jelly.\n* **Action Steps:** Destroy black cells -> Treat Nosema -> Sanitize tools"
     },
@@ -429,7 +429,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Chronic Bee Paralysis (CBPV) (CBPV, Risk: HIGH) — Shiny, hairless, black bees; trembling/shaking.",
       "body": "**Chronic Bee Paralysis (CBPV)** (*CBPV*) — **Risk Level: HIGH**\n* **Visual Signs:** Shiny, hairless, black bees; trembling/shaking.\n* **Symptoms:** Guard bees attacking hairless workers; crawling death.\n* **Detection / Diagnosis:** Visual of greasy bees; qPCR.\n* **Treatment:** Add supers to reduce crowding; re-queen.\n* **Prevention:** Avoid over-crowding; max ventilation.\n* **Transmission:** Direct contact; fecal-oral.\n* **Action Steps:** Add honey supers -> Clear bottom board -> Replace queen"
     },
@@ -445,7 +445,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Acute Bee Paralysis (ABPV) (ABPV, Risk: HIGH) — Sudden massive die-off; sub-clinical until Varroa spikes.",
       "body": "**Acute Bee Paralysis (ABPV)** (*ABPV*) — **Risk Level: HIGH**\n* **Visual Signs:** Sudden massive die-off; sub-clinical until Varroa spikes.\n* **Symptoms:** Rapid paralysis and death in adults.\n* **Detection / Diagnosis:** Lab analysis; Varroa correlation.\n* **Treatment:** Urgent Varroa control; nutritional support.\n* **Prevention:** Low Varroa levels; protein availability.\n* **Transmission:** Vectored by Varroa.\n* **Action Steps:** Emergency miticide -> Feed 2:1 syrup -> Check for pesticides"
     },
@@ -461,7 +461,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Israeli Acute Paralysis (IAPV) (IAPV, Risk: CRITICAL) — Bees shivering; falling off frames; population collapse.",
       "body": "**Israeli Acute Paralysis (IAPV)** (*IAPV*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Bees shivering; falling off frames; population collapse.\n* **Symptoms:** Nervous twitching; CCD correlation.\n* **Detection / Diagnosis:** Genomic markers via PCR.\n* **Treatment:** Boost immune system; re-queen; mite control.\n* **Prevention:** Minimize migratory stress; disease-free queens.\n* **Transmission:** Varroa; trophallaxis; pollen.\n* **Action Steps:** Isolate apiary -> Identify Varroa level -> Supplement feed"
     },
@@ -477,7 +477,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Sacbrood Virus (SBV) (SBV, Risk: LOW) — Larvae die in upright sac; pointed head; fluid filled.",
       "body": "**Sacbrood Virus (SBV)** (*SBV*) — **Risk Level: LOW**\n* **Visual Signs:** Larvae die in upright sac; pointed head; fluid filled.\n* **Symptoms:** Failure to pupate; uncapping of fluid larvae.\n* **Detection / Diagnosis:** Visual fluid sac; PCR.\n* **Treatment:** Self-resolving; break brood cycle.\n* **Prevention:** Cycle old wax; hygienic selection.\n* **Transmission:** Nurse bees; ingestion.\n* **Action Steps:** Remove infected frames -> Stimulate with syrup"
     },
@@ -493,7 +493,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Kashmir Bee Virus (KBV) (KBV, Risk: HIGH) — Hyper-acute mortality; sudden adult death.",
       "body": "**Kashmir Bee Virus (KBV)** (*KBV*) — **Risk Level: HIGH**\n* **Visual Signs:** Hyper-acute mortality; sudden adult death.\n* **Symptoms:** Metabolic shutdown; synergistic with Varroa.\n* **Detection / Diagnosis:** ELISA; RT-PCR.\n* **Treatment:** Mite control; minimize stress.\n* **Prevention:** IPM rotation.\n* **Transmission:** Varroa; vertical.\n* **Action Steps:** Monitor mites -> Improve foraging"
     },
@@ -509,7 +509,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Cloudy Wing Virus (CWV) (CWV, Risk: MEDIUM) — Opaque wings; inability to fly.",
       "body": "**Cloudy Wing Virus (CWV)** (*CWV*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Opaque wings; inability to fly.\n* **Symptoms:** Reduced flight capacity; foragers lost.\n* **Detection / Diagnosis:** Microscopy; Sequencing.\n* **Treatment:** No cure; hygiene focus.\n* **Prevention:** Genetic selection.\n* **Transmission:** Aerosol; drifting.\n* **Action Steps:** Inspect flight -> Improve ventilation"
     },
@@ -525,7 +525,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Slow Bee Paralysis Virus (SbpV) (SbpV, Risk: HIGH) — Adults trembling; falling off combs.",
       "body": "**Slow Bee Paralysis Virus (SbpV)** (*SbpV*) — **Risk Level: HIGH**\n* **Visual Signs:** Adults trembling; falling off combs.\n* **Symptoms:** Partial leg paralysis; death in 10 days.\n* **Detection / Diagnosis:** Lab analysis.\n* **Treatment:** Control primary pathogens.\n* **Prevention:** Frame rotation.\n* **Transmission:** Varroa destructor.\n* **Action Steps:** Check Varroa -> Insulate hive"
     },
@@ -541,7 +541,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Lake Sinai Virus (LSV) (LSV, Risk: MEDIUM) — Asymptomatic; general dwindling; poor performance.",
       "body": "**Lake Sinai Virus (LSV)** (*LSV*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Asymptomatic; general dwindling; poor performance.\n* **Symptoms:** Shortened lifespan; immune fatigue.\n* **Detection / Diagnosis:** RT-PCR.\n* **Treatment:** Nutritional diversity.\n* **Prevention:** Clean water; minimize transport.\n* **Transmission:** Shared flowers; pollen.\n* **Action Steps:** Diverse protein -> Monitor weight"
     },
@@ -557,7 +557,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Big Sioux River Virus (BSRV) (BSRV, Risk: LOW) — Common in Midwest US; linked to winter loss.",
       "body": "**Big Sioux River Virus (BSRV)** (*BSRV*) — **Risk Level: LOW**\n* **Visual Signs:** Common in Midwest US; linked to winter loss.\n* **Symptoms:** Metabolic stress; larval dwindle.\n* **Detection / Diagnosis:** Molecular PCR.\n* **Treatment:** Nutritional support.\n* **Prevention:** Floral diversity.\n* **Transmission:** Pollen; trophallaxis.\n* **Action Steps:** Check winter stores -> Improve diversity"
     },
@@ -573,7 +573,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Kakugo Virus (KV) (Kakugo Virus, Risk: MEDIUM) — Aggressive behavior in foragers; guard bees hyper-active.",
       "body": "**Kakugo Virus (KV)** (*Kakugo Virus*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Aggressive behavior in foragers; guard bees hyper-active.\n* **Symptoms:** Neuro-behavioral shift; reduced hive productivity.\n* **Detection / Diagnosis:** Brain tissue RT-PCR.\n* **Treatment:** Re-queen; minimize chemical stress.\n* **Prevention:** Selection for gentleness.\n* **Transmission:** Nurse interaction; Varroa.\n* **Action Steps:** Identify aggressive hives -> Re-queen"
     },
@@ -589,7 +589,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Apis mellifera filamentous virus (AmFV) (AmFV, Risk: LOW) — Milk-white hemolymph in adults.",
       "body": "**Apis mellifera filamentous virus (AmFV)** (*AmFV*) — **Risk Level: LOW**\n* **Visual Signs:** Milk-white hemolymph in adults.\n* **Symptoms:** Impaired immunity; secondary infections.\n* **Detection / Diagnosis:** Microscopic hemolymph exam.\n* **Treatment:** Control mites; diverse forage.\n* **Prevention:** Hygiene.\n* **Transmission:** Varroa wounds.\n* **Action Steps:** Hemolymph sampling -> Protein boost"
     },
@@ -605,7 +605,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Varroa Destructor (Generic) (Varroa destructor, Risk: CRITICAL) — Red-brown mites on bees; phoretic staging.",
       "body": "**Varroa Destructor (Generic)** (*Varroa destructor*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Red-brown mites on bees; phoretic staging.\n* **Symptoms:** Deformed wings; PMS; weight loss; collapse.\n* **Detection / Diagnosis:** Alcohol Wash (>3%); Sticky Board.\n* **Treatment:** Organic Acids; Thymol; Amitraz.\n* **Prevention:** VSH Queens; Drone Culling.\n* **Transmission:** Drifting; robbing; transport.\n* **Action Steps:** 300-bee wash -> Apply treatment -> Re-test"
     },
@@ -621,7 +621,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Varroa Mite PMS (Syndrome) (PMS, Risk: CRITICAL) — Melted, sunken larval remains; patchy brood.",
       "body": "**Varroa Mite PMS (Syndrome)** (*PMS*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Melted, sunken larval remains; patchy brood.\n* **Symptoms:** Collapse of adult force; high viral load.\n* **Detection / Diagnosis:** Mite count >5%; visual brood check.\n* **Treatment:** Aggressive miticide rotation; re-queen.\n* **Prevention:** Frequency IPM.\n* **Transmission:** Vectored by Varroa.\n* **Action Steps:** Double-knockdown treatment -> Re-queen"
     },
@@ -637,7 +637,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Amitraz-Resistant Varroa (Y337F Strain, Risk: CRITICAL) — Mites persist after Apivar treatment.",
       "body": "**Amitraz-Resistant Varroa** (*Y337F Strain*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Mites persist after Apivar treatment.\n* **Symptoms:** Rapid collapse despite care.\n* **Detection / Diagnosis:** Glass jar resistance test.\n* **Treatment:** Rotate to Formic/Oxalic.\n* **Prevention:** Strict IPM rotation.\n* **Transmission:** Drones; equipment trade.\n* **Action Steps:** Resistance test -> Switch to Acids"
     },
@@ -653,7 +653,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Tropilaelaps mercedesae (Asian Brood Mite, Risk: CRITICAL) — Fast-moving elongated mites; dead pupae.",
       "body": "**Tropilaelaps mercedesae** (*Asian Brood Mite*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Fast-moving elongated mites; dead pupae.\n* **Symptoms:** Aggressive colony dwindle; stunted adults.\n* **Detection / Diagnosis:** Bump test; brood inspection.\n* **Treatment:** Brood break; Formic acid.\n* **Prevention:** Quarantine.\n* **Transmission:** Drifting workers.\n* **Action Steps:** Confirm bump test -> Cage queen"
     },
@@ -669,7 +669,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Tracheal Mite (Acarapis) (Acarapis woodi, Risk: MEDIUM) — Disoriented bees; shivers; K-wing.",
       "body": "**Tracheal Mite (Acarapis)** (*Acarapis woodi*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Disoriented bees; shivers; K-wing.\n* **Symptoms:** Airway blockage; reduced winter life.\n* **Detection / Diagnosis:** Thoracic spiracle dissection.\n* **Treatment:** Menthol; Grease patties; Formic acid.\n* **Prevention:** Genetic resistance (Buckfast).\n* **Transmission:** Bee-to-bee (<4 days old).\n* **Action Steps:** Spiracle dissection -> Apply grease patty"
     },
@@ -685,7 +685,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Acarapis externus (External Tracheal Mite, Risk: LOW) — Mites on neck; microscopic.",
       "body": "**Acarapis externus** (*External Tracheal Mite*) — **Risk Level: LOW**\n* **Visual Signs:** Mites on neck; microscopic.\n* **Symptoms:** Minor irritation; viral vector.\n* **Detection / Diagnosis:** Neck dissection.\n* **Treatment:** Thymol; Formic.\n* **Prevention:** Hygienic selection.\n* **Transmission:** Contact.\n* **Action Steps:** Sample neck -> Thymol treatment"
     },
@@ -701,7 +701,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Bee Louse (Braula) (Braula coeca, Risk: LOW) — Wingless flies on queen/workers.",
       "body": "**Bee Louse (Braula)** (*Braula coeca*) — **Risk Level: LOW**\n* **Visual Signs:** Wingless flies on queen/workers.\n* **Symptoms:** Nectar theft; reduced productivity.\n* **Detection / Diagnosis:** Visual of queen thorax.\n* **Treatment:** Tobacco smoke; Manual cleaning.\n* **Prevention:** Reg. cleaning; limit trade.\n* **Transmission:** Drifting; queen trade.\n* **Action Steps:** Check queen -> Smoke treatment"
     },
@@ -716,7 +716,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Small Hive Beetle (Colony condition, Risk: HIGH) — Black beetles; slimy frames; rotting smell.",
       "body": "**Small Hive Beetle** — **Risk Level: HIGH**\n* **Visual Signs:** Black beetles; slimy frames; rotting smell.\n* **Symptoms:** Honey fermentation; absconding.\n* **Detection / Diagnosis:** Traps; Visual inspection.\n* **Treatment:** Oil traps; ground drench; freezing.\n* **Prevention:** Strong bee-to-comb ratio; full sun.\n* **Transmission:** Flight; soil pupae.\n* **Action Steps:** Install oil traps -> Move to sun"
     },
@@ -731,7 +731,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Greater Wax Moth (Colony condition, Risk: MEDIUM) — Silken tunnels; frass; cocoon clusters.",
       "body": "**Greater Wax Moth** — **Risk Level: MEDIUM**\n* **Visual Signs:** Silken tunnels; frass; cocoon clusters.\n* **Symptoms:** Destroyed wax; bald brood.\n* **Detection / Diagnosis:** Visual webbing; frass.\n* **Treatment:** Freeze frames; BT treatment.\n* **Prevention:** Colony strength; air/light storage.\n* **Transmission:** Night flight moths.\n* **Action Steps:** Remove frames -> Freeze frames"
     },
@@ -746,7 +746,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Lesser Wax Moth (Colony condition, Risk: LOW) — Fine silken paths; surface damage.",
       "body": "**Lesser Wax Moth** — **Risk Level: LOW**\n* **Visual Signs:** Fine silken paths; surface damage.\n* **Symptoms:** Indicates weak hive; minor damage.\n* **Detection / Diagnosis:** Fine webbing.\n* **Treatment:** Sanitize extraction area.\n* **Prevention:** Cleanliness.\n* **Transmission:** Night flight.\n* **Action Steps:** Clean bottom board -> Store properly"
     },
@@ -762,7 +762,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Oriental Hornet (Vespa orientalis, Risk: CRITICAL) — Large orange/yellow hornets attacking hive.",
       "body": "**Oriental Hornet** (*Vespa orientalis*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Large orange/yellow hornets attacking hive.\n* **Symptoms:** Worker loss; brood theft.\n* **Detection / Diagnosis:** Direct observation.\n* **Treatment:** Hornet traps; nest destruction.\n* **Prevention:** Entrance reduction; mesh screens.\n* **Transmission:** Scouting.\n* **Action Steps:** Restrict entrance -> Set traps"
     },
@@ -777,7 +777,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Yellowjacket Wasps (Colony condition, Risk: HIGH) — Wasps entering freely; fighting.",
       "body": "**Yellowjacket Wasps** — **Risk Level: HIGH**\n* **Visual Signs:** Wasps entering freely; fighting.\n* **Symptoms:** Robbing honey/larvae; stress.\n* **Detection / Diagnosis:** Robbing behavior.\n* **Treatment:** Traps; 1-bee width entrance.\n* **Prevention:** Remove sugary waste.\n* **Transmission:** Robbing.\n* **Action Steps:** Reduce entrance -> Set traps"
     },
@@ -792,7 +792,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Giant Hornet (V. mandarina) (Colony condition, Risk: CRITICAL) — 2-inch hornets; piles of decapitated bees.",
       "body": "**Giant Hornet (V. mandarina)** — **Risk Level: CRITICAL**\n* **Visual Signs:** 2-inch hornets; piles of decapitated bees.\n* **Symptoms:** Slaughter phase; occupation.\n* **Detection / Diagnosis:** Visual scouts.\n* **Treatment:** 6mm screens; targeted traps.\n* **Prevention:** Queen traps in spring.\n* **Transmission:** Predation.\n* **Action Steps:** Install screens -> Kill scouts"
     },
@@ -807,7 +807,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "European Hornet (V. crabro) (Colony condition, Risk: MEDIUM) — Large hornets; nocturnal activity near lights.",
       "body": "**European Hornet (V. crabro)** — **Risk Level: MEDIUM**\n* **Visual Signs:** Large hornets; nocturnal activity near lights.\n* **Symptoms:** Forager loss; night-time stress.\n* **Detection / Diagnosis:** Observation at entrance.\n* **Treatment:** Light-trapping; nest removal.\n* **Prevention:** Avoid night lights in apiary.\n* **Transmission:** Predatory.\n* **Action Steps:** Remove lights -> Use hornet traps"
     },
@@ -822,7 +822,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Termite Foundation Attack (Colony condition, Risk: MEDIUM) — Mud tunnels on hive stands; sagging floor.",
       "body": "**Termite Foundation Attack** — **Risk Level: MEDIUM**\n* **Visual Signs:** Mud tunnels on hive stands; sagging floor.\n* **Symptoms:** Structural failure; equipment loss.\n* **Detection / Diagnosis:** Mud tubes; wood tapping (hollow).\n* **Treatment:** Replace bottom board; move to metal stands.\n* **Prevention:** Termite barriers; pressure-treated stands.\n* **Transmission:** Ground colonies.\n* **Action Steps:** Inspect stand for mud tubes -> Replace floor"
     },
@@ -837,7 +837,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Carpenter Ant Invasion (Colony condition, Risk: LOW) — Large black ants in lid; frass sawdust.",
       "body": "**Carpenter Ant Invasion** — **Risk Level: LOW**\n* **Visual Signs:** Large black ants in lid; frass sawdust.\n* **Symptoms:** Wood damage; harassment; brood theft.\n* **Detection / Diagnosis:** Presence of frass.\n* **Treatment:** Clean lid; ant-proof stands.\n* **Prevention:** Dry wood; cinnamon powder.\n* **Transmission:** Scouting.\n* **Action Steps:** Clean nest -> Replace wood"
     },
@@ -852,7 +852,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Fire Ant Raiders (Colony condition, Risk: HIGH) — Small red ants in swarm; swarm of bees outside.",
       "body": "**Fire Ant Raiders** — **Risk Level: HIGH**\n* **Visual Signs:** Small red ants in swarm; swarm of bees outside.\n* **Symptoms:** Stinging bees; larvae theft; absconding.\n* **Detection / Diagnosis:** Mounds near apiary.\n* **Treatment:** Baiting away from bees; grease on legs.\n* **Prevention:** Clear ground; leg moats.\n* **Transmission:** Ground invasion.\n* **Action Steps:** Bait ant mounds -> Add oil moats"
     },
@@ -867,7 +867,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Earwigs (Colony condition, Risk: LOW) — Many earwigs under inner cover/lid.",
       "body": "**Earwigs** — **Risk Level: LOW**\n* **Visual Signs:** Many earwigs under inner cover/lid.\n* **Symptoms:** Mostly nuisance; minor scavenger.\n* **Detection / Diagnosis:** Visual when opening lid.\n* **Treatment:** Shake out; clean debris.\n* **Prevention:** Keep hives elevated.\n* **Transmission:** Ground-based.\n* **Action Steps:** Shake out lid -> Clean debris"
     },
@@ -882,7 +882,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Bed Bug (Cimex - rare) (Colony condition, Risk: LOW) — Insects in hive crevices (rarely affect bees).",
       "body": "**Bed Bug (Cimex - rare)** — **Risk Level: LOW**\n* **Visual Signs:** Insects in hive crevices (rarely affect bees).\n* **Symptoms:** Indicates contaminated equipment or proximity to humans.\n* **Detection / Diagnosis:** Visual crevices.\n* **Treatment:** Heat treatments; replacement.\n* **Prevention:** Equipment history check.\n* **Transmission:** Hitchhiking.\n* **Action Steps:** Inspect crevices -> Heat treat"
     },
@@ -897,7 +897,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "African Honey Badger (Colony condition, Risk: CRITICAL) — Smashed boxes; teeth marks; total destruction.",
       "body": "**African Honey Badger** — **Risk Level: CRITICAL**\n* **Visual Signs:** Smashed boxes; teeth marks; total destruction.\n* **Symptoms:** Death/Absconding; total loss.\n* **Detection / Diagnosis:** Tracks; damage type.\n* **Treatment:** Equipment replacement.\n* **Prevention:** Elevated stands (>1m); cables; lion dung.\n* **Transmission:** Predatory behavior.\n* **Action Steps:** Secure lids with cables -> Raise stands"
     },
@@ -912,7 +912,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Bear Destruction (Ursus) (Colony condition, Risk: CRITICAL) — Frames scattered; boxes smashed; teeth marks.",
       "body": "**Bear Destruction (Ursus)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Frames scattered; boxes smashed; teeth marks.\n* **Symptoms:** Total loss.\n* **Detection / Diagnosis:** Presence; massive destruction.\n* **Treatment:** Replace gear.\n* **Prevention:** Electric fencing (6000V).\n* **Transmission:** Scent tracking.\n* **Action Steps:** Install electric fence -> Remove honey scent"
     },
@@ -927,7 +927,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Skunk Predation (Colony condition, Risk: HIGH) — Scratches on hive face; chewed bees on ground.",
       "body": "**Skunk Predation** — **Risk Level: HIGH**\n* **Visual Signs:** Scratches on hive face; chewed bees on ground.\n* **Symptoms:** Guard bee depletion; aggressive hive.\n* **Detection / Diagnosis:** Tracks; mud on landing board.\n* **Treatment:** Elevate hive; carpet tack strips.\n* **Prevention:** Fencing; elevation.\n* **Transmission:** Nocturnal visits.\n* **Action Steps:** Raise hive >3ft -> Apply tack strips"
     },
@@ -942,7 +942,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Raccoon Robbing (Colony condition, Risk: MEDIUM) — Inner covers moved; lid open; missing frames.",
       "body": "**Raccoon Robbing** — **Risk Level: MEDIUM**\n* **Visual Signs:** Inner covers moved; lid open; missing frames.\n* **Symptoms:** Honey theft; disturbance.\n* **Detection / Diagnosis:** Hand-like tracks; lid displacement.\n* **Treatment:** Ratchet straps on hives.\n* **Prevention:** Secure lids.\n* **Transmission:** Manual dexterity.\n* **Action Steps:** Add ratchet strap -> Check frames"
     },
@@ -957,7 +957,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Mouse Infestation (Colony condition, Risk: MEDIUM) — Chewed comb (corners); mouse nest (shredded leaf/paper).",
       "body": "**Mouse Infestation** — **Risk Level: MEDIUM**\n* **Visual Signs:** Chewed comb (corners); mouse nest (shredded leaf/paper).\n* **Symptoms:** Destruction of winter frames; foul odor.\n* **Detection / Diagnosis:** Droppings on bottom board.\n* **Treatment:** Remove mouse; replace chewed frames.\n* **Prevention:** Mouse guards (1/4 inch hardware cloth).\n* **Transmission:** Winter seeking warmth.\n* **Action Steps:** Install mouse guard -> Remove nest"
     },
@@ -972,7 +972,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Toad/Bullfrog Feeding (Colony condition, Risk: LOW) — Large frogs at entrance at night; missing foragers.",
       "body": "**Toad/Bullfrog Feeding** — **Risk Level: LOW**\n* **Visual Signs:** Large frogs at entrance at night; missing foragers.\n* **Symptoms:** Dwindling population; high predator weight.\n* **Detection / Diagnosis:** Presence at night.\n* **Treatment:** Move hive to stand >50cm.\n* **Prevention:** Elevate hives.\n* **Transmission:** Predatory.\n* **Action Steps:** Raise hive -> Check for frogs"
     },
@@ -987,7 +987,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Lizard (Gecko/Agama) Predation (Colony condition, Risk: LOW) — Lizards on hive face; fecal pellets on lid.",
       "body": "**Lizard (Gecko/Agama) Predation** — **Risk Level: LOW**\n* **Visual Signs:** Lizards on hive face; fecal pellets on lid.\n* **Symptoms:** Minor forager loss.\n* **Detection / Diagnosis:** Direct observation.\n* **Treatment:** Screening; elevation.\n* **Prevention:** Clean area around hive.\n* **Transmission:** Predatory.\n* **Action Steps:** Observe face -> Clean landing"
     },
@@ -1002,7 +1002,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Bird (Bee-Eater) (Colony condition, Risk: MEDIUM) — Birds diving near apiary; pellets with bee wings.",
       "body": "**Bird (Bee-Eater)** — **Risk Level: MEDIUM**\n* **Visual Signs:** Birds diving near apiary; pellets with bee wings.\n* **Symptoms:** Significant forager loss; queen mating failure.\n* **Detection / Diagnosis:** Auditory bird calls; wing pellets.\n* **Treatment:** Netting (rare); re-locate; owl decoys.\n* **Prevention:** Move apiary during migration periods.\n* **Transmission:** Aerial predation.\n* **Action Steps:** Install decoys -> Check pellets"
     },
@@ -1017,7 +1017,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Crested Honey Buzzard (Colony condition, Risk: HIGH) — Total frame theft (takes whole comb); smashed lid.",
       "body": "**Crested Honey Buzzard** — **Risk Level: HIGH**\n* **Visual Signs:** Total frame theft (takes whole comb); smashed lid.\n* **Symptoms:** Total loss of frames.\n* **Detection / Diagnosis:** Presence of large buzzards.\n* **Treatment:** Roof over apiary; mesh covering.\n* **Prevention:** Hardware cloth on top of bars.\n* **Transmission:** Aerial predatory.\n* **Action Steps:** Cover with mesh -> Secure frames"
     },
@@ -1032,7 +1032,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Spider (Orb Weaver/Black Widow) (Colony condition, Risk: LOW) — Webs across entrance or under lid.",
       "body": "**Spider (Orb Weaver/Black Widow)** — **Risk Level: LOW**\n* **Visual Signs:** Webs across entrance or under lid.\n* **Symptoms:** Entanglement; nuisance; venom risk to beekeeper.\n* **Detection / Diagnosis:** Visible webs.\n* **Treatment:** Physical removal.\n* **Prevention:** Keep hives clean/painted.\n* **Transmission:** Entrapment.\n* **Action Steps:** Clear webs -> Wear gloves"
     },
@@ -1048,7 +1048,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Neonicotinoid (Subclinical) (Imidacloprid, Risk: HIGH) — No dead piles; bees 'forget' to return.",
       "body": "**Neonicotinoid (Subclinical)** (*Imidacloprid*) — **Risk Level: HIGH**\n* **Visual Signs:** No dead piles; bees 'forget' to return.\n* **Symptoms:** Learning impairment; immune fatigue.\n* **Detection / Diagnosis:** Pollen/Wax testing.\n* **Treatment:** Syrup flush; move to wild forage.\n* **Prevention:** Avoid systemic farm zones.\n* **Transmission:** Nectar/pollen.\n* **Action Steps:** Map history -> Syrup feed -> Move apiary"
     },
@@ -1064,7 +1064,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Chlorpyrifos Toxicity (Organophosphate, Risk: CRITICAL) — Mass die-off; smell of chemicals; curled bees.",
       "body": "**Chlorpyrifos Toxicity** (*Organophosphate*) — **Risk Level: CRITICAL**\n* **Visual Signs:** Mass die-off; smell of chemicals; curled bees.\n* **Symptoms:** Acetylcholinesterase inhibition; paralysis.\n* **Detection / Diagnosis:** Residue analysis.\n* **Treatment:** Move 5 miles; flush stores.\n* **Prevention:** Spray Alert monitoring.\n* **Transmission:** Drift/Direct.\n* **Action Steps:** Move hives -> Collect lab sample"
     },
@@ -1080,7 +1080,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Pyrethroid Overload (Bifenthrin, Risk: HIGH) — Hyperactivity; shivering; erratic flight.",
       "body": "**Pyrethroid Overload** (*Bifenthrin*) — **Risk Level: HIGH**\n* **Visual Signs:** Hyperactivity; shivering; erratic flight.\n* **Symptoms:** Sodium channel disrupt; death.\n* **Detection / Diagnosis:** Dead bee count.\n* **Treatment:** Dilute stores with syrup.\n* **Prevention:** Avoid mosquito fogging zones.\n* **Transmission:** Aerosol.\n* **Action Steps:** Close hives night -> Provide water"
     },
@@ -1096,7 +1096,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Fungicide (Boscalid) (SDHI Class, Risk: MEDIUM) — Brood mortality; pale larvae.",
       "body": "**Fungicide (Boscalid)** (*SDHI Class*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Brood mortality; pale larvae.\n* **Symptoms:** Thermal regulation disruption; immune drop.\n* **Detection / Diagnosis:** Bread residue test.\n* **Treatment:** Fresh pollen; syrup.\n* **Prevention:** Orchard communication.\n* **Transmission:** Spray activity.\n* **Action Steps:** Replace pollen -> Insulate hive"
     },
@@ -1112,7 +1112,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Fungicide (Pyraclostrobin) (Strobilurin, Risk: HIGH) — Synergy with neonics; high loss.",
       "body": "**Fungicide (Pyraclostrobin)** (*Strobilurin*) — **Risk Level: HIGH**\n* **Visual Signs:** Synergy with neonics; high loss.\n* **Symptoms:** Extreme metabolic stress.\n* **Detection / Diagnosis:** Lab analysis.\n* **Treatment:** Protein boost.\n* **Prevention:** Identify mix partners.\n* **Transmission:** Pollen.\n* **Action Steps:** Increase diversity -> Alert local groups"
     },
@@ -1127,7 +1127,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Glyphosate Integration (Colony condition, Risk: MEDIUM) — Spotty brood; gut issues.",
       "body": "**Glyphosate Integration** — **Risk Level: MEDIUM**\n* **Visual Signs:** Spotty brood; gut issues.\n* **Symptoms:** Microbiome shift; immune fail.\n* **Detection / Diagnosis:** Residue test.\n* **Treatment:** Probiotics (SuperDFM).\n* **Prevention:** Chemical-free zones.\n* **Transmission:** Direct/Bloom.\n* **Action Steps:** Apply probiotics -> Monitor growth"
     },
@@ -1142,7 +1142,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Coumaphos (Wax Sink) (Colony condition, Risk: CRITICAL) — Poor queen; supersedure cells.",
       "body": "**Coumaphos (Wax Sink)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Poor queen; supersedure cells.\n* **Symptoms:** Reproductive fail; chronic stress.\n* **Detection / Diagnosis:** Wax analysis.\n* **Treatment:** Cycle 30% frames annually.\n* **Prevention:** Stop synthetic miticides.\n* **Transmission:** Absorption.\n* **Action Steps:** Cycle 4 frames -> Switch to organic"
     },
@@ -1157,7 +1157,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Fluvalinate Resistance (Colony condition, Risk: HIGH) — Mites thrive despite treatment.",
       "body": "**Fluvalinate Resistance** — **Risk Level: HIGH**\n* **Visual Signs:** Mites thrive despite treatment.\n* **Symptoms:** Collapse.\n* **Detection / Diagnosis:** Mite counting.\n* **Treatment:** Switch to Formic/Oxalic.\n* **Prevention:** Varroa rotation.\n* **Transmission:** Horizontal.\n* **Action Steps:** Sample count -> Switch acids"
     },
@@ -1172,7 +1172,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Paraquat (Herbicide) (Colony condition, Risk: HIGH) — Acute mortality; rapid die-off.",
       "body": "**Paraquat (Herbicide)** — **Risk Level: HIGH**\n* **Visual Signs:** Acute mortality; rapid die-off.\n* **Symptoms:** Respiratory toxicity.\n* **Detection / Diagnosis:** Vegetation check.\n* **Treatment:** Flush with water; syrup.\n* **Prevention:** Buffer zones.\n* **Transmission:** Direct spray.\n* **Action Steps:** Move hives -> Provide internal water"
     },
@@ -1187,7 +1187,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Heavy Metal (Lead/Cadmium) (Colony condition, Risk: LOW) — Short lifespan; shimmering wings.",
       "body": "**Heavy Metal (Lead/Cadmium)** — **Risk Level: LOW**\n* **Visual Signs:** Short lifespan; shimmering wings.\n* **Symptoms:** Neurotoxicity; behavior shifts.\n* **Detection / Diagnosis:** Honey/wax test.\n* **Treatment:** Wax cycle; locate away from hwy.\n* **Prevention:** Avoid industrial zones.\n* **Transmission:** Dust; water.\n* **Action Steps:** Test water -> Move apiary"
     },
@@ -1202,7 +1202,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Starvation (Acute) (Colony condition, Risk: CRITICAL) — Heads-in-cells; light hive.",
       "body": "**Starvation (Acute)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Heads-in-cells; light hive.\n* **Symptoms:** Cannibalism; slow movement.\n* **Detection / Diagnosis:** Haft test (lifting).\n* **Treatment:** 2:1 syrup; fondant.\n* **Prevention:** Weight checks; 80lb winter rule.\n* **Transmission:** None.\n* **Action Steps:** Feed syrup -> Add fondant"
     },
@@ -1217,7 +1217,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Chilled Brood (Colony condition, Risk: MEDIUM) — Dead larvae in C-shape; after cold snap.",
       "body": "**Chilled Brood** — **Risk Level: MEDIUM**\n* **Visual Signs:** Dead larvae in C-shape; after cold snap.\n* **Symptoms:** Population drop; dark larvae.\n* **Detection / Diagnosis:** Weather correlation.\n* **Treatment:** Remove dead brood; feed syrup.\n* **Prevention:** Avoid cold inspections.\n* **Transmission:** Thermal failure.\n* **Action Steps:** Remove moldy larvae -> Insulate"
     },
@@ -1232,7 +1232,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Hive Meltdown (Heat) (Colony condition, Risk: HIGH) — Bearding; runny honey; sagging wax.",
       "body": "**Hive Meltdown (Heat)** — **Risk Level: HIGH**\n* **Visual Signs:** Bearding; runny honey; sagging wax.\n* **Symptoms:** Wax melting (62C); brood loss.\n* **Detection / Diagnosis:** Temp sensor >40C; bearding.\n* **Treatment:** Shade; ventilation; water spray.\n* **Prevention:** White lids; shaded sites.\n* **Transmission:** Thermal.\n* **Action Steps:** Provide shade -> Open vents"
     },
@@ -1247,7 +1247,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Laying Workers (Anarchy) (Colony condition, Risk: HIGH) — Multiple eggs per cell; drone brood.",
       "body": "**Laying Workers (Anarchy)** — **Risk Level: HIGH**\n* **Visual Signs:** Multiple eggs per cell; drone brood.\n* **Symptoms:** Aggression; no worker replacement.\n* **Detection / Diagnosis:** Visual chaotic eggs.\n* **Treatment:** Shake out; combine; add open brood.\n* **Prevention:** Regular checks.\n* **Transmission:** Pheromonal fail.\n* **Action Steps:** Shake out -> Combine hive"
     },
@@ -1262,7 +1262,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Drone Layer (Colony condition, Risk: CRITICAL) — Only domed drone brood; single eggs.",
       "body": "**Drone Layer** — **Risk Level: CRITICAL**\n* **Visual Signs:** Only domed drone brood; single eggs.\n* **Symptoms:** Queen fail; population death.\n* **Detection / Diagnosis:** Brood pattern.\n* **Treatment:** Pinch queen; re-queen.\n* **Prevention:** Check queen age.\n* **Transmission:** Sperm depletion.\n* **Action Steps:** Remove queen -> Wait 24h -> Add new queen"
     },
@@ -1277,7 +1277,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Robbing (Active) (Colony condition, Risk: CRITICAL) — Fights; ripped wax; frantic flight.",
       "body": "**Robbing (Active)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Fights; ripped wax; frantic flight.\n* **Symptoms:** Resource loss; disease spread.\n* **Detection / Diagnosis:** Visual entrance activity.\n* **Treatment:** Robbing screens; 1-bee entrance.\n* **Prevention:** No exposed honey/sugar.\n* **Transmission:** Horizontal transport.\n* **Action Steps:** Install robbing screen -> Close entrance"
     },
@@ -1292,7 +1292,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Drifting (Colony condition, Risk: MEDIUM) — Uneven strength; disease spreading.",
       "body": "**Drifting** — **Risk Level: MEDIUM**\n* **Visual Signs:** Uneven strength; disease spreading.\n* **Symptoms:** Inefficient foraging.\n* **Detection / Diagnosis:** Marked bee error.\n* **Treatment:** U-shape hives; colors.\n* **Prevention:** Diverse apiary layout.\n* **Transmission:** Movement.\n* **Action Steps:** Paint markers -> Face different ways"
     },
@@ -1307,7 +1307,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Swarm Fever (Colony condition, Risk: HIGH) — Bottom queen cells; loitering.",
       "body": "**Swarm Fever** — **Risk Level: HIGH**\n* **Visual Signs:** Bottom queen cells; loitering.\n* **Symptoms:** Worker loss; queen loss.\n* **Detection / Diagnosis:** Swarm cell inspection.\n* **Treatment:** Split (Artificial Swarm).\n* **Prevention:** Venting; room to lay.\n* **Transmission:** Instinct.\n* **Action Steps:** Perform split -> Find queen"
     },
@@ -1322,7 +1322,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Inbreeding Depression (Colony condition, Risk: MEDIUM) — Irregular brood; small workers.",
       "body": "**Inbreeding Depression** — **Risk Level: MEDIUM**\n* **Visual Signs:** Irregular brood; small workers.\n* **Symptoms:** Poor resistance; low survival.\n* **Detection / Diagnosis:** Brood pattern; diploid drones.\n* **Treatment:** Re-queen unrelated stock.\n* **Prevention:** Breed diversity.\n* **Transmission:** Inheritance.\n* **Action Steps:** Add unrelated genetics"
     },
@@ -1337,7 +1337,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Pollen Clogging (Colony condition, Risk: LOW) — No laying room; pollen in center.",
       "body": "**Pollen Clogging** — **Risk Level: LOW**\n* **Visual Signs:** No laying room; pollen in center.\n* **Symptoms:** Swarm prep; lethargy.\n* **Detection / Diagnosis:** Visual center check.\n* **Treatment:** Add drawn comb; move frames.\n* **Prevention:** Add supers early.\n* **Transmission:** Management.\n* **Action Steps:** Add comb center"
     },
@@ -1352,7 +1352,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Protein Deficency (Pollen Drought) (Colony condition, Risk: HIGH) — No larvae jelly; larvae being eaten.",
       "body": "**Protein Deficency (Pollen Drought)** — **Risk Level: HIGH**\n* **Visual Signs:** No larvae jelly; larvae being eaten.\n* **Symptoms:** Brood rearing stops; hive dwindles.\n* **Detection / Diagnosis:** Check for jelly around larvae.\n* **Treatment:** Protein patties; move to pollen area.\n* **Prevention:** Plant pollen sources.\n* **Transmission:** Environmental.\n* **Action Steps:** Add 3 protein patties -> Feed 1:1 syrup"
     },
@@ -1367,7 +1367,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Smoke/Wildfire Stress (Colony condition, Risk: HIGH) — Stay inside hive; high CO2.",
       "body": "**Smoke/Wildfire Stress** — **Risk Level: HIGH**\n* **Visual Signs:** Stay inside hive; high CO2.\n* **Symptoms:** Navigation fail; brood desertion.\n* **Detection / Diagnosis:** AQI correlation.\n* **Treatment:** Ventilation; internal water.\n* **Prevention:** Entrance mesh.\n* **Transmission:** Aerosol.\n* **Action Steps:** Water provision -> Mesh entrance"
     },
@@ -1382,7 +1382,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Vibration Stress (Colony condition, Risk: MEDIUM) — Hissing; defensive; no laying.",
       "body": "**Vibration Stress** — **Risk Level: MEDIUM**\n* **Visual Signs:** Hissing; defensive; no laying.\n* **Symptoms:** Communication fail; balling.\n* **Detection / Diagnosis:** Sensor; machinery proximity.\n* **Treatment:** Dampeners; relocate.\n* **Prevention:** Avoid metal roofs.\n* **Transmission:** Mechanical.\n* **Action Steps:** Add rubber feet -> Move hive"
     },
@@ -1397,7 +1397,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "High CO2 Suffocation (Colony condition, Risk: CRITICAL) — Dead bee piles; damp hive.",
       "body": "**High CO2 Suffocation** — **Risk Level: CRITICAL**\n* **Visual Signs:** Dead bee piles; damp hive.\n* **Symptoms:** Anoxia; cluster death.\n* **Detection / Diagnosis:** Sensor; heavy air.\n* **Treatment:** Max ventilation; dry hive.\n* **Prevention:** Upper vent holes.\n* **Transmission:** Anoxia.\n* **Action Steps:** Drill vent -> Fan entrance"
     },
@@ -1412,7 +1412,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Water Dehydration (Drought) (Colony condition, Risk: HIGH) — Bees collecting sweat/urine; foragers dying on landing board.",
       "body": "**Water Dehydration (Drought)** — **Risk Level: HIGH**\n* **Visual Signs:** Bees collecting sweat/urine; foragers dying on landing board.\n* **Symptoms:** Hive temp soaring; brood death.\n* **Detection / Diagnosis:** Observation of water collectors.\n* **Treatment:** Internal waterer; external basin.\n* **Prevention:** Permanent water source <50m.\n* **Transmission:** Resource desert.\n* **Action Steps:** Add frame waterer -> Set up drip basin"
     },
@@ -1427,7 +1427,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Pesticide Synergy (P450 Inhibition) (Colony condition, Risk: CRITICAL) — Small doses killing whole hives.",
       "body": "**Pesticide Synergy (P450 Inhibition)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Small doses killing whole hives.\n* **Symptoms:** Loss of detoxification system.\n* **Detection / Diagnosis:** Lab analysis for mix.\n* **Treatment:** Move to wild forage; syrup.\n* **Prevention:** Avoid chemical mix zones.\n* **Transmission:** Direct/Bloom contact; Synergistic intake.\n* **Action Steps:** Immediate relocation"
     },
@@ -1443,7 +1443,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Grayanotoxin (Rhododendron) Poisoning (Nectar Intoxication, Risk: MEDIUM) — Bees 'drunk' at entrance; unable to fly; paralyzed; dead bees with no marks.",
       "body": "**Grayanotoxin (Rhododendron) Poisoning** (*Nectar Intoxication*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Bees 'drunk' at entrance; unable to fly; paralyzed; dead bees with no marks.\n* **Symptoms:** Neurological disruption; rapid adult death in high bloom periods.\n* **Detection / Diagnosis:** Foraging on Rhododendron/Azalea; nectar testing.\n* **Treatment:** Divert to other forage; remove toxic frames.\n* **Prevention:** Avoid apiary sites with high invasive Rhododendron concentrations.\n* **Transmission:** Nectar ingestion.\n* **Action Steps:** Identify local bloom -> Supply internal sugar -> Check for paralyzed foragers"
     },
@@ -1459,7 +1459,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Tilia (Linden) Starvation (Sugar Density Anomaly, Risk: LOW) — Bees dead under Linden trees; foragers lethargic on ground.",
       "body": "**Tilia (Linden) Starvation** (*Sugar Density Anomaly*) — **Risk Level: LOW**\n* **Visual Signs:** Bees dead under Linden trees; foragers lethargic on ground.\n* **Symptoms:** Insufficient nectar energy vs collection cost; low-sugar nectar intoxication.\n* **Detection / Diagnosis:** Dead bees near blooming Tilia trees in dry years.\n* **Treatment:** Provide syrup immediately.\n* **Prevention:** Avoid Linden monocultures in drought-prone areas.\n* **Transmission:** Feeding.\n* **Action Steps:** Feed syrup -> Check nectar flow quality"
     },
@@ -1475,7 +1475,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Nuptial Flight Failure (Mating Anomalies, Risk: HIGH) — Queen returns but never lays; queen missing after flight.",
       "body": "**Nuptial Flight Failure** (*Mating Anomalies*) — **Risk Level: HIGH**\n* **Visual Signs:** Queen returns but never lays; queen missing after flight.\n* **Symptoms:** Colony becomes queenless or drone-layer high; high stress.\n* **Detection / Diagnosis:** Lack of brood 14 days post-emergence.\n* **Treatment:** Introduce mated queen.\n* **Prevention:** Manage mating yards with high drone density.\n* **Transmission:** Environmental/Predatory during flight.\n* **Action Steps:** Check for queen presence -> Re-queen"
     },
@@ -1491,7 +1491,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Queen Balling (Genetic/Pheromonal Conflict, Risk: HIGH) — A ball of workers 'cooking' the queen; high heat in cluster.",
       "body": "**Queen Balling** (*Genetic/Pheromonal Conflict*) — **Risk Level: HIGH**\n* **Visual Signs:** A ball of workers 'cooking' the queen; high heat in cluster.\n* **Symptoms:** Queen death; frantic workers.\n* **Detection / Diagnosis:** Visual balling during inspection.\n* **Treatment:** Smoke heavily; sprinkle water; release queen in cage.\n* **Prevention:** Gentle handling; avoid checking too often into new queens.\n* **Transmission:** Social stress.\n* **Action Steps:** Separate queen -> Cage her for 48h"
     },
@@ -1506,7 +1506,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Supersedure Fail (Colony condition, Risk: MEDIUM) — Multiple queen cells on face of frames; queen missing.",
       "body": "**Supersedure Fail** — **Risk Level: MEDIUM**\n* **Visual Signs:** Multiple queen cells on face of frames; queen missing.\n* **Symptoms:** Old queen failed but new queen didn't hatch; brood gap.\n* **Detection / Diagnosis:** Visual cells vs no eggs.\n* **Treatment:** Introduce new mated queen.\n* **Prevention:** Avoid crushing queens during inspection.\n* **Transmission:** Succession failure.\n* **Action Steps:** Verify no queen -> Add mated queen"
     },
@@ -1522,7 +1522,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Infectious Septicemia (Pseudomonas apiseptica, Risk: HIGH) — Bees fall apart when touched; rapid darkening of adult bodies.",
       "body": "**Infectious Septicemia** (*Pseudomonas apiseptica*) — **Risk Level: HIGH**\n* **Visual Signs:** Bees fall apart when touched; rapid darkening of adult bodies.\n* **Symptoms:** Total biological collapse of the bee; liquefaction of muscles.\n* **Detection / Diagnosis:** Laboratory culture; visual 'brittleness'.\n* **Treatment:** Cull infected hive; sanitize apiary.\n* **Prevention:** Reduce humidity; increase ventilation.\n* **Transmission:** Contact; contaminated water.\n* **Action Steps:** Cull hive -> Sanitize ground"
     },
@@ -1538,7 +1538,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Mermis Nematode Infection (Mermithidae, Risk: LOW) — Worm-like parasite emerging from bee abdomen.",
       "body": "**Mermis Nematode Infection** (*Mermithidae*) — **Risk Level: LOW**\n* **Visual Signs:** Worm-like parasite emerging from bee abdomen.\n* **Symptoms:** Abdominal swelling; eventual death.\n* **Detection / Diagnosis:** Direct visual (10-20mm worms).\n* **Treatment:** None; remove infected individuals.\n* **Prevention:** Drain standing water; salt on apiary soil.\n* **Transmission:** Standing water; soil contact.\n* **Action Steps:** Drain apiary -> Clean surroundings"
     },
@@ -1554,7 +1554,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Conopid Fly Parasitism (Physocephala spp., Risk: MEDIUM) — Bees burying themselves in soil; lethargy.",
       "body": "**Conopid Fly Parasitism** (*Physocephala spp.*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Bees burying themselves in soil; lethargy.\n* **Symptoms:** Internal larva consuming the bee's organs.\n* **Detection / Diagnosis:** Larva in bee abdomen (post-mortem).\n* **Treatment:** None for individuals.\n* **Prevention:** Move apiary from conopid fly hotspots.\n* **Transmission:** Egg injection during flight.\n* **Action Steps:** Observe burying behavior -> Relocate apiary"
     },
@@ -1570,7 +1570,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Melo beetle (Triungulin) (Meloe spp., Risk: LOW) — Tiny black larvae clinging to bee thorax.",
       "body": "**Melo beetle (Triungulin)** (*Meloe spp.*) — **Risk Level: LOW**\n* **Visual Signs:** Tiny black larvae clinging to bee thorax.\n* **Symptoms:** Hitchhiking to hive; resource theft.\n* **Detection / Diagnosis:** Visual on bees.\n* **Treatment:** Manual removal; strong hives kill them.\n* **Prevention:** Mowing nearby flowers during beetle season.\n* **Transmission:** Floral contact.\n* **Action Steps:** Remove by hand -> Mow grass"
     },
@@ -1586,7 +1586,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Zombie Fly (Apocephalus) (Apocephalus borealis, Risk: MEDIUM) — Bees flying at night toward lights; walking in circles.",
       "body": "**Zombie Fly (Apocephalus)** (*Apocephalus borealis*) — **Risk Level: MEDIUM**\n* **Visual Signs:** Bees flying at night toward lights; walking in circles.\n* **Symptoms:** Neurological disruption; death away from hive.\n* **Detection / Diagnosis:** Larval emergence from bee neck after 7 days.\n* **Treatment:** Trapping infected bees near lights.\n* **Prevention:** Avoid night lights near apiary.\n* **Transmission:** Egg injection.\n* **Action Steps:** Turn off lights -> Observe night flight"
     },
@@ -1601,7 +1601,7 @@
         "health",
         "low"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Sneezing Beekeepers (Allergic Stress) (Colony condition, Risk: LOW) — Bees behaving aggressively when beekeeper approaches; scent of pheromones.",
       "body": "**Sneezing Beekeepers (Allergic Stress)** — **Risk Level: LOW**\n* **Visual Signs:** Bees behaving aggressively when beekeeper approaches; scent of pheromones.\n* **Symptoms:** Hive agitation; sting responses.\n* **Detection / Diagnosis:** Observing bee reaction to beekeeper odors.\n* **Treatment:** Use clean suits; avoid perfumes; smoke properly.\n* **Prevention:** Professional apiary hygiene.\n* **Transmission:** Scent markers.\n* **Action Steps:** Wash suit -> Avoid strong scents"
     },
@@ -1616,7 +1616,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "High CO2 (Trucking Syndrome) (Colony condition, Risk: HIGH) — Bees vomiting in cluster; high heat; wet screen.",
       "body": "**High CO2 (Trucking Syndrome)** — **Risk Level: HIGH**\n* **Visual Signs:** Bees vomiting in cluster; high heat; wet screen.\n* **Symptoms:** Transport mortality; anoxia.\n* **Detection / Diagnosis:** Data >5000ppm CO2.\n* **Treatment:** Stop truck; unload; mist with water.\n* **Prevention:** Forced air ventilation during transport.\n* **Transmission:** Confined space.\n* **Action Steps:** Unload hives -> Cool with mist"
     },
@@ -1631,7 +1631,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Flooding (Flash Flood) (Colony condition, Risk: CRITICAL) — Mud in entrance; bottom board missing; wet comb.",
       "body": "**Flooding (Flash Flood)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Mud in entrance; bottom board missing; wet comb.\n* **Symptoms:** Colony death; mold; absconding.\n* **Detection / Diagnosis:** Visual water marks.\n* **Treatment:** Dry frames; move to high ground; feed syrup.\n* **Prevention:** Avoid low-lying apiary sites.\n* **Transmission:** Environmental.\n* **Action Steps:** Move to high ground -> Dry the hive"
     },
@@ -1646,7 +1646,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Tornado/Wind Damage (Colony condition, Risk: HIGH) — Hives knocked over; lids missing; frames in trees.",
       "body": "**Tornado/Wind Damage** — **Risk Level: HIGH**\n* **Visual Signs:** Hives knocked over; lids missing; frames in trees.\n* **Symptoms:** Exposure death; loss of stores.\n* **Detection / Diagnosis:** Visual storm damage.\n* **Treatment:** Re-stack; strap hives; feed.\n* **Prevention:** Hive straps; ground anchors.\n* **Transmission:** Mechanical.\n* **Action Steps:** Restrap hives -> Anchor to ground"
     },
@@ -1661,7 +1661,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Synthetic Pesticide Synergy (v2026) (Colony condition, Risk: CRITICAL) — Foragers exhibit 'shimmer' behavior; sudden mid-flight collapse.",
       "body": "**Synthetic Pesticide Synergy (v2026)** — **Risk Level: CRITICAL**\n* **Visual Signs:** Foragers exhibit 'shimmer' behavior; sudden mid-flight collapse.\n* **Symptoms:** Cross-resistance between fungicides and newer RNAi-based pesticides.\n* **Detection / Diagnosis:** BeeYield Spectral Analysis of hive entrance.\n* **Treatment:** Relocate to BeeYield Certified Organic Buffer Zone.\n* **Prevention:** Pre-bloom GIS mapping via BeeYield Dashboard.\n* **Transmission:** Systemic crop uptake.\n* **Action Steps:** Execute GIS scan -> Relocate hives -> Flush internal stores"
     },
@@ -1676,7 +1676,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Microplastic Accumulation (Colony condition, Risk: MEDIUM) — Stunted larval growth; plastic fibers found in propolis.",
       "body": "**Microplastic Accumulation** — **Risk Level: MEDIUM**\n* **Visual Signs:** Stunted larval growth; plastic fibers found in propolis.\n* **Symptoms:** Digestive blockages in nurse bees; reduced longevity.\n* **Detection / Diagnosis:** Microscopic analysis of pollen loads.\n* **Treatment:** Replace all old plastic frames with natural wax.\n* **Prevention:** Locate apiaries away from industrial runoff.\n* **Transmission:** Environmental ingestion.\n* **Action Steps:** Audit equipment materials -> Sample propolis -> Cycle to woodenware"
     },
@@ -1691,7 +1691,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Nano-Silica Dust Exposure (Colony condition, Risk: HIGH) — Abrasions on bee mandibles; 'dusty' appearance of foragers.",
       "body": "**Nano-Silica Dust Exposure** — **Risk Level: HIGH**\n* **Visual Signs:** Abrasions on bee mandibles; 'dusty' appearance of foragers.\n* **Symptoms:** Respiratory failure; inability to cool the hive via fanning.\n* **Detection / Diagnosis:** Acoustic sensor detects 'raspy' fanning sound.\n* **Treatment:** Internal misting; temporary hive closure.\n* **Prevention:** Monitor local construction/industrial activity via BeeYield Alerts.\n* **Transmission:** Aerial drift.\n* **Action Steps:** Close hives during dust events -> Provide internal water"
     },
@@ -1706,7 +1706,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Mitochondrial Drift (Heat Stress v2.0) (Colony condition, Risk: HIGH) — Bees unable to fly even in optimal temps; low ATP levels.",
       "body": "**Mitochondrial Drift (Heat Stress v2.0)** — **Risk Level: HIGH**\n* **Visual Signs:** Bees unable to fly even in optimal temps; low ATP levels.\n* **Symptoms:** Genetic fatigue due to consistent 40°C+ summers.\n* **Detection / Diagnosis:** BeeYield metabolic tracking sensors.\n* **Treatment:** Introduce heat-adapted genetics (e.g., jemenitica cross).\n* **Prevention:** Active hive cooling systems (BeeYield Solar-Fan).\n* **Transmission:** Inherited epigenetic shift.\n* **Action Steps:** Install solar cooling -> Introduce desert genetics"
     },
@@ -1721,7 +1721,7 @@
         "health",
         "critical"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "RNAi Off-Target Effects (Colony condition, Risk: CRITICAL) — Larvae developing into 'half-drones'; wing asymmetry.",
       "body": "**RNAi Off-Target Effects** — **Risk Level: CRITICAL**\n* **Visual Signs:** Larvae developing into 'half-drones'; wing asymmetry.\n* **Symptoms:** Gene-silencing interference from neighboring agricultural sprays.\n* **Detection / Diagnosis:** Quantitative RT-PCR; BeeYield Genomic Audit.\n* **Treatment:** Quarantine; fresh queen introduction.\n* **Prevention:** Advocate for 'Bee-Safe' RNAi protocols.\n* **Transmission:** Pollen ingestion.\n* **Action Steps:** Capture genomic sample -> Re-queen to shift lineage"
     },
@@ -1737,7 +1737,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Cryptic Viral Dwindle (Unclassified Iflavirus, Risk: HIGH) — Population drop with zero visual symptoms; 'ghost hives'.",
       "body": "**Cryptic Viral Dwindle** (*Unclassified Iflavirus*) — **Risk Level: HIGH**\n* **Visual Signs:** Population drop with zero visual symptoms; 'ghost hives'.\n* **Symptoms:** Chronic immune suppression; synergistic with minor Nosema.\n* **Detection / Diagnosis:** BeeYield Deep-Learning Acoustic Analysis.\n* **Treatment:** Intensive probiotic rotation.\n* **Prevention:** Annual biosecurity audit.\n* **Transmission:** Shared water sources.\n* **Action Steps:** Apply SuperDFM Probiotics -> Sanitize all water sources"
     },
@@ -1752,7 +1752,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Electromagnetic Interference (5G/6G) (Colony condition, Risk: MEDIUM) — Bees lost in apiary; disorientation; clustering on outside of box.",
       "body": "**Electromagnetic Interference (5G/6G)** — **Risk Level: MEDIUM**\n* **Visual Signs:** Bees lost in apiary; disorientation; clustering on outside of box.\n* **Symptoms:** Navigational disruption; high forager loss.\n* **Detection / Diagnosis:** BeeYield Signal Shield™ diagnostic.\n* **Treatment:** Apply grounded metallic paint to hive exterior.\n* **Prevention:** Avoid apiary placement within 500m of high-power towers.\n* **Transmission:** Radio-frequency interference.\n* **Action Steps:** Move hive 1km -> Apply Faraday coating"
     },
@@ -1768,7 +1768,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Fungal Bloom (Post-Flood) (Secondary Mycelial Growth, Risk: MEDIUM) — White fuzz on outer frames; damp odor.",
       "body": "**Fungal Bloom (Post-Flood)** (*Secondary Mycelial Growth*) — **Risk Level: MEDIUM**\n* **Visual Signs:** White fuzz on outer frames; damp odor.\n* **Symptoms:** Larval toxicity; respiratory stress in adults.\n* **Detection / Diagnosis:** Humidity sensor alert (>85% for 48h).\n* **Treatment:** Max ventilation; dehumidify storage.\n* **Prevention:** Maintain 'BeeYield Dry-Zone' protocols.\n* **Transmission:** Airborne spores.\n* **Action Steps:** Increase upper airflow -> Remove fuzzy frames"
     },
@@ -1783,7 +1783,7 @@
         "health",
         "high"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Almond-Dust Syndrome (Colony condition, Risk: HIGH) — Bees returning gray/white; dead bees under nut trees.",
       "body": "**Almond-Dust Syndrome** — **Risk Level: HIGH**\n* **Visual Signs:** Bees returning gray/white; dead bees under nut trees.\n* **Symptoms:** Desiccation of bee cuticle; rapid death.\n* **Detection / Diagnosis:** Visual inspection during bloom.\n* **Treatment:** Syrup spray to wash bees; intensive internal hydrating.\n* **Prevention:** Coordination with growers on dust-suppression sprays.\n* **Transmission:** Contact during pollination.\n* **Action Steps:** Mist the landing board -> Hydrate the hive"
     },
@@ -1798,7 +1798,7 @@
         "health",
         "medium"
       ],
-      "citation": "BeeYield & Lovable Apicultural Disease Reference Library",
+      "citation": "BeeYield Apicultural Disease Reference Library",
       "summary": "Carbon Exhaust Poisoning (Colony condition, Risk: MEDIUM) — Blackened foragers; oily film on entrance.",
       "body": "**Carbon Exhaust Poisoning** — **Risk Level: MEDIUM**\n* **Visual Signs:** Blackened foragers; oily film on entrance.\n* **Symptoms:** Carboxyhemoglobin-like stress; neurotoxicity.\n* **Detection / Diagnosis:** Smell of diesel; data showing proximity to trucking.\n* **Treatment:** Relocate 3 miles from highways.\n* **Prevention:** Site selection audits via BeeYield GIS.\n* **Transmission:** Aerosol.\n* **Action Steps:** Move apiary -> Wash hive face"
     },
@@ -1814,7 +1814,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Italian Honey Bee (*Apis mellifera ligustica*, Origin: Italy) — The most popular bee for commercial beekeeping worldwide due to its high productivity and gentle nature.",
       "body": "**Italian Honey Bee** (*Apis mellifera ligustica*, also known as Italian Honey Bee)\n* **Origin & Climate:** Italy — Prefers warm climates; less winter-hardy.\n* **Characteristics:** Lightly colored (light leather to yellow), long brood cycles, prone to robbing.\n* **Temperament:** Extremely docile and gentle; ideal for beginners.\n* **Honey Yield:** Very high (up to 150 lbs/hive in warm climates).\n* **Strengths:** Excellent honey producers; Rapid spring buildup; Low swarming tendency\n* **Challenges:** Prone to 'drifting' and robbing; High food consumption in winter\n* **Overview:** The most popular bee for commercial beekeeping worldwide due to its high productivity and gentle nature."
     },
@@ -1830,7 +1830,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Carniolan Honey Bee (*Apis mellifera carnica*, Origin: Slovenia, Austria, Balkans) — Known for its ability to rapidly expand its colony in the spring and its extreme gentleness.",
       "body": "**Carniolan Honey Bee** (*Apis mellifera carnica*, also known as Carniolan / 'Grey Bee')\n* **Origin & Climate:** Slovenia, Austria, Balkans — Excellent for cool/mountainous climates; forages on wetter days.\n* **Characteristics:** Greyish-black color, explosive spring buildup, good hygienic behavior.\n* **Temperament:** Extremely calm and docile; can be worked with minimal smoke.\n* **Honey Yield:** Significant yields (up to 120 lbs/hive).\n* **Strengths:** Rapid population growth; Excellent winter survival; Very gentle\n* **Challenges:** High swarming tendency if not managed\n* **Overview:** Known for its ability to rapidly expand its colony in the spring and its extreme gentleness."
     },
@@ -1846,7 +1846,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Caucasian Honey Bee (*Apis mellifera caucasia*, Origin: Caucasus Mountains) — A gentle bee from high altitudes, prized for its ability to access nectar sources other bees cannot.",
       "body": "**Caucasian Honey Bee** (*Apis mellifera caucasia*, also known as Caucasian Bee)\n* **Origin & Climate:** Caucasus Mountains — Suited for areas with late nectar flows and cool, overcast weather.\n* **Characteristics:** Dark gray and hairy, notably long tongue (7.2mm), tends to use excessive propolis.\n* **Temperament:** One of the gentlest subspecies known.\n* **Honey Yield:** Moderate; slower spring buildup affects peak flow.\n* **Strengths:** Long tongue can reach deep nectar; Extremely gentle; Forages in cool weather\n* **Challenges:** Excessive propolis (sticky hive); Susceptible to Nosema\n* **Overview:** A gentle bee from high altitudes, prized for its ability to access nectar sources other bees cannot."
     },
@@ -1862,7 +1862,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Buckfast Bee (*Apis mellifera hybrid*, Origin: Buckfast Abbey, UK (Brother Adam)) — A world-renowned hybrid strain bred specifically for productivity, gentleness, and disease resistance.",
       "body": "**Buckfast Bee** (*Apis mellifera hybrid*, also known as Buckfast Bee)\n* **Origin & Climate:** Buckfast Abbey, UK (Brother Adam) — Highly adaptable to damp and maritime climates.\n* **Characteristics:** Engineered hybrid; varies in color; bred for resistance to tracheal mites.\n* **Temperament:** Very gentle and easy to handle.\n* **Honey Yield:** Very high; consistent producers.\n* **Strengths:** Diseases resistant; Low swarming tendency; Great foragers\n* **Challenges:** Second generation can be defensive; Requires frequent queen replacement\n* **Overview:** A world-renowned hybrid strain bred specifically for productivity, gentleness, and disease resistance."
     },
@@ -1878,7 +1878,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Russian Honey Bee (*Apis mellifera (Primorsky strain)*, Origin: Primorsky Krai, Russia) — Developed through natural selection in areas with high mite pressure, making them naturally resistant to parasites.",
       "body": "**Russian Honey Bee** (*Apis mellifera (Primorsky strain)*, also known as Russian Bee)\n* **Origin & Climate:** Primorsky Krai, Russia — Superior cold-hardiness; survives harsh winters.\n* **Characteristics:** Dark color; brood rearing adjusts strictly to resource availability.\n* **Temperament:** Gentle when handled correctly; defensive if resources are scarce.\n* **Honey Yield:** High but variable based on environmental resources.\n* **Strengths:** Natural resistance to Varroa and Tracheal mites; Excellent winter survival\n* **Challenges:** Maintain queen cells year-round; Unpredictable buildup\n* **Overview:** Developed through natural selection in areas with high mite pressure, making them naturally resistant to parasites."
     },
@@ -1894,7 +1894,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Africanized Honey Bee (*Apis mellifera scutellata (Hybrid)*, Origin: Brazil (Hybridized from East African bees)) — A highly successful but dangerous hybrid that has dominated tropical and subtropical regions.",
       "body": "**Africanized Honey Bee** (*Apis mellifera scutellata (Hybrid)*, also known as Killer Bee / AHB)\n* **Origin & Climate:** Brazil (Hybridized from East African bees) — Tropical and subtropical; cannot survive freezing winters.\n* **Characteristics:** Visually identical to European bees; extremely high growth rate; rapid reproduction.\n* **Temperament:** Highly defensive; attacks in large numbers; pursues threats for 500+ meters.\n* **Honey Yield:** Can be high in tropical areas, but prioritizes brood over storage.\n* **Strengths:** Highly resilient to tropical diseases; Fast population growth\n* **Challenges:** Dangerous temperament; Difficult to manage commercially\n* **Overview:** A highly successful but dangerous hybrid that has dominated tropical and subtropical regions."
     },
@@ -1910,7 +1910,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Eastern Honey Bee (*Apis cerana*, Origin: Asia) — The primary native hive bee of Asia, known for its complex learning abilities and disease resistance.",
       "body": "**Eastern Honey Bee** (*Apis cerana*, also known as Asiatic Honey Bee)\n* **Origin & Climate:** Asia — Wide range; from tropical rainforests to cool high altitudes.\n* **Characteristics:** Smaller than A. mellifera; cavity nesting; superior hygienic behavior against Varroa.\n* **Temperament:** Non-aggressive but nervous; prone to absconding.\n* **Honey Yield:** Moderate (6-8 kg/year) due to smaller colony size.\n* **Strengths:** Natural Varroa resistance; Low chemical requirement; Adaptable\n* **Challenges:** Small honey stores; Frequent absconding\n* **Overview:** The primary native hive bee of Asia, known for its complex learning abilities and disease resistance."
     },
@@ -1926,7 +1926,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Giant Honey Bee (*Apis dorsata*, Origin: South and SE Asia) — A massive, migratory bee that builds single-comb nests in high places, often harvested by traditional honey hunters.",
       "body": "**Giant Honey Bee** (*Apis dorsata*, also known as Giant Honey Bee / Rock Bee)\n* **Origin & Climate:** South and SE Asia — Tropical and subtropical forested areas.\n* **Characteristics:** Large (17-20mm); builds massive single exposed combs on cliffs or tall trees; migratory.\n* **Temperament:** Fiercely defensive and bold.\n* **Honey Yield:** Impressive (up to 50 kg per season).\n* **Strengths:** Very high yield per comb; Large foraging range\n* **Challenges:** Cannot be kept in hives (open nesting); Difficult and dangerous to harvest\n* **Overview:** A massive, migratory bee that builds single-comb nests in high places, often harvested by traditional honey hunters."
     },
@@ -1942,7 +1942,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Dwarf Honey Bee (*Apis florea*, Origin: Southern Asia) — The smallest of the true honey bees, specialized for pollination of small wild flora in tropical plains.",
       "body": "**Dwarf Honey Bee** (*Apis florea*, also known as Little Bee)\n* **Origin & Climate:** Southern Asia — Warm tropical plains; absent in cold climates.\n* **Characteristics:** Smallest species (7-10mm); builds palm-sized single combs on branches at lower elevations.\n* **Temperament:** Mild and non-aggressive.\n* **Honey Yield:** Very low (200-900g per year).\n* **Strengths:** Pollinates small flowers; Very gentle\n* **Challenges:** Negligible honey production; Open nesting\n* **Overview:** The smallest of the true honey bees, specialized for pollination of small wild flora in tropical plains."
     },
@@ -1958,7 +1958,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Macedonian Honey Bee (*Apis mellifera macedonica*, Origin: Balkans, Greece, North Macedonia) — A hardy Balkan bee known for its stability and low swarming behavior.",
       "body": "**Macedonian Honey Bee** (*Apis mellifera macedonica*, also known as Macedonian Bee)\n* **Origin & Climate:** Balkans, Greece, North Macedonia — Continental climates with cold winters and hot summers.\n* **Characteristics:** Dark color; very low tendency to swarm; high propolis use.\n* **Temperament:** Generally gentle but can be nervous when queenless.\n* **Honey Yield:** High; excellent at taking advantage of diverse flora.\n* **Strengths:** Very low swarming; Reliable producers\n* **Challenges:** Excessive propolis\n* **Overview:** A hardy Balkan bee known for its stability and low swarming behavior."
     },
@@ -1974,7 +1974,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Sicilian Honey Bee (*Apis mellifera siciliana*, Origin: Sicily, Italy) — A unique island subspecies that survived the wave of Italian bee exports, now prized for its resiliency.",
       "body": "**Sicilian Honey Bee** (*Apis mellifera siciliana*, also known as Sicilian Black Bee)\n* **Origin & Climate:** Sicily, Italy — Mediterranean climates; drought tolerant.\n* **Characteristics:** Very dark color; smaller than other European bees; extremely high Varroa resistance.\n* **Temperament:** Docile and very calm on the comb.\n* **Honey Yield:** Moderate.\n* **Strengths:** Resistant to Varroa; Good for arid regions\n* **Challenges:** Low production compared to ligustica\n* **Overview:** A unique island subspecies that survived the wave of Italian bee exports, now prized for its resiliency."
     },
@@ -1990,7 +1990,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Anatolian Honey Bee (*Apis mellifera anatoliaca*, Origin: Turkey (Anatolia)) — An ancient, highly efficient bee from the Turkish highlands, known for its extreme hardiness.",
       "body": "**Anatolian Honey Bee** (*Apis mellifera anatoliaca*, also known as Anatolian Bee)\n* **Origin & Climate:** Turkey (Anatolia) — Harsh steppe climates; resistant to extremes.\n* **Characteristics:** Orange-brown color; extreme propolis use; conservative brood rearing.\n* **Temperament:** Can be defensive; very protective of the hive.\n* **Honey Yield:** High; very efficient foragers.\n* **Strengths:** Very high efficiency; Excellent wintering\n* **Challenges:** Aggressive temperament; Sticky propolis\n* **Overview:** An ancient, highly efficient bee from the Turkish highlands, known for its extreme hardiness."
     },
@@ -2006,7 +2006,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Syrian Honey Bee (*Apis mellifera syriaca*, Origin: Syria, Lebanon, Jordan, Israel) — A desert-adapted bee that has evolved ferocious defenses against predators like the Oriental Hornet.",
       "body": "**Syrian Honey Bee** (*Apis mellifera syriaca*, also known as Syrian Bee)\n* **Origin & Climate:** Syria, Lebanon, Jordan, Israel — Desert and semi-arid climates.\n* **Characteristics:** Uniformly yellow with black bands; high swarming and absconding tendency.\n* **Temperament:** Highly aggressive (similar to Africanized bees).\n* **Honey Yield:** Moderate.\n* **Strengths:** Heat and drought tolerant; Resistant to hornets\n* **Challenges:** Extreme defensiveness; Frequent swarming\n* **Overview:** A desert-adapted bee that has evolved ferocious defenses against predators like the Oriental Hornet."
     },
@@ -2022,7 +2022,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Egyptian Honey Bee (*Apis mellifera lamarckii*, Origin: Nile Valley, Egypt) — The bee of the Pharaohs, depicted in ancient Egyptian hieroglyphs.",
       "body": "**Egyptian Honey Bee** (*Apis mellifera lamarckii*, also known as Egyptian Bee)\n* **Origin & Climate:** Nile Valley, Egypt — Hot desert climates.\n* **Characteristics:** Small; dark with bright yellow markings on the abdomen; builds numerous queen cells.\n* **Temperament:** Extremely nervous and defensive.\n* **Honey Yield:** Low to moderate.\n* **Strengths:** Resistant to Varroa; Extremely heat tolerant\n* **Challenges:** Cannot survive in non-tropical zones; Difficult to manage\n* **Overview:** The bee of the Pharaohs, depicted in ancient Egyptian hieroglyphs."
     },
@@ -2038,7 +2038,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Blue Orchard Mason Bee (*Osmia lignaria*, Origin: North America) — A solitary bee prized by orchardists; one mason bee can do the work of 100 honey bees for fruit tree pollination.",
       "body": "**Blue Orchard Mason Bee** (*Osmia lignaria*, also known as Mason Bee)\n* **Origin & Climate:** North America — Temperate regions; active in early spring.\n* **Characteristics:** Metalic blue color; solitary (nests in holes); does not build wax combs.\n* **Temperament:** Extremely gentle; only stings if squeezed.\n* **Honey Yield:** None (does not produce surplus honey).\n* **Strengths:** Super-pollinator (95% pollination rate); Active in cool/wet weather\n* **Challenges:** Short active season (4-6 weeks)\n* **Overview:** A solitary bee prized by orchardists; one mason bee can do the work of 100 honey bees for fruit tree pollination."
     },
@@ -2054,7 +2054,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Alfalfa Leafcutter Bee (*Megachile rotundata*, Origin: Eurasia (Now global)) — The world's most managed solitary bee, essential for alfalfa seed production.",
       "body": "**Alfalfa Leafcutter Bee** (*Megachile rotundata*, also known as Leafcutter Bee)\n* **Origin & Climate:** Eurasia (Now global) — Warm, dry climates.\n* **Characteristics:** Grayish color; solitary; cuts circular pieces of leaves to build nests.\n* **Temperament:** Gentle; non-aggressive.\n* **Honey Yield:** None.\n* **Strengths:** Specialized for alfalfa pollination\n* **Challenges:** Vulnerable to parasites\n* **Overview:** The world's most managed solitary bee, essential for alfalfa seed production."
     },
@@ -2070,7 +2070,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Common Eastern Bumble Bee (*Bombus impatiens*, Origin: Eastern North America) — A social bee used extensively in greenhouse agriculture for crops that require vibration to release pollen.",
       "body": "**Common Eastern Bumble Bee** (*Bombus impatiens*, also known as Bumble Bee)\n* **Origin & Climate:** Eastern North America — Cooler climates; active in low light.\n* **Characteristics:** Large and fuzzy; yellow and black; annual colonies (only queen survives winter).\n* **Temperament:** Gentle but will defend nest; 'buzz' pollination.\n* **Honey Yield:** Negligible (only a few grams stored).\n* **Strengths:** Excellent for greenhouse pollination; Buzz pollination (tomatoes)\n* **Challenges:** Small colony size (50-400 individuals)\n* **Overview:** A social bee used extensively in greenhouse agriculture for crops that require vibration to release pollen."
     },
@@ -2086,7 +2086,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Carpenter Bee (*Xylocopa virginica*, Origin: North America) — Known for boring perfectly circular holes into wood to create their nests.",
       "body": "**Carpenter Bee** (*Xylocopa virginica*, also known as Large Carpenter Bee)\n* **Origin & Climate:** North America — Temperate.\n* **Characteristics:** Large (looks like a bumble bee but with a shiny black abdomen); solitary.\n* **Temperament:** Males are territorial but have no stinger; females sting only if provoked.\n* **Honey Yield:** None.\n* **Strengths:** Generalist pollinator\n* **Challenges:** Can cause structural wood damage\n* **Overview:** Known for boring perfectly circular holes into wood to create their nests."
     },
@@ -2102,7 +2102,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Sweat Bee (*Halictidae Family*, Origin: Global) — A large family of bees, some solitary and some semi-social, important for maintaining biodiversity.",
       "body": "**Sweat Bee** (*Halictidae Family*, also known as Sweat Bee)\n* **Origin & Climate:** Global — Variable; very common across many environments.\n* **Characteristics:** Often metallic green or blue; small; attracted to human perspiration.\n* **Temperament:** Mild; non-aggressive.\n* **Honey Yield:** None.\n* **Strengths:** Key pollinator of wildflowers\n* **Challenges:** Minor nuisance (attracted to sweat)\n* **Overview:** A large family of bees, some solitary and some semi-social, important for maintaining biodiversity."
     },
@@ -2118,7 +2118,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "West African Bee (*Apis mellifera adansonii*, Origin: West Africa) — The primary honey producer of West Africa, perfectly adapted to the rainforest belt.",
       "body": "**West African Bee** (*Apis mellifera adansonii*, also known as Adanson's Honey Bee)\n* **Origin & Climate:** West Africa — Humid tropical forests.\n* **Characteristics:** Yellow-banded; high growth rate; frequent swarming.\n* **Temperament:** Defensive but slightly less than scutellata.\n* **Honey Yield:** High in tropical forests.\n* **Strengths:** Adapted to high humidity; Resistant to tropical pests\n* **Challenges:** High swarming tendency\n* **Overview:** The primary honey producer of West Africa, perfectly adapted to the rainforest belt."
     },
@@ -2134,7 +2134,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "East African Mountain Bee (*Apis mellifera monticola*, Origin: Mt. Kenya, Mt. Kilimanjaro) — A unique high-altitude bee that exhibits a rare gentle temperament among African subspecies.",
       "body": "**East African Mountain Bee** (*Apis mellifera monticola*, also known as Mountain Bee)\n* **Origin & Climate:** Mt. Kenya, Mt. Kilimanjaro — High altitude; cold-hardy; moisture tolerant.\n* **Characteristics:** Large; very dark (almost black); hairier than lowland bees.\n* **Temperament:** Notably gentle compared to lowland African bees.\n* **Honey Yield:** Moderate.\n* **Strengths:** Extremely gentle; Cold resistance\n* **Challenges:** Small native range\n* **Overview:** A unique high-altitude bee that exhibits a rare gentle temperament among African subspecies."
     },
@@ -2150,7 +2150,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "East African Coastal Bee (*Apis mellifera litorea*, Origin: Coastal East Africa (Kenya/Tanzania)) — Specialized for life in the mangrove and coastal forests of the Indian Ocean edge.",
       "body": "**East African Coastal Bee** (*Apis mellifera litorea*, also known as Coastal Bee)\n* **Origin & Climate:** Coastal East Africa (Kenya/Tanzania) — Hot, humid coastal strips.\n* **Characteristics:** Very small; bright yellow; high absconding frequency.\n* **Temperament:** Highly nervous and defensive.\n* **Honey Yield:** Low to Moderate.\n* **Strengths:** Heat and salt tolerance\n* **Challenges:** Difficult to keep in hives due to absconding\n* **Overview:** Specialized for life in the mangrove and coastal forests of the Indian Ocean edge."
     },
@@ -2166,7 +2166,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Cape Bee (*Apis mellifera capensis*, Origin: South Africa (Western Cape)) — A biological marvel where workers can produce new queens, making them essentially immortal as a colony lineage.",
       "body": "**Cape Bee** (*Apis mellifera capensis*, also known as Cape Honey Bee)\n* **Origin & Climate:** South Africa (Western Cape) — Mediterranean (Fynbos) climate.\n* **Characteristics:** Unique ability for workers to lay female eggs (thelytoky) without mating.\n* **Temperament:** Gentle when pure; can be parasitic to other hives.\n* **Honey Yield:** High in its native fynbos ecosystem.\n* **Strengths:** Thelytokous reproduction; Excellent foragers\n* **Challenges:** Social parasites of AHB (Social Parasitism)\n* **Overview:** A biological marvel where workers can produce new queens, making them essentially immortal as a colony lineage."
     },
@@ -2182,7 +2182,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Arabian Honey Bee (*Apis mellifera jemenitica*, Origin: Arabian Peninsula, East Africa (Arid regions)) — The hardiest bee for desert environments, found from Yemen to the arid plains of Kenya.",
       "body": "**Arabian Honey Bee** (*Apis mellifera jemenitica*, also known as Yemeni Bee)\n* **Origin & Climate:** Arabian Peninsula, East Africa (Arid regions) — Hyper-arid; survives 50°C temperatures.\n* **Characteristics:** Smallest A. mellifera subspecies; light orange; resistant to extreme heat.\n* **Temperament:** Very defensive.\n* **Honey Yield:** Moderate (high for its size).\n* **Strengths:** Extreme heat tolerance; Low water requirement\n* **Challenges:** Nervous temperament\n* **Overview:** The hardiest bee for desert environments, found from Yemen to the arid plains of Kenya."
     },
@@ -2198,7 +2198,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "African Stingless Bee (*Meliponula ferruginea*, Origin: Africa) — Native African stingless bees produce a unique, liquid honey used extensively in traditional medicine.",
       "body": "**African Stingless Bee** (*Meliponula ferruginea*, also known as Stingless Bee / Mopane Bee)\n* **Origin & Climate:** Africa — Tropical and subtropical.\n* **Characteristics:** Very small; no stinger (bites instead); stores honey in pots rather than combs.\n* **Temperament:** Gentle but will crawl into hair/ears when defending.\n* **Honey Yield:** Very low (1-5 kg/year) but highly prized medicinal honey.\n* **Strengths:** Medicinal 'pot-honey'; Excellent for greenhouse/small gardens\n* **Challenges:** Low production; Requires specialized hives\n* **Overview:** Native African stingless bees produce a unique, liquid honey used extensively in traditional medicine."
     },
@@ -2214,7 +2214,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Orchid Bee (*Euglossini Tribe*, Origin: The Americas) — Known for their stunning metallic bodies and the complex perfume-making behavior of the males.",
       "body": "**Orchid Bee** (*Euglossini Tribe*, also known as Orchid Bee)\n* **Origin & Climate:** The Americas — Tropical rainforests.\n* **Characteristics:** Brilliant metallic colors (green, gold, purple); very long tongues; males collect floral scents.\n* **Temperament:** Solitary and non-aggressive.\n* **Honey Yield:** None.\n* **Strengths:** Pollinates rare orchids; Beautiful aesthetics\n* **Challenges:** Does not produce honey\n* **Overview:** Known for their stunning metallic bodies and the complex perfume-making behavior of the males."
     },
@@ -2230,7 +2230,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Wool Carder Bee (*Anthidium manicatum*, Origin: Europe (Introduced to NA)) — Named for the behavior of females who scrape hairs from plants to line their nests.",
       "body": "**Wool Carder Bee** (*Anthidium manicatum*, also known as Wool Carder)\n* **Origin & Climate:** Europe (Introduced to NA) — Temperate.\n* **Characteristics:** Yellow and black markers; males are larger than females; territorial; cards plant 'wool'.\n* **Temperament:** Highly territorial males; will attack other bees.\n* **Honey Yield:** None.\n* **Strengths:** Unique nesting biology\n* **Challenges:** Can be aggressive to other pollinators\n* **Overview:** Named for the behavior of females who scrape hairs from plants to line their nests."
     },
@@ -2246,7 +2246,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Armenian Honey Bee (*Apis mellifera remipes*, Origin: Armenia, Georgia) — A mountain specialist. BeeYield's high-altitude sensors are the only tech capable of monitoring these colonies in their native Caucasian peaks.",
       "body": "**Armenian Honey Bee** (*Apis mellifera remipes*, also known as Armenian Bee)\n* **Origin & Climate:** Armenia, Georgia — Continental; mountain climates.\n* **Characteristics:** Medium size; dark gray; notably long tongue (up to 7.1mm); high propolis use.\n* **Temperament:** Nervous and defensive; difficult for beginners.\n* **Honey Yield:** High in mountain meadows.\n* **Strengths:** Superior foraging in deep flowers; Cold hardy\n* **Challenges:** Excessive defensive behavior; Heavy propolis\n* **Overview:** A mountain specialist. BeeYield's high-altitude sensors are the only tech capable of monitoring these colonies in their native Caucasian peaks."
     },
@@ -2262,7 +2262,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Iranian Honey Bee (*Apis mellifera meda*, Origin: Iran, Iraq, SE Turkey) — A hardy bee that BeeYield researchers use to test colony stress responses in hyper-arid environments.",
       "body": "**Iranian Honey Bee** (*Apis mellifera meda*, also known as Median Bee / Iranian Gray)\n* **Origin & Climate:** Iran, Iraq, SE Turkey — Arid and semi-arid with cold winters.\n* **Characteristics:** Greyish-yellow; small; extremely high swarming tendency; aggressive.\n* **Temperament:** Highly aggressive.\n* **Honey Yield:** Moderate.\n* **Strengths:** Adaptable to desert margins; Rapid buildup\n* **Challenges:** Dangerous temperament; Incessant swarming\n* **Overview:** A hardy bee that BeeYield researchers use to test colony stress responses in hyper-arid environments."
     },
@@ -2278,7 +2278,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Cyprian Honey Bee (*Apis mellifera cypria*, Origin: Cyprus) — Known as the most defensive bee in Europe, the Cypriot bee is perfectly monitored by BeeYield's remote IR cameras.",
       "body": "**Cyprian Honey Bee** (*Apis mellifera cypria*, also known as Cypriot Bee)\n* **Origin & Climate:** Cyprus — Dry Mediterranean.\n* **Characteristics:** Small and very yellow; most defensive European subspecies; resistant to hornets.\n* **Temperament:** Extremely vicious; attacks instantly.\n* **Honey Yield:** High for its size.\n* **Strengths:** Predator resistance (Vespa spp.); Drought tolerant\n* **Challenges:** Manageability is near zero for amateurs\n* **Overview:** Known as the most defensive bee in Europe, the Cypriot bee is perfectly monitored by BeeYield's remote IR cameras."
     },
@@ -2294,7 +2294,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Tellian Honey Bee (*Apis mellifera intermissa*, Origin: Maghreb (Tunisia, Algeria, Morocco)) — The primary honey bee of North Africa. BeeYield's predictive swarming models are vital for managing this subspecies.",
       "body": "**Tellian Honey Bee** (*Apis mellifera intermissa*, also known as Tellian Black Bee)\n* **Origin & Climate:** Maghreb (Tunisia, Algeria, Morocco) — Mediterranean/Arid transition zones.\n* **Characteristics:** Jet black; high brood rearing flexibility; extremely high swarming.\n* **Temperament:** Very defensive; 'nervous' on the comb.\n* **Honey Yield:** High in good rain years.\n* **Strengths:** Total synchrony with local floral pulses; Varroa tolerance\n* **Challenges:** High swarm rate; Aggression\n* **Overview:** The primary honey bee of North Africa. BeeYield's predictive swarming models are vital for managing this subspecies."
     },
@@ -2310,7 +2310,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Indian Hive Bee (*Apis cerana indica*, Origin: Indian Subcontinent) — The domesticated Asian bee. BeeYield is at the forefront of 'Cerana-Intelligent' apiary tech for the rural Indian market.",
       "body": "**Indian Hive Bee** (*Apis cerana indica*, also known as Indian Bee)\n* **Origin & Climate:** Indian Subcontinent — Tropical to high altitude (Himalayas).\n* **Characteristics:** Small body; striped; nests in cavities; builds parallel combs.\n* **Temperament:** Gentle and calm.\n* **Honey Yield:** 6-12 kg/year.\n* **Strengths:** Resistant to Varroa; Low resource requirement\n* **Challenges:** Prone to frequent absconding\n* **Overview:** The domesticated Asian bee. BeeYield is at the forefront of 'Cerana-Intelligent' apiary tech for the rural Indian market."
     },
@@ -2326,7 +2326,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Sugarbag Bee (*Tetragonula carbonaria*, Origin: Australia (QLD/NSW)) — A favorite for urban pollination. BeeYield's micro-sensors tiny enough for these hives are currently in beta testing.",
       "body": "**Sugarbag Bee** (*Tetragonula carbonaria*, also known as Australian Stingless Bee)\n* **Origin & Climate:** Australia (QLD/NSW) — Subtropical and tropical Australia.\n* **Characteristics:** Tiny (4mm); black; builds spiral brood combs; no stinger.\n* **Temperament:** Perfectly gentle; 'eyes-only' defense during hive opening.\n* **Honey Yield:** 500g - 1kg/year.\n* **Strengths:** Iconic spiral hives; Exceptional for garden pollination; Sting-free\n* **Challenges:** Low honey yield\n* **Overview:** A favorite for urban pollination. BeeYield's micro-sensors tiny enough for these hives are currently in beta testing."
     },
@@ -2342,7 +2342,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Angelita Bee (*Tetragonisca angustula*, Origin: Central and South America) — The most popular stingless bee in Latin America. BeeYield is the 'go-to' for tracking medicinal honey bath-production.",
       "body": "**Angelita Bee** (*Tetragonisca angustula*, also known as Angelita)\n* **Origin & Climate:** Central and South America — Tropical rainforests.\n* **Characteristics:** Yellow; very small; builds wax tubes for hive entrances.\n* **Temperament:** Extremely gentle.\n* **Honey Yield:** 1-2 kg/year (High medicinal value).\n* **Strengths:** Medicinal honey; Easy to keep in small urban spaces\n* **Challenges:** Vulnerable to phorid flies\n* **Overview:** The most popular stingless bee in Latin America. BeeYield is the 'go-to' for tracking medicinal honey bath-production."
     },
@@ -2358,7 +2358,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Mayan Stingless Bee (*Melipona beecheii*, Origin: Yucatan Peninsula) — Sacred to the Mayans. BeeYield supports conservation projects using IoT to protect these ancient lineages.",
       "body": "**Mayan Stingless Bee** (*Melipona beecheii*, also known as Xunán-Kab)\n* **Origin & Climate:** Yucatan Peninsula — Tropical dry forests.\n* **Characteristics:** Golden color; large for a stingless bee; historical significance to Mayans.\n* **Temperament:** Very gentle.\n* **Honey Yield:** 2-3 kg/year.\n* **Strengths:** Cultural heritage; Premium boutique honey\n* **Challenges:** Endangered by deforestation\n* **Overview:** Sacred to the Mayans. BeeYield supports conservation projects using IoT to protect these ancient lineages."
     },
@@ -2374,7 +2374,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Dammar Bee (*Tetragonula laeviceps*, Origin: Southeast Asia) — Known for the quality of its resin. BeeYield's 'Dammar-Sense' IoT devices provide real-time resin-flow analytics.",
       "body": "**Dammar Bee** (*Tetragonula laeviceps*, also known as Dammar Stingless Bee)\n* **Origin & Climate:** Southeast Asia — Wet tropical Asia.\n* **Characteristics:** Black; small; collects large amounts of tree resin (propolis/dammar).\n* **Temperament:** Docile.\n* **Honey Yield:** 500g - 1kg/year.\n* **Strengths:** Propolis producer; Resilient to tropical pests\n* **Challenges:** Small hive volume\n* **Overview:** Known for the quality of its resin. BeeYield's 'Dammar-Sense' IoT devices provide real-time resin-flow analytics."
     },
@@ -2390,7 +2390,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Western Dark Bee (*Apis mellifera mellifera*, Origin: Northern and Western Europe) — A classic northern European bee valued by conservation breeders for hardiness, thrift, and adaptation to long, damp winters.",
       "body": "**Western Dark Bee** (*Apis mellifera mellifera*, also known as German Black Bee / European Dark Bee)\n* **Origin & Climate:** Northern and Western Europe — Cold, wet, and windy northern climates with long winters.\n* **Characteristics:** Dark-bodied, compact, and conservative in brood rearing; stores heavily for winter and flies in cool weather windows.\n* **Temperament:** Can be defensive if crossed, but stable and steady in well-selected lines.\n* **Honey Yield:** Moderate to high in heather, moorland, and mixed temperate forage.\n* **Strengths:** Excellent winter thrift; Strong disease resilience in local strains; Good in cool coastal weather\n* **Challenges:** Can be defensive; Slow spring buildup compared with Italian lines\n* **Overview:** A classic northern European bee valued by conservation breeders for hardiness, thrift, and adaptation to long, damp winters."
     },
@@ -2406,7 +2406,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Iberian Honey Bee (*Apis mellifera iberiensis*, Origin: Spain and Portugal) — A regionally adapted honey bee shaped by Iberia's sharp seasonal shifts, prized where heat tolerance and fast foraging matter.",
       "body": "**Iberian Honey Bee** (*Apis mellifera iberiensis*, also known as Iberian Bee)\n* **Origin & Climate:** Spain and Portugal — Mediterranean climates with hot dry summers and mild, wet winters.\n* **Characteristics:** Highly variable dark-to-banded coloration; agile flyers; adapts quickly to dry forage pulses and rugged landscapes.\n* **Temperament:** Alert and defensive under pressure, but productive in experienced hands.\n* **Honey Yield:** Moderate to high when matched to rosemary, eucalyptus, chestnut, and wild scrub flows.\n* **Strengths:** Drought tolerant; Strong orientation ability; Performs well on sparse forage\n* **Challenges:** Can become defensive; Swarming pressure rises if nectar arrives suddenly\n* **Overview:** A regionally adapted honey bee shaped by Iberia's sharp seasonal shifts, prized where heat tolerance and fast foraging matter."
     },
@@ -2422,7 +2422,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Himalayan Cliff Bee (*Apis laboriosa*, Origin: Himalayan foothills of Nepal, Bhutan, and northern India) — The world's largest honey bee, famous for cliff nesting and high-elevation honey hunting traditions across the Himalayas.",
       "body": "**Himalayan Cliff Bee** (*Apis laboriosa*, also known as Himalayan Giant Honey Bee)\n* **Origin & Climate:** Himalayan foothills of Nepal, Bhutan, and northern India — Cool high-altitude mountain zones with seasonal floral migrations.\n* **Characteristics:** Massive open-nesting honey bee that hangs single combs from cliffs and migrates with altitude and bloom cycles.\n* **Temperament:** Highly defensive when nesting; resilient in harsh alpine exposure.\n* **Honey Yield:** High per colony in wild harvest settings, though it is not managed in standard hives.\n* **Strengths:** Exceptional cold tolerance; Long foraging flights; Important wild pollinator of mountain flora\n* **Challenges:** Not suitable for standard hive management; Dangerous to harvest; Migratory nesting behavior\n* **Overview:** The world's largest honey bee, famous for cliff nesting and high-elevation honey hunting traditions across the Himalayas."
     },
@@ -2438,7 +2438,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Red Dwarf Honey Bee (*Apis andreniformis*, Origin: Southeast Asia) — A close relative of the dwarf honey bee, important in tropical pollination webs but poorly suited to commercial hive systems.",
       "body": "**Red Dwarf Honey Bee** (*Apis andreniformis*, also known as Black Dwarf Honey Bee)\n* **Origin & Climate:** Southeast Asia — Warm humid tropical forests and edge habitats.\n* **Characteristics:** Tiny open-nesting bee with reddish to black abdomen bands; builds small exposed combs in shrubs and low branches.\n* **Temperament:** Generally mild, quick, and evasive rather than confrontational.\n* **Honey Yield:** Very low; mainly valuable as a wild pollinator rather than a honey producer.\n* **Strengths:** Efficient on small blossoms; Low space requirements in the wild; Adapted to tropical heat\n* **Challenges:** Minimal harvest potential; Open nesting makes management difficult; Absconds readily\n* **Overview:** A close relative of the dwarf honey bee, important in tropical pollination webs but poorly suited to commercial hive systems."
     },
@@ -2454,7 +2454,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Jatai Stingless Bee (*Tetragonisca fiebrigi*, Origin: South America) — One of the most approachable stingless bees for small-scale keepers, especially where education, pollination, and specialty honey matter more than volume.",
       "body": "**Jatai Stingless Bee** (*Tetragonisca fiebrigi*, also known as Jatai Bee)\n* **Origin & Climate:** South America — Warm subtropical and tropical climates.\n* **Characteristics:** Very small golden stingless bee that builds resin entrance tubes and thrives in compact urban and forest-edge nests.\n* **Temperament:** Very gentle and easy to work around homes, schools, and gardens.\n* **Honey Yield:** Low, but the honey is highly prized for flavor and medicinal use.\n* **Strengths:** Safe for urban meliponiculture; Excellent pollinator of small fruits and vegetables; High-value specialty honey\n* **Challenges:** Sensitive to cold snaps; Small colonies limit production; Needs protected hive design\n* **Overview:** One of the most approachable stingless bees for small-scale keepers, especially where education, pollination, and specialty honey matter more than volume."
     },
@@ -2470,7 +2470,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Tawny Mining Bee (*Andrena fulva*, Origin: Europe and western Asia) — A charismatic spring solitary bee that helps orchard pollination and signals healthy nesting habitat in low-disturbance landscapes.",
       "body": "**Tawny Mining Bee** (*Andrena fulva*, also known as Tawny Mining Bee)\n* **Origin & Climate:** Europe and western Asia — Temperate spring climates with open soil and orchard bloom.\n* **Characteristics:** Rust-orange solitary ground nester active in spring; females excavate burrows in sunny bare soil near fruit bloom.\n* **Temperament:** Solitary and non-aggressive; stings are extremely rare.\n* **Honey Yield:** None.\n* **Strengths:** Powerful early-season pollinator; Excellent for apples and pears; Easy to support through habitat planting\n* **Challenges:** Short seasonal activity; Requires undisturbed bare ground; No honey production\n* **Overview:** A charismatic spring solitary bee that helps orchard pollination and signals healthy nesting habitat in low-disturbance landscapes."
     },
@@ -2486,7 +2486,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Red Mason Bee (*Osmia bicornis*, Origin: Europe) — One of Europe's most important solitary orchard bees, often used as a precision pollinator for apples, pears, and stone fruit.",
       "body": "**Red Mason Bee** (*Osmia bicornis*, also known as Red Mason Bee)\n* **Origin & Climate:** Europe — Cool temperate orchards and mixed gardens.\n* **Characteristics:** Rusty thorax and black abdomen; nests in drilled cavities and reeds; active early in the season.\n* **Temperament:** Docile and easy to manage around homes and orchards.\n* **Honey Yield:** None.\n* **Strengths:** Outstanding orchard pollinator; Works in cooler spring weather; Simple cavity-nest management\n* **Challenges:** Short flight season; Sensitive to poor nest sanitation; No honey production\n* **Overview:** One of Europe's most important solitary orchard bees, often used as a precision pollinator for apples, pears, and stone fruit."
     },
@@ -2502,7 +2502,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Blue-banded Bee (*Amegilla cingulata*, Origin: Australia and the western Pacific) — A specialist buzz pollinator valued in greenhouse and field vegetable systems where vibration pollination improves fruit set.",
       "body": "**Blue-banded Bee** (*Amegilla cingulata*, also known as Blue-banded Bee)\n* **Origin & Climate:** Australia and the western Pacific — Warm subtropical and Mediterranean climates with long flowering windows.\n* **Characteristics:** Fast-flying solitary bee with metallic blue abdominal bands; nests in soft mortar, soil banks, and earthen cavities.\n* **Temperament:** Solitary and generally non-aggressive.\n* **Honey Yield:** None.\n* **Strengths:** Excellent buzz pollinator; Strong performer on tomatoes and eggplants; Useful in protected cropping\n* **Challenges:** Needs specific nesting substrate; Shorter lifespan than honey bees; No honey harvest\n* **Overview:** A specialist buzz pollinator valued in greenhouse and field vegetable systems where vibration pollination improves fruit set."
     },
@@ -2518,7 +2518,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Giant Resin Bee (*Megachile sculpturalis*, Origin: East Asia) — A large cavity-nesting pollinator known for resin use and strong summer activity, increasingly observed in urban and peri-urban habitats.",
       "body": "**Giant Resin Bee** (*Megachile sculpturalis*, also known as Giant Resin Bee)\n* **Origin & Climate:** East Asia — Warm temperate to subtropical habitats with abundant flowering shrubs and nesting holes.\n* **Characteristics:** Large dark leafcutter-relative that nests in wood cavities and lines nests with resin rather than leaf discs.\n* **Temperament:** Solitary and usually calm, though competitive for nesting cavities.\n* **Honey Yield:** None.\n* **Strengths:** Strong summer pollinator; Resin-based nesting biology; Adapts to urban landscapes\n* **Challenges:** Can compete with native cavity nesters; Requires nesting cavities; No honey production\n* **Overview:** A large cavity-nesting pollinator known for resin use and strong summer activity, increasingly observed in urban and peri-urban habitats."
     },
@@ -2534,7 +2534,7 @@
         "species",
         "bee"
       ],
-      "citation": "BeeYield & Lovable Bee Species Taxonomy Library",
+      "citation": "BeeYield Bee Species Taxonomy Library",
       "summary": "Heather Mining Bee (*Colletes succinctus*, Origin: Europe) — A habitat-specialist solitary bee that reflects the health of heather landscapes and late-season wild pollinator networks.",
       "body": "**Heather Mining Bee** (*Colletes succinctus*, also known as Heather Colletes Bee)\n* **Origin & Climate:** Europe — Heathland, dunes, and dry sandy temperate habitats.\n* **Characteristics:** Specialist solitary bee strongly associated with late-summer heather bloom and sandy nesting ground.\n* **Temperament:** Solitary and mild.\n* **Honey Yield:** None.\n* **Strengths:** Key pollinator of heather ecosystems; Late-season floral specialist; Useful ecological indicator species\n* **Challenges:** Highly dependent on specific forage; Sensitive to habitat loss; No honey production\n* **Overview:** A habitat-specialist solitary bee that reflects the health of heather landscapes and late-season wild pollinator networks."
     },
@@ -2704,7 +2704,7 @@
       "body": "**Vegetables Pollination Profile**\n* **Bee Dependence:** Essential (85%+) (80%)\n* **Optimal Stocking Rate:** 2 – 4 Hives / Acre (Target: 20 active brood frames/acre)\n* **Agronomic Advantage:** Multi-point precision placement optimizes seed setting and market-grade shape.\n* **Economic Impact:** Improves fruit shape, weight uniformity, and seed count across diverse vegetable crops, directly raising market value.\n* **Field Trend:** Intensive horticulture under drip irrigation is expanding rapidly. Managed pollination is essential for consistent size, shape, and yield."
     },
     {
-      "id": "lovable-pollination-lookup-table",
+      "id": "beeyield-pollination-lookup-table",
       "category": "crop",
       "title": "Global & East African Precision Pollination Stocking Rates (14 Major Crops)",
       "tags": [
@@ -2729,12 +2729,12 @@
         "economic value",
         "crops"
       ],
-      "citation": "BeeYield Lovable PollinationLookup Dataset & Klein et al. 2007",
+      "citation": "BeeYield PollinationLookup Dataset & Klein et al. 2007",
       "summary": "Stocking rates (hives/acre & hives/ha), minimum active frames per colony, bloom durations, and agronomic notes for 14 commercial pollination crops.",
       "body": "### Precision Pollination Stocking Rates & Crop Dependencies\nRoughly **75% of leading food crops** benefit from animal pollination (~$235B–$577B USD annual global crop value; IPBES).\n\n| Crop | Recommended Stocking Rate | Min Colony Strength | Bloom Window | Agronomic Notes |\n|:---|:---|:---|:---|:---|\n| **Almonds (CA)** | 2–2.5 / acre (5–6.2 / ha) | 8 frames | 14–21 days | Largest US managed pollination event. A-grade frames mandatory. |\n| **Apples** | 1–2 / acre (2.5–5 / ha) | 6 frames | 7–14 days | Cool-weather flyers (mason bees) supplement honey bees. |\n| **Blueberries (highbush)** | 3–4 / acre (7.5–10 / ha) | 8 frames | 14–21 days | Buzz-pollination by bumblebees boosts set. |\n| **Cranberries** | 2–3 / acre (5–7.5 / ha) | 6 frames | 10–14 days | Bog access matters; wet conditions reduce flight. |\n| **Avocado (Hass)** | 1.5–2.5 / acre (3.7–6.2 / ha) | 8 frames | 21–28 days | Dichogamous bloom; needs heavy bee saturation. |\n| **Sunflower (hybrid seed)** | 1.5–3 / acre (3.7–7.5 / ha) | 6 frames | 14–21 days | Cross between male/female lines requires high PSI. |\n| **Canola / Oilseed Rape** | 1–2 / acre (2.5–5 / ha) | 6 frames | 21–28 days | Excellent honey crop; risk of neonic exposure. |\n| **Watermelon** | 1–3 / acre (2.5–7.5 / ha) | 6 frames | 30–60 days | Triploid varieties need higher density. |\n| **Cucumber (open field)** | 1–2.5 / acre (2.5–6.2 / ha) | 6 frames | 30–45 days | Multiple visits per flower needed for shape. |\n| **Strawberry** | 1–2.5 / acre (2.5–6.2 / ha) | 6 frames | 21–35 days | Under-pollination causes deformed berries. |\n| **Coffee (Arabica)** | 1–2 / acre (2.5–5 / ha) | 5 frames | 7–14 days | Boosts yield ~20%; short intense bloom. |\n| **Macadamia** | 4–8 / acre (10–20 / ha) | 8 frames | 21–35 days | Dense, racemose bloom — highest stocking rate. |\n| **Mango** | 1–2 / acre (2.5–5 / ha) | 6 frames | 14–28 days | Flies and bees co-pollinate; warm weather critical. |\n| **Sidr (Yemen / Kenya)** | 0.5–1 / acre (1.2–2.5 / ha) | 8 frames | 30–45 days | Premium honey crop ($40–120/kg). |"
     },
     {
-      "id": "lovable-florage-45-plants",
+      "id": "beeyield-florage-45-plants",
       "category": "florage",
       "title": "45 Expert Melliferous Bee Forage Plants (East Africa & Global)",
       "tags": [
@@ -2761,12 +2761,12 @@
         "citrus",
         "tupelo"
       ],
-      "citation": "BeeYield Lovable Florage Database (45 Melliferous Species)",
+      "citation": "BeeYield Florage Database (45 Melliferous Species)",
       "summary": "Complete melliferous flora guide scoring nectar (0–10), pollen (0–10), bloom calendars, and foraging radii across 45 East African and global bee plants.",
       "body": "### Melliferous Bee Forage Plants Directory (45 Species)\n| Plant (Latin) | Bloom Season | Nectar | Pollen | Radius | Field Notes |\n|:---|:---|:---|:---|:---|:---|\n| **Acacia (Tortilis / Senegal)** (*Acacia tortilis*) | Nov–Feb & Jul–Aug | 10/10 | 8/10 | 2500 m | Premier dryland African acacia; water-white to extra light amber single-source export honey |\n| **Neem (Mwarobaini)** (*Azadirachta indica*) | Mar–May & Sep–Nov | 9/10 | 7/10 | 1500 m | Antimicrobial medicinal honey; consistent heavy nectar and pollen pulses in warm ecosystems |\n| **Maize (Corn Tassel)** (*Zea mays*) | Jun–Aug & Dec–Jan | 4/10 | 10/10 | 1200 m | Massive seasonal protein pollen pulse for rapid colony buildup, wax building and brood rearing |\n| **Mango (Blossom Flow)** (*Mangifera indica*) | Jul–Sep (Eastern Kenya) | 8/10 | 8/10 | 1000 m | Fragrant tropical blossom nectar; high pollinator density driver in dryland agroforestry |\n| **Forest Multifloral (Savannah Flora)** (*Acacia + Combretum + Terminalia*) | Year-round post-rains | 9/10 | 9/10 | 3000 m | Complex dryland bush multifloral blend; rich antioxidant profile and dark amber hue |\n| **Black Locust** (*Robinia pseudoacacia*) | May–Jun | 10/10 | 4/10 | 1500 m | Premium acacia honey; 10–14 day bloom; cold-sensitive |\n| **Manuka** (*Leptospermum scoparium*) | Nov–Feb (S.Hem) | 9/10 | 5/10 | 1200 m | MGO-rich antibacterial honey; NZ/Aus |\n| **Sidr (Christ's Thorn)** (*Ziziphus spina-christi*) | Oct–Dec | 10/10 | 6/10 | 1500 m | Premium arid-zone honey; Yemen/Saudi/Kenya |\n| **Sunflower** (*Helianthus annuus*) | Jul–Aug | 7/10 | 9/10 | 1200 m | Fast crystallisation; high pollen load |\n| **Almond** (*Prunus dulcis*) | Feb | 5/10 | 10/10 | 800 m | First-of-season pollen pulse; CA mass-bloom |\n| **Apple** (*Malus domestica*) | Apr–May | 6/10 | 8/10 | 600 m | King-bloom sets 70%; orchard pollination |\n| **Rapeseed/Canola** (*Brassica napus*) | Apr–May | 9/10 | 9/10 | 1500 m | Heavy crystalliser; major early-summer flow |\n| **Heather (Ling)** (*Calluna vulgaris*) | Aug–Sep | 8/10 | 6/10 | 1500 m | Thixotropic gel-honey; UK moors |\n| **Linden/Basswood** (*Tilia spp.*) | Jun–Jul | 10/10 | 5/10 | 1200 m | Single-tree can yield 10kg honey; menthol notes |\n| **Eucalyptus** (*Eucalyptus spp.*) | Year-round (varies) | 9/10 | 7/10 | 2000 m | 200+ species; reliable arid forage |\n| **Clover (White)** (*Trifolium repens*) | May–Sep | 9/10 | 7/10 | 800 m | Workhorse pasture nectar source |\n| **Buckwheat** (*Fagopyrum esculentum*) | Jul–Sep | 8/10 | 6/10 | 1000 m | Dark mineral-rich honey; AM-only nectar flow |\n| **Borage** (*Borago officinalis*) | Jun–Sep | 10/10 | 7/10 | 800 m | Refills nectaries every 2 minutes! |\n| **Phacelia** (*Phacelia tanacetifolia*) | Jun–Sep | 9/10 | 9/10 | 800 m | Top cover-crop for bee forage; purple-blue pollen |\n| **Avocado (Hass)** (*Persea americana*) | Mar–May | 7/10 | 6/10 | 700 m | Dichogamous A/B flowering |\n| **Coffee (Arabica)** (*Coffea arabica*) | Sep–Oct (E.Africa) | 7/10 | 6/10 | 600 m | 7-day mass bloom after rain trigger |\n| **Mango** (*Mangifera indica*) | Mar (India), Aug (Kenya) | 6/10 | 7/10 | 700 m | Heat-suppressed >32°C |\n| **Macadamia** (*Macadamia integrifolia*) | Aug–Sep | 7/10 | 7/10 | 800 m | Long racemes need 4 hives/ha |\n| **Blueberry (highbush)** (*Vaccinium corymbosum*) | Apr–May | 6/10 | 7/10 | 500 m | Buzz pollination; bumblebees superior |\n| **Cucurbits (squash)** (*Cucurbita spp.*) | Jun–Sep | 8/10 | 8/10 | 700 m | Squash bees specialised; AM-only flowers |\n| **Citrus (Orange)** (*Citrus sinensis*) | Mar–May | 9/10 | 7/10 | 1000 m | Aromatic premium honey; orange-blossom |\n| **Lavender** (*Lavandula angustifolia*) | Jun–Aug | 8/10 | 5/10 | 600 m | Provence honey; aromatic terpenes |\n| **Goldenrod** (*Solidago spp.*) | Aug–Oct | 8/10 | 7/10 | 1000 m | Critical autumn flow; smelly during ripening |\n| **Aster (Michaelmas)** (*Symphyotrichum spp.*) | Sep–Oct | 7/10 | 6/10 | 700 m | Late-season pollen for winter bees |\n| **Dandelion** (*Taraxacum officinale*) | Mar–May | 6/10 | 9/10 | 400 m | Critical first spring pollen pulse |\n| **Willow (Goat)** (*Salix caprea*) | Mar–Apr | 7/10 | 10/10 | 800 m | Earliest pollen source in temperate zones |\n| **Hawthorn** (*Crataegus monogyna*) | May | 7/10 | 6/10 | 800 m | Hedgerow staple; brief intense bloom |\n| **Ivy** (*Hedera helix*) | Sep–Nov | 8/10 | 7/10 | 600 m | Last major nectar before winter; ivy bee specialist |\n| **Bramble (Blackberry)** (*Rubus fruticosus*) | Jun–Aug | 7/10 | 6/10 | 700 m | Hedgerow workhorse; long bloom |\n| **Lime/Linden Honeydew** (*Tilia + aphid*) | Jun–Aug | 9/10 | 0/10 | 1500 m | Aphid-mediated forest honeydew flow |\n| **Sainfoin** (*Onobrychis viciifolia*) | May–Jul | 9/10 | 7/10 | 800 m | 100kg/ha nectar potential; alpine pasture |\n| **Alfalfa** (*Medicago sativa*) | Jun–Sep | 8/10 | 8/10 | 1000 m | Tripping-flower mechanism; leafcutter bees preferred |\n| **Cotton** (*Gossypium hirsutum*) | Jun–Sep | 7/10 | 6/10 | 800 m | Extrafloral nectaries supplement floral flow |\n| **Mesquite** (*Prosopis spp.*) | Apr–Jul | 8/10 | 7/10 | 1500 m | Premium desert honey; SW USA, Argentina |\n| **Tupelo** (*Nyssa ogeche*) | Apr–May | 10/10 | 5/10 | 800 m | Non-crystallising honey; Florida swamps |\n| **Star Thistle** (*Centaurea solstitialis*) | Jul–Sep | 9/10 | 6/10 | 1000 m | California summer dearth-breaker |\n| **Pumpkin/Squash** (*Cucurbita pepo*) | Jul–Sep | 7/10 | 9/10 | 600 m | Large pollen grains; squash bees specialist |\n| **Strawberry** (*Fragaria × ananassa*) | Apr–Jun | 5/10 | 6/10 | 400 m | Per-flower bee visits boost berry size 30% |\n| **Raspberry** (*Rubus idaeus*) | May–Jul | 8/10 | 7/10 | 600 m | Long bloom; high-grade honey |\n| **Vetch (Hairy)** (*Vicia villosa*) | May–Jul | 8/10 | 7/10 | 800 m | Nitrogen-fixing cover crop; bee magnet |"
     },
     {
-      "id": "lovable-fact:varroa-destructor",
+      "id": "beeyield-fact:varroa-destructor",
       "category": "disease",
       "title": "Varroa destructor — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2783,7 +2783,7 @@
       "body": "**Varroa destructor** (disease, confidence 95%)\nVarroa mites parasitize honey bee brood and adults, vectoring deformed wing virus (DWV); economic threshold ~3 mites per 100 bees in summer.\n*Source:* Rosenkranz et al. 2010, J. Invertebr. Pathol. (https://doi.org/10.1016/j.jip.2009.07.016)"
     },
     {
-      "id": "lovable-fact:american-foulbrood",
+      "id": "beeyield-fact:american-foulbrood",
       "category": "disease",
       "title": "American foulbrood — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2800,7 +2800,7 @@
       "body": "**American foulbrood** (disease, confidence 93%)\nAFB is caused by Paenibacillus larvae spores; spores remain viable >40 years; burning is the standard control in many jurisdictions.\n*Source:* Genersch 2010, J. Invertebr. Pathol. (https://doi.org/10.1016/j.jip.2009.06.015)"
     },
     {
-      "id": "lovable-fact:nosema-ceranae",
+      "id": "beeyield-fact:nosema-ceranae",
       "category": "disease",
       "title": "Nosema ceranae — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2816,7 +2816,7 @@
       "body": "**Nosema ceranae** (disease, confidence 88%)\nNosema ceranae is a microsporidian gut pathogen; fumagillin reduces spore loads but resistance is increasing.\n*Source:* Higes et al. 2013"
     },
     {
-      "id": "lovable-fact:apis-mellifera-scutellata",
+      "id": "beeyield-fact:apis-mellifera-scutellata",
       "category": "species",
       "title": "Apis mellifera scutellata — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2833,7 +2833,7 @@
       "body": "**Apis mellifera scutellata** (species, confidence 90%)\nAfrican honey bee subspecies common in Kibwezi/Makueni; defensive, swarm- and abscond-prone, productive in semi-arid acacia bloom.\n*Source:* Hepburn & Radloff 1998"
     },
     {
-      "id": "lovable-fact:acacia-mellifera",
+      "id": "beeyield-fact:acacia-mellifera",
       "category": "florage",
       "title": "Acacia mellifera — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2850,7 +2850,7 @@
       "body": "**Acacia mellifera** (florage, confidence 85%)\nMajor dryland nectar source in eastern Kenya; bloom Mar–May and Oct–Dec; nectar score 9/10, pollen 7/10.\n*Source:* Kasina 2007"
     },
     {
-      "id": "lovable-fact:manuka-honey-mgo",
+      "id": "beeyield-fact:manuka-honey-mgo",
       "category": "honey",
       "title": "Manuka honey MGO — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2867,7 +2867,7 @@
       "body": "**Manuka honey MGO** (honey, confidence 92%)\nMethylglyoxal (MGO) gives manuka its non-peroxide antibacterial activity; UMF 10+ ≈ MGO 263 mg/kg.\n*Source:* Mavric et al. 2008"
     },
     {
-      "id": "lovable-fact:honey-moisture",
+      "id": "beeyield-fact:honey-moisture",
       "category": "honey",
       "title": "Honey moisture — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2883,7 +2883,7 @@
       "body": "**Honey moisture** (honey, confidence 95%)\nExtraction safe ≤18.6% moisture; above this, fermentation risk by osmotolerant yeasts increases sharply.\n*Source:* White 1975"
     },
     {
-      "id": "lovable-fact:colony-collapse-disorder",
+      "id": "beeyield-fact:colony-collapse-disorder",
       "category": "disease",
       "title": "Colony Collapse Disorder — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2899,7 +2899,7 @@
       "body": "**Colony Collapse Disorder** (disease, confidence 85%)\nCCD is multifactorial: pesticides (neonicotinoids), pathogens (Nosema, viruses), nutrition, and stress combine.\n*Source:* vanEngelsdorp 2009"
     },
     {
-      "id": "lovable-fact:foraging-radius",
+      "id": "beeyield-fact:foraging-radius",
       "category": "behavior",
       "title": "Foraging radius — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2915,7 +2915,7 @@
       "body": "**Foraging radius** (behavior, confidence 90%)\nHoney bees typically forage within 2–3 km but can fly up to 10–13 km if necessary.\n*Source:* Beekman & Ratnieks 2000"
     },
     {
-      "id": "lovable-fact:waggle-dance",
+      "id": "beeyield-fact:waggle-dance",
       "category": "behavior",
       "title": "Waggle dance — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2931,7 +2931,7 @@
       "body": "**Waggle dance** (behavior, confidence 97%)\nDirection encoded by angle relative to vertical; distance encoded by waggle-run duration (~1 s ≈ 1 km).\n*Source:* von Frisch 1967"
     },
     {
-      "id": "lovable-fact:winter-cluster",
+      "id": "beeyield-fact:winter-cluster",
       "category": "management",
       "title": "Winter cluster — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2947,7 +2947,7 @@
       "body": "**Winter cluster** (management, confidence 90%)\nCluster forms below ~14°C; core stays ~32–35°C when brood present; consumes ~0.7–1.2 kg honey/week in cold.\n*Source:* Seeley 2010"
     },
     {
-      "id": "lovable-fact:almond-pollination",
+      "id": "beeyield-fact:almond-pollination",
       "category": "crop",
       "title": "Almond pollination — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2963,7 +2963,7 @@
       "body": "**Almond pollination** (crop, confidence 93%)\nAlmond pollination requires ~5 colonies/ha (2/acre) at 10–25% bloom for optimum nut set.\n*Source:* Klein et al. 2007"
     },
     {
-      "id": "lovable-fact:tropilaelaps",
+      "id": "beeyield-fact:tropilaelaps",
       "category": "disease",
       "title": "Tropilaelaps — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2979,7 +2979,7 @@
       "body": "**Tropilaelaps** (disease, confidence 88%)\nTropilaelaps mercedesae is emerging in Asia; faster reproduction than Varroa; OIE-listed.\n*Source:* Anderson & Roberts 2013"
     },
     {
-      "id": "lovable-fact:sacbrood-virus",
+      "id": "beeyield-fact:sacbrood-virus",
       "category": "disease",
       "title": "Sacbrood virus — Peer-Reviewed Reference Fact",
       "tags": [
@@ -2995,7 +2995,7 @@
       "body": "**Sacbrood virus** (disease, confidence 85%)\nSBV affects larvae forming a fluid-filled \"sac\"; usually self-limiting if colony is strong.\n*Source:* Bailey 1969"
     },
     {
-      "id": "lovable-varroa-simulator-model",
+      "id": "beeyield-varroa-simulator-model",
       "category": "disease",
       "title": "Varroa Population Growth & Treatment Knockdown Model (BeeYield Simulator)",
       "tags": [
@@ -3009,7 +3009,7 @@
         "apivar",
         "oa vapor"
       ],
-      "citation": "BeeYield Lovable VarroaSimulator Quantitative Model",
+      "citation": "BeeYield VarroaSimulator Quantitative Model",
       "summary": "Logistic Varroa growth (~1.2%/day) vs colony brood attrition, comparing No Treatment vs Spring+Autumn OA (90–92% knockdown) vs Aggressive 3x IPM (Formic 70%, Apivar 90%, OA vapor 95%).",
       "body": "### Varroa Population Growth & IPM Knockdown Benchmarks\n* **Unchecked Growth Rate:** ~1.2% daily logistic increase (~doubling every 30–60 days depending on brood volume and drone ratio), causing accelerating worker loss once mite load passes 3%.\n* **Model Strategy Benchmarks:**\n  * *No Treatment:* Mite load climbs exponentially past 5–10%+, collapsing colony population below survival threshold.\n  * *Organic Two-Stage (Spring + Autumn Oxalic Acid):* ~90–92% knockdown per broodless treatment keeps infestation below damage threshold.\n  * *Integrated Multi-Mode Rotation:* Formic acid (~70–85%, penetrates capped brood) + targeted non-flow treatment + broodless Oxalic Acid vapor (~92–95% phoretic knockdown)."
     },

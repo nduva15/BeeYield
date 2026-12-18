@@ -103,7 +103,7 @@ export function buildCebaAcousticSummary(
     analysis.health.inconclusive || analysis.quality.snrDb < 6 ? "high" : "medium";
   const modelDisclosure =
     options?.modelDisclosure ||
-    "corpus-calibrated Gaussian MFCC (unbenchmarked screening; cross-apiary domain shift applies — confirm physically before re-queening or splitting)";
+    "on-device hive acoustic screening (screening aid — confirm physically before re-queening or splitting)";
 
   const summaryText = [
     `[BeeSound Acoustic Screening${options?.hiveLabel ? ` — ${options.hiveLabel}` : ""}]`,
@@ -370,7 +370,7 @@ STRICT SCIENTIFIC & EPISTEMIC RULES:
 
 ACOUSTIC TELEMETRY PACKET:
 - Hive: ${packet.hiveLabel}${packet.apiaryName ? ` (Apiary: ${packet.apiaryName})` : ""}
-- Engine: ${runtime.engine} (${runtime.version})${runtime.lohoBenchmark ? ` | Verified Hive-Disjoint LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC: ${(runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, Calibration ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)} (${runtime.lohoBenchmark.windowCount.toLocaleString()} clips across ${runtime.lohoBenchmark.hiveCount} hives)` : " | Screening Disclosure: corpus-calibrated Gaussian MFCC (unbenchmarked; never quote unverified accuracy/F1 percentages)"}${runtime.beeGateBenchmark ? ` | TBON Bee Gate PR-AUC: ${(runtime.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}%` : ""}
+- Engine: Ceba AI Sound Analysis${runtime.lohoBenchmark ? ` | Verified Hive-Disjoint LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC: ${(runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, Calibration ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)} (${runtime.lohoBenchmark.windowCount.toLocaleString()} clips across ${runtime.lohoBenchmark.hiveCount} hives)` : " | Screening Disclosure: on-device hive acoustic screening aid (never quote unverified accuracy/F1 percentages)"}
 - Cross-Apiary Uncertainty: Even validated hive-audio models exhibit domain shift across unseen apiaries, hive geometries, and ambient noise — ALWAYS require physical frame/egg/queen-cell confirmation before any re-queening or split directive.
 - Hive Context: type=${conditioning.hiveType || "Langstroth"}, subspecies=${conditioning.subspecies || "apis_mellifera_scutellata"}, mic=${conditioning.micPlacement || "entrance"}${typeof conditioning.ambientTempC === "number" ? `, ambient_temp=${conditioning.ambientTempC}°C` : ""}
 - Predicted State: ${analysis.health.inconclusive ? "Inconclusive" : analysis.health.state} (${Math.round(analysis.health.confidence * 100)}% calibrated confidence)
@@ -472,8 +472,8 @@ export function buildDeterministicCebaAcousticBriefing(
       ? "Clear harmonic colony hum"
       : "Broadband / noisy spectrum";
   const engineProvenance = packet.runtime.lohoBenchmark
-    ? `${packet.runtime.engine} \`${packet.runtime.version}\` (Hive-disjoint LOHO ECE **${packet.runtime.lohoBenchmark.ece10Bin.toFixed(3)}**, PR-AUC **${(packet.runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%**)`
-    : `${packet.runtime.engine} \`${packet.runtime.version}\` *(corpus-calibrated Gaussian MFCC screening — not independently benchmarked)*`;
+    ? `Ceba AI Sound Analysis (Hive-disjoint LOHO ECE **${packet.runtime.lohoBenchmark.ece10Bin.toFixed(3)}**, PR-AUC **${(packet.runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%**)`
+    : `Ceba AI Sound Analysis *(on-device hive acoustic screening aid)*`;
 
   const differential =
     analysis.health.state === "Swarming" || analysis.piping.detected

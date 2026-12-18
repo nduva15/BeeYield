@@ -1765,7 +1765,7 @@ async def analyze_image_bytes(
             ),
             "detections": [],
             "recommendations": [
-                f"[Visual Findings]: Roboflow ensemble ({rf_source}) localized {bee_cnt} bees and {mite_cnt} Varroa mites ({caste_summary}).",
+                f"[Visual Findings]: Ceba AI Vision localized {bee_cnt} bees and {mite_cnt} Varroa mites ({caste_summary}).",
                 (
                     f"[Varroa & IPM Protocol]: {mite_cnt} visible Varroa mite(s) detected (~{mites_per_100}% visible rate across {max(1, bee_cnt)} bees). Perform an immediate 300-bee alcohol/soap wash (<2% low, 2-3% caution, >3% treatment required; COLOSS BEEBOOK) and plan organic oxalic/formic IPM."
                     if mite_cnt > 0
@@ -1776,11 +1776,7 @@ async def analyze_image_bytes(
         }
 
     combined_err = "; ".join(e for e in (gemini_err, rf_err) if e) or None
-    model_tag = (
-        f"beehealth-v3.0-{rf_source}+{used_model}"
-        if rf_source and used_model
-        else (f"beehealth-v3.0-{rf_source}" if rf_source else (f"beehealth-v3.0-{used_model}" if used_model else "beehealth-v3.0-edge"))
-    )
+    model_tag = "ceba-vision-v3"
     response_payload = _build_analysis_response(
         parsed=gemini_parsed,
         processing_ms=elapsed_ms,
@@ -1792,7 +1788,9 @@ async def analyze_image_bytes(
 
     res_obj = response_payload.get("results") or {}
     if not response_payload.get("success"):
-        err_detail = combined_err or str(response_payload.get("detail") or "Vision screening backend is not configured or unavailable.")
+        if combined_err:
+            logger.warning("WhatsApp image vision fallback error: %s", combined_err)
+        err_detail = "Vision screening service is temporarily unavailable."
         recs = [str(r) for r in (res_obj.get("recommendations") or [])]
         sum_en, sum_sw = _format_image_whatsapp_summaries(
             success=False,
@@ -1919,35 +1917,14 @@ def register_image_edge_routes(app: FastAPI) -> None:
         has_ml_api = bool(status["ml_api_configured"])
         is_ready = has_ml_api or has_onnx or has_gemini or has_anthropic or has_roboflow
 
-        if has_onnx:
-            clf_mode = "EfficientNetV2 ONNX"
-        elif has_gemini:
-            clf_mode = "Gemini Vision 6-Class"
-        elif has_anthropic:
-            clf_mode = "Claude Vision 6-Class"
-        elif has_roboflow:
-            clf_mode = "Roboflow Ensemble"
-        else:
-            clf_mode = "Unconfigured"
-
-        if has_roboflow:
-            det_mode = "Roboflow Serverless Ensemble"
-        elif has_gemini:
-            det_mode = "Gemini Vision Edge"
-        elif has_anthropic:
-            det_mode = "Claude Vision Edge"
-        else:
-            det_mode = "Unconfigured"
+        clf_mode = "Ceba AI Health Classifier" if is_ready else "Standby"
+        det_mode = "Ceba AI Vision" if is_ready else "Standby"
 
         return JSONResponse(
             content={
                 "status": "ready" if is_ready else "advisory",
-                "model_version": (
-                    "beehealth-v3.0-onnx-edge"
-                    if has_onnx
-                    else ("beehealth-v3.0-gemini-edge" if has_gemini else ("beehealth-v3.0-claude-edge" if has_anthropic else "beehealth-v3.0-edge-unconfigured"))
-                ),
-                "device": "cloud-edge",
+                "model_version": "ceba-vision-v3" if is_ready else "ceba-vision-standby",
+                "device": "ceba-ai",
                 "detector_mode": det_mode,
                 "detector_weights_found": has_roboflow,
                 "classifier_mode": clf_mode,
@@ -2115,7 +2092,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 ),
                 "detections": [],
                 "recommendations": [
-                    f"[Visual Findings]: Roboflow ensemble ({rf_source}) localized {bee_cnt} bees and {mite_cnt} Varroa mites ({caste_summary}).",
+                    f"[Visual Findings]: Ceba AI Vision localized {bee_cnt} bees and {mite_cnt} Varroa mites ({caste_summary}).",
                     (
                         f"[Varroa & IPM Protocol]: {mite_cnt} visible Varroa mite(s) detected (~{mites_per_100}% visible rate across {max(1, bee_cnt)} bees). Perform an immediate 300-bee alcohol/soap wash (<2% low, 2-3% caution, >3% treatment required; COLOSS BEEBOOK) and plan organic oxalic/formic IPM."
                         if mite_cnt > 0
@@ -2126,11 +2103,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             }
 
         combined_err = "; ".join(e for e in (gemini_err, rf_err) if e) or None
-        model_tag = (
-            f"beehealth-v3.0-{rf_source}+{used_model}"
-            if rf_source and used_model
-            else (f"beehealth-v3.0-{rf_source}" if rf_source else (f"beehealth-v3.0-{used_model}" if used_model else "beehealth-v3.0-edge"))
-        )
+        model_tag = "ceba-vision-v3"
         response_payload = _build_analysis_response(
             parsed=gemini_parsed,
             processing_ms=elapsed_ms,
@@ -2392,7 +2365,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                     "comb_found": None,
                     "queen_cells": [],
                     "bee_boxes": [],
-                    "ai_summary": "On-device FrameSense active (set GEMINI_API_KEY or ANTHROPIC_API_KEY in Vercel to enable cloud queen-cell & bee-caste fusion).",
+                    "ai_summary": "On-device FrameSense active. Standard frame screening is ready.",
                     "processing_time_ms": int((time.perf_counter() - started) * 1000),
                 },
                 headers=cors,

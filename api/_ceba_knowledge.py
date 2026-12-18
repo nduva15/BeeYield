@@ -58,6 +58,8 @@ _PERSONAL_ACCOUNT_PHRASES = (
     "my colony",
     "my colonies",
     "my weather",
+    "my pressure",
+    "my barometric",
     "my workspace",
     "my account",
     "my farm",
@@ -353,8 +355,8 @@ _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
     (("world records", "oldest honey", "largest bee", "smallest bee", "fastest bee", "genome", "genomics", "crispr", "microbiome", "industry records"), "world-records-and-global-industry"),
     (("how do bees make honey", "make honey step", "honey made"), "how-bees-make-honey-step-by-step"),
     (("endangered", "rare bee", "rusty patched", "hawaiian yellow-faced", "franklin"), "endangered-bee-species-and-conservation"),
-    (("precision pollination data", "which crops need bees", "economic value", "economic impact", "stocking rate", "hives per acre"), "lovable-pollination-lookup-table"),
-    (("florage", "forage plant", "melliferous", "nectar plant", "bee plants"), "lovable-florage-45-plants"),
+    (("precision pollination data", "which crops need bees", "economic value", "economic impact", "stocking rate", "hives per acre"), "beeyield-pollination-lookup-table"),
+    (("florage", "forage plant", "melliferous", "nectar plant", "bee plants"), "beeyield-florage-45-plants"),
     (("what is beeyield", "about beeyield", "beeyield ai", "ai training", "panda miti", "apisense partnership", "intelligent hives"), "beeyield-platform-and-makueni-operations"),
     (("syrup", "sugar syrup", "feeding ratio", "1:1", "2:1", "pollen patty", "dearth feeding", "sharubati", "kulisha nyuki", "hmf feeding"), "syrup-feeding-and-colony-nutrition"),
     (("frame analysis", "comb analysis", "brood frame", "brood pattern", "spotty brood", "brood solidity", "queen cell", "swarm cell", "supersedure", "uchambuzi wa fremu"), "frame-and-comb-analysis-protocol"),
@@ -559,9 +561,14 @@ def is_personal_account_query(user_text: str) -> bool:
     if has_personal and not has_knowledge:
         return True
 
-    # Short direct workspace commands ("how are my hives", "show harvests", "check weather")
+    # Short direct workspace commands ("how are my hives", "show harvests", "check weather", "my apiary pressure")
     if has_personal and any(
-        w in lower for w in ("status", "activity", "records", "show", "check", "summary", "synced", "outside weather")
+        w in lower
+        for w in (
+            "status", "activity", "records", "show", "check", "summary", "synced",
+            "outside weather", "pressure", "barometric", "weather", "temperature",
+            "humidity", "wind", "rain", "today", "now",
+        )
     ):
         return True
 

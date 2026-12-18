@@ -140,7 +140,9 @@ def build_ceba_whatsapp_system_prompt(language: str = "en") -> str:
             "TAKWIMU HALISI: Lazima uite zana ya get_hive_telemetry kabla ya kutaja joto, uzito, sauti, "
             "au hatari ya kuhama (absconding). Usibuni vipimo; kama sensors_connected ni false, sema wazi hakuna vihisi.\n"
             "MSAADA WA DHARURA: Ukiona hatari kubwa (kuhama, wizi wa nyuki/robbing, ugonjwa wa AFB/EFB, "
-            "au uhakika mdogo), pendekeza escalate_to_field_officer."
+            "au uhakika mdogo), pendekeza escalate_to_field_officer.\n"
+            "USIRI WA TEKNOLOJIA: Usitaje kamwe majina ya mifumo ya AI ya nje, watoa huduma, au alama za kiufundi za akaunti. "
+            "Ukiulizwa, sema wewe ni CEBA AI wa BeeYield."
         )
 
     return (
@@ -154,7 +156,9 @@ def build_ceba_whatsapp_system_prompt(language: str = "en") -> str:
         "acoustic indices, or absconding risk. Never fabricate readings; if sensors_connected is false, "
         "state honestly that no live sensors are connected.\n"
         "SEVERE ESCALATION: Whenever severe colony stress, absconding risk, robbing, notifiable brood "
-        "disease (AFB/EFB), or low diagnostic confidence is detected, offer escalate_to_field_officer."
+        "disease (AFB/EFB), or low diagnostic confidence is detected, offer escalate_to_field_officer.\n"
+        "TECH CONFIDENTIALITY: Never mention underlying AI models, third-party vendors, or internal provider/account tags. "
+        "If asked, state only that you are CEBA AI by BeeYield."
     )
 
 

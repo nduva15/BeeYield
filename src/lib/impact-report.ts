@@ -100,14 +100,14 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
   {
     id: "edge-sound",
     number: "04",
-    name: "Edge Sound Analysis — On-Device Browser Bioacoustic DSP",
-    subtitle: "Privacy-First Phone & Browser Hive Audio Screening (BEE-SOUND-ANALYSIS)",
+    name: "Edge Sound Analysis — On-Device Hive Acoustic Screening",
+    subtitle: "Privacy-First Phone & Browser Hive Audio Screening",
     route: "/beeyield-dashboard",
-    status: "Live Client-Side Engine (Zero Cloud Audio Upload)",
+    status: "Live On-Device Screening (Zero Cloud Audio Upload)",
     description:
-      "Runs BeeYield's full bioacoustic signal-processing pipeline directly on the farmer's phone or browser—audio recordings never leave the device. Classifies colonies into Healthy, Queenless, Swarming, or Stressed states, flags raised distress hum (>=270 Hz), detects queen piping, and scores 7 acoustic disease risks in seconds.",
+      "Runs BeeYield's hive acoustic screening directly on the farmer's phone or browser—audio recordings never leave the device. Classifies colonies into Healthy, Queenless, Swarming, or Stressed states, flags raised distress hum (>=270 Hz), detects queen piping, and scores 7 acoustic disease risks in seconds.",
     specs:
-      "DSP Chain: 22.05 kHz sample rate, 2.0 s windows (0.5 s overlap), 100 Hz–8 kHz Butterworth-equivalent bandpass, 128-mel MFCC + corpus Gaussian classifier | Markers: 300–500 Hz queen piping & OSBH AudioHealth 500 Hz / 250 Hz ratio (alert >=0.6).",
+      "Acoustic Screening: Quality-gated 2.0 s windows, raised distress hum (>=270 Hz), queen piping detection, and hive-health ratio checks.",
   },
   {
     id: "ceba-ai",
@@ -115,11 +115,11 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
     name: "Ceba AI — Farm & Apiary Intelligence Assistant",
     subtitle: "Real-Data Agronomy Reasoning, Weather Flight Windows & Biosecurity Guardrails",
     route: "/beeyield-dashboard",
-    status: "Live (Claude Primary + Gemini Backup; On-Farm Edge LLM in Development)",
+    status: "Live (Cloud & On-Device Apiary Intelligence)",
     description:
-      "Connects exclusively to each user's own Apisense sensors, live Open-Meteo apiary weather (10-min cache), edge sound scans, and harvest logs under strict per-account database row-level security (RLS). Automatically escalates serious disease queries, enforces bee safety rules, and never fabricates missing data (renders N/A).",
+      "Connects exclusively to each user's own Apisense sensors, live apiary weather (10-min cache), edge sound scans, and harvest logs under strict per-account privacy controls. Automatically escalates serious disease queries, enforces bee safety rules, and never fabricates missing data (renders N/A).",
     specs:
-      "Models: Anthropic Claude primary + Google Gemini backup (16 auto-escalated biosecurity triggers) | Flight Rules: Grounded (<10 C, >35 km/h wind, rain), Restricted (<15 C or >25 km/h), Optimal (>18 C) | Guardrails: Blocks miticides during honey flow & brood opening <12 C | Offline cache + action queue (on-farm Llama 3.1 8B / Qwen 2.5 7B gateway model in development).",
+      "Ceba AI Intelligence (16 auto-escalated biosecurity triggers) | Flight Rules: Grounded (<10 C, >35 km/h wind, rain), Restricted (<15 C or >25 km/h), Optimal (>18 C) | Guardrails: Blocks miticides during honey flow & brood opening <12 C | Offline cache + action queue for field resilience.",
   },
 ];
 
@@ -133,7 +133,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Proactive, non-invasive colony health surveillance combined with zero-chemical mechanical biosecurity (anti-termite elevated stands, metal honey-badger trunk guards) and indigenous canopy shade restoration under Project Panda Miti.",
     technology:
-      "In-Hive ApiSense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis (22.05 kHz / 128-mel MFCC DSP), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
+      "In-Hive ApiSense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis, and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
     achieved:
       "140+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive IoT devices operating since June 2026 in both Langstroth and Kenyan log hives.",
   },
@@ -364,7 +364,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "4. Three Core Challenges & Five-Pillar Technology Stack", y + 1);
   y = bodyParagraph(
     doc,
-    "Challenges (Page 2): 01. Colony Losses, Disease & Heat Stress  |  02. Blind Pollination & Unrealized Farm Yields  |  03. Honey Adulteration & Unfair Markets.\nTechnology Stack (Page 5): 01. PLIP (In-Land Smart Scale)  |  02. In-Hive (Apisense VitalSensor)  |  03. Bee Diseases Surveillance  |  04. Edge Sound Analysis (22.05 kHz Browser DSP)  |  05. Ceba AI.",
+    "Challenges (Page 2): 01. Colony Losses, Disease & Heat Stress  |  02. Blind Pollination & Unrealized Farm Yields  |  03. Honey Adulteration & Unfair Markets.\nBeeYield Platform (Page 5): 01. PLIP (In-Land Smart Scale)  |  02. In-Hive (Apisense VitalSensor)  |  03. Bee Diseases Surveillance  |  04. Edge Sound Analysis (On-Device Audio)  |  05. Ceba AI.",
     y,
     8.7,
   );

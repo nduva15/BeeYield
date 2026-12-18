@@ -26,7 +26,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/beeyield/GlassTheme';
+import { useAuth } from '@/contexts/AuthContext';
+import { recordWhatsAppTurnInLocalHistory } from '@/lib/ceba-chat-history';
 import { cn } from '@/lib/utils';
+import { beeyieldService, type Apiary, type Hive } from '@/services/beeyieldService';
 import {
   DEFAULT_META_UTILITY_TEMPLATES,
   analyzeCebaMedia,
@@ -48,6 +51,7 @@ import {
   dispatchDueScheduledJobs,
   dispatchKitchenHook,
   evaluateColonyWatchdog,
+  getLiveDashboardWeatherSnapshot,
   getMessagingChannels,
   getMorningChecklist,
   getRecipePresets,
@@ -341,6 +345,8 @@ function normalizeChannelsResponse(res: MessagingChannelsResponse): {
 }
 
 const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) => {
+  const { beeyieldUser, user } = useAuth();
+  const authUserId = beeyieldUser?.id || user?.id || null;
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('setup');
   const [selectedChannel, setSelectedChannel] = useState<MessagingChannel>('whatsapp');
   const [loading, setLoading] = useState(true);
@@ -412,6 +418,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const [cropPacks, setCropPacks] = useState<CropRecipePack[]>([]);
   const [kitchenDevices, setKitchenDevices] = useState<HardwareDevice[]>([]);
   const [kitchenHooks, setKitchenHooks] = useState<TraceabilityHook[]>([]);
+  const [userApiaries, setUserApiaries] = useState<Apiary[]>([]);
+  const [userHives, setUserHives] = useState<Hive[]>([]);
   const [telemetryResult, setTelemetryResult] = useState<TelemetryIngestResult | null>(null);
   const [hookDispatchResult, setHookDispatchResult] = useState<TraceabilityDispatchResult | null>(null);
   const [deployingPackSlug, setDeployingPackSlug] = useState<string | null>(null);
@@ -443,6 +451,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         cropPacksRes,
         devicesRes,
         hooksRes,
+        apiariesRes,
+        hivesRes,
       ] = await Promise.all([
         getMessagingChannels().catch(() => null),
         getUnifiedMessages('all', 60).catch(() => null),
@@ -460,6 +470,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         listKitchenCropPacks().catch(() => null),
         listKitchenDevices().catch(() => null),
         listKitchenHooks().catch(() => null),
+        beeyieldService.getApiaries().catch(() => []),
+        beeyieldService.getHives().catch(() => []),
       ]);
 
       if (channelsRes) {
@@ -540,6 +552,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         if (devicesRes.length > 0) setSensorsConnected(true);
       }
       if (Array.isArray(hooksRes)) setKitchenHooks(hooksRes);
+      setUserApiaries(Array.isArray(apiariesRes) ? apiariesRes : []);
+      setUserHives(Array.isArray(hivesRes) ? hivesRes : []);
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to load CEBA Messaging Hub');
       setLoadError(msg);
@@ -825,11 +839,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     setDispatchingCategory(category);
     try {
       const binding = bindingsByChannel[channel];
+      const dashboardWeather = await getLiveDashboardWeatherSnapshot().catch(() => null);
       const res = await sendChannelMessage({
         channel,
         category,
         message: body,
         language: (binding.preferred_language as MessagingLanguage) || 'auto',
+        dashboard_weather: dashboardWeather,
       });
       if (typeof res.sensors_connected === 'boolean') {
         setSensorsConnected(res.sensors_connected);
@@ -863,6 +879,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   ) => {
     setAskingCeba(true);
     try {
+      const dashboardWeather = await getLiveDashboardWeatherSnapshot().catch(() => null);
       const res = await testCebaMessaging({
         channel: selectedChannel,
         prompt,
@@ -871,6 +888,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         deliver: options.deliver,
         image_base64: options.imageBase64,
         image_type: options.imageType,
+        dashboard_weather: dashboardWeather,
       });
 
       if (typeof res.sensors_connected === 'boolean') {
@@ -880,6 +898,16 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       const toolResult = res.tool_result || res.action || null;
       const delivered = Boolean(options.deliver && activeBinding.verified && res.delivery);
       const nowMs = Date.now();
+
+      if (selectedChannel === 'whatsapp') {
+        recordWhatsAppTurnInLocalHistory({
+          userId: authUserId,
+          conversationId: res.conversation_id,
+          userPrompt: prompt,
+          assistantReply: res.reply,
+          createdAt: new Date(nowMs).toISOString(),
+        });
+      }
 
       if (delivered) {
         setPreviewMessages((prev) => [
@@ -922,13 +950,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             category: toolResult ? 'agent_action' : 'ceba_chat',
             body: res.reply,
             status: 'dry_run',
-            ceba_provider: res.ceba_provider,
             toolResult,
             buttons: res.buttons,
             imageAnalyzed: res.image_analyzed ?? Boolean(options.imageBase64),
             created_at: new Date(nowMs + 1).toISOString(),
           },
         ]);
+        void refreshMessages();
         toast.success(
           toolResult
             ? `CEBA executed ${toolResult.tool_name} (${toolResult.status})`
@@ -973,7 +1001,23 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       const inboundLabel =
         payload.mediaType === 'image'
           ? `Sent comb photo${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`
-          : `Sent audio clip${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`;
+          : payload.mediaType === 'document'
+            ? `Sent document${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`
+            : `Sent audio clip${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`;
+
+      if (selectedChannel === 'whatsapp') {
+        const historyPrompt =
+          res.transcript && typeof res.transcript === 'string' && res.transcript.trim()
+            ? `${inboundLabel}\n🎙️ "${res.transcript.trim()}"`
+            : inboundLabel;
+        recordWhatsAppTurnInLocalHistory({
+          userId: authUserId,
+          conversationId: res.conversation_id,
+          userPrompt: historyPrompt,
+          assistantReply: res.reply,
+          createdAt: new Date(requestStartedMs).toISOString(),
+        });
+      }
 
       const matchedPersistedOutbound = Array.isArray(syncedMessages)
         ? syncedMessages.find((m) => {
@@ -1886,10 +1930,10 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-foreground">
-                    WhatsApp Photo &amp; Voice Note AI Scanning
+                    WhatsApp Photo, Document &amp; Audio AI Scanning
                   </h2>
                   <p className="text-[11px] text-muted-foreground">
-                    Instant BeeVision &amp; BeeSound diagnostics directly inside WhatsApp
+                    Instant BeeVision photos, PDF/CSV/Word/Excel document reading &amp; BeeSound audio inside WhatsApp
                   </p>
                 </div>
               </div>
@@ -2153,6 +2197,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               compilingJsonLogic={compilingJsonLogic}
               sharingRecipeId={sharingRecipeId}
               cloningShareCode={cloningShareCode}
+              apiaryNames={userApiaries.map((a) => a.name).filter(Boolean)}
               onCompileJsonLogic={handleCompileJsonLogic}
               onShareRecipe={handleShareRecipe}
               onCloneSharedPack={handleCloneSharedPack}
@@ -2169,6 +2214,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               refreshingChecklist={refreshingChecklist}
               dispatchingDue={dispatchingDue}
               mutatingJobId={mutatingJobId}
+              apiaries={userApiaries}
+              hives={userHives}
               onVoiceToLog={handleVoiceToLog}
               onCreatePollinationPlan={handleCreatePollinationPlan}
               onRefreshChecklist={handleRefreshChecklist}
@@ -2181,6 +2228,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
           {activeSubTab === 'watchdog' && (
             <ColonyWatchdogPanel
               episodes={hiveEpisodes}
+              hives={userHives}
               evaluationResult={watchdogEvalResult}
               actionResult={watchdogActionResult}
               evaluating={evaluatingWatchdog}
@@ -2199,6 +2247,9 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               cropPacks={cropPacks}
               devices={kitchenDevices}
               hooks={kitchenHooks}
+              hives={userHives}
+              apiaries={userApiaries}
+              defaultPhone={bindingsByChannel.whatsapp?.address || undefined}
               telemetryResult={telemetryResult}
               dispatchResult={hookDispatchResult}
               deployingPackSlug={deployingPackSlug}

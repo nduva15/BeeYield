@@ -2493,6 +2493,14 @@ except ImportError:
 
 register_messaging_routes(app)
 
+# Register CEBA AI Unified WhatsApp History Sync Endpoints
+try:
+    from _ceba_history_sync import register_ceba_history_routes  # type: ignore
+except ImportError:
+    from api._ceba_history_sync import register_ceba_history_routes  # type: ignore
+
+register_ceba_history_routes(app)
+
 # Register CEBA 5-Pillar Endpoints (JsonLogic Recipes, Field Scheduler, Watchdog, Kitchen)
 try:
     from _ceba_jsonlogic import register_jsonlogic_recipe_routes  # type: ignore

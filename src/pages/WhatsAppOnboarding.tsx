@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Code2,
   Flower2,
+  Loader2,
   Lock,
   LogIn,
   MapPin,
@@ -16,6 +17,7 @@ import {
   Mic,
   Radar,
   Radio,
+  RefreshCw,
   ShieldAlert,
   Sparkles,
   UserPlus,
@@ -30,126 +32,77 @@ import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgo
 import { useAuth } from '@/contexts/AuthContext';
 import { isSoleAdminEmail } from '@/config/constants';
 import { isEmailVerifiedUser } from '@/lib/emailVerification';
+import {
+  getLiveDashboardWeatherSnapshot,
+  testCebaMessaging,
+} from '@/services/cebaMessagingService';
 import { cn } from '@/lib/utils';
 
-type DemoScenario = {
+type WorkflowPreviewCard = {
   id: string;
   pillarBadge: string;
   chip: string;
-  userText: string;
-  cebaReplies: {
-    time: string;
-    tag: string;
-    body: string;
-    actionButtons?: string[];
-  }[];
+  promptLabel: string;
+  summaryTitle: string;
+  bullets: string[];
 };
 
-const DEMO_SCENARIOS: DemoScenario[] = [
+const WORKFLOW_CAPABILITY_CARDS: WorkflowPreviewCard[] = [
   {
     id: 'pillar1_unified',
     pillarBadge: 'Pillar 1 · Unified Copilot',
-    chip: 'Hive 12 Drop (ApiSense)',
-    userText: 'Why did Hive 12 lose weight overnight? Check weather & ApiSense.',
-    cebaReplies: [
-      {
-        time: '06:42',
-        tag: 'Pillar 1 · ApiSense + Weather + Ledger',
-        body:
-          '🐝 *Hive 12 Overnight Diagnostics — Block B*\n' +
-          '• *Weight Delta*: -0.9 kg overnight (ApiSense Scale)\n' +
-          '• *Brood Temp*: 31.8°C (3.1°C swing vs 34.9°C baseline)\n' +
-          '• *Weather / PLIP*: Cool 11°C night, nectar dearth risk moderate\n' +
-          '• *Next Step*: Check brood pattern & stores before 09:30 flight peak.',
-      },
+    chip: 'Dashboard Parity',
+    promptLabel: 'STATUS / BRIEF',
+    summaryTitle: 'Live BeeYield Dashboard Snapshot',
+    bullets: [
+      'Reads your real apiary count, active hives, and recorded harvest kg directly from your BeeYield account.',
+      'Matches Dashboard weather and barometric pressure (atm / hPa MSL / surface hPa), wind, and flight viability.',
+      'Reports real IoT hardware telemetry only when sensors are connected (sensors_connected: false otherwise).',
     ],
   },
   {
     id: 'pillar2_recipes',
     pillarBadge: 'Pillar 2 · CEBA Recipes',
-    chip: 'Block B Recipe & Co-op',
-    userText: 'Alert Block B if weight drops > 0.8 kg or avocado bloom foraging drops, and share with our 50-farmer co-op.',
-    cebaReplies: [
-      {
-        time: '08:15',
-        tag: 'Pillar 2 · Natural-Language Recipe Active',
-        body:
-          '⚡ *CEBA Recipe Compiled & Shared (50 Farmers)*\n' +
-          '• *Rule 1*: Block B weight drop > 0.8 kg / swarming trigger → WhatsApp + SMS\n' +
-          '• *Rule 2*: Avocado & Macadamia bloom foraging drop → Morning alert\n' +
-          '• *Co-op Pack*: Published to Kibwezi Growers Co-op (50 members synced).',
-      },
+    chip: 'Threshold Rules',
+    promptLabel: 'Create recipe / Co-op share',
+    summaryTitle: 'Natural-Language Automations',
+    bullets: [
+      'Compiles custom weather, pressure, wind, forage dearth, and colony alert rules into persistent automations.',
+      'Evaluates rules strictly against your live Dashboard weather, hourly datapoints, and sensor readings.',
+      'Supports sharing validated rule packs across partner cooperative growers.',
     ],
   },
   {
     id: 'pillar3_scheduler',
     pillarBadge: 'Pillar 3 · Field Scheduler',
-    chip: 'Voice-to-Log & Spray Guard',
-    userText:
-      'Just fed Hive 14 sugar syrup and saw two queen cells in Hive 9—remind me to re-check Hive 9 on Thursday at 6 AM',
-    cebaReplies: [
-      {
-        time: '10:05',
-        tag: 'Pillar 3 · Voice-to-Log + Scheduler',
-        body:
-          '🎙️ *Logged & Scheduled Automatically*\n' +
-          '• *Feeding Log*: Hive 14 — Sugar syrup recorded\n' +
-          '• *Brood Observation*: Hive 9 — 2 queen cells flagged (swarm risk)\n' +
-          '• *Reminder Set*: Thu 06:00 AM WhatsApp ping + added to Morning Checklist\n' +
-          '• *Spray Guard*: Block B orchard spray alerts armed (12h & 2h before).',
-      },
+    chip: 'Voice-to-Log',
+    promptLabel: 'REMIND / KUMBUSHA',
+    summaryTitle: 'Voice Notes, Checklists & Spray Guard',
+    bullets: [
+      'Turns English or Kiswahili voice notes and text updates into feeding logs, inspections, and timed reminders.',
+      'Generates your morning apiary checklist and schedules pre-bloom and spray safety alerts.',
     ],
   },
   {
     id: 'pillar4_watchdog',
     pillarBadge: 'Pillar 4 · Colony Watchdog',
-    chip: '550 Hz & Hive 7 Varroa',
-    userText: 'Run Colony Watchdog check on Hive 9 acoustics and Hive 7 Varroa follow-up.',
-    cebaReplies: [
-      {
-        time: '13:20',
-        tag: 'Pillar 4 · Watchdog + Episodic Memory',
-        body:
-          '🚨 *Watchdog Alert — Hive 9 & Hive 7*\n' +
-          '• *Hive 9 Acoustics*: 550 Hz swarming signature (100–1,000 Hz band) + queen cells\n' +
-          '• *Hive 7 Memory*: 2-week Varroa treatment follow-up due today (4.5 mites/100 bees)\n' +
-          '• *Tap below for instant triage:*',
-        actionButtons: ['Full Metrics', 'Log Inspection', 'Call Field Officer'],
-      },
+    chip: 'Acoustic & Memory',
+    promptLabel: 'Watchdog Check',
+    summaryTitle: 'Multi-Signal Triage & Episodic History',
+    bullets: [
+      'Monitors connected scale weight deltas, brood thermal swings, acoustic frequencies, and Varroa follow-ups.',
+      'Provides one-tap Full Metrics, Log Inspection, and Field Officer escalation buttons.',
     ],
   },
   {
     id: 'pillar5_kitchen',
     pillarBadge: 'Pillar 5 · CEBA Kitchen',
-    chip: 'LoRaWAN + QR & M-Pesa',
-    userText: 'Generate QR batch & M-Pesa payout preview for 42.5 kg Avocado honey harvest.',
-    cebaReplies: [
-      {
-        time: '16:10',
-        tag: 'Pillar 5 · CEBA Kitchen Hooks',
-        body:
-          '🍳 *Traceability & Payout Hook Dispatched*\n' +
-          '• *Hardware*: LoRaWAN & MQTT nodes synced (sensors_connected: true)\n' +
-          '• *QR Batch*: BY-2026-AVO-042 (17.4% moisture · SHA-256 sealed)\n' +
-          '• *M-Pesa Preview*: KES 28,900 (42.5 kg @ KES 680/kg) + ERP inventory synced.',
-      },
-    ],
-  },
-  {
-    id: 'swahili',
-    pillarBadge: 'Kiswahili Native',
-    chip: 'Kiswahili Field Check',
-    userText: 'Habari CEBA, nimelisha Mzinga 14 sharubati na nimeona seli za malkia Mzinga 9',
-    cebaReplies: [
-      {
-        time: '14:22',
-        tag: 'Kiswahili Field Reply',
-        body:
-          '🐝 *Nimehifadhi Taarifa Yako!*\n' +
-          '• *Mzinga 14*: Kulisha sharubati kumeandikwa.\n' +
-          '• *Mzinga 9*: Seli za malkia zimewekwa kwenye orodha ya ukaguzi wa saa 12 asubuhi.\n' +
-          '• Tuma *picha ya sega* au *sauti ya mzinga (sekunde 10)* hapa WhatsApp kwa uchunguzi wa papo hapo.',
-      },
+    chip: 'Hardware & Hooks',
+    promptLabel: 'LoRaWAN / QR / M-Pesa',
+    summaryTitle: 'Connected Hardware & Traceability Hooks',
+    bullets: [
+      'Ingests verified LoRaWAN, MQTT, ApiSense, and PLIP payloads when devices are registered.',
+      'Triggers QR honey batch seals, signed ERP inventory webhooks, and M-Pesa payout previews from real harvests.',
     ],
   },
 ];
@@ -182,17 +135,17 @@ const FIVE_PILLAR_MAP = [
     cebaName: 'Unified WhatsApp / SMS / Telegram Copilot',
     icon: MessageCircle,
     summary:
-      'One messaging thread uniting ApiSense hive scales, PLIP satellite forage, FrameSense comb vision, weather, harvest ledgers, and pollination schedules.',
-    highlight: 'Example: Instant root-cause diagnosis when Hive 12 drops 0.9 kg overnight.',
+      'One messaging thread synced 1:1 with your BeeYield Dashboard: live weather, barometric pressure, PLIP satellite forage, FrameSense comb vision, harvest ledgers, and pollination schedules.',
+    highlight: 'Reads your exact Dashboard telemetry and weather with zero fabricated readings.',
   },
   {
     pillar: 'Pillar 2',
     pokeModel: 'Poke Recipes & Sharing',
-    cebaName: 'CEBA Recipes & 50-Farmer Co-op Sharing',
+    cebaName: 'CEBA Recipes & Co-op Sharing',
     icon: Zap,
     summary:
-      'Natural-language rules compiled into persistent automations for Block B > 0.8 kg drops, swarming, and avocado/macadamia bloom foraging dips.',
-    highlight: 'Share proven recipes across a 50-farmer cooperative in 1 tap.',
+      'Natural-language rules compiled into persistent automations for weight drops, barometric pressure shifts, swarming alerts, and crop bloom foraging dips.',
+    highlight: 'Share proven recipes across cooperative growers in 1 tap.',
   },
   {
     pillar: 'Pillar 3',
@@ -200,7 +153,7 @@ const FIVE_PILLAR_MAP = [
     cebaName: 'Field Scheduler, Voice-to-Log & Spray Safety',
     icon: CalendarClock,
     summary:
-      'Turn voice notes ("fed Hive 14 syrup, 2 queen cells in Hive 9—remind Thu 6 AM") into feeding logs, morning checklists, and 12h + 2h spray warnings.',
+      'Turn English or Kiswahili voice notes into feeding logs, morning checklists, and 12h + 2h orchard spray warnings.',
     highlight: 'Automated pre-bloom placement, mid-bloom checks, and safe spray windows.',
   },
   {
@@ -209,7 +162,7 @@ const FIVE_PILLAR_MAP = [
     cebaName: 'Colony & Farm Watchdog + Episodic Memory',
     icon: Radar,
     summary:
-      'Detects 100–1,000 Hz swarming acoustics, brood thermal swings, and remembers per-hive history like Hive 7 2-week Varroa follow-up checks.',
+      'Monitors connected hive acoustics, brood thermal swings, and per-hive inspection/Varroa follow-up timelines.',
     highlight: 'Includes one-tap Full Metrics, Log Inspection & Call Field Officer buttons.',
   },
   {
@@ -227,17 +180,17 @@ const CAPABILITIES = [
   {
     icon: MessageCircle,
     title: 'Unified Multi-Channel Copilot',
-    desc: 'Connect WhatsApp, SMS, and Telegram to ApiSense scales, PLIP forage maps, FrameSense comb AI, and harvest ledgers.',
+    desc: 'Connect WhatsApp, SMS, and Telegram directly to your live BeeYield Dashboard weather, pressure, hives, and harvest ledgers.',
   },
   {
     icon: Zap,
     title: 'Co-op Recipes & Thresholds',
-    desc: 'Trigger alerts for Block B > 0.8 kg overnight drops or avocado/macadamia bloom dips—and share recipes across 50-farmer cooperatives.',
+    desc: 'Trigger alerts on real weight drops, wind/pressure shifts, or bloom foraging dips—and share rules across cooperative apiaries.',
   },
   {
     icon: Mic,
     title: 'Voice-to-Log & Morning Checklist',
-    desc: 'Speak natural English or Kiswahili updates to log Hive 14 feeding, flag Hive 9 queen cells, and schedule 6 AM crew reminders.',
+    desc: 'Speak natural English or Kiswahili updates to log feeding, flag queen observations, and schedule crew reminders.',
   },
   {
     icon: Flower2,
@@ -246,8 +199,8 @@ const CAPABILITIES = [
   },
   {
     icon: ShieldAlert,
-    title: 'Watchdog & 2-Week Varroa Memory',
-    desc: 'Analyze 100–1,000 Hz hive acoustics, track Hive 7 Varroa follow-ups, and respond via one-tap Full Metrics, Log Inspection, or Call Field Officer.',
+    title: 'Watchdog & Follow-Up Memory',
+    desc: 'Analyze connected hive acoustics, track treatment follow-ups, and respond via one-tap Full Metrics, Log Inspection, or Call Field Officer.',
   },
   {
     icon: Radio,
@@ -270,9 +223,39 @@ const WhatsAppOnboarding: React.FC = () => {
   const whatsappReturnTo = '/beeyield-dashboard?tab=whatsapp';
   const whatsappReturnToQuery = encodeURIComponent(whatsappReturnTo);
 
-  const [activeScenarioId, setActiveScenarioId] = useState<string>(DEMO_SCENARIOS[0].id);
-  const scenario =
-    DEMO_SCENARIOS.find((s) => s.id === activeScenarioId) || DEMO_SCENARIOS[0];
+  const [activeCardId, setActiveCardId] = useState<string>(WORKFLOW_CAPABILITY_CARDS[0].id);
+  const activeCard =
+    WORKFLOW_CAPABILITY_CARDS.find((c) => c.id === activeCardId) || WORKFLOW_CAPABILITY_CARDS[0];
+
+  const [liveReply, setLiveReply] = useState<string | null>(null);
+  const [loadingLiveReply, setLoadingLiveReply] = useState(false);
+
+  const fetchLiveDashboardSnapshotReply = useCallback(async () => {
+    if (!isBeeYieldAuthenticated) {
+      setLiveReply(null);
+      return;
+    }
+    setLoadingLiveReply(true);
+    try {
+      const dashboardWeather = await getLiveDashboardWeatherSnapshot().catch(() => null);
+      const res = await testCebaMessaging({
+        prompt: 'STATUS',
+        channel: 'whatsapp',
+        execute_tools: true,
+        deliver: false,
+        dashboard_weather: dashboardWeather,
+      });
+      setLiveReply(res.reply || null);
+    } catch {
+      setLiveReply(null);
+    } finally {
+      setLoadingLiveReply(false);
+    }
+  }, [isBeeYieldAuthenticated]);
+
+  useEffect(() => {
+    void fetchLiveDashboardSnapshotReply();
+  }, [fetchLiveDashboardSnapshotReply]);
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-stone-900">
@@ -359,12 +342,12 @@ const WhatsAppOnboarding: React.FC = () => {
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-emerald-100/75 pt-2">
                 <span>✓ WhatsApp, SMS &amp; Telegram</span>
-                <span>✓ English &amp; Kiswahili Voice-to-Log</span>
+                <span>✓ Photos, Documents (PDF/CSV/Word/Excel) &amp; Audio</span>
                 <span>✓ ApiSense, PLIP, FrameSense &amp; LoRaWAN</span>
               </div>
             </div>
 
-            {/* Right Interactive WhatsApp Phone Preview */}
+            {/* Right WhatsApp Preview (Live Dashboard Data when signed in, non-fabricated workflow overview when signed out) */}
             <div className="lg:col-span-6">
               <div className="max-w-md mx-auto rounded-[2rem] border border-white/15 bg-[#0B141A] shadow-2xl overflow-hidden">
                 {/* WhatsApp Top Bar */}
@@ -379,75 +362,103 @@ const WhatsAppOnboarding: React.FC = () => {
                         <span className="inline-block w-2 h-2 rounded-full bg-[#25D366]" />
                       </p>
                       <p className="text-[11px] text-emerald-300/85">
-                        {scenario.pillarBadge}
+                        {isBeeYieldAuthenticated ? 'Synced with BeeYield Dashboard' : activeCard.pillarBadge}
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/10 text-white/75">
-                    Live Preview
-                  </span>
+                  {isBeeYieldAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={() => void fetchLiveDashboardSnapshotReply()}
+                      disabled={loadingLiveReply}
+                      className="text-[10px] font-mono uppercase px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white/85 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={cn('w-3 h-3', loadingLiveReply && 'animate-spin')} />
+                      <span>Sync Live</span>
+                    </button>
+                  ) : (
+                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/10 text-white/75">
+                      Overview
+                    </span>
+                  )}
                 </div>
 
                 {/* Chat Thread */}
                 <div className="p-4 space-y-3 min-h-[300px] bg-[#0B141A]">
                   <div className="flex justify-end">
                     <div className="max-w-[84%] rounded-2xl rounded-tr-sm bg-[#005C4B] text-white px-3.5 py-2 text-xs shadow-sm space-y-1">
-                      <p>{scenario.userText}</p>
+                      <p>{isBeeYieldAuthenticated ? 'STATUS' : activeCard.promptLabel}</p>
                       <div className="flex items-center justify-end gap-1 text-[10px] text-emerald-200/70">
-                        <span>Just now</span>
+                        <span>{isBeeYieldAuthenticated ? 'Live query' : 'Workflow'}</span>
                         <CheckCheck className="w-3 h-3 text-sky-300" />
                       </div>
                     </div>
                   </div>
 
-                  {scenario.cebaReplies.map((r, idx) => (
-                    <div key={idx} className="flex justify-start">
+                  {isBeeYieldAuthenticated ? (
+                    <div className="flex justify-start">
                       <div className="max-w-[92%] rounded-2xl rounded-tl-sm bg-[#202C33] text-stone-100 px-3.5 py-2.5 text-xs shadow-sm space-y-2 border border-white/5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[#25D366]">
-                            {r.tag}
+                            Live BeeYield Dashboard Output
                           </span>
-                          <span className="text-[10px] text-white/45">{r.time}</span>
                         </div>
-                        <p className="whitespace-pre-line leading-relaxed text-stone-100/95">
-                          {r.body}
-                        </p>
-                        {r.actionButtons && r.actionButtons.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {r.actionButtons.map((btn) => (
-                              <span
-                                key={btn}
-                                className="px-2.5 py-1 rounded-lg bg-[#25D366]/15 border border-[#25D366]/40 text-[#86EFAC] text-[10px] font-bold"
-                              >
-                                ▸ {btn}
-                              </span>
-                            ))}
+                        {loadingLiveReply ? (
+                          <div className="flex items-center gap-2 text-stone-300 py-2">
+                            <Loader2 className="w-4 h-4 animate-spin text-[#25D366]" />
+                            <span>Loading your live apiary, weather &amp; pressure data...</span>
                           </div>
+                        ) : liveReply ? (
+                          <p className="whitespace-pre-line leading-relaxed text-stone-100/95">
+                            {liveReply}
+                          </p>
+                        ) : (
+                          <p className="leading-relaxed text-stone-300">
+                            Tap <strong>Sync Live</strong> or open your BeeYield WhatsApp Hub to fetch your live Dashboard status.
+                          </p>
                         )}
                       </div>
                     </div>
-                  ))}
+                  ) : (
+                    <div className="flex justify-start">
+                      <div className="max-w-[92%] rounded-2xl rounded-tl-sm bg-[#202C33] text-stone-100 px-3.5 py-2.5 text-xs shadow-sm space-y-2 border border-white/5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#25D366]">
+                            {activeCard.summaryTitle}
+                          </span>
+                        </div>
+                        <ul className="space-y-1.5 text-stone-100/95 leading-relaxed">
+                          {activeCard.bullets.map((b, idx) => (
+                            <li key={idx}>• {b}</li>
+                          ))}
+                        </ul>
+                        <p className="text-[11px] text-emerald-300/85 pt-1">
+                          Sign in to your BeeYield Dashboard account below to see your real live hive, weather, and pressure output here.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Tappable Scenario Selector */}
+                {/* Tappable Pillar Selector */}
                 <div className="px-3.5 py-3 bg-[#1F2C34] border-t border-white/10 space-y-2">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
                     Explore all 5 CEBA Pillars in WhatsApp:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {DEMO_SCENARIOS.map((s) => (
+                    {WORKFLOW_CAPABILITY_CARDS.map((card) => (
                       <button
-                        key={s.id}
+                        key={card.id}
                         type="button"
-                        onClick={() => setActiveScenarioId(s.id)}
+                        onClick={() => setActiveCardId(card.id)}
                         className={cn(
                           'px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer',
-                          s.id === activeScenarioId
+                          card.id === activeCardId
                             ? 'bg-[#25D366] text-[#0B1F16]'
                             : 'bg-white/10 text-white/80 hover:bg-white/20'
                         )}
                       >
-                        {s.chip}
+                        {card.chip}
                       </button>
                     ))}
                   </div>
@@ -667,10 +678,10 @@ const WhatsAppOnboarding: React.FC = () => {
                     <Camera className="w-4 h-4 text-amber-300" />
                   </div>
                   <h3 className="text-base font-bold leading-snug">
-                    Comb Photos + 10-Second Hive Audio Notes
+                    Comb Photos, Farm Documents &amp; 10-Second Hive Audio Notes
                   </h3>
                   <p className="text-xs text-emerald-100/85 leading-relaxed">
-                    Snap a brood frame with FrameSense or record a 10-second hive buzz in WhatsApp—CEBA runs BeeVision &amp; 100–1,000 Hz BeeSound checks with zero extra apps.
+                    Snap a brood frame with FrameSense, upload lab/harvest PDFs, CSVs, Word or Excel sheets, or send a 10-second hive audio file in WhatsApp—CEBA runs BeeVision, Document Reader &amp; 100–1,000 Hz BeeSound checks with zero extra apps.
                   </p>
                 </div>
 

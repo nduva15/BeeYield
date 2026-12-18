@@ -91,7 +91,7 @@ const FALLBACK_PRESETS: RecipePreset[] = [
 ];
 
 const NL_RULE_EXAMPLES = [
-  'Alert me on WhatsApp whenever any hive in Block B drops more than 0.8 kg in 24 hours or acoustic readings signal swarming',
+  'Alert me on WhatsApp whenever any hive drops more than 0.8 kg in 24 hours or acoustic readings signal swarming',
   'Notify the orchard manager if hive foraging drops during peak avocado or macadamia bloom',
   'Alert me on WhatsApp if wind > 25 km/h',
   'Every morning at 6am send me a Swahili briefing',
@@ -226,6 +226,7 @@ export interface RecipesAutomationsPanelProps {
   onDismissCreatedKey: () => void;
   onTestInboundWebhook: (channel?: MessagingChannel) => Promise<void>;
   sharedPacks?: SharedRecipePack[];
+  apiaryNames?: string[];
   compiledPreview?: CompileJsonLogicResponse | null;
   compilingJsonLogic?: boolean;
   sharingRecipeId?: string | null;
@@ -258,6 +259,7 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
   onDismissCreatedKey,
   onTestInboundWebhook,
   sharedPacks = [],
+  apiaryNames = [],
   compiledPreview = null,
   compilingJsonLogic = false,
   sharingRecipeId = null,
@@ -272,7 +274,7 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
   const [forceProactive, setForceProactive] = useState(true);
   const [webhookLabel, setWebhookLabel] = useState('');
   const [copiedField, setCopiedField] = useState<'key' | 'curl' | null>(null);
-  const [coopBlocksInput, setCoopBlocksInput] = useState('Block A, Block B');
+  const [coopBlocksInput, setCoopBlocksInput] = useState(() => apiaryNames.join(', '));
 
   const effectivePresets = presets.length > 0 ? presets : FALLBACK_PRESETS;
 
@@ -667,7 +669,7 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
               type="text"
               value={coopBlocksInput}
               onChange={(e) => setCoopBlocksInput(e.target.value)}
-              placeholder="Blocks (e.g. Block A, Block B)"
+              placeholder="Target apiaries or blocks"
               className="h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground w-full sm:w-52"
             />
           </div>

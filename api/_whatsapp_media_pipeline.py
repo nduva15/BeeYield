@@ -34,8 +34,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import csv
 from datetime import datetime, timedelta, timezone
 import io
+import json
 import logging
 import math
 import os
@@ -45,6 +47,9 @@ import subprocess
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import wave
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
 
 import httpx
 
@@ -137,6 +142,46 @@ _compute_scientific_metrics = _ORIG_SCIENTIFIC_METRICS
 CLINICAL_GOVERNANCE_DISCLOSURE: str = _image_edge.CLINICAL_GOVERNANCE_DISCLOSURE
 
 VALID_MEDIA_MIME_PREFIXES: Tuple[str, ...] = ("image/", "audio/")
+ALLOWED_DOCUMENT_MIME_TYPES: frozenset[str] = frozenset(
+    {
+        "application/pdf",
+        "text/plain",
+        "text/csv",
+        "text/markdown",
+        "application/json",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }
+)
+EXTENSION_MIME_MAP: Dict[str, str] = {
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".md": "text/markdown",
+    ".json": "application/json",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".heic": "image/heic",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".m4a": "audio/mp4",
+    ".webm": "audio/webm",
+    ".aac": "audio/aac",
+    ".amr": "audio/amr",
+}
+_MAX_DOC_UNCOMPRESSED_BYTES = 10 * 1024 * 1024
+_MAX_DOC_EXTRACTED_CHARS = 24000
 MAX_WHATSAPP_BUTTONS = 3
 MAX_WHATSAPP_BUTTON_TITLE_CHARS = 20
 DEFAULT_FUSION_TTL_SECONDS = 6.0 * 3600.0
@@ -603,9 +648,25 @@ def _normalize_mime_type(raw_mime: Optional[str]) -> Optional[str]:
     return base or None
 
 
+def infer_mime_from_filename(filename: Optional[str]) -> Optional[str]:
+    """Infer safe MIME type from a filename extension when the client/provider omits one."""
+    name = (filename or "").strip().lower()
+    if "." not in name:
+        return None
+    ext = "." + name.rsplit(".", 1)[-1]
+    return EXTENSION_MIME_MAP.get(ext)
+
+
+def is_document_mime(mime_type: Optional[str]) -> bool:
+    norm = _normalize_mime_type(mime_type)
+    return bool(norm and norm in ALLOWED_DOCUMENT_MIME_TYPES)
+
+
 def _is_valid_media_mime(mime_type: Optional[str]) -> bool:
     norm = _normalize_mime_type(mime_type)
-    return bool(norm and norm.startswith(VALID_MEDIA_MIME_PREFIXES))
+    if not norm:
+        return False
+    return norm.startswith(VALID_MEDIA_MIME_PREFIXES) or norm in ALLOWED_DOCUMENT_MIME_TYPES
 
 
 async def download_meta_media(
@@ -2498,20 +2559,441 @@ def fuse_whatsapp_hive_diagnostics(
     }
 
 
+# ---------------------------------------------------------------------------
+# 6. Pure-Python Document Extraction & WhatsApp Analysis (PDF, CSV, TXT, DOCX, XLSX)
+# ---------------------------------------------------------------------------
+
+
+def _decode_text_bytes(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1", errors="replace")
+
+
+def _extract_pdf_text_stdlib(doc_bytes: bytes) -> str:
+    """Best-effort pure-Python PDF text extraction (optional pypdf -> FlateDecode + Tj/TJ)."""
+    try:
+        import pypdf  # type: ignore
+
+        reader = pypdf.PdfReader(io.BytesIO(doc_bytes))
+        pages: List[str] = []
+        for page in reader.pages[:20]:
+            txt = (page.extract_text() or "").strip()
+            if txt:
+                pages.append(txt)
+            if sum(len(p) for p in pages) >= _MAX_DOC_EXTRACTED_CHARS:
+                break
+        joined = "\n".join(pages).strip()
+        if joined:
+            return joined[:_MAX_DOC_EXTRACTED_CHARS]
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    chunks: List[str] = []
+    # Decompress FlateDecode streams safely
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\n?endstream", doc_bytes, re.DOTALL):
+        stream_data = m.group(1)
+        if len(stream_data) > _MAX_DOC_UNCOMPRESSED_BYTES:
+            continue
+        raw_text_stream = stream_data
+        try:
+            decomp = zlib.decompress(stream_data)
+            if len(decomp) <= _MAX_DOC_UNCOMPRESSED_BYTES:
+                raw_text_stream = decomp
+        except zlib.error:
+            pass
+
+        # Extract literal strings inside (...) Tj or [...] TJ operators
+        for lit in re.finditer(rb"\(((?:\\.|[^\\()]){1,400})\)\s*(?:Tj|'|\"|TJ)?", raw_text_stream):
+            inner = lit.group(1)
+            inner = (
+                inner.replace(rb"\n", b"\n")
+                .replace(rb"\r", b" ")
+                .replace(rb"\t", b" ")
+                .replace(rb"\(", b"(")
+                .replace(rb"\)", b")")
+                .replace(rb"\\", b"\\")
+            )
+            decoded = inner.decode("latin-1", errors="ignore").strip()
+            if decoded and any(c.isalnum() for c in decoded):
+                chunks.append(decoded)
+        if sum(len(c) for c in chunks) >= _MAX_DOC_EXTRACTED_CHARS:
+            break
+
+    joined_std = re.sub(r"\s+", " ", " ".join(chunks)).strip()
+    return joined_std[:_MAX_DOC_EXTRACTED_CHARS]
+
+
+def _extract_docx_text(doc_bytes: bytes) -> str:
+    """Safely extract paragraph text from a .docx zip archive (with zip-bomb bounds)."""
+    with zipfile.ZipFile(io.BytesIO(doc_bytes), "r") as zf:
+        total_uncomp = sum(info.file_size for info in zf.infolist())
+        if total_uncomp > _MAX_DOC_UNCOMPRESSED_BYTES:
+            raise ValueError("DOCX uncompressed content exceeds 10 MB safety limit")
+        if "word/document.xml" not in zf.namelist():
+            raise ValueError("Invalid DOCX archive: missing word/document.xml")
+        xml_bytes = zf.read("word/document.xml")
+    root = ET.fromstring(xml_bytes)
+    paragraphs: List[str] = []
+    for p_el in root.iter():
+        if p_el.tag.endswith("}p") or p_el.tag == "p":
+            texts = [t.text for t in p_el.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text]
+            if texts:
+                paragraphs.append("".join(texts).strip())
+    return "\n".join(paragraphs)[:_MAX_DOC_EXTRACTED_CHARS]
+
+
+def _extract_xlsx_text(doc_bytes: bytes) -> Tuple[str, List[str], int]:
+    """Safely extract shared strings & first sheet rows from an .xlsx archive."""
+    with zipfile.ZipFile(io.BytesIO(doc_bytes), "r") as zf:
+        total_uncomp = sum(info.file_size for info in zf.infolist())
+        if total_uncomp > _MAX_DOC_UNCOMPRESSED_BYTES:
+            raise ValueError("XLSX uncompressed content exceeds 10 MB safety limit")
+        names = zf.namelist()
+        shared_strings: List[str] = []
+        if "xl/sharedStrings.xml" in names:
+            ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in ss_root.iter():
+                if si.tag.endswith("}si") or si.tag == "si":
+                    parts = [t.text for t in si.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text]
+                    shared_strings.append("".join(parts))
+
+        sheet_names = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+        if not sheet_names:
+            raise ValueError("Invalid XLSX archive: missing worksheet XML")
+
+        ws_root = ET.fromstring(zf.read(sheet_names[0]))
+        rows_out: List[List[str]] = []
+        for row_el in ws_root.iter():
+            if not (row_el.tag.endswith("}row") or row_el.tag == "row"):
+                continue
+            vals: List[str] = []
+            for cell in row_el:
+                if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                    continue
+                c_type = cell.attrib.get("t", "")
+                v_text = ""
+                for ch in cell:
+                    if ch.tag.endswith("}v") or ch.tag == "v":
+                        v_text = (ch.text or "").strip()
+                        break
+                    if ch.tag.endswith("}is") or ch.tag == "is":
+                        v_text = "".join(
+                            t.text for t in ch.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text
+                        ).strip()
+                        break
+                if c_type == "s" and v_text.isdigit():
+                    idx = int(v_text)
+                    vals.append(shared_strings[idx] if 0 <= idx < len(shared_strings) else v_text)
+                elif v_text:
+                    vals.append(v_text)
+            if vals:
+                rows_out.append(vals)
+
+        columns = rows_out[0] if rows_out else []
+        row_count = max(0, len(rows_out) - 1) if len(rows_out) > 1 else len(rows_out)
+        preview = "\n".join(", ".join(r) for r in rows_out[:25])[:_MAX_DOC_EXTRACTED_CHARS]
+        return preview, columns, row_count
+
+
+def extract_document_text(
+    doc_bytes: bytes,
+    mime_type: str,
+    filename: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Pure-Python document reader supporting PDF, CSV, TXT, Markdown, JSON, DOCX, DOC, XLSX, XLS.
+    Rejects non-allowlisted MIME types and oversized/zip-bomb payloads.
+    """
+    if not doc_bytes:
+        raise ValueError("Document payload is empty")
+    if len(doc_bytes) > _MAX_DOC_UNCOMPRESSED_BYTES:
+        raise ValueError("Document payload exceeds 10 MB limit")
+
+    norm_mime = _normalize_mime_type(mime_type)
+    if not norm_mime or norm_mime not in ALLOWED_DOCUMENT_MIME_TYPES:
+        inferred = infer_mime_from_filename(filename)
+        if inferred and inferred in ALLOWED_DOCUMENT_MIME_TYPES:
+            norm_mime = inferred
+        else:
+            raise ValueError(f"Unsupported document MIME type: {mime_type}")
+
+    columns: List[str] = []
+    row_count: Optional[int] = None
+    doc_kind = "document"
+    text = ""
+
+    if norm_mime in ("text/plain", "text/markdown"):
+        doc_kind = "markdown" if norm_mime == "text/markdown" else "text"
+        text = _decode_text_bytes(doc_bytes)[:_MAX_DOC_EXTRACTED_CHARS]
+    elif norm_mime == "text/csv":
+        doc_kind = "csv"
+        raw_str = _decode_text_bytes(doc_bytes)
+        reader = csv.reader(io.StringIO(raw_str))
+        rows = [row for row in reader if any(cell.strip() for cell in row)]
+        if rows:
+            columns = [c.strip() for c in rows[0][:30]]
+            row_count = max(0, len(rows) - 1)
+            text = "\n".join(", ".join(r) for r in rows[:25])[:_MAX_DOC_EXTRACTED_CHARS]
+    elif norm_mime == "application/json":
+        doc_kind = "json"
+        raw_str = _decode_text_bytes(doc_bytes)
+        try:
+            parsed = json.loads(raw_str)
+            if isinstance(parsed, dict):
+                columns = [str(k) for k in list(parsed.keys())[:30]]
+            elif isinstance(parsed, list):
+                row_count = len(parsed)
+                if parsed and isinstance(parsed[0], dict):
+                    columns = [str(k) for k in list(parsed[0].keys())[:30]]
+            text = json.dumps(parsed, indent=2)[:_MAX_DOC_EXTRACTED_CHARS]
+        except json.JSONDecodeError:
+            text = raw_str[:_MAX_DOC_EXTRACTED_CHARS]
+    elif norm_mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        doc_kind = "docx"
+        text = _extract_docx_text(doc_bytes)
+    elif norm_mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        doc_kind = "xlsx"
+        text, columns, row_count = _extract_xlsx_text(doc_bytes)
+    elif norm_mime == "application/pdf":
+        doc_kind = "pdf"
+        text = _extract_pdf_text_stdlib(doc_bytes)
+    else:
+        # Legacy binary .doc / .xls fallback
+        doc_kind = "legacy_office"
+        ascii_runs = re.findall(rb"[\x20-\x7e]{4,}", doc_bytes)
+        text = " ".join(r.decode("ascii", errors="ignore") for r in ascii_runs[:400])[:_MAX_DOC_EXTRACTED_CHARS]
+
+    clean_text = text.strip()
+    word_count = len(re.findall(r"\S+", clean_text))
+    return {
+        "document_kind": doc_kind,
+        "mime_type": norm_mime,
+        "filename": filename or f"document.{doc_kind}",
+        "text": clean_text,
+        "excerpt": clean_text[:600],
+        "char_count": len(clean_text),
+        "word_count": word_count,
+        "row_count": row_count,
+        "columns": columns,
+    }
+
+
+async def _summarize_document_with_gemini(
+    *,
+    doc_bytes: bytes,
+    mime_type: str,
+    extracted_text: str,
+    filename: str,
+    caption: str,
+    lang: str,
+) -> Optional[str]:
+    api_key = (
+        os.environ.get("GEMINI_API_KEY")
+        or os.environ.get("GOOGLE_API_KEY")
+        or os.environ.get("GEMINI_FALLBACK_API_KEY")
+        or ""
+    ).strip()
+    if not api_key:
+        return None
+
+    lang_label = "Kiswahili" if lang == "sw" else ("Kenyan Sheng" if lang == "sheng" else "English")
+    prompt = (
+        f"You are CEBA AI (BeeYield apiculture & precision pollination assistant). "
+        f"Summarize this uploaded farm/apiary document ({filename}) concisely for WhatsApp in {lang_label}. "
+        f"Highlight hive health metrics, moisture %, Varroa counts, harvest totals, pollination dates, or biosecurity risks. "
+        f"Never fabricate telemetry; remember sensors_connected is false."
+    )
+    if caption:
+        prompt += f"\nFarmer note: {caption}"
+
+    parts: List[Dict[str, Any]] = []
+    if mime_type == "application/pdf" and len(doc_bytes) <= 6 * 1024 * 1024:
+        parts.append(
+            {
+                "inlineData": {
+                    "mimeType": "application/pdf",
+                    "data": base64.b64encode(doc_bytes).decode("ascii"),
+                }
+            }
+        )
+    elif extracted_text:
+        prompt += f"\n\nDocument content:\n{extracted_text[:8000]}"
+    else:
+        return None
+
+    parts.append({"text": prompt})
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={api_key}"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                url,
+                json={"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.2}},
+            )
+            if resp.status_code < 400:
+                data = resp.json()
+                cands = data.get("candidates") or []
+                if cands:
+                    out_parts = ((cands[0].get("content") or {}).get("parts") or [])
+                    txt = "".join(str(p.get("text") or "") for p in out_parts).strip()
+                    if txt:
+                        return txt[:1800]
+    except Exception as exc:
+        logger.warning("Gemini document summary fallback: %s", exc)
+    return None
+
+
+async def analyze_whatsapp_document(
+    doc_bytes: bytes,
+    *,
+    mime_type: str,
+    filename: Optional[str] = None,
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    caption: str = "",
+    preferred_language: str = "auto",
+    ctx: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Extract, inspect for apiculture/pollination signals, and summarize a WhatsApp-uploaded document."""
+    lang = detect_whatsapp_language(caption, preferred_language)
+    extracted = extract_document_text(doc_bytes, mime_type, filename=filename)
+    doc_text = extracted["text"]
+    low = f"{caption} {doc_text}".lower()
+
+    signals: List[str] = []
+    severity = "low"
+    should_escalate = False
+    escalation_reason: Optional[str] = None
+
+    if any(k in low for k in ("american foulbrood", "afb", "european foulbrood", "efb", "pesticide", "poisoning", "sumu")):
+        signals.append("biosecurity_critical_risk")
+        severity = "critical"
+        should_escalate = True
+        escalation_reason = f"Document '{extracted['filename']}' mentions critical biosecurity/pesticide risk."
+
+    if "varroa" in low:
+        signals.append("varroa_report")
+        if severity == "low":
+            severity = "medium"
+        m_varroa = re.search(r"varroa[^\d\n]{0,20}(\d+(?:\.\d+)?)\s*(?:%|mites?|/100)", low)
+        if m_varroa and float(m_varroa.group(1)) >= 3.0:
+            severity = "high"
+            signals.append("varroa_above_threshold")
+
+    m_moist = re.search(r"moisture[^\d\n]{0,16}(\d+(?:\.\d+)?)\s*%", low)
+    if m_moist:
+        moist_val = float(m_moist.group(1))
+        signals.append(f"moisture_{moist_val}%")
+        if moist_val >= 18.5 and severity == "low":
+            severity = "medium"
+            signals.append("moisture_above_18_5_limit")
+
+    if any(k in low for k in ("harvest", "kg", "yield", "mavuno", "super", "honey")):
+        signals.append("harvest_ledger")
+    if any(k in low for k in ("pollination", "avocado", "macadamia", "coffee", "bloom", "spray", "uchavushaji")):
+        signals.append("pollination_schedule")
+
+    ai_summary = await _summarize_document_with_gemini(
+        doc_bytes=doc_bytes,
+        mime_type=extracted["mime_type"],
+        extracted_text=doc_text,
+        filename=extracted["filename"],
+        caption=caption,
+        lang=lang,
+    )
+
+    stats_bits = [f"Type: {extracted['document_kind'].upper()}"]
+    if extracted["word_count"] > 0:
+        stats_bits.append(f"{extracted['word_count']} words")
+    if extracted["row_count"] is not None:
+        stats_bits.append(f"{extracted['row_count']} rows")
+    if extracted["columns"]:
+        stats_bits.append(f"Columns: {', '.join(extracted['columns'][:6])}")
+    stats_line = " | ".join(stats_bits)
+
+    if ai_summary:
+        wa_summary = ai_summary
+    elif lang == "sw":
+        excerpt_line = f"\n• *Dondoo*: {extracted['excerpt'][:260]}" if extracted["excerpt"] else ""
+        sig_line = f"\n• *Ishara*: {', '.join(signals)}" if signals else ""
+        wa_summary = (
+            f"📄 *Hati Imepokelewa: {extracted['filename']}*\n"
+            f"• *Muundo*: {stats_line}"
+            f"{sig_line}"
+            f"{excerpt_line}\n"
+            "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+        )
+    else:
+        excerpt_line = f"\n• *Excerpt*: {extracted['excerpt'][:260]}" if extracted["excerpt"] else ""
+        sig_line = f"\n• *Detected Signals*: {', '.join(signals)}" if signals else ""
+        wa_summary = (
+            f"📄 *Document Analyzed: {extracted['filename']}*\n"
+            f"• *Details*: {stats_line}"
+            f"{sig_line}"
+            f"{excerpt_line}\n"
+            "• *IoT Sensors*: Not connected (sensors_connected: false)."
+        )
+
+    buttons = validate_quick_reply_buttons(
+        [
+            {"id": "btn_log_inspection", "title": "Log Inspection"},
+            {"id": "btn_escalate_agronomist", "title": "Talk to Agronomist"},
+            {"id": "btn_hive_status", "title": "Hive Status"},
+        ]
+    )
+
+    return {
+        "ok": True,
+        "status": "completed",
+        "media_type": "document",
+        "pipeline": "ceba_document_reader",
+        "hive_id": hive_id,
+        "hive_name": hive_name,
+        "filename": extracted["filename"],
+        "mime_type": extracted["mime_type"],
+        "document_kind": extracted["document_kind"],
+        "word_count": extracted["word_count"],
+        "char_count": extracted["char_count"],
+        "row_count": extracted["row_count"],
+        "columns": extracted["columns"],
+        "extracted_excerpt": extracted["excerpt"],
+        "detected_signals": signals,
+        "severity": severity,
+        "should_escalate": should_escalate,
+        "escalation_reason": escalation_reason,
+        "detected_language": lang,
+        "whatsapp_summary": wa_summary,
+        "quick_reply_buttons": buttons,
+        "sensors_connected": False,
+    }
+
+
 __all__ = [
+    "ALLOWED_DOCUMENT_MIME_TYPES",
     "CLINICAL_GOVERNANCE_DISCLOSURE",
     "DEFAULT_FUSION_TTL_SECONDS",
+    "EXTENSION_MIME_MAP",
     "META_UTILITY_TEMPLATES",
     "VALID_MEDIA_MIME_PREFIXES",
     "_WHATSAPP_FUSION_STATE",
     "analyze_whatsapp_audio",
+    "analyze_whatsapp_document",
     "analyze_whatsapp_hive_image",
     "check_meta_2026_domain_scope",
     "detect_whatsapp_language",
     "download_meta_media",
     "download_twilio_media",
+    "extract_document_text",
     "fuse_whatsapp_hive_diagnostics",
     "get_meta_utility_template",
+    "infer_mime_from_filename",
+    "is_document_mime",
     "is_within_whatsapp_24h_window",
     "validate_quick_reply_buttons",
 ]

@@ -581,16 +581,16 @@ def _format_acoustic_whatsapp_summaries(
     if not success:
         if needs_gemini_for_compressed:
             en = (
-                "*BeeSound Hive Audio Check — Setup Required*\n"
-                "• *Reason:* Compressed voice notes (.ogg/.mp3/.m4a) require Gemini Multimodal Audio (`GEMINI_API_KEY`) to decode and classify.\n"
-                "• *Option 1:* Configure `GEMINI_API_KEY` in the deployment environment and retry.\n"
-                "• *Option 2:* Send an uncompressed `.wav` hive recording (8–15s at the entrance) for on-edge DSP acoustic screening."
+                "*BeeSound Hive Audio Check — Audio Format Notice*\n"
+                "• *Reason:* Compressed voice notes (.ogg/.mp3/.m4a) could not be processed right now.\n"
+                "• *Option 1:* Please retry in a moment.\n"
+                "• *Option 2:* Send an uncompressed `.wav` hive recording (8–15s at the entrance) for immediate hive sound screening."
             )
             sw = (
-                "*Ukaguzi wa Sauti ya Mzinga (BeeSound) — Usanidi Unahitajika*\n"
-                "• *Sababu:* Rekodi zilizobanwa (.ogg/.mp3/.m4a) zinahitaji Gemini Multimodal Audio (`GEMINI_API_KEY`) ili kuchambuliwa.\n"
-                "• *Chaguo 1:* Weka `GEMINI_API_KEY` kwenye mipangilio ya seva kisha jaribu tena.\n"
-                "• *Chaguo 2:* Tuma rekodi ya `.wav` (sekunde 8–15 mlangoni mwa mzinga) kwa uchambuzi wa DSP moja kwa moja."
+                "*Ukaguzi wa Sauti ya Mzinga (BeeSound) — Taarifa ya Umbizo la Sauti*\n"
+                "• *Sababu:* Rekodi zilizobanwa (.ogg/.mp3/.m4a) hazikuweza kuchambuliwa kwa sasa.\n"
+                "• *Chaguo 1:* Tafadhali jaribu tena baada ya muda mfupi.\n"
+                "• *Chaguo 2:* Tuma rekodi ya `.wav` (sekunde 8–15 mlangoni mwa mzinga) kwa uchunguzi wa haraka wa sauti ya mzinga."
             )
             return en, sw
 
@@ -894,7 +894,7 @@ async def analyze_audio_bytes(
     # Strictly ZERO fake predictions when compressed audio cannot be decoded and Gemini is unconfigured/failed
     no_key = not _get_gemini_audio_keys()
     err_msg = (
-        f"Compressed audio ({safe_mime}) cannot be decoded without Gemini Multimodal Audio: GEMINI_API_KEY is not configured."
+        f"Compressed audio ({safe_mime}) could not be processed right now. Please retry shortly or send an uncompressed .wav recording."
         if no_key
         else (gemini_err or f"Unable to analyze {safe_mime} audio.")
     )

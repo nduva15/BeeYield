@@ -145,12 +145,11 @@ function auditPdf(opts: {
       : []),
     {
       type: "kv",
-      heading: "Model",
+      heading: "Ceba AI Sound Analysis",
       rows: [
-        ["Model", MODEL_META.name],
-        ["Version", MODEL_META.version],
+        ["System", MODEL_META.name],
         ["Runs on", MODEL_META.runsOn],
-        ["Signal pipeline", MODEL_META.pipeline],
+        ["Screening process", MODEL_META.pipeline],
         ["Classes", MODEL_META.classes.join(", ")],
       ],
     },
@@ -175,15 +174,13 @@ function ModelCard() {
   return (
     <details className="rounded-xl border border-border bg-card p-4">
       <summary className="cursor-pointer text-xs font-semibold text-honey flex items-center gap-1.5">
-        <Cpu className="w-3.5 h-3.5" /> Model card &amp; how the confidence score is computed
+        <Cpu className="w-3.5 h-3.5" /> How Ceba AI Sound Analysis &amp; confidence work
       </summary>
       <div className="mt-3 space-y-3 text-xs text-muted-foreground">
         <div className="grid sm:grid-cols-2 gap-2">
           {[
-            ["Model", MODEL_META.name],
-            ["Version", MODEL_META.version],
+            ["System", MODEL_META.name],
             ["Runs on", MODEL_META.runsOn],
-            ["Feature dimensions", `${MODEL_META.featureDim} MFCC + delta statistics`],
             ["States", MODEL_META.classes.join(" · ")],
             ["Noise gate", MODEL_META.gate],
           ].map(([k, v]) => (
@@ -193,15 +190,7 @@ function ModelCard() {
             </div>
           ))}
         </div>
-        <p><span className="text-foreground font-medium">Signal pipeline: </span>{MODEL_META.pipeline}</p>
-        <div>
-          <p className="text-foreground font-medium mb-1">Training corpora</p>
-          <ul className="space-y-1 list-disc list-inside">
-            {MODEL_META.datasets.map((d) => (
-              <li key={d.name}><span className="text-foreground">{d.name}</span> — {d.role} <span className="opacity-70">({d.source})</span></li>
-            ))}
-          </ul>
-        </div>
+        <p><span className="text-foreground font-medium">Screening process: </span>{MODEL_META.pipeline}</p>
         <div className="rounded-lg border border-honey/25 bg-honey/5 p-3">
           <p className="text-foreground font-medium flex items-center gap-1.5 mb-1"><Info className="w-3.5 h-3.5 text-honey" /> Confidence</p>
           <p>{MODEL_META.confidence.headline}</p>

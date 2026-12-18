@@ -1160,7 +1160,7 @@ export default function SettingsPage({
                   Core AI Intelligence Capabilities
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Specialized domain models trained exclusively on apiculture and hive ecology
+                  Ceba AI capabilities built exclusively for apiculture and hive ecology
                 </p>
               </div>
 
@@ -1169,12 +1169,12 @@ export default function SettingsPage({
                   {
                     icon: Database,
                     title: "Comprehensive Apicultural Corpus",
-                    desc: "Every known bee species, honey varietal profile, disease pathology, botanical forage index, and peer-reviewed research finding unified into a multi-expert neural retrieval network.",
+                    desc: "Every known bee species, honey varietal profile, disease pathology, botanical forage index, and peer-reviewed research finding unified inside BeeYield's Ceba AI knowledge base.",
                   },
                   {
                     icon: Microscope,
                     title: "Computer Vision & Comb Diagnostic",
-                    desc: "High-resolution machine vision models trained to recognize queen cells, capped brood patterns, pollen stores, varroa mite infestations, and hive beetle infiltration.",
+                    desc: "Ceba AI visual diagnostics designed to recognize queen cells, capped brood patterns, pollen stores, varroa mite infestations, and hive beetle infiltration.",
                   },
                   {
                     icon: Globe,

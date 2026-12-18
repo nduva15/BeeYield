@@ -49,6 +49,7 @@ import {
   Compass,
   Camera,
   Sparkles,
+  MessageCircle,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -76,6 +77,8 @@ import {
   deleteCebaConversation,
   clearAllCebaConversations,
   readCachedConversations,
+  CEBA_HISTORY_UPDATED_EVENT,
+  type CebaHistoryUpdatedDetail,
 } from "@/lib/ceba-chat-history";
 import ChatHistory, { type Conversation } from "./ChatHistory";
 import AboutModal from "./AboutModal";
@@ -116,6 +119,7 @@ type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  source_channel?: string | null;
   imagePreview?: string;
   beeVisionResult?: ImageAnalysisResponse;
   audioName?: string;
@@ -377,21 +381,88 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     setConversations(list);
   }, [user?.id, deviceId]);
 
+  const loadConversation = useCallback(async (id: string) => {
+    const loaded = await loadCebaMessages(id, user?.id, deviceId);
+    setMessages(
+      loaded.map((m) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        source_channel: m.source_channel ?? null,
+      })),
+    );
+    setConversationId(id);
+  }, [user?.id, deviceId]);
+
   useEffect(() => {
     void loadConversations();
   }, [loadConversations]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleHistoryUpdated = (event: Event) => {
+      const custom = event as CustomEvent<CebaHistoryUpdatedDetail | undefined>;
+      void loadConversations();
+      const updatedConvId = custom?.detail?.conversationId;
+      if (updatedConvId && conversationId && updatedConvId === conversationId) {
+        void loadConversation(updatedConvId);
+      }
+    };
+    const handleFocusOrVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadConversations();
+      if (conversationId) {
+        void loadConversation(conversationId);
+      }
+    };
+    window.addEventListener(CEBA_HISTORY_UPDATED_EVENT, handleHistoryUpdated);
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+    return () => {
+      window.removeEventListener(CEBA_HISTORY_UPDATED_EVENT, handleHistoryUpdated);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
+    };
+  }, [loadConversations, loadConversation, conversationId]);
+
+  useEffect(() => {
+    const uid = user?.id;
+    const sb = (supabaseBeeYield || supabase) as any;
+    if (!uid || !sb?.channel) return;
+    let channel: any = null;
+    try {
+      channel = sb
+        .channel(`ceba-history-wa-${uid}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "conversations",
+            filter: `user_id=eq.${uid}`,
+          },
+          () => {
+            void loadConversations();
+          },
+        )
+        .subscribe();
+    } catch {
+      // Realtime optional fallback; focus/event sync covers updates cleanly
+    }
+    return () => {
+      if (channel && typeof sb.removeChannel === "function") {
+        try {
+          sb.removeChannel(channel);
+        } catch {
+          // ignore cleanup error
+        }
+      }
+    };
+  }, [user?.id, loadConversations]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
-
-  const loadConversation = async (id: string) => {
-    const loaded = await loadCebaMessages(id, user?.id, deviceId);
-    setMessages(
-      loaded.map((m) => ({ id: m.id, role: m.role, content: m.content })),
-    );
-    setConversationId(id);
-  };
 
   const saveMessage = async (convId: string, role: "user" | "assistant", content: string) => {
     await saveCebaMessage(convId, role, content, user?.id, deviceId);
@@ -940,7 +1011,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
               value={promptVariant}
               onChange={(e) => setPromptVariant(e.target.value as typeof promptVariant)}
               className="bg-white border border-border rounded-lg px-2 py-1.5 text-xs text-foreground hover:border-primary/50 shadow-sm"
-              title="BeeGPT prompt variant"
+              title="Ceba AI focus mode"
             >
               <option value="baseline">AI: Baseline</option>
               <option value="bloom">AI: Bloom-only</option>
@@ -1031,6 +1102,12 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                   <div className="text-xs text-muted-foreground bg-muted border border-border rounded-lg px-3 py-1.5 self-end flex items-center gap-2">
                     <Mic className="w-3 h-3" />
                     {msg.audioName}
+                  </div>
+                )}
+                {msg.source_channel === "whatsapp" && (
+                  <div className={`flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 ${msg.role === "user" ? "self-end" : "self-start"}`}>
+                    <MessageCircle className="w-3 h-3" />
+                    <span>WhatsApp</span>
                   </div>
                 )}
                 <div

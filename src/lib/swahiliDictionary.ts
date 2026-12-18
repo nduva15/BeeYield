@@ -81,7 +81,7 @@ const BASE_SWAHILI_PHRASES: Record<string, string> = {
   "New Record": "Rekodi Mpya",
   "Quick jump...": "Tafuta haraka...",
   "AI Ready": "Mfumo Tayari",
-  "AI ONNX Live": "Akili Bandia Hai",
+  "CEBA AI Live": "CEBA AI Hai",
   "Offline": "Bila Mtandao",
   "Online": "Mtandaoni",
   "Sign in": "Ingia",

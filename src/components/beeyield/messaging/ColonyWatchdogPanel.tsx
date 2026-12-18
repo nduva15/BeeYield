@@ -90,6 +90,7 @@ export interface FollowupSweepResult {
 
 export interface ColonyWatchdogPanelProps {
   episodes: HiveEpisode[];
+  hives?: Array<{ id?: string; hive_code?: string | null; name?: string | null; nickname?: string | null }>;
   evaluationResult?: WatchdogEvaluationResult | null;
   actionResult?: WatchdogActionResult | null;
   sweepResult?: FollowupSweepResult | null;
@@ -112,62 +113,6 @@ const DEFAULT_ACTIONS: WatchdogActionButton[] = [
   { id: 'full_metrics', label: 'Full Metrics' },
   { id: 'log_inspection', label: 'Log Inspection' },
   { id: 'call_field_officer', label: 'Call Field Officer' },
-];
-
-interface WatchdogPresetScenario {
-  id: string;
-  label: string;
-  hive_name: string;
-  weight_delta_24h_kg: string;
-  brood_temp_c: string;
-  brood_temp_swing_c: string;
-  acoustic_peak_hz: string;
-  acoustic_event: string;
-  varroa_mites_per_100: string;
-  forage_dearth_risk: string;
-  planned_harvest_date: string;
-}
-
-const WATCHDOG_PRESETS: WatchdogPresetScenario[] = [
-  {
-    id: 'hive12_drop',
-    label: 'Hive 12 Overnight Drop & Brood Swing',
-    hive_name: 'Hive 12',
-    weight_delta_24h_kg: '-0.9',
-    brood_temp_c: '31.8',
-    brood_temp_swing_c: '3.1',
-    acoustic_peak_hz: '',
-    acoustic_event: '',
-    varroa_mites_per_100: '',
-    forage_dearth_risk: 'moderate',
-    planned_harvest_date: '',
-  },
-  {
-    id: 'swarming_550hz',
-    label: 'Swarming 550 Hz + Queen Cells',
-    hive_name: 'Hive 9',
-    weight_delta_24h_kg: '-0.3',
-    brood_temp_c: '35.4',
-    brood_temp_swing_c: '1.4',
-    acoustic_peak_hz: '550',
-    acoustic_event: 'swarming',
-    varroa_mites_per_100: '',
-    forage_dearth_risk: 'low',
-    planned_harvest_date: '',
-  },
-  {
-    id: 'hive7_varroa',
-    label: 'Hive 7 Varroa Follow-Up',
-    hive_name: 'Hive 7',
-    weight_delta_24h_kg: '-0.2',
-    brood_temp_c: '33.6',
-    brood_temp_swing_c: '1.2',
-    acoustic_peak_hz: '240',
-    acoustic_event: 'normal',
-    varroa_mites_per_100: '4.5',
-    forage_dearth_risk: 'low',
-    planned_harvest_date: '',
-  },
 ];
 
 function parseOptionalNumber(raw: string): number | null {
@@ -215,6 +160,7 @@ function getActionIcon(actionId: string) {
 
 export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
   episodes,
+  hives = [],
   evaluationResult,
   actionResult,
   sweepResult,
@@ -227,33 +173,35 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
   onCheckFollowups,
   onVerifyEpisode,
 }) => {
-  const [hiveName, setHiveName] = useState('Hive 12');
-  const [weightDelta, setWeightDelta] = useState('-0.9');
-  const [broodTempC, setBroodTempC] = useState('31.8');
-  const [broodTempSwingC, setBroodTempSwingC] = useState('3.1');
+  const realHiveNames = React.useMemo(
+    () =>
+      hives
+        .map((h) => String(h.hive_code || h.nickname || h.name || '').trim())
+        .filter(Boolean),
+    [hives]
+  );
+
+  const [hiveName, setHiveName] = useState(() => realHiveNames[0] || '');
+  const [weightDelta, setWeightDelta] = useState('');
+  const [broodTempC, setBroodTempC] = useState('');
+  const [broodTempSwingC, setBroodTempSwingC] = useState('');
   const [acousticPeakHz, setAcousticPeakHz] = useState('');
   const [acousticEvent, setAcousticEvent] = useState('none');
   const [varroaMites, setVarroaMites] = useState('');
-  const [forageDearthRisk, setForageDearthRisk] = useState('moderate');
+  const [forageDearthRisk, setForageDearthRisk] = useState('low');
   const [plannedHarvestDate, setPlannedHarvestDate] = useState('');
+
+  React.useEffect(() => {
+    if (!hiveName && realHiveNames.length > 0) {
+      setHiveName(realHiveNames[0]);
+    }
+  }, [hiveName, realHiveNames]);
 
   const [localEvalResult, setLocalEvalResult] = useState<WatchdogEvaluationResult | null>(null);
   const [localActionResult, setLocalActionResult] = useState<WatchdogActionResult | null>(null);
 
   const effectiveEvalResult = evaluationResult ?? localEvalResult;
   const effectiveActionResult = actionResult ?? localActionResult;
-
-  const applyPreset = (preset: WatchdogPresetScenario) => {
-    setHiveName(preset.hive_name);
-    setWeightDelta(preset.weight_delta_24h_kg);
-    setBroodTempC(preset.brood_temp_c);
-    setBroodTempSwingC(preset.brood_temp_swing_c);
-    setAcousticPeakHz(preset.acoustic_peak_hz);
-    setAcousticEvent(preset.acoustic_event || 'none');
-    setVarroaMites(preset.varroa_mites_per_100);
-    setForageDearthRisk(preset.forage_dearth_risk || 'low');
-    setPlannedHarvestDate(preset.planned_harvest_date);
-  };
 
   const handleEvaluateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,20 +257,27 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
           </p>
         </div>
 
-        {/* Preset Scenario Chips */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold text-muted-foreground">Presets:</span>
-          {WATCHDOG_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className="px-3 py-1 rounded-full border border-border bg-muted/50 hover:bg-muted text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+        {/* Real User Hive Quick-Pick Chips */}
+        {realHiveNames.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-muted-foreground">Your Hives:</span>
+            {realHiveNames.slice(0, 8).map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setHiveName(name)}
+                className={cn(
+                  'px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer',
+                  hiveName === name
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                    : 'border-border bg-muted/50 hover:bg-muted text-foreground'
+                )}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
 
         <form onSubmit={handleEvaluateSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <label className="space-y-1">
@@ -332,7 +287,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               value={hiveName}
               onChange={(e) => setHiveName(e.target.value)}
               required
-              placeholder="e.g. Hive 12"
+              placeholder="Enter hive code or name"
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </label>
@@ -346,7 +301,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               step="0.1"
               value={weightDelta}
               onChange={(e) => setWeightDelta(e.target.value)}
-              placeholder="-0.9"
+              placeholder="Observed kg change"
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </label>
@@ -361,7 +316,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               step="0.1"
               value={broodTempC}
               onChange={(e) => setBroodTempC(e.target.value)}
-              placeholder="31.8"
+              placeholder="Measured °C"
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </label>
@@ -375,7 +330,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               step="0.1"
               value={broodTempSwingC}
               onChange={(e) => setBroodTempSwingC(e.target.value)}
-              placeholder="3.1"
+              placeholder="24h swing °C"
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </label>
@@ -392,7 +347,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               max={2000}
               value={acousticPeakHz}
               onChange={(e) => setAcousticPeakHz(e.target.value)}
-              placeholder="e.g. 550"
+              placeholder="Peak Hz"
               className="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </label>
@@ -611,7 +566,7 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               </h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              Tracks colony incidents and 2-week post-treatment follow-ups (e.g., Hive 7 Varroa mite re-check nudges).
+              Tracks colony incidents and 2-week post-treatment follow-ups for your registered hives.
             </p>
           </div>
 

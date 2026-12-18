@@ -959,13 +959,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           onnxWeightsAvailable: weightsAvailable,
           onnxModelPath: ENTRANCE_ONNX_MODEL_URL,
           gateGeometry,
-          backendError: backendErr?.message || 'ML API unreachable',
-          guidanceEn: weightsAvailable
-            ? 'ML API is offline, but browser ONNX weights were detected. Reconnect ML API for full server-side ByteTrack or enable WebGPU worker inference.'
-            : 'ML API is unreachable and browser-native detector weights (/models/bee_entrance_yolo11n.int8.onnx) are not mounted yet. Real burst optical quality was verified locally with zero synthetic tracks fabricated.',
-          guidanceSw: weightsAvailable
-            ? 'Huduma ya ML haipatikani kwa sasa, lakini faili za ONNX zimepatikana kwenye kivinjari. Unganisha tena ML API kwa uchambuzi kamili.'
-            : 'Huduma ya ML haipatikani na modeli ya kivinjari (/models/bee_entrance_yolo11n.int8.onnx) haijawekwa bado. Ubora wa video umepimwa bila kubuni idadi ya nyuki.',
+          backendError: backendErr?.message || 'Cloud service unreachable',
+          guidanceEn:
+            'Ceba AI cloud video analysis is temporarily offline. Local video optical quality was verified with zero synthetic counts.',
+          guidanceSw:
+            'Uchambuzi wa video mtandaoni haupatikani kwa sasa. Ubora wa video umepimwa bila kubuni idadi ya nyuki.',
         });
       }
     } catch (err: any) {
@@ -1072,13 +1070,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           onnxWeightsAvailable: weightsAvailable,
           onnxModelPath: ENTRANCE_ONNX_MODEL_URL,
           gateGeometry,
-          backendError: backendErr?.message || 'ML API unreachable',
-          guidanceEn: weightsAvailable
-            ? 'ML API is offline, but browser ONNX weights were detected. Reconnect ML API for full server-side ByteTrack or enable WebGPU worker inference.'
-            : 'ML API is unreachable and browser-native detector weights (/models/bee_entrance_yolo11n.int8.onnx) are not mounted yet. Live burst optical quality was verified locally with zero synthetic tracks fabricated.',
-          guidanceSw: weightsAvailable
-            ? 'Huduma ya ML haipatikani kwa sasa, lakini faili za ONNX zimepatikana kwenye kivinjari. Unganisha tena ML API kwa uchambuzi kamili.'
-            : 'Huduma ya ML haipatikani na modeli ya kivinjari (/models/bee_entrance_yolo11n.int8.onnx) haijawekwa bado. Ubora wa picha umepimwa bila kubuni idadi ya nyuki.',
+          backendError: backendErr?.message || 'Cloud service unreachable',
+          guidanceEn:
+            'Ceba AI cloud video analysis is temporarily offline. Live burst optical quality was verified locally with zero synthetic counts.',
+          guidanceSw:
+            'Uchambuzi wa video mtandaoni haupatikani kwa sasa. Ubora wa picha umepimwa bila kubuni idadi ya nyuki.',
         });
       }
     } catch (err: any) {
@@ -1118,8 +1114,8 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           >
             <Cpu className="w-3.5 h-3.5" />
             {modelStatus
-              ? `${modelStatus.detector_mode} + ${modelStatus.classifier_mode} (${modelStatus.device})`
-              : 'ML API Offline / Local Fallback'}
+              ? (modelStatus.status === 'ready' ? 'Ceba AI Vision Ready' : 'Ceba AI Vision Standby')
+              : 'On-Device Screening Ready'}
           </span>
           <button
             type="button"
@@ -1297,8 +1293,8 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   onChange={(e) => setAnalysisType(e.target.value as any)}
                   className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
                 >
-                  <option value="full">Full Pipeline (YOLO + Health Classifier)</option>
-                  <option value="detection_only">Detection Only (YOLO)</option>
+                  <option value="full">Full Analysis (Detection + Health Screening)</option>
+                  <option value="detection_only">Detection Only</option>
                   <option value="health_only">Whole-Image Health Only</option>
                 </select>
 
@@ -1653,7 +1649,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               Single-Bee Health Classifier (BeeImage)
             </h2>
             <p className="text-xs text-muted-foreground">
-              Best for close-up single-bee photos. Uses EfficientNetV2 / Swin / MobileNetV3 trained with class weighting and 4-view Test-Time Augmentation.
+              Best for close-up single-bee photos. Runs multi-view Ceba AI health screening for higher field reliability.
             </p>
             <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-6 text-center cursor-pointer bg-muted/20">
               <input
@@ -1724,7 +1720,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                       {(cropResult.confidence * 100).toFixed(1)}%
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {cropResult.classifier_mode} • TTA {cropResult.tta_enabled ? 'ON' : 'OFF'} • {cropResult.processing_time_ms}ms
+                      Ceba AI Vision • {cropResult.processing_time_ms}ms
                     </p>
                   </div>
                 </div>
@@ -2199,19 +2195,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-1.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-amber-800 dark:text-amber-300">
-                      Offline / Browser-Native Pre-Flight Audit (Zero Synthetic Tracks)
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      ONNX Weights: {browserFallbackReport.onnxWeightsAvailable ? 'Found' : 'Not Mounted'}
+                      Offline / On-Device Pre-Flight Audit (Zero Synthetic Counts)
                     </span>
                   </div>
                   <p className="text-foreground leading-snug">
                     {trackLocale === 'sw'
                       ? browserFallbackReport.guidanceSw
                       : browserFallbackReport.guidanceEn}
-                  </p>
-                  <p className="text-[11px] font-mono text-muted-foreground">
-                    Model probe: {browserFallbackReport.onnxModelPath} · Backend: {browserFallbackReport.backendError}
                   </p>
                 </div>
 
