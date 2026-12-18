@@ -743,7 +743,7 @@ def test_ceba_media_test_image_and_audio_success(monkeypatch: pytest.MonkeyPatch
     client = _make_media_sandbox_client(monkeypatch)
     headers = {"Origin": "https://www.beeyield.com"}
 
-    async def _mock_image_gemini(image_bytes: bytes, *, mime_type: str = "image/jpeg"):
+    async def _mock_image_gemini(image_bytes: bytes, mime_type: str = "image/jpeg"):
         return (
             {
                 "bee_count": 22,
@@ -803,7 +803,7 @@ def test_ceba_media_test_image_and_audio_success(monkeypatch: pytest.MonkeyPatch
 def test_ceba_media_test_tolerates_db_persistence_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     client = _make_media_sandbox_client(monkeypatch)
 
-    async def _mock_image_gemini(image_bytes: bytes, *, mime_type: str = "image/jpeg"):
+    async def _mock_image_gemini(image_bytes: bytes, mime_type: str = "image/jpeg"):
         return (
             {
                 "bee_count": 15,
