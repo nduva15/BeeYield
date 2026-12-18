@@ -1574,28 +1574,46 @@ async def _screen_audio_with_gemini(
         }
     ]
 
-    models = (
-        _beegpt._get_gemini_model_candidates()
-        if _beegpt is not None and hasattr(_beegpt, "_get_gemini_model_candidates")
-        else ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"]
-    )
+    models: List[str] = []
+    for var in ("GEMINI_AUDIO_MODEL", "GEMINI_MODEL"):
+        val = (os.environ.get(var) or "").strip()
+        if val and val not in models:
+            models.append(val)
+    for fallback in (
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-flash-lite-latest",
+    ):
+        if fallback not in models:
+            models.append(fallback)
     errors: List[str] = []
+    deadline = time.perf_counter() + 16.0
 
     for api_key in gemini_keys:
         for model in models[:3]:
+            remaining = deadline - time.perf_counter()
+            if remaining <= 1.0:
+                errors.append("Gemini Audio screening time budget exhausted")
+                break
             try:
                 raw_text: Optional[str] = None
+                req_timeout = min(10.0, remaining)
                 if _beegpt is not None and hasattr(_beegpt, "_call_gemini_native"):
-                    raw_text = await _beegpt._call_gemini_native(
-                        api_key=api_key,
-                        model=model,
-                        system_prompt=system_prompt,
-                        messages=user_messages,
-                        audio_base64=audio_b64,
-                        audio_type=safe_mime,
+                    raw_text = await asyncio.wait_for(
+                        _beegpt._call_gemini_native(
+                            api_key=api_key,
+                            model=model,
+                            system_prompt=system_prompt,
+                            messages=user_messages,
+                            audio_base64=audio_b64,
+                            audio_type=safe_mime,
+                        ),
+                        timeout=req_timeout,
                     )
                 else:
-                    async with httpx.AsyncClient(timeout=18.0) as client:
+                    async with httpx.AsyncClient(timeout=req_timeout) as client:
                         resp = await client.post(
                             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                             params={"key": api_key},

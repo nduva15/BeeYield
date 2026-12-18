@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
+import { Loader2, Mail, Lock as LockIcon, Phone, User, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey, validateNistPassword } from '@/services/backendAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
@@ -23,6 +23,7 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
+    const [whatsappPhone, setWhatsappPhone] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
@@ -51,7 +52,21 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
         setLoading(true);
 
         try {
-            const result = await completeSignupFlow('beeyield', email, password, firstName, lastName, 'professional');
+            const cleanPhone = whatsappPhone.trim();
+            const result = await completeSignupFlow(
+                'beeyield',
+                email,
+                password,
+                firstName,
+                lastName,
+                'professional',
+                cleanPhone
+                    ? {
+                        phone: cleanPhone,
+                        whatsapp_phone: cleanPhone,
+                    }
+                    : undefined,
+            );
 
             if (result.success) {
                 localStorage.setItem(getBackendStorageKey('beeyield', 'newUser'), 'true');
@@ -183,6 +198,25 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
                         onChange={(e) => setEmail(e.target.value)}
                         className="pl-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
                         required
+                    />
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="beeyield-reg-phone" className="text-xs font-bold text-gray-500 ml-1 uppercase tracking-wider">
+                    WhatsApp / Phone Number <span className="normal-case font-medium text-emerald-700">(auto-links CEBA WhatsApp)</span>
+                </Label>
+                <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                        id="beeyield-reg-phone"
+                        name="tel"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="+254712345678 or 0712345678"
+                        value={whatsappPhone}
+                        onChange={(e) => setWhatsappPhone(e.target.value)}
+                        className="pl-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
                     />
                 </div>
             </div>

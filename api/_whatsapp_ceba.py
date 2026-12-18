@@ -336,17 +336,235 @@ async def _consume_connect_token(raw_token: str, phone_e164: str) -> Optional[Di
 
 
 async def _find_user_id_by_profile_phone(phone_e164: str) -> Optional[str]:
-    """Check public.profiles (phone_normalized stores digits without '+', phone may store E.164)."""
+    """Check public.profiles and public.farmers for a matching normalized or E.164 phone."""
     sb_url, sb_key = _sb_creds()
     if not sb_url or not sb_key:
         return None
     digits_no_plus = phone_e164.lstrip("+")
-    rows = await _sb_get_rows(
-        f"profiles?or=(phone_normalized.eq.{quote(digits_no_plus, safe='')},phone.eq.{quote(phone_e164, safe='')})&select=id&limit=1"
-    )
+    local_ke = f"0{digits_no_plus[3:]}" if digits_no_plus.startswith("254") and len(digits_no_plus) == 12 else ""
+    or_terms = [
+        f"phone_normalized.eq.{quote(digits_no_plus, safe='')}",
+        f"phone.eq.{quote(phone_e164, safe='')}",
+        f"phone.eq.{quote(digits_no_plus, safe='')}",
+    ]
+    if local_ke:
+        or_terms.append(f"phone.eq.{quote(local_ke, safe='')}")
+    rows = await _sb_get_rows(f"profiles?or=({','.join(or_terms)})&select=id&limit=1")
     if rows and rows[0].get("id"):
         return str(rows[0]["id"])
+    farmer_terms = [
+        f"phone.eq.{quote(phone_e164, safe='')}",
+        f"phone.eq.{quote(digits_no_plus, safe='')}",
+    ]
+    if local_ke:
+        farmer_terms.append(f"phone.eq.{quote(local_ke, safe='')}")
+    f_rows = await _sb_get_rows(f"farmers?or=({','.join(farmer_terms)})&select=user_id&limit=1")
+    if f_rows and f_rows[0].get("user_id"):
+        return str(f_rows[0]["user_id"])
     return None
+
+
+async def _sync_profile_phone_in_supabase(
+    user_id: str,
+    phone_e164: str,
+    user_email: str = "",
+) -> None:
+    """Best-effort backfill of normalized phone/email onto public.profiles for bidirectional matching."""
+    sb_url, sb_key = _sb_creds()
+    if not sb_url or not sb_key or not user_id or not phone_e164:
+        return
+    digits_no_plus = phone_e164.lstrip("+")
+    patch: Dict[str, Any] = {
+        "phone": phone_e164,
+        "phone_normalized": digits_no_plus,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if user_email:
+        patch["email"] = user_email.strip().lower()
+    q_uid = quote(user_id, safe="")
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            for _ in range(3):
+                resp = await client.patch(
+                    f"{sb_url}/rest/v1/profiles?id=eq.{q_uid}",
+                    headers=_sb_headers(sb_key, prefer="return=minimal"),
+                    json=patch,
+                )
+                if resp.status_code < 400:
+                    break
+                missing = _extract_missing_col(resp.text)
+                if missing and missing in patch:
+                    patch.pop(missing, None)
+                    if not patch:
+                        break
+                    continue
+                break
+    except Exception as exc:
+        logger.warning("Best-effort profiles phone backfill failed: %s", exc)
+
+
+async def _sync_user_whatsapp_from_profile(
+    user_id: str,
+    *,
+    auth_user: Optional[Dict[str, Any]] = None,
+    explicit_phone: Optional[str] = None,
+    source: str = "login",
+) -> Dict[str, Any]:
+    """
+    Bidirectionally match & link a BeeYield personal account (email + phone) with WhatsApp CEBA.
+
+    Checks (in priority order):
+      1. `explicit_phone` (from signup, onboarding, or 1-tap widget linking)
+      2. existing `whatsapp_user_settings.phone_e164`
+      3. `public.profiles` (`phone` / `phone_normalized`, looked up by `id` then verified `email`)
+      4. `auth_user.user_metadata` (`whatsapp_phone` / `phone`)
+      5. `public.farmers` (`phone` looked up by `user_id` then verified `email`)
+    """
+    uid = str(user_id or "").strip()
+    user_meta = (auth_user or {}).get("user_metadata") if isinstance((auth_user or {}).get("user_metadata"), dict) else {}
+    user_email = str((auth_user or {}).get("email") or "").strip().lower()
+    user_name = str(
+        user_meta.get("full_name")
+        or " ".join(p for p in [user_meta.get("first_name"), user_meta.get("last_name")] if p).strip()
+        or (user_email.split("@")[0] if user_email else "Beekeeper")
+    ).strip()
+
+    current = await _get_user_settings(uid)
+    existing_phone = normalize_whatsapp_phone(str(current.get("phone_e164") or ""))
+
+    matched_phone: Optional[str] = None
+    matched_source: Optional[str] = None
+    profile_phone_existing: Optional[str] = None
+
+    # 1. Explicit phone passed from onboarding / signup / floating widget
+    if explicit_phone and str(explicit_phone).strip():
+        norm_explicit = normalize_whatsapp_phone(str(explicit_phone))
+        if not norm_explicit:
+            return {
+                "ok": False,
+                "error": "Enter a valid phone number (e.g. 0712345678 or +254712345678).",
+                "status_code": 400,
+            }
+        matched_phone = norm_explicit
+        matched_source = source or "explicit"
+
+    # 2. Check public.profiles by user_id (and email fallback for email-signup accounts)
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        q_uid = quote(uid, safe="")
+        prof_rows = await _sb_get_rows(f"profiles?id=eq.{q_uid}&select=id,email,full_name,phone,phone_normalized&limit=1")
+        if not prof_rows and user_email:
+            q_email = quote(user_email, safe="")
+            prof_rows = await _sb_get_rows(
+                f"profiles?email=eq.{q_email}&select=id,email,full_name,phone,phone_normalized&limit=1"
+            )
+        if prof_rows:
+            prow = prof_rows[0]
+            if prow.get("full_name"):
+                user_name = str(prow["full_name"]).strip()
+            raw_prof_phone = str(prow.get("phone") or prow.get("phone_normalized") or "").strip()
+            profile_phone_existing = normalize_whatsapp_phone(raw_prof_phone)
+            if not matched_phone and profile_phone_existing:
+                matched_phone = profile_phone_existing
+                matched_source = "beeyield_profile"
+
+    # 3. Existing whatsapp_user_settings
+    if not matched_phone and existing_phone:
+        matched_phone = existing_phone
+        matched_source = "whatsapp_settings"
+
+    # 4. Supabase auth user_metadata (populated on email signup or onboarding)
+    if not matched_phone:
+        raw_meta_phone = str(user_meta.get("whatsapp_phone") or user_meta.get("phone") or "").strip()
+        norm_meta = normalize_whatsapp_phone(raw_meta_phone)
+        if norm_meta:
+            matched_phone = norm_meta
+            matched_source = "signup_metadata"
+
+    # 5. public.farmers fallback (by user_id or verified email)
+    if not matched_phone and sb_url and sb_key:
+        q_uid = quote(uid, safe="")
+        farmer_rows = await _sb_get_rows(f"farmers?user_id=eq.{q_uid}&select=phone,name&limit=1")
+        if not farmer_rows and user_email:
+            q_email = quote(user_email, safe="")
+            farmer_rows = await _sb_get_rows(f"farmers?email=eq.{q_email}&select=phone,name&limit=1")
+        if farmer_rows:
+            norm_farmer = normalize_whatsapp_phone(str(farmer_rows[0].get("phone") or ""))
+            if norm_farmer:
+                matched_phone = norm_farmer
+                matched_source = "farmers_record"
+
+    synced = False
+    settings = dict(current)
+    if matched_phone:
+        if await _has_whatsapp_phone_conflict(uid, matched_phone):
+            return {
+                "ok": False,
+                "error": "This WhatsApp phone number is already linked to another BeeYield account.",
+                "status_code": 409,
+            }
+        needs_wa_update = (
+            matched_phone != existing_phone
+            or not bool(current.get("phone_verified"))
+            or not bool(current.get("enabled"))
+            or not bool(current.get("ceba_chat_enabled"))
+        )
+        if needs_wa_update:
+            settings = await _upsert_user_settings(
+                uid,
+                {
+                    "phone_e164": matched_phone,
+                    "phone_verified": True,
+                    "enabled": True,
+                    "ceba_chat_enabled": True,
+                },
+            )
+            synced = True
+        # Mirror cleanly into user_channel_bindings (whatsapp)
+        try:
+            try:
+                from api import _messaging_channels as mc_mod  # type: ignore
+            except ImportError:
+                import _messaging_channels as mc_mod  # type: ignore
+            if hasattr(mc_mod, "upsert_channel_binding"):
+                await mc_mod.upsert_channel_binding(
+                    uid,
+                    "whatsapp",
+                    {
+                        "address": matched_phone,
+                        "verified": True,
+                        "enabled": True,
+                        "ceba_chat_enabled": True,
+                    },
+                )
+        except Exception:
+            pass
+        # Bidirectional backfill onto public.profiles if missing or explicitly updated
+        if (explicit_phone or not profile_phone_existing) and matched_phone != profile_phone_existing:
+            await _sync_profile_phone_in_supabase(uid, matched_phone, user_email=user_email)
+
+    ctx = await _load_user_whatsapp_context(uid, user_email=user_email, user_name=user_name)
+    user_ctx = ctx.get("user") if isinstance(ctx.get("user"), dict) else {}
+    apiaries = ctx.get("apiaries") if isinstance(ctx.get("apiaries"), list) else []
+    hives = ctx.get("hives") if isinstance(ctx.get("hives"), list) else []
+
+    return {
+        "ok": True,
+        "matched": bool(matched_phone),
+        "synced": synced,
+        "user_id": uid,
+        "email": user_email or None,
+        "account_name": str(user_ctx.get("name") or user_name),
+        "phone_e164": matched_phone,
+        "phone_verified": bool(settings.get("phone_verified")) if matched_phone else False,
+        "matched_source": matched_source,
+        "total_apiaries": len(apiaries),
+        "total_hives": len(hives),
+        "dashboard_url": "/beeyield-dashboard",
+        "settings": _public_settings(settings),
+        "provider_status": detect_whatsapp_provider(),
+        "sensors_connected": False,
+    }
 
 
 async def _get_or_create_guest_farmer(phone_e164: str) -> Dict[str, Any]:
@@ -1816,18 +2034,25 @@ def _sb_headers(service_key: str, prefer: str = "") -> Dict[str, str]:
     return headers
 
 
-async def _sb_get_rows(path: str) -> List[Dict[str, Any]]:
+async def _sb_get_rows(
+    path: str,
+    client: Optional[httpx.AsyncClient] = None,
+) -> List[Dict[str, Any]]:
     sb_url, sb_key = _sb_creds()
     if not sb_url or not sb_key:
         return []
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=8.0)
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(f"{sb_url}/rest/v1/{path}", headers=_sb_headers(sb_key))
-            if resp.status_code < 400:
-                data = resp.json()
-                return data if isinstance(data, list) else []
+        resp = await http_client.get(f"{sb_url}/rest/v1/{path}", headers=_sb_headers(sb_key))
+        if resp.status_code < 400:
+            data = resp.json()
+            return data if isinstance(data, list) else []
     except Exception as exc:
         logger.warning("Supabase GET %s failed: %s", path.split("?")[0], exc)
+    finally:
+        if owns_client:
+            await http_client.aclose()
     return []
 
 
@@ -2267,31 +2492,32 @@ async def _load_user_whatsapp_context(
     memories: List[Dict[str, Any]] = []
 
     if sb_url and sb_key:
-        (
-            profiles,
-            apiaries,
-            hives,
-            harvests,
-            hourly_rows,
-            daily_reports,
-            training_rows,
-            inspections,
-            notes,
-            tasks,
-            memories,
-        ) = await asyncio.gather(
-            _sb_get_rows(f"profiles?id=eq.{q_uid}&select=id,email,full_name&limit=1"),
-            _sb_get_rows(f"apiaries?user_id=eq.{q_uid}&limit=20"),
-            _sb_get_rows(f"hives?user_id=eq.{q_uid}&limit=200"),
-            _sb_get_rows(f"harvests?user_id=eq.{q_uid}&order=harvest_date.desc&limit=15"),
-            _sb_get_rows(f"user_hourly_hive_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=24"),
-            _sb_get_rows(f"user_daily_reports?user_id=eq.{q_uid}&order=report_date.desc&limit=5"),
-            _sb_get_rows(f"ceba_training_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=10"),
-            _sb_get_rows(f"inspections?user_id=eq.{q_uid}&order=inspection_date.desc&limit=10"),
-            _sb_get_rows(f"notes?user_id=eq.{q_uid}&order=created_at.desc&limit=10"),
-            _sb_get_rows(f"tasks?user_id=eq.{q_uid}&order=due_date.asc&limit=20"),
-            _sb_get_rows(f"ceba_memories?user_id=eq.{q_uid}&order=is_pinned.desc,updated_at.desc&limit=15"),
-        )
+        async with httpx.AsyncClient(timeout=4.5) as sb_client:
+            (
+                profiles,
+                apiaries,
+                hives,
+                harvests,
+                hourly_rows,
+                daily_reports,
+                training_rows,
+                inspections,
+                notes,
+                tasks,
+                memories,
+            ) = await asyncio.gather(
+                _sb_get_rows(f"profiles?id=eq.{q_uid}&select=id,email,full_name&limit=1", client=sb_client),
+                _sb_get_rows(f"apiaries?user_id=eq.{q_uid}&limit=20", client=sb_client),
+                _sb_get_rows(f"hives?user_id=eq.{q_uid}&limit=200", client=sb_client),
+                _sb_get_rows(f"harvests?user_id=eq.{q_uid}&order=harvest_date.desc&limit=15", client=sb_client),
+                _sb_get_rows(f"user_hourly_hive_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=24", client=sb_client),
+                _sb_get_rows(f"user_daily_reports?user_id=eq.{q_uid}&order=report_date.desc&limit=5", client=sb_client),
+                _sb_get_rows(f"ceba_training_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=10", client=sb_client),
+                _sb_get_rows(f"inspections?user_id=eq.{q_uid}&order=inspection_date.desc&limit=10", client=sb_client),
+                _sb_get_rows(f"notes?user_id=eq.{q_uid}&order=created_at.desc&limit=10", client=sb_client),
+                _sb_get_rows(f"tasks?user_id=eq.{q_uid}&order=due_date.asc&limit=20", client=sb_client),
+                _sb_get_rows(f"ceba_memories?user_id=eq.{q_uid}&order=is_pinned.desc,updated_at.desc&limit=15", client=sb_client),
+            )
 
     try:
         try:
@@ -4655,6 +4881,10 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             return auth_err
         uid = str(user["id"])
         settings = await _get_user_settings(uid)
+        if not settings.get("phone_e164"):
+            sync_res = await _sync_user_whatsapp_from_profile(uid, auth_user=user, source="settings_load")
+            if sync_res.get("ok") and isinstance(sync_res.get("settings"), dict):
+                settings = await _get_user_settings(uid)
         return JSONResponse(
             content={
                 "settings": _public_settings(settings),
@@ -4663,6 +4893,38 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             },
             headers=cors,
         )
+
+    @app.post("/api/v1/whatsapp/sync-account-phone")
+    @app.post("/api/v1/whatsapp/sync-account-phone/")
+    async def sync_whatsapp_account_phone_endpoint(request: Request):
+        """Auto-match & bidirectionally link the logged-in BeeYield account (email + phone) with WhatsApp CEBA."""
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        explicit_phone = str(body.get("phone") or body.get("phone_e164") or "").strip() or None
+        source = str(body.get("source") or "login").strip()[:40] or "login"
+
+        result = await _sync_user_whatsapp_from_profile(
+            uid,
+            auth_user=user,
+            explicit_phone=explicit_phone,
+            source=source,
+        )
+        if not result.get("ok"):
+            return JSONResponse(
+                status_code=int(result.get("status_code") or 400),
+                content={"error": result.get("error") or "Unable to link WhatsApp number."},
+                headers=cors,
+            )
+        return JSONResponse(content=result, headers=cors)
 
     @app.put("/api/v1/whatsapp/settings")
     @app.put("/api/v1/whatsapp/settings/")

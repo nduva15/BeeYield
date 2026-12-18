@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -172,6 +173,25 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _verify_bearer_user = _default_verify_bearer_user
 generate_beegpt_completion = _default_beegpt_completion
 _is_valid_cron_or_admin = _default_is_valid_cron_or_admin
+
+
+def _json_safe(val: Any) -> Any:
+    """Recursively sanitize numpy scalars and non-finite floats before DB/JSON serialization."""
+    if val is None or isinstance(val, (bool, str, int)):
+        return val
+    if isinstance(val, float):
+        return val if math.isfinite(val) else None
+    item_fn = getattr(val, "item", None)
+    if callable(item_fn) and not isinstance(val, (dict, list, tuple)):
+        try:
+            return _json_safe(item_fn())
+        except Exception:
+            return str(val)
+    if isinstance(val, dict):
+        return {str(k): _json_safe(v) for k, v in val.items()}
+    if isinstance(val, (list, tuple)):
+        return [_json_safe(v) for v in val]
+    return val
 
 # Bounded in-memory stores for offline / test execution without Supabase env vars
 _MEM_CHANNEL_BINDINGS: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -2592,201 +2612,256 @@ def register_messaging_routes(app: FastAPI) -> None:
             else body.get("deliver_to_channel", False)
         )
 
-        binding = await get_channel_binding(uid, ch)
-        lang_pref = str(body.get("language") or binding.get("preferred_language") or "auto").strip().lower()
-        resolved_lang = wa_mod._resolve_lang(lang_pref, caption)
-        ctx = await wa_mod._load_user_whatsapp_context(
-            uid,
-            user_email=str(user.get("email") or ""),
-            user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
-        )
-        if not hive_id and not hive_name and ctx.get("hives"):
-            first_h = ctx["hives"][0]
-            hive_id = str(first_h.get("id") or "") or None
-            hive_name = str(first_h.get("hive_code") or first_h.get("nickname") or first_h.get("name") or "") or None
-        fusion_hive_id = str(hive_id or hive_name or "default_hive")
+        try:
+            binding: Dict[str, Any] = {}
+            try:
+                binding = await get_channel_binding(uid, ch)
+            except Exception as exc:
+                logger.warning("ceba-media-test get_channel_binding(%s, %s) failed: %s", uid, ch, exc)
+                binding = {}
 
-        analysis: Dict[str, Any] = {}
-        fusion: Optional[Dict[str, Any]] = None
-        transcript: Optional[str] = None
-        quick_reply_buttons: List[Dict[str, str]] = []
-        reply = ""
-        msg_category = "media_diagnostic"
-        ceba_provider = "whatsapp_media_pipeline"
+            lang_pref = str(body.get("language") or binding.get("preferred_language") or "auto").strip().lower()
+            resolved_lang = wa_mod._resolve_lang(lang_pref, caption)
 
-        if media_type == "image":
-            analysis = await _media_pipe.analyze_whatsapp_hive_image(
-                media_bytes,
-                mime_type=mime_type,
-                hive_id=hive_id,
-                hive_name=hive_name,
-                caption=caption,
-                preferred_language=lang_pref,
-            )
-            fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
-                user_id=uid,
-                hive_id=fusion_hive_id,
-                vision_diag=analysis,
-            )
-            summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
-            if isinstance(fusion, dict) and (
-                fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
-            ):
-                summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
-            reply = "\n\n".join(p for p in summary_parts if p) or "📸 Hive image scan completed."
-            quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
-            ceba_provider = f"beevision:{analysis.get('pipeline', 'edge')}"
-        else:
-            analysis = await _media_pipe.analyze_whatsapp_audio(
-                media_bytes,
-                mime_type=mime_type,
-                hive_id=hive_id,
-                hive_name=hive_name,
-                preferred_language=lang_pref,
-            )
-            audio_kind = str(analysis.get("audio_kind") or "hive_audio").strip().lower()
-            transcript = analysis.get("transcript")
-            sound_obs = analysis.get("sound_observation")
-            if audio_kind in ("hive_audio", "mixed") and isinstance(sound_obs, dict) and sound_obs.get("available"):
+            # Fast path: only fetch 1 hive row unless full context is needed for speech routing / escalation
+            if not hive_id and not hive_name:
+                try:
+                    hive_rows = await wa_mod._sb_get_rows(f"hives?user_id=eq.{quote(uid, safe='')}&limit=1")
+                    if not hive_rows:
+                        hive_rows = [dict(h) for h in _agent_tools_mod._MEM_HIVES_BY_USER.get(uid, [])][:1]
+                    if hive_rows:
+                        first_h = hive_rows[0]
+                        hive_id = str(first_h.get("id") or "") or None
+                        hive_name = (
+                            str(first_h.get("hive_code") or first_h.get("nickname") or first_h.get("name") or "")
+                            or None
+                        )
+                except Exception as exc:
+                    logger.warning("ceba-media-test fast hive lookup failed for %s: %s", uid, exc)
+
+            cached_ctx: Optional[Dict[str, Any]] = None
+
+            async def _get_full_ctx() -> Dict[str, Any]:
+                nonlocal cached_ctx
+                if cached_ctx is None:
+                    cached_ctx = await wa_mod._load_user_whatsapp_context(
+                        uid,
+                        user_email=str(user.get("email") or ""),
+                        user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+                    )
+                return cached_ctx
+
+            fusion_hive_id = str(hive_id or hive_name or "default_hive")
+
+            analysis: Dict[str, Any] = {}
+            fusion: Optional[Dict[str, Any]] = None
+            transcript: Optional[str] = None
+            quick_reply_buttons: List[Dict[str, str]] = []
+            reply = ""
+            msg_category = "media_diagnostic"
+            ceba_provider = "whatsapp_media_pipeline"
+
+            if media_type == "image":
+                analysis = await _media_pipe.analyze_whatsapp_hive_image(
+                    media_bytes,
+                    mime_type=mime_type,
+                    hive_id=hive_id,
+                    hive_name=hive_name,
+                    caption=caption,
+                    preferred_language=lang_pref,
+                )
                 fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
                     user_id=uid,
                     hive_id=fusion_hive_id,
-                    sound_diag=analysis,
+                    vision_diag=analysis,
                 )
-            quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
-            ceba_provider = f"beesound:{analysis.get('dsp_mode', 'edge')}"
-
-            if audio_kind in ("voice_note", "mixed") and transcript:
-                msg_category = "voice_note" if audio_kind == "voice_note" else "media_diagnostic"
-                tx_lang = wa_mod._resolve_lang(lang_pref, str(transcript))
-                scope = _media_pipe.check_meta_2026_domain_scope(str(transcript), language=lang_pref)
-                if not scope.get("in_scope"):
-                    voice_reply = str(scope.get("refusal_reply") or "I am BeeYield CEBA, your beekeeping assistant.")
-                    ceba_provider = "meta_2026_domain_guardrail"
-                else:
-                    agent_res = await detect_and_execute_agent_turn(uid, str(transcript), ch, ctx, lang=tx_lang)
-                    if agent_res and agent_res.get("handled"):
-                        voice_reply = str(agent_res.get("reply") or "")
-                        ceba_provider = "ceba_agent_tools"
-                    else:
-                        ctx["memories"] = await retrieve_relevant_memories(uid, str(transcript), limit=12)
-                        raw_voice_reply, ceba_provider = await _resolve_beegpt(
-                            {
-                                "messages": [{"role": "user", "content": str(transcript)}],
-                                "promptVariant": "whatsapp_concise",
-                                "language": tx_lang if tx_lang in ("en", "sw", "sheng") else "",
-                                "telemetryContext": ctx,
-                            }
-                        )
-                        v_chunks = format_for_channel(ch, raw_voice_reply)
-                        voice_reply = "\n\n".join(v_chunks) if v_chunks else raw_voice_reply
-                if audio_kind == "voice_note":
-                    reply = f'🎙️ _"{transcript}"_\n\n{voice_reply}'
-                else:
-                    acoustic_summary = str(analysis.get("whatsapp_summary") or "").strip()
-                    reply = f'{acoustic_summary}\n\n🎙️ _"{transcript}"_\n{voice_reply}'
-            else:
                 summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
                 if isinstance(fusion, dict) and (
                     fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
                 ):
                     summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
-                reply = "\n\n".join(p for p in summary_parts if p) or "🎙️ Hive audio scan completed."
-
-        escalated = False
-        escalation_id: Optional[str] = None
-        should_esc = bool(analysis.get("should_escalate")) or (
-            isinstance(fusion, dict) and str(fusion.get("severity") or "").lower() == "critical"
-        )
-        if should_esc:
-            esc_reason = str(
-                analysis.get("escalation_reason")
-                or (fusion.get("recommended_action") if isinstance(fusion, dict) else None)
-                or analysis.get("biological_interpretation")
-                or analysis.get("whatsapp_summary")
-                or f"Critical {media_type} diagnostic finding"
-            ).strip()[:1000]
-            esc_sev = str(
-                (fusion.get("severity") if isinstance(fusion, dict) and fusion.get("severity") == "critical" else None)
-                or analysis.get("severity")
-                or "high"
-            ).strip().lower()
-            esc_out = await execute_agent_tool(
-                uid,
-                "escalate_to_agronomist",
-                {
-                    "hive_id": hive_id,
-                    "hive_name": hive_name,
-                    "reason": esc_reason,
-                    "severity": esc_sev,
-                    "ai_summary": reply[:2000],
-                    "media_type": media_type,
-                    "media_analysis_json": {"analysis": analysis, "fusion": fusion},
-                },
-                channel=ch,
-                ctx=ctx,
-                lang=resolved_lang,
-            )
-            if esc_out.get("ok") and isinstance(esc_out.get("result"), dict):
-                escalated = True
-                escalation_id = str(esc_out["result"].get("id") or "") or None
-                if escalation_id:
-                    reply = f"{reply}\n\n🚨 *Auto-escalated to BeeYield Field Agronomist* (#{escalation_id[:8]})."
-
-        delivered = False
-        delivery: Optional[Dict[str, Any]] = None
-        if deliver_to_channel and binding.get("address") and binding.get("verified"):
-            if ch == "whatsapp" and quick_reply_buttons:
-                delivery = await wa_mod.send_whatsapp_interactive_buttons(
-                    str(binding["address"]),
-                    reply,
-                    quick_reply_buttons,
-                )
+                reply = "\n\n".join(p for p in summary_parts if p) or "📸 Hive image scan completed."
+                quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
+                ceba_provider = f"beevision:{analysis.get('pipeline', 'edge')}"
             else:
-                delivery = await send_channel_message(ch, str(binding["address"]), reply)
-            delivered = bool(delivery and delivery.get("ok"))
+                analysis = await _media_pipe.analyze_whatsapp_audio(
+                    media_bytes,
+                    mime_type=mime_type,
+                    hive_id=hive_id,
+                    hive_name=hive_name,
+                    preferred_language=lang_pref,
+                )
+                audio_kind = str(analysis.get("audio_kind") or "hive_audio").strip().lower()
+                transcript = analysis.get("transcript")
+                sound_obs = analysis.get("sound_observation")
+                if audio_kind in ("hive_audio", "mixed") and isinstance(sound_obs, dict) and sound_obs.get("available"):
+                    fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
+                        user_id=uid,
+                        hive_id=fusion_hive_id,
+                        sound_diag=analysis,
+                    )
+                quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
+                ceba_provider = f"beesound:{analysis.get('dsp_mode', 'edge')}"
 
-        await insert_channel_message(
-            user_id=uid,
-            channel=ch,
-            address=str(binding.get("address") or f"dashboard:{uid}"),
-            direction="outbound",
-            category=msg_category,
-            body=reply,
-            provider=str((delivery or {}).get("provider") or "dry_run"),
-            status=str((delivery or {}).get("status") or "dry_run"),
-            provider_message_id=(delivery or {}).get("provider_message_id"),
-            ceba_provider=ceba_provider,
-            media_type=media_type,
-            media_mime_type=mime_type,
-            media_analysis_json={"analysis": analysis, "fusion": fusion},
-            metadata={
-                "filename": filename,
-                "hive_id": hive_id,
-                "hive_name": hive_name,
-                "escalated": escalated,
-                "escalation_id": escalation_id,
-                "transcript": transcript,
-            },
-        )
+                if audio_kind in ("voice_note", "mixed") and transcript:
+                    msg_category = "voice_note" if audio_kind == "voice_note" else "media_diagnostic"
+                    tx_lang = wa_mod._resolve_lang(lang_pref, str(transcript))
+                    scope = _media_pipe.check_meta_2026_domain_scope(str(transcript), language=lang_pref)
+                    if not scope.get("in_scope"):
+                        voice_reply = str(scope.get("refusal_reply") or "I am BeeYield CEBA, your beekeeping assistant.")
+                        ceba_provider = "meta_2026_domain_guardrail"
+                    else:
+                        ctx = await _get_full_ctx()
+                        agent_res = await detect_and_execute_agent_turn(uid, str(transcript), ch, ctx, lang=tx_lang)
+                        if agent_res and agent_res.get("handled"):
+                            voice_reply = str(agent_res.get("reply") or "")
+                            ceba_provider = "ceba_agent_tools"
+                        else:
+                            ctx["memories"] = await retrieve_relevant_memories(uid, str(transcript), limit=12)
+                            raw_voice_reply, ceba_provider = await _resolve_beegpt(
+                                {
+                                    "messages": [{"role": "user", "content": str(transcript)}],
+                                    "promptVariant": "whatsapp_concise",
+                                    "language": tx_lang if tx_lang in ("en", "sw", "sheng") else "",
+                                    "telemetryContext": ctx,
+                                }
+                            )
+                            v_chunks = format_for_channel(ch, raw_voice_reply)
+                            voice_reply = "\n\n".join(v_chunks) if v_chunks else raw_voice_reply
+                    if audio_kind == "voice_note":
+                        reply = f'🎙️ _"{transcript}"_\n\n{voice_reply}'
+                    else:
+                        acoustic_summary = str(analysis.get("whatsapp_summary") or "").strip()
+                        reply = f'{acoustic_summary}\n\n🎙️ _"{transcript}"_\n{voice_reply}'
+                else:
+                    summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
+                    if isinstance(fusion, dict) and (
+                        fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
+                    ):
+                        summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
+                    reply = "\n\n".join(p for p in summary_parts if p) or "🎙️ Hive audio scan completed."
 
-        return JSONResponse(
-            content={
-                "ok": True,
-                "media_type": media_type,
-                "analysis": analysis,
-                "fusion": fusion,
-                "reply": reply,
-                "transcript": transcript,
-                "quick_reply_buttons": quick_reply_buttons,
-                "escalated": escalated,
-                "escalation_id": escalation_id,
-                "delivered": delivered,
-                "delivery": delivery,
-                "sensors_connected": False,
-            },
-            headers=cors,
-        )
+            analysis_safe = _json_safe(analysis)
+            fusion_safe = _json_safe(fusion) if fusion is not None else None
+
+            escalated = False
+            escalation_id: Optional[str] = None
+            should_esc = bool(analysis_safe.get("should_escalate")) or (
+                isinstance(fusion_safe, dict) and str(fusion_safe.get("severity") or "").lower() == "critical"
+            )
+            if should_esc:
+                try:
+                    esc_ctx = await _get_full_ctx()
+                    esc_reason = str(
+                        analysis_safe.get("escalation_reason")
+                        or (fusion_safe.get("recommended_action") if isinstance(fusion_safe, dict) else None)
+                        or analysis_safe.get("biological_interpretation")
+                        or analysis_safe.get("whatsapp_summary")
+                        or f"Critical {media_type} diagnostic finding"
+                    ).strip()[:1000]
+                    esc_sev = str(
+                        (
+                            fusion_safe.get("severity")
+                            if isinstance(fusion_safe, dict) and fusion_safe.get("severity") == "critical"
+                            else None
+                        )
+                        or analysis_safe.get("severity")
+                        or "high"
+                    ).strip().lower()
+                    esc_out = await execute_agent_tool(
+                        uid,
+                        "escalate_to_agronomist",
+                        {
+                            "hive_id": hive_id,
+                            "hive_name": hive_name,
+                            "reason": esc_reason,
+                            "severity": esc_sev,
+                            "ai_summary": reply[:2000],
+                            "media_type": media_type,
+                            "media_analysis_json": {"analysis": analysis_safe, "fusion": fusion_safe},
+                        },
+                        channel=ch,
+                        ctx=esc_ctx,
+                        lang=resolved_lang,
+                    )
+                    if esc_out.get("ok") and isinstance(esc_out.get("result"), dict):
+                        escalated = True
+                        escalation_id = str(esc_out["result"].get("id") or "") or None
+                        if escalation_id:
+                            reply = f"{reply}\n\n🚨 *Auto-escalated to BeeYield Field Agronomist* (#{escalation_id[:8]})."
+                except Exception as exc:
+                    logger.warning("ceba-media-test auto-escalation failed for %s: %s", uid, exc)
+
+            delivered = False
+            delivery: Optional[Dict[str, Any]] = None
+            if deliver_to_channel and binding.get("address") and binding.get("verified"):
+                try:
+                    if ch == "whatsapp" and quick_reply_buttons:
+                        delivery = await wa_mod.send_whatsapp_interactive_buttons(
+                            str(binding["address"]),
+                            reply,
+                            quick_reply_buttons,
+                        )
+                    else:
+                        delivery = await send_channel_message(ch, str(binding["address"]), reply)
+                    delivered = bool(delivery and delivery.get("ok"))
+                except Exception as exc:
+                    logger.warning("ceba-media-test delivery failed for %s: %s", uid, exc)
+                    delivery = {"ok": False, "status": "failed", "error": "Channel delivery failed"}
+
+            try:
+                await insert_channel_message(
+                    user_id=uid,
+                    channel=ch,
+                    address=str(binding.get("address") or f"dashboard:{uid}"),
+                    direction="outbound",
+                    category=msg_category,
+                    body=reply,
+                    provider=str((delivery or {}).get("provider") or "dry_run"),
+                    status=str((delivery or {}).get("status") or "dry_run"),
+                    provider_message_id=(delivery or {}).get("provider_message_id"),
+                    ceba_provider=ceba_provider,
+                    media_type=media_type,
+                    media_mime_type=mime_type,
+                    media_analysis_json={"analysis": analysis_safe, "fusion": fusion_safe},
+                    metadata={
+                        "filename": filename,
+                        "hive_id": hive_id,
+                        "hive_name": hive_name,
+                        "escalated": escalated,
+                        "escalation_id": escalation_id,
+                        "transcript": transcript,
+                    },
+                )
+            except Exception as exc:
+                logger.warning("ceba-media-test insert_channel_message failed for %s: %s", uid, exc)
+
+            return JSONResponse(
+                content=_json_safe(
+                    {
+                        "ok": True,
+                        "media_type": media_type,
+                        "analysis": analysis_safe,
+                        "fusion": fusion_safe,
+                        "reply": reply,
+                        "transcript": transcript,
+                        "quick_reply_buttons": quick_reply_buttons,
+                        "escalated": escalated,
+                        "escalation_id": escalation_id,
+                        "delivered": delivered,
+                        "delivery": delivery,
+                        "sensors_connected": False,
+                    }
+                ),
+                headers=cors,
+            )
+        except Exception:
+            logger.exception("Unhandled error in ceba_media_test_endpoint for user %s", uid)
+            return JSONResponse(
+                status_code=503,
+                content={"ok": False, "error": "Media analysis service temporarily unavailable. Please retry shortly."},
+                headers=cors,
+            )
 
     @app.get("/api/v1/messaging/templates")
     @app.get("/api/v1/messaging/templates/")

@@ -307,3 +307,32 @@ export async function getWhatsAppMessages(
     `/whatsapp/messages?limit=${encodeURIComponent(String(limit))}`
   );
 }
+
+export interface WhatsAppAccountSyncPayload {
+  phone?: string;
+  source?: string;
+}
+
+export interface WhatsAppAccountSyncResponse {
+  ok: boolean;
+  matched: boolean;
+  synced: boolean;
+  user_id: string;
+  email: string | null;
+  account_name: string;
+  phone_e164: string | null;
+  phone_verified: boolean;
+  matched_source: string | null;
+  total_apiaries: number;
+  total_hives: number;
+  dashboard_url: string;
+  settings: WhatsAppSettings;
+  provider_status: WhatsAppProviderStatus;
+  sensors_connected: boolean;
+}
+
+export async function syncWhatsAppAccountPhone(
+  payload: WhatsAppAccountSyncPayload = {}
+): Promise<WhatsAppAccountSyncResponse> {
+  return apiPost<WhatsAppAccountSyncResponse>('/whatsapp/sync-account-phone', payload);
+}

@@ -445,6 +445,8 @@ def _get_gemini_vision_models() -> List[str]:
         if val and val not in candidates:
             candidates.append(val)
     for fallback in (
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
         "gemini-2.5-flash",
         "gemini-2.0-flash",
         "gemini-flash-latest",

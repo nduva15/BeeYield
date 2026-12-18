@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   Camera,
   CheckCheck,
+  ExternalLink,
   FileAudio,
+  Link2,
   Loader2,
   Lock,
   LogIn,
@@ -12,10 +14,10 @@ import {
   Mic,
   Minimize2,
   Paperclip,
+  Phone,
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   Square,
   UserCheck,
   X,
@@ -30,6 +32,10 @@ import {
   type MessagingLanguage,
   type UnifiedMessage,
 } from '@/services/cebaMessagingService';
+import {
+  syncWhatsAppAccountPhone,
+  type WhatsAppAccountSyncResponse,
+} from '@/services/whatsappService';
 import { cn } from '@/lib/utils';
 
 type FloatingQuickButton = {
@@ -222,6 +228,16 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
+  // Linked BeeYield Dashboard Account <-> WhatsApp Phone state
+  const [accountLink, setAccountLink] = useState<WhatsAppAccountSyncResponse | null>(null);
+  const [syncingAccount, setSyncingAccount] = useState(false);
+  const [linkPhoneInput, setLinkPhoneInput] = useState('');
+  const [linkingPhone, setLinkingPhone] = useState(false);
+
+  const metaPhone = String(
+    beeyieldUser?.user_metadata?.whatsapp_phone || beeyieldUser?.user_metadata?.phone || '',
+  ).trim();
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -254,10 +270,34 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     }
   }, [isAuthenticated, userId, userDisplayName]);
 
-  // Strictly clear & reload messages whenever the signed-in account changes
+  const syncLinkedAccount = useCallback(async (explicitPhone?: string) => {
+    if (!isAuthenticated || !userId) {
+      setAccountLink(null);
+      return;
+    }
+    setSyncingAccount(true);
+    try {
+      const res = await syncWhatsAppAccountPhone({
+        phone: explicitPhone || metaPhone || undefined,
+        source: explicitPhone ? 'floating_widget' : 'login',
+      });
+      setAccountLink(res);
+      if (res.phone_e164) {
+        setLinkPhoneInput(res.phone_e164);
+      }
+    } catch {
+      // keep existing UI state if backend is restarting
+    } finally {
+      setSyncingAccount(false);
+    }
+  }, [isAuthenticated, userId, metaPhone]);
+
+  // Strictly clear & reload messages + account phone link whenever signed-in account changes
   useEffect(() => {
     if (!isAuthenticated || !userId) {
       setMessages([]);
+      setAccountLink(null);
+      setLinkPhoneInput('');
       setInput('');
       setPendingMedia((prev) => {
         if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
@@ -266,9 +306,10 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       return;
     }
     if (open) {
+      void syncLinkedAccount();
       void loadAccountHistory();
     }
-  }, [isAuthenticated, userId, open, loadAccountHistory]);
+  }, [isAuthenticated, userId, open, loadAccountHistory, syncLinkedAccount]);
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -319,9 +360,30 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     }
   };
 
+  const handleLinkPhoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = linkPhoneInput.trim();
+    if (!raw || linkingPhone) return;
+    setLinkingPhone(true);
+    try {
+      const res = await syncWhatsAppAccountPhone({
+        phone: raw,
+        source: 'floating_widget',
+      });
+      setAccountLink(res);
+      toast.success(`Linked ${res.phone_e164 || raw} to your BeeYield Dashboard & WhatsApp CEBA!`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to link WhatsApp number';
+      toast.error(msg);
+    } finally {
+      setLinkingPhone(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut('beeyield');
     setMessages([]);
+    setAccountLink(null);
     clearPendingMedia();
     toast.info('Signed out of CEBA WhatsApp.');
   };
@@ -807,18 +869,56 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
             </div>
           ) : (
             <>
-              {/* Account Isolation & Quick Chips Bar */}
+              {/* Account Isolation, Dashboard Link & Quick Chips Bar */}
               <div className="border-b border-black/10 bg-[#F7F5F0] px-2.5 py-2 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] text-slate-600">
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
-                    <ShieldCheck className="h-3 w-3" />
-                    Scoped to {userDisplayName}&apos;s Apiary Data
+                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-800 truncate">
+                    <ShieldCheck className="h-3 w-3 shrink-0" />
+                    {accountLink?.phone_e164 ? (
+                      <span className="truncate">
+                        {accountLink.phone_e164} · {accountLink.total_apiaries} Apiar{accountLink.total_apiaries === 1 ? 'y' : 'ies'} · {accountLink.total_hives} Hive{accountLink.total_hives === 1 ? '' : 's'}
+                      </span>
+                    ) : syncingAccount ? (
+                      <span>Matching BeeYield account…</span>
+                    ) : (
+                      <span className="truncate">Scoped to {userDisplayName}&apos;s Account</span>
+                    )}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-slate-500">
-                    <Sparkles className="h-3 w-3 text-amber-500" />
-                    Quick test
-                  </span>
+                  <Link
+                    to="/beeyield-dashboard"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#075E54] hover:bg-emerald-200"
+                  >
+                    Dashboard
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </Link>
                 </div>
+
+                {/* For email-signup accounts without a linked phone yet: 1-tap WhatsApp linking */}
+                {!syncingAccount && accountLink && !accountLink.phone_e164 && (
+                  <form
+                    onSubmit={handleLinkPhoneSubmit}
+                    className="flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-50 px-2 py-1.5"
+                  >
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <input
+                      type="tel"
+                      value={linkPhoneInput}
+                      onChange={(e) => setLinkPhoneInput(e.target.value)}
+                      placeholder="Link WhatsApp (+2547...)"
+                      className="min-w-0 flex-1 bg-transparent text-[11px] text-slate-900 placeholder:text-amber-700/70 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={linkingPhone || !linkPhoneInput.trim()}
+                      className="inline-flex shrink-0 items-center gap-1 rounded bg-[#075E54] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#064d45] disabled:opacity-50"
+                    >
+                      <Link2 className="h-2.5 w-2.5" />
+                      {linkingPhone ? 'Linking…' : 'Link'}
+                    </button>
+                  </form>
+                )}
+
                 <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                   {ACCOUNT_QUICK_CHIPS.map((chip) => (
                     <button

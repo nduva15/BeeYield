@@ -11,6 +11,7 @@ pure-stdlib / pure-math Vercel serverless fallbacks.
 from __future__ import annotations
 
 import asyncio
+import base64
 from datetime import datetime, timedelta, timezone
 import io
 import math
@@ -18,10 +19,13 @@ import struct
 from typing import Any, Dict
 import wave
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 import httpx
 import pytest
 
 import api._image_edge as image_edge_mod
+import api._messaging_channels as mc_mod
 import api._whatsapp_media_pipeline as media_mod
 from api._whatsapp_media_pipeline import (
     META_UTILITY_TEMPLATES,
@@ -709,4 +713,157 @@ def test_pure_math_cast_swarm_robbing_varroa_queenless_and_serverless_fusion(
     assert serverless_res["fusion_engine"] == "pure_math_bayesian_v3.1"
     assert serverless_res["status"] == "SWARM_URGENT"
     assert serverless_res["corroborated"] is True
+
+
+# ---------------------------------------------------------------------------
+# 7. Dashboard Media Sandbox (`POST /api/v1/messaging/ceba-media-test`)
+# ---------------------------------------------------------------------------
+
+
+def _make_media_sandbox_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    app = FastAPI()
+    mc_mod.register_messaging_routes(app)
+
+    async def _fake_user(request):
+        return (
+            {
+                "id": "sandbox-farmer-01",
+                "email": "sandbox@beeyield.com",
+                "user_metadata": {"full_name": "Sandbox Beekeeper"},
+            },
+            None,
+        )
+
+    monkeypatch.setattr(mc_mod, "_require_beeyield_messaging_user", _fake_user)
+    mc_mod._MEM_CHANNEL_MESSAGES.clear()
+    return TestClient(app)
+
+
+def test_ceba_media_test_image_and_audio_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _make_media_sandbox_client(monkeypatch)
+    headers = {"Origin": "https://www.beeyield.com"}
+
+    async def _mock_image_gemini(image_bytes: bytes, *, mime_type: str = "image/jpeg"):
+        return (
+            {
+                "bee_count": 22,
+                "predicted_health_class": "healthy",
+                "health_status": "Healthy",
+                "health_score": 91,
+                "confidence": 0.94,
+                "detections": [],
+                "recommendations": ["[Visual Findings]: Strong brood pattern."],
+            },
+            "gemini-3.5-flash-lite",
+            None,
+        )
+
+    monkeypatch.setattr(media_mod, "_call_gemini_vision", _mock_image_gemini)
+
+    img_b64 = base64.b64encode(_make_sharp_comb_png_bytes()).decode("ascii")
+    resp_img = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "image",
+            "mediaBase64": img_b64,
+            "mimeType": "image/png",
+            "filename": "comb.png",
+            "hiveName": "KIB-101",
+        },
+    )
+    assert resp_img.status_code == 200
+    assert resp_img.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+    body_img = resp_img.json()
+    assert body_img["ok"] is True
+    assert body_img["media_type"] == "image"
+    assert body_img["analysis"]["status"] == "completed"
+    assert "BeeVision" in body_img["reply"]
+
+    wav_b64 = base64.b64encode(_make_wav_bytes(freq_hz=550.0, duration_s=1.0)).decode("ascii")
+    resp_aud = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers=headers,
+        json={
+            "channel": "whatsapp",
+            "mediaType": "audio",
+            "mediaBase64": wav_b64,
+            "mimeType": "audio/wav",
+            "filename": "hive.wav",
+            "hiveName": "KIB-101",
+        },
+    )
+    assert resp_aud.status_code == 200
+    body_aud = resp_aud.json()
+    assert body_aud["ok"] is True
+    assert body_aud["media_type"] == "audio"
+
+
+def test_ceba_media_test_tolerates_db_persistence_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _make_media_sandbox_client(monkeypatch)
+
+    async def _mock_image_gemini(image_bytes: bytes, *, mime_type: str = "image/jpeg"):
+        return (
+            {
+                "bee_count": 15,
+                "predicted_health_class": "healthy",
+                "health_status": "Healthy",
+                "health_score": 89,
+                "confidence": 0.90,
+                "detections": [],
+                "recommendations": ["[Visual Findings]: Calm worker bees."],
+            },
+            "gemini-3.5-flash-lite",
+            None,
+        )
+
+    async def _failing_insert(**kwargs):
+        raise RuntimeError("Supabase ceba_messages write timeout")
+
+    monkeypatch.setattr(media_mod, "_call_gemini_vision", _mock_image_gemini)
+    monkeypatch.setattr(mc_mod, "insert_channel_message", _failing_insert)
+
+    img_b64 = base64.b64encode(_make_sharp_comb_png_bytes()).decode("ascii")
+    resp = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers={"Origin": "https://www.beeyield.com"},
+        json={
+            "channel": "whatsapp",
+            "mediaType": "image",
+            "mediaBase64": img_b64,
+            "mimeType": "image/png",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["ok"] is True
+
+
+def test_ceba_media_test_unhandled_pipeline_error_returns_503_with_cors_and_no_leak(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _make_media_sandbox_client(monkeypatch)
+
+    async def _boom(*args, **kwargs):
+        raise RuntimeError("SECRET_INTERNAL_TRACEBACK_TOKEN_XYZ")
+
+    monkeypatch.setattr(media_mod, "analyze_whatsapp_hive_image", _boom)
+
+    img_b64 = base64.b64encode(_make_sharp_comb_png_bytes()).decode("ascii")
+    resp = client.post(
+        "/api/v1/messaging/ceba-media-test",
+        headers={"Origin": "https://www.beeyield.com"},
+        json={
+            "channel": "whatsapp",
+            "mediaType": "image",
+            "mediaBase64": img_b64,
+            "mimeType": "image/png",
+        },
+    )
+    assert resp.status_code == 503
+    assert resp.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+    data = resp.json()
+    assert data["ok"] is False
+    assert "SECRET_INTERNAL_TRACEBACK_TOKEN_XYZ" not in resp.text
+    assert "temporarily unavailable" in data["error"].lower()
 

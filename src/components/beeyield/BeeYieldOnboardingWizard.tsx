@@ -34,6 +34,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { supabaseBeeYield } from '@/lib/supabase';
 import beeyieldService, { Apiary, Hive } from '@/services/beeyieldService';
 import { syncGpsCoordinates } from '@/services/gpsSyncService';
+import { syncWhatsAppAccountPhone } from '@/services/whatsappService';
 import { useAuth } from '@/contexts/AuthContext';
 import { DeviceQrCameraScanner } from '@/components/common/DeviceQrCameraScanner';
 import { extractCleanSerial } from '@/services/deviceReadingService';
@@ -361,6 +362,18 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
         upsertProfileOnClient(supabase),
         upsertProfileOnClient(supabaseBeeYield),
       ]);
+
+      // Automatically link onboarding phone number with CEBA AI WhatsApp channel
+      if (payload.phone && payload.phone.trim()) {
+        try {
+          await syncWhatsAppAccountPhone({
+            phone: payload.phone.trim(),
+            source: 'onboarding',
+          });
+        } catch {
+          // non-fatal during offline onboarding
+        }
+      }
 
       // Keep local cached user profile fresh for Ceba AI & dashboard headers
       try {
