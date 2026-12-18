@@ -165,6 +165,9 @@ def _has_private_or_live_context(compact_ctx: Dict[str, Any]) -> bool:
         "recentSoundAnalyses",
         "recentVisionAnalyses",
         "recentInspections",
+        "memories",
+        "recentNotes",
+        "pendingTasks",
         "adminPulse",
     ):
         val = compact_ctx.get(key)
@@ -589,6 +592,53 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
             if isinstance(telemetry_context.get("recentInspections"), list)
             else []
         ),
+        "memories": [
+            (
+                {
+                    "memory_key": m.get("memory_key"),
+                    "category": m.get("category"),
+                    "content": str(m.get("content") or "")[:300],
+                    "is_pinned": bool(m.get("is_pinned")),
+                }
+                if isinstance(m, dict)
+                else str(m)[:300]
+            )
+            for m in (
+                telemetry_context.get("memories")
+                if isinstance(telemetry_context.get("memories"), list)
+                else []
+            )[:12]
+            if (isinstance(m, dict) and m.get("content")) or (isinstance(m, str) and m.strip())
+        ],
+        "recentNotes": [
+            {
+                "title": n.get("title"),
+                "content": str(n.get("content") or "")[:240],
+                "category": n.get("category"),
+                "note_date": n.get("note_date"),
+            }
+            for n in (
+                telemetry_context.get("recentNotes")
+                if isinstance(telemetry_context.get("recentNotes"), list)
+                else []
+            )[:5]
+            if isinstance(n, dict)
+        ],
+        "pendingTasks": [
+            {
+                "id": t.get("id"),
+                "title": t.get("title"),
+                "due_date": t.get("due_date"),
+                "priority": t.get("priority"),
+                "status": t.get("status"),
+            }
+            for t in (
+                telemetry_context.get("pendingTasks")
+                if isinstance(telemetry_context.get("pendingTasks"), list)
+                else []
+            )[:8]
+            if isinstance(t, dict)
+        ],
         "adminPulse": (
             telemetry_context.get("adminPulse")[:8000]
             if isinstance(telemetry_context.get("adminPulse"), str)
@@ -812,6 +862,14 @@ def build_beegpt_system_prompt(
         or compact_ctx.get("recentSoundAnalyses")
         or compact_ctx.get("recentVisionAnalyses")
         or compact_ctx.get("recentInspections")
+        or (
+            (not is_guest)
+            and (
+                compact_ctx.get("memories")
+                or compact_ctx.get("recentNotes")
+                or compact_ctx.get("pendingTasks")
+            )
+        )
     )
     needs_live_context = (
         not user_query
@@ -838,6 +896,36 @@ def build_beegpt_system_prompt(
         )
         prompt += f"\nVerified BeeYield Admin Operations Pulse:\n{pulse_text}\n"
     if compact_ctx and (not is_guest) and needs_live_context:
+        if compact_ctx.get("memories"):
+            mem_lines = []
+            for m in compact_ctx["memories"][:12]:
+                if isinstance(m, dict):
+                    cat = str(m.get("category") or "general")
+                    key = str(m.get("memory_key") or "").strip()
+                    val = str(m.get("content") or "").strip()
+                    if val:
+                        label = f"{cat}/{key}" if key else cat
+                        mem_lines.append(f"- ({label}): {val}")
+                elif isinstance(m, str) and m.strip():
+                    mem_lines.append(f"- {m.strip()}")
+            if mem_lines:
+                prompt += "\nPersistent User Memories (scoped strictly to this user):\n" + "\n".join(mem_lines) + "\n"
+        if compact_ctx.get("recentNotes"):
+            note_lines = [
+                f"- {n.get('title') or n.get('category') or 'Note'}: {n.get('content')}"
+                for n in compact_ctx["recentNotes"][:5]
+                if isinstance(n, dict) and n.get("content")
+            ]
+            if note_lines:
+                prompt += "\nRecent Notes:\n" + "\n".join(note_lines) + "\n"
+        if compact_ctx.get("pendingTasks"):
+            task_lines = [
+                f"- {t.get('title')} (due: {t.get('due_date') or 'TBD'}, priority: {t.get('priority') or 'medium'})"
+                for t in compact_ctx["pendingTasks"][:8]
+                if isinstance(t, dict) and t.get("title")
+            ]
+            if task_lines:
+                prompt += "\nPending Tasks:\n" + "\n".join(task_lines) + "\n"
         prompt += (
             "\nAuthorized Account, IoT Telemetry, Multimodal CV/Audio, Anomalies, Forage Zones, Pollination & Bloom Phenology Context (JSON):\n"
             f"{json.dumps(compact_ctx, separators=(',', ':'))}"

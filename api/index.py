@@ -2183,6 +2183,14 @@ except ImportError:
 
 register_whatsapp_ceba_routes(app)
 
+# Register BeeYield Unified Multi-Channel Messaging, Recipes, Tools & Memory Endpoints
+try:
+    from _messaging_channels import register_messaging_routes  # type: ignore
+except ImportError:
+    from api._messaging_channels import register_messaging_routes  # type: ignore
+
+register_messaging_routes(app)
+
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
 # ---------------------------------------------------------------------------

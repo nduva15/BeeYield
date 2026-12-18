@@ -505,6 +505,15 @@ async def _upsert_user_settings(user_id: str, patch: Dict[str, Any]) -> Dict[str
     if len(_MEM_SETTINGS_BY_USER) >= _MEM_MAX_SETTINGS:
         _MEM_SETTINGS_BY_USER.clear()
     _MEM_SETTINGS_BY_USER[user_id] = dict(merged)
+    if patch.get("_skip_channel_sync") is not True:
+        try:
+            try:
+                from api._messaging_channels import sync_whatsapp_binding_from_settings
+            except ImportError:
+                from _messaging_channels import sync_whatsapp_binding_from_settings  # type: ignore
+            await sync_whatsapp_binding_from_settings(merged)
+        except Exception:
+            pass
     return merged
 
 
@@ -580,6 +589,29 @@ async def _insert_whatsapp_message(
     _MEM_MESSAGES.insert(0, dict(record))
     if len(_MEM_MESSAGES) > _MEM_MAX_MESSAGES:
         del _MEM_MESSAGES[_MEM_MAX_MESSAGES:]
+    if not (isinstance(metadata, dict) and metadata.get("_skip_channel_mirror")):
+        try:
+            try:
+                from api._messaging_channels import insert_channel_message
+            except ImportError:
+                from _messaging_channels import insert_channel_message  # type: ignore
+            uni_cat = "agent_action" if (isinstance(metadata, dict) and metadata.get("agent_action")) else record["category"]
+            await insert_channel_message(
+                user_id=user_id,
+                channel="whatsapp",
+                address=phone_e164,
+                direction=direction,
+                category=uni_cat,
+                body=clean_body,
+                provider=provider,
+                status=status,
+                provider_message_id=pid,
+                ceba_provider=ceba_provider,
+                metadata=record["metadata"],
+                mirror_whatsapp=False,
+            )
+        except Exception:
+            pass
     return record
 
 
@@ -667,9 +699,25 @@ async def _load_user_whatsapp_context(
     hourly_rows: List[Dict[str, Any]] = []
     daily_reports: List[Dict[str, Any]] = []
     training_rows: List[Dict[str, Any]] = []
+    inspections: List[Dict[str, Any]] = []
+    notes: List[Dict[str, Any]] = []
+    tasks: List[Dict[str, Any]] = []
+    memories: List[Dict[str, Any]] = []
 
     if sb_url and sb_key:
-        profiles, apiaries, hives, harvests, hourly_rows, daily_reports, training_rows = await asyncio.gather(
+        (
+            profiles,
+            apiaries,
+            hives,
+            harvests,
+            hourly_rows,
+            daily_reports,
+            training_rows,
+            inspections,
+            notes,
+            tasks,
+            memories,
+        ) = await asyncio.gather(
             _sb_get_rows(f"profiles?id=eq.{q_uid}&select=id,email,full_name&limit=1"),
             _sb_get_rows(f"apiaries?user_id=eq.{q_uid}&limit=20"),
             _sb_get_rows(f"hives?user_id=eq.{q_uid}&limit=200"),
@@ -677,7 +725,47 @@ async def _load_user_whatsapp_context(
             _sb_get_rows(f"user_hourly_hive_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=24"),
             _sb_get_rows(f"user_daily_reports?user_id=eq.{q_uid}&order=report_date.desc&limit=5"),
             _sb_get_rows(f"ceba_training_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=10"),
+            _sb_get_rows(f"inspections?user_id=eq.{q_uid}&order=inspection_date.desc&limit=10"),
+            _sb_get_rows(f"notes?user_id=eq.{q_uid}&order=created_at.desc&limit=10"),
+            _sb_get_rows(f"tasks?user_id=eq.{q_uid}&order=due_date.asc&limit=20"),
+            _sb_get_rows(f"ceba_memories?user_id=eq.{q_uid}&order=is_pinned.desc,updated_at.desc&limit=15"),
         )
+
+    try:
+        try:
+            from api._ceba_agent_tools import (
+                _MEM_APIARIES_BY_USER,
+                _MEM_HIVES_BY_USER,
+                _MEM_INSPECTIONS,
+                _MEM_NOTES,
+                _MEM_TASKS,
+            )
+            from api._ceba_memory import _MEM_MEMORIES_BY_USER
+        except ImportError:
+            from _ceba_agent_tools import (  # type: ignore
+                _MEM_APIARIES_BY_USER,
+                _MEM_HIVES_BY_USER,
+                _MEM_INSPECTIONS,
+                _MEM_NOTES,
+                _MEM_TASKS,
+            )
+            from _ceba_memory import _MEM_MEMORIES_BY_USER  # type: ignore
+
+        if not (sb_url and sb_key):
+            if not apiaries:
+                apiaries = [dict(a) for a in _MEM_APIARIES_BY_USER.get(user_id, [])][:20]
+            if not hives:
+                hives = [dict(h) for h in _MEM_HIVES_BY_USER.get(user_id, [])][:200]
+            if not inspections:
+                inspections = [dict(i) for i in _MEM_INSPECTIONS.get(user_id, [])][:10]
+            if not notes:
+                notes = [dict(n) for n in _MEM_NOTES.get(user_id, [])][:10]
+            if not tasks:
+                tasks = [dict(t) for t in _MEM_TASKS.get(user_id, [])][:20]
+            if not memories:
+                memories = [dict(m) for m in _MEM_MEMORIES_BY_USER.get(user_id, [])][:15]
+    except Exception:
+        pass
 
     prof = profiles[0] if profiles else {}
     resolved_email = (user_email or prof.get("email") or "").strip()
@@ -749,6 +837,15 @@ async def _load_user_whatsapp_context(
             for h in hives
         ],
         "harvests": harvests,
+        "recentInspections": inspections[:5],
+        "recentNotes": notes[:5],
+        "pendingTasks": [
+            t
+            for t in tasks
+            if not t.get("is_completed") and str(t.get("status") or "").lower() != "completed"
+        ][:8],
+        "tasks": tasks[:20],
+        "memories": memories[:12],
         "weatherByApiary": weather_by_apiary,
         "syncedDevices": [],
         "hourlySummary": hourly_summary,
@@ -907,6 +1004,7 @@ async def process_inbound_whatsapp_message(
     reply_text = ""
     outbound_cat = inbound_cat
     ceba_provider: Optional[str] = None
+    outbound_meta: Dict[str, Any] = {"verdict": verdict} if is_verdict_cmd else {}
 
     # 1. Opt-out / Opt-in
     if upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA"):
@@ -988,28 +1086,69 @@ async def process_inbound_whatsapp_message(
             outbound_cat = "system"
         else:
             ctx = await _load_user_whatsapp_context(user_id)
-            recent = await _list_user_messages(user_id, limit=6)
-            history = [
-                {
-                    "role": "user" if m.get("direction") == "inbound" else "assistant",
-                    "content": str(m.get("body") or ""),
-                }
-                for m in reversed(recent)
-                if m.get("body")
-            ]
-            if not history or history[-1].get("content") != cleaned:
-                history.append({"role": "user", "content": cleaned})
-            raw_reply, ceba_provider = await generate_beegpt_completion(
-                {
-                    "messages": history[-6:],
-                    "promptVariant": "whatsapp_concise",
-                    "language": lang,
-                    "telemetryContext": ctx,
-                }
-            )
-            chunks = format_for_whatsapp(raw_reply)
-            reply_text = "\n\n".join(chunks) if chunks else raw_reply
-            outbound_cat = "ceba_chat"
+            try:
+                try:
+                    from api._ceba_agent_tools import detect_and_execute_agent_turn
+                    from api._ceba_memory import extract_memory_candidates, retrieve_relevant_memories, upsert_memory
+                except ImportError:
+                    from _ceba_agent_tools import detect_and_execute_agent_turn  # type: ignore
+                    from _ceba_memory import extract_memory_candidates, retrieve_relevant_memories, upsert_memory  # type: ignore
+            except Exception:
+                detect_and_execute_agent_turn = None  # type: ignore
+                extract_memory_candidates = None  # type: ignore
+                retrieve_relevant_memories = None  # type: ignore
+                upsert_memory = None  # type: ignore
+
+            agent_res: Optional[Dict[str, Any]] = None
+            if detect_and_execute_agent_turn is not None:
+                agent_res = await detect_and_execute_agent_turn(user_id, cleaned, "whatsapp", ctx, lang=lang)
+
+            if agent_res and agent_res.get("handled"):
+                raw_agent_reply = str(agent_res.get("reply") or "")
+                chunks = format_for_whatsapp(raw_agent_reply)
+                reply_text = "\n\n".join(chunks) if chunks else raw_agent_reply
+                outbound_cat = "ceba_chat"
+                ceba_provider = "ceba_agent_tools"
+                outbound_meta["agent_action"] = True
+                outbound_meta["tool_name"] = agent_res.get("tool_name")
+                outbound_meta["tool_status"] = agent_res.get("status")
+            else:
+                if extract_memory_candidates is not None and upsert_memory is not None:
+                    for cand in extract_memory_candidates(cleaned):
+                        await upsert_memory(
+                            user_id,
+                            memory_key=cand["memory_key"],
+                            content=cand["content"],
+                            category=cand["category"],
+                            source_channel="whatsapp",
+                            is_pinned=bool(cand.get("is_pinned")),
+                            confidence=float(cand.get("confidence", 0.95)),
+                        )
+                if retrieve_relevant_memories is not None:
+                    ctx["memories"] = await retrieve_relevant_memories(user_id, cleaned, limit=12)
+
+                recent = await _list_user_messages(user_id, limit=6)
+                history = [
+                    {
+                        "role": "user" if m.get("direction") == "inbound" else "assistant",
+                        "content": str(m.get("body") or ""),
+                    }
+                    for m in reversed(recent)
+                    if m.get("body")
+                ]
+                if not history or history[-1].get("content") != cleaned:
+                    history.append({"role": "user", "content": cleaned})
+                raw_reply, ceba_provider = await generate_beegpt_completion(
+                    {
+                        "messages": history[-6:],
+                        "promptVariant": "whatsapp_concise",
+                        "language": lang,
+                        "telemetryContext": ctx,
+                    }
+                )
+                chunks = format_for_whatsapp(raw_reply)
+                reply_text = "\n\n".join(chunks) if chunks else raw_reply
+                outbound_cat = "ceba_chat"
 
     delivery = await send_whatsapp_text(phone, reply_text)
     await _upsert_user_settings(user_id, {"last_outbound_at": datetime.now(timezone.utc).isoformat()})
@@ -1023,7 +1162,7 @@ async def process_inbound_whatsapp_message(
         status=str(delivery.get("status") or "dry_run"),
         provider_message_id=delivery.get("provider_message_id"),
         ceba_provider=ceba_provider,
-        metadata={"verdict": verdict} if is_verdict_cmd else {},
+        metadata=outbound_meta,
     )
     return {
         "ok": True,
@@ -1469,14 +1608,44 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
         )
-        raw_reply, ceba_provider = await generate_beegpt_completion(
-            {
-                "messages": [{"role": "user", "content": prompt}],
-                "promptVariant": "whatsapp_concise",
-                "language": lang if lang in ("en", "sw") else "",
-                "telemetryContext": ctx,
-            }
-        )
+        resolved_lang = _resolve_lang(lang, prompt)
+        agent_res: Optional[Dict[str, Any]] = None
+        if body.get("execute_tools", True):
+            try:
+                try:
+                    from api._ceba_agent_tools import detect_and_execute_agent_turn
+                    from api._ceba_memory import extract_memory_candidates, retrieve_relevant_memories, upsert_memory
+                except ImportError:
+                    from _ceba_agent_tools import detect_and_execute_agent_turn  # type: ignore
+                    from _ceba_memory import extract_memory_candidates, retrieve_relevant_memories, upsert_memory  # type: ignore
+                agent_res = await detect_and_execute_agent_turn(uid, prompt, "whatsapp", ctx, lang=resolved_lang)
+                if not agent_res:
+                    for cand in extract_memory_candidates(prompt):
+                        await upsert_memory(
+                            uid,
+                            memory_key=cand["memory_key"],
+                            content=cand["content"],
+                            category=cand["category"],
+                            source_channel="whatsapp",
+                            is_pinned=bool(cand.get("is_pinned")),
+                            confidence=float(cand.get("confidence", 0.95)),
+                        )
+                    ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
+            except Exception:
+                agent_res = None
+
+        if agent_res and agent_res.get("handled"):
+            raw_reply = str(agent_res.get("reply") or "")
+            ceba_provider = "ceba_agent_tools"
+        else:
+            raw_reply, ceba_provider = await generate_beegpt_completion(
+                {
+                    "messages": [{"role": "user", "content": prompt}],
+                    "promptVariant": "whatsapp_concise",
+                    "language": lang if lang in ("en", "sw") else "",
+                    "telemetryContext": ctx,
+                }
+            )
         chunks = format_for_whatsapp(raw_reply)
         formatted = "\n\n".join(chunks) if chunks else raw_reply
 
@@ -1493,6 +1662,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 status=str(delivery.get("status") or "dry_run"),
                 provider_message_id=delivery.get("provider_message_id"),
                 ceba_provider=ceba_provider,
+                metadata={"agent_action": True, "tool_name": agent_res.get("tool_name")} if (agent_res and agent_res.get("handled")) else None,
             )
 
         return JSONResponse(
@@ -1503,6 +1673,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 "sensors_connected": False,
                 "sent": bool(delivery and delivery.get("sent")),
                 "delivery": delivery,
+                **({"action": agent_res} if (agent_res and agent_res.get("handled")) else {}),
             },
             headers=cors,
         )

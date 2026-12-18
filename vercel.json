@@ -189,6 +189,10 @@
     {
       "path": "/api/v1/whatsapp/cron/daily-briefings",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/v1/messaging/cron/proactive",
+      "schedule": "0 7 * * *"
     }
   ]
 }
