@@ -84,7 +84,7 @@ def evaluate_shadow_pilot(
 
     gate_false_alarm = false_sms_rate <= max_false_sms_per_hive_month
     gate_ece = ece <= max_ece
-    release_ready = gate_false_alarm and gate_ece
+    release_ready = bool(len(events) > 0 and gate_false_alarm and gate_ece)
 
     return {
         "num_hives": hives,

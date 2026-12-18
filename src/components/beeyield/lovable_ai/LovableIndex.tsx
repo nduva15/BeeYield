@@ -2,9 +2,13 @@ import { streamBeeGpt } from "@/lib/beegpt-stream";
 import {
   getCebaTelemetryContext,
   buildCebaContextPrompt,
+  compactCebaTelemetryContext,
   tryBuildDirectUserDataPointsReply,
   CebaTelemetryContext,
 } from "@/lib/ceba-intelligence";
+import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
+import { analyzeBlob } from "@/lib/bee-sound";
+import { buildCebaAcousticSummary, type CebaBeeSoundReport } from "@/lib/bee-sound-ceba";
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Send,
@@ -106,7 +110,7 @@ import HiveHealthDashboard from "./HiveHealthDashboard";
 import SupportPage from "./SupportPage";
 import { imageAnalysisService, type ImageAnalysisResponse } from "@/services/imageAnalysisService";
 import BeeVisionDotCanvas, { buildCebaVisionSummary } from "@/components/beeyield/BeeVisionDotCanvas";
-import { recommendCebaTools, type CebaToolId } from "@/lib/cebaToolLinks";
+import { recommendCebaTools, TOOL_CATALOG, type CebaToolId } from "@/lib/cebaToolLinks";
 
 type Message = {
   id: string;
@@ -132,6 +136,30 @@ const SUGGESTIONS = [
   "Compare all hive types: Langstroth, Warré, Flow Hive, Top-Bar and more",
 ];
 
+const MAX_SERVER_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_SERVER_AUDIO_BYTES = 6 * 1024 * 1024;
+const DEFAULT_IMAGE_PROMPT =
+  "Analyze this attached hive photo for brood health, Varroa indicators, and comb condition.";
+const DEFAULT_AUDIO_PROMPT =
+  "Analyze this attached hive audio recording for swarming, queen state, and colony stress.";
+
+async function resolveSupabaseAccessToken(): Promise<string | null> {
+  const clients = [supabaseBeeYield, supabaseCEBA, supabaseShop, supabase];
+  for (const client of clients) {
+    if (!client?.auth?.getSession) continue;
+    try {
+      const { data } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (typeof token === "string" && token.trim()) {
+        return token.trim();
+      }
+    } catch {
+      // try next client
+    }
+  }
+  return null;
+}
+
 async function streamBeeyield(
   messages: { role: string; content: string }[],
   imageBase64: string | null,
@@ -144,11 +172,17 @@ async function streamBeeyield(
   onDone: () => void,
   onError: (err: string) => void,
 ) {
+  const accessToken = await resolveSupabaseAccessToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+
   const resp = await fetch("/api/public/beegpt", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify({
       messages,
       imageBase64,
@@ -313,6 +347,13 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   } = useVoiceInput(handleVoiceResult);
 
   const openCebaToolById = useCallback((toolId: CebaToolId) => {
+    if (onTabChange) {
+      const tool = TOOL_CATALOG[toolId];
+      if (tool?.dashboardTab) {
+        onTabChange(tool.dashboardTab);
+        return;
+      }
+    }
     switch (toolId) {
       case "bloom-phenology": setBloomPhenologyOpen(true); break;
       case "forage-zones": setForageZonesOpen(true); break;
@@ -329,7 +370,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       case "inspections": setInspectionsOpen(true); break;
       case "alerts": setAlertsOpen(true); break;
     }
-  }, []);
+  }, [onTabChange]);
 
   const loadConversations = useCallback(async () => {
     const list = await listCebaConversations(user?.id, deviceId);
@@ -379,6 +420,13 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     }
     setAttachedImage(file);
     setImagePreviewUrl(URL.createObjectURL(file));
+    setAttachedAudio(null);
+    if (audioInputRef.current) audioInputRef.current.value = "";
+    if (file.size > MAX_SERVER_IMAGE_BYTES) {
+      toast.warning(
+        `Image attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 4 MB raw upload cap — structured BeeVision CV analysis will be sent to Ceba AI.`,
+      );
+    }
   };
 
   const handleAudioSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -391,7 +439,13 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     setAttachedAudio(file);
     setAttachedImage(null);
     setImagePreviewUrl(null);
-    toast.success(`Audio attached: ${file.name}`);
+    if (file.size > MAX_SERVER_AUDIO_BYTES) {
+      toast.warning(
+        `Audio attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 6 MB raw upload cap — local BeeSound DSP analysis will be sent to Ceba AI.`,
+      );
+    } else {
+      toast.success(`Audio attached: ${file.name}`);
+    }
   };
 
   const lastConsumedMessageRef = useRef<string | null>(null);
@@ -413,53 +467,93 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   }, [initialMessage, onInitialMessageConsumed]);
 
   const send = async (text: string) => {
-    if (!text.trim() || isLoading) return;
+    const trimmedInput = text.trim();
+    if ((!trimmedInput && !attachedImage && !attachedAudio) || isLoading) return;
+
+    const effectiveText =
+      trimmedInput ||
+      (attachedImage
+        ? DEFAULT_IMAGE_PROMPT
+        : attachedAudio
+          ? DEFAULT_AUDIO_PROMPT
+          : trimmedInput);
+
+    const pendingImage = attachedImage;
+    const pendingImagePreview = imagePreviewUrl;
+    const pendingAudio = attachedAudio;
+
+    setIsLoading(true);
 
     let imgBase64: string | null = null;
     let imgType: string | null = null;
     let audioBase64: string | null = null;
     let audioType: string | null = null;
     let beeVisionResult: ImageAnalysisResponse | undefined;
+    let beeSoundReport: CebaBeeSoundReport | undefined;
 
-    if (attachedImage) {
-      imgBase64 = await fileToBase64(attachedImage);
-      imgType = attachedImage.type;
-      try {
-        const visionForm = new FormData();
-        visionForm.append("image", attachedImage);
-        visionForm.append("enable_tta", "true");
-        beeVisionResult = await imageAnalysisService.analyzeImage(visionForm, {
-          analysis_type: "full",
-        });
-      } catch (visionErr) {
-        console.warn("BeeVision photo scan unavailable; continuing with Ceba AI:", visionErr);
+    try {
+      if (pendingImage) {
+        if (pendingImage.size <= MAX_SERVER_IMAGE_BYTES) {
+          imgBase64 = await fileToBase64(pendingImage);
+          imgType = pendingImage.type;
+        } else {
+          toast.warning(
+            `Image exceeds the 4 MB server upload limit (${(pendingImage.size / (1024 * 1024)).toFixed(1)} MB); sending structured BeeVision CV metrics instead.`,
+          );
+        }
+        try {
+          const visionForm = new FormData();
+          visionForm.append("image", pendingImage);
+          visionForm.append("enable_tta", "true");
+          beeVisionResult = await imageAnalysisService.analyzeImage(visionForm, {
+            analysis_type: "full",
+          });
+        } catch (visionErr) {
+          console.warn("BeeVision photo scan unavailable; continuing with Ceba AI:", visionErr);
+        }
       }
-    }
-    if (attachedAudio) {
-      audioBase64 = await fileToBase64(attachedAudio);
-      audioType = attachedAudio.type;
+      if (pendingAudio) {
+        try {
+          const acousticAnalysis = await analyzeBlob(pendingAudio);
+          beeSoundReport = buildCebaAcousticSummary(acousticAnalysis);
+        } catch (soundErr) {
+          console.warn("Local BeeSound DSP unavailable; continuing with Ceba AI:", soundErr);
+        }
+        if (pendingAudio.size <= MAX_SERVER_AUDIO_BYTES) {
+          audioBase64 = await fileToBase64(pendingAudio);
+          audioType = pendingAudio.type || "audio/wav";
+        } else {
+          toast.warning(
+            `Audio exceeds the 6 MB server upload limit (${(pendingAudio.size / (1024 * 1024)).toFixed(1)} MB); sending structured BeeSound DSP metrics instead.`,
+          );
+        }
+      }
+    } catch (mediaErr) {
+      console.warn("Failed to process attached media:", mediaErr);
+      toast.error("Could not read attached media file.");
+      setIsLoading(false);
+      return;
     }
 
     const userMsg: Message = {
       id: nextMessageId(),
       role: "user",
-      content: text,
-      imagePreview: imagePreviewUrl || undefined,
+      content: effectiveText,
+      imagePreview: pendingImagePreview || undefined,
       beeVisionResult,
-      audioName: attachedAudio?.name,
+      audioName: pendingAudio?.name,
     };
 
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput("");
     clearAttachments();
-    setIsLoading(true);
 
     // Create or reuse conversation
     let convId = conversationId;
     if (!convId) {
       try {
-        const title = text.length > 50 ? text.slice(0, 50) + "…" : text;
+        const title = effectiveText.length > 50 ? effectiveText.slice(0, 50) + "…" : effectiveText;
         convId = await createConversation(title);
         setConversationId(convId);
       } catch {
@@ -468,20 +562,20 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     }
 
     // Save user message
-    if (convId) saveMessage(convId, "user", text);
+    if (convId) saveMessage(convId, "user", effectiveText);
 
     let telemetryContext: CebaTelemetryContext | undefined;
     let telemetryPrompt = "";
     try {
       telemetryContext = await getCebaTelemetryContext(user, profile);
-      telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext, text)}`;
+      telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext, effectiveText)}`;
     } catch (e) {
       console.warn("Failed to get Ceba telemetry context:", e);
     }
 
     // Direct, zero-hallucination answer for per-user hourly & daily data points reports (e.g. "13:00 pm today")
-    if (!imgBase64 && !audioBase64) {
-      const directDataPointsReply = tryBuildDirectUserDataPointsReply(text, telemetryContext);
+    if (!imgBase64 && !audioBase64 && !beeVisionResult && !beeSoundReport) {
+      const directDataPointsReply = tryBuildDirectUserDataPointsReply(effectiveText, telemetryContext);
       if (directDataPointsReply) {
         setMessages((p) => [
           ...p,
@@ -494,9 +588,62 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
         return;
       }
     }
-    if (beeVisionResult) {
-      telemetryPrompt += `\n\n${buildCebaVisionSummary(beeVisionResult)}`;
+
+    const beeVisionSummaryText = beeVisionResult ? buildCebaVisionSummary(beeVisionResult) : null;
+    const structuredBeeVisionReport = beeVisionResult
+      ? {
+          summary_text: beeVisionSummaryText,
+          health_score: beeVisionResult.results.health_score,
+          health_status: beeVisionResult.results.health_status,
+          bee_count: beeVisionResult.results.bee_count,
+          pest_count: (beeVisionResult.results as any).pest_count ?? null,
+          disease_indicators: (beeVisionResult.results.disease_indicators || []).slice(0, 8),
+          scientific_metrics: beeVisionResult.results.scientific_metrics ?? null,
+          recommendations: (beeVisionResult.results.recommendations || []).slice(0, 4),
+        }
+      : null;
+
+    if (beeVisionSummaryText) {
+      telemetryPrompt += `\n\n${beeVisionSummaryText}`;
     }
+    if (beeSoundReport?.summary_text) {
+      telemetryPrompt += `\n\n${beeSoundReport.summary_text}`;
+    }
+
+    const outboundTelemetryContext: CebaTelemetryContext | undefined = telemetryContext
+      ? compactCebaTelemetryContext({
+          ...telemetryContext,
+          beeVisionReport: structuredBeeVisionReport ?? telemetryContext.beeVisionReport ?? null,
+          beeSoundReport: beeSoundReport ?? telemetryContext.beeSoundReport ?? null,
+        })
+      : structuredBeeVisionReport || beeSoundReport
+        ? ({
+            hives: [],
+            apiaries: [],
+            harvests: [],
+            batches: [],
+            weatherByApiary: {},
+            syncedDevices: [],
+            latestReadings: [],
+            forageZones: [],
+            sensorDeltas: [],
+            anomalies: [],
+            beeVisionReport: structuredBeeVisionReport,
+            beeSoundReport: beeSoundReport ?? null,
+            timestamp: new Date().toISOString(),
+            user: {
+              id: user?.id,
+              email: user?.email,
+              name: profile?.full_name || "Guest Beekeeper",
+              isTimothy: false,
+              isGuest: !user?.id,
+              totalHives: 0,
+              activeHives: 0,
+              totalYieldKg: 0,
+              totalBatches: 0,
+            },
+          } as CebaTelemetryContext)
+        : undefined;
 
     const history = newMessages.map((m, idx) => {
       if (idx === newMessages.length - 1 && telemetryPrompt) {
@@ -514,7 +661,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
         audioBase64,
         audioType,
         promptVariant,
-        telemetryContext,
+        outboundTelemetryContext,
         (chunk) => {
           assistantContent += chunk;
           setMessages((p) => {

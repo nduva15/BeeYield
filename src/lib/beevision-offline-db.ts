@@ -33,13 +33,22 @@ export interface OpticalGateReport {
   clippedPct: number;
   meanLuminance: number;
   oodBeeCombProb: number;
+  medianMichelsonContrast?: number;
+  partialShadeSpread?: number;
+  harshPartialShade?: boolean;
+  qualityScore?: number;
+  latencyMs?: number;
+  alertEligible?: boolean;
+  oodSource?: string;
   causeCode:
     | "ok"
     | "blur"
     | "glare"
     | "low_light"
+    | "partial_shade"
     | "ood_non_hive"
-    | "fair_advisory";
+    | "fair_advisory"
+    | "invalid_frame";
   coaching: Record<AppLocale, string>;
 }
 
@@ -76,10 +85,21 @@ export interface BroodSolidityReport {
   advisoryMessage: string;
 }
 
+export interface PollinatorPredictionItem {
+  label: string;
+  prob: number;
+  isBeneficialPollinator: boolean;
+}
+
 export interface PollinatorSafetyResult {
   pollinatorDetected: boolean;
   speciesLabel: string | null;
   calibratedProb: number;
+  spraySafetyLock?: boolean;
+  modelAvailable?: boolean;
+  advisory?: Record<AppLocale, string>;
+  topPredictions?: PollinatorPredictionItem[];
+  reason?: string;
 }
 
 export interface QueenAnalysisReport {
@@ -237,6 +257,420 @@ export const CLINICAL_DISCLOSURE: Record<AppLocale, string> = {
   en: "Screening aid only: BeeVision and Edge Sound do not replace confirmatory physical diagnostics (COLOSS 300-bee alcohol/soap wash for Varroa treatment thresholds, matchstick ropiness/microscopy for AFB/EFB, or refractometer <18.5% honey moisture testing).",
   sw: "Msaada wa uchunguzi wa awali pekee: BeeVision na Edge Sound hazichukui nafasi ya vipimo halisi vya shambani (kipimo cha COLOSS cha nyuki 300 kwa pombe/sabuni kwa Varroa, kipimo cha kijiti kwa AFB/EFB, au refractometer <18.5% kwa unyevu wa asali).",
 };
+
+// ---------------------------------------------------------------------------
+// PRD-01 Pure-TS Optical Quality & Bee/Comb OOD Gate (parity with optical_gate.py)
+// ---------------------------------------------------------------------------
+
+export const OPTICAL_GATE_COACHING: Record<OpticalGateReport["causeCode"], Record<AppLocale, string>> = {
+  ok: {
+    en: "Optimal focus and indirect lighting — ready for full SAHI Varroa, queen, and brood solidity analysis.",
+    sw: "Ukali wa picha na mwanga ni bora — tayari kwa uchambuzi kamili wa Varroa, malkia, na uthabiti wa sega.",
+  },
+  fair_advisory: {
+    en: "Fair optical quality — advisory output enabled; automated alerts require multi-frame confirmation or Edge Sound corroboration.",
+    sw: "Ubora wa picha ni wa wastani — ushauri pekee utatolewa; tahadhari rasmi inahitaji uthibitisho wa picha zaidi au sauti ya Edge Sound.",
+  },
+  blur: {
+    en: "Image is blurry — hold camera steady at 15-25 cm perpendicular to the brood comb and tap to focus before shooting.",
+    sw: "Picha ina ukungu — shika simu imara umbali wa sm 15-25 sawa na sega kisha gusa skrini kulenga kabla ya kupiga.",
+  },
+  glare: {
+    en: "Too much glare on wet nectar — angle the frame 30 degrees away from direct noon sun and turn off flash.",
+    sw: "Mwanga mkali kwenye asali mbichi — geuza fremu nyuzi 30 mbali na jua la moja kwa moja na uzime tochi.",
+  },
+  low_light: {
+    en: "Frame is too dark in deep comb shadow — move into brighter indirect daylight without using harsh flash.",
+    sw: "Picha ina giza mno kwenye kivuli cha sega — sogeza fremu kwenye mwanga wa kawaida wa mchana bila kutumia tochi kali.",
+  },
+  partial_shade: {
+    en: "Harsh half-sun / half-shadow across the comb — shade the entire frame evenly with your body or hive lid and re-shoot.",
+    sw: "Mwanga na kivuli vikali vinagawanya sega — funika fremu yote kwa kivuli sawa kwa mwili wako au kifuniko cha mzinga kisha piga tena.",
+  },
+  ood_non_hive: {
+    en: "No hive entrance, bees, or brood comb detected — fill the frame with the comb or hive entrance at 15-25 cm.",
+    sw: "Hakuna nyuki, mlango wa mzinga, au sega lililoonekana — jaza picha na sega au mlango wa mzinga umbali wa sm 15-25.",
+  },
+  invalid_frame: {
+    en: "Camera frame could not be read — clean lens and capture again.",
+    sw: "Picha haikuweza kusomeka — safisha lenzi ya kamera kisha piga tena.",
+  },
+};
+
+function percentileSorted(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  if (sorted.length === 1) return sorted[0];
+  const idx = (Math.max(0, Math.min(100, p)) / 100) * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  const frac = idx - lo;
+  return sorted[lo] * (1 - frac) + sorted[hi] * frac;
+}
+
+function clampNum(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function downscaleRgbaBilinear(
+  rgba: Uint8ClampedArray | Uint8Array,
+  srcW: number,
+  srcH: number,
+  targetW: number,
+  targetH: number
+): Uint8ClampedArray {
+  if (srcW === targetW && srcH === targetH) {
+    return rgba instanceof Uint8ClampedArray ? rgba : new Uint8ClampedArray(rgba);
+  }
+  const out = new Uint8ClampedArray(targetW * targetH * 4);
+  const yDenom = Math.max(1, targetH - 1);
+  const xDenom = Math.max(1, targetW - 1);
+  for (let y = 0; y < targetH; y++) {
+    const sy = (y * (srcH - 1)) / yDenom;
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(y0 + 1, srcH - 1);
+    const wy = sy - y0;
+    for (let x = 0; x < targetW; x++) {
+      const sx = (x * (srcW - 1)) / xDenom;
+      const x0 = Math.floor(sx);
+      const x1 = Math.min(x0 + 1, srcW - 1);
+      const wx = sx - x0;
+      const i00 = (y0 * srcW + x0) * 4;
+      const i01 = (y0 * srcW + x1) * 4;
+      const i10 = (y1 * srcW + x0) * 4;
+      const i11 = (y1 * srcW + x1) * 4;
+      const o = (y * targetW + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const top = rgba[i00 + c] * (1 - wx) + rgba[i01 + c] * wx;
+        const bot = rgba[i10 + c] * (1 - wx) + rgba[i11 + c] * wx;
+        out[o + c] = Math.round(top * (1 - wy) + bot * wy);
+      }
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure pixel-level PRD-01 Optical Quality & OOD Gate evaluator matching
+ * `ml/beehealth_ai/beehealth/optical_gate.py` (512px short-edge normalization,
+ * central-70% ROI Sobel Tenengrad, glare >248, shadow <10, 64x64 tile Michelson
+ * contrast & partial-shade spread >=0.56, and heuristic bee/comb OOD fallback).
+ */
+export function evaluateOpticalGateFromRgba(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  options?: { oodProbOverride?: number | null; referenceShortEdge?: number }
+): OpticalGateReport {
+  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (
+    !rgba ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width < 16 ||
+    height < 16 ||
+    rgba.length < width * height * 4
+  ) {
+    const dt = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+    return {
+      tier: "rejected",
+      tenengradScore: 0,
+      glarePct: 0,
+      shadowPct: 0,
+      clippedPct: 0,
+      meanLuminance: 0,
+      medianMichelsonContrast: 0,
+      partialShadeSpread: 0,
+      harshPartialShade: false,
+      oodBeeCombProb: 0,
+      qualityScore: 0,
+      latencyMs: Number(dt.toFixed(2)),
+      alertEligible: false,
+      oodSource: "invalid_frame",
+      causeCode: "invalid_frame",
+      coaching: OPTICAL_GATE_COACHING.invalid_frame,
+    };
+  }
+
+  const refShort = options?.referenceShortEdge ?? 512;
+  const curShort = Math.min(width, height);
+  const scale = curShort === refShort ? 1 : refShort / Math.max(1, curShort);
+  const nw = Math.max(64, Math.round(width * scale));
+  const nh = Math.max(64, Math.round(height * scale));
+  const normRgba = downscaleRgbaBilinear(rgba, width, height, nw, nh);
+
+  const totalPx = nw * nh;
+  const gray = new Float32Array(totalPx);
+  let glareCnt = 0;
+  let shadowCnt = 0;
+  let lumSum = 0;
+  let warmCnt = 0;
+  let foliageSkyCnt = 0;
+
+  for (let i = 0; i < totalPx; i++) {
+    const idx = i * 4;
+    const r = normRgba[idx];
+    const g = normRgba[idx + 1];
+    const b = normRgba[idx + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    gray[i] = y;
+    lumSum += y;
+    if (y > 248.0) glareCnt += 1;
+    if (y < 10.0) shadowCnt += 1;
+    if (r >= g * 0.95 && g >= b * 0.92 && r > b + 8.0 && y > 22.0 && y < 238.0) {
+      warmCnt += 1;
+    }
+    const isGreen = g > r * 1.12 && g > b * 1.12;
+    const isSky = b > r * 1.18 && b > g * 1.05;
+    if (isGreen || isSky) {
+      foliageSkyCnt += 1;
+    }
+  }
+
+  const glarePct = (glareCnt / totalPx) * 100.0;
+  const shadowPct = (shadowCnt / totalPx) * 100.0;
+  const clippedPct = glarePct + shadowPct;
+  const meanLuminance = lumSum / totalPx;
+
+  // Central 70% ROI Sobel Tenengrad
+  const y1 = Math.max(1, Math.floor(nh * 0.15));
+  const y2 = Math.min(nh - 1, Math.ceil(nh * 0.85));
+  const x1 = Math.max(1, Math.floor(nw * 0.15));
+  const x2 = Math.min(nw - 1, Math.ceil(nw * 0.85));
+  let energySum = 0;
+  let energyCount = 0;
+  for (let y = y1; y < y2; y++) {
+    const rowPrev = (y - 1) * nw;
+    const rowCur = y * nw;
+    const rowNext = (y + 1) * nw;
+    for (let x = x1; x < x2; x++) {
+      const tl = gray[rowPrev + x - 1];
+      const tc = gray[rowPrev + x];
+      const tr = gray[rowPrev + x + 1];
+      const ml = gray[rowCur + x - 1];
+      const mr = gray[rowCur + x + 1];
+      const bl = gray[rowNext + x - 1];
+      const bc = gray[rowNext + x];
+      const br = gray[rowNext + x + 1];
+      const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+      energySum += gx * gx + gy * gy;
+      energyCount += 1;
+    }
+  }
+  const tenengrad = energyCount > 0 ? Math.sqrt(energySum / energyCount) * 0.72 : 0;
+
+  // Non-overlapping 64x64 tile Michelson contrast & partial-shade luminance spread
+  const tileSize = 64;
+  const rows = Math.floor(nh / tileSize);
+  const cols = Math.floor(nw / tileSize);
+  let medianMichelson = 0;
+  let shadeSpread = 0;
+  if (rows > 0 && cols > 0) {
+    const tileContrasts: number[] = [];
+    const tileMeans: number[] = [];
+    const tileBuf = new Array<number>(tileSize * tileSize);
+    for (let tr = 0; tr < rows; tr++) {
+      for (let tc = 0; tc < cols; tc++) {
+        let k = 0;
+        let tSum = 0;
+        for (let dy = 0; dy < tileSize; dy++) {
+          const base = (tr * tileSize + dy) * nw + tc * tileSize;
+          for (let dx = 0; dx < tileSize; dx++) {
+            const v = gray[base + dx];
+            tileBuf[k++] = v;
+            tSum += v;
+          }
+        }
+        tileBuf.sort((a, b) => a - b);
+        const p95 = percentileSorted(tileBuf, 95);
+        const p05 = percentileSorted(tileBuf, 5);
+        tileContrasts.push((p95 - p05) / (p95 + p05 + 1e-6));
+        tileMeans.push(tSum / (tileSize * tileSize * 255.0));
+      }
+    }
+    tileContrasts.sort((a, b) => a - b);
+    tileMeans.sort((a, b) => a - b);
+    medianMichelson = percentileSorted(tileContrasts, 50);
+    shadeSpread = percentileSorted(tileMeans, 90) - percentileSorted(tileMeans, 10);
+  } else {
+    const allSorted = Array.from(gray).sort((a, b) => a - b);
+    const p95 = percentileSorted(allSorted, 95);
+    const p05 = percentileSorted(allSorted, 5);
+    medianMichelson = (p95 - p05) / (p95 + p05 + 1e-6);
+  }
+  const harshPartialShade = shadeSpread >= 0.56;
+
+  let oodProb: number;
+  let oodSource: string;
+  if (typeof options?.oodProbOverride === "number" && Number.isFinite(options.oodProbOverride)) {
+    oodProb = clampNum(options.oodProbOverride, 0, 1);
+    oodSource = "custom_override";
+  } else {
+    const warmFrac = warmCnt / totalPx;
+    const foliageOrSkyFrac = foliageSkyCnt / totalPx;
+    const textureBonus = clampNum((medianMichelson - 0.1) * 0.55, 0, 0.22);
+    oodProb = clampNum(0.35 + 0.72 * warmFrac + textureBonus - 0.65 * foliageOrSkyFrac, 0.05, 0.96);
+    oodSource = "heuristic_fallback";
+  }
+
+  let tier: OpticalGateTier;
+  let causeCode: OpticalGateReport["causeCode"];
+  if (oodProb < 0.65) {
+    tier = "rejected";
+    causeCode = "ood_non_hive";
+  } else if (glarePct > 8.5 || (clippedPct > 12.0 && glarePct >= shadowPct)) {
+    tier = "rejected";
+    causeCode = "glare";
+  } else if (shadowPct > 12.0 || meanLuminance < 22.0) {
+    tier = "rejected";
+    causeCode = "low_light";
+  } else if (tenengrad < 38.0) {
+    tier = "rejected";
+    causeCode = "blur";
+  } else if (harshPartialShade && clippedPct > 8.0) {
+    tier = "rejected";
+    causeCode = "partial_shade";
+  } else if (
+    tenengrad >= 60.0 &&
+    clippedPct <= 8.0 &&
+    oodProb >= 0.75 &&
+    medianMichelson >= 0.24 &&
+    !harshPartialShade
+  ) {
+    tier = "optimal";
+    causeCode = "ok";
+  } else {
+    tier = "fair";
+    causeCode = harshPartialShade ? "partial_shade" : "fair_advisory";
+  }
+
+  const sharpS = clampNum((tenengrad - 25.0) / 55.0, 0, 1);
+  const clipS = clampNum(1.0 - clippedPct / 16.0, 0, 1);
+  const contrastS = clampNum((medianMichelson - 0.08) / 0.35, 0, 1);
+  const shadeS = clampNum(1.0 - Math.max(0, shadeSpread - 0.25) / 0.5, 0, 1);
+  const oodS = clampNum((oodProb - 0.45) / 0.5, 0, 1);
+  const rawQuality = 0.32 * sharpS + 0.22 * clipS + 0.14 * contrastS + 0.1 * shadeS + 0.22 * oodS;
+  const qualityScore =
+    tier === "rejected"
+      ? Math.min(rawQuality, 0.3)
+      : tier === "fair"
+      ? clampNum(rawQuality, 0.45, 0.72)
+      : clampNum(rawQuality, 0.75, 1.0);
+
+  const latencyMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+  return {
+    tier,
+    tenengradScore: Number(tenengrad.toFixed(2)),
+    glarePct: Number(glarePct.toFixed(2)),
+    shadowPct: Number(shadowPct.toFixed(2)),
+    clippedPct: Number(clippedPct.toFixed(2)),
+    meanLuminance: Number(meanLuminance.toFixed(2)),
+    medianMichelsonContrast: Number(medianMichelson.toFixed(3)),
+    partialShadeSpread: Number(shadeSpread.toFixed(3)),
+    harshPartialShade,
+    oodBeeCombProb: Number(oodProb.toFixed(4)),
+    qualityScore: Number(qualityScore.toFixed(3)),
+    latencyMs: Number(latencyMs.toFixed(2)),
+    alertEligible: tier === "optimal",
+    oodSource,
+    causeCode,
+    coaching: OPTICAL_GATE_COACHING[causeCode],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Pollinator Spray-Safety Interlock (BV-SCI-PRD-v3.1 Section 2.2(5) & Sec 5)
+// ---------------------------------------------------------------------------
+
+export const POLLINATOR_SPRAY_SAFETY_FLOOR = 0.45;
+
+export const FARM_INSECT_15_CLASSES: readonly string[] = [
+  "Africanized Honey Bees (Killer Bees)",
+  "Aphids",
+  "Armyworms",
+  "Brown Marmorated Stink Bugs",
+  "Cabbage Loopers",
+  "Citrus Canker",
+  "Colorado Potato Beetles",
+  "Corn Borers",
+  "Corn Earworms",
+  "Fall Armyworms",
+  "Fruit Flies",
+  "Spider Mites",
+  "Thrips",
+  "Tomato Hornworms",
+  "Western Corn Rootworms",
+];
+
+export const BENEFICIAL_POLLINATOR_PATTERNS: readonly RegExp[] = [
+  /apis\s*mellifera/i,
+  /honey\s*bee/i,
+  /africanized.*bee/i,
+  /melipon/i,
+  /stingless\s*bee/i,
+  /bumble\s*bee/i,
+];
+
+export function isBeneficialPollinatorLabel(label: string): boolean {
+  return BENEFICIAL_POLLINATOR_PATTERNS.some((re) => re.test(label));
+}
+
+export const POLLINATOR_SPRAY_LOCK_ADVISORY: Record<AppLocale, string> = {
+  en: "Do Not Spray / Pollinators Active — beneficial bees detected at >= 45% calibrated probability. Delay chemical spraying until evening after foraging ceases.",
+  sw: "Usinyunyize Dawa / Nyuki Wapo Shambani — nyuki wachavushaji wameonekana (>= 45%). Subiri hadi jioni baada ya nyuki kurudi mzingani kabla ya kunyunyiza dawa.",
+};
+
+/**
+ * Pure pollinator spray-safety interlock decision helper.
+ * Triggers hard `spraySafetyLock = true` whenever calibrated beneficial
+ * pollinator probability meets or exceeds `threshold` (default 0.45).
+ */
+export function evaluatePollinatorSpraySafety(
+  classProbs: Record<string, number>,
+  threshold: number = POLLINATOR_SPRAY_SAFETY_FLOOR
+): PollinatorSafetyResult {
+  const entries = Object.entries(classProbs || {})
+    .filter(([, p]) => typeof p === "number" && Number.isFinite(p))
+    .map(([label, prob]) => ({
+      label,
+      prob: clampNum(prob, 0, 1),
+      isBeneficialPollinator: isBeneficialPollinatorLabel(label),
+    }))
+    .sort((a, b) => b.prob - a.prob);
+
+  if (entries.length === 0) {
+    return {
+      pollinatorDetected: false,
+      spraySafetyLock: false,
+      modelAvailable: false,
+      speciesLabel: null,
+      calibratedProb: 0,
+      topPredictions: [],
+      reason: "no_insect_onnx_weights_deployed",
+    };
+  }
+
+  const bestPollinator = entries.find((e) => e.isBeneficialPollinator) ?? null;
+  // Sum probability mass across all mutually-exclusive beneficial pollinator classes (e.g. Apis + Meliponini)
+  const pollinatorProb = clampNum(
+    entries.reduce((sum, e) => (e.isBeneficialPollinator ? sum + e.prob : sum), 0),
+    0,
+    1
+  );
+  const triggered = pollinatorProb >= threshold;
+
+  return {
+    pollinatorDetected: triggered,
+    spraySafetyLock: triggered,
+    modelAvailable: true,
+    speciesLabel: bestPollinator ? bestPollinator.label : null,
+    calibratedProb: Number(pollinatorProb.toFixed(4)),
+    advisory: triggered ? POLLINATOR_SPRAY_LOCK_ADVISORY : undefined,
+    topPredictions: entries.slice(0, 5),
+    reason: triggered ? "beneficial_pollinator_above_safety_floor" : "below_safety_floor",
+  };
+}
 
 const DB_NAME = "beeyield_ai_offline_v3";
 const DB_VERSION = 2;

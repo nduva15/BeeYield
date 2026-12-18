@@ -222,7 +222,7 @@ function getEffectiveCellProperties(
       ndmi,
       ndwi: activeWindow?.ndwi ?? null,
       ybi: activeWindow?.ybi ?? null,
-      delta_ndvi_14d: null,
+      delta_ndvi_14d: activeWindow?.delta_ndvi_14d ?? null,
       bloom_probability: activeWindow?.bloom_probability ?? null,
       drought_status: deriveDroughtFromNdmi(ndmi),
       drought_stress: deriveDroughtFromNdmi(ndmi),
@@ -286,6 +286,8 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = (
     activeWindow?.scene_date ?? grid.latest_scene_date ?? grid.acquired_at,
   );
   const cloudPct = activeWindow?.cloud_cover_pct ?? grid.cloud_cover_pct;
+  const isWindowOccluded =
+    activeWindow?.optical_cloud_occluded ?? grid.optical_cloud_occluded;
 
   return (
     <>
@@ -365,7 +367,7 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = (
                     <p className="font-medium text-slate-700">
                       No spectral pixels (cloud/STAC metadata)
                     </p>
-                    {grid.optical_cloud_occluded && (
+                    {isWindowOccluded && (
                       <p className="text-[10px] text-amber-700">
                         Cloud occluded ({formatPercent(cloudPct, 0)}) · SAR recommended
                         {grid.cloud_free_composite_date
@@ -570,7 +572,8 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
           const active = selectedWindow === key;
           const sceneDate = win?.scene_date ? formatShortDate(win.scene_date) : 'No scene';
           const cloudVal = win?.cloud_cover_pct;
-          const isCloudy = cloudVal != null && cloudVal > 30;
+          const cloudThreshold = grid?.cloud_occlusion_threshold_pct ?? 30;
+          const isCloudy = cloudVal != null && cloudVal > cloudThreshold;
 
           return (
             <button

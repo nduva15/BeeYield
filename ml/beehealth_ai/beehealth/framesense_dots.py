@@ -27,6 +27,11 @@ DotLayer = Literal["organisms", "threats", "brood_health", "stores"]
 SCUTELLATA_WORKER_LENGTH_MM = 11.5
 SCUTELLATA_CELL_PITCH_MM = 4.9
 
+# Canonicalize upstream FS-CELL-v3.0 CellPrediction labels to FrameSense dot categories
+CELL_LABEL_ALIASES: Dict[str, str] = {
+    "empty": "empty_cell",
+}
+
 # Minimum physical pixel density (px/mm) required before a category may emit dots
 MIN_PX_PER_MM: Dict[str, float] = {
     "worker_bee": 1.8,
@@ -283,6 +288,45 @@ def _deduplicate_dots(
     return kept
 
 
+def compute_brood_solidity_from_dots(
+    dots: Sequence[FrameSenseDot],
+) -> Optional[float]:
+    """
+    Computes quantitative Capped-Brood Solidity (%) per Lee et al. (2019) & PRD-07:
+        brood_solidity_pct = capped / (capped + empty_in_brood_arc) * 100
+    where `empty_in_brood_arc` counts `empty_cell` dots falling inside the spatial
+    bounding box of brood-patch cells (`healthy_capped_brood`, `healthy_larva`,
+    `egg`, `suspected_disease_cell`). Returns None when no capped brood cells exist.
+    """
+    brood_patch_cats = frozenset(
+        {
+            "healthy_capped_brood",
+            "healthy_larva",
+            "egg",
+            "suspected_disease_cell",
+        }
+    )
+    brood_dots = [d for d in dots if d.category in brood_patch_cats]
+    capped_count = sum(1 for d in brood_dots if d.category == "healthy_capped_brood")
+    if not brood_dots or capped_count == 0:
+        return None
+
+    bx1 = min(d.x_px for d in brood_dots)
+    bx2 = max(d.x_px for d in brood_dots)
+    by1 = min(d.y_px for d in brood_dots)
+    by2 = max(d.y_px for d in brood_dots)
+
+    empty_in_brood_arc = sum(
+        1
+        for d in dots
+        if d.category == "empty_cell"
+        and bx1 <= d.x_px <= bx2
+        and by1 <= d.y_px <= by2
+    )
+    denom = capped_count + empty_in_brood_arc
+    return round((capped_count / denom) * 100.0, 1) if denom > 0 else None
+
+
 def build_framesense_dots(
     *,
     image_hw: Tuple[int, int],
@@ -388,9 +432,10 @@ def build_framesense_dots(
 
     # 3. Hexagonal cell-grid biometrics (eggs strictly gated by parallax cone)
     for cell in cell_predictions:
-        if cell.label not in BILINGUAL_LABELS:
+        normalized_label = CELL_LABEL_ALIASES.get(cell.label, cell.label)
+        if normalized_label not in BILINGUAL_LABELS:
             continue
-        if cell.label == "egg" and not _inside_parallax_safe_cone(
+        if normalized_label == "egg" and not _inside_parallax_safe_cone(
             cell.cx, cell.cy, img_w, img_h, scale.egg_parallax_zone_radius_norm
         ):
             continue
@@ -404,10 +449,10 @@ def build_framesense_dots(
                 y2=min(float(img_h), cell.cy + r_px),
                 score=float(cell.prob),
                 class_id=-1,
-                class_name=cell.label,
+                class_name=normalized_label,
             )
         _add_dot(
-            cell.label,
+            normalized_label,
             cell.cx,
             cell.cy,
             cell.prob,
@@ -450,6 +495,7 @@ def build_framesense_dots(
             if (healthy_brood_cells + suspect_cells) > 0
             else None
         ),
+        "broodSolidityPct": compute_brood_solidity_from_dots(deduped),
     }
 
     return FrameSenseDotPayload(

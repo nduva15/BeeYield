@@ -65,6 +65,7 @@ ENSEMBLE_W_GAUSS = 0.10
 GAUSS_PRIOR_TEMP = 4.5
 MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
 MAX_PROMOTION_ECE_10BIN = 0.04
+ABSENT_CLASS_LOGIT = -10.0
 
 # Gain-invariant 13-D Gaussian priors bit-aligned with src/lib/bee-sound-model.ts & acoustic_analyzer.py
 GAUSSIAN_CLASS_MODELS: Dict[str, Dict[str, Any]] = {
@@ -283,7 +284,7 @@ def _expand_out_layer(
 
     in_dim = w_mat.shape[0]
     w_full = np.zeros((len(CLASSES), in_dim), dtype=np.float64)
-    b_full = np.full((len(CLASSES),), -6.0, dtype=np.float64)
+    b_full = np.full((len(CLASSES),), ABSENT_CLASS_LOGIT, dtype=np.float64)
     for col_i, cls_idx in enumerate(cls_list):
         w_full[int(cls_idx)] = w_mat[:, col_i]
         b_full[int(cls_idx)] = b_vec[col_i]
@@ -323,8 +324,8 @@ def train_and_evaluate_loho(
     all_gauss_probs = gaussian_prior_probs(x)
 
     logo = LeaveOneGroupOut()
-    oof_mlp_logits = np.full((len(y), len(CLASSES)), -10.0, dtype=np.float64)
-    oof_lin_logits = np.full((len(y), len(CLASSES)), -10.0, dtype=np.float64)
+    oof_mlp_logits = np.full((len(y), len(CLASSES)), ABSENT_CLASS_LOGIT, dtype=np.float64)
+    oof_lin_logits = np.full((len(y), len(CLASSES)), ABSENT_CLASS_LOGIT, dtype=np.float64)
     oof_mask = np.zeros(len(y), dtype=bool)
 
     for train_idx, test_idx in logo.split(x, y, groups):
@@ -348,11 +349,11 @@ def train_and_evaluate_loho(
         if fold_lin_raw.ndim == 1:
             fold_lin_raw = np.column_stack([-0.5 * fold_lin_raw, 0.5 * fold_lin_raw])
 
-        fold_mlp_full = np.full((len(test_idx), len(CLASSES)), -10.0, dtype=np.float64)
+        fold_mlp_full = np.full((len(test_idx), len(CLASSES)), ABSENT_CLASS_LOGIT, dtype=np.float64)
         for col_i, cls_idx in enumerate(mlp.classes_):
             fold_mlp_full[:, int(cls_idx)] = fold_mlp_raw[:, col_i]
 
-        fold_lin_full = np.full((len(test_idx), len(CLASSES)), -10.0, dtype=np.float64)
+        fold_lin_full = np.full((len(test_idx), len(CLASSES)), ABSENT_CLASS_LOGIT, dtype=np.float64)
         for col_i, cls_idx in enumerate(lin.classes_):
             fold_lin_full[:, int(cls_idx)] = fold_lin_raw[:, col_i]
 
@@ -401,7 +402,11 @@ def train_and_evaluate_loho(
 
     present_classes = sorted(set(int(v) for v in eval_y))
     macro_f1 = float(f1_score(eval_y, eval_preds, labels=present_classes, average="macro", zero_division=0))
-    bal_acc = float(balanced_accuracy_score(eval_y, eval_preds))
+    bal_acc = (
+        float(balanced_accuracy_score(eval_y, eval_preds))
+        if len(present_classes) >= 2
+        else float(np.mean(eval_preds == eval_y))
+    )
     ece = expected_calibration_error(eval_probs, eval_y, n_bins=10)
 
     per_class_f1_arr = f1_score(eval_y, eval_preds, labels=list(range(len(CLASSES))), average=None, zero_division=0)

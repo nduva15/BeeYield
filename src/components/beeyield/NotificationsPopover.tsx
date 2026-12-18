@@ -35,6 +35,7 @@ import {
   extractNotificationDirectives,
   resolveNotificationAction,
 } from "@/lib/cebaNotificationPrompt";
+import { TOOL_CATALOG, type CebaToolId } from "@/lib/cebaToolLinks";
 
 interface NotificationsPopoverProps {
   cebaNotis: CebaNotification[];
@@ -67,7 +68,41 @@ interface UnifiedItem {
   hiveCount?: number;
   weather?: CebaNotification["weather"];
   directives: string[];
+  relatedTools?: Array<{ tab: string; label: string }>;
   rawDetails?: string;
+}
+
+const CANONICAL_DASHBOARD_TABS = new Set<string>([
+  ...Object.values(TOOL_CATALOG).map((t) => t.dashboardTab),
+  "alerts",
+  "whatsapp",
+  "assistant",
+]);
+
+function normalizeRelatedTools(
+  tools?: Array<{ tab: string; label: string }>
+): Array<{ tab: string; label: string }> {
+  if (!Array.isArray(tools) || tools.length === 0) return [];
+  const seen = new Set<string>();
+  const normalized: Array<{ tab: string; label: string }> = [];
+  for (const entry of tools) {
+    const rawTab = typeof entry?.tab === "string" ? entry.tab.trim() : "";
+    if (!rawTab) continue;
+    const catalogTool = Object.prototype.hasOwnProperty.call(TOOL_CATALOG, rawTab)
+      ? TOOL_CATALOG[rawTab as CebaToolId]
+      : undefined;
+    const resolvedTab = catalogTool ? catalogTool.dashboardTab : rawTab;
+    if (!CANONICAL_DASHBOARD_TABS.has(resolvedTab) || seen.has(resolvedTab)) {
+      continue;
+    }
+    const label =
+      (typeof entry?.label === "string" && entry.label.trim()) ||
+      catalogTool?.label ||
+      resolvedTab;
+    seen.add(resolvedTab);
+    normalized.push({ tab: resolvedTab, label });
+  }
+  return normalized;
 }
 
 function normalizeLabel(text: string): string {
@@ -162,6 +197,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
       hiveCount: n.hiveCount,
       weather: n.weather,
       directives: extractNotificationDirectives(n.directives, n.markdownReport),
+      relatedTools: normalizeRelatedTools(n.relatedTools),
       rawDetails: n.markdownReport,
     }));
 
@@ -221,17 +257,28 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
     }
   };
 
-  const handleDirectAction = (item: UnifiedItem) => {
-    const action = resolveNotificationAction({
+  const resolvePrimaryAction = (item: UnifiedItem): { tab: string; label: string } => {
+    if (item.relatedTools && item.relatedTools.length > 0) {
+      return item.relatedTools[0];
+    }
+    return resolveNotificationAction({
       title: item.title,
       message: item.summary,
       category: item.categoryKey,
       hiveLabel: item.hiveLabel,
       metric: item.metric,
     });
+  };
+
+  const handleNavigateToTab = (tab: string) => {
     setOpen(false);
     setSelectedId(null);
-    onTabChange(action.tab);
+    onTabChange(tab);
+  };
+
+  const handleDirectAction = (item: UnifiedItem) => {
+    const action = resolvePrimaryAction(item);
+    handleNavigateToTab(action.tab);
   };
 
   const handleAskCeba = (item: UnifiedItem) => {
@@ -407,18 +454,34 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   </ul>
                 </div>
               )}
+
+              {/* Related Tool Action Chips */}
+              {selectedItem.relatedTools && selectedItem.relatedTools.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">
+                    Related tools
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedItem.relatedTools.map((tool) => (
+                      <button
+                        key={tool.tab}
+                        type="button"
+                        onClick={() => handleNavigateToTab(tool.tab)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <span>{tool.label}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Direct Action Footer */}
             <div className="p-3.5 border-t border-stone-100 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-900/40 flex items-center gap-2">
               {(() => {
-                const directAction = resolveNotificationAction({
-                  title: selectedItem.title,
-                  message: selectedItem.summary,
-                  category: selectedItem.categoryKey,
-                  hiveLabel: selectedItem.hiveLabel,
-                  metric: selectedItem.metric,
-                });
+                const directAction = resolvePrimaryAction(selectedItem);
                 return (
                   <button
                     type="button"

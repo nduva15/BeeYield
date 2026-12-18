@@ -39,6 +39,7 @@ import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import urllib.parse
 import urllib.request
+import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -1227,6 +1228,8 @@ def _select_temporal_windows(
                 "ndmi": None,
                 "ndwi": None,
                 "ybi": None,
+                "delta_ndvi_14d": None,
+                "bloom_probability": None,
                 "status": "no_scene_in_window",
             })
             continue
@@ -1257,8 +1260,72 @@ def _select_temporal_windows(
             "ndmi": spec.get("ndmi") if allow_spectral else None,
             "ndwi": spec.get("ndwi") if allow_spectral else None,
             "ybi": spec.get("ybi") if allow_spectral else None,
+            "delta_ndvi_14d": None,
+            "bloom_probability": None,
             "status": win_status,
         })
+
+    if has_live_spectral:
+        win_by_key = {w["window"]: w for w in windows}
+
+        def _find_prior_15d_clear_ndvi(win_obj: Dict[str, Any], fallback_prior_key: Optional[str]) -> Optional[float]:
+            win_dt = _parse_iso_dt(win_obj.get("acquired_at"))
+            if fallback_prior_key:
+                prior_win = win_by_key.get(fallback_prior_key)
+                prior_dt = _parse_iso_dt(prior_win.get("acquired_at")) if prior_win else None
+                is_distinct_prior = (
+                    prior_win is not None
+                    and (
+                        prior_win.get("scene_id") != win_obj.get("scene_id")
+                        or prior_win.get("scene_id") is None
+                    )
+                    and win_dt is not None
+                    and prior_dt is not None
+                    and 5.0 <= (win_dt - prior_dt).total_seconds() / 86400.0 <= 25.0
+                )
+                if (
+                    is_distinct_prior
+                    and prior_win.get("status") == "live_cdse_sentinel2"
+                    and not prior_win.get("optical_cloud_occluded")
+                    and _is_finite_number(prior_win.get("ndvi"))
+                ):
+                    return float(prior_win["ndvi"])
+            if win_dt is None:
+                return None
+            prior_cands: List[Tuple[float, float]] = []
+            for dt, sc in parsed_scenes:
+                age_diff = (win_dt - dt).total_seconds() / 86400.0
+                if 8.0 <= age_diff <= 22.0:
+                    cc_sc = sc.get("cloud_cover_pct")
+                    ndvi_sc = (sc.get("spectral") or {}).get("ndvi")
+                    if (
+                        cc_sc is not None
+                        and cc_sc <= CLOUD_OCCLUSION_THRESHOLD_PCT
+                        and _is_finite_number(ndvi_sc)
+                    ):
+                        prior_cands.append((abs(age_diff - 15.0), float(ndvi_sc)))
+            if not prior_cands:
+                return None
+            prior_cands.sort(key=lambda item: item[0])
+            return prior_cands[0][1]
+
+        prior_key_map: Dict[str, Optional[str]] = {
+            "latest": "-15d",
+            "-15d": "-30d",
+            "-30d": None,
+        }
+        for w in windows:
+            if (
+                w.get("status") == "live_cdse_sentinel2"
+                and not w.get("optical_cloud_occluded")
+                and _is_finite_number(w.get("ndvi"))
+            ):
+                prior_ndvi = _find_prior_15d_clear_ndvi(w, prior_key_map.get(w["window"]))
+                if prior_ndvi is not None:
+                    bloom = evaluate_bloom_delta(w["ndvi"], prior_ndvi, ybi_now=w.get("ybi"))
+                    w["delta_ndvi_14d"] = bloom["delta_ndvi_14d"]
+                    w["bloom_probability"] = bloom["bloom_probability"]
+
     return windows
 
 
@@ -1435,7 +1502,13 @@ def analyze_polygon_satellite_grid(
         ybi_val = latest_spec.get("ybi")
 
         win_15d = next((w for w in temporal_windows if w["window"] == "-15d"), None)
-        ndvi_14d_ago = win_15d.get("ndvi") if win_15d else None
+        ndvi_14d_ago: Optional[float] = None
+        if (
+            win_15d
+            and win_15d.get("ndvi") is not None
+            and win_15d.get("scene_id") != latest_scene.get("scene_id")
+        ):
+            ndvi_14d_ago = win_15d.get("ndvi")
         if ndvi_14d_ago is None and len(cloud_free_scenes) >= 2:
             ndvi_14d_ago = (cloud_free_scenes[1].get("spectral") or {}).get("ndvi")
 
@@ -1541,6 +1614,7 @@ def analyze_polygon_satellite_grid(
         "effective_cell_size_m": grid["effective_cell_size_m"],
         "spacing_deg": grid["spacing_deg"],
         "cell_count": grid["cell_count"],
+        "max_cells": grid["max_cells"],
         "lookback_days": clamped_lookback,
         "summary": {
             "ndvi": ndvi_val,
@@ -1575,11 +1649,29 @@ def analyze_polygon_satellite_grid(
 # =============================================================================
 
 def _supabase_credentials() -> Tuple[Optional[str], Optional[str]]:
-    url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
-    key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    url = (
+        os.environ.get("SUPABASE_URL_BEEYIELD")
+        or os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or ""
+    ).strip()
     if not url or not key:
         return None, None
     return url, key
+
+
+def _normalize_optional_uuid(raw_val: Optional[str]) -> Optional[str]:
+    if not raw_val:
+        return None
+    try:
+        return str(uuid.UUID(str(raw_val).strip()))
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 def _read_supabase_grid_cache(
@@ -1587,6 +1679,7 @@ def _read_supabase_grid_cache(
     polygon_hash: str,
     cell_size_m: Optional[float] = None,
     lookback_days: Optional[int] = None,
+    max_cells: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """Read a non-expired cached grid payload from `public.satellite_grid_cache`."""
     if not user_id:
@@ -1622,6 +1715,8 @@ def _read_supabase_grid_cache(
         summary = row.get("summary") if isinstance(row.get("summary"), dict) else {}
         cached_payload = summary.get("_cached_response")
         if isinstance(cached_payload, dict) and cached_payload.get("polygon_hash") == polygon_hash:
+            if cached_payload.get("spectral_status") == "offline_unavailable":
+                return None
             if (
                 cell_size_m is not None
                 and cached_payload.get("requested_cell_size_m") is not None
@@ -1632,6 +1727,12 @@ def _read_supabase_grid_cache(
                 lookback_days is not None
                 and cached_payload.get("lookback_days") is not None
                 and int(cached_payload["lookback_days"]) != int(lookback_days)
+            ):
+                return None
+            if (
+                max_cells is not None
+                and cached_payload.get("max_cells") is not None
+                and int(cached_payload["max_cells"]) != int(max_cells)
             ):
                 return None
             result = dict(cached_payload)
@@ -1655,7 +1756,7 @@ def _write_supabase_grid_cache(
     payload: Dict[str, Any],
 ) -> bool:
     """Upsert computed polygon grid into `public.satellite_grid_cache` (5-day TTL)."""
-    if not user_id:
+    if not user_id or payload.get("spectral_status") == "offline_unavailable":
         return False
     sb_url, sb_key = _supabase_credentials()
     if not sb_url or not sb_key:
@@ -1671,7 +1772,7 @@ def _write_supabase_grid_cache(
     }
     row = {
         "user_id": user_id,
-        "apiary_id": apiary_id or None,
+        "apiary_id": _normalize_optional_uuid(apiary_id),
         "polygon_hash": payload["polygon_hash"],
         "source": payload.get("source") or SENTINEL2_COLLECTION,
         "spectral_status": payload["spectral_status"],
@@ -1750,16 +1851,34 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
         force_refresh = bool(body.get("force_refresh", False))
 
         try:
+            if isinstance(raw_cell_size, bool) or isinstance(raw_lookback, bool) or isinstance(raw_max_cells, bool):
+                raise ValueError("Grid parameters must be numeric")
             cell_size_m = float(raw_cell_size)
-            lookback_days = max(15, min(90, int(raw_lookback)))
-            max_cells = max(1, min(256, int(raw_max_cells)))
+            if not math.isfinite(cell_size_m) or cell_size_m <= 0:
+                raise ValueError("cell_size_m must be a positive finite number")
+            lookback_f = float(raw_lookback)
+            max_cells_f = float(raw_max_cells)
+            if not math.isfinite(lookback_f) or not math.isfinite(max_cells_f):
+                raise ValueError("lookback_days and max_cells must be finite integers")
+            lookback_days = max(15, min(90, int(lookback_f)))
+            max_cells = max(1, min(256, int(max_cells_f)))
             polygon_hash = compute_polygon_hash(polygon_input)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
 
-        # Optional authenticated user for per-user Supabase cache sync
-        auth_user = await _verify_bearer_user(request)
-        user_id = str(auth_user["id"]).strip() if isinstance(auth_user, dict) and auth_user.get("id") else None
+        # Optional authenticated user for per-user Supabase cache sync;
+        # reject invalid/forged Authorization headers with 401 while keeping public previews unauthenticated.
+        auth_header = (request.headers.get("Authorization") or request.headers.get("authorization") or "").strip()
+        user_id: Optional[str] = None
+        if auth_header:
+            auth_user = await _verify_bearer_user(request)
+            if not isinstance(auth_user, dict) or not auth_user.get("id"):
+                return JSONResponse(
+                    status_code=401,
+                    content={"error": "Invalid or expired authorization token"},
+                    headers=cors,
+                )
+            user_id = str(auth_user["id"]).strip()
 
         cache_key = f"{polygon_hash}:{round(cell_size_m, 1)}:{lookback_days}:{max_cells}"
         now_ts = time.time()
@@ -1780,6 +1899,7 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
                 polygon_hash,
                 cell_size_m=cell_size_m,
                 lookback_days=lookback_days,
+                max_cells=max_cells,
             )
             if sb_cached is not None:
                 if len(_POLYGON_GRID_CACHE) > 250:
@@ -1797,12 +1917,13 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
         except ValueError as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
 
-        if len(_POLYGON_GRID_CACHE) > 250:
-            _POLYGON_GRID_CACHE.clear()
-        _POLYGON_GRID_CACHE[cache_key] = {"ts": now_ts, "data": result}
+        if result.get("spectral_status") != "offline_unavailable":
+            if len(_POLYGON_GRID_CACHE) > 250:
+                _POLYGON_GRID_CACHE.clear()
+            _POLYGON_GRID_CACHE[cache_key] = {"ts": now_ts, "data": result}
 
-        if user_id:
-            _write_supabase_grid_cache(user_id=user_id, apiary_id=apiary_id, payload=result)
+            if user_id:
+                _write_supabase_grid_cache(user_id=user_id, apiary_id=apiary_id, payload=result)
 
         return JSONResponse(content=result, headers=cors)
 

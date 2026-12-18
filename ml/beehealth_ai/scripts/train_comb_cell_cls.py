@@ -142,6 +142,78 @@ def apply_central_protected_erasing(
     return out
 
 
+def build_onnx_export_spec(aux_enabled: bool, opset: int = 17) -> Dict[str, Any]:
+    """
+    Returns the deterministic ONNX export contract for comb_cell_cls_v3:
+      - aux_enabled=True  -> 2 outputs (`primary_logits`, `sub_label_logits`)
+      - aux_enabled=False -> 1 output (`primary_logits`) wrapped via PrimaryOnlyOnnxWrapper
+    """
+    output_names = (
+        ["primary_logits", "sub_label_logits"] if aux_enabled else ["primary_logits"]
+    )
+    dynamic_axes: Dict[str, Dict[int, str]] = {
+        "input_crops": {0: "batch_size"},
+        "primary_logits": {0: "batch_size"},
+    }
+    if aux_enabled:
+        dynamic_axes["sub_label_logits"] = {0: "batch_size"}
+    return {
+        "opset_version": int(opset),
+        "input_names": ["input_crops"],
+        "output_names": output_names,
+        "dynamic_axes": dynamic_axes,
+        "wrap_primary_only": not aux_enabled,
+    }
+
+
+def evaluate_fs_cell_release_gates(
+    metrics: Dict[str, Any],
+    cfg: Dict[str, Any],
+) -> Tuple[bool, List[str]]:
+    """
+    Evaluates measured validation/calibration metrics against FS-CELL-v3.0
+    Section 5.2 hard production release gates defined in `comb_cell_cls_v3.yaml`.
+    """
+    gates = cfg.get("release_gates") or {}
+    calib_cfg = cfg.get("calibration") or {}
+    failures: List[str] = []
+    evaluated = 0
+
+    checks = [
+        ("stage2b_macro_f1", "stage2b_macro_f1_min", 0.90, "min"),
+        ("egg_precision_at_080", "egg_precision_at_080_min", 0.92, "min"),
+        ("egg_recall_at_080", "egg_recall_at_080_min", 0.82, "min"),
+        ("suspected_disease_recall", "suspected_disease_recall_min", 0.88, "min"),
+        ("suspected_disease_precision", "suspected_disease_precision_min", 0.85, "min"),
+        ("ece_10bin", "ece_10bin_max", 0.04, "max"),
+        ("int8_macro_f1_drop", "int8_macro_f1_drop_max", 0.01, "max"),
+    ]
+    for metric_key, gate_key, default_thr, mode in checks:
+        if metric_key not in metrics or metrics[metric_key] is None:
+            continue
+        evaluated += 1
+        val = float(metrics[metric_key])
+        thr = float(gates.get(gate_key, default_thr))
+        if not math.isfinite(val):
+            failures.append(f"{metric_key} is non-finite ({val})")
+        elif mode == "min" and val < thr:
+            failures.append(f"{metric_key}={val:.4f} < {thr:.4f}")
+        elif mode == "max" and val > thr:
+            failures.append(f"{metric_key}={val:.4f} > {thr:.4f}")
+
+    if "brier_improved" in metrics and metrics["brier_improved"] is not None:
+        evaluated += 1
+        if bool(calib_cfg.get("require_strict_brier_improvement", True)) and not bool(
+            metrics["brier_improved"]
+        ):
+            failures.append("brier_improved=False (post-T Brier score did not strictly improve)")
+
+    if evaluated == 0:
+        failures.append("no release-gate metrics provided")
+
+    return (len(failures) == 0), failures
+
+
 def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out_dir: Path, stage: str) -> None:
     import torch
     import torch.nn as nn
@@ -358,8 +430,9 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     train_ds = CellCropDataset(train_recs, is_train=True)
     val_ds = CellCropDataset(val_recs, is_train=False)
     sampler = WeightedRandomSampler(sample_weights, num_samples=len(train_recs), replacement=True)
-    train_loader = DataLoader(train_ds, batch_size=batch_size, sampler=sampler, num_workers=num_workers, pin_memory=True)
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
+    use_pin_memory = bool(torch.cuda.is_available())
+    train_loader = DataLoader(train_ds, batch_size=batch_size, sampler=sampler, num_workers=num_workers, pin_memory=use_pin_memory)
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=use_pin_memory)
 
     model = DualHeadCombCellNet().to(device)
     criterion_primary = ClassBalancedFocalLoss(
@@ -457,21 +530,29 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     # Dynamic-batch ONNX opset-17 export (wrap when aux_enabled=False so forward returns a single tensor)
     onnx_path = out_dir / f"comb_cell_cls_v3_fold{fold}.onnx"
     dummy = torch.randn(4, 3, 64, 64, device=device)
-    export_module: nn.Module = model if aux_enabled else PrimaryOnlyOnnxWrapper(model)
+    export_spec = build_onnx_export_spec(
+        aux_enabled=aux_enabled,
+        opset=int(cfg["export_and_quantization"].get("onnx_opset", 17)),
+    )
+    export_module: nn.Module = (
+        PrimaryOnlyOnnxWrapper(model) if export_spec["wrap_primary_only"] else model
+    )
     export_module.eval()
-    output_names = ["primary_logits", "sub_label_logits"] if aux_enabled else ["primary_logits"]
-    dyn_axes = {"input_crops": {0: "batch_size"}, "primary_logits": {0: "batch_size"}}
-    if aux_enabled:
-        dyn_axes["sub_label_logits"] = {0: "batch_size"}
     torch.onnx.export(
         export_module,
         dummy,
         str(onnx_path),
-        opset_version=int(cfg["export_and_quantization"].get("onnx_opset", 17)),
-        input_names=["input_crops"],
-        output_names=output_names,
-        dynamic_axes=dyn_axes,
+        opset_version=export_spec["opset_version"],
+        input_names=export_spec["input_names"],
+        output_names=export_spec["output_names"],
+        dynamic_axes=export_spec["dynamic_axes"],
     )
+
+    gate_metrics: Dict[str, Any] = {"stage2b_macro_f1": round(best_f1, 4)}
+    if calib_summary.get("fitted"):
+        gate_metrics["ece_10bin"] = calib_summary.get("post_ece_10bin")
+        gate_metrics["brier_improved"] = calib_summary.get("brier_improved")
+    gates_passed, gate_failures = evaluate_fs_cell_release_gates(gate_metrics, cfg)
 
     meta = {
         "schema_version": "3.0",
@@ -485,6 +566,10 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
         "class_names": list(CELL_CLASS_NAMES),
         "aux_enabled": aux_enabled,
         "calibration": calib_summary,
+        "release_gates": {
+            "passed": gates_passed,
+            "failures": gate_failures,
+        },
         "onnx_path": str(onnx_path),
     }
     (out_dir / f"comb_cell_cls_v3_fold{fold}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")

@@ -131,20 +131,23 @@ def map_kaggle_label(
     Maps `annajyang/beehive-sounds` (SBCM) metadata and descriptive labels to BeeYield's 4 classes.
 
     Priority:
-      1. Explicit `queen status` numeric SBCM schema (0=original queen -> Healthy,
-         1=accepted -> Healthy, 2=rejected -> Stressed, 3=absent -> Queenless).
-      2. Explicit `queen presence` binary column (0 -> Queenless, 1 -> Healthy).
-      3. Descriptive text labels / filename tokens (swarming, stressed, queenless, healthy).
+      1. Explicit `queen presence` absent flag (`0`/`false`/`no`/`absent`) -> `Queenless`
+         (never overridden into `Healthy` by an ambiguous `queen status = 0`).
+      2. Explicit `queen status` numeric SBCM schema (`0 = original queen -> Healthy`,
+         `1 = accepted -> Healthy`, `2 = rejected -> Stressed`, `3 = absent -> Queenless`).
+      3. Explicit `queen presence` present flag (`1`/`true`/`yes`/`present`) -> `Healthy`.
+      4. Descriptive text labels / filename tokens (swarming, stressed, queenless, healthy).
     """
-    qs = str(queen_status or "").strip()
-    if qs in SBCM_QUEEN_STATUS_MAP:
-        return SBCM_QUEEN_STATUS_MAP[qs]
-    if qs.endswith(".0") and qs[:-2] in SBCM_QUEEN_STATUS_MAP:
-        return SBCM_QUEEN_STATUS_MAP[qs[:-2]]
-
     qp = str(queen_presence or "").strip().lower()
     if qp in ("0", "0.0", "false", "no", "absent"):
         return "Queenless"
+
+    qs = str(queen_status or "").strip()
+    if qs.endswith(".0"):
+        qs = qs[:-2]
+    if qs in SBCM_QUEEN_STATUS_MAP:
+        return SBCM_QUEEN_STATUS_MAP[qs]
+
     if qp in ("1", "1.0", "true", "yes", "present"):
         return "Healthy"
 
@@ -183,7 +186,8 @@ def infer_hive_id(row_hive: str, wav_path: Path) -> Optional[str]:
 
 def extract_kaggle_dataset(dataset_dir: Path, max_windows_per_file: int = 5) -> List[Dict[str, Any]]:
     """Reads metadata CSVs and extracts canonical 13-D features for every labeled WAV with a valid hive_id."""
-    meta_by_file: Dict[str, Tuple[str, str, str, str]] = {}
+    meta_by_relpath: Dict[str, Tuple[str, str, str, str]] = {}
+    meta_by_basename: Dict[str, Tuple[str, str, str, str]] = {}
     for csv_file in dataset_dir.rglob("*.csv"):
         try:
             with csv_file.open("r", encoding="utf-8-sig", newline="") as f:
@@ -208,7 +212,17 @@ def extract_kaggle_dataset(dataset_dir: Path, max_windows_per_file: int = 5) -> 
                         or row.get("hive_code")
                         or ""
                     ).strip()
-                    meta_by_file[Path(fname).name.lower()] = (q_presence, q_status, raw_lbl, raw_hive)
+                    meta_tuple = (q_presence, q_status, raw_lbl, raw_hive)
+                    norm_fname = Path(fname.replace("\\", "/")).as_posix().lstrip("./").lower()
+                    meta_by_relpath[norm_fname] = meta_tuple
+                    try:
+                        rel_from_root = (csv_file.parent / fname.replace("\\", "/")).resolve().relative_to(
+                            dataset_dir.resolve()
+                        )
+                        meta_by_relpath[rel_from_root.as_posix().lower()] = meta_tuple
+                    except ValueError:
+                        pass
+                    meta_by_basename[Path(norm_fname).name.lower()] = meta_tuple
         except Exception as exc:
             logger.warning("Skipping unreadable metadata CSV %s: %s", csv_file.name, exc)
 
@@ -220,9 +234,13 @@ def extract_kaggle_dataset(dataset_dir: Path, max_windows_per_file: int = 5) -> 
     print(f"[BeeYield] Found {len(wav_files)} WAV files in {dataset_dir}")
 
     for idx, wav_path in enumerate(wav_files):
-        q_presence, q_status, raw_lbl, raw_hive = meta_by_file.get(
-            wav_path.name.lower(),
-            ("", "", "", ""),
+        try:
+            wav_rel = wav_path.resolve().relative_to(dataset_dir.resolve()).as_posix().lower()
+        except ValueError:
+            wav_rel = wav_path.name.lower()
+        q_presence, q_status, raw_lbl, raw_hive = meta_by_relpath.get(
+            wav_rel,
+            meta_by_basename.get(wav_path.name.lower(), ("", "", "", "")),
         )
         label = map_kaggle_label(
             raw_label=raw_lbl,

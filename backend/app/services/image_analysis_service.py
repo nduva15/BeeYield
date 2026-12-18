@@ -107,55 +107,202 @@ def _is_varroa_detection(det: Dict[str, Any]) -> bool:
     return any(tok in text for tok in ("varroa", "mite"))
 
 
-def _compute_optical_quality(image_rgb: Image.Image) -> Dict[str, Any]:
-    """Lightweight PRD-01 pure-NumPy optical quality check (512px Tenengrad, glare >248, shadow <10)."""
+PRD01_OPTICAL_COACHING: Dict[str, Dict[str, str]] = {
+    "ok": {
+        "en": "Optimal focus and indirect lighting — ready for full SAHI Varroa, queen, and brood solidity analysis.",
+        "sw": "Ukali wa picha na mwanga ni bora — tayari kwa uchambuzi kamili wa Varroa, malkia, na uthabiti wa sega.",
+    },
+    "fair_advisory": {
+        "en": "Fair optical quality — advisory output enabled; automated alerts require multi-frame confirmation or Edge Sound corroboration.",
+        "sw": "Ubora wa picha ni wa wastani — ushauri pekee utatolewa; tahadhari rasmi inahitaji uthibitisho wa picha zaidi au sauti ya Edge Sound.",
+    },
+    "blur": {
+        "en": "Image is blurry — hold camera steady at 15-25 cm perpendicular to the brood comb and tap to focus before shooting.",
+        "sw": "Picha ina ukungu — shika simu imara umbali wa sm 15-25 sawa na sega kisha gusa skrini kulenga kabla ya kupiga.",
+    },
+    "glare": {
+        "en": "Too much glare on wet nectar — angle the frame 30 degrees away from direct noon sun and turn off flash.",
+        "sw": "Mwanga mkali kwenye asali mbichi — geuza fremu nyuzi 30 mbali na jua la moja kwa moja na uzime tochi.",
+    },
+    "low_light": {
+        "en": "Frame is too dark in deep comb shadow — move into brighter indirect daylight without using harsh flash.",
+        "sw": "Picha ina giza mno kwenye kivuli cha sega — sogeza fremu kwenye mwanga wa kawaida wa mchana bila kutumia tochi kali.",
+    },
+    "partial_shade": {
+        "en": "Harsh half-sun / half-shadow across the comb — shade the entire frame evenly with your body or hive lid and re-shoot.",
+        "sw": "Mwanga na kivuli vikali vinagawanya sega — funika fremu yote kwa kivuli sawa kwa mwili wako au kifuniko cha mzinga kisha piga tena.",
+    },
+    "ood_non_hive": {
+        "en": "No hive entrance, bees, or brood comb detected — fill the frame with the comb or hive entrance at 15-25 cm.",
+        "sw": "Hakuna nyuki, mlango wa mzinga, au sega lililoonekana — jaza picha na sega au mlango wa mzinga umbali wa sm 15-25.",
+    },
+    "invalid_frame": {
+        "en": "Camera frame could not be read — clean lens and capture again.",
+        "sw": "Picha haikuweza kusomeka — safisha lenzi ya kamera kisha piga tena.",
+    },
+}
+
+
+def _compute_optical_quality(image_rgb: Image.Image, ood_prob: Optional[float] = None) -> Dict[str, Any]:
+    """PRD-01 pure-NumPy optical & OOD gate matching `optical_gate.py` (512px Tenengrad, glare >248, shadow <10, 64x64 Michelson/shade)."""
     w, h = image_rgb.size
+    if w < 16 or h < 16:
+        coaching = PRD01_OPTICAL_COACHING["invalid_frame"]
+        return {
+            "gate_evaluated": True,
+            "gate_passed": False,
+            "alert_eligible": False,
+            "tier": "rejected",
+            "cause_code": "invalid_frame",
+            "sharpness_tenengrad": 0.0,
+            "glare_pct": 0.0,
+            "shadow_pct": 0.0,
+            "clipped_pct": 0.0,
+            "mean_luminance": 0.0,
+            "median_michelson_contrast": 0.0,
+            "partial_shade_spread": 0.0,
+            "harsh_partial_shade": False,
+            "ood_bee_comb_prob": 0.0,
+            "ood_source": "invalid_frame",
+            "quality_score": 0.0,
+            "coaching_en": coaching["en"],
+            "coaching_sw": coaching["sw"],
+            "coaching": {"en": coaching["en"], "sw": coaching["sw"]},
+            "warnings": ["Frame dimensions below 16x16 px minimum: invalid frame."],
+        }
     short = max(1, min(w, h))
     scale = 512.0 / float(short)
-    nw = max(16, int(round(w * scale)))
-    nh = max(16, int(round(h * scale)))
+    nw = max(64, int(round(w * scale)))
+    nh = max(64, int(round(h * scale)))
     resized = image_rgb.resize((nw, nh), Image.Resampling.BILINEAR)
     arr = np.asarray(resized, dtype=np.float32)
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
 
-    # Central 70% ROI for Tenengrad sharpness (Sobel gradient magnitude)
-    y0, y1 = int(nh * 0.15), max(int(nh * 0.15) + 4, int(nh * 0.85))
-    x0, x1 = int(nw * 0.15), max(int(nw * 0.15) + 4, int(nw * 0.85))
-    roi = luma[y0:y1, x0:x1]
-    gx = (
-        -roi[:-2, :-2] + roi[:-2, 2:]
-        - 2.0 * roi[1:-1, :-2] + 2.0 * roi[1:-1, 2:]
-        - roi[2:, :-2] + roi[2:, 2:]
-    )
-    gy = (
-        -roi[:-2, :-2] - 2.0 * roi[:-2, 1:-1] - roi[:-2, 2:]
-        + roi[2:, :-2] + 2.0 * roi[2:, 1:-1] + roi[2:, 2:]
-    )
-    tenengrad = float(np.mean(np.sqrt(gx * gx + gy * gy))) if roi.shape[0] > 2 and roi.shape[1] > 2 else 0.0
+    # Central 70% ROI for resolution-normalized Tenengrad sharpness (RMS Sobel * 0.72)
+    y1 = max(1, int(math.floor(nh * 0.15)))
+    y2 = min(nh - 1, int(math.ceil(nh * 0.85)))
+    x1 = max(1, int(math.floor(nw * 0.15)))
+    x2 = min(nw - 1, int(math.ceil(nw * 0.85)))
+    if y2 > y1 and x2 > x1:
+        sub = luma[y1 - 1 : y2 + 1, x1 - 1 : x2 + 1]
+        gx = (
+            -sub[:-2, :-2] + sub[:-2, 2:]
+            - 2.0 * sub[1:-1, :-2] + 2.0 * sub[1:-1, 2:]
+            - sub[2:, :-2] + sub[2:, 2:]
+        )
+        gy = (
+            -sub[:-2, :-2] - 2.0 * sub[:-2, 1:-1] - sub[:-2, 2:]
+            + sub[2:, :-2] + 2.0 * sub[2:, 1:-1] + sub[2:, 2:]
+        )
+        tenengrad = float(math.sqrt(max(float(np.mean(gx * gx + gy * gy)), 0.0)) * 0.72)
+    else:
+        tenengrad = 0.0
+
     glare_pct = float(np.mean(luma > 248.0) * 100.0)
     shadow_pct = float(np.mean(luma < 10.0) * 100.0)
+    clipped_pct = glare_pct + shadow_pct
+    mean_lum = float(np.mean(luma))
+
+    tile_size = 64
+    rows, cols = nh // tile_size, nw // tile_size
+    if rows > 0 and cols > 0:
+        cropped = luma[: rows * tile_size, : cols * tile_size]
+        tiles = cropped.reshape(rows, tile_size, cols, tile_size).transpose(0, 2, 1, 3)
+        flat = tiles.reshape(rows * cols, tile_size * tile_size)
+        p95 = np.percentile(flat, 95, axis=1)
+        p05 = np.percentile(flat, 5, axis=1)
+        michelson = float(np.median((p95 - p05) / (p95 + p05 + 1e-6)))
+        tile_means = np.mean(flat, axis=1) / 255.0
+        shade_spread = float(np.percentile(tile_means, 90) - np.percentile(tile_means, 10))
+    else:
+        hi = float(np.percentile(luma, 95))
+        lo = float(np.percentile(luma, 5))
+        michelson = float((hi - lo) / (hi + lo + 1e-6))
+        shade_spread = 0.0
+    harsh_shade = shade_spread >= 0.56
+
+    if ood_prob is not None:
+        ood_val = float(np.clip(float(ood_prob), 0.0, 1.0))
+        ood_source = "custom_override"
+    else:
+        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        warm = (r >= g * 0.95) & (g >= b * 0.92) & (r > b + 8.0) & (luma > 22.0) & (luma < 238.0)
+        foliage = (g > r * 1.12) & (g > b * 1.12)
+        sky = (b > r * 1.18) & (b > g * 1.05)
+        warm_frac = float(np.mean(warm))
+        neg_frac = float(np.mean(foliage | sky))
+        tex_bonus = float(np.clip((michelson - 0.10) * 0.55, 0.0, 0.22))
+        ood_val = float(np.clip(0.35 + 0.72 * warm_frac + tex_bonus - 0.65 * neg_frac, 0.05, 0.96))
+        ood_source = "heuristic_fallback"
+
+    if ood_val < 0.65:
+        tier, cause_code = "rejected", "ood_non_hive"
+    elif glare_pct > 8.5 or (clipped_pct > 12.0 and glare_pct >= shadow_pct):
+        tier, cause_code = "rejected", "glare"
+    elif shadow_pct > 12.0 or mean_lum < 22.0:
+        tier, cause_code = "rejected", "low_light"
+    elif tenengrad < 38.0:
+        tier, cause_code = "rejected", "blur"
+    elif harsh_shade and clipped_pct > 8.0:
+        tier, cause_code = "rejected", "partial_shade"
+    elif (
+        tenengrad >= 60.0
+        and clipped_pct <= 8.0
+        and ood_val >= 0.75
+        and michelson >= 0.24
+        and not harsh_shade
+    ):
+        tier, cause_code = "optimal", "ok"
+    else:
+        tier = "fair"
+        cause_code = "partial_shade" if harsh_shade else "fair_advisory"
+
+    sharp_s = float(np.clip((tenengrad - 25.0) / 55.0, 0.0, 1.0))
+    clip_s = float(np.clip(1.0 - clipped_pct / 16.0, 0.0, 1.0))
+    contrast_s = float(np.clip((michelson - 0.08) / 0.35, 0.0, 1.0))
+    shade_s = float(np.clip(1.0 - max(0.0, shade_spread - 0.25) / 0.50, 0.0, 1.0))
+    ood_s = float(np.clip((ood_val - 0.45) / 0.50, 0.0, 1.0))
+    raw_q = 0.32 * sharp_s + 0.22 * clip_s + 0.14 * contrast_s + 0.10 * shade_s + 0.22 * ood_s
+    if tier == "rejected":
+        quality_score = min(raw_q, 0.30)
+    elif tier == "fair":
+        quality_score = float(np.clip(raw_q, 0.45, 0.72))
+    else:
+        quality_score = float(np.clip(raw_q, 0.75, 1.0))
 
     warnings: List[str] = []
     if tenengrad < 38.0:
         warnings.append("Image sharpness below PRD-01 threshold (blurry frame; hold steady at 15-25 cm).")
-    if glare_pct > 12.0:
-        warnings.append("Excessive specular nectar glare (>12%); angle frame 30 deg from direct sun.")
-    if shadow_pct > 25.0:
-        warnings.append("Deep shadow clipping (>25%); move to brighter indirect daylight.")
+    if glare_pct > 8.5:
+        warnings.append("Excessive specular nectar glare (>8.5%); angle frame 30 deg from direct sun.")
+    if shadow_pct > 12.0 or mean_lum < 22.0:
+        warnings.append("Deep shadow clipping (>12%); move to brighter indirect daylight.")
+    if harsh_shade:
+        warnings.append("Harsh partial shade across comb (spread >= 0.56); shade frame evenly.")
+    if ood_val < 0.65:
+        warnings.append("Non-hive / OOD frame suspected (bee/comb prob < 0.65).")
 
-    gate_passed = (tenengrad >= 38.0) and (glare_pct <= 12.0) and (shadow_pct <= 25.0)
-    sharp_norm = min(1.0, tenengrad / 80.0)
-    glare_pen = max(0.0, 1.0 - glare_pct / 25.0)
-    shadow_pen = max(0.0, 1.0 - shadow_pct / 40.0)
-    quality_score = round(max(0.0, min(1.0, 0.5 * sharp_norm + 0.25 * glare_pen + 0.25 * shadow_pen)), 3)
-
+    coaching = PRD01_OPTICAL_COACHING[cause_code]
     return {
         "gate_evaluated": True,
-        "gate_passed": gate_passed,
+        "gate_passed": tier != "rejected",
+        "alert_eligible": tier == "optimal",
+        "tier": tier,
+        "cause_code": cause_code,
         "sharpness_tenengrad": round(tenengrad, 2),
         "glare_pct": round(glare_pct, 2),
         "shadow_pct": round(shadow_pct, 2),
-        "quality_score": quality_score,
+        "clipped_pct": round(clipped_pct, 2),
+        "mean_luminance": round(mean_lum, 2),
+        "median_michelson_contrast": round(michelson, 3),
+        "partial_shade_spread": round(shade_spread, 3),
+        "harsh_partial_shade": harsh_shade,
+        "ood_bee_comb_prob": round(ood_val, 4),
+        "ood_source": ood_source,
+        "quality_score": round(quality_score, 3),
+        "coaching_en": coaching["en"],
+        "coaching_sw": coaching["sw"],
+        "coaching": {"en": coaching["en"], "sw": coaching["sw"]},
         "warnings": warnings,
     }
 
@@ -281,6 +428,7 @@ class ImageAnalysisService:
         candidates.extend([
             repo_root / "backend" / "brain" / "beehealth_v2.onnx",
             repo_root / "ml" / "beehealth_ai" / "artifacts" / "beehealth_v2.onnx",
+            repo_root / "services" / "ml-api" / "weights" / "bee_health_classifier.int8.onnx",
             repo_root / "services" / "ml-api" / "weights" / "bee_health_classifier.onnx",
         ])
         model_path = next((p for p in candidates if p.exists() and p.is_file()), None)
@@ -289,8 +437,13 @@ class ImageAnalysisService:
 
         try:
             cls._onnx_session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
-            meta_path = model_path.with_suffix(".meta.json")
-            if meta_path.exists():
+            meta_candidates = [model_path.with_suffix(".meta.json")]
+            model_name = model_path.name
+            for suffix in (".int8.onnx", ".fp16.onnx", "_int8.onnx"):
+                if model_name.endswith(suffix):
+                    meta_candidates.append(model_path.with_name(model_name[: -len(suffix)] + ".meta.json"))
+            meta_path = next((p for p in meta_candidates if p.exists() and p.is_file()), None)
+            if meta_path is not None:
                 cls._onnx_meta = json.loads(meta_path.read_text(encoding="utf-8"))
         except Exception:
             cls._onnx_session = None
@@ -470,17 +623,18 @@ class ImageAnalysisService:
             return ml_result
         
         optical_quality = _compute_optical_quality(image_rgb)
+        optical_gate_rejected = not bool(optical_quality.get("gate_passed", True))
 
-        # 1) Detection (custom apicultural YOLO if mounted; never COCO fallback or synthetic boxes)
+        # 1) Detection (blocked on PRD-01 Tier 3 Rejected frames; never COCO fallback or synthetic boxes)
         detections: List[Dict[str, Any]] = []
-        if analysis_type_str != "health_only":
+        if not optical_gate_rejected and analysis_type_str != "health_only":
             detections = await ImageAnalysisService._detect_bees(image_rgb, confidence_threshold, overlap_threshold)
 
         # 1b) In-process BeeHealthAI 6-class ONNX classifier (4-view TTA)
-        # Skip classification when analysis_type == "detection_only".
+        # Skip classification when PRD-01 optical gate rejected or analysis_type == "detection_only".
         # When bee detections exist, classify detected bee crops rather than squashing a full comb frame.
         onnx_pred: Optional[Dict[str, Any]] = None
-        if analysis_type_str != "detection_only":
+        if not optical_gate_rejected and analysis_type_str != "detection_only":
             bee_dets = [d for d in detections if _is_bee_detection(d)]
             if bee_dets:
                 crop_preds: List[Dict[str, Any]] = []
@@ -580,6 +734,10 @@ class ImageAnalysisService:
                 [onnx_pred["recommended_action"]],
             )
         
+        if optical_gate_rejected:
+            coaching_en = optical_quality.get("coaching_en") or "Optical quality gate rejected frame; re-shoot before screening."
+            recommendations = [f"PRD-01 Optical Gate Rejected ({optical_quality.get('cause_code', 'rejected')}): {coaching_en}"] + recommendations
+
         scientific_metrics = _compute_scientific_metrics(detections, health_probabilities, optical_quality)
         processing_time = int((time.time() - start_time) * 1000)
         if onnx_pred is not None:
@@ -601,6 +759,7 @@ class ImageAnalysisService:
             "limitations_disclosure": BEEHEALTH_LIMITATIONS_DISCLOSURE,
             "varroa_count": varroa_count,
             "varroa_rate_pct": varroa_rate_pct,
+            "uncertainty_flagged": optical_gate_rejected,
             "optical_quality": optical_quality,
             "scientific_metrics": scientific_metrics,
             "image_width": width,

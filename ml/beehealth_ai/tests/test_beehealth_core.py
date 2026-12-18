@@ -7,18 +7,23 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
+import sys
 
-import numpy as np
-from PIL import Image
+_BEEHEALTH_PKG_ROOT = Path(__file__).resolve().parents[1]
+if str(_BEEHEALTH_PKG_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BEEHEALTH_PKG_ROOT))
 
-from beehealth.constants import (
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from beehealth.constants import (  # noqa: E402
     BEEIMAGE_CLASSES,
     CLASS_DISPLAY_NAMES,
     CLASS_FIELD_ACTIONS,
     LIMITATIONS_DISCLOSURE,
     normalize_beeimage_label,
 )
-from beehealth.data import (
+from beehealth.data import (  # noqa: E402
     SampleRecord,
     build_stratified_folds,
     build_tta_numpy_batch,
@@ -26,13 +31,13 @@ from beehealth.data import (
     load_beeimage_records,
     preprocess_pil_to_numpy,
 )
-from beehealth.metrics import (
+from beehealth.metrics import (  # noqa: E402
     PrdGateThresholds,
     compute_ece,
     evaluate_predictions,
     render_markdown_report,
 )
-from beehealth.seed import seed_everything
+from beehealth.seed import seed_everything  # noqa: E402
 
 
 def _write_dummy_rgb(path: Path, color: tuple[int, int, int] = (200, 160, 40)) -> None:
@@ -610,5 +615,154 @@ def test_dataset_registry_licenses_dedup_confounding_and_foundation_backbones(tm
     gate_report = OpticalQualityGate().evaluate_file(p1)
     fe_dict = gate_report.to_frontend_dict()
     assert "tenengradScore" in fe_dict and "coaching" in fe_dict
+
+
+def test_partial_hive_id_coverage_enforces_hive_disjoint_splits() -> None:
+    """FIX-09 edge case: rows with hive_id must NEVER leak across train/val even if other rows lack hive_id."""
+    records: list[SampleRecord] = []
+    # 4 labeled hives (3 frames each) + 4 unlabeled rows
+    for hive_i in range(4):
+        cls_idx = hive_i % 2
+        for frame_j in range(3):
+            records.append(
+                SampleRecord(
+                    image_path=f"/fake/labeled_h{hive_i}_f{frame_j}.png",
+                    label_name=BEEIMAGE_CLASSES[cls_idx],
+                    label_idx=cls_idx,
+                    hive_id=f"hive_{hive_i}",
+                )
+            )
+    for row_j in range(4):
+        cls_idx = row_j % 2
+        records.append(
+            SampleRecord(
+                image_path=f"/fake/unlabeled_{row_j}.png",
+                label_name=BEEIMAGE_CLASSES[cls_idx],
+                label_idx=cls_idx,
+                hive_id=None,
+            )
+        )
+
+    splits = build_stratified_folds(records, n_folds=3, seed=42)
+    assert len(splits) == 3
+    for tr_idx, va_idx in splits:
+        tr_hives = {records[i].hive_id for i in tr_idx if records[i].hive_id}
+        va_hives = {records[i].hive_id for i in va_idx if records[i].hive_id}
+        assert tr_hives.isdisjoint(va_hives)
+
+
+def test_multilabel_taxonomy_index_parity_with_trainer() -> None:
+    """FIX-08: Verify MULTILABEL_HEADS in train_multilabel_vision.py matches canonical MULTILABEL_PATHOLOGY_CLASSES."""
+    import ast
+
+    from beehealth.constants import MULTILABEL_PATHOLOGY_CLASSES
+
+    trainer_path = Path(__file__).resolve().parents[3] / "services" / "ml-api" / "training" / "train_multilabel_vision.py"
+    assert trainer_path.exists()
+    source = trainer_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    fallback_classes = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "MULTILABEL_PATHOLOGY_CLASSES":
+                    fallback_classes = ast.literal_eval(node.value)
+    assert fallback_classes == MULTILABEL_PATHOLOGY_CLASSES
+    assert "chalkbrood_or_brood_anomaly" in source
+    assert "bearding_heat_stress" in source
+
+
+def test_int8_onnx_sidecar_meta_resolution_prevents_class_permutation(tmp_path: Path, monkeypatch) -> None:
+    """P0-M2 regression: loading `*.int8.onnx` MUST resolve sibling `*.meta.json` (no `.int8.meta.json` required)."""
+    import json
+    from types import ModuleType, SimpleNamespace
+
+    from beehealth.infer import BeeHealthPredictor
+    from beehealth.iot_edge_runner import IoTEdgeBeeNode
+
+    int8_path = tmp_path / "bee_health_classifier.int8.onnx"
+    int8_path.write_bytes(b"fake-int8-onnx")
+    meta = {
+        "arch": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "img_size": 224,
+        "temperature": 1.0664,
+        "class_names": [
+            "ant problems",
+            "few varrao, hive beetles",
+            "healthy",
+            "hive being robbed",
+            "missing queen",
+            "varroa, small hive beetles",
+        ],
+    }
+    # Shared metadata sidecar matching real services/ml-api/weights/bee_health_classifier.meta.json
+    (tmp_path / "bee_health_classifier.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+    class _MockOrt:
+        def __init__(self, _path, providers=None):
+            self.providers = providers
+
+        def get_inputs(self):
+            return [SimpleNamespace(name="image")]
+
+        def run(self, _outputs, feed):
+            b = feed["image"].shape[0]
+            # Index 2 is 'healthy' in alphabetical meta order (would be 'ant_problems' if meta were missed!)
+            logits = np.tile(np.array([[-1.0, -1.0, 5.0, -1.0, -1.0, -1.0]], dtype=np.float32), (b, 1))
+            return [logits]
+
+    fake_ort = ModuleType("onnxruntime")
+    fake_ort.InferenceSession = _MockOrt  # type: ignore[attr-defined]
+    fake_ort.get_available_providers = lambda: ["CPUExecutionProvider"]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "onnxruntime", fake_ort)
+
+    predictor = BeeHealthPredictor(int8_path)
+    assert predictor.classes[2] == "healthy"
+    assert predictor.classes[1] == "few_varroa_hive_beetles"
+    assert abs(predictor.temperature - 1.0664) < 1e-6
+
+    img = Image.new("RGB", (64, 64), color=(180, 140, 60))
+    pred = predictor.predict_pil(img, use_tta=False)
+    assert pred["predicted_class"] == "healthy"
+
+    node = IoTEdgeBeeNode(classifier_onnx_path=int8_path)
+    assert node.classes[2] == "healthy"
+    assert abs(node.temperature - 1.0664) < 1e-6
+    edge_out = node.inspect_image(img, hive_id="HIVE-KE-INT8")
+    assert edge_out["predicted_class"] == "healthy"
+
+
+def test_prd01_optical_gate_partial_shade_and_invalid_frame() -> None:
+    from beehealth.optical_gate import OpticalCauseCode, OpticalGateTier, OpticalQualityGate
+
+    gate = OpticalQualityGate()
+
+    # Sub-16px frame -> invalid_frame
+    tiny = np.full((8, 8, 3), 128, dtype=np.uint8)
+    rep_tiny = gate.evaluate(tiny)
+    assert rep_tiny.tier == OpticalGateTier.REJECTED
+    assert rep_tiny.cause_code == OpticalCauseCode.INVALID_FRAME
+    assert rep_tiny.passed is False
+    assert rep_tiny.alert_eligible is False
+
+    # Harsh partial shade: sharp warm texture on bright left half + deep dark shadow on right half
+    h, w = 256, 256
+    yy, xx = np.mgrid[0:h, 0:w]
+    pat = ((np.sin(xx * 0.5) * np.sin(yy * 0.5)) > 0).astype(np.float32)
+    frame = np.zeros((h, w, 3), dtype=np.uint8)
+    # Left half: bright warm comb (~205 lum, <=245 so no glare), Right half: dark shaded comb (~25 lum, >=15 so no shadow clip)
+    left = xx < (w // 2)
+    frame[:, :, 0] = np.where(left, (205 + 40 * pat), (24 + 16 * pat)).astype(np.uint8)
+    frame[:, :, 1] = np.where(left, (185 + 40 * pat), (18 + 14 * pat)).astype(np.uint8)
+    frame[:, :, 2] = np.where(left, (120 + 30 * pat), (12 + 8 * pat)).astype(np.uint8)
+
+    gate_with_ood = OpticalQualityGate(custom_ood_fn=lambda _img: 0.90)
+    rep_shade = gate_with_ood.evaluate(frame)
+    assert rep_shade.harsh_partial_shade is True
+    assert rep_shade.partial_shade_spread >= 0.56
+    assert rep_shade.cause_code == OpticalCauseCode.PARTIAL_SHADE
+    assert rep_shade.alert_eligible is False
+
+
 
 

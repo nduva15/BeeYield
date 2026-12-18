@@ -15,9 +15,10 @@ from dataclasses import asdict, dataclass
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 
 def _iou(a: Dict[str, float], b: Dict[str, float]) -> float:
@@ -57,6 +58,8 @@ class FluxBlandAltmanReport:
     loa_lower: float
     loa_upper: float
     pfr_mae: float | None
+    mean_gt_count: float | None = None
+    relative_bias_pct: float | None = None
 
 
 def compute_mot_metrics(
@@ -85,28 +88,28 @@ def compute_mot_metrics(
             pid = int(p["id"])
             pred_counts[pid] = pred_counts.get(pid, 0) + 1
 
-        pairs: List[Tuple[float, int, int]] = []
-        for gi, g in enumerate(gts):
-            for pi, p in enumerate(preds):
-                score = _iou(g["bbox"], p["bbox"])
-                if score >= iou_thresh:
-                    pairs.append((score, gi, pi))
-        pairs.sort(key=lambda x: x[0], reverse=True)
-
         matched_g: set[int] = set()
         matched_p: set[int] = set()
-        for _, gi, pi in pairs:
-            if gi in matched_g or pi in matched_p:
-                continue
-            matched_g.add(gi)
-            matched_p.add(pi)
-            tp += 1
-            gid = int(gts[gi]["id"])
-            pid = int(preds[pi]["id"])
-            if gid in last_match_for_gt and last_match_for_gt[gid] != pid:
-                idsw += 1
-            last_match_for_gt[gid] = pid
-            pair_counts[(gid, pid)] = pair_counts.get((gid, pid), 0) + 1
+        if gts and preds:
+            iou_mat = np.zeros((len(gts), len(preds)), dtype=np.float64)
+            for gi, g in enumerate(gts):
+                for pi, p in enumerate(preds):
+                    iou_mat[gi, pi] = _iou(g["bbox"], p["bbox"])
+            # Exact CLEAR-MOT bipartite Hungarian assignment maximizing IoU
+            cost_mat = np.where(iou_mat >= iou_thresh, 1.0 - iou_mat, 1e6)
+            row_ind, col_ind = linear_sum_assignment(cost_mat)
+            for gi, pi in zip(row_ind.tolist(), col_ind.tolist()):
+                if iou_mat[gi, pi] < iou_thresh:
+                    continue
+                matched_g.add(gi)
+                matched_p.add(pi)
+                tp += 1
+                gid = int(gts[gi]["id"])
+                pid = int(preds[pi]["id"])
+                if gid in last_match_for_gt and last_match_for_gt[gid] != pid:
+                    idsw += 1
+                last_match_for_gt[gid] = pid
+                pair_counts[(gid, pid)] = pair_counts.get((gid, pid), 0) + 1
 
         fn += len(gts) - len(matched_g)
         fp += len(preds) - len(matched_p)
@@ -115,17 +118,18 @@ def compute_mot_metrics(
     mota = 1.0 - (fn + fp + idsw) / max(total_gt, 1)
     det_a = tp / max(tp + fp + fn, 1)
 
-    # Optimal 1-to-1 ID matching for IDF1 & AssA
-    sorted_pairs = sorted(pair_counts.items(), key=lambda kv: kv[1], reverse=True)
-    used_g: set[int] = set()
-    used_p: set[int] = set()
+    # Exact optimal 1-to-1 global ID matching via Hungarian algorithm (Ristani et al. 2016)
     idtp = 0
-    for (gid, pid), cnt in sorted_pairs:
-        if gid in used_g or pid in used_p:
-            continue
-        used_g.add(gid)
-        used_p.add(pid)
-        idtp += cnt
+    if pair_counts:
+        unique_gids = sorted({gid for gid, _ in pair_counts})
+        unique_pids = sorted({pid for _, pid in pair_counts})
+        g_idx = {gid: i for i, gid in enumerate(unique_gids)}
+        p_idx = {pid: j for j, pid in enumerate(unique_pids)}
+        weight_mat = np.zeros((len(unique_gids), len(unique_pids)), dtype=np.float64)
+        for (gid, pid), cnt in pair_counts.items():
+            weight_mat[g_idx[gid], p_idx[pid]] = float(cnt)
+        row_ind, col_ind = linear_sum_assignment(-weight_mat)
+        idtp = int(sum(weight_mat[r, c] for r, c in zip(row_ind.tolist(), col_ind.tolist())))
 
     total_pred = tp + fp
     idf1 = (2.0 * idtp) / max(total_gt + total_pred, 1)
@@ -176,6 +180,14 @@ def compute_flux_bland_altman(
     if gt_pfr is not None and pred_pfr is not None and len(gt_pfr) == len(pred_pfr) and len(gt_pfr) > 0:
         pfr_mae = round(float(np.mean(np.abs(np.asarray(pred_pfr) - np.asarray(gt_pfr)))), 4)
 
+    mean_gt = float(np.mean(gt))
+    if abs(mean_gt) > 1e-12:
+        rel_bias_pct: float | None = round((mean_bias / abs(mean_gt)) * 100.0, 2)
+    elif abs(mean_bias) < 1e-12:
+        rel_bias_pct = 0.0
+    else:
+        rel_bias_pct = None
+
     return FluxBlandAltmanReport(
         n_clips=int(gt.size),
         mae=round(mae, 3),
@@ -185,11 +197,18 @@ def compute_flux_bland_altman(
         loa_lower=round(loa_lower, 3),
         loa_upper=round(loa_upper, 3),
         pfr_mae=pfr_mae,
+        mean_gt_count=round(mean_gt, 3),
+        relative_bias_pct=rel_bias_pct,
     )
 
 
 def check_prd09_field_promotion(
-    mot: MOTMetrics, flux: FluxBlandAltmanReport
+    mot: MOTMetrics,
+    flux: FluxBlandAltmanReport,
+    *,
+    alert_precision: Optional[float] = None,
+    ece: Optional[float] = None,
+    domain_shift_delta_hota: Optional[float] = None,
 ) -> Tuple[bool, List[str]]:
     failures: List[str] = []
     if mot.hota < 0.68:
@@ -200,8 +219,19 @@ def check_prd09_field_promotion(
         failures.append(f"IDF1 {mot.idf1:.3f} < 0.75")
     if flux.mape > 0.15:
         failures.append(f"Flux MAPE {flux.mape:.3f} > 0.15")
+    if flux.relative_bias_pct is not None:
+        if not math.isfinite(flux.relative_bias_pct) or abs(flux.relative_bias_pct) > 5.0:
+            failures.append(f"Bland-Altman relative bias {flux.relative_bias_pct:+.2f}% exceeds ±5.0%")
+    elif abs(flux.mean_bias) > 0.0:
+        failures.append(f"Bland-Altman non-zero bias ({flux.mean_bias:+.3f}) on zero ground-truth flux")
     if flux.pfr_mae is not None and flux.pfr_mae > 0.04:
         failures.append(f"PFR MAE {flux.pfr_mae:.3f} > 0.04")
+    if alert_precision is not None and alert_precision < 0.92:
+        failures.append(f"Alert Precision {alert_precision:.3f} < 0.92")
+    if ece is not None and ece >= 0.05:
+        failures.append(f"Calibration ECE {ece:.4f} >= 0.05")
+    if domain_shift_delta_hota is not None and domain_shift_delta_hota > 0.06:
+        failures.append(f"Domain-shift ΔHOTA {domain_shift_delta_hota:.3f} > 0.06")
     return (len(failures) == 0), failures
 
 
@@ -220,7 +250,13 @@ def main() -> int:
         gt_data.get("pfr"),
         pred_data.get("pfr"),
     )
-    promoted, failures = check_prd09_field_promotion(mot, flux)
+    promoted, failures = check_prd09_field_promotion(
+        mot,
+        flux,
+        alert_precision=pred_data.get("alert_precision"),
+        ece=pred_data.get("ece"),
+        domain_shift_delta_hota=pred_data.get("domain_shift_delta_hota"),
+    )
     print(
         json.dumps(
             {

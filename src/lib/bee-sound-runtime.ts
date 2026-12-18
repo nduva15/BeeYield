@@ -137,9 +137,12 @@ export type EdgeRuntimeStatus = {
   checkpointLoaded: boolean;
   checkpointQuarantined?: boolean;
   quarantineReason?: string | null;
+  quarantinedVersion?: string | null;
   beeGateQuarantined?: boolean;
   lohoBenchmark: LohoBenchmarkReport | null;
+  quarantinedLohoBenchmark?: LohoBenchmarkReport | null;
   beeGateBenchmark?: Pick<TrainedBeeGate, "dataset" | "clipCount" | "lohoAccuracy" | "lohoF1" | "lohoPrAuc" | "lohoRocAuc"> | null;
+  quarantinedBeeGateBenchmark?: Pick<TrainedBeeGate, "dataset" | "clipCount" | "lohoAccuracy" | "lohoF1" | "lohoPrAuc" | "lohoRocAuc"> | null;
 };
 
 let cachedArtifact: TrainedEnsembleArtifact | null = null;
@@ -438,6 +441,8 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       }
     : null;
   const beeGateQuarantined = Boolean(cachedArtifact?.beeGate && !isBeeGateTrusted(cachedArtifact.beeGate));
+  const activeBeeGateBench = beeGateQuarantined ? null : gateBench;
+  const quarantinedBeeGateBench = beeGateQuarantined ? gateBench : null;
   const quarantineReason = getCheckpointQuarantineReason(cachedArtifact);
 
   if (cachedArtifact && quarantineReason) {
@@ -447,9 +452,13 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       checkpointLoaded: false,
       checkpointQuarantined: true,
       quarantineReason,
+      quarantinedVersion: cachedArtifact.version ?? null,
       beeGateQuarantined,
-      lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
-      beeGateBenchmark: gateBench,
+      // Never surface quarantined checkpoint metrics as active engine benchmarks
+      lohoBenchmark: null,
+      quarantinedLohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
+      beeGateBenchmark: activeBeeGateBench,
+      quarantinedBeeGateBenchmark: quarantinedBeeGateBench,
     };
   }
 
@@ -460,9 +469,12 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       checkpointLoaded: true,
       checkpointQuarantined: false,
       quarantineReason: null,
+      quarantinedVersion: null,
       beeGateQuarantined,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
-      beeGateBenchmark: gateBench,
+      quarantinedLohoBenchmark: null,
+      beeGateBenchmark: activeBeeGateBench,
+      quarantinedBeeGateBenchmark: quarantinedBeeGateBench,
     };
   }
   if (cachedArtifact) {
@@ -472,9 +484,12 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       checkpointLoaded: true,
       checkpointQuarantined: false,
       quarantineReason: null,
+      quarantinedVersion: null,
       beeGateQuarantined,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
-      beeGateBenchmark: gateBench,
+      quarantinedLohoBenchmark: null,
+      beeGateBenchmark: activeBeeGateBench,
+      quarantinedBeeGateBenchmark: quarantinedBeeGateBench,
     };
   }
   return {
@@ -483,9 +498,12 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
     checkpointLoaded: false,
     checkpointQuarantined: false,
     quarantineReason: null,
+    quarantinedVersion: null,
     beeGateQuarantined: false,
     lohoBenchmark: null,
+    quarantinedLohoBenchmark: null,
     beeGateBenchmark: null,
+    quarantinedBeeGateBenchmark: null,
   };
 }
 

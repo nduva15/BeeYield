@@ -7,11 +7,17 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
-import { type AnalysisResult, type DiseaseRisk } from "@/lib/bee-sound";
+import {
+  analyzeBlobPollinationPam,
+  type AnalysisResult,
+  type DiseaseRisk,
+  type PollinationPamScreenReport,
+} from "@/lib/bee-sound";
 import { analyzeBlobOffThread } from "@/lib/bee-sound-worker-client";
 import {
   enqueueAcousticScan,
   flushAcousticOfflineQueue,
+  getResolvedServerScanId,
   listQueuedAcousticItems,
 } from "@/lib/bee-sound-offline-queue";
 import { pushCebaAcousticNotification } from "@/services/cebaDailyBriefingService";
@@ -231,7 +237,9 @@ export default function SoundAnalysis({
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
+  const [captureMode, setCaptureMode] = useState<"in_hive" | "orchard_pollination">("in_hive");
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [pamReport, setPamReport] = useState<PollinationPamScreenReport | null>(null);
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -417,6 +425,9 @@ export default function SoundAnalysis({
       if (queued.length > 0 && typeof navigator !== "undefined" && navigator.onLine) {
         const res = await flushAcousticOfflineQueue(activeSb, user.id);
         setPendingOfflineCount(res.remaining);
+        if (res.resolvedIds && Object.keys(res.resolvedIds).length > 0) {
+          setSavedScanId((curr) => (curr && res.resolvedIds[curr] ? res.resolvedIds[curr] : curr));
+        }
         if (res.synced > 0) {
           toast.success(`Synced ${res.synced} offline acoustic record(s) to cloud`);
           void loadHistory();
@@ -513,7 +524,10 @@ export default function SoundAnalysis({
     });
   }, []);
 
-  useEffect(() => { if (result) drawStatic(result.waveform); }, [result, drawStatic]);
+  useEffect(() => {
+    if (captureMode === "orchard_pollination" && pamReport) drawStatic(pamReport.waveform);
+    else if (captureMode === "in_hive" && result) drawStatic(result.waveform);
+  }, [captureMode, result, pamReport, drawStatic]);
 
   const runAnalysis = async (blob: Blob) => {
     setAnalyzing(true);
@@ -521,9 +535,23 @@ export default function SoundAnalysis({
     setSavedScanId(null);
     setTriageAnswers({});
     try {
+      const loadedStatus = await loadEdgeAcousticRuntime().catch(() => getEdgeRuntimeStatus());
+      setRuntimeStatus(loadedStatus);
+
+      if (captureMode === "orchard_pollination") {
+        const pam = await analyzeBlobPollinationPam(blob);
+        setResult(null);
+        setPamReport(pam);
+        toast.success(
+          `Orchard PAM gate complete — ${pam.validWindows}/${pam.totalWindows} clean 1-s window(s) (DSP screening only; PAM weights not loaded)`,
+        );
+        return;
+      }
+
+      setPamReport(null);
       const res = await analyzeBlobOffThread(blob, conditioning);
       setResult(res);
-      setRuntimeStatus(res.runtimeStatus ?? getEdgeRuntimeStatus());
+      setRuntimeStatus(res.runtimeStatus ?? loadedStatus);
       toast.success(
         res.health.inconclusive
           ? "Recording inconclusive — see quality guidance"
@@ -789,6 +817,40 @@ export default function SoundAnalysis({
 
         {/* Scanner */}
         <div className="rounded-xl border border-border bg-card p-5 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-border/60">
+            <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-xs">
+              <button
+                type="button"
+                disabled={recording || analyzing}
+                onClick={() => setCaptureMode("in_hive")}
+                className={`px-3 py-1.5 rounded-md font-semibold transition-colors disabled:opacity-50 ${
+                  captureMode === "in_hive"
+                    ? "bg-honey text-background"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Track A · In-Hive Health
+              </button>
+              <button
+                type="button"
+                disabled={recording || analyzing}
+                onClick={() => setCaptureMode("orchard_pollination")}
+                className={`px-3 py-1.5 rounded-md font-semibold transition-colors disabled:opacity-50 ${
+                  captureMode === "orchard_pollination"
+                    ? "bg-emerald-600 text-white"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Track B · Orchard Pollination PAM
+              </button>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {captureMode === "in_hive"
+                ? "In-hive STFT/YIN colony screening"
+                : "pollination-telemetry · dsp-screening-no-pam-weights"}
+            </span>
+          </div>
+
           <div className="flex flex-wrap items-end gap-3 mb-4">
             <div className="text-xs space-y-1 min-w-[240px]">
               <div className="flex items-center justify-between gap-2">
@@ -857,6 +919,9 @@ export default function SoundAnalysis({
                     setSyncingOffline(true);
                     const res = await flushAcousticOfflineQueue(activeSb, user.id);
                     setPendingOfflineCount(res.remaining);
+                    if (res.resolvedIds && Object.keys(res.resolvedIds).length > 0) {
+                      setSavedScanId((curr) => (curr && res.resolvedIds[curr] ? res.resolvedIds[curr] : curr));
+                    }
                     setSyncingOffline(false);
                     if (res.synced > 0) {
                       toast.success(`Synced ${res.synced} offline acoustic record(s)`);
@@ -874,17 +939,52 @@ export default function SoundAnalysis({
           </div>
 
           <div className="mb-3 space-y-2.5">
-            <AcousticDomainControls
-              subspecies={subspecies}
-              onSubspeciesChange={setSubspecies}
-              hiveType={hiveType}
-              onHiveTypeChange={setHiveType}
-              micPlacement={micPlacement}
-              onMicPlacementChange={setMicPlacement}
-              ambientTemp={ambientTemp}
-              onAmbientTempChange={setAmbientTemp}
-              runtimeStatus={runtimeStatus}
-            />
+            {captureMode === "in_hive" ? (
+              <>
+                <AcousticDomainControls
+                  subspecies={subspecies}
+                  onSubspeciesChange={setSubspecies}
+                  hiveType={hiveType}
+                  onHiveTypeChange={setHiveType}
+                  micPlacement={micPlacement}
+                  onMicPlacementChange={setMicPlacement}
+                  ambientTemp={ambientTemp}
+                  onAmbientTempChange={setAmbientTemp}
+                  runtimeStatus={runtimeStatus}
+                />
+                {(runtimeStatus.checkpointQuarantined || runtimeStatus.beeGateQuarantined) && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-amber-300">
+                        Neural checkpoint quarantined — deterministic DSP screening active
+                      </p>
+                      <p className="text-muted-foreground">
+                        {runtimeStatus.checkpointQuarantined
+                          ? `Candidate checkpoint ${runtimeStatus.quarantinedVersion ?? "artifact"} is quarantined (${runtimeStatus.quarantineReason ?? "below 0.65 LOHO Macro-F1 promotion floor"}). Active scoring runs on ${runtimeStatus.engine} (${runtimeStatus.version}) with no unverified neural weights.`
+                          : `Active engine: ${runtimeStatus.engine} (${runtimeStatus.version}).`}
+                        {runtimeStatus.beeGateQuarantined
+                          ? " Deployed TBON bee gate is also quarantined; gain-invariant DSP bee gating is active."
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1.5">
+                <p className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                  <Radio className="w-3.5 h-3.5" />
+                  Track B Orchard &amp; Canopy Pollination PAM (1-s Sliding Environmental Gate)
+                </p>
+                <p className="text-muted-foreground">
+                  Hold the microphone 15–30 cm from flowering orchard blossoms for 30–60 s in calm air.
+                  Each 1-s window is screened against wind flatness (&le; 0.45), cicada/cricket 3.5–7.5 kHz
+                  chorus (&le; 2.5&times;), and rain impulse crest (&le; 18 dB). Trained PAM pollinator weights
+                  are not yet loaded — no synthetic buzz counts or PAI values will be fabricated.
+                </p>
+              </div>
+            )}
             {recording && <LiveQualityCoachStrip metrics={liveMetrics} />}
           </div>
 
@@ -913,13 +1013,62 @@ export default function SoundAnalysis({
             {analyzing && <span className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Running DSP chain…</span>}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass,
-            STFT (1024/256) Welch PSD, YIN harmonic pitch &amp; HNR, and harmonic overtone-verified queen piping (tooting vs. quacking).
+            {captureMode === "in_hive"
+              ? "Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass, STFT (1024/256) Welch PSD, YIN harmonic pitch & HNR, and harmonic overtone-verified queen piping (tooting vs. quacking)."
+              : "Orchard PAM mode: record 30–60 s near blooming canopy away from heavy wind or power lines. Evaluates 1-s sliding environmental quality gates (wind flatness, cicada 3.5–7.5 kHz notch, rain crest) under pollination-telemetry provenance."}
           </p>
         </div>
 
+        {/* Track B Orchard Pollination PAM Results */}
+        {captureMode === "orchard_pollination" && pamReport && (
+          <div className="space-y-4 mb-6">
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs">
+              <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-amber-300">
+                  DSP Environmental Screening Only · PAM Neural Weights Not Loaded ({pamReport.domainValidationStatus})
+                </p>
+                <p className="text-muted-foreground">{pamReport.disclosure}</p>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-400">
+                <span className="text-xs uppercase tracking-wide opacity-80">Clean 1-s windows</span>
+                <p className="mt-1 font-sans text-2xl font-bold">
+                  {pamReport.validWindows} / {pamReport.totalWindows}
+                </p>
+                <p className="text-xs opacity-80">{pamReport.durationSec}s @ 16 kHz PAM gate</p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Rejected noise windows</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-amber-400">
+                  {pamReport.rejectedNoiseWindows}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Wind {pamReport.rejectionBreakdown.windFlatness} · Cicada {pamReport.rejectionBreakdown.cicadaChorus} · Rain {pamReport.rejectionBreakdown.rainImpulse} · Quiet {pamReport.rejectionBreakdown.nearSilent}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Pollination Activity Index</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-muted-foreground">Withheld</p>
+                <p className="text-xs text-muted-foreground">
+                  PAI = null · pamWeightsLoaded: false
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Buzz / Sonication</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-muted-foreground">0 / 0</p>
+                <p className="text-xs text-muted-foreground">
+                  Tier: {pamReport.evidenceTier} (awaiting &ge;90% precision PAM checkpoint)
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Results */}
-        {result && (
+        {captureMode === "in_hive" && result && (
           <div className="space-y-4 mb-6">
             {/* Quality / Abstention Banner */}
             {(result.health.inconclusive || result.quality.mainsHumDetected || result.quality.qualityGrade === "poor") && (
@@ -1170,7 +1319,7 @@ export default function SoundAnalysis({
               analysis={result}
               hiveLabel={hiveLabel}
               hiveId={activeHiveObj?.id && /^[0-9a-f-]{36}$/i.test(activeHiveObj.id) ? activeHiveObj.id : null}
-              soundAnalysisId={savedScanId}
+              soundAnalysisId={savedScanId ? (getResolvedServerScanId(savedScanId, user?.id) ?? savedScanId) : null}
               conditioning={conditioning}
               runtimeStatus={runtimeStatus}
               userId={user?.id}

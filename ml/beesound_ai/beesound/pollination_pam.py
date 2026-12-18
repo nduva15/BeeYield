@@ -67,6 +67,8 @@ class PollinationPamReport:
     floral_sonication_ratio: float  # sonication_windows / max(verified_buzz_windows, 1)
     activity_tier: str  # "low" | "moderate" | "high" | "insufficient_signal"
     evidence_tier: str = "pollination-telemetry"
+    pam_weights_loaded: bool = False
+    domain_validation_status: str = "dsp-screening-no-pam-weights"
     windows: Tuple[PollinationWindowDetection, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -81,6 +83,8 @@ class PollinationPamReport:
             "floral_sonication_ratio": round(self.floral_sonication_ratio, 4),
             "activity_tier": self.activity_tier,
             "evidence_tier": self.evidence_tier,
+            "pam_weights_loaded": self.pam_weights_loaded,
+            "domain_validation_status": self.domain_validation_status,
         }
 
 

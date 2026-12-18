@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -178,13 +179,26 @@ def mix_audio_snr(
 # ---------------------------------------------------------------------------
 
 VALID_FARMER_VERIFICATIONS = {"Confirmed", "False Alarm", "Unsure"}
+VERIFIED_TRAINING_STATUSES = frozenset({"farmer_verified", "corroborated_multimodal"})
+UNTRUSTED_RAW_SOURCES = frozenset(
+    {
+        "raw_llm",
+        "llm_unverified",
+        "ceba_chat",
+        "beevision",
+        "framesense",
+        "fusion_disagreement",
+        "uncorroborated_single_sensor",
+    }
+)
 
 
 class ActiveLearningQueue:
     """
-    PRD-06 Active Learning Loop:
+    PRD-06 / PRD-08 Active Learning Loop:
     Queues samples in `uncertain_queue.jsonl` whenever calibrated probability is
-    in [0.50, 0.85] OR modalities disagree, and records 1-tap farmer verifications.
+    in [0.50, 0.85] OR modalities disagree, records 1-tap farmer verifications,
+    and enforces PRD-08 Section 2 Rule 1 anti-hallucination export gating.
     """
 
     def __init__(self, queue_path: Path):
@@ -202,18 +216,46 @@ class ActiveLearningQueue:
         predicted_label: str,
         modality_disagreement: bool = False,
         metadata: Optional[Dict[str, Any]] = None,
+        *,
+        apiary_id: Optional[str] = None,
+        source: str = "edge_pipeline",
+        verification_status: str = "pending",
     ) -> Optional[Dict[str, Any]]:
         if not self.should_queue(calibrated_prob, modality_disagreement):
             return None
+
+        # Deduplicate existing sample_id to keep queue idempotent
+        for existing in self.list_items():
+            if existing.get("sample_id") == sample_id:
+                return existing
+
+        # PRD-08 Anti-Hallucination Guard: unverified / raw LLM entries cannot self-promote
+        norm_source = str(source or "edge_pipeline").strip().lower()
+        norm_status = str(verification_status or "pending").strip().lower()
+        if (
+            norm_source in UNTRUSTED_RAW_SOURCES
+            or norm_status != "corroborated_multimodal"
+            or modality_disagreement
+        ):
+            effective_status = "pending"
+        else:
+            effective_status = "corroborated_multimodal"
+
         self.queue_path.parent.mkdir(parents=True, exist_ok=True)
+        safe_prob = float(calibrated_prob) if math.isfinite(float(calibrated_prob)) else 0.5
+        safe_prob = min(max(safe_prob, 0.0), 1.0)
         record = {
             "sample_id": sample_id,
             "hive_id": hive_id,
+            "apiary_id": apiary_id,
+            "source": norm_source,
+            "verification_status": effective_status,
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "calibrated_prob": round(float(calibrated_prob), 4),
+            "calibrated_prob": round(safe_prob, 4),
             "predicted_label": predicted_label,
             "modality_disagreement": bool(modality_disagreement),
             "farmer_verification": None,
+            "is_true_positive": None,
             "metadata": metadata or {},
             "clinical_governance_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
         }
@@ -221,10 +263,20 @@ class ActiveLearningQueue:
             f.write(json.dumps(record) + "\n")
         return record
 
-    def record_verification(self, sample_id: str, verification: str, verified_label: Optional[str] = None) -> bool:
+    def record_verification(
+        self,
+        sample_id: str,
+        verification: str,
+        verified_label: Optional[str] = None,
+        *,
+        verified_by: Optional[str] = None,
+        alcohol_wash_mites_per_100: Optional[float] = None,
+    ) -> bool:
         """Apply a 1-tap offline farmer verification (`Confirmed` / `False Alarm` / `Unsure`)."""
         if verification not in VALID_FARMER_VERIFICATIONS:
-            raise ValueError(f"Invalid verification '{verification}'. Must be one of {sorted(VALID_FARMER_VERIFICATIONS)}")
+            raise ValueError(
+                f"Invalid verification '{verification}'. Must be one of {sorted(VALID_FARMER_VERIFICATIONS)}"
+            )
         if not self.queue_path.exists():
             return False
 
@@ -237,14 +289,60 @@ class ActiveLearningQueue:
             if item.get("sample_id") == sample_id:
                 item["farmer_verification"] = verification
                 item["verified_at"] = datetime.now(timezone.utc).isoformat()
+                if verification in {"Confirmed", "False Alarm"}:
+                    item["verification_status"] = "farmer_verified"
+                    item["is_true_positive"] = verification == "Confirmed"
+                else:
+                    item["verification_status"] = "unsure"
+                    item["is_true_positive"] = None
+                if verified_by is not None:
+                    item["verified_by"] = verified_by
                 if verified_label is not None:
                     item["verified_label"] = verified_label
+                if alcohol_wash_mites_per_100 is not None:
+                    item["alcohol_wash_mites_per_100"] = round(float(alcohol_wash_mites_per_100), 3)
                 updated = True
             rows.append(item)
 
         if updated:
             self.queue_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         return updated
+
+    @staticmethod
+    def is_eligible_for_training(record: Dict[str, Any]) -> bool:
+        """
+        PRD-08 Section 2 Rule 1 (Anti-Hallucination Governance):
+        Only records with `verification_status` in `{"farmer_verified", "corroborated_multimodal"}`
+        are eligible for supervised fine-tuning or distillation. Explicitly rejects
+        `pending`, `unsure`, `unverified`, or raw LLM/single-sensor entries.
+        """
+        status = str(record.get("verification_status", "")).strip().lower()
+        if status not in VERIFIED_TRAINING_STATUSES:
+            return False
+
+        source = str(record.get("source", "")).strip().lower()
+        if source in UNTRUSTED_RAW_SOURCES and status != "farmer_verified":
+            return False
+
+        if status == "corroborated_multimodal" and record.get("modality_disagreement") is True:
+            return False
+
+        farmer_ver = record.get("farmer_verification")
+        if farmer_ver == "Unsure":
+            return False
+        if status == "farmer_verified" and farmer_ver not in {"Confirmed", "False Alarm"}:
+            return False
+        return True
+
+    def export_verified_records(self, output_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+        """Exports strictly verified records eligible for PRD-08 training/distillation."""
+        eligible = [item for item in self.list_items() if self.is_eligible_for_training(item)]
+        if output_path is not None:
+            out = Path(output_path)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            content = "\n".join(json.dumps(r) for r in eligible) + ("\n" if eligible else "")
+            out.write_text(content, encoding="utf-8")
+        return eligible
 
     def list_items(self) -> List[Dict[str, Any]]:
         if not self.queue_path.exists():

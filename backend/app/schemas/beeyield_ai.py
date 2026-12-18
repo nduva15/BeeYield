@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 AppLocale = Literal["en", "sw"]
@@ -353,6 +353,7 @@ class CopilotAnalyzeResponse(BaseModel):
 class ActiveLearningVerifyRequest(BaseModel):
     sample_id: str = Field(..., min_length=3, max_length=128)
     hive_id: str = Field(..., min_length=2, max_length=64)
+    apiary_id: Optional[str] = Field(default=None, max_length=64)
     hive_type: HiveType
     lighting_bucket: LightingBucket
     verdict: VerificationVerdict
@@ -360,6 +361,23 @@ class ActiveLearningVerifyRequest(BaseModel):
     queen_or_eggs_seen: Optional[bool] = None
     notes: str = Field(default="", max_length=500)
     captured_at: datetime
+
+    @field_validator("lighting_bucket", mode="before")
+    @classmethod
+    def _normalize_legacy_lighting_bucket(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            norm = value.strip().lower()
+            if norm == "noon":
+                return "noon_glare"
+            return norm
+        return value
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _coerce_null_notes(cls, value: Any) -> Any:
+        if value is None:
+            return ""
+        return value
 
 
 class ActiveLearningVerifyResponse(BaseModel):

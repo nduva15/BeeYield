@@ -1260,5 +1260,108 @@ class TestApicultureBiologyAndBiophysics:
         assert risk_h["estimated_water_activity_aw"] > 0.63
 
 
+def test_shadow_pilot_and_calibrate_fusion_fail_closed_and_filter_unverified(tmp_path: Path) -> None:
+    import json
+    from fusion.calibrate_fusion import calibrate_from_log
+
+    # 1. Shadow pilot fails closed on empty events
+    empty_sla = evaluate_shadow_pilot([], num_hives=20, duration_days=30.0)
+    assert empty_sla["total_events_evaluated"] == 0
+    assert empty_sla["release_ready"] is False
+
+    # 2. calibrate_from_log fails closed on empty/missing log
+    empty_log = tmp_path / "empty_fusion_log.jsonl"
+    empty_report = calibrate_from_log(empty_log, observation_days=30.0)
+    assert empty_report["total_records"] == 0
+    assert empty_report["meets_prd_target"] is False
+
+    # 3. calibrate_from_log excludes unverified/unsure records and respects sms_dispatched=False
+    mixed_log = tmp_path / "mixed_fusion_log.jsonl"
+    rows = [
+        {
+            "hive_id": "KIB-01",
+            "predicted_label": "robbing_critical",
+            "fused_probability": 0.96,
+            "is_true_positive": True,
+            "sms_dispatched": True,
+            "verification_status": "farmer_verified",
+        },
+        {
+            "hive_id": "KIB-02",
+            "predicted_label": "swarm_urgent",
+            "fused_probability": 0.94,
+            "is_true_positive": True,
+            "sms_dispatched": True,
+            "verification_status": "corroborated_multimodal",
+        },
+        # High probability but sms_dispatched=False (e.g. suppressed to watch_list) -> NOT a false SMS alarm
+        {
+            "hive_id": "KIB-03",
+            "predicted_label": "queenless_alert",
+            "fused_probability": 0.85,
+            "is_true_positive": False,
+            "sms_dispatched": False,
+            "verification_status": "farmer_verified",
+        },
+        # Must be filtered out: pending/unverified and unsure verdict
+        {
+            "hive_id": "KIB-04",
+            "predicted_label": "varroa_action",
+            "fused_probability": 0.92,
+            "is_true_positive": False,
+            "sms_dispatched": True,
+            "verification_status": "pending",
+        },
+        {
+            "hive_id": "KIB-05",
+            "predicted_label": "varroa_action",
+            "fused_probability": 0.91,
+            "is_true_positive": False,
+            "verdict": "unsure",
+            "verification_status": "farmer_verified",
+        },
+        # Must be filtered out: raw unverified telemetry lacking ground truth, explicit null status, or LLM self-promotion
+        {
+            "hive_id": "KIB-06",
+            "predicted_label": "swarm_urgent",
+            "fused_probability": 0.90,
+        },
+        {
+            "hive_id": "KIB-07",
+            "predicted_label": "swarm_urgent",
+            "fused_probability": 0.90,
+            "is_true_positive": False,
+            "verification_status": None,
+        },
+        {
+            "hive_id": "KIB-08",
+            "predicted_label": "robbing_critical",
+            "fused_probability": 0.92,
+            "is_true_positive": False,
+            "source": "ceba_chat",
+            "verification_status": "corroborated_multimodal",
+        },
+        # Verified verdict="confirmed" without explicit is_true_positive maps to True positive
+        {
+            "hive_id": "KIB-09",
+            "predicted_label": "varroa_action",
+            "fused_probability": 0.95,
+            "verdict": "confirmed",
+            "sms_dispatched": True,
+            "verification_status": "farmer_verified",
+        },
+    ]
+    mixed_log.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    report = calibrate_from_log(mixed_log, observation_days=30.0)
+    assert report["total_records"] == 4
+    assert report["false_alarms_per_hive_per_month"] == 0.0
+    assert set(report["recommended_priors"].keys()) == {
+        "robbing_critical",
+        "swarm_urgent",
+        "queenless_alert",
+        "varroa_action",
+    }
+
+
 
 

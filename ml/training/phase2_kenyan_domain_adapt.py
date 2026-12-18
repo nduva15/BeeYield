@@ -24,8 +24,18 @@ from ml.training.phase1_dataset_and_pretrain import (
 )
 
 VALID_HIVE_TYPES = {"langstroth", "ktbh", "log"}
-VALID_LIGHTING_BUCKETS = {"dawn", "noon", "dusk"}
+VALID_LIGHTING_BUCKETS = {"dawn", "noon_glare", "shade", "dusk"}
 VALID_VERDICTS = {"confirmed", "false_alarm", "unsure"}
+ALLOWED_TRAINING_VERIFICATION_STATUSES = {"farmer_verified", "corroborated_multimodal"}
+UNTRUSTED_AUTO_SOURCES = {
+    "raw_llm",
+    "llm_unverified",
+    "ceba_chat",
+    "beevision",
+    "framesense",
+    "fusion_disagreement",
+    "uncorroborated_single_sensor",
+}
 
 
 @dataclass(frozen=True)
@@ -59,7 +69,11 @@ def classify_coloss_varroa_band(mites_per_300_bees: Optional[float]) -> Dict[str
 
 
 def load_verified_active_learning_jsonl(jsonl_path: Path) -> List[Dict[str, Any]]:
-    """Loads verified Kenyan active-learning samples, excluding 'unsure' labels from supervised fine-tuning."""
+    """
+    Loads verified Kenyan active-learning samples, enforcing PRD-08 anti-hallucination
+    governance: excludes 'unsure' labels and rejects any record whose explicit
+    `verification_status` is not in `{"farmer_verified", "corroborated_multimodal"}`.
+    """
     if not jsonl_path.exists():
         return []
     records: List[Dict[str, Any]] = []
@@ -68,16 +82,38 @@ def load_verified_active_learning_jsonl(jsonl_path: Path) -> List[Dict[str, Any]
         if not line:
             continue
         item = json.loads(line)
+        if "verification_status" in item:
+            explicit_status = item["verification_status"]
+            if explicit_status is None:
+                continue
+            norm_status = str(explicit_status).lower().strip()
+            if norm_status not in ALLOWED_TRAINING_VERIFICATION_STATUSES:
+                continue
+        else:
+            norm_status = "farmer_verified"
+
+        source = str(item.get("source", "")).lower().strip()
+        if source in UNTRUSTED_AUTO_SOURCES and norm_status != "farmer_verified":
+            continue
+
         verdict = str(item.get("verdict", "")).lower().strip()
         if verdict not in {"confirmed", "false_alarm"}:
             continue
         hive_id = str(item.get("hive_id", "")).strip()
         if not hive_id:
             continue
+        raw_apiary_id = item.get("apiary_id")
+        apiary_id = (
+            str(raw_apiary_id).strip()
+            if raw_apiary_id is not None and str(raw_apiary_id).strip()
+            else None
+        )
         hive_type = str(item.get("hive_type", "langstroth")).lower().strip()
         if hive_type not in VALID_HIVE_TYPES:
             hive_type = "langstroth"
         lighting = str(item.get("lighting_bucket", "dawn")).lower().strip()
+        if lighting == "noon":
+            lighting = "noon_glare"
         if lighting not in VALID_LIGHTING_BUCKETS:
             lighting = "dawn"
         wash = classify_coloss_varroa_band(item.get("wash_mites_per_300_bees"))
@@ -85,10 +121,12 @@ def load_verified_active_learning_jsonl(jsonl_path: Path) -> List[Dict[str, Any]
             {
                 "sample_id": item.get("sample_id"),
                 "hive_id": hive_id,
+                "apiary_id": apiary_id,
                 "hive_type": hive_type,
                 "lighting_bucket": lighting,
                 "stratum_key": f"{hive_type}:{lighting}",
                 "verdict": verdict,
+                "verification_status": norm_status,
                 "coloss_infestation_pct": wash["infestation_pct"],
                 "coloss_risk_band": wash["risk_band"],
                 "queen_or_eggs_seen": item.get("queen_or_eggs_seen"),

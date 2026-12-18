@@ -583,6 +583,112 @@ class TestPRD05MultimodalFusion:
         assert res.active_modalities == ("sound",)
         assert res.fused_prob > 0.85
 
+    def test_bayesian_fuser_skips_non_finite_modality_and_prior(self) -> None:
+        fuser = BayesianLogOddsFuser(min_quality_threshold=0.35)
+        res = fuser.fuse(
+            prior=0.10,
+            evidences=[
+                ModalityEvidence("sound", 0.88, quality=0.95, weight=1.0),
+                ModalityEvidence("vision_nan", float("nan"), quality=0.95, weight=1.0),
+                ModalityEvidence("thermal_inf", 0.80, quality=float("inf"), weight=1.0),
+                ModalityEvidence("weight_nan", 0.70, quality=0.90, weight=float("nan")),
+            ],
+        )
+        assert math.isfinite(res.fused_prob)
+        assert res.active_modalities == ("sound",)
+        assert res.fused_prob > 0.80
+
+        res_bad_prior = fuser.fuse(
+            prior=float("nan"),
+            evidences=[ModalityEvidence("sound", 0.90, quality=0.90, weight=1.0)],
+        )
+        assert math.isfinite(res_bad_prior.fused_prob)
+        assert res_bad_prior.fused_prob > 0.50
+
+    def test_persistence_guards_out_of_order_timestamps_without_rewinding(self) -> None:
+        engine = MultimodalFusionEngine()
+        w_nom, t_nom = _make_nominal_weight_and_thermal()
+        state = HivePersistenceState(
+            last_eval_epoch_s=1700005000.0,
+            queenless_roaring_hours=12.0,
+            consecutive_piping_windows=1,
+        )
+        engine.evaluate(
+            hive_id="KBZ-OOO-01",
+            timestamp_s=1700001000.0,  # out-of-order replay (4000s older)
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(available=True, quality_score=0.90),
+            thermal=t_nom,
+            weight=w_nom,
+            state=state,
+        )
+        assert state.last_eval_epoch_s == 1700005000.0
+        assert state.queenless_roaring_hours == 12.0
+        assert state.consecutive_piping_windows == 1
+
+        # Non-finite timestamp must never poison last_eval_epoch_s
+        engine.evaluate(
+            hive_id="KBZ-OOO-01",
+            timestamp_s=float("nan"),
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(available=True, quality_score=0.90),
+            thermal=t_nom,
+            weight=w_nom,
+            state=state,
+        )
+        assert state.last_eval_epoch_s == 1700005000.0
+        assert state.queenless_roaring_hours == 12.0
+
+    def test_cast_swarm_disagreement_routes_to_active_learning_queue(self) -> None:
+        engine = MultimodalFusionEngine()
+        w_nom, t_nom = _make_nominal_weight_and_thermal()
+        t0 = 1700003600.0
+
+        # 1. Borderline single-window virgin-queen piping (no queen cells) -> cast_swarm AL queue
+        dec_borderline = engine.evaluate(
+            hive_id="KBZ-CAST-AL-00",
+            timestamp_s=t0,
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(
+                available=True,
+                quality_score=0.90,
+                queen_tooting_prob=0.72,
+                queen_quacking_prob=0.05,
+            ),
+            thermal=t_nom,
+            weight=w_nom,
+            state=HivePersistenceState(),
+        )
+        assert dec_borderline.status == EventDecisionStatus.ACTIVE_LEARNING_QUEUE
+        assert dec_borderline.route_to_active_learning is True
+        assert dec_borderline.evidence["flagged_pathway"] == "cast_swarm"
+
+        # 2. Disagreement between persisted queen cell (0.72) and quiet piping (0.01) -> cast_swarm AL queue
+        state = HivePersistenceState(
+            last_queen_cell_epoch_s=t0 - 3600.0,
+            recent_queen_cell_count=1,
+            recent_queen_cell_quality=0.90,
+        )
+        dec_disagree = engine.evaluate(
+            hive_id="KBZ-CAST-AL-01",
+            timestamp_s=t0,
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(
+                available=True,
+                quality_score=0.90,
+                prime_swarm_500_600hz_prob=0.50,
+                queen_tooting_prob=0.01,
+                queen_quacking_prob=0.01,
+            ),
+            thermal=compute_thermal_phenology([], []),  # unavailable thermal isolates cast_swarm disagreement
+            weight=w_nom,
+            state=state,
+        )
+        assert dec_disagree.status == EventDecisionStatus.ACTIVE_LEARNING_QUEUE
+        assert dec_disagree.route_to_active_learning is True
+        assert dec_disagree.evidence["flagged_pathway"] == "cast_swarm"
+        assert dec_disagree.disagreement_score >= 0.35
+
 
 class TestEndToEndMultimodalIntegration:
     def test_e2e_varroa_burst_confirmation_and_clinical_disclosure(self) -> None:

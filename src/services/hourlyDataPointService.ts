@@ -60,7 +60,13 @@ export interface HiveSatelliteForagePayload {
   rings_m: number[];
   fetched_at: string;
   satellite_provider: string;
-  satellite_status: "valid" | "ready" | "cloud_masked" | "awaiting_pass" | "awaiting_cdse_credentials";
+  satellite_status:
+    | "valid"
+    | "ready"
+    | "cloud_masked"
+    | "awaiting_pass"
+    | "awaiting_cdse_credentials"
+    | "cdse_auth_failed";
   satellite_scene_date: string | null;
   scene_age_days?: number | null;
   cloud_cover_pct?: number | null;
@@ -232,6 +238,18 @@ const SYNC_COOLDOWN_MS = 10 * 60 * 1000;
 const _forageMemoryCache = new Map<string, { ts: number; data: HiveSatelliteForagePayload }>();
 const _forageInFlight = new Map<string, Promise<HiveSatelliteForagePayload>>();
 const _lastSyncTsByKey = new Map<string, number>();
+
+function normalizeDbSatelliteStatus(status?: string | null): string {
+  if (
+    status === "valid" ||
+    status === "cloud_masked" ||
+    status === "awaiting_pass" ||
+    status === "awaiting_cdse_credentials"
+  ) {
+    return status;
+  }
+  return "awaiting_cdse_credentials";
+}
 
 function localDateKey(d = new Date()): string {
   const y = d.getFullYear();
@@ -702,13 +720,13 @@ export function buildUserHourlyHiveDataPoints(params: {
         so2: weather.airQuality?.so2 ?? null,
         satellite_status: forage?.satellite_status || "awaiting_cdse_credentials",
         satellite_scene_date: forage?.satellite_scene_date ?? null,
-        ndvi_core_250m: forage?.ndvi_core_250m ?? null,
-        ndvi_forage_1500m: forage?.ndvi_forage_1500m ?? null,
-        ndvi_delta_14d: forage?.ndvi_delta_14d ?? null,
-        evi_forage_1500m: forage?.evi_forage_1500m ?? null,
-        ndmi_canopy_moisture: forage?.ndmi_canopy_moisture ?? null,
-        ndwi_surface_water: forage?.ndwi_surface_water ?? null,
-        yellowness_bloom_index: forage?.yellowness_bloom_index ?? null,
+        ndvi_core_250m: forage?.satellite_status === "valid" ? (forage.ndvi_core_250m ?? null) : null,
+        ndvi_forage_1500m: forage?.satellite_status === "valid" ? (forage.ndvi_forage_1500m ?? null) : null,
+        ndvi_delta_14d: forage?.satellite_status === "valid" ? (forage.ndvi_delta_14d ?? null) : null,
+        evi_forage_1500m: forage?.satellite_status === "valid" ? (forage.evi_forage_1500m ?? null) : null,
+        ndmi_canopy_moisture: forage?.satellite_status === "valid" ? (forage.ndmi_canopy_moisture ?? null) : null,
+        ndwi_surface_water: forage?.satellite_status === "valid" ? (forage.ndwi_surface_water ?? null) : null,
+        yellowness_bloom_index: forage?.satellite_status === "valid" ? (forage.yellowness_bloom_index ?? null) : null,
         satellite_cloud_cover_pct: forage?.cloud_cover_pct ?? null,
         cropland_share_pct: forage?.cropland_share_pct ?? null,
         woodland_forage_pct: forage?.woodland_forage_pct ?? null,
@@ -896,10 +914,21 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
         : null;
 
   const waterBal = today?.waterBalanceMm ?? null;
+  const hasValidSat = params.forage?.satellite_status === "valid";
+  const satNdmi = hasValidSat ? (params.forage?.ndmi_canopy_moisture ?? null) : null;
+  const satDelta14d = hasValidSat ? (params.forage?.ndvi_delta_14d ?? null) : null;
   const forageDearthRisk: "low" | "moderate" | "high" =
-    waterBal !== null && waterBal < -6 && (soilMoisturePct ?? 50) < 15
+    (satNdmi !== null && satNdmi < 0.0) ||
+    (satNdmi !== null && satNdmi < 0.05 && satDelta14d !== null && satDelta14d < -0.08) ||
+    (waterBal !== null &&
+      waterBal < -6 &&
+      ((soilMoisturePct !== null && soilMoisturePct < 15) ||
+        (satNdmi !== null && satNdmi < 0.05) ||
+        (satDelta14d !== null && satDelta14d < -0.08)))
       ? "high"
-      : waterBal !== null && waterBal < -3
+      : (satNdmi !== null && satNdmi < 0.2) ||
+          (satDelta14d !== null && satDelta14d < -0.05) ||
+          (waterBal !== null && waterBal < -3)
         ? "moderate"
         : "low";
 
@@ -941,7 +970,7 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
     avg_vpd_kpa: params.weather.vpdKpa ?? null,
     soil_moisture_pct: soilMoisturePct,
     satellite_status: params.forage?.satellite_status || "awaiting_cdse_credentials",
-    ndvi_forage_1500m: params.forage?.ndvi_forage_1500m ?? null,
+    ndvi_forage_1500m: hasValidSat ? (params.forage?.ndvi_forage_1500m ?? null) : null,
     forage_dearth_risk: forageDearthRisk,
     summary_text: summaryText,
     ceba_training_synced: false,
@@ -1047,7 +1076,7 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
           water_balance_mm: report.water_balance_mm,
           avg_vpd_kpa: report.avg_vpd_kpa,
           soil_moisture_pct: report.soil_moisture_pct,
-          satellite_status: report.satellite_status,
+          satellite_status: normalizeDbSatelliteStatus(report.satellite_status),
           ndvi_forage_1500m: report.ndvi_forage_1500m,
           forage_dearth_risk: report.forage_dearth_risk,
           summary_text: report.summary_text,
@@ -1093,7 +1122,7 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
           soil_moisture_9_to_27: pt.soil_moisture_9_to_27,
           us_aqi: pt.us_aqi,
           pm2_5: pt.pm2_5,
-          satellite_status: pt.satellite_status === "cdse_auth_failed" ? "awaiting_cdse_credentials" : pt.satellite_status,
+          satellite_status: normalizeDbSatelliteStatus(pt.satellite_status),
           satellite_scene_date: pt.satellite_scene_date,
           ndvi_core_250m: pt.ndvi_core_250m,
           ndvi_forage_1500m: pt.ndvi_forage_1500m,
@@ -1173,12 +1202,11 @@ export async function fetchAdminDailyDataPointsSummary(): Promise<{
     }
   }
 
-  // 2. Backend live summary (attaches verified admin JWT for sole-admin middleware)
+  // 2. Backend live summary (attaches verified admin JWT across all Supabase clients)
   try {
     let authHeaders: Record<string, string> = {};
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData?.session?.access_token;
+      const token = await getActiveBearerToken();
       if (token) authHeaders = { Authorization: `Bearer ${token}` };
     } catch {
       // ignore session lookup errors
@@ -1221,8 +1249,11 @@ export async function fetchAdminDailyDataPointsSummary(): Promise<{
         for (const r of data) {
           const key = `${r.user_id}::${r.apiary_id || r.apiary_name || "default"}`;
           // Prefer today's report, otherwise latest report per user+apiary
-          if (!byUserApiary.has(key) || r.report_date === todayKey) {
-            if (!byUserApiary.has(key)) byUserApiary.set(key, r);
+          const existing = byUserApiary.get(key);
+          if (!existing) {
+            byUserApiary.set(key, r);
+          } else if (r.report_date === todayKey && existing.report_date !== todayKey) {
+            byUserApiary.set(key, r);
           }
         }
         const aggByUser = new Map<string, AdminUserDailySummaryRow>();

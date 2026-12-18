@@ -46,6 +46,24 @@ export function resolveNotificationAction(input: NotificationPromptInput): Notif
     };
   }
 
+  if (
+    haystack.includes("beevision") ||
+    haystack.includes("framesense") ||
+    haystack.includes("comb photo") ||
+    haystack.includes("image analysis") ||
+    haystack.includes("varroa") ||
+    haystack.includes("mite") ||
+    haystack.includes("brood solidity") ||
+    haystack.includes("spotty brood") ||
+    haystack.includes("foulbrood")
+  ) {
+    return {
+      tab: "beevision-lab",
+      label: "Open Image Analysis",
+      hint: "Inspect BeeVision comb scan findings and verify Varroa/brood overlays.",
+    };
+  }
+
   if (haystack.includes("weather") || haystack.includes("wind") || haystack.includes("rain") || haystack.includes("flight")) {
     return {
       tab: "flight-map",

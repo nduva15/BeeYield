@@ -20,6 +20,7 @@ export type BloomPhenologyStage =
   | "post_bloom";
 
 export interface LinkedBloomPhenology {
+  userId?: string;
   cropId: string;
   cropName: string;
   region: string;
@@ -40,6 +41,7 @@ export interface LinkedBloomPhenology {
 }
 
 export interface LinkedPollinationScenario {
+  userId?: string;
   sourceTool: "pollination-engine" | "precision-drilldown" | "pollination-calcs" | "bloom-phenology";
   cropId: string;
   cropName: string;
@@ -71,6 +73,116 @@ export interface LinkedPollinationScenario {
 const BLOOM_STORAGE_KEY = "beeyield_linked_bloom_phenology_v1";
 const SCENARIO_STORAGE_KEY = "beeyield_linked_pollination_scenario_v1";
 export const BLOOM_POLLINATION_SYNC_EVENT = "beeyield:bloom-pollination-sync";
+
+const AUTH_STORAGE_KEYS = [
+  "sb-auth-token-beeyield",
+  "sb-auth-token-ceba",
+  "sb-auth-token-shop",
+] as const;
+
+/**
+ * Synchronously resolves the active authenticated Supabase user ID from persisted
+ * session tokens so callers that omit `userId` still write/read user-scoped storage
+ * keys matching `ceba-intelligence.ts` (`readUserScopedBridgeRecord`).
+ */
+export function resolveActiveUserScope(): string | null {
+  if (typeof window === "undefined") return null;
+  const extractUserId = (raw: string | null): string | null => {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      const uid =
+        parsed?.user?.id ??
+        parsed?.currentSession?.user?.id ??
+        parsed?.session?.user?.id;
+      return typeof uid === "string" && uid.trim() ? uid.trim() : null;
+    } catch {
+      return null;
+    }
+  };
+  try {
+    for (const key of AUTH_STORAGE_KEYS) {
+      const uid = extractUserId(localStorage.getItem(key));
+      if (uid) return uid;
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !/^sb-[a-z0-9_-]+-auth-token$/i.test(key)) continue;
+      const uid = extractUserId(localStorage.getItem(key));
+      if (uid) return uid;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return null;
+}
+
+function getStorageScope(userId?: string | null): string {
+  const explicit = typeof userId === "string" ? userId.trim() : "";
+  if (explicit) return explicit;
+  return resolveActiveUserScope() || "guest";
+}
+
+function scopedKey(baseKey: string, scope: string): string {
+  return `${baseKey}:${scope}`;
+}
+
+function readScopedRecord<T extends { userId?: string }>(
+  baseKey: string,
+  userId?: string | null
+): T | null {
+  if (typeof window === "undefined") return null;
+  const scope = getStorageScope(userId);
+  try {
+    const scopedRaw = localStorage.getItem(scopedKey(baseKey, scope));
+    if (scopedRaw) {
+      return JSON.parse(scopedRaw) as T;
+    }
+    // Legacy unscoped fallback ONLY if explicitly tagged with this exact userId.
+    if (scope !== "guest") {
+      const legacyRaw = localStorage.getItem(baseKey);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (parsed && typeof parsed === "object" && parsed.userId === scope) {
+          return parsed as T;
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function clearScopedBloomPollinationStorage(userId?: string | null): void {
+  if (typeof window === "undefined") return;
+  const scope = getStorageScope(userId);
+  try {
+    localStorage.removeItem(scopedKey(BLOOM_STORAGE_KEY, scope));
+    localStorage.removeItem(scopedKey(SCENARIO_STORAGE_KEY, scope));
+    if (scope !== "guest") {
+      for (const baseKey of [BLOOM_STORAGE_KEY, SCENARIO_STORAGE_KEY]) {
+        const legacyRaw = localStorage.getItem(baseKey);
+        if (!legacyRaw) continue;
+        try {
+          const parsed = JSON.parse(legacyRaw);
+          if (parsed && typeof parsed === "object" && parsed.userId === scope) {
+            localStorage.removeItem(baseKey);
+          }
+        } catch {
+          // ignore malformed legacy entry
+        }
+      }
+    }
+    window.dispatchEvent(
+      new CustomEvent(BLOOM_POLLINATION_SYNC_EVENT, {
+        detail: { type: "clear", scope },
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function resolveBloomStage(params: {
   bloomStart?: string | null;
@@ -146,19 +258,24 @@ export function resolveBloomStage(params: {
   };
 }
 
-export function saveLinkedBloomPhenology(input: {
-  cropIdOrName: string;
-  region?: string;
-  zoneLabel?: string;
-  observedOn?: string;
-  bloomStart?: string | null;
-  peakBloom?: string | null;
-  bloomEnd?: string | null;
-  intensity: number;
-  anchorLat?: number | null;
-  anchorLng?: number | null;
-  notes?: string | null;
-}): LinkedBloomPhenology {
+export function saveLinkedBloomPhenology(
+  input: {
+    userId?: string | null;
+    cropIdOrName: string;
+    region?: string;
+    zoneLabel?: string;
+    observedOn?: string;
+    bloomStart?: string | null;
+    peakBloom?: string | null;
+    bloomEnd?: string | null;
+    intensity: number;
+    anchorLat?: number | null;
+    anchorLng?: number | null;
+    notes?: string | null;
+  },
+  userId?: string | null
+): LinkedBloomPhenology {
+  const scope = getStorageScope(userId ?? input.userId);
   const spec = getScientificCrop(input.cropIdOrName);
   const resolved = resolveBloomStage({
     bloomStart: input.bloomStart,
@@ -168,6 +285,7 @@ export function saveLinkedBloomPhenology(input: {
   });
 
   const payload: LinkedBloomPhenology = {
+    userId: scope !== "guest" ? scope : undefined,
     cropId: spec.id,
     cropName: spec.name,
     region: input.region || spec.regionFocus,
@@ -189,10 +307,10 @@ export function saveLinkedBloomPhenology(input: {
 
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(BLOOM_STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(scopedKey(BLOOM_STORAGE_KEY, scope), JSON.stringify(payload));
       window.dispatchEvent(
         new CustomEvent(BLOOM_POLLINATION_SYNC_EVENT, {
-          detail: { type: "bloom", payload },
+          detail: { type: "bloom", scope, payload },
         })
       );
     } catch {
@@ -202,30 +320,26 @@ export function saveLinkedBloomPhenology(input: {
   return payload;
 }
 
-export function getLinkedBloomPhenology(): LinkedBloomPhenology | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(BLOOM_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as LinkedBloomPhenology;
-  } catch {
-    return null;
-  }
+export function getLinkedBloomPhenology(userId?: string | null): LinkedBloomPhenology | null {
+  return readScopedRecord<LinkedBloomPhenology>(BLOOM_STORAGE_KEY, userId);
 }
 
 export function saveLinkedPollinationScenario(
-  scenario: Omit<LinkedPollinationScenario, "updatedAt">
+  scenario: Omit<LinkedPollinationScenario, "updatedAt">,
+  userId?: string | null
 ): LinkedPollinationScenario {
+  const scope = getStorageScope(userId ?? scenario.userId);
   const payload: LinkedPollinationScenario = {
     ...scenario,
+    userId: scope !== "guest" ? scope : undefined,
     updatedAt: new Date().toISOString(),
   };
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(scopedKey(SCENARIO_STORAGE_KEY, scope), JSON.stringify(payload));
       window.dispatchEvent(
         new CustomEvent(BLOOM_POLLINATION_SYNC_EVENT, {
-          detail: { type: "scenario", payload },
+          detail: { type: "scenario", scope, payload },
         })
       );
     } catch {
@@ -235,15 +349,10 @@ export function saveLinkedPollinationScenario(
   return payload;
 }
 
-export function getLinkedPollinationScenario(): LinkedPollinationScenario | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(SCENARIO_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as LinkedPollinationScenario;
-  } catch {
-    return null;
-  }
+export function getLinkedPollinationScenario(
+  userId?: string | null
+): LinkedPollinationScenario | null {
+  return readScopedRecord<LinkedPollinationScenario>(SCENARIO_STORAGE_KEY, userId);
 }
 
 export function subscribeBloomPollinationSync(
@@ -263,9 +372,10 @@ export function buildCebaPollinationPrompt(params: {
   bloom?: LinkedBloomPhenology | null;
   scenario?: LinkedPollinationScenario | null;
   questionFocus?: string;
+  userId?: string | null;
 }): string {
-  const bloom = params.bloom ?? getLinkedBloomPhenology();
-  const scenario = params.scenario ?? getLinkedPollinationScenario();
+  const bloom = params.bloom ?? getLinkedBloomPhenology(params.userId);
+  const scenario = params.scenario ?? getLinkedPollinationScenario(params.userId);
   const cropId = scenario?.cropId || bloom?.cropId || "mango";
   const spec = getScientificCrop(cropId);
   const pheno = getCropPhenologyProfile(cropId);

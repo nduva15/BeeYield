@@ -6,7 +6,8 @@
  * dispatches daily summary emails to timothy@beeyield.com & info@beeyield.com.
  */
 
-import { supabaseBeeYield } from "@/lib/supabase";
+import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
+import { PRIVATE_ADMIN_PATH } from "@/config/constants";
 
 export const DEFAULT_ADMIN_DIGEST_EMAILS = [
   "timothy@beeyield.com",
@@ -147,61 +148,92 @@ export function saveAdminDigestPreference(
   return next;
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function resolveAdminAccessToken(): Promise<string | null> {
+  const clients = [supabaseCEBA, supabaseBeeYield, supabaseShop];
+  for (const client of clients) {
+    if (!client?.auth?.getSession) continue;
+    try {
+      const { data } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (typeof token === "string" && token.trim()) {
+        return token.trim();
+      }
+    } catch {
+      // ignore and try next Supabase client
+    }
+  }
+  return null;
+}
+
 export function buildAdminDailyDigestHtml(pulse: AdminLivePulse): {
   subject: string;
   html: string;
   markdown: string;
 } {
   const today = new Date().toISOString().slice(0, 10);
+  const safeToday = escapeHtml(today);
+  const adminPortalUrl = PRIVATE_ADMIN_PATH
+    ? `https://www.beeyield.com${PRIVATE_ADMIN_PATH}`
+    : "https://www.beeyield.com";
+  const safeAdminPortalUrl = escapeHtml(adminPortalUrl);
   const subject = `BeeYield Ceba AI Daily Digest (${today}) — ${pulse.orders24h.length} New Orders · ${pulse.contacts24h.length} Contacts · ${pulse.subscribers24h.length} Signups`;
 
   const orderRowsHtml = pulse.orders24h.slice(0, 6).map(
     (o) =>
-      `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${o.customer_name || o.buyer_name || o.email || "Customer"}</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">KES ${(Number(o.total_amount ?? o.total ?? 0)).toLocaleString()}</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${o.status || "pending"}</td></tr>`
+      `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(o.customer_name || o.buyer_name || o.email || "Customer")}</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">KES ${escapeHtml((Number(o.total_amount ?? o.total ?? 0)).toLocaleString())}</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(o.status || "pending")}</td></tr>`
   ).join("");
 
   const contactRowsHtml = pulse.contacts24h.slice(0, 6).map(
     (c) =>
-      `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${c.name || "Visitor"} (${c.email || "—"})</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${c.subject || c.topic || "General Inquiry"}</td></tr>`
+      `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(c.name || "Visitor")} (${escapeHtml(c.email || "—")})</td><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(c.subject || c.topic || "General Inquiry")}</td></tr>`
   ).join("");
 
   const subListHtml = pulse.subscribers24h
     .slice(0, 10)
-    .map((s) => `<li style="margin-bottom:4px;">${s.email || s.subscriber_email || "Subscriber"}</li>`)
+    .map((s) => `<li style="margin-bottom:4px;">${escapeHtml(s.email || s.subscriber_email || "Subscriber")}</li>`)
     .join("");
 
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:660px;margin:0 auto;color:#111827;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
       <div style="background:#12261E;color:#ffffff;padding:20px 24px;border-bottom:3px solid #F59E0B;">
         <h2 style="margin:0;font-size:18px;">BeeYield · Ceba AI Daily Admin Briefing</h2>
-        <p style="margin:4px 0 0;font-size:12px;color:#D1FAE5;">Daily Operations Summary · ${today}</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#D1FAE5;">Daily Operations Summary · ${safeToday}</p>
       </div>
       <div style="padding:20px 24px;">
         <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">
           <tr>
             <td style="padding:10px;background:#F5F7F6;border:1px solid #E5E7EB;text-align:center;">
-              <div style="font-size:20px;font-weight:700;color:#12261E;">${pulse.orders24h.length}</div>
-              <div style="font-size:11px;color:#4B5563;">New Orders (24h)<br/>${pulse.pendingOrders.length} pending</div>
+              <div style="font-size:20px;font-weight:700;color:#12261E;">${escapeHtml(pulse.orders24h.length)}</div>
+              <div style="font-size:11px;color:#4B5563;">New Orders (24h)<br/>${escapeHtml(pulse.pendingOrders.length)} pending</div>
             </td>
             <td style="padding:10px;background:#F5F7F6;border:1px solid #E5E7EB;text-align:center;">
-              <div style="font-size:20px;font-weight:700;color:#12261E;">${pulse.contacts24h.length}</div>
-              <div style="font-size:11px;color:#4B5563;">New Contacts (24h)<br/>${pulse.openContacts.length} open</div>
+              <div style="font-size:20px;font-weight:700;color:#12261E;">${escapeHtml(pulse.contacts24h.length)}</div>
+              <div style="font-size:11px;color:#4B5563;">New Contacts (24h)<br/>${escapeHtml(pulse.openContacts.length)} open</div>
             </td>
             <td style="padding:10px;background:#F5F7F6;border:1px solid #E5E7EB;text-align:center;">
-              <div style="font-size:20px;font-weight:700;color:#12261E;">${pulse.subscribers24h.length}</div>
-              <div style="font-size:11px;color:#4B5563;">Newsletter Signups<br/>${pulse.totalSubscribersCount} total</div>
+              <div style="font-size:20px;font-weight:700;color:#12261E;">${escapeHtml(pulse.subscribers24h.length)}</div>
+              <div style="font-size:11px;color:#4B5563;">Newsletter Signups<br/>${escapeHtml(pulse.totalSubscribersCount)} total</div>
             </td>
             <td style="padding:10px;background:#F5F7F6;border:1px solid #E5E7EB;text-align:center;">
-              <div style="font-size:20px;font-weight:700;color:#12261E;">${pulse.pollination24h.length}</div>
-              <div style="font-size:11px;color:#4B5563;">Pollination Leads<br/>${pulse.pendingPollination.length} pending</div>
+              <div style="font-size:20px;font-weight:700;color:#12261E;">${escapeHtml(pulse.pollination24h.length)}</div>
+              <div style="font-size:11px;color:#4B5563;">Pollination Leads<br/>${escapeHtml(pulse.pendingPollination.length)} pending</div>
             </td>
           </tr>
         </table>
-        ${orderRowsHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Shop Orders (Last 24h · KES ${pulse.orders24hRevenueKes.toLocaleString()})</h3><table style="width:100%;border-collapse:collapse;font-size:12px;">${orderRowsHtml}</table>` : `<p style="font-size:12px;color:#6B7280;">No new shop orders in the last 24 hours (${pulse.pendingOrders.length} pending total).</p>`}
-        ${contactRowsHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Contact Inquiries (Last 24h)</h3><table style="width:100%;border-collapse:collapse;font-size:12px;">${contactRowsHtml}</table>` : `<p style="font-size:12px;color:#6B7280;">No new contact form messages in the last 24 hours (${pulse.openContacts.length} open total).</p>`}
-        ${subListHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Newsletter Signups (Last 24h)</h3><ul style="font-size:12px;padding-left:18px;margin:0;">${subListHtml}</ul>` : `<p style="font-size:12px;color:#6B7280;">No new newsletter signups in the last 24 hours (${pulse.totalSubscribersCount} subscribers total).</p>`}
+        ${orderRowsHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Shop Orders (Last 24h · KES ${escapeHtml(pulse.orders24hRevenueKes.toLocaleString())})</h3><table style="width:100%;border-collapse:collapse;font-size:12px;">${orderRowsHtml}</table>` : `<p style="font-size:12px;color:#6B7280;">No new shop orders in the last 24 hours (${escapeHtml(pulse.pendingOrders.length)} pending total).</p>`}
+        ${contactRowsHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Contact Inquiries (Last 24h)</h3><table style="width:100%;border-collapse:collapse;font-size:12px;">${contactRowsHtml}</table>` : `<p style="font-size:12px;color:#6B7280;">No new contact form messages in the last 24 hours (${escapeHtml(pulse.openContacts.length)} open total).</p>`}
+        ${subListHtml ? `<h3 style="font-size:14px;color:#12261E;margin:16px 0 8px;">New Newsletter Signups (Last 24h)</h3><ul style="font-size:12px;padding-left:18px;margin:0;">${subListHtml}</ul>` : `<p style="font-size:12px;color:#6B7280;">No new newsletter signups in the last 24 hours (${escapeHtml(pulse.totalSubscribersCount)} subscribers total).</p>`}
         <div style="margin-top:22px;text-align:center;">
-          <a href="https://www.beeyield.com/admin" style="display:inline-block;background:#1B9157;color:#ffffff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Open BeeYield Admin Portal</a>
+          <a href="${safeAdminPortalUrl}" style="display:inline-block;background:#1B9157;color:#ffffff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Open BeeYield Admin Portal</a>
         </div>
       </div>
     </div>
@@ -279,8 +311,17 @@ export async function sendAdminDailyDigestEmail(params: {
   const { subject, html } = buildAdminDailyDigestHtml(params.pulse);
 
   try {
+    if (!supabaseBeeYield?.functions) {
+      return {
+        ok: false,
+        via: "fallback",
+        message: "Supabase BeeYield client is not configured for admin digest dispatch.",
+      };
+    }
+    const token = await resolveAdminAccessToken();
     const { data, error } = await supabaseBeeYield.functions.invoke("admin-ceba-daily-digest", {
       body: { recipients, subject, html },
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
     });
 
     if (!error && data?.ok) {

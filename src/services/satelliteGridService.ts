@@ -20,6 +20,7 @@ export const SATELLITE_GRID_CACHE_TTL_MS = 5 * 24 * 60 * 60 * 1000; // 5 days (S
 
 const DEFAULT_CELL_SIZE_M = 100;
 const DEFAULT_LOOKBACK_DAYS = 45;
+const DEFAULT_MAX_CELLS = 64;
 const MAX_CACHED_POLYGONS = 25;
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -106,6 +107,7 @@ export interface SatelliteTemporalWindow {
   ndmi: number | null;
   ndwi?: number | null;
   ybi?: number | null;
+  delta_ndvi_14d?: number | null;
   bloom_probability: number | null;
   spectral_status: SatelliteSpectralStatus | string;
   /** Exact backend property alias (`status`) from `api/_satellite_polygon_grid.py` */
@@ -187,6 +189,7 @@ export interface SatellitePolygonGridResponse {
   requested_cell_size_m?: number;
   effective_cell_size_m?: number;
   cell_count?: number;
+  max_cells?: number;
   lookback_days?: number;
   grid_geojson: SatelliteGridFeatureCollection;
   cells: SatelliteGridCellProperties[];
@@ -343,6 +346,7 @@ function buildOfflineTemporalWindows(): SatelliteTemporalWindow[] {
     ndmi: null,
     ndwi: null,
     ybi: null,
+    delta_ndvi_14d: null,
     bloom_probability: null,
     spectral_status: 'offline_unavailable',
     status: 'offline_unavailable',
@@ -354,6 +358,7 @@ function buildOfflineUnavailableResponse(
   reason: string,
   cellSizeM: number,
   lookbackDays: number,
+  maxCells: number = DEFAULT_MAX_CELLS,
 ): SatellitePolygonGridResponse {
   const nowIso = new Date().toISOString();
   return {
@@ -374,6 +379,7 @@ function buildOfflineUnavailableResponse(
     requested_cell_size_m: cellSizeM,
     effective_cell_size_m: cellSizeM,
     cell_count: 0,
+    max_cells: maxCells,
     lookback_days: lookbackDays,
     grid_geojson: {
       type: 'FeatureCollection',
@@ -473,6 +479,7 @@ function normalizeTemporalWindow(raw: Record<string, unknown>): SatelliteTempora
     ndmi: toNullableNumber(raw.ndmi),
     ndwi: toNullableNumber(raw.ndwi),
     ybi: toNullableNumber(raw.ybi),
+    delta_ndvi_14d: toNullableNumber(raw.delta_ndvi_14d),
     bloom_probability: toNullableNumber(raw.bloom_probability),
     spectral_status: status,
     status,
@@ -571,6 +578,7 @@ export function normalizeSatelliteGridResponse(
       ? raw.effective_cell_size_m
       : undefined,
     cell_count: isFiniteNumber(raw.cell_count) ? raw.cell_count : features.length,
+    max_cells: isFiniteNumber(raw.max_cells) ? raw.max_cells : undefined,
     lookback_days: isFiniteNumber(raw.lookback_days) ? raw.lookback_days : undefined,
     grid_geojson: {
       type: 'FeatureCollection',
@@ -654,12 +662,11 @@ function writeCacheEnvelope(envelope: StoredCacheEnvelope): void {
 }
 
 function getCachedPolygonGrid(
-  polygonHash: string,
   requestKey: string,
 ): SatellitePolygonGridResponse | null {
   const envelope = readCacheEnvelope();
   const now = Date.now();
-  const entry = envelope.entries[requestKey] ?? envelope.entries[polygonHash];
+  const entry = envelope.entries[requestKey];
   if (!entry || !entry.payload || typeof entry.expires_at !== 'number' || entry.expires_at <= now) {
     return null;
   }
@@ -695,9 +702,6 @@ function saveCachedPolygonGrid(
     payload,
   };
   envelope.entries[requestKey] = record;
-  if (record.polygon_hash && record.polygon_hash !== requestKey) {
-    envelope.entries[record.polygon_hash] = record;
-  }
   writeCacheEnvelope(envelope);
 }
 
@@ -728,11 +732,15 @@ export async function fetchSatellitePolygonGrid(
   const lookbackDays = isFiniteNumber(params.lookbackDays)
     ? Math.max(15, Math.min(90, Math.round(params.lookbackDays)))
     : DEFAULT_LOOKBACK_DAYS;
+  const maxCells =
+    isFiniteNumber(params.maxCells) && params.maxCells >= 1
+      ? Math.min(256, Math.round(params.maxCells))
+      : DEFAULT_MAX_CELLS;
   const forceRefresh = Boolean(params.forceRefresh);
 
   const openRing = normalizeOpenPolygonRing(params.polygon);
   const localHash = await computeLocalPolygonHash(params.polygon);
-  const requestKey = `${localHash}:${cellSizeM.toFixed(1)}:${lookbackDays}`;
+  const requestKey = `${localHash}:${cellSizeM.toFixed(1)}:${lookbackDays}:${maxCells}`;
 
   if (openRing.length < 3) {
     return buildOfflineUnavailableResponse(
@@ -740,15 +748,22 @@ export async function fetchSatellitePolygonGrid(
       'invalid_polygon_fewer_than_3_vertices',
       cellSizeM,
       lookbackDays,
+      maxCells,
     );
   }
 
-  const cachedHit = getCachedPolygonGrid(localHash, requestKey);
+  const cachedHit = getCachedPolygonGrid(requestKey);
   const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   if (isOffline) {
     if (cachedHit) return cachedHit;
-    return buildOfflineUnavailableResponse(localHash, 'browser_offline', cellSizeM, lookbackDays);
+    return buildOfflineUnavailableResponse(
+      localHash,
+      'browser_offline',
+      cellSizeM,
+      lookbackDays,
+      maxCells,
+    );
   }
 
   if (!forceRefresh && cachedHit) {
@@ -768,10 +783,8 @@ export async function fetchSatellitePolygonGrid(
     polygon: openRing,
     cell_size_m: cellSizeM,
     lookback_days: lookbackDays,
+    max_cells: maxCells,
   };
-  if (isFiniteNumber(params.maxCells) && params.maxCells >= 1) {
-    body.max_cells = Math.min(256, Math.round(params.maxCells));
-  }
   if (params.apiaryId && params.apiaryId.trim().length > 0) {
     body.apiary_id = params.apiaryId.trim();
   }
@@ -799,6 +812,7 @@ export async function fetchSatellitePolygonGrid(
         `http_${response.status}`,
         cellSizeM,
         lookbackDays,
+        maxCells,
       );
     }
 
@@ -810,6 +824,7 @@ export async function fetchSatellitePolygonGrid(
         'invalid_json_response',
         cellSizeM,
         lookbackDays,
+        maxCells,
       );
     }
 
@@ -821,7 +836,7 @@ export async function fetchSatellitePolygonGrid(
   } catch (err) {
     if (cachedHit) return cachedHit;
     const reason = err instanceof Error && err.name === 'AbortError' ? 'request_timeout' : 'network_unreachable';
-    return buildOfflineUnavailableResponse(localHash, reason, cellSizeM, lookbackDays);
+    return buildOfflineUnavailableResponse(localHash, reason, cellSizeM, lookbackDays, maxCells);
   } finally {
     if (timeoutHandle !== null) {
       clearTimeout(timeoutHandle);

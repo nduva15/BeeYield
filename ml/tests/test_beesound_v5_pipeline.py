@@ -7,12 +7,16 @@ Comprehensive Unit & Integration Tests for BeeSound v5.0 (PRD-04):
 
 from __future__ import annotations
 
+import importlib.util
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, List
 
+import librosa
 import numpy as np
 import pytest
+from scipy.io import wavfile
 
 from ml.beesound_ai.beesound import (
     COMMERCIAL_APPROVED_DATASETS,
@@ -498,3 +502,316 @@ class TestPollinationPam:
         assert as_dict["verified_buzz_windows"] == 2
         assert as_dict["sonication_windows"] == 1
         assert as_dict["evidence_tier"] == "pollination-telemetry"
+        assert rep.pam_weights_loaded is False
+        assert rep.domain_validation_status == "dsp-screening-no-pam-weights"
+        assert as_dict["pam_weights_loaded"] is False
+        assert as_dict["domain_validation_status"] == "dsp-screening-no-pam-weights"
+
+
+# ---------------------------------------------------------------------------
+# 4. Cross-Language DSP Golden-Vector Parity & Trainer Unit Tests
+# ---------------------------------------------------------------------------
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_module_by_path(name: str, rel_path: str):
+    mod_path = REPO_ROOT / rel_path
+    spec = importlib.util.spec_from_file_location(name, mod_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _ts_slaney_mel_filterbank(n_bins: int, sr: int, n_fft: int, n_mels: int = 128, fmin: float = 100.0, fmax: float = 8000.0) -> np.ndarray:
+    """Exact NumPy mirror of `melFilterbank()` in `src/lib/bee-sound-model.ts`."""
+    f_sp = 200.0 / 3.0
+    min_log_hz = 1000.0
+    min_log_mel = min_log_hz / f_sp
+    logstep = math.log(6.4) / 27.0
+
+    def hz_to_mel(hz: float) -> float:
+        return hz / f_sp if hz < min_log_hz else min_log_mel + math.log(hz / min_log_hz) / logstep
+
+    def mel_to_hz(mel: float) -> float:
+        return mel * f_sp if mel < min_log_mel else min_log_hz * math.exp(logstep * (mel - min_log_mel))
+
+    lo, hi = hz_to_mel(fmin), hz_to_mel(fmax)
+    points = [mel_to_hz(lo + ((hi - lo) * i) / (n_mels + 1)) for i in range(n_mels + 2)]
+    bin_hz = sr / float(n_fft)
+    bank = np.zeros((n_mels, n_bins), dtype=np.float64)
+    freqs = np.arange(n_bins, dtype=np.float64) * bin_hz
+    for m in range(1, n_mels + 1):
+        left, centre, right = points[m - 1], points[m], points[m + 1]
+        enorm = 2.0 / (right - left) if right > left else 1.0
+        up = (freqs >= left) & (freqs <= centre) & (centre > left)
+        down = (freqs > centre) & (freqs <= right) & (right > centre)
+        bank[m - 1, up] = ((freqs[up] - left) / (centre - left)) * enorm
+        bank[m - 1, down] = ((right - freqs[down]) / (right - centre)) * enorm
+    return bank
+
+
+class TestCrossLanguageDspParityAndTrainers:
+    def test_acoustic_analyzer_0_005x_gain_invariance(self) -> None:
+        aa = _load_module_by_path("beeyield_aa_parity", "backend/app/services/acoustic_analyzer.py")
+        analyzer = aa.AcousticAnalyzer()
+        sr = analyzer.SAMPLE_RATE
+        seg_1x = _make_harmonic_buzz(f0_hz=215.0, duration_s=2.0, sr=sr, amp=0.35, noise_std=0.004, seed=21).astype(np.float32)
+        seg_low = (seg_1x * 0.005).astype(np.float32)
+
+        r1 = analyzer._analyze_segment(seg_1x, sr, 0.0)
+        r2 = analyzer._analyze_segment(seg_low, sr, 0.0)
+
+        assert abs(r1["flatness"] - r2["flatness"]) < 1e-4
+        assert abs(r1["harmonicity"] - r2["harmonicity"]) < 1e-4
+        assert abs(r1["fundamental_hz"] - r2["fundamental_hz"]) < 0.25
+        for band_key in aa.BANDS:
+            assert abs(r1["band_energy"][band_key] - r2["band_energy"][band_key]) < 1e-4
+
+        v1 = np.asarray(r1["model_vector"], dtype=np.float64)
+        v2 = np.asarray(r2["model_vector"], dtype=np.float64)
+        # MFCC1..3 (idx 8..10), temporal delta-MFCC (idx 11), harmonicity (idx 12), and full 13-D vector
+        assert float(np.max(np.abs(v1 - v2))) < 1e-4
+
+        # 32x32 log-mel patch gain invariance
+        stft1 = np.abs(librosa.stft(seg_1x, n_fft=analyzer.N_FFT, hop_length=analyzer.HOP_LENGTH, window="hann")) ** 2
+        stft2 = np.abs(librosa.stft(seg_low, n_fft=analyzer.N_FFT, hop_length=analyzer.HOP_LENGTH, window="hann")) ** 2
+        mel1 = librosa.feature.melspectrogram(S=stft1, sr=sr, n_mels=128, fmin=100.0, fmax=8000.0, htk=False, norm="slaney")
+        mel2 = librosa.feature.melspectrogram(S=stft2, sr=sr, n_mels=128, fmin=100.0, fmax=8000.0, htk=False, norm="slaney")
+        patch1 = aa._compute_log_mel_32x32(mel1)
+        patch2 = aa._compute_log_mel_32x32(mel2)
+        assert patch1 is not None and patch2 is not None
+        assert patch1.shape == (32, 32)
+        assert float(np.max(np.abs(patch1 - patch2))) < 1e-4
+
+    def test_half_open_band_energy_sums_and_boundary_tones(self) -> None:
+        aa = _load_module_by_path("beeyield_aa_bands", "backend/app/services/acoustic_analyzer.py")
+        analyzer = aa.AcousticAnalyzer()
+        sr = analyzer.SAMPLE_RATE
+        t = _make_time(2.0, sr)
+        # Boundary tones at exact band edges (200, 300, 500, 1500 Hz) + harmonic buzz
+        sig = (
+            0.20 * np.sin(2.0 * math.pi * 200.0 * t)
+            + 0.20 * np.sin(2.0 * math.pi * 300.0 * t)
+            + 0.20 * np.sin(2.0 * math.pi * 500.0 * t)
+            + 0.15 * np.sin(2.0 * math.pi * 1500.0 * t)
+        ).astype(np.float32)
+        res = analyzer._analyze_segment(sig, sr, 0.0)
+        band_sum = sum(res["band_energy"].values())
+        assert band_sum <= 1.0 + 1e-9
+        assert band_sum == pytest.approx(1.0, abs=1e-6)
+
+    def test_slaney_mel_513_bin_cross_language_golden_parity(self) -> None:
+        sr, n_fft, n_mels = 22050, 1024, 128
+        fb_librosa = librosa.filters.mel(sr=sr, n_fft=n_fft, n_mels=n_mels, fmin=100.0, fmax=8000.0, htk=False, norm="slaney")
+        fb_v5 = build_mel_filterbank(sample_rate=sr, n_fft=n_fft, n_mels=n_mels, fmin=100.0, fmax=8000.0)
+        fb_ts = _ts_slaney_mel_filterbank(n_bins=n_fft // 2 + 1, sr=sr, n_fft=n_fft, n_mels=n_mels, fmin=100.0, fmax=8000.0)
+
+        assert fb_librosa.shape == (128, 513)
+        assert fb_v5.shape == (128, 513)
+        assert fb_ts.shape == (128, 513)
+        assert float(np.max(np.abs(fb_librosa - fb_v5))) < 1e-5
+        assert float(np.max(np.abs(fb_librosa - fb_ts))) < 1e-5
+
+    def test_yin_f0_and_hnr_consistency_across_tones(self) -> None:
+        aa = _load_module_by_path("beeyield_aa_yin", "backend/app/services/acoustic_analyzer.py")
+        sr = aa.AcousticAnalyzer.SAMPLE_RATE
+        for target_hz in (210.0, 340.0):
+            sig = _make_harmonic_buzz(f0_hz=target_hz, duration_s=2.0, sr=sr, amp=0.30, noise_std=0.002, seed=31)
+            f0_track, harm_track = aa._yin_track_and_hnr(sig, sr=sr)
+            valid = f0_track[f0_track > 0.0]
+            assert valid.size > 10
+            assert abs(float(np.median(valid)) - target_hz) < 2.5
+            assert float(np.mean(harm_track)) > 0.80
+
+            # 0.005x scaled copy yields identical pitch & harmonicity
+            f0_low, harm_low = aa._yin_track_and_hnr(sig * 0.005, sr=sr)
+            assert abs(float(np.median(f0_low[f0_low > 0.0])) - float(np.median(valid))) < 1e-4
+            assert abs(float(np.mean(harm_low)) - float(np.mean(harm_track))) < 1e-4
+
+    def test_train_beesound_model_binary_mlp_oof_mask_sentinel_and_runtime_blend_parity(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        trainer = _load_module_by_path("beeyield_trainer_test", "backend/scripts/train_beesound_model.py")
+        aa = _load_module_by_path("beeyield_aa_blend_test", "backend/app/services/acoustic_analyzer.py")
+
+        assert trainer.ABSENT_CLASS_LOGIT == -10.0
+
+        # Binary 2-class _expand_out_layer check: absent classes receive exact -10.0 sentinel
+        w_raw = np.ones((16, 1), dtype=np.float64) * 0.5
+        b_raw = np.array([0.4], dtype=np.float64)
+        w_full, b_full = trainer._expand_out_layer(w_raw, b_raw, np.array([0, 1]))
+        assert len(w_full) == 4 and len(b_full) == 4
+        assert b_full[0] == pytest.approx(-0.2, abs=1e-6)
+        assert b_full[1] == pytest.approx(0.2, abs=1e-6)
+        assert b_full[2] == pytest.approx(-10.0, abs=1e-6)
+        assert b_full[3] == pytest.approx(-10.0, abs=1e-6)
+
+        # Synthetic 3-hive dataset with binary labels (Healthy=0, Queenless=1) where Hive C
+        # holds all Queenless examples -> holding out Hive C leaves only 1 training class,
+        # exercising skipped-fold oof_mask accounting!
+        rng = np.random.default_rng(77)
+        x_h1 = rng.normal(loc=trainer.GAUSSIAN_CLASS_MODELS["Healthy"]["mean"], scale=0.05, size=(12, 13))
+        x_h2 = rng.normal(loc=trainer.GAUSSIAN_CLASS_MODELS["Healthy"]["mean"], scale=0.05, size=(12, 13))
+        x_q3 = rng.normal(loc=trainer.GAUSSIAN_CLASS_MODELS["Queenless"]["mean"], scale=0.05, size=(12, 13))
+        x_all = np.vstack([x_h1, x_h2, x_q3])
+        y_all = np.array([0] * 12 + [0] * 12 + [1] * 12, dtype=np.int64)
+        groups = np.array(["H1"] * 12 + ["H2"] * 12 + ["H3"] * 12)
+
+        artifact = trainer.train_and_evaluate_loho(x_all, y_all, groups, dataset_name="Synthetic Parity", version="3.9.0-test")
+        assert artifact["lohoBenchmark"]["skippedWindows"] == 12
+        assert artifact["lohoBenchmark"]["windowCount"] == 24
+        assert artifact["mlp"]["b3"][2] == pytest.approx(-10.0, abs=1e-6)
+        assert artifact["mlp"]["b3"][3] == pytest.approx(-10.0, abs=1e-6)
+        assert artifact["linear"]["bias"][2] == pytest.approx(-10.0, abs=1e-6)
+        assert artifact["linear"]["bias"][3] == pytest.approx(-10.0, abs=1e-6)
+
+        # Runtime blend parity between trainer.blend_runtime_probs and acoustic_analyzer._classify_feature_vector
+        artifact_active = dict(artifact)
+        artifact_active["lohoBenchmark"] = {**artifact["lohoBenchmark"], "macroF1": 0.82}
+        monkeypatch.setattr(aa, "_V3_ENSEMBLE_CACHE", artifact_active)
+
+        probe = x_h1[0]
+        scaled = (probe - np.array(artifact["scaler"]["mean"])) / np.maximum(np.array(artifact["scaler"]["std"]), 1e-6)
+        m_cfg = artifact["mlp"]
+        h1 = np.maximum(0.0, np.array(m_cfg["w1"]) @ scaled + np.array(m_cfg["b1"]))
+        h2 = np.maximum(0.0, np.array(m_cfg["w2"]) @ h1 + np.array(m_cfg["b2"]))
+        mlp_logits = (np.array(m_cfg["w3"]) @ h2 + np.array(m_cfg["b3"]))[None, :]
+        lin_logits = (np.array(artifact["linear"]["weights"]) @ scaled + np.array(artifact["linear"]["bias"]))[None, :]
+        gauss_p = trainer.gaussian_prior_probs(probe[None, :])
+        expected_probs = trainer.blend_runtime_probs(mlp_logits, lin_logits, gauss_p, float(artifact["temperature"]))[0]
+
+        runtime_res = aa._classify_feature_vector(probe)
+        for cls_i, cls_name in enumerate(trainer.CLASSES):
+            assert runtime_res["probabilities"][cls_name] == pytest.approx(float(expected_probs[cls_i]), abs=1e-3)
+
+    def test_train_beesound_kaggle_colab_label_hive_and_relpath_guards(self, tmp_path: Path) -> None:
+        colab = _load_module_by_path("beeyield_colab_test", "backend/scripts/train_beesound_kaggle_colab.py")
+
+        # Contradictory queen_presence=0 + queen_status=0 must NEVER become Healthy
+        assert colab.map_kaggle_label(queen_presence="0", queen_status="0") == "Queenless"
+        assert colab.map_kaggle_label(queen_presence="false", queen_status="0") == "Queenless"
+        assert colab.map_kaggle_label(queen_presence="absent", queen_status="1") == "Queenless"
+
+        # Verified SBCM 4-state mapping preserved when queen_presence=1
+        assert colab.map_kaggle_label(queen_presence="1", queen_status="0") == "Healthy"
+        assert colab.map_kaggle_label(queen_presence="1", queen_status="1") == "Healthy"
+        assert colab.map_kaggle_label(queen_presence="1", queen_status="2") == "Stressed"
+        assert colab.map_kaggle_label(queen_presence="1", queen_status="3") == "Queenless"
+        assert colab.map_kaggle_label(queen_presence="1", queen_status="") == "Healthy"
+
+        # Missing hive ID returns None (never falls back to parent directory name)
+        assert colab.infer_hive_id("", Path("/dataset/queenless/random_clip.wav")) is None
+        assert colab.infer_hive_id("unknown", Path("/dataset/healthy/clip_001.wav")) is None
+        assert colab.infer_hive_id("4", Path("/dataset/clip.wav")) == "sbcm_hive_4"
+        assert colab.infer_hive_id("", Path("/dataset/CF003_segment.wav")) == "sbcm_cf003"
+
+        # Relative-path metadata keying prevents subfolder basename collisions
+        sub_a = tmp_path / "hive_a"
+        sub_b = tmp_path / "hive_b"
+        sub_a.mkdir()
+        sub_b.mkdir()
+        sr = 16000
+        buzz = (_make_harmonic_buzz(f0_hz=210.0, duration_s=2.2, sr=sr, amp=0.3) * 32767.0).astype(np.int16)
+        wavfile.write(str(sub_a / "clip_01.wav"), sr, buzz)
+        wavfile.write(str(sub_b / "clip_01.wav"), sr, buzz)
+
+        meta_csv = tmp_path / "metadata.csv"
+        meta_csv.write_text(
+            "file name,queen presence,queen status,hive number\n"
+            "hive_a/clip_01.wav,1,0,101\n"
+            "hive_b/clip_01.wav,0,0,202\n",
+            encoding="utf-8",
+        )
+        rows = colab.extract_kaggle_dataset(tmp_path, max_windows_per_file=1)
+        by_hive = {r["hive_id"]: r["label"] for r in rows}
+        assert by_hive == {"sbcm_hive_101": "Healthy", "sbcm_hive_202": "Queenless"}
+
+    def test_white_noise_never_saturates_quarantined_bee_gate(self) -> None:
+        aa = _load_module_by_path("beeyield_aa_noise_gate", "backend/app/services/acoustic_analyzer.py")
+        analyzer = aa.AcousticAnalyzer()
+        sr = analyzer.SAMPLE_RATE
+        white_noise = np.random.default_rng(101).normal(0.0, 0.25, size=sr * 2).astype(np.float32)
+
+        res = analyzer._analyze_segment(white_noise, sr, 0.0)
+        # Under quarantined v4.1.0 artifact, white noise must NEVER saturate to bee_confidence == 1.0
+        assert res["bee_confidence"] < 0.45
+        assert res["is_bee"] is False
+        assert res["flatness"] > 0.45
+
+    def test_train_beesound_model_multiclass_nested_loho_and_temperature_parity(self) -> None:
+        trainer = _load_module_by_path("beeyield_trainer_multi", "backend/scripts/train_beesound_model.py")
+        rng = np.random.default_rng(2026)
+
+        # 4 hives with 3 classes present (Healthy=0, Queenless=1, Swarming=2; Stressed=3 absent)
+        xs, ys, gs = [], [], []
+        for h_idx, hive in enumerate(("H1", "H2", "H3", "H4")):
+            for cls_i, cls_name in enumerate(("Healthy", "Queenless", "Swarming")):
+                loc = trainer.GAUSSIAN_CLASS_MODELS[cls_name]["mean"] + (h_idx - 1.5) * 0.01
+                xs.append(rng.normal(loc=loc, scale=0.04, size=(8, 13)))
+                ys.extend([cls_i] * 8)
+                gs.extend([hive] * 8)
+
+        x_all = np.vstack(xs)
+        y_all = np.array(ys, dtype=np.int64)
+        groups = np.array(gs)
+
+        artifact = trainer.train_and_evaluate_loho(
+            x_all, y_all, groups, dataset_name="Synthetic 3-Class Nested LOHO", version="3.9.1-test"
+        )
+        bm = artifact["lohoBenchmark"]
+        assert bm["hiveCount"] == 4
+        assert bm["skippedWindows"] == 0
+        assert bm["windowCount"] == len(y_all)
+        assert sum(sum(r) for r in bm["confusionMatrix"]) == bm["windowCount"]
+        assert bm["macroF1"] >= trainer.MIN_PROMOTION_LOHO_MACRO_F1
+        assert 0.0 <= bm["ece10Bin"] <= 1.0
+
+        # Absent class Stressed (index 3) receives exact ABSENT_CLASS_LOGIT (-10.0) in both MLP & Linear
+        assert artifact["mlp"]["b3"][3] == pytest.approx(trainer.ABSENT_CLASS_LOGIT, abs=1e-6)
+        assert artifact["linear"]["bias"][3] == pytest.approx(trainer.ABSENT_CLASS_LOGIT, abs=1e-6)
+
+        # Verify temperature-scaled blend parity across multiple temperatures (T=0.5, 1.0, 3.0)
+        z_mlp = np.array([[2.0, -0.5, -1.0, trainer.ABSENT_CLASS_LOGIT]])
+        z_lin = np.array([[1.5, -0.2, -0.8, trainer.ABSENT_CLASS_LOGIT]])
+        p_g = trainer.gaussian_prior_probs(x_all[:1])
+        for temp in (0.5, 1.0, 3.0):
+            p_blend = trainer.blend_runtime_probs(z_mlp, z_lin, p_g, temp)
+            assert p_blend.shape == (1, 4)
+            assert float(np.sum(p_blend)) == pytest.approx(1.0, abs=1e-6)
+            assert int(np.argmax(p_blend[0])) == 0
+
+    def test_train_beesound_kaggle_colab_load_wav_mono_and_skip_guards(self, tmp_path: Path) -> None:
+        colab = _load_module_by_path("beeyield_colab_io", "backend/scripts/train_beesound_kaggle_colab.py")
+        sr = 16000
+        buzz = _make_harmonic_buzz(f0_hz=210.0, duration_s=2.0, sr=sr, amp=0.3)
+
+        # Stereo int16 WAV -> mono float32 downmix
+        stereo_i16 = np.column_stack([(buzz * 32767.0).astype(np.int16), (buzz * 16383.0).astype(np.int16)])
+        stereo_path = tmp_path / "stereo_hive.wav"
+        wavfile.write(str(stereo_path), sr, stereo_i16)
+        loaded_stereo = colab.load_wav_mono(stereo_path)
+        assert loaded_stereo is not None
+        mono_arr, loaded_sr = loaded_stereo
+        assert loaded_sr == sr
+        assert mono_arr.ndim == 1
+        assert mono_arr.dtype == np.float32
+        assert np.all(np.isfinite(mono_arr))
+
+        # Short (<1.5s) WAV -> safely skipped (returns None)
+        short_path = tmp_path / "short_clip.wav"
+        wavfile.write(str(short_path), sr, (buzz[: sr // 2] * 32767.0).astype(np.int16))
+        assert colab.load_wav_mono(short_path) is None
+
+        # Float32 mono WAV -> loads cleanly
+        f32_path = tmp_path / "float_clip.wav"
+        wavfile.write(str(f32_path), sr, buzz.astype(np.float32))
+        loaded_f32 = colab.load_wav_mono(f32_path)
+        assert loaded_f32 is not None and loaded_f32[0].dtype == np.float32
+
+        # Unlabeled / missing-hive files in dataset_dir are skipped without crashing
+        unlabeled_dir = tmp_path / "unlabeled_ds"
+        unlabeled_dir.mkdir()
+        wavfile.write(str(unlabeled_dir / "mystery_sound.wav"), sr, (buzz * 32767.0).astype(np.int16))
+        assert colab.extract_kaggle_dataset(unlabeled_dir, max_windows_per_file=1) == []
