@@ -394,7 +394,13 @@ const formatNumOrDash = (n: number | null | undefined, unit = "", digits = 1): s
 function resolveHiveCode(
   traceData: TraceResponse,
   dashboardData?: BatchDashboardData | null,
+  isKibwezi = true,
 ): string {
+  const explicit = dashboardData?.hiveRecord?.hive_code || traceData.hive?.hive_code;
+  if (!isKibwezi) {
+    return String(explicit || traceData.batch_code || "HIVE-01");
+  }
+
   const candidates = [
     dashboardData?.hiveRecord?.hive_code,
     traceData.hive?.hive_code,
@@ -446,19 +452,26 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
   const generatedDate = formatTraceDate(new Date().toISOString());
   const effectiveWeather = dashboardData?.weatherSummary ?? weatherSummary ?? null;
 
-  const hiveCode = resolveHiveCode(traceData, dashboardData);
+  // Actual Farmer Record (preserves Kibwezi canonical history; generic fallback for other producers)
+  const farmer = dashboardData?.farmerRecord;
+  const isKibwezi = isKibweziTraceRecord(traceData, farmer);
+
+  const hiveCode = resolveHiveCode(traceData, dashboardData, isKibwezi);
   const hiveNumber = parseInt(hiveCode.replace(/\D/g, ""), 10) || 1;
 
-  // All canonical harvests for THIS specific hive across 2020–2026 (Timothy Nduva data)
-  const hiveHarvests = CANONICAL_TIMOTHY_HARVESTS.filter(
-    (h: any) => String(h.hive_code || "").toUpperCase() === hiveCode.toUpperCase(),
-  );
-  const currentBatchCanonical =
-    hiveHarvests.find(
-      (h: any) =>
-        h.batch_code === traceData.batch_code ||
-        h.retail_batch_code === traceData.batch_code,
-    ) || hiveHarvests[0];
+  // Canonical harvests for THIS specific hive across 2020–2026 (strictly Kibwezi / Timothy Nduva)
+  const hiveHarvests = isKibwezi
+    ? CANONICAL_TIMOTHY_HARVESTS.filter(
+        (h: any) => String(h.hive_code || "").toUpperCase() === hiveCode.toUpperCase(),
+      )
+    : [];
+  const currentBatchCanonical = isKibwezi
+    ? hiveHarvests.find(
+        (h: any) =>
+          h.batch_code === traceData.batch_code ||
+          h.retail_batch_code === traceData.batch_code,
+      ) || hiveHarvests[0]
+    : undefined;
 
   const totalHiveKg = hiveHarvests.reduce(
     (sum, h: any) => sum + Number(h.quantity_kg ?? h.weight_kg ?? 0),
@@ -469,18 +482,41 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
     0,
   );
 
-  // Totals across Timothy Nduva's 2020–2026 beekeeping experience
-  const totalSeasonsKg = YEAR_PLANS.reduce((s, p) => s + p.totalKg, 0);
-  const totalSeasonsBatches = YEAR_PLANS.reduce((s, p) => s + p.batchesCount, 0);
+  const rawBatchKg = Number(
+    traceData.sustainability?.harvested_kg ?? traceData.impact_stats?.total_honey_kg,
+  );
+  const batchQtyDisplay =
+    Number.isFinite(rawBatchKg) && rawBatchKg > 0
+      ? `${rawBatchKg.toFixed(1)} kg`
+      : "Not recorded";
+  const batchMoistureDisplay = hasTraceValue(traceData.extra_metadata?.moisture_pct)
+    ? `${traceData.extra_metadata?.moisture_pct}%`
+    : "Not recorded";
+  const batchHarvestDateDisplay = hasTraceValue(traceData.harvest_date)
+    ? formatTraceDate(traceData.harvest_date)
+    : "Not recorded";
+  const leftForBeesKg = Number(
+    traceData.sustainability?.left_for_bees_kg ??
+      (Number.isFinite(rawBatchKg) && rawBatchKg > 0 ? rawBatchKg : NaN),
+  );
+  const batchReserveDisplay =
+    Number.isFinite(leftForBeesKg) && leftForBeesKg > 0
+      ? `${leftForBeesKg.toFixed(1)} kg left in hive for bees`
+      : "50% colony reserve retained";
 
   const harvestFacts = buildHarvestFacts(traceData, dashboardData);
-  const conservationFacts = buildConservationFacts(traceData);
-  const weatherFacts = buildWeatherFacts(traceData, effectiveWeather);
-  const storyParagraphs = buildDeepTraceabilityStory(traceData);
-
-  // Actual Farmer Record (preserves Kibwezi canonical history; generic fallback for other producers)
-  const farmer = dashboardData?.farmerRecord;
-  const isKibwezi = isKibweziTraceRecord(traceData, farmer);
+  const conservationFacts = isKibwezi
+    ? buildConservationFacts(traceData)
+    : [
+        { label: "Harvested (People's 50%)", value: batchQtyDisplay },
+        { label: "Left for Bees (Colony 50%)", value: batchReserveDisplay },
+        {
+          label: "50/50 Promise",
+          value: formatTraceText(traceData?.sustainability?.status, "Active — Equal Reserve Retained"),
+        },
+        { label: "Batch Code", value: formatTraceText(traceData.batch_code) },
+        { label: "Harvest Date", value: batchHarvestDateDisplay },
+      ];
   const farmerName =
     farmer?.name ||
     traceData.farmer?.name ||
@@ -494,40 +530,85 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
     farmer?.photo_url ||
     traceData.farmer?.photo_url ||
     (isKibwezi ? TIMOTHY_PHOTO : BEEYIELD_LOGO);
-  const farmerRows: Array<{ label: string; value: string }> = [
-    { label: "Beekeeper / Steward", value: farmerName },
-    { label: "Actual Experience", value: "6+ Years Active Beekeeping (Dec 2020 – 2026)" },
-    { label: "Founding Record", value: "Started Dec 2020 with 4 hives on 1/2 acre in Kibwezi" },
-    { label: "Location", value: farmerLocation },
-    { label: "County / Region", value: `${farmer?.county || traceData.farmer?.county || "Makueni County"}, ${farmer?.region || traceData.farmer?.region || "Eastern Kenya"}` },
-    { label: "2020–2026 Harvests", value: `${totalSeasonsKg.toFixed(1)} kg across ${totalSeasonsBatches} verified batches (7 seasons)` },
-    { label: "50/50 Ethical Reserve", value: `${totalSeasonsKg.toFixed(1)} kg left in hives for bees` },
-  ];
 
-  // Actual Apiary Record (Timothy Nduva's Kibwezi Apiary)
+  const weatherFacts = buildWeatherFacts(traceData, effectiveWeather);
+  const storyParagraphs = isKibwezi
+    ? buildDeepTraceabilityStory(traceData)
+    : [
+        String(
+          farmer?.story ||
+            traceData.farmer?.story ||
+            traceData.story_content ||
+            `${farmerName} manages verified colonies at ${farmerLocation} under BeeYield's ethical 50/50 harvest promise.`,
+        ),
+      ];
+
+  let totalSeasonsKg = 0;
+  let totalSeasonsBatches = 0;
+  let sortedYearPlans: typeof YEAR_PLANS = [];
+  let farmerRows: Array<{ label: string; value: string }>;
+
+  if (isKibwezi) {
+    // Totals across Timothy Nduva's 2020–2026 beekeeping experience
+    totalSeasonsKg = YEAR_PLANS.reduce((s, p) => s + p.totalKg, 0);
+    totalSeasonsBatches = YEAR_PLANS.reduce((s, p) => s + p.batchesCount, 0);
+    sortedYearPlans = [...YEAR_PLANS].sort((a, b) => a.year - b.year);
+    farmerRows = [
+      { label: "Beekeeper / Steward", value: farmerName },
+      { label: "Actual Experience", value: "6+ Years Active Beekeeping (Dec 2020 – 2026)" },
+      { label: "Founding Record", value: "Started Dec 2020 with 4 hives on 1/2 acre in Kibwezi" },
+      { label: "Location", value: farmerLocation },
+      { label: "County / Region", value: `${farmer?.county || traceData.farmer?.county || "Makueni County"}, ${farmer?.region || traceData.farmer?.region || "Eastern Kenya"}` },
+      { label: "2020–2026 Harvests", value: `${totalSeasonsKg.toFixed(1)} kg across ${totalSeasonsBatches} verified batches (7 seasons)` },
+      { label: "50/50 Ethical Reserve", value: `${totalSeasonsKg.toFixed(1)} kg left in hives for bees` },
+    ];
+  } else {
+    const countyVal = farmer?.county || traceData.farmer?.county || traceData.apiary?.county;
+    const regionVal = farmer?.region || traceData.farmer?.region || traceData.apiary?.region;
+    const countyRegion = [countyVal, regionVal].filter(Boolean).join(", ");
+    const expYears = farmer?.experience_years ?? traceData.farmer?.experience_years;
+    farmerRows = [
+      { label: "Beekeeper / Steward", value: farmerName },
+      ...(typeof expYears === "number" && expYears > 0
+        ? [{ label: "Beekeeping Experience", value: `${expYears} Year(s) Active` }]
+        : []),
+      { label: "Location", value: farmerLocation },
+      ...(countyRegion ? [{ label: "County / Region", value: countyRegion }] : []),
+      { label: "Harvest History", value: "Logged Harvest History" },
+      { label: "Batch Harvest Qty", value: batchQtyDisplay },
+      { label: "Batch Moisture", value: batchMoistureDisplay },
+      { label: "Harvest Date", value: batchHarvestDateDisplay },
+      { label: "50/50 Ethical Reserve", value: batchReserveDisplay },
+    ];
+  }
+
+  // Actual Apiary Record
   const dashApiary = dashboardData?.apiaryRecord;
   const traceApiary = traceData.apiary;
-  const lat = dashApiary?.latitude ?? traceApiary?.latitude ?? -2.4167;
-  const lng = dashApiary?.longitude ?? traceApiary?.longitude ?? 37.9667;
+  const lat = dashApiary?.latitude ?? traceApiary?.latitude ?? (isKibwezi ? -2.4167 : null);
+  const lng = dashApiary?.longitude ?? traceApiary?.longitude ?? (isKibwezi ? 37.9667 : null);
   const apiaryRows: Array<{ label: string; value: string }> = [
-    { label: "Apiary Name", value: String(dashApiary?.name || traceApiary?.name || "BeeYield Apiary in Kibwezi Kenya") },
-    { label: "Location", value: String(dashApiary?.location_name || traceApiary?.location_name || "Kibwezi, Makueni County, Kenya") },
-    { label: "GPS Coordinates", value: `${lat.toFixed(4)}, ${lng.toFixed(4)}` },
-    { label: "Managed Hives", value: `${dashApiary?.hive_count || '140+'} Langstroth 10-Frame Hives` },
-    { label: "Environment", value: String(dashApiary?.type || traceApiary?.environment_type || "Semi-Arid Acacia Savanna & Orchard Corridor") },
-    { label: "Primary Florage", value: String(dashApiary?.forage_type || (currentBatchCanonical as any)?.florage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral") },
+    { label: "Apiary Name", value: String(dashApiary?.name || traceApiary?.name || (isKibwezi ? "BeeYield Apiary in Kibwezi Kenya" : "Verified BeeYield Apiary")) },
+    { label: "Location", value: String(dashApiary?.location_name || traceApiary?.location_name || farmerLocation) },
+    { label: "GPS Coordinates", value: typeof lat === "number" && typeof lng === "number" ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : "Not recorded" },
+    { label: "Managed Hives", value: dashApiary?.hive_count ? `${dashApiary.hive_count} Langstroth Hives` : (isKibwezi ? "140+ Langstroth 10-Frame Hives" : "Verified Producer Hive(s)") },
+    { label: "Environment", value: String(dashApiary?.type || traceApiary?.environment_type || (isKibwezi ? "Semi-Arid Acacia Savanna & Orchard Corridor" : "Verified Apiary Habitat")) },
+    { label: "Primary Florage", value: String(dashApiary?.forage_type || (currentBatchCanonical as any)?.florage_type || traceApiary?.flora_types?.join(", ") || traceData.florage_type || (isKibwezi ? "Acacia, Neem, Maize, Mango & Forest Multifloral" : "Natural Wildflower & Local Flora")) },
   ];
 
-  // Actual Hive Record (specific hive KIB-xxx from Timothy Nduva data)
+  // Actual Hive Record
   const dashHive = dashboardData?.hiveRecord;
   const traceHive = traceData.hive;
   const totalFrames = dashHive?.frame_count ?? traceHive?.frame_count ?? 10;
-  const framesHarvestedThisBatch =
-    Number((currentBatchCanonical as any)?.frames_harvested) || 2;
+  const framesHarvestedThisBatch: number | null = isKibwezi
+    ? Number((currentBatchCanonical as any)?.frames_harvested) || 2
+    : typeof (traceData.extra_metadata as any)?.frames_harvested === "number"
+      ? Number((traceData.extra_metadata as any).frames_harvested)
+      : null;
   const hiveStatus =
     dashHive?.status ||
     traceHive?.status ||
-    (hiveNumber <= 150 ? "Active Colony" : "Standby Stand");
+    (isKibwezi ? (hiveNumber <= 150 ? "Active Colony" : "Standby Stand") : "Active Colony");
 
   const hiveRows: Array<{ label: string; value: string }> = [
     { label: "Hive Code", value: hiveCode },
@@ -536,15 +617,22 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
       label: "Actual Frames",
       value:
         typeof dashHive?.brood_frames === "number"
-          ? `${totalFrames} total (${dashHive.brood_frames} brood • ${framesHarvestedThisBatch} harvested this batch)`
-          : `${totalFrames} Langstroth frames (${framesHarvestedThisBatch} frames harvested this batch)`,
+          ? `${totalFrames} total (${dashHive.brood_frames} brood${framesHarvestedThisBatch !== null ? ` • ${framesHarvestedThisBatch} harvested this batch` : ""})`
+          : framesHarvestedThisBatch !== null
+            ? `${totalFrames} Langstroth frames (${framesHarvestedThisBatch} frames harvested this batch)`
+            : `${totalFrames} Langstroth frames`,
     },
     { label: "Bee Species", value: String(dashHive?.bee_type || traceHive?.bee_type || "African Honey Bee (Apis mellifera scutellata)") },
     { label: "Colony Status", value: String(hiveStatus) },
-    {
-      label: "Hive Lifetime Harvests",
-      value: `${hiveHarvests.length} season(s) • ${totalHiveKg.toFixed(1)} kg (${totalHiveFrames} frames total)`,
-    },
+    isKibwezi
+      ? {
+          label: "Hive Lifetime Harvests",
+          value: `${hiveHarvests.length} season(s) • ${totalHiveKg.toFixed(1)} kg (${totalHiveFrames} frames total)`,
+        }
+      : {
+          label: "Batch Harvest Record",
+          value: `${batchQtyDisplay} • ${batchHarvestDateDisplay} (${batchMoistureDisplay} moisture)`,
+        },
   ];
 
   // Forage / Florage Record (real batch florage + any dashboard forage zones)
@@ -555,16 +643,44 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
     dashApiary?.forage_type ||
     traceApiary?.flora_types?.join(", ") ||
     traceData.florage_type ||
-    "Acacia, Neem, Maize, Mango & Forest Multifloral";
+    (isKibwezi ? "Acacia, Neem, Maize, Mango & Forest Multifloral" : "Natural Wildflower & Local Flora");
 
   const weatherHistoryRows = (dashboardData?.weatherHistory || []).slice(-7);
-  const harvestDayWeather =
-    (currentBatchCanonical as any)?.weather ||
-    "28 °C, 40% RH, clear dry extraction conditions";
+  const harvestDayWeather = isKibwezi
+    ? (currentBatchCanonical as any)?.weather || "28 °C, 40% RH, clear dry extraction conditions"
+    : effectiveWeather?.current?.condition
+      ? `${effectiveWeather.current.condition}${typeof effectiveWeather.current.temperature_c === "number" ? `, ${effectiveWeather.current.temperature_c.toFixed(1)} °C` : ""}`
+      : "Recorded via Open-Meteo apiary sync";
   const inspections = (dashboardData?.inspections || []).slice(0, 4);
   const healthSnapEntries = traceData.health_snapshot
     ? Object.entries(traceData.health_snapshot).filter(([, v]) => hasTraceValue(v))
     : [];
+
+  const nonKibweziBatchRows =
+    !isKibwezi && hasTraceValue(traceData.batch_code)
+      ? [
+          {
+            id: traceData.batch_code,
+            harvest_date: batchHarvestDateDisplay,
+            batch_code: traceData.batch_code,
+            honey_type: formatTraceText(traceData.product_name || recordedFlorage, "Raw Honey"),
+            frames_harvested: framesHarvestedThisBatch,
+            quantity_kg: Number.isFinite(rawBatchKg) && rawBatchKg > 0 ? rawBatchKg : null,
+            moisture_pct: hasTraceValue(traceData.extra_metadata?.moisture_pct)
+              ? Number(traceData.extra_metadata?.moisture_pct)
+              : null,
+          },
+        ]
+      : [];
+  const displayedHiveHarvests = isKibwezi ? hiveHarvests : nonKibweziBatchRows;
+  const displayedHiveTotalKg = isKibwezi
+    ? totalHiveKg
+    : Number.isFinite(rawBatchKg) && rawBatchKg > 0
+      ? rawBatchKg
+      : 0;
+  const displayedHiveTotalFrames = isKibwezi
+    ? totalHiveFrames
+    : framesHarvestedThisBatch ?? totalFrames;
 
   return (
     <Document title={`BeeYield HoneyTrace Certificate - ${traceData.batch_code}`}>
@@ -577,7 +693,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <Image src={BEEYIELD_LOGO} style={styles.logo} />
             <View>
               <Text style={styles.brandTitle}>BeeYield</Text>
-              <Text style={styles.brandSub}>HoneyTrace Verified Origin Certificate • Kibwezi, Makueni County</Text>
+              <Text style={styles.brandSub}>HoneyTrace Verified Origin Certificate • {farmerLocation}</Text>
             </View>
           </View>
           <Text style={styles.badge}>VERIFIED HIVE RECORD</Text>
@@ -598,15 +714,19 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Actual Frames</Text>
-            <Text style={styles.kpiValue}>{framesHarvestedThisBatch} / {totalFrames} Frames</Text>
+            <Text style={styles.kpiValue}>
+              {framesHarvestedThisBatch !== null
+                ? `${framesHarvestedThisBatch} / ${totalFrames} Frames`
+                : `${totalFrames} Frames`}
+            </Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Harvest Date</Text>
             <Text style={styles.kpiValue}>{formatTraceDate(traceData.harvest_date)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Beekeeping Exp.</Text>
-            <Text style={styles.kpiValue}>2020–2026 (6+ yrs)</Text>
+            <Text style={styles.kpiLabel}>{isKibwezi ? "Beekeeping Exp." : "Batch Harvest Qty"}</Text>
+            <Text style={styles.kpiValue}>{isKibwezi ? "2020–2026 (6+ yrs)" : batchQtyDisplay}</Text>
           </View>
         </View>
 
@@ -639,7 +759,11 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                 <Image src={farmerPhoto} style={styles.beekeeperPhoto} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.beekeeperName}>{farmerName}</Text>
-                  <Text style={styles.beekeeperMeta}>Active Beekeeping: Dec 2020 – 2026 (6+ Years)</Text>
+                  <Text style={styles.beekeeperMeta}>
+                    {isKibwezi
+                      ? "Active Beekeeping: Dec 2020 – 2026 (6+ Years)"
+                      : `Verified Batch: ${formatTraceText(traceData.batch_code)}`}
+                  </Text>
                   <Text style={styles.beekeeperMeta}>{farmerLocation}</Text>
                 </View>
               </View>
@@ -669,7 +793,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
           <View style={styles.cardHeader}>
             <Text style={styles.sectionTitle}>Florage &amp; Nectar Sources</Text>
             <Text style={styles.sectionTag}>
-              {forageZones.length > 0 ? `${forageZones.length} Recorded Zone(s)` : "Kibwezi Flora"}
+              {forageZones.length > 0 ? `${forageZones.length} Recorded Zone(s)` : isKibwezi ? "Kibwezi Flora" : "Recorded Flora"}
             </Text>
           </View>
           <Text style={styles.paragraph}>Recorded Florage: {recordedFlorage}</Text>
@@ -710,7 +834,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
         )}
 
         <View style={styles.footer} fixed>
-          <Text style={styles.footerText}>BeeYield • Kibwezi, Makueni County, Kenya • www.beeyield.com/verify</Text>
+          <Text style={styles.footerText}>BeeYield • {farmerLocation} • www.beeyield.com/verify</Text>
           <Text style={styles.footerText}>Page 1 of 3</Text>
         </View>
       </Page>
@@ -725,7 +849,9 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <View>
               <Text style={styles.brandTitle}>Hive {hiveCode} Harvests &amp; Weather</Text>
               <Text style={styles.brandSub}>
-                All Recorded Harvests per Hive (2020–2026) &amp; Actual Apiary Weather Only
+                {isKibwezi
+                  ? "All Recorded Harvests per Hive (2020–2026) & Actual Apiary Weather Only"
+                  : "Logged Harvest History & Actual Apiary Weather Only"}
               </Text>
             </View>
           </View>
@@ -735,13 +861,17 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
         {/* Complete Harvest History for THIS Specific Hive */}
         <View style={styles.card} wrap={false}>
           <View style={styles.cardHeader}>
-            <Text style={styles.sectionTitle}>All Harvests from Hive {hiveCode} (2020–2026)</Text>
+            <Text style={styles.sectionTitle}>
+              {isKibwezi
+                ? `All Harvests from Hive ${hiveCode} (2020–2026)`
+                : `Logged Harvest History — Hive ${hiveCode}`}
+            </Text>
             <Text style={styles.sectionTag}>
-              {hiveHarvests.length} Harvest{hiveHarvests.length === 1 ? "" : "s"}
+              {displayedHiveHarvests.length} Harvest{displayedHiveHarvests.length === 1 ? "" : "s"}
             </Text>
           </View>
 
-          {hiveHarvests.length > 0 ? (
+          {displayedHiveHarvests.length > 0 ? (
             <View style={styles.table}>
               <View style={styles.tableHeader}>
                 <Text style={[styles.tableHeaderCell, { width: "14%" }]}>Date</Text>
@@ -751,7 +881,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                 <Text style={[styles.tableHeaderCell, { width: "13%" }]}>Harvested</Text>
                 <Text style={[styles.tableHeaderCell, { width: "13%", textAlign: "right" }]}>Moisture</Text>
               </View>
-              {hiveHarvests.map((h: any, idx: number) => (
+              {displayedHiveHarvests.map((h: any, idx: number) => (
                 <View
                   key={h.id || `${h.batch_code}-${idx}`}
                   style={idx % 2 === 1 ? [styles.tableRow, styles.tableRowAlt] : styles.tableRow}
@@ -760,29 +890,29 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                   <Text style={[styles.tableCell, { width: "19%", fontWeight: "bold" }]}>{h.batch_code}</Text>
                   <Text style={[styles.tableCell, { width: "26%" }]}>{h.honey_type}</Text>
                   <Text style={[styles.tableCell, { width: "15%" }]}>
-                    {h.frames_harvested || 2} / {totalFrames} fr
+                    {h.frames_harvested ? `${h.frames_harvested} / ${totalFrames} fr` : `${totalFrames} fr`}
                   </Text>
                   <Text style={[styles.tableCell, { width: "13%", fontWeight: "bold", color: "#14532d" }]}>
-                    {Number(h.quantity_kg || 0).toFixed(1)} kg
+                    {typeof h.quantity_kg === "number" ? `${Number(h.quantity_kg).toFixed(1)} kg` : "—"}
                   </Text>
                   <Text style={[styles.tableCell, { width: "13%", textAlign: "right" }]}>
-                    {Number(h.moisture_pct || 16.8).toFixed(1)}%
+                    {typeof h.moisture_pct === "number" ? `${Number(h.moisture_pct).toFixed(1)}%` : "—"}
                   </Text>
                 </View>
               ))}
               <View style={styles.tableTotalRow}>
                 <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold" }]}>TOTAL</Text>
                 <Text style={[styles.tableCell, { width: "19%", fontWeight: "bold" }]}>
-                  {hiveHarvests.length} Batch(es)
+                  {displayedHiveHarvests.length} Batch(es)
                 </Text>
                 <Text style={[styles.tableCell, { width: "26%", fontWeight: "bold" }]}>
-                  50/50 Reserve: {totalHiveKg.toFixed(1)} kg left
+                  50/50 Reserve: {displayedHiveTotalKg > 0 ? `${displayedHiveTotalKg.toFixed(1)} kg left` : "50% retained"}
                 </Text>
                 <Text style={[styles.tableCell, { width: "15%", fontWeight: "bold" }]}>
-                  {totalHiveFrames} frames
+                  {displayedHiveTotalFrames} frames
                 </Text>
                 <Text style={[styles.tableCell, { width: "13%", fontWeight: "bold", color: "#14532d" }]}>
-                  {totalHiveKg.toFixed(1)} kg
+                  {displayedHiveTotalKg > 0 ? `${displayedHiveTotalKg.toFixed(1)} kg` : "Verified"}
                 </Text>
                 <Text style={[styles.tableCell, { width: "13%", textAlign: "right", fontWeight: "bold" }]}>
                   &lt;18% A
@@ -893,7 +1023,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             )
           ) : (
             <Text style={styles.emptyNote}>
-              Visual frame inspection completed at harvest by {farmerName} ({framesHarvestedThisBatch} of {totalFrames} capped frames harvested; 50% honey left for the colony).
+              Visual frame inspection completed at harvest by {farmerName} ({framesHarvestedThisBatch !== null ? `${framesHarvestedThisBatch} of ${totalFrames} capped frames harvested; ` : ""}50% honey left for the colony).
             </Text>
           )}
         </View>
@@ -907,38 +1037,41 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
       </Page>
 
       {/* ═══════════════════════════════════════════════════════════════
-          PAGE 3 — ACTUAL BEEKEEPING EXPERIENCE (2020–2026) & STORY
+          PAGE 3 — BEEKEEPING EXPERIENCE / VERIFIED HARVEST & COLONY RECORD
       ═══════════════════════════════════════════════════════════════ */}
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <View style={styles.brand}>
             <Image src={BEEYIELD_LOGO} style={styles.logo} />
             <View>
-              <Text style={styles.brandTitle}>Beekeeping Experience (2020–2026)</Text>
-              <Text style={styles.brandSub}>{farmerName} • {String(dashApiary?.name || traceApiary?.name || (isKibwezi ? "Kibwezi Apiary" : "Verified Apiary"))} Track Record &amp; 50/50 Ethical Rule</Text>
+              <Text style={styles.brandTitle}>
+                {isKibwezi ? "Beekeeping Experience (2020–2026)" : "Verified Harvest & Colony Record"}
+              </Text>
+              <Text style={styles.brandSub}>
+                {farmerName} • {String(dashApiary?.name || traceApiary?.name || (isKibwezi ? "Kibwezi Apiary" : "Verified Apiary"))} Track Record &amp; 50/50 Ethical Rule
+              </Text>
             </View>
           </View>
-          <Text style={styles.badge}>2020–2026 RECORD</Text>
+          <Text style={styles.badge}>{isKibwezi ? "2020–2026 RECORD" : "VERIFIED BATCH RECORD"}</Text>
         </View>
 
-        {/* Actual 2020-2026 Beekeeping Experience Table */}
-        <View style={styles.card} wrap={false}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.sectionTitle}>{farmerName} — Actual Beekeeping Experience (2020–2026)</Text>
-            <Text style={styles.sectionTag}>7 Verified Seasons</Text>
-          </View>
-          <View style={styles.table}>
-            <View style={styles.tableHeader}>
-              <Text style={[styles.tableHeaderCell, { width: "10%" }]}>Year</Text>
-              <Text style={[styles.tableHeaderCell, { width: "26%" }]}>Honey &amp; Florage</Text>
-              <Text style={[styles.tableHeaderCell, { width: "16%" }]}>Harvested</Text>
-              <Text style={[styles.tableHeaderCell, { width: "16%" }]}>50% For Bees</Text>
-              <Text style={[styles.tableHeaderCell, { width: "14%" }]}>Batches</Text>
-              <Text style={[styles.tableHeaderCell, { width: "18%", textAlign: "right" }]}>Color Grade</Text>
+        {/* Page 3 Primary Harvest / Experience Table */}
+        {isKibwezi ? (
+          <View style={styles.card} wrap={false}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.sectionTitle}>{farmerName} — Actual Beekeeping Experience (2020–2026)</Text>
+              <Text style={styles.sectionTag}>7 Verified Seasons</Text>
             </View>
-            {[...YEAR_PLANS]
-              .sort((a, b) => a.year - b.year)
-              .map((plan, idx) => (
+            <View style={styles.table}>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeaderCell, { width: "10%" }]}>Year</Text>
+                <Text style={[styles.tableHeaderCell, { width: "26%" }]}>Honey &amp; Florage</Text>
+                <Text style={[styles.tableHeaderCell, { width: "16%" }]}>Harvested</Text>
+                <Text style={[styles.tableHeaderCell, { width: "16%" }]}>50% For Bees</Text>
+                <Text style={[styles.tableHeaderCell, { width: "14%" }]}>Batches</Text>
+                <Text style={[styles.tableHeaderCell, { width: "18%", textAlign: "right" }]}>Color Grade</Text>
+              </View>
+              {sortedYearPlans.map((plan, idx) => (
                 <View
                   key={plan.year}
                   style={idx % 2 === 1 ? [styles.tableRow, styles.tableRowAlt] : styles.tableRow}
@@ -953,24 +1086,80 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                   <Text style={[styles.tableCell, { width: "18%", textAlign: "right" }]}>{plan.colorGrade}</Text>
                 </View>
               ))}
-            <View style={styles.tableTotalRow}>
-              <Text style={[styles.tableCell, { width: "10%", fontWeight: "bold" }]}>TOTAL</Text>
-              <Text style={[styles.tableCell, { width: "26%", fontWeight: "bold" }]}>2020–2026 (6+ Years)</Text>
-              <Text style={[styles.tableCell, { width: "16%", fontWeight: "bold", color: "#14532d" }]}>
-                {totalSeasonsKg.toFixed(1)} kg
-              </Text>
-              <Text style={[styles.tableCell, { width: "16%", fontWeight: "bold" }]}>
-                {totalSeasonsKg.toFixed(1)} kg
-              </Text>
-              <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold" }]}>
-                {totalSeasonsBatches}
-              </Text>
-              <Text style={[styles.tableCell, { width: "18%", textAlign: "right", fontWeight: "bold" }]}>
-                100% Pure Raw
-              </Text>
+              <View style={styles.tableTotalRow}>
+                <Text style={[styles.tableCell, { width: "10%", fontWeight: "bold" }]}>TOTAL</Text>
+                <Text style={[styles.tableCell, { width: "26%", fontWeight: "bold" }]}>2020–2026 (6+ Years)</Text>
+                <Text style={[styles.tableCell, { width: "16%", fontWeight: "bold", color: "#14532d" }]}>
+                  {totalSeasonsKg.toFixed(1)} kg
+                </Text>
+                <Text style={[styles.tableCell, { width: "16%", fontWeight: "bold" }]}>
+                  {totalSeasonsKg.toFixed(1)} kg
+                </Text>
+                <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold" }]}>
+                  {totalSeasonsBatches}
+                </Text>
+                <Text style={[styles.tableCell, { width: "18%", textAlign: "right", fontWeight: "bold" }]}>
+                  100% Pure Raw
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
+        ) : (
+          <View style={styles.card} wrap={false}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.sectionTitle}>{farmerName} — Verified Harvest &amp; Colony Record</Text>
+              <Text style={styles.sectionTag}>Logged Harvest History</Text>
+            </View>
+            <View style={styles.table}>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeaderCell, { width: "16%" }]}>Harvest Date</Text>
+                <Text style={[styles.tableHeaderCell, { width: "20%" }]}>Batch Code</Text>
+                <Text style={[styles.tableHeaderCell, { width: "24%" }]}>Honey &amp; Florage</Text>
+                <Text style={[styles.tableHeaderCell, { width: "14%" }]}>Harvested</Text>
+                <Text style={[styles.tableHeaderCell, { width: "14%" }]}>50% For Bees</Text>
+                <Text style={[styles.tableHeaderCell, { width: "12%", textAlign: "right" }]}>Moisture</Text>
+              </View>
+              <View style={styles.tableRow}>
+                <Text style={[styles.tableCell, { width: "16%" }]}>{batchHarvestDateDisplay}</Text>
+                <Text style={[styles.tableCell, { width: "20%", fontWeight: "bold" }]}>
+                  {formatTraceText(traceData.batch_code)}
+                </Text>
+                <Text style={[styles.tableCell, { width: "24%" }]}>
+                  {formatTraceText(traceData.product_name || recordedFlorage, "Raw Honey")}
+                </Text>
+                <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold", color: "#14532d" }]}>
+                  {batchQtyDisplay}
+                </Text>
+                <Text style={[styles.tableCell, { width: "14%" }]}>
+                  {Number.isFinite(leftForBeesKg) && leftForBeesKg > 0
+                    ? `${leftForBeesKg.toFixed(1)} kg`
+                    : "50% Retained"}
+                </Text>
+                <Text style={[styles.tableCell, { width: "12%", textAlign: "right" }]}>
+                  {batchMoistureDisplay}
+                </Text>
+              </View>
+              <View style={styles.tableTotalRow}>
+                <Text style={[styles.tableCell, { width: "16%", fontWeight: "bold" }]}>VERIFIED</Text>
+                <Text style={[styles.tableCell, { width: "20%", fontWeight: "bold" }]}>Hive {hiveCode}</Text>
+                <Text style={[styles.tableCell, { width: "24%", fontWeight: "bold" }]}>
+                  {String(dashApiary?.name || traceApiary?.name || "Verified Apiary")}
+                </Text>
+                <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold", color: "#14532d" }]}>
+                  {batchQtyDisplay}
+                </Text>
+                <Text style={[styles.tableCell, { width: "14%", fontWeight: "bold" }]}>
+                  {Number.isFinite(leftForBeesKg) && leftForBeesKg > 0
+                    ? `${leftForBeesKg.toFixed(1)} kg`
+                    : "50% Retained"}
+                </Text>
+                <Text style={[styles.tableCell, { width: "12%", textAlign: "right", fontWeight: "bold" }]}>
+                  100% Raw
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
 
         <View style={styles.grid}>
           <View style={styles.col}>
@@ -987,7 +1176,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <View style={styles.card} wrap={false}>
               <View style={styles.cardHeader}>
                 <Text style={styles.sectionTitle}>Beekeeper Profile</Text>
-                <Text style={styles.sectionTag}>2020–2026</Text>
+                <Text style={styles.sectionTag}>{isKibwezi ? "2020–2026" : "Verified Profile"}</Text>
               </View>
               {renderRows(farmerRows)}
             </View>
@@ -996,7 +1185,9 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
 
         <View style={styles.darkCard} wrap={false}>
           <View style={styles.darkCardHeader}>
-            <Text style={styles.darkTitle}>The Story of BeeYield — Kibwezi Roots</Text>
+            <Text style={styles.darkTitle}>
+              {isKibwezi ? "The Story of BeeYield — Kibwezi Roots" : `Traceability & Origin Story — ${farmerName}`}
+            </Text>
           </View>
           {storyParagraphs.slice(0, 2).map((paragraph, i) => (
             <Text key={`story-${i}`} style={styles.darkParagraph}>
@@ -1011,10 +1202,9 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <Text style={styles.sectionTag}>Actual Data Only</Text>
           </View>
           <Text style={styles.paragraph}>
-            This certificate verifies batch {formatTraceText(traceData.batch_code)} from hive {hiveCode} at BeeYield
-            Apiary in Kibwezi, Makueni County, Kenya. All apiary, hive, florage, actual frame count, per-hive harvest
-            history, 2020–2026 beekeeping experience, and weather entries reflect actual recorded data only — live
-            in-hive IoT devices are not yet connected to this webapp and no simulated sensor values are included.
+            {isKibwezi
+              ? `This certificate verifies batch ${formatTraceText(traceData.batch_code)} from hive ${hiveCode} at BeeYield Apiary in Kibwezi, Makueni County, Kenya. All apiary, hive, florage, actual frame count, per-hive harvest history, 2020–2026 beekeeping experience, and weather entries reflect actual recorded data only — live in-hive IoT devices are not yet connected to this webapp and no simulated sensor values are included.`
+              : `This certificate verifies batch ${formatTraceText(traceData.batch_code)} from hive ${hiveCode} at ${String(dashApiary?.name || traceApiary?.name || "Verified BeeYield Apiary")} (${farmerLocation}). All apiary, hive, forage, harvest, and weather entries reflect actual recorded data only — no simulated sensor values are included.`}
           </Text>
         </View>
 

@@ -9707,19 +9707,19 @@ export default function ApiariesPage({
 
   // New Apiary Form state
   const [formData, setFormData] = useState({
-    name: "BeeYield Apiary in Kibwezi Kenya",
-    location_name: "Kibwezi, Makueni, Kenya",
-    county: "Makueni",
-    region: "Kibwezi East",
+    name: "",
+    location_name: "",
+    county: "",
+    region: "",
     latitude: -2.409,
     longitude: 37.967,
     type: "Commercial Apiary",
-    active_hives: 184,
-    total_hives: 184,
+    active_hives: 1,
+    total_hives: 1,
     size_acres: 5,
     forage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
     status: "Optimal" as "Optimal" | "Threatened" | "Watch" | "Maintenance",
-    notes: "Lead Beekeeper: Timothy Nduva. 184 active producing colonies across 184 managed Langstroth hive stands in Kibwezi ecosystem, Kenya.",
+    notes: "",
   });
 
   // Load user apiaries from Supabase and sync with localStorage
@@ -9943,10 +9943,10 @@ export default function ApiariesPage({
     const newId = editingApiary ? editingApiary.id : crypto.randomUUID();
     const newSite: ApiarySite = {
       id: newId,
-      name: formData.name,
-      location_name: formData.location_name || "Kiunduani, Kibwezi, Makueni, Kenya",
-      county: formData.county || "Makueni",
-      region: formData.region || "Kibwezi East",
+      name: formData.name.trim(),
+      location_name: formData.location_name.trim(),
+      county: formData.county.trim(),
+      region: formData.region.trim(),
       latitude: formData.latitude,
       longitude: formData.longitude,
       type: formData.type,
@@ -10067,7 +10067,7 @@ export default function ApiariesPage({
       setFormData({
         name: site.name,
         location_name: site.location_name,
-        county: site.county || "Makueni",
+        county: site.county || "",
         region: site.region || "",
         latitude: site.latitude,
         longitude: site.longitude,
@@ -10284,18 +10284,18 @@ export default function ApiariesPage({
                     setScannedSensorCode("");
                     setFormData({
                       name: "",
-                      location_name: "Kibwezi, Makueni, Kenya",
-                      county: "Makueni",
-                      region: "Kibwezi East",
+                      location_name: "",
+                      county: "",
+                      region: "",
                       latitude: -2.409,
                       longitude: 37.967,
                       type: "Commercial Apiary",
-                      active_hives: 184,
-                      total_hives: 184,
+                      active_hives: 1,
+                      total_hives: 1,
                       size_acres: 5,
                       forage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
                       status: "Optimal",
-                      notes: "Lead Beekeeper: Timothy Nduva. 184 active producing colonies across 184 managed Langstroth hive stands in Kibwezi ecosystem, Kenya.",
+                      notes: "",
                     });
                     setShowAddModal(true);
                   }}

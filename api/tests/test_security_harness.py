@@ -15,6 +15,7 @@ import ast
 import importlib.util
 import io
 import json
+import pytest
 import re
 import shutil
 import subprocess
@@ -734,6 +735,32 @@ def test_extract_window_open_calls_parser_edge_cases() -> None:
         ['`/trace/${`a${`b`}`}`', "`_BLANK`", "'noopener,noreferrer'"],
     ]
 
+    # Call-specific print-preview exemption checks
+    assert _find_window_open_violations(
+        "src/lib/pollinationCertificate.ts",
+        'const w = window.open("", "_blank", "width=840"); if (w) w.opener = null;',
+    ) == []
+    assert _find_window_open_violations(
+        "src/lib/pollinationCertificate.ts",
+        "const w = window.open('', '_blank'); if (w) w.opener = null;",
+    ) == []
+    assert len(
+        _find_window_open_violations(
+            "src/lib/pollinationCertificate.ts",
+            'const w = window.open("", "_blank");',
+        )
+    ) == 1
+    assert len(
+        _find_window_open_violations(
+            "src/lib/pollinationCertificate.ts",
+            'const w = window.open("https://example.com", "_blank"); if (w) w.opener = null;',
+        )
+    ) == 1
+    assert _find_window_open_violations(
+        "src/lib/pollinationCertificate.ts",
+        'const w = window.open("https://example.com", "_blank", "noopener,noreferrer"); if (w) w.opener = null;',
+    ) == []
+
 
 def test_extract_dangerously_set_inner_html_exprs_balanced_braces() -> None:
     sample = """
@@ -782,6 +809,62 @@ def test_harvest_export_no_hardcoded_farmer_name() -> None:
         re.IGNORECASE,
     ), "ApiariesPage.tsx apiary card footer must not hardcode 'Lead Beekeeper: Timothy Nduva'"
 
+    # Verify initial formData state and '+ Add Apiary' click defaults do not pre-fill Timothy Nduva
+    form_state_marker = "const [formData, setFormData] = useState("
+    form_state_idx = apiaries_text.find(form_state_marker)
+    assert form_state_idx != -1, "Expected formData useState in ApiariesPage.tsx"
+    form_state_end = _scan_balanced_block(
+        apiaries_text, form_state_idx + len(form_state_marker), "(", ")"
+    )
+    form_state_block = apiaries_text[form_state_idx:form_state_end]
+    assert not re.search(r"timothy\s+nduva", form_state_block, re.IGNORECASE), (
+        "ApiariesPage.tsx initial formData defaults must not pre-fill 'Timothy Nduva'"
+    )
+
+    add_apiary_label_idx = apiaries_text.find("Add Apiary")
+    assert add_apiary_label_idx != -1, "Expected '+ Add Apiary' button in ApiariesPage.tsx"
+    add_btn_start = apiaries_text.rfind("<button", 0, add_apiary_label_idx)
+    assert add_btn_start != -1, "Expected enclosing <button> for '+ Add Apiary'"
+    add_btn_snippet = apiaries_text[add_btn_start:add_apiary_label_idx]
+    reset_marker = "setFormData("
+    reset_idx = add_btn_snippet.find(reset_marker)
+    assert reset_idx != -1, "Expected setFormData(...) reset inside '+ Add Apiary' handler"
+    reset_abs_start = add_btn_start + reset_idx + len(reset_marker)
+    reset_end = _scan_balanced_block(apiaries_text, reset_abs_start, "(", ")")
+    add_apiary_defaults = apiaries_text[add_btn_start + reset_idx : reset_end]
+    assert not re.search(r"timothy\s+nduva", add_apiary_defaults, re.IGNORECASE), (
+        "ApiariesPage.tsx '+ Add Apiary' defaults must not pre-fill 'Timothy Nduva'"
+    )
+
+
+def _is_empty_string_literal(expr: str) -> bool:
+    """Return True when a JS/TS expression is an empty single- or double-quoted string."""
+    return expr.strip() in ('""', "''")
+
+
+def _find_window_open_violations(rel_path: str, text: str) -> list[str]:
+    """Return reverse-tabnabbing violations for `window.open(...)` calls in a source file."""
+    violations: list[str] = []
+    has_opener_null = bool(re.search(r"\.opener\s*=\s*null\b", text))
+
+    for args in _extract_window_open_calls(text):
+        if not args:
+            continue
+        if (
+            rel_path in _PRINT_PREVIEW_ALLOWED_FILES
+            and has_opener_null
+            and _is_empty_string_literal(args[0])
+        ):
+            continue
+        if len(args) == 1:
+            violations.append(f"{rel_path}: 1-arg window.open({args[0]})")
+        elif len(args) >= 2 and re.fullmatch(r"""(['"`])_blank\1""", args[1].strip(), re.IGNORECASE):
+            features = args[2].lower() if len(args) >= 3 else ""
+            if "noopener" not in features:
+                violations.append(f"{rel_path}: window.open({', '.join(args)})")
+
+    return violations
+
 
 def test_window_open_blank_uses_noopener_and_careers_sanitizes_html() -> None:
     """Prevent reverse tabnabbing across all of src/ and verify XSS/escaping hardening."""
@@ -792,23 +875,11 @@ def test_window_open_blank_uses_noopener_and_careers_sanitizes_html() -> None:
             continue
         rel_path = file_path.relative_to(REPO_ROOT).as_posix()
         text = file_path.read_text(encoding="utf-8", errors="ignore")
-        has_opener_null = bool(re.search(r"\.opener\s*=\s*null\b", text))
-
-        for args in _extract_window_open_calls(text):
-            if not args:
-                continue
-            if rel_path in _PRINT_PREVIEW_ALLOWED_FILES and has_opener_null:
-                continue
-            if len(args) == 1:
-                violations.append(f"{rel_path}: 1-arg window.open({args[0]})")
-            elif len(args) >= 2 and re.fullmatch(r"""(['"`])_blank\1""", args[1].strip(), re.IGNORECASE):
-                features = args[2].lower() if len(args) >= 3 else ""
-                if "noopener" not in features:
-                    violations.append(f"{rel_path}: window.open({', '.join(args)})")
+        violations.extend(_find_window_open_violations(rel_path, text))
 
     assert violations == [], (
         "Every 1-arg or '_blank' window.open() call in src/ must pass 'noopener' "
-        f"(or explicitly sever win.opener = null in approved print helpers): {violations}"
+        f"(or pass an empty URL with win.opener = null in approved print helpers): {violations}"
     )
 
     # Assert approved print-preview helpers sever opener and escape interpolated HTML
@@ -960,6 +1031,147 @@ def test_protected_endpoints_require_authentication() -> None:
             "/api/v1/ai/generate-blurb",
             json={"floral_type": "Acacia", "location": "Kenya", "harvest_year": "2026"},
         ).status_code in (401, 403)
+
+
+def _assert_backend_download_report_checks_ownership() -> None:
+    """Verify via AST that reports.py:download_report checks user_id ownership and can raise 403."""
+    rel_path = "backend/app/api/api_v1/endpoints/reports.py"
+    _assert_backend_route_has_auth_dependency(rel_path, "download_report")
+
+    tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"), filename=rel_path)
+    funcs = {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    target = funcs.get("download_report")
+    assert target is not None, f"Route handler 'download_report' not found in {rel_path}"
+
+    # Traverse download_report and any same-module helpers it calls
+    visited: set[str] = set()
+    queue = [target]
+    reachable: list[ast.AST] = []
+    while queue:
+        fn = queue.pop()
+        if fn.name in visited:
+            continue
+        visited.add(fn.name)
+        reachable.append(fn)
+        for sub in ast.walk(fn):
+            if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id in funcs:
+                queue.append(funcs[sub.func.id])
+
+    has_user_id_compare = False
+    has_403_status = False
+    for fn in reachable:
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Compare):
+                has_uid_name = any(
+                    isinstance(sub, ast.Name) and sub.id == "user_id" for sub in ast.walk(node)
+                )
+                has_uid_key = any(
+                    isinstance(sub, ast.Constant) and sub.value == "user_id"
+                    for sub in ast.walk(node)
+                )
+                if has_uid_name and has_uid_key:
+                    has_user_id_compare = True
+            if isinstance(node, ast.Constant) and node.value == 403:
+                has_403_status = True
+            if isinstance(node, ast.Attribute) and node.attr == "HTTP_403_FORBIDDEN":
+                has_403_status = True
+
+    assert has_user_id_compare, (
+        f"{rel_path}:download_report must check record 'user_id' ownership against current user_id"
+    )
+    assert has_403_status, (
+        f"{rel_path}:download_report must raise HTTP 403 when report is owned by another user"
+    )
+
+
+def test_report_download_enforces_owner_authorization(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """AuthZ/IDOR regression: downloading another user's report PDF must return 403."""
+    import api.index as index_mod
+
+    _assert_backend_download_report_checks_ownership()
+
+    filename = "beeyield_season_20261218_000000.pdf"
+    owner_uid = "owner-user-123"
+    attacker_uid = "other-user-456"
+
+    # Serverless fallback handler on api.index.app (always mounted)
+    async def _fake_require_verified_user(_request):
+        return {"id": attacker_uid, "sub": attacker_uid}, None
+
+    monkeypatch.setattr(index_mod, "require_verified_user", _fake_require_verified_user)
+    monkeypatch.setattr(
+        index_mod,
+        "GENERATED_REPORTS_STORE",
+        [
+            {
+                "id": "job-owner-1",
+                "job_id": "job-owner-1",
+                "user_id": owner_uid,
+                "file_name": filename,
+                "status": "completed",
+            }
+        ],
+    )
+    vercel_client = TestClient(app)
+    r_vercel = vercel_client.get(f"/api/v1/reports/download/{filename}")
+    assert r_vercel.status_code == 403
+
+    # Backend FastAPI router handler (mounted when full backend deps are present)
+    if getattr(index_mod, "_api_router_loaded", False):
+        import app.api.api_v1.endpoints.reports as reports_mod
+
+        reports_files_dir = tmp_path / "generated_reports_files"
+        owner_dir = reports_files_dir / owner_uid
+        owner_dir.mkdir(parents=True, exist_ok=True)
+        (owner_dir / filename).write_bytes(b"%PDF-1.4\n%%EOF")
+        (reports_files_dir / filename).write_bytes(b"%PDF-1.4\n%%EOF")
+
+        reports_json = tmp_path / "generated_reports.json"
+        reports_json.write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "job-owner-1",
+                        "user_id": owner_uid,
+                        "report_type": "season",
+                        "file_format": "PDF",
+                        "status": "completed",
+                        "file_name": filename,
+                        "file_url": f"/api/v1/reports/download/{filename}",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        async def _fake_db_select(*_args, **_kwargs):
+            return []
+
+        monkeypatch.setattr(reports_mod, "DATA_DIR", tmp_path)
+        monkeypatch.setattr(reports_mod, "REPORTS_FILE_PATH", reports_json)
+        monkeypatch.setattr(reports_mod, "REPORTS_FILES_DIR", reports_files_dir)
+        monkeypatch.setattr(reports_mod, "db_select", _fake_db_select)
+
+        active_uid = {"sub": attacker_uid}
+        backend_test_app = FastAPI()
+        backend_test_app.include_router(reports_mod.router, prefix="/api/v1/reports")
+        backend_test_app.dependency_overrides[reports_mod.security.get_current_user] = (
+            lambda: dict(active_uid)
+        )
+        backend_client = TestClient(backend_test_app)
+
+        r_idor = backend_client.get(f"/api/v1/reports/download/{filename}")
+        assert r_idor.status_code == 403
+
+        active_uid["sub"] = owner_uid
+        r_owner = backend_client.get(f"/api/v1/reports/download/{filename}")
+        assert r_owner.status_code == 200
 
 
 def test_sensors_endpoint_no_synthetic_h261_branch() -> None:
