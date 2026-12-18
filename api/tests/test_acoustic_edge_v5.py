@@ -75,6 +75,14 @@ class TestAcousticModelStatusAndQuarantine:
         assert meta["bee_gate_quarantined"] is True
         assert isinstance(meta["loho_benchmark"], dict)
         assert meta["loho_benchmark"]["macroF1"] < acoustic_edge.MIN_PROMOTION_LOHO_MACRO_F1
+        assert meta["pollination_pam"] == {
+            "available": True,
+            "pam_weights_loaded": False,
+            "evidence_tier": "pollination-telemetry",
+            "domain_validation_status": "dsp-screening-no-pam-weights",
+            "window_sec": 1.0,
+            "target_precision": 0.90,
+        }
 
     def test_load_deployed_ensemble_meta_promotion_boundaries(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -88,11 +96,19 @@ class TestAcousticModelStatusAndQuarantine:
 
         monkeypatch.setattr(acoustic_edge, "__file__", str(fake_api_file))
 
-        # 1. Missing artifact -> clean DSP fallback
+        # 1. Missing artifact -> clean DSP fallback + uniform schema + Track B PAM status
         missing_meta = acoustic_edge._load_deployed_ensemble_meta()
         assert missing_meta["checkpoint_loaded"] is False
+        assert missing_meta["checkpoint_quarantined"] is False
+        assert missing_meta["quarantine_reason"] is None
+        assert missing_meta["quarantined_version"] is None
+        assert missing_meta["bee_gate_benchmark"] is None
+        assert missing_meta["bee_gate_quarantined"] is False
         assert missing_meta["engine"] == "conditioned-dsp-gaussian-v3"
         assert missing_meta["loho_benchmark"] is None
+        assert missing_meta["pollination_pam"]["pam_weights_loaded"] is False
+        assert missing_meta["pollination_pam"]["evidence_tier"] == "pollination-telemetry"
+        assert missing_meta["pollination_pam"]["domain_validation_status"] == "dsp-screening-no-pam-weights"
 
         # 2. Passing CNN2D artifact + trusted beeGate -> active cnn2d-edge
         passing_cnn = {
@@ -224,12 +240,15 @@ class TestAcousticGroundTruthEndpoint:
 
         monkeypatch.setattr(acoustic_edge.httpx, "AsyncClient", _FakeAsyncClient)
 
+        valid_sa_uuid = "550e8400-e29b-41d4-a716-446655440000"
+        valid_hive_uuid = "660e8400-e29b-41d4-a716-446655440001"
         resp = client.post(
             "/api/v1/acoustic/ground-truth",
             json={
                 "user_id": "spoofed-attacker-id",
                 "hive_code": "KBZ-04",
-                "sound_analysis_id": "sa-99/special",
+                "hive_id": valid_hive_uuid,
+                "sound_analysis_id": valid_sa_uuid,
                 "verified_label": "Swarming",
                 "feature_vector": [float(i) * 0.1 for i in range(13)],
                 "queen_seen": False,
@@ -241,15 +260,102 @@ class TestAcousticGroundTruthEndpoint:
         assert body["ok"] is True
         assert body["record"]["user_id"] == "jwt-owner-42"
         assert body["record"]["verified_label"] == "Swarming"
+        assert body["record"]["sound_analysis_id"] == valid_sa_uuid
+        assert body["record"]["hive_id"] == valid_hive_uuid
         assert len(calls) == 2
         assert calls[0]["method"] == "POST"
         assert calls[0]["url"].endswith("/rest/v1/acoustic_ground_truth_labels")
         assert calls[0]["json"]["user_id"] == "jwt-owner-42"
         assert calls[1]["method"] == "PATCH"
-        # Verify URL-encoding of sound_analysis_id and user_id ownership filter
-        assert "id=eq.sa-99%2Fspecial" in calls[1]["url"]
+        assert f"id=eq.{valid_sa_uuid}" in calls[1]["url"]
         assert "user_id=eq.jwt-owner-42" in calls[1]["url"]
         assert calls[1]["json"]["verified_by_inspection"] is True
+
+    def test_ground_truth_rejects_malformed_and_local_non_uuid_fk_fields(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = _build_acoustic_client()
+
+        async def _fake_verify(_request: Any) -> Tuple[Dict[str, Any], None]:
+            return {"id": "jwt-owner-42"}, None
+
+        monkeypatch.setattr(acoustic_edge, "_verify_user_jwt", _fake_verify)
+        monkeypatch.setattr(
+            acoustic_edge,
+            "_beeyield_supabase_creds",
+            lambda: ("https://sb.local", "anon-key", "service-secret"),
+        )
+
+        called = False
+
+        class _ExplodingClient:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                nonlocal called
+                called = True
+                raise AssertionError("PostgREST must not be called for invalid UUID FKs")
+
+        monkeypatch.setattr(acoustic_edge.httpx, "AsyncClient", _ExplodingClient)
+
+        for fk_field, bad_val in (
+            ("sound_analysis_id", "local_1734500000_ab12c"),
+            ("sound_analysis_id", "sa-99/special"),
+            ("hive_id", "not-a-uuid"),
+            ("apiary_id", "12345"),
+        ):
+            r = client.post(
+                "/api/v1/acoustic/ground-truth",
+                json={
+                    "verified_label": "Healthy",
+                    "feature_vector": [0.1] * 13,
+                    fk_field: bad_val,
+                },
+            )
+            assert r.status_code == 400
+            assert fk_field in r.json()["detail"]
+            assert "UUID" in r.json()["detail"]
+        assert called is False
+
+    def test_ground_truth_rejects_non_numeric_bool_and_non_finite_feature_vectors(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = _build_acoustic_client()
+
+        async def _fake_verify(_request: Any) -> Tuple[Dict[str, Any], None]:
+            return {"id": "jwt-owner-42"}, None
+
+        monkeypatch.setattr(acoustic_edge, "_verify_user_jwt", _fake_verify)
+        monkeypatch.setattr(
+            acoustic_edge,
+            "_beeyield_supabase_creds",
+            lambda: ("https://sb.local", "anon-key", "service-secret"),
+        )
+
+        class _ExplodingClient:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                raise AssertionError("PostgREST must not be called for invalid feature_vector")
+
+        monkeypatch.setattr(acoustic_edge.httpx, "AsyncClient", _ExplodingClient)
+
+        for bad_vec in (
+            ["not-a-number"] * 13,
+            [True] + [0.1] * 12,
+            [None] + [0.1] * 12,
+        ):
+            r = client.post(
+                "/api/v1/acoustic/ground-truth",
+                json={"verified_label": "Healthy", "feature_vector": bad_vec},
+            )
+            assert r.status_code == 400
+            assert "finite" in r.json()["detail"]
+
+        # Raw JSON containing NaN/Infinity tokens (accepted by Python json.loads) must also return 400
+        r_nan = client.post(
+            "/api/v1/acoustic/ground-truth",
+            content='{"verified_label": "Healthy", "feature_vector": [NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert r_nan.status_code == 400
+        assert "finite" in r_nan.json()["detail"]
 
 
 # ---------------------------------------------------------------------------
@@ -306,6 +412,65 @@ class TestAcousticCebaTriageEndpoint:
             assert r.status_code == 200
         r_limited = client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "over limit"})
         assert r_limited.status_code == 429
+
+    def test_call_gemini_respects_model_env_and_handles_http_errors(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import asyncio
+
+        requested_urls: List[str] = []
+
+        class _FakeResp:
+            def __init__(self, status_code: int, payload: Dict[str, Any]) -> None:
+                self.status_code = status_code
+                self._payload = payload
+                self.text = json.dumps(payload)
+
+            def json(self) -> Dict[str, Any]:
+                return self._payload
+
+        class _FakeClient:
+            def __init__(self, status_code: int, payload: Dict[str, Any]) -> None:
+                self._status = status_code
+                self._payload = payload
+
+            async def __aenter__(self) -> "_FakeClient":
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, json: Dict[str, Any]) -> _FakeResp:
+                requested_urls.append(url)
+                return _FakeResp(self._status, self._payload)
+
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key-123")
+        monkeypatch.delenv("GEMINI_MODEL", raising=False)
+        monkeypatch.setattr(
+            acoustic_edge.httpx,
+            "AsyncClient",
+            lambda *a, **kw: _FakeClient(
+                200, {"candidates": [{"content": {"parts": [{"text": "Triage OK"}]}}]}
+            ),
+        )
+        out_default = asyncio.run(acoustic_edge._call_gemini_acoustic_triage("Check hive"))
+        assert out_default == "Triage OK"
+        assert "/models/gemini-2.5-flash:generateContent" in requested_urls[-1]
+
+        # Custom GEMINI_MODEL must NOT be overwritten to nonexistent gemini-3.5-flash
+        monkeypatch.setenv("GEMINI_MODEL", "gemini-2.0-flash")
+        out_custom = asyncio.run(acoustic_edge._call_gemini_acoustic_triage("Check hive"))
+        assert out_custom == "Triage OK"
+        assert "/models/gemini-2.0-flash:generateContent" in requested_urls[-1]
+        assert "gemini-3.5-flash" not in requested_urls[-1]
+
+        # HTTP 404/500 returns None gracefully so endpoint signals fallback_required
+        monkeypatch.setattr(
+            acoustic_edge.httpx,
+            "AsyncClient",
+            lambda *a, **kw: _FakeClient(404, {"error": "not found"}),
+        )
+        assert asyncio.run(acoustic_edge._call_gemini_acoustic_triage("Check hive")) is None
 
 
 # ---------------------------------------------------------------------------

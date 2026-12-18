@@ -27,6 +27,19 @@ export interface OpticalQualityReport {
     sharpness_tenengrad: number | null;
     glare_pct: number | null;
     shadow_pct?: number | null;
+    clipped_pct?: number | null;
+    mean_luminance?: number | null;
+    median_michelson_contrast?: number | null;
+    partial_shade_spread?: number | null;
+    harsh_partial_shade?: boolean | null;
+    ood_bee_comb_prob?: number | null;
+    ood_source?: string | null;
+    tier?: 'optimal' | 'fair' | 'rejected' | string | null;
+    cause_code?: string | null;
+    alert_eligible?: boolean | null;
+    coaching_en?: string | null;
+    coaching_sw?: string | null;
+    coaching?: { en: string; sw: string } | null;
     quality_score: number | null;
     gate_passed: boolean | null;
     gate_evaluated?: boolean;
@@ -576,11 +589,17 @@ export const imageAnalysisService = {
                 .filter((i) => i.disease.toLowerCase().includes(needle))
                 .reduce((max, i) => Math.max(max, i.probability), 0);
 
+        const opticalQualityScore = vision.results.optical_quality?.quality_score;
+        const resolvedQualityScore =
+            typeof opticalQualityScore === 'number' && Number.isFinite(opticalQualityScore)
+                ? Math.min(1, Math.max(0, opticalQualityScore))
+                : Math.min(1, Math.max(0.5, vision.results.confidence || 0.75));
+
         const fusion = await this.evaluateFusion({
             hive_id: options.hiveId || 'default-hive',
             vision: {
                 available: true,
-                quality_score: Math.min(1, Math.max(0.5, vision.results.confidence || 0.75)),
+                quality_score: resolvedQualityScore,
                 varroa_prob: probFor('varroa'),
                 dwv_prob: probFor('deformed') || probFor('dwv'),
                 shb_prob: probFor('beetle') || probFor('shb'),

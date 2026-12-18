@@ -102,6 +102,7 @@ class FrameSenseResult:
     brood_area_pct: float = 0.0
     reserves_area_pct: float = 0.0
     empty_area_pct: float = 0.0
+    brood_solidity_pct: Optional[float] = None
     cells: List[CombCellDot] = field(default_factory=list)
 
     queen_cells: List[QueenCellDetection] = field(default_factory=list)
@@ -342,6 +343,29 @@ def analyze_frame_sense(
     reserves_pct = round(sum(area_pcts[c] for c in RESERVE_CLASSES), 1)
     empty_pct = area_pcts["empty_cell"]
 
+    # Quantitative Capped-Brood Solidity (%) per Lee et al. (2019) & PRD-07:
+    # capped / (capped + empty_in_brood_arc) * 100
+    brood_patch_dots = [
+        c for c in cells if c.cell_class in ("capped_worker_brood", "open_larvae", "eggs")
+    ]
+    capped_worker_count = counts["capped_worker_brood"]
+    brood_solidity_pct: Optional[float] = None
+    if brood_patch_dots and capped_worker_count > 0:
+        bx1 = min(c.x_norm for c in brood_patch_dots)
+        bx2 = max(c.x_norm for c in brood_patch_dots)
+        by1 = min(c.y_norm for c in brood_patch_dots)
+        by2 = max(c.y_norm for c in brood_patch_dots)
+        empty_in_brood_arc = sum(
+            1
+            for c in cells
+            if c.cell_class == "empty_cell"
+            and bx1 <= c.x_norm <= bx2
+            and by1 <= c.y_norm <= by2
+        )
+        denom = capped_worker_count + empty_in_brood_arc
+        if denom > 0:
+            brood_solidity_pct = round((capped_worker_count / denom) * 100.0, 1)
+
     reshoot = readable_pct < 60.0
     reshoot_reason = (
         f"Only {readable_pct:.1f}% of comb was readable (<60% threshold). Shake more bees off the frame and retake in indirect daylight."
@@ -384,6 +408,7 @@ def analyze_frame_sense(
         brood_area_pct=brood_pct,
         reserves_area_pct=reserves_pct,
         empty_area_pct=empty_pct,
+        brood_solidity_pct=brood_solidity_pct,
         cells=cells,
         queen_cells=q_cells,
         queen_cell_count=q_cell_cnt,
@@ -417,6 +442,7 @@ def aggregate_framesense_inspection(
             "brood_area_pct": 0.0,
             "reserves_area_pct": 0.0,
             "empty_area_pct": 0.0,
+            "brood_solidity_pct": None,
             "unread_pct": 100.0,
             "total_cells_detected": 0,
             "total_bees_counted": 0,
@@ -441,6 +467,17 @@ def aggregate_framesense_inspection(
     diff = round(100.0 - sum(weighted_pcts.values()), 1)
     weighted_pcts["unread"] = round(max(0.0, weighted_pcts["unread"] + diff), 1)
 
+    solidity_valid = [r for r in valid if r.brood_solidity_pct is not None]
+    weighted_solidity: Optional[float] = None
+    if solidity_valid:
+        sol_weight = sum(r.comb_area_fraction for r in solidity_valid)
+        if sol_weight > 0.0:
+            weighted_solidity = round(
+                sum(float(r.brood_solidity_pct) * r.comb_area_fraction for r in solidity_valid)
+                / sol_weight,
+                1,
+            )
+
     return {
         "inspection_mode": inspection_mode,
         "valid_photos": len(valid),
@@ -449,6 +486,7 @@ def aggregate_framesense_inspection(
         "brood_area_pct": round(sum(weighted_pcts[c] for c in BROOD_CLASSES), 1),
         "reserves_area_pct": round(sum(weighted_pcts[c] for c in RESERVE_CLASSES), 1),
         "empty_area_pct": weighted_pcts["empty_cell"],
+        "brood_solidity_pct": weighted_solidity,
         "unread_pct": weighted_pcts["unread"],
         "total_cells_detected": sum(r.total_cells_detected for r in valid),
         "total_bees_counted": sum(r.total_bees for r in valid),

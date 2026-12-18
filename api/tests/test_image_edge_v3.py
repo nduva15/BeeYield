@@ -452,3 +452,364 @@ def test_backend_schema_validation_rejects_out_of_range_values() -> None:
             health_score=90,
             confidence=0.9,
         )
+
+
+# ---------------------------------------------------------------------------
+# 3. FIX-01 through FIX-12 Audit Regression Coverage
+# ---------------------------------------------------------------------------
+
+
+def test_fix01_rust_image_engine_source_contract_zero_fabrication() -> None:
+    rust_path = _REPO_ROOT / "backend" / "beeyield_core" / "src" / "image.rs"
+    assert rust_path.exists()
+    src = rust_path.read_text(encoding="utf-8")
+    assert '"Unclassified"' in src
+    # classify_health must never fabricate Varroa/DWV/Nosema strings as return labels
+    fn_start = src.index("fn classify_health")
+    fn_block = src[fn_start : fn_start + 1500]
+    assert '"Varroa"' not in fn_block
+    assert '"DWV"' not in fn_block
+    assert '"Nosema"' not in fn_block
+
+
+def test_fix03_detector_never_falls_back_to_coco_yolov8n(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("BEE_DETECTOR_WEIGHTS", raising=False)
+    monkeypatch.setattr(ImageAnalysisService, "_detector_model", None)
+    # Even if YOLO_AVAILABLE is True, missing custom weights must return None (never download yolov8n.pt)
+    monkeypatch.setattr(svc_mod, "YOLO_AVAILABLE", True)
+    fake_weights = tmp_path / "does_not_exist.pt"
+    monkeypatch.setenv("BEE_DETECTOR_WEIGHTS", str(fake_weights))
+    # Patch default repo weight existence only if it happens to exist locally
+    det = ImageAnalysisService._get_detector()
+    if not (_REPO_ROOT / "services" / "ml-api" / "weights" / "bee_varroa_yolo.pt").exists():
+        assert det is None
+        img = Image.new("RGB", (64, 64), color=(150, 110, 40))
+        assert asyncio.run(ImageAnalysisService._detect_bees(img, 0.4, 0.5)) == []
+
+
+def test_fix04_fastapi_endpoint_rejects_corrupt_bytes_before_storage_and_db(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.api.api_v1.endpoints.image_analysis as ep_mod
+
+    storage_uploads: List[str] = []
+    db_inserts: List[Dict[str, Any]] = []
+
+    class _FakeBucket:
+        def upload(self, path, *_args, **_kwargs):
+            storage_uploads.append(path)
+
+        def get_public_url(self, path):
+            return f"https://example.invalid/{path}"
+
+    class _FakeStorage:
+        def from_(self, _bucket):
+            return _FakeBucket()
+
+    class _FakeSupabase:
+        storage = _FakeStorage()
+
+    async def _fake_db_insert(table: str, record: Dict[str, Any]):
+        db_inserts.append({"table": table, "record": record})
+
+    monkeypatch.setattr(ep_mod, "get_supabase", lambda: _FakeSupabase())
+    monkeypatch.setattr(ep_mod, "db_insert", _fake_db_insert)
+
+    app = FastAPI()
+    app.dependency_overrides[ep_mod.get_current_user_id] = lambda: "user-fix04"
+    app.include_router(ep_mod.router, prefix="/api/v1/image")
+    client = TestClient(app)
+
+    resp = client.post(
+        "/api/v1/image/analyze",
+        files={"image": ("corrupt.jpg", b"not-valid-jpeg-bytes", "image/jpeg")},
+    )
+    assert resp.status_code == 400
+    assert storage_uploads == []
+    assert db_inserts == []
+
+
+def test_fix05_edge_auth_tenant_isolation_status_and_anthropic_standalone(monkeypatch: pytest.MonkeyPatch) -> None:
+    _RATE_LIMIT_BUCKETS.clear()
+    edge_mod._RECENT_ANALYSES.clear()
+
+    # 1. Unauthenticated /analyses returns 401
+    app = FastAPI()
+    edge_mod.register_image_edge_routes(app)
+    client = TestClient(app)
+    unauth = client.get("/api/v1/image/analyses")
+    assert unauth.status_code == 401
+
+    # 2. Strict per-user tenant isolation on _RECENT_ANALYSES
+    edge_mod._RECENT_ANALYSES.extend([
+        {"id": "ana_u1", "user_id": "user-A", "bee_count": 5, "health_score": 90, "health_status": "Healthy", "created_at": "2026-01-01T00:00:00Z"},
+        {"id": "ana_u2", "user_id": "user-B", "bee_count": 3, "health_score": 40, "health_status": "Critical", "created_at": "2026-01-01T00:01:00Z"},
+    ])
+
+    async def _user_a(_req):
+        return {"id": "user-A", "email": "a@example.com"}, None
+
+    monkeypatch.setattr(edge_mod, "require_verified_user", _user_a)
+    resp_a = client.get("/api/v1/image/analyses")
+    assert resp_a.status_code == 200
+    body_a = resp_a.json()
+    assert body_a["total"] == 1
+    assert [it["id"] for it in body_a["items"]] == ["ana_u1"]
+    assert "user_id" not in body_a["items"][0]
+
+    # 3. Truthful advisory status when no vision backends are configured
+    for var in ("ML_API_URL", "ROBOFLOW_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FALLBACK_API_KEY", "ANTHROPIC_API_KEY", "BEEHEALTH_ONNX_PATH"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(edge_mod, "_load_beehealth_status", lambda: {
+        "onnx_deployed": False,
+        "roboflow_configured": False,
+        "ml_api_configured": False,
+    })
+    status_resp = client.get("/api/v1/image/models/status")
+    assert status_resp.status_code == 200
+    st = status_resp.json()
+    assert st["status"] == "advisory"
+    assert st["classifier_weights_found"] is False
+
+    # 4. Gemini env model list preserves gemini-2.5-flash & gemini-2.0-flash
+    monkeypatch.setenv("GEMINI_VISION_MODEL", "gemini-2.5-flash")
+    models = edge_mod._get_gemini_vision_models()
+    assert models[0] == "gemini-2.5-flash"
+    assert "gemini-2.0-flash" in models
+
+    # 5. Standalone Anthropic Vision path reachable when ONLY ANTHROPIC_API_KEY is set
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-key")
+    called_anthropic: List[bool] = []
+
+    async def _fake_anthropic(_img, _mime, _prompt):
+        called_anthropic.append(True)
+        return {"predicted_health_class": "healthy", "health_status": "Healthy", "bee_count": 2}, "claude-sonnet-4-20250514", None
+
+    monkeypatch.setattr(edge_mod, "_analyze_with_anthropic_vision", _fake_anthropic)
+    parsed, used_model, err = asyncio.run(edge_mod._analyze_with_gemini_vision(b"img", "image/jpeg"))
+    assert called_anthropic == [True]
+    assert used_model == "claude-sonnet-4-20250514"
+    assert parsed is not None and err is None
+
+
+def test_fix12_ml_api_inference_degraded_status_int8_exif_and_prd01_optical_gate(tmp_path: Path) -> None:
+    import importlib.util
+
+    ml_api_root = _REPO_ROOT / "services" / "ml-api"
+    # Temporarily prioritize services/ml-api on sys.path while loading inference module cleanly
+    orig_sys_path = list(sys.path)
+    saved_app_mods = {k: v for k, v in sys.modules.items() if k == "app" or k.startswith("app.")}
+    try:
+        for k in list(saved_app_mods):
+            sys.modules.pop(k, None)
+        sys.path.insert(0, str(ml_api_root))
+        spec = importlib.util.spec_from_file_location("ml_api_inference_test", ml_api_root / "app" / "inference.py")
+        assert spec is not None and spec.loader is not None
+        inf_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(inf_mod)
+        cfg_mod = sys.modules["app.config"]
+
+        # 1. Degraded status when no weights exist in temp weights dir
+        empty_weights = tmp_path / "empty_weights"
+        empty_weights.mkdir()
+        settings_empty = cfg_mod.MLSettings(
+            WEIGHTS_DIR=empty_weights,
+            DETECTOR_WEIGHTS=empty_weights / "bee_varroa_yolo.pt",
+            CLASSIFIER_ONNX=empty_weights / "bee_health_classifier.onnx",
+            CLASSIFIER_WEIGHTS=empty_weights / "bee_health_classifier.pt",
+            CLASSIFIER_JOBLIB=empty_weights / "bee_health_classifier.joblib",
+            CLASSIFIER_META=empty_weights / "bee_health_classifier.meta.json",
+        )
+        pipe_empty = inf_mod.BeeVisionPipeline(settings=settings_empty)
+        st_empty = pipe_empty.get_status()
+        assert st_empty["status"] == "degraded"
+        assert st_empty["classifier_weights_found"] is False
+
+        # 2. INT8 ONNX presence sets classifier_weights_found=True
+        (empty_weights / "bee_health_classifier.int8.onnx").write_bytes(b"placeholder")
+        assert pipe_empty.get_status()["classifier_weights_found"] is True
+
+        # 3. Kaggle typo normalization in metadata loader
+        meta_file = empty_weights / "bee_health_classifier.meta.json"
+        meta_file.write_text(
+            '{"class_names": ["ant problems", "few varrao, hive beetles", "healthy"], "temperature": 1.0664}',
+            encoding="utf-8",
+        )
+        pipe_meta = inf_mod.BeeVisionPipeline(settings=settings_empty)
+        assert pipe_meta.classifier_classes[1] == "few varroa, hive beetles"
+        assert abs(pipe_meta.classifier_temperature - 1.0664) < 1e-6
+
+        # 4. EXIF-rotated image dimensions & PRD-01 Tier 1/2/3 optical gate with EN/SW coaching
+        rotated = _make_textured_comb_jpeg(width=320, height=240, exif_orientation=6)
+        out = pipe_empty.analyze_image(rotated, analysis_type="detection_only")
+        assert out["image_width"] == 240
+        assert out["image_height"] == 320
+        oq = out["scientific_metrics"]["optical_quality"]
+        assert oq["tier"] == "optimal"
+        assert oq["cause_code"] == "ok"
+        assert oq["alert_eligible"] is True
+        assert "en" in oq["coaching"] and "sw" in oq["coaching"]
+        assert oq["coaching_en"] == oq["coaching"]["en"]
+        assert oq["coaching_sw"] == oq["coaching"]["sw"]
+
+        # Tier 3 rejected cases: blur/OOD, glare, low_light, partial_shade
+        glare_res = inf_mod.evaluate_prd01_optical_quality(Image.new("RGB", (256, 256), color=(255, 255, 255)), ood_prob=0.9)
+        assert glare_res["tier"] == "rejected" and glare_res["cause_code"] == "glare" and glare_res["gate_passed"] is False
+
+        dark_res = inf_mod.evaluate_prd01_optical_quality(Image.new("RGB", (256, 256), color=(5, 5, 5)), ood_prob=0.9)
+        assert dark_res["tier"] == "rejected" and dark_res["cause_code"] == "low_light"
+
+        ood_res = inf_mod.evaluate_prd01_optical_quality(Image.new("RGB", (256, 256), color=(40, 180, 40)))
+        assert ood_res["tier"] == "rejected" and ood_res["cause_code"] == "ood_non_hive"
+
+        # Fair tier (OOD in 0.65..0.74 with sharp comb)
+        comb_img = Image.open(io.BytesIO(_make_textured_comb_jpeg())).convert("RGB")
+        fair_res = inf_mod.evaluate_prd01_optical_quality(comb_img, ood_prob=0.70)
+        assert fair_res["tier"] == "fair" and fair_res["gate_passed"] is True and fair_res["alert_eligible"] is False
+
+        # Sub-16px frame -> invalid_frame rejected
+        tiny_res = inf_mod.evaluate_prd01_optical_quality(Image.new("RGB", (8, 8), color=(150, 120, 60)))
+        assert tiny_res["tier"] == "rejected" and tiny_res["cause_code"] == "invalid_frame" and tiny_res["gate_passed"] is False
+
+        # PRD-01 Section 3: Tier 3 Rejected frame MUST block disease inference & abstain
+        pipe_empty.classifier_mode = "onnx_int8"
+        classify_called: List[bool] = []
+
+        def _should_not_run(*_args, **_kwargs):
+            classify_called.append(True)
+            return "varroa, small hive beetles", 0.99, {"varroa, small hive beetles": 0.99, "healthy": 0.01}, 0.0, 0.98
+
+        pipe_empty.classify_crop_with_uncertainty = _should_not_run  # type: ignore[method-assign]
+        green_ood_bytes = _make_uniform_jpeg(width=256, height=256, color=(40, 180, 40))
+        rej_out = pipe_empty.analyze_image(green_ood_bytes, analysis_type="full")
+        assert classify_called == []
+        assert rej_out["health_status"] == "Inconclusive (Abstained)"
+        assert rej_out["health_score"] == 0
+        assert rej_out["disease_indicators"] == []
+        assert rej_out["scientific_metrics"]["abstained"] is True
+        assert rej_out["scientific_metrics"]["optical_quality"]["tier"] == "rejected"
+    finally:
+        for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved_app_mods)
+        sys.path[:] = orig_sys_path
+
+
+def test_prd01_tier3_rejection_blocks_backend_disease_inference(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PRD-01 Section 3: Backend service must block YOLO/ONNX disease inference on Tier 3 Rejected frames."""
+    monkeypatch.setattr(svc_mod.settings, "ML_API_URL", None)
+    onnx_calls: List[bool] = []
+
+    def _fake_onnx(_cls, _img):
+        onnx_calls.append(True)
+        return {
+            "predicted_health_class": "varroa_small_hive_beetles",
+            "predicted_health_display_name": "Varroa / Small Hive Beetles",
+            "confidence": 0.99,
+            "health_probabilities": {"varroa_small_hive_beetles": 0.99, "healthy": 0.01},
+            "recommended_action": "Test",
+        }
+
+    monkeypatch.setattr(ImageAnalysisService, "_classify_beehealth_onnx", classmethod(_fake_onnx))
+    monkeypatch.setattr(ImageAnalysisService, "_get_detector", classmethod(lambda cls: None))
+
+    # Green foliage OOD frame -> rejected; ONNX classifier MUST NOT be called
+    green_bytes = _make_uniform_jpeg(width=256, height=256, color=(40, 180, 40))
+    res = asyncio.run(ImageAnalysisService.analyze_image(green_bytes, user_id="u1", analysis_type="full"))
+    assert onnx_calls == []
+    assert res["optical_quality"]["tier"] == "rejected"
+    assert res["optical_quality"]["cause_code"] == "ood_non_hive"
+    assert res["uncertainty_flagged"] is True
+    assert res["disease_indicators"] == []
+    assert res["health_status"] == "Unknown"
+    assert res["health_score"] == 0
+    assert any("PRD-01 Optical Gate Rejected" in r for r in res["recommendations"])
+
+    # Sub-16px tiny frame -> invalid_frame rejected across backend and edge
+    tiny_buf = io.BytesIO()
+    Image.new("RGB", (8, 8), color=(180, 140, 60)).save(tiny_buf, format="PNG")
+    tiny_bytes = tiny_buf.getvalue()
+    tiny_backend = svc_mod._compute_optical_quality(Image.open(io.BytesIO(tiny_bytes)).convert("RGB"))
+    tiny_edge = edge_mod._evaluate_edge_optical_quality(tiny_bytes)
+    assert tiny_backend["tier"] == "rejected" and tiny_backend["cause_code"] == "invalid_frame"
+    assert tiny_edge["tier"] == "rejected" and tiny_edge["cause_code"] == "invalid_frame"
+
+
+def test_backend_int8_onnx_resolves_shared_meta_sidecar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0-R2 regression: backend ONNX loader with `*.int8.onnx` must find sibling `*.meta.json`."""
+    import json
+    from types import ModuleType
+
+    int8_path = tmp_path / "bee_health_classifier.int8.onnx"
+    int8_path.write_bytes(b"fake-int8")
+    meta = {
+        "img_size": 224,
+        "temperature": 1.0664,
+        "class_names": [
+            "ant problems",
+            "few varrao, hive beetles",
+            "healthy",
+            "hive being robbed",
+            "missing queen",
+            "varroa, small hive beetles",
+        ],
+    }
+    (tmp_path / "bee_health_classifier.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+    class _MockOrtSession:
+        def __init__(self, _path, providers=None):
+            self.providers = providers
+
+        def get_inputs(self):
+            return [SimpleNamespace(name="image")]
+
+        def run(self, _outputs, feed):
+            b = feed["image"].shape[0]
+            return [np.tile(np.array([[-1.0, -1.0, 5.0, -1.0, -1.0, -1.0]], dtype=np.float32), (b, 1))]
+
+    fake_ort = ModuleType("onnxruntime")
+    fake_ort.InferenceSession = _MockOrtSession  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "onnxruntime", fake_ort)
+    monkeypatch.setenv("BEEHEALTH_ONNX_PATH", str(int8_path))
+    monkeypatch.setattr(ImageAnalysisService, "_onnx_checked", False)
+    monkeypatch.setattr(ImageAnalysisService, "_onnx_session", None)
+    monkeypatch.setattr(ImageAnalysisService, "_onnx_meta", {})
+
+    session = ImageAnalysisService._get_beehealth_onnx_session()
+    assert session is not None
+    assert abs(float(ImageAnalysisService._onnx_meta["temperature"]) - 1.0664) < 1e-6
+
+    pred = ImageAnalysisService._classify_beehealth_onnx(Image.new("RGB", (64, 64), color=(180, 140, 60)))
+    assert pred is not None
+    assert pred["predicted_health_class"] == "healthy"
+
+
+def test_prd01_cross_surface_parity_core_backend_edge() -> None:
+    """Verify exact tier & cause_code parity across optical_gate.py, backend service, and Vercel edge."""
+    _ml_root = _REPO_ROOT / "ml" / "beehealth_ai"
+    if str(_ml_root) not in sys.path:
+        sys.path.insert(0, str(_ml_root))
+    from beehealth.optical_gate import OpticalQualityGate
+
+    core_gate = OpticalQualityGate()
+
+    cases = [
+        ("sharp_comb", _make_textured_comb_jpeg(320, 240)),
+        ("glare", _make_uniform_jpeg(256, 256, (255, 255, 255))),
+        ("low_light", _make_uniform_jpeg(256, 256, (5, 5, 5))),
+        ("ood_green", _make_uniform_jpeg(256, 256, (40, 180, 40))),
+        ("blur_warm", _make_uniform_jpeg(256, 256, (180, 130, 50))),
+    ]
+    for name, raw_bytes in cases:
+        img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+        r_core = core_gate.evaluate(np.asarray(img))
+        r_backend = svc_mod._compute_optical_quality(img)
+        r_edge = edge_mod._evaluate_edge_optical_quality(raw_bytes)
+        assert r_backend["tier"] == r_core.tier.value, f"{name}: backend vs core tier mismatch"
+        assert r_edge["tier"] == r_core.tier.value, f"{name}: edge vs core tier mismatch"
+        assert r_backend["cause_code"] == r_core.cause_code.value, f"{name}: backend vs core cause mismatch"
+        assert r_edge["cause_code"] == r_core.cause_code.value, f"{name}: edge vs core cause mismatch"
+        assert r_backend["gate_passed"] == r_core.passed
+        assert r_edge["gate_passed"] == r_core.passed
+        assert r_backend["alert_eligible"] == r_core.alert_eligible
+        assert r_edge["alert_eligible"] == r_core.alert_eligible
+
+

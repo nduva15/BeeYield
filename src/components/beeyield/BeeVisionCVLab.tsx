@@ -46,8 +46,200 @@ import {
   type ActiveLearningQueueItem,
   type ActiveLearningVerdict,
 } from '@/services/activeLearningService';
+import { CLINICAL_DISCLOSURE, type AppLocale } from '@/lib/beevision-offline-db';
 
 type LabTab = 'scanner' | 'classifier' | 'tracker';
+type GateGeometryMode = 'langstroth_line' | 'ktbh_polygon';
+
+interface EntrancePreFlightGate {
+  status: 'pass' | 'warn' | 'rejected';
+  durationS: number;
+  targetFps: number;
+  width: number;
+  height: number;
+  tenengrad: number;
+  glarePct: number;
+  reasonsEn: string[];
+  reasonsSw: string[];
+}
+
+interface EntranceOfflineFallbackReport {
+  framesSampled: number;
+  effectiveFps: number;
+  durationS: number;
+  meanTenengrad: number;
+  meanGlarePct: number;
+  meanFrameMotionPct: number;
+  onnxWeightsAvailable: boolean;
+  onnxModelPath: string;
+  gateGeometry: GateGeometryMode;
+  backendError: string;
+  guidanceEn: string;
+  guidanceSw: string;
+}
+
+const ENTRANCE_ONNX_MODEL_URL = '/models/bee_entrance_yolo11n.int8.onnx';
+const GATE_PERSIST_PREFIX = 'beeyield_beetrack_gate_v2_';
+
+/**
+ * Computes real Sobel Tenengrad sharpness and specular glare (%) on a Canvas 2D frame
+ * for PRD-09 Stage 0 Pre-Flight Optical Gate.
+ */
+function measureCanvasOpticalMetrics(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): { tenengrad: number; glarePct: number } {
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const totalPx = Math.max(1, width * height);
+  const gray = new Float32Array(totalPx);
+  let glareCount = 0;
+  for (let i = 0; i < totalPx; i++) {
+    const idx = i * 4;
+    const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+    gray[i] = lum;
+    if (lum > 245) glareCount += 1;
+  }
+
+  let gradSum = 0;
+  let gradCount = 0;
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 160));
+  for (let y = 1; y < height - 1; y += step) {
+    const rowUp = (y - 1) * width;
+    const rowMid = y * width;
+    const rowDn = (y + 1) * width;
+    for (let x = 1; x < width - 1; x += step) {
+      const gx =
+        -gray[rowUp + x - 1] +
+        gray[rowUp + x + 1] -
+        2 * gray[rowMid + x - 1] +
+        2 * gray[rowMid + x + 1] -
+        gray[rowDn + x - 1] +
+        gray[rowDn + x + 1];
+      const gy =
+        -gray[rowUp + x - 1] -
+        2 * gray[rowUp + x] -
+        gray[rowUp + x + 1] +
+        gray[rowDn + x - 1] +
+        2 * gray[rowDn + x] +
+        gray[rowDn + x + 1];
+      gradSum += (gx * gx + gy * gy) / 16.0;
+      gradCount += 1;
+    }
+  }
+  const tenengrad = gradCount > 0 ? Math.sqrt(gradSum / gradCount) : 0;
+  return {
+    tenengrad: Math.round(tenengrad * 10) / 10,
+    glarePct: Math.round((glareCount / totalPx) * 1000) / 10,
+  };
+}
+
+function evaluateEntrancePreFlight(params: {
+  durationS: number;
+  targetFps: number;
+  width: number;
+  height: number;
+  tenengrad: number;
+  glarePct: number;
+}): EntrancePreFlightGate {
+  const reasonsEn: string[] = [];
+  const reasonsSw: string[] = [];
+  let status: 'pass' | 'warn' | 'rejected' = 'pass';
+
+  if (params.durationS < 2.0) {
+    status = 'rejected';
+    reasonsEn.push(
+      `Clip duration is ${params.durationS.toFixed(1)}s (< 2.0s minimum). Record a steady 3–8 second entrance clip.`
+    );
+    reasonsSw.push(
+      `Muda wa video ni sekunde ${params.durationS.toFixed(1)} (chini ya sekunde 2.0). Rekodi video tulivu ya sekunde 3–8.`
+    );
+  }
+  if (params.targetFps < 10) {
+    status = 'rejected';
+    reasonsEn.push(
+      `Sampling rate ${params.targetFps} FPS is below the 10 FPS Nyquist floor; bees jump between frames and break tracking.`
+    );
+    reasonsSw.push(
+      `Kasi ya ${params.targetFps} FPS iko chini ya kiwango cha 10 FPS; nyuki wataruka kati ya fremu na kuvunja ufuatiliaji.`
+    );
+  } else if (params.targetFps < 15 && status !== 'rejected') {
+    status = 'warn';
+    reasonsEn.push(
+      `Target ${params.targetFps} FPS is below the 15 FPS optimal rate for A. m. scutellata landing-board walking speed.`
+    );
+    reasonsSw.push(
+      `Kasi ya ${params.targetFps} FPS iko chini ya kiwango bora cha 15 FPS kwa nyuki wanaotembea kwenye mlango wa mzinga.`
+    );
+  }
+  if (params.tenengrad < 12.0) {
+    status = 'rejected';
+    reasonsEn.push(
+      `Severe focus/motion blur detected (Tenengrad ${params.tenengrad.toFixed(1)} < 12). Brace phone 25–45 cm from the entrance.`
+    );
+    reasonsSw.push(
+      `Ukungu mkubwa umegunduliwa (Tenengrad ${params.tenengrad.toFixed(1)} < 12). Shikilia simu kwa utulivu sm 25–45 kutoka mlangoni.`
+    );
+  } else if (params.tenengrad < 32.0 && status !== 'rejected') {
+    status = 'warn';
+    reasonsEn.push(
+      `Moderate blur (Tenengrad ${params.tenengrad.toFixed(1)}). Macro Varroa/DWV detection requires Tenengrad ≥ 60 and ≥ 5.0 px/mm.`
+    );
+    reasonsSw.push(
+      `Ukungu kidogo (Tenengrad ${params.tenengrad.toFixed(1)}). Kutambua Varroa/DWV kunahitaji picha kali (Tenengrad ≥ 60).`
+    );
+  }
+  if (params.glarePct > 22.0 && status !== 'rejected') {
+    status = 'warn';
+    reasonsEn.push(
+      `High midday glare (${params.glarePct.toFixed(1)}%). Shade the entrance board slightly to improve pollen-pellet recall.`
+    );
+    reasonsSw.push(
+      `Mwanga mkali wa jua (${params.glarePct.toFixed(1)}%). Weka kivuli kidogo kwenye mlango ili kuona chavua vizuri.`
+    );
+  }
+
+  return {
+    status,
+    durationS: Math.round(params.durationS * 100) / 100,
+    targetFps: params.targetFps,
+    width: params.width,
+    height: params.height,
+    tenengrad: params.tenengrad,
+    glarePct: params.glarePct,
+    reasonsEn,
+    reasonsSw,
+  };
+}
+
+async function probeEntranceOnnxWeights(): Promise<boolean> {
+  try {
+    const res = await fetch(ENTRANCE_ONNX_MODEL_URL, { method: 'HEAD' });
+    const ct = res.headers.get('content-type') || '';
+    // Avoid false positive when SPA dev/static server returns index.html on missing asset
+    return res.ok && !ct.includes('text/html');
+  } catch {
+    return false;
+  }
+}
+
+function buildCebaEntranceSummary(track: EntranceTrackResponse): string {
+  const pfrText =
+    track.pollen_foraging_ratio != null ? `${Math.round(track.pollen_foraging_ratio * 100)}%` : 'N/A (scale gated)';
+  const lines = [
+    `[PRD-09 BeeTrack v2.0 Entrance Telemetry]`,
+    `Behavior State: ${(track.behavior_state || 'low_activity').replace(/_/g, ' ')}`,
+    `Sampling: ${track.fps ?? 0} FPS · ${track.duration_s ?? 0}s · ${track.px_per_mm != null ? `${track.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'}`,
+    `Flux: IN ${track.in_count ?? 0} (${(track.in_rate_bpm ?? 0).toFixed(1)} bees/min) | OUT ${track.out_count ?? 0} (${(track.out_rate_bpm ?? 0).toFixed(1)} bees/min) | Net ${(track.net_flux ?? 0).toFixed(1)} bees/min`,
+    `Pollen Foraging Ratio (PFR): ${pfrText} (${track.pollen_carriers} pollen tracks)`,
+    `Confirmed Tracks: ${track.unique_tracks} (Guard/Fanning: ${track.guard_fanning_tracks ?? 0}, Mean Tortuosity: ${track.mean_tortuosity?.toFixed(2) ?? '1.00'})`,
+    `Temporal k-of-n Alerts: Varroa=${track.varroa_alerts}, DWV=${track.dwv_alerts}, Wasp=${track.wasp_invaders}, Ant/SHB=${track.ant_or_shb_alerts}`,
+  ];
+  if (track.varroa_alerts > 0 || track.dwv_alerts > 0) {
+    lines.push(`Clinical Disclosure: ${CLINICAL_DISCLOSURE.en}`);
+  }
+  return lines.join('\n');
+}
 
 const LABEL_COLORS: Record<string, string> = {
   healthy: '#22c55e',
@@ -183,8 +375,18 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [burstFps, setBurstFps] = useState(15);
   const [burstSeconds, setBurstSeconds] = useState(3);
+  const [gateGeometry, setGateGeometry] = useState<GateGeometryMode>('langstroth_line');
   const [gatePosNorm, setGatePosNorm] = useState(0.5);
+  const [ktbhZone, setKtbhZone] = useState<{ x1: number; y1: number; x2: number; y2: number }>({
+    x1: 0.15,
+    y1: 0.2,
+    x2: 0.85,
+    y2: 0.55,
+  });
   const [inwardSide, setInwardSide] = useState<'top' | 'bottom' | 'left' | 'right'>('top');
+  const [trackLocale, setTrackLocale] = useState<AppLocale>('en');
+  const [preFlightGate, setPreFlightGate] = useState<EntrancePreFlightGate | null>(null);
+  const [browserFallbackReport, setBrowserFallbackReport] = useState<EntranceOfflineFallbackReport | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
@@ -193,6 +395,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const [alWashCount, setAlWashCount] = useState<string>('');
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const skipNextGateSaveRef = useRef<boolean>(true);
 
   const refreshModelStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -437,7 +640,82 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     }
   };
 
+  // Load persisted per-hive Virtual Entrance Gate geometry (PRD-09 Section 6.1)
+  // Uses skipNextGateSaveRef so switching hives never overwrites the target hive's saved gate with stale state.
+  useEffect(() => {
+    const hiveKey = selectedHiveId || 'default';
+    const defaultKtbh = { x1: 0.15, y1: 0.2, x2: 0.85, y2: 0.55 };
+    skipNextGateSaveRef.current = true;
+    try {
+      const raw = localStorage.getItem(`${GATE_PERSIST_PREFIX}${hiveKey}`);
+      if (!raw) {
+        setGateGeometry('langstroth_line');
+        setGatePosNorm(0.5);
+        setInwardSide('top');
+        setKtbhZone(defaultKtbh);
+      } else {
+        const saved = JSON.parse(raw);
+        setGateGeometry(
+          saved.gateGeometry === 'ktbh_polygon' ? 'ktbh_polygon' : 'langstroth_line'
+        );
+        setGatePosNorm(typeof saved.gatePosNorm === 'number' ? saved.gatePosNorm : 0.5);
+        setInwardSide(
+          ['top', 'bottom', 'left', 'right'].includes(saved.inwardSide) ? saved.inwardSide : 'top'
+        );
+        setKtbhZone(
+          saved.ktbhZone && typeof saved.ktbhZone.x1 === 'number' ? saved.ktbhZone : defaultKtbh
+        );
+      }
+    } catch {
+      setGateGeometry('langstroth_line');
+      setGatePosNorm(0.5);
+      setInwardSide('top');
+      setKtbhZone(defaultKtbh);
+    }
+  }, [selectedHiveId]);
+
+  useEffect(() => {
+    if (skipNextGateSaveRef.current) {
+      skipNextGateSaveRef.current = false;
+      return;
+    }
+    const hiveKey = selectedHiveId || 'default';
+    try {
+      localStorage.setItem(
+        `${GATE_PERSIST_PREFIX}${hiveKey}`,
+        JSON.stringify({ gateGeometry, gatePosNorm, inwardSide, ktbhZone })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [selectedHiveId, gateGeometry, gatePosNorm, inwardSide, ktbhZone]);
+
+  // Re-evaluate pre-flight FPS gate whenever burstFps slider moves
+  useEffect(() => {
+    setPreFlightGate((prev) =>
+      prev
+        ? evaluateEntrancePreFlight({
+            durationS: prev.durationS,
+            targetFps: burstFps,
+            width: prev.width,
+            height: prev.height,
+            tenengrad: prev.tenengrad,
+            glarePct: prev.glarePct,
+          })
+        : null
+    );
+  }, [burstFps]);
+
   const buildGateCoords = () => {
+    if (gateGeometry === 'ktbh_polygon') {
+      return {
+        gate_x1: ktbhZone.x1,
+        gate_y1: ktbhZone.y2,
+        gate_x2: ktbhZone.x2,
+        gate_y2: ktbhZone.y2,
+        inward_side: 'top' as const,
+      };
+    }
     const isHorizontal = inwardSide === 'top' || inwardSide === 'bottom';
     return isHorizontal
       ? { gate_x1: 0.0, gate_y1: gatePosNorm, gate_x2: 1.0, gate_y2: gatePosNorm, inward_side: inwardSide }
@@ -454,7 +732,14 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     file: File,
     targetFps: number,
     windowSec: number
-  ): Promise<{ blobs: Blob[]; effectiveFps: number }> => {
+  ): Promise<{
+    blobs: Blob[];
+    effectiveFps: number;
+    durationS: number;
+    meanTenengrad: number;
+    meanGlarePct: number;
+    meanFrameMotionPct: number;
+  }> => {
     const url = URL.createObjectURL(file);
     try {
       const video = document.createElement('video');
@@ -466,7 +751,8 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         video.onerror = () => reject(new Error('Could not decode video file.'));
       });
 
-      const duration = Math.max(0.2, video.duration || 1);
+      const rawDuration = video.duration;
+      const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.max(0.2, rawDuration) : Math.max(0.5, windowSec);
       const effectiveWindow = Math.min(duration, Math.max(0.5, windowSec));
       const frameCount = Math.min(150, Math.max(5, Math.round(effectiveWindow * targetFps)));
       const dt = effectiveWindow / frameCount;
@@ -479,17 +765,75 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       if (!ctx) throw new Error('Canvas 2D context unavailable.');
 
       const blobs: Blob[] = [];
+      let tenSum = 0;
+      let glareSum = 0;
+      let opticalCount = 0;
+      let prevSampleLuma: Float32Array | null = null;
+      let motionSum = 0;
+      let motionPairs = 0;
+      const sampleStride = Math.max(1, Math.floor(frameCount / 6));
+
       for (let i = 0; i < frameCount; i++) {
-        const targetTime = Math.min(duration - 0.02, i * dt);
-        video.currentTime = Math.max(0, targetTime);
-        await new Promise<void>((resolve) => {
-          video.onseeked = () => resolve();
-        });
+        const targetTime = Math.max(0, Math.min(duration - 0.02, i * dt));
+        if (Math.abs(video.currentTime - targetTime) >= 0.001) {
+          await new Promise<void>((resolve) => {
+            let done = false;
+            const finish = () => {
+              if (!done) {
+                done = true;
+                video.onseeked = null;
+                resolve();
+              }
+            };
+            video.onseeked = finish;
+            video.currentTime = targetTime;
+            window.setTimeout(finish, 1500);
+          });
+        }
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        if (i % sampleStride === 0) {
+          const metrics = measureCanvasOpticalMetrics(ctx, canvas.width, canvas.height);
+          tenSum += metrics.tenengrad;
+          glareSum += metrics.glarePct;
+          opticalCount += 1;
+
+          // Coarse luma diff on 64x36 grid for genuine client-side motion-activity audit
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          const stepX = Math.max(1, Math.floor(canvas.width / 64));
+          const stepY = Math.max(1, Math.floor(canvas.height / 36));
+          const curLuma = new Float32Array(64 * 36);
+          let k = 0;
+          for (let y = 0; y < 36; y++) {
+            const py = Math.min(canvas.height - 1, y * stepY);
+            for (let x = 0; x < 64; x++) {
+              const px = Math.min(canvas.width - 1, x * stepX);
+              const off = (py * canvas.width + px) * 4;
+              curLuma[k++] = 0.299 * imgData[off] + 0.587 * imgData[off + 1] + 0.114 * imgData[off + 2];
+            }
+          }
+          if (prevSampleLuma) {
+            let changed = 0;
+            for (let j = 0; j < curLuma.length; j++) {
+              if (Math.abs(curLuma[j] - prevSampleLuma[j]) > 14) changed += 1;
+            }
+            motionSum += (changed / curLuma.length) * 100.0;
+            motionPairs += 1;
+          }
+          prevSampleLuma = curLuma;
+        }
+
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
         if (blob) blobs.push(blob);
       }
-      return { blobs, effectiveFps };
+      return {
+        blobs,
+        effectiveFps,
+        durationS: effectiveWindow,
+        meanTenengrad: opticalCount > 0 ? Math.round((tenSum / opticalCount) * 10) / 10 : 0,
+        meanGlarePct: opticalCount > 0 ? Math.round((glareSum / opticalCount) * 10) / 10 : 0,
+        meanFrameMotionPct: motionPairs > 0 ? Math.round((motionSum / motionPairs) * 10) / 10 : 0,
+      };
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -499,6 +843,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     setVideoFile(file);
     setVideoPreviewUrl(null);
     setTrackError(null);
+    setTrackResult(null);
+    setPreFlightGate(null);
+    setBrowserFallbackReport(null);
     if (!file) return;
     const url = URL.createObjectURL(file);
     try {
@@ -510,20 +857,44 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         video.onloadedmetadata = () => resolve();
         video.onerror = () => reject(new Error('Could not decode video preview.'));
       });
-      if ((video.duration || 0) < 1.0) {
-        setTrackError('Video is shorter than 1.0s — record at least 3-5 seconds at >=15 FPS for valid IN/OUT flux.');
+      const durationS =
+        Number.isFinite(video.duration) && video.duration > 0 ? video.duration : burstSeconds;
+      const vWidth = video.videoWidth || 640;
+      const vHeight = video.videoHeight || 360;
+
+      const seekTarget = Math.min(0.2, Math.max(0, durationS * 0.15));
+      if (Math.abs(video.currentTime - seekTarget) >= 0.001) {
+        await new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (!done) {
+              done = true;
+              video.onseeked = null;
+              resolve();
+            }
+          };
+          video.onseeked = finish;
+          video.currentTime = seekTarget;
+          window.setTimeout(finish, 1500);
+        });
       }
-      video.currentTime = Math.min(0.1, Math.max(0, (video.duration || 0.2) * 0.1));
-      await new Promise<void>((resolve) => {
-        video.onseeked = () => resolve();
-      });
       const canvas = document.createElement('canvas');
-      canvas.width = Math.min(640, video.videoWidth || 640);
-      canvas.height = Math.round(canvas.width * ((video.videoHeight || 360) / (video.videoWidth || 640)));
+      canvas.width = Math.min(640, vWidth);
+      canvas.height = Math.round(canvas.width * (vHeight / vWidth));
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        setVideoPreviewUrl(canvas.toDataURL('image/jpeg', 0.8));
+        setVideoPreviewUrl(canvas.toDataURL('image/jpeg', 0.82));
+        const optical = measureCanvasOpticalMetrics(ctx, canvas.width, canvas.height);
+        const gateReport = evaluateEntrancePreFlight({
+          durationS,
+          targetFps: burstFps,
+          width: vWidth,
+          height: vHeight,
+          tenengrad: optical.tenengrad,
+          glarePct: optical.glarePct,
+        });
+        setPreFlightGate(gateReport);
       }
     } catch {
       // Preview is optional; tracking will report decode errors if any
@@ -534,8 +905,14 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
 
   const handleRunVideoTracking = async () => {
     if (!videoFile) return;
+    if (preFlightGate?.status === 'rejected') {
+      const msgs = trackLocale === 'sw' ? preFlightGate.reasonsSw : preFlightGate.reasonsEn;
+      setTrackError(msgs.join(' '));
+      return;
+    }
     setTrackLoading(true);
     setTrackError(null);
+    setBrowserFallbackReport(null);
     try {
       const gate = buildGateCoords();
       // 1. Prefer direct server-side OpenCV burst decoding (/api/v1/video/track-entrance)
@@ -553,20 +930,44 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         // Fall back to client-side contiguous burst frame extraction
       }
 
-      const { blobs, effectiveFps } = await sampleContiguousBurstFromVideoFile(
+      const sampled = await sampleContiguousBurstFromVideoFile(
         videoFile,
         burstFps,
         burstSeconds
       );
-      if (blobs.length === 0) throw new Error('No frames could be extracted from video.');
-      const res = await imageAnalysisService.trackEntranceSequence(blobs, {
-        confidence,
-        overlap,
-        enable_tta: false,
-        fps: Number(effectiveFps.toFixed(2)),
-        ...gate,
-      });
-      setTrackResult(res);
+      if (sampled.blobs.length === 0) throw new Error('No frames could be extracted from video.');
+      try {
+        const res = await imageAnalysisService.trackEntranceSequence(sampled.blobs, {
+          confidence,
+          overlap,
+          enable_tta: false,
+          fps: Number(sampled.effectiveFps.toFixed(2)),
+          ...gate,
+        });
+        setTrackResult(res);
+      } catch (backendErr: any) {
+        // PRD-09 Section 6.2 honest offline/browser fallback: never fabricate tracks without mounted weights
+        const weightsAvailable = await probeEntranceOnnxWeights();
+        setTrackResult(null);
+        setBrowserFallbackReport({
+          framesSampled: sampled.blobs.length,
+          effectiveFps: Math.round(sampled.effectiveFps * 10) / 10,
+          durationS: Math.round(sampled.durationS * 100) / 100,
+          meanTenengrad: sampled.meanTenengrad,
+          meanGlarePct: sampled.meanGlarePct,
+          meanFrameMotionPct: sampled.meanFrameMotionPct,
+          onnxWeightsAvailable: weightsAvailable,
+          onnxModelPath: ENTRANCE_ONNX_MODEL_URL,
+          gateGeometry,
+          backendError: backendErr?.message || 'ML API unreachable',
+          guidanceEn: weightsAvailable
+            ? 'ML API is offline, but browser ONNX weights were detected. Reconnect ML API for full server-side ByteTrack or enable WebGPU worker inference.'
+            : 'ML API is unreachable and browser-native detector weights (/models/bee_entrance_yolo11n.int8.onnx) are not mounted yet. Real burst optical quality was verified locally with zero synthetic tracks fabricated.',
+          guidanceSw: weightsAvailable
+            ? 'Huduma ya ML haipatikani kwa sasa, lakini faili za ONNX zimepatikana kwenye kivinjari. Unganisha tena ML API kwa uchambuzi kamili.'
+            : 'Huduma ya ML haipatikani na modeli ya kivinjari (/models/bee_entrance_yolo11n.int8.onnx) haijawekwa bado. Ubora wa video umepimwa bila kubuni idadi ya nyuki.',
+        });
+      }
     } catch (err: any) {
       setTrackError(err?.message || 'Entrance tracking failed.');
     } finally {
@@ -601,6 +1002,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     if (!videoEl || !cameraActive) return;
     setTrackLoading(true);
     setTrackError(null);
+    setBrowserFallbackReport(null);
     try {
       const canvas = document.createElement('canvas');
       canvas.width = videoEl.videoWidth || 640;
@@ -609,25 +1011,76 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       if (!ctx) throw new Error('Canvas unavailable.');
 
       const frames: Blob[] = [];
+      let tenSum = 0;
+      let glareSum = 0;
+      let opticalCount = 0;
       const intervalMs = Math.round(1000 / Math.max(10, Math.min(15, burstFps)));
       const burstCount = Math.min(60, Math.max(15, Math.round(burstSeconds * (1000 / intervalMs))));
+      const sampleStride = Math.max(1, Math.floor(burstCount / 5));
       const tStart = performance.now();
       for (let i = 0; i < burstCount; i++) {
         ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        if (i % sampleStride === 0) {
+          const metrics = measureCanvasOpticalMetrics(ctx, canvas.width, canvas.height);
+          tenSum += metrics.tenengrad;
+          glareSum += metrics.glarePct;
+          opticalCount += 1;
+        }
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
         if (blob) frames.push(blob);
         await new Promise((r) => setTimeout(r, intervalMs));
       }
       const elapsedSec = Math.max(0.2, (performance.now() - tStart) / 1000);
       const measuredFps = frames.length / elapsedSec;
-      const res = await imageAnalysisService.trackEntranceSequence(frames, {
-        confidence,
-        overlap,
-        enable_tta: false,
-        fps: Number(measuredFps.toFixed(2)),
-        ...buildGateCoords(),
+      const meanTenengrad = opticalCount > 0 ? Math.round((tenSum / opticalCount) * 10) / 10 : 0;
+      const meanGlarePct = opticalCount > 0 ? Math.round((glareSum / opticalCount) * 10) / 10 : 0;
+
+      const gateReport = evaluateEntrancePreFlight({
+        durationS: elapsedSec,
+        targetFps: Math.round(measuredFps),
+        width: canvas.width,
+        height: canvas.height,
+        tenengrad: meanTenengrad,
+        glarePct: meanGlarePct,
       });
-      setTrackResult(res);
+      setPreFlightGate(gateReport);
+      if (gateReport.status === 'rejected') {
+        const msgs = trackLocale === 'sw' ? gateReport.reasonsSw : gateReport.reasonsEn;
+        setTrackError(msgs.join(' '));
+        return;
+      }
+
+      try {
+        const res = await imageAnalysisService.trackEntranceSequence(frames, {
+          confidence,
+          overlap,
+          enable_tta: false,
+          fps: Number(measuredFps.toFixed(2)),
+          ...buildGateCoords(),
+        });
+        setTrackResult(res);
+      } catch (backendErr: any) {
+        const weightsAvailable = await probeEntranceOnnxWeights();
+        setTrackResult(null);
+        setBrowserFallbackReport({
+          framesSampled: frames.length,
+          effectiveFps: Math.round(measuredFps * 10) / 10,
+          durationS: Math.round(elapsedSec * 100) / 100,
+          meanTenengrad,
+          meanGlarePct,
+          meanFrameMotionPct: 0,
+          onnxWeightsAvailable: weightsAvailable,
+          onnxModelPath: ENTRANCE_ONNX_MODEL_URL,
+          gateGeometry,
+          backendError: backendErr?.message || 'ML API unreachable',
+          guidanceEn: weightsAvailable
+            ? 'ML API is offline, but browser ONNX weights were detected. Reconnect ML API for full server-side ByteTrack or enable WebGPU worker inference.'
+            : 'ML API is unreachable and browser-native detector weights (/models/bee_entrance_yolo11n.int8.onnx) are not mounted yet. Live burst optical quality was verified locally with zero synthetic tracks fabricated.',
+          guidanceSw: weightsAvailable
+            ? 'Huduma ya ML haipatikani kwa sasa, lakini faili za ONNX zimepatikana kwenye kivinjari. Unganisha tena ML API kwa uchambuzi kamili.'
+            : 'Huduma ya ML haipatikani na modeli ya kivinjari (/models/bee_entrance_yolo11n.int8.onnx) haijawekwa bado. Ubora wa picha umepimwa bila kubuni idadi ya nyuki.',
+        });
+      }
     } catch (err: any) {
       setTrackError(err?.message || 'Live burst tracking failed.');
     } finally {
@@ -1177,6 +1630,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                           </div>
                         </div>
                       ))}
+                      {!scanResult.results.scientific_metrics && (
+                        <p className="text-xs text-muted-foreground leading-snug pt-1 border-t border-border/60">
+                          {CLINICAL_DISCLOSURE.en}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1319,12 +1777,32 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       {activeTab === 'tracker' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-semibold text-foreground flex items-center gap-2">
-              <Video className="w-4 h-4 text-amber-500" />
-              BeeTrack v2.0 Scientific Entrance Tracker
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold text-foreground flex items-center gap-2">
+                <Video className="w-4 h-4 text-amber-500" />
+                BeeTrack v2.0 Scientific Entrance Tracker
+              </h2>
+              <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px] font-semibold">
+                {(['en', 'sw'] as AppLocale[]).map((loc) => (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => setTrackLocale(loc)}
+                    className={`px-2 py-0.5 rounded-md uppercase transition-colors ${
+                      trackLocale === loc
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {loc}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="text-xs text-muted-foreground">
-              Extracts a contiguous Nyquist-rate burst (12–20 FPS) and runs ByteTrack + 8-state Kalman tracking with a hysteresis Virtual Entrance Gate to measure IN/OUT flux, Pollen Foraging Ratio (PFR), tortuosity, and k-of-n pest alerts.
+              {trackLocale === 'sw'
+                ? 'Inachukua fremu mfululizo (12–20 FPS) na kufuatilia nyuki kwa ByteTrack + Kalman pamoja na Lango la Mlango wa Mzinga (Langstroth au KTBH) kupima mtiririko wa IN/OUT, uwiano wa chavua (PFR), na arifa za wadudu.'
+                : 'Extracts a contiguous Nyquist-rate burst (12–20 FPS) and runs ByteTrack + 8-state Kalman tracking with a hysteresis Virtual Entrance Gate (Langstroth slit or KTBH multi-hole zone) to measure IN/OUT flux, Pollen Foraging Ratio (PFR), tortuosity, and k-of-n pest alerts.'}
             </p>
 
             <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-5 text-center cursor-pointer bg-muted/20">
@@ -1340,6 +1818,37 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </p>
             </label>
 
+            {/* PRD-09 Stage 0 Pre-Flight Optical & FPS Gate */}
+            {preFlightGate && (
+              <div
+                className={`rounded-xl border p-3 space-y-1.5 text-xs ${
+                  preFlightGate.status === 'rejected'
+                    ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+                    : preFlightGate.status === 'warn'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                  <span>
+                    Stage 0 Optical &amp; FPS Gate:{' '}
+                    <span className="uppercase">{preFlightGate.status}</span>
+                  </span>
+                  <span className="font-mono text-[11px]">
+                    {preFlightGate.durationS}s · {preFlightGate.targetFps} FPS · Tenengrad{' '}
+                    {preFlightGate.tenengrad} · Glare {preFlightGate.glarePct}%
+                  </span>
+                </div>
+                {(trackLocale === 'sw' ? preFlightGate.reasonsSw : preFlightGate.reasonsEn).map(
+                  (msg, idx) => (
+                    <p key={idx} className="leading-snug">
+                      {msg}
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground flex justify-between">
@@ -1348,7 +1857,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 </label>
                 <input
                   type="range"
-                  min={12}
+                  min={10}
                   max={20}
                   step={1}
                   value={burstFps}
@@ -1374,32 +1883,104 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
             </div>
 
             <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-foreground">Virtual Entrance Gate</span>
-                <select
-                  value={inwardSide}
-                  onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
-                  className="rounded-md border border-border bg-background px-2 py-0.5 text-xs"
-                >
-                  <option value="top">IN = Top (↑)</option>
-                  <option value="bottom">IN = Bottom (↓)</option>
-                  <option value="left">IN = Left (←)</option>
-                  <option value="right">IN = Right (→)</option>
-                </select>
+                <div className="inline-flex rounded-md border border-border bg-background p-0.5 text-[11px] font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setGateGeometry('langstroth_line')}
+                    className={`px-2 py-0.5 rounded ${
+                      gateGeometry === 'langstroth_line'
+                        ? 'bg-amber-500 text-slate-950 font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Langstroth Line
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGateGeometry('ktbh_polygon')}
+                    className={`px-2 py-0.5 rounded ${
+                      gateGeometry === 'ktbh_polygon'
+                        ? 'bg-amber-500 text-slate-950 font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    KTBH Multi-Hole
+                  </button>
+                </div>
               </div>
-              <label className="text-xs text-muted-foreground flex justify-between">
-                <span>Gate Position</span>
-                <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
-              </label>
-              <input
-                type="range"
-                min={0.15}
-                max={0.85}
-                step={0.05}
-                value={gatePosNorm}
-                onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
-                className="w-full accent-amber-500"
-              />
+
+              {gateGeometry === 'langstroth_line' ? (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Inward Direction</span>
+                    <select
+                      value={inwardSide}
+                      onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
+                      className="rounded-md border border-border bg-background px-2 py-0.5 text-xs"
+                    >
+                      <option value="top">IN = Top (↑)</option>
+                      <option value="bottom">IN = Bottom (↓)</option>
+                      <option value="left">IN = Left (←)</option>
+                      <option value="right">IN = Right (→)</option>
+                    </select>
+                  </div>
+                  <label className="text-xs text-muted-foreground flex justify-between">
+                    <span>Gate Position</span>
+                    <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.15}
+                    max={0.85}
+                    step={0.05}
+                    value={gatePosNorm}
+                    onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
+                    className="w-full accent-amber-500"
+                  />
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="space-y-0.5 text-muted-foreground">
+                    <span className="flex justify-between">
+                      <span>Zone Top</span>
+                      <span className="font-mono text-foreground">{Math.round(ktbhZone.y1 * 100)}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={0.65}
+                      step={0.05}
+                      value={ktbhZone.y1}
+                      onChange={(e) => {
+                        const y1 = parseFloat(e.target.value);
+                        setKtbhZone((z) => ({ ...z, y1, y2: Math.max(z.y2, y1 + 0.15) }));
+                      }}
+                      className="w-full accent-amber-500"
+                    />
+                  </label>
+                  <label className="space-y-0.5 text-muted-foreground">
+                    <span className="flex justify-between">
+                      <span>Zone Bottom</span>
+                      <span className="font-mono text-foreground">{Math.round(ktbhZone.y2 * 100)}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={0.9}
+                      step={0.05}
+                      value={ktbhZone.y2}
+                      onChange={(e) => {
+                        const y2 = parseFloat(e.target.value);
+                        setKtbhZone((z) => ({ ...z, y2, y1: Math.min(z.y1, y2 - 0.15) }));
+                      }}
+                      className="w-full accent-amber-500"
+                    />
+                  </label>
+                </div>
+              )}
+
               {videoPreviewUrl && (
                 <div className="relative overflow-hidden rounded-lg border border-border bg-black">
                   <img
@@ -1408,7 +1989,15 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     className="block w-full h-auto opacity-90"
                   />
                   <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
-                    {inwardSide === 'top' || inwardSide === 'bottom' ? (
+                    {gateGeometry === 'ktbh_polygon' ? (
+                      <polygon
+                        points={`${ktbhZone.x1 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y2 * 100} ${ktbhZone.x1 * 100},${ktbhZone.y2 * 100}`}
+                        fill="rgba(245, 158, 11, 0.22)"
+                        stroke="#f59e0b"
+                        strokeWidth={1.6}
+                        strokeDasharray="4 2"
+                      />
+                    ) : inwardSide === 'top' || inwardSide === 'bottom' ? (
                       <line
                         x1={0}
                         y1={gatePosNorm * 100}
@@ -1431,7 +2020,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     )}
                   </svg>
                   <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-mono text-amber-300">
-                    IN: {inwardSide.toUpperCase()}
+                    {gateGeometry === 'ktbh_polygon'
+                      ? 'KTBH ZONE (Ω_in)'
+                      : `IN: ${inwardSide.toUpperCase()}`}
                   </span>
                 </div>
               )}
@@ -1440,7 +2031,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={!videoFile || trackLoading}
+                disabled={!videoFile || trackLoading || preFlightGate?.status === 'rejected'}
                 onClick={handleRunVideoTracking}
                 className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs"
               >
@@ -1489,12 +2080,35 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   <span className="font-semibold text-foreground capitalize">
                     Behavior: {(trackResult.behavior_state || 'low_activity').replace(/_/g, ' ')}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
-                    {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
-                    tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
+                      {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
+                      tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
+                    </span>
+                    {onTabChange && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onTabChange(
+                            'assistant',
+                            `${buildCebaEntranceSummary(trackResult)}\n\nPlease interpret this hive entrance activity and recommend next field steps.`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-500/25"
+                      >
+                        <MessageSquare className="w-3 h-3" />
+                        Ask Ceba AI
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {(trackResult.varroa_alerts > 0 || trackResult.dwv_alerts > 0) && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 leading-snug">
+                    {CLINICAL_DISCLOSURE[trackLocale]}
+                  </div>
+                )}
 
                 {trackResult.suppressed_metrics && trackResult.suppressed_metrics.length > 0 && (
                   <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-800 dark:text-cyan-300">
@@ -1578,6 +2192,66 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            ) : browserFallbackReport ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-amber-800 dark:text-amber-300">
+                      Offline / Browser-Native Pre-Flight Audit (Zero Synthetic Tracks)
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      ONNX Weights: {browserFallbackReport.onnxWeightsAvailable ? 'Found' : 'Not Mounted'}
+                    </span>
+                  </div>
+                  <p className="text-foreground leading-snug">
+                    {trackLocale === 'sw'
+                      ? browserFallbackReport.guidanceSw
+                      : browserFallbackReport.guidanceEn}
+                  </p>
+                  <p className="text-[11px] font-mono text-muted-foreground">
+                    Model probe: {browserFallbackReport.onnxModelPath} · Backend: {browserFallbackReport.backendError}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-muted-foreground">Burst Frames</p>
+                    <p className="text-xl font-bold text-foreground mt-0.5">
+                      {browserFallbackReport.framesSampled}
+                    </p>
+                    <p className="font-mono text-muted-foreground">
+                      {browserFallbackReport.effectiveFps} FPS · {browserFallbackReport.durationS}s
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-muted-foreground">Mean Tenengrad</p>
+                    <p className="text-xl font-bold text-foreground mt-0.5">
+                      {browserFallbackReport.meanTenengrad}
+                    </p>
+                    <p className="font-mono text-muted-foreground">
+                      {browserFallbackReport.meanTenengrad >= 60 ? 'Macro-sharp' : 'Standard'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-muted-foreground">Specular Glare</p>
+                    <p className="text-xl font-bold text-foreground mt-0.5">
+                      {browserFallbackReport.meanGlarePct}%
+                    </p>
+                    <p className="font-mono text-muted-foreground">
+                      {browserFallbackReport.meanGlarePct <= 22 ? 'Acceptable' : 'High glare'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-muted-foreground">Frame Motion</p>
+                    <p className="text-xl font-bold text-foreground mt-0.5">
+                      {browserFallbackReport.meanFrameMotionPct}%
+                    </p>
+                    <p className="font-mono text-muted-foreground">
+                      {browserFallbackReport.gateGeometry === 'ktbh_polygon' ? 'KTBH Zone' : 'Langstroth'}
+                    </p>
+                  </div>
                 </div>
               </div>
             ) : (

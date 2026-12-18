@@ -343,6 +343,10 @@ function estimateYinPitch(frame: Float32Array, sr: number, fMin = 100, fMax = 65
   if (maxTau <= minTau + 2) return { f0: 0, harmonicity: 0, hnrDb: -20 };
 
   const half = frame.length - maxTau;
+  let frameEnergy = 0;
+  for (let i = 0; i < half; i++) frameEnergy += frame[i] * frame[i];
+  if (frameEnergy < 1e-12) return { f0: 0, harmonicity: 0, hnrDb: -20 };
+
   const diff = new Float32Array(maxTau + 1);
   for (let tau = 1; tau <= maxTau; tau++) {
     let sum = 0;
@@ -353,13 +357,14 @@ function estimateYinPitch(frame: Float32Array, sr: number, fMin = 100, fMax = 65
     diff[tau] = sum;
   }
 
-  // Cumulative mean normalized difference function (CMNDF)
+  // Cumulative mean normalized difference function (CMNDF) with scale-relative epsilon
   const cmndf = new Float32Array(maxTau + 1);
   cmndf[0] = 1;
+  const runningEps = Math.max(frameEnergy * 1e-12, 1e-30);
   let runningSum = 0;
   for (let tau = 1; tau <= maxTau; tau++) {
     runningSum += diff[tau];
-    cmndf[tau] = runningSum > 1e-12 ? (diff[tau] * tau) / runningSum : 1;
+    cmndf[tau] = runningSum > runningEps ? (diff[tau] * tau) / runningSum : 1;
   }
 
   // Find lowest-tau dip below threshold, else global minimum in [minTau, maxTau]
@@ -507,7 +512,7 @@ function harmonicSupportRatio(mag: Float32Array, sr: number, fftSize: number, f0
   };
   const p1 = peakAround(f0, 25);
   const p2 = peakAround(f0 * 2, 40);
-  const noiseFloor = peakAround(f0 * 1.5, 35) + 1e-6;
+  const noiseFloor = peakAround(f0 * 1.5, 35) + Math.max(p1 * 1e-6, 1e-12);
   return (p1 + 0.7 * p2) / (2 * noiseFloor);
 }
 
@@ -574,7 +579,7 @@ export function extractFeatures(
         const diff = mag[b] - prevMag[b];
         if (diff > 0) fFlux += diff;
       }
-      fluxSum += fNorm > 1e-6 ? fFlux / fNorm : 0;
+      fluxSum += fNorm > 1e-12 ? fFlux / fNorm : 0;
       fluxCount++;
     }
     prevMag = mag;
@@ -611,7 +616,7 @@ export function extractFeatures(
       const fPsd = new Float32Array(nBins);
       let fTot = 0;
       for (let b = 1; b < nBins; b++) { fPsd[b] = mag[b] * mag[b]; fTot += fPsd[b]; }
-      const highFrac = fTot > 1e-12 ? bandPowerSum(fPsd, sr, fftSize, 1500, 8000, true) / fTot : 0;
+      const highFrac = fTot > 1e-30 ? bandPowerSum(fPsd, sr, fftSize, 1500, 8000, true) / fTot : 0;
       hissFlags.push(highFrac > 0.42 && yin.harmonicity < 0.38);
     }
   }
@@ -619,7 +624,7 @@ export function extractFeatures(
   for (let b = 0; b < nBins; b++) welchPsd[b] /= Math.max(1, numFrames);
 
   // Convert raw 128-mel power frames to dB against the 2-second segment-global peak (matches librosa.power_to_db(S, ref=np.max))
-  let segmentMelPeak = 1e-12;
+  let segmentMelPeak = 1e-30;
   for (const rawMel of frameRawMels) {
     for (let m = 0; m < rawMel.length; m++) {
       if (rawMel[m] > segmentMelPeak) segmentMelPeak = rawMel[m];
@@ -773,7 +778,7 @@ export function extractFeatures(
   if (frameRawMels.length >= 2) {
     const rawPatch = new Float32Array(32 * 32);
     const tCount = frameRawMels.length;
-    let patchPeak = 1e-12;
+    let patchPeak = 1e-30;
     for (let t = 0; t < 32; t++) {
       const tStart = Math.floor((t * tCount) / 32);
       const tEnd = Math.max(tStart + 1, Math.floor(((t + 1) * tCount) / 32));
@@ -1247,4 +1252,237 @@ export async function analyzeBlob(
   await loadEdgeAcousticRuntime().catch(() => {});
   const { audio, sampleRate } = await decodeAudio(blob);
   return analyzeAudio(audio, sampleRate, conditioning);
+}
+
+/* --------------------------------- Track B: Orchard Pollination PAM Gate -- */
+
+const PAM_TARGET_SR = 16000;
+const PAM_WINDOW_SEC = 1.0;
+const PAM_N_FFT = 1024;
+const PAM_HOP = 256;
+const PAM_MIN_RMS = 1e-4;
+const PAM_MAX_WIND_FLATNESS = 0.45;
+const PAM_MAX_CICADA_RATIO = 2.5;
+const PAM_MAX_RAIN_CREST_DB = 18.0;
+
+export type PollinationPamRejectionReason =
+  | "near_silent"
+  | "wind_flatness"
+  | "cicada_cricket_chorus"
+  | "rain_impulse";
+
+export type PollinationPamWindowGate = {
+  startSec: number;
+  endSec: number;
+  passedGate: boolean;
+  spectralFlatness: number;
+  cicadaRatio: number;
+  rainCrestDb: number;
+  rejectedReason: PollinationPamRejectionReason | null;
+};
+
+export type PollinationPamScreenReport = {
+  durationSec: number;
+  windowSec: number;
+  totalWindows: number;
+  validWindows: number;
+  rejectedNoiseWindows: number;
+  rejectionBreakdown: {
+    nearSilent: number;
+    windFlatness: number;
+    cicadaChorus: number;
+    rainImpulse: number;
+  };
+  evidenceTier: "pollination-telemetry";
+  domainValidationStatus: "dsp-screening-no-pam-weights";
+  pamWeightsLoaded: false;
+  verifiedBuzzWindows: 0;
+  sonicationWindows: 0;
+  pollinationActivityIndex: null;
+  floralSonicationRatio: null;
+  disclosure: string;
+  waveform: number[];
+  windows: PollinationPamWindowGate[];
+};
+
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : 0.5 * (sorted[mid - 1] + sorted[mid]);
+}
+
+function screenPollinationPamWindow(
+  seg: Float32Array,
+  startSec: number,
+  endSec: number,
+  sr: number,
+): PollinationPamWindowGate {
+  let sumSq = 0;
+  for (let i = 0; i < seg.length; i++) sumSq += seg[i] * seg[i];
+  const rms = seg.length > 0 ? Math.sqrt(sumSq / seg.length) : 0;
+  if (seg.length < PAM_N_FFT || rms < PAM_MIN_RMS) {
+    return {
+      startSec: Number(startSec.toFixed(2)),
+      endSec: Number(endSec.toFixed(2)),
+      passedGate: false,
+      spectralFlatness: 1.0,
+      cicadaRatio: 0.0,
+      rainCrestDb: 0.0,
+      rejectedReason: "near_silent",
+    };
+  }
+
+  const nBins = (PAM_N_FFT >> 1) + 1;
+  const binHz = sr / PAM_N_FFT;
+  const meanPsd = new Float64Array(nBins);
+  const frameFlatness: number[] = [];
+  const frameEnergy: number[] = [];
+  let frameCount = 0;
+
+  const flatLoBin = Math.max(1, Math.ceil(100 / binHz));
+  const flatHiBin = Math.min(nBins - 1, Math.floor(3500 / binHz));
+  const flatCount = Math.max(1, flatHiBin - flatLoBin + 1);
+
+  for (let off = 0; off + PAM_N_FFT <= seg.length; off += PAM_HOP) {
+    const mag = frameMagnitudeSpectrum(seg.subarray(off, off + PAM_N_FFT), PAM_N_FFT);
+    let totalPow = 0;
+    let flatSum = 0;
+    for (let b = 0; b < nBins; b++) {
+      const p = mag[b] * mag[b];
+      meanPsd[b] += p;
+      totalPow += p;
+      if (b >= flatLoBin && b <= flatHiBin) flatSum += p;
+    }
+    const arith = flatSum / flatCount;
+    const relEps = Math.max(arith * 1e-12, 1e-30);
+    let logSum = 0;
+    for (let b = flatLoBin; b <= flatHiBin; b++) {
+      logSum += Math.log(mag[b] * mag[b] + relEps);
+    }
+    const geom = Math.exp(logSum / flatCount);
+    const flat = arith > 0 ? Math.max(0, Math.min(1, geom / Math.max(arith, 1e-30))) : 1.0;
+    frameFlatness.push(flat);
+    frameEnergy.push(totalPow / nBins + 1e-12);
+    frameCount += 1;
+  }
+
+  if (frameCount > 0) {
+    for (let b = 0; b < nBins; b++) meanPsd[b] /= frameCount;
+  }
+
+  const spectralFlatness = Number(medianOf(frameFlatness).toFixed(4));
+
+  // Cicada / cricket 3.5–7.5 kHz vs flight 140–460 Hz ratio
+  let flightSum = 0;
+  let flightBins = 0;
+  let cicadaSum = 0;
+  let cicadaBins = 0;
+  for (let b = 0; b < nBins; b++) {
+    const f = b * binHz;
+    if (f >= 140 && f <= 460) {
+      flightSum += meanPsd[b];
+      flightBins += 1;
+    } else if (f >= 3500 && f <= 7500) {
+      cicadaSum += meanPsd[b];
+      cicadaBins += 1;
+    }
+  }
+  const flightMean = flightBins > 0 ? flightSum / flightBins : 1e-12;
+  const cicadaMean = cicadaBins > 0 ? cicadaSum / cicadaBins : 0;
+  const cicadaRatio = Number((cicadaMean / Math.max(flightMean, 1e-12)).toFixed(3));
+
+  const maxFrameE = frameEnergy.length > 0 ? Math.max(...frameEnergy) : 1e-12;
+  const medFrameE = Math.max(medianOf(frameEnergy), 1e-12);
+  const rainCrestDb = Number((10 * Math.log10(Math.max(maxFrameE, 1e-12) / medFrameE)).toFixed(2));
+
+  let rejectedReason: PollinationPamRejectionReason | null = null;
+  if (spectralFlatness >= PAM_MAX_WIND_FLATNESS) {
+    rejectedReason = "wind_flatness";
+  } else if (cicadaRatio > PAM_MAX_CICADA_RATIO) {
+    rejectedReason = "cicada_cricket_chorus";
+  } else if (rainCrestDb > PAM_MAX_RAIN_CREST_DB) {
+    rejectedReason = "rain_impulse";
+  }
+
+  return {
+    startSec: Number(startSec.toFixed(2)),
+    endSec: Number(endSec.toFixed(2)),
+    passedGate: rejectedReason === null,
+    spectralFlatness,
+    cicadaRatio,
+    rainCrestDb,
+    rejectedReason,
+  };
+}
+
+/**
+ * Track B Orchard Pollination PAM 1-s sliding-window environmental quality gate.
+ * Mirrors `ml/beesound_ai/beesound/pollination_pam.py` (wind flatness <= 0.45,
+ * cicada 3.5-7.5 kHz notch <= 2.5x, rain crest <= 18 dB). Strictly withholds
+ * pollinator buzz counts and PAI (null) while trained PAM weights are absent.
+ */
+export function analyzeOrchardPollinationPam(
+  pcm: Float32Array,
+  sampleRate: number,
+): PollinationPamScreenReport {
+  const sig = sampleRate !== PAM_TARGET_SR ? resample(pcm, sampleRate, PAM_TARGET_SR) : pcm;
+  const sr = PAM_TARGET_SR;
+  const durationSec = Number((sig.length / sr).toFixed(2));
+  const winSamples = Math.max(PAM_N_FFT, Math.round(PAM_WINDOW_SEC * sr));
+
+  const windows: PollinationPamWindowGate[] = [];
+  if (sig.length <= winSamples) {
+    windows.push(screenPollinationPamWindow(sig, 0, durationSec, sr));
+  } else {
+    for (let start = 0; start + winSamples <= sig.length; start += winSamples) {
+      const end = start + winSamples;
+      windows.push(screenPollinationPamWindow(sig.subarray(start, end), start / sr, end / sr, sr));
+    }
+  }
+
+  const breakdown = { nearSilent: 0, windFlatness: 0, cicadaChorus: 0, rainImpulse: 0 };
+  for (const w of windows) {
+    if (w.rejectedReason === "near_silent") breakdown.nearSilent += 1;
+    else if (w.rejectedReason === "wind_flatness") breakdown.windFlatness += 1;
+    else if (w.rejectedReason === "cicada_cricket_chorus") breakdown.cicadaChorus += 1;
+    else if (w.rejectedReason === "rain_impulse") breakdown.rainImpulse += 1;
+  }
+
+  const rejectedNoiseWindows = windows.filter((w) => !w.passedGate).length;
+  const validWindows = windows.length - rejectedNoiseWindows;
+
+  const points = 240;
+  const step = Math.max(1, Math.floor(sig.length / points));
+  const waveform: number[] = [];
+  for (let i = 0; i < sig.length; i += step) {
+    let m = 0;
+    for (let j = i; j < i + step && j < sig.length; j++) m = Math.max(m, Math.abs(sig[j]));
+    waveform.push(Number(m.toFixed(4)));
+  }
+
+  return {
+    durationSec,
+    windowSec: PAM_WINDOW_SEC,
+    totalWindows: windows.length,
+    validWindows,
+    rejectedNoiseWindows,
+    rejectionBreakdown: breakdown,
+    evidenceTier: "pollination-telemetry",
+    domainValidationStatus: "dsp-screening-no-pam-weights",
+    pamWeightsLoaded: false,
+    verifiedBuzzWindows: 0,
+    sonicationWindows: 0,
+    pollinationActivityIndex: null,
+    floralSonicationRatio: null,
+    disclosure:
+      "Track B Orchard PAM environmental quality screening is active (wind, cicada 3.5–7.5 kHz notch, rain crest). Trained pollinator buzz/sonication neural weights are not yet loaded; PAI and buzz counts are intentionally withheld until a calibrated >=90% precision PAM checkpoint is promoted.",
+    waveform,
+    windows,
+  };
+}
+
+export async function analyzeBlobPollinationPam(blob: Blob): Promise<PollinationPamScreenReport> {
+  const { audio, sampleRate } = await decodeAudio(blob);
+  return analyzeOrchardPollinationPam(audio, sampleRate);
 }

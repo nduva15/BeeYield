@@ -29,7 +29,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+import json
 import math
+from pathlib import Path
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
@@ -67,6 +69,18 @@ CELL_CLASS_NAMES: Tuple[str, ...] = (
 CELL_CLASS_TO_IDX: Dict[str, int] = {
     name: idx for idx, name in enumerate(CELL_CLASS_NAMES)
 }
+
+# FS-CELL-v3.0 Auxiliary Clinical Sub-Label Taxonomy (synced with comb_cell_cls_v3.yaml)
+CELL_SUB_LABEL_NAMES: Tuple[str, ...] = (
+    "none",
+    "single_centered_egg",
+    "multiple_or_wall_eggs",
+    "perforated_or_sunken_capping",
+    "chalkbrood_mummy",
+    "discolored_or_melted_larva",
+    "sacbrood_pointed_head",
+    "bald_brood_wax_moth_gallery",
+)
 
 # Stage-1 classes that physically occlude comb cells beneath them
 OCCLUDING_STAGE1_CLASSES = frozenset(
@@ -132,6 +146,7 @@ class CellAnalysisReport:
     latency_ms: float
     discarded_shadow_cells: int = 0
     counts_by_label: Dict[str, int] = field(default_factory=dict)
+    brood_solidity_pct: Optional[float] = None
 
 
 # Injectable model hooks for unit testing, ONNX Runtime, TensorRT, or TFLite
@@ -419,13 +434,16 @@ def wrap_onnx_cell_batch_classifier(
     """
     input_name = session.get_inputs()[0].name
     if isinstance(temperature_scale, (int, float)):
+        t_val = float(temperature_scale)
+        safe_t = t_val if math.isfinite(t_val) else 1.0
         temp_vec = np.full(
             (1, len(CELL_CLASS_NAMES)),
-            max(float(temperature_scale), 0.05),
+            max(safe_t, 0.05),
             dtype=np.float64,
         )
     else:
         arr = np.asarray(temperature_scale, dtype=np.float64).reshape(1, -1)
+        arr = np.where(np.isfinite(arr), arr, 1.0)
         temp_vec = np.maximum(arr, 0.05)
 
     def _infer(
@@ -448,7 +466,13 @@ def wrap_onnx_cell_batch_classifier(
                 sub_logits = sub_logits[None, :]
             sub_ids = np.argmax(sub_logits, axis=1)
             sub_labels = [
-                sub_label_names[int(i)] if int(i) < len(sub_label_names) else None
+                (
+                    None
+                    if sub_label_names[int(i)] == "none"
+                    else sub_label_names[int(i)]
+                )
+                if int(i) < len(sub_label_names)
+                else None
                 for i in sub_ids
             ]
         return probs, sub_labels
@@ -481,6 +505,7 @@ class CombCellAnalyzer:
         detector_onnx_path: Optional[str] = None,
         classifier_onnx_path: Optional[str] = None,
         classifier_temperature: float | Sequence[float] = 1.0,
+        sub_label_names: Optional[Sequence[str]] = CELL_SUB_LABEL_NAMES,
     ) -> None:
         self.cfg = cfg or CellAnalyzerConfig()
 
@@ -510,10 +535,84 @@ class CombCellAnalyzer:
                 classifier_onnx_path, intra_op_threads=self.cfg.intra_op_threads
             )
             self.cell_batch_classifier = wrap_onnx_cell_batch_classifier(
-                cls_sess, temperature_scale=classifier_temperature
+                cls_sess,
+                temperature_scale=classifier_temperature,
+                sub_label_names=sub_label_names,
             )
         else:
             self.cell_batch_classifier = None
+
+    @classmethod
+    def from_weights_dir(
+        cls,
+        weights_dir: str | Path,
+        cfg: Optional[CellAnalyzerConfig] = None,
+        detector_filename: str = "comb_cell_det_v3.onnx",
+        classifier_filename: str = "comb_cell_cls_v3.onnx",
+    ) -> Optional["CombCellAnalyzer"]:
+        """
+        Loads Layer-2 ONNX weights from `weights_dir` (plus optional `.meta.json`
+        calibrated per-class temperature vector). Returns None gracefully when
+        either ONNX checkpoint is absent so callers never fabricate synthetic cells.
+        """
+        base = Path(weights_dir)
+        det_path = base / detector_filename
+        cls_path = base / classifier_filename
+        if not det_path.is_file() or not cls_path.is_file():
+            return None
+
+        temp_scale: float | Sequence[float] = 1.0
+        meta_path = cls_path.with_suffix(".meta.json")
+        if meta_path.is_file():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                calib = meta.get("calibration") or {}
+                t_vec = calib.get("temperature_vector")
+                if isinstance(t_vec, list) and len(t_vec) == len(CELL_CLASS_NAMES):
+                    parsed = [float(v) for v in t_vec]
+                    if all(math.isfinite(v) and v > 0.0 for v in parsed):
+                        temp_scale = parsed
+            except (OSError, ValueError, TypeError):
+                temp_scale = 1.0
+
+        return cls(
+            cfg=cfg,
+            detector_onnx_path=str(det_path),
+            classifier_onnx_path=str(cls_path),
+            classifier_temperature=temp_scale,
+            sub_label_names=CELL_SUB_LABEL_NAMES,
+        )
+
+    @staticmethod
+    def _compute_brood_solidity_pct(
+        predictions: Sequence[CellPrediction],
+    ) -> Optional[float]:
+        """
+        Quantitative Capped-Brood Solidity (%) per Lee et al. (2019) & PRD-07:
+            capped / (capped + empty_in_brood_arc) * 100
+        """
+        brood_labels = frozenset(
+            {"healthy_capped_brood", "healthy_larva", "egg", "suspected_disease_cell"}
+        )
+        brood_cells = [c for c in predictions if c.label in brood_labels]
+        capped_count = sum(1 for c in brood_cells if c.label == "healthy_capped_brood")
+        if not brood_cells or capped_count == 0:
+            return None
+
+        bx1 = min(c.cx for c in brood_cells)
+        bx2 = max(c.cx for c in brood_cells)
+        by1 = min(c.cy for c in brood_cells)
+        by2 = max(c.cy for c in brood_cells)
+
+        empty_in_brood_arc = sum(
+            1
+            for c in predictions
+            if c.label in ("empty", "empty_cell")
+            and bx1 <= c.cx <= bx2
+            and by1 <= c.cy <= by2
+        )
+        denom = capped_count + empty_in_brood_arc
+        return round((capped_count / denom) * 100.0, 1) if denom > 0 else None
 
     def _prioritize_central_cells(
         self,
@@ -758,6 +857,7 @@ class CombCellAnalyzer:
                     counts[label] = counts.get(label, 0) + 1
 
         latency_ms = (time.perf_counter() - t0) * 1000.0
+        brood_solidity = self._compute_brood_solidity_pct(predictions)
         return CellAnalysisReport(
             cells=tuple(predictions),
             raw_tile_candidates=len(raw_candidates),
@@ -771,6 +871,7 @@ class CombCellAnalyzer:
             latency_ms=latency_ms,
             discarded_shadow_cells=discarded_shadow_cells,
             counts_by_label=counts,
+            brood_solidity_pct=brood_solidity,
         )
 
     def predict_cells(

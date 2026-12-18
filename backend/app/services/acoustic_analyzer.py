@@ -111,6 +111,26 @@ def _score_trained_bee_gate(vec: np.ndarray, gate: Dict[str, Any]) -> float:
     return round(_sigmoid(z), 4)
 
 
+def _compute_log_mel_32x32(mel_spec: np.ndarray) -> Optional[np.ndarray]:
+    """
+    Build [32 mels x 32 time frames] segment-global normalized Log-Mel patch
+    (pre-dB 4-mel pooling + area-averaged time pooling, scale-relative -80 dB floor
+    bit-aligned with `melPowerToNormDb()` in `src/lib/bee-sound-model.ts`).
+    """
+    if mel_spec.ndim != 2 or mel_spec.shape[0] != 128 or mel_spec.shape[1] < 2:
+        return None
+    mel_32 = mel_spec.reshape(32, 4, mel_spec.shape[1]).mean(axis=1)
+    t_count = mel_32.shape[1]
+    raw_patch = np.zeros((32, 32), dtype=np.float64)
+    for t_idx in range(32):
+        t_start = int((t_idx * t_count) // 32)
+        t_end = max(t_start + 1, int(((t_idx + 1) * t_count) // 32))
+        raw_patch[:, t_idx] = np.mean(mel_32[:, t_start:t_end], axis=1)
+    patch_peak = max(float(np.max(raw_patch)), 1e-30)
+    patch_floor = max(patch_peak * 1e-8, 1e-30)
+    return (np.maximum(10.0 * np.log10(np.maximum(raw_patch, patch_floor) / patch_peak), -80.0) + 40.0) / 40.0
+
+
 def _run_cnn2d_logits(cnn: Dict[str, Any], log_mel_32x32: np.ndarray) -> np.ndarray:
     """Pure-NumPy 2D Log-Mel ConvNet matching runCnn2dLogits() in src/lib/bee-sound-runtime.ts."""
     shape = cnn.get("inputShape") or [1, 32, 32]
@@ -213,14 +233,15 @@ def _yin_track_and_hnr(
 
     diff = np.maximum(0.0, total_energy[:, None] + e_tau - 2.0 * r)
 
-    # Cumulative mean normalized difference function (CMNDF)
+    # Cumulative mean normalized difference function (CMNDF) with scale-relative epsilon
     cmnd = np.ones_like(diff)
     running = np.cumsum(diff[:, 1:], axis=1)
     tau_idx = np.arange(1, half, dtype=np.float64)[None, :]
-    cmnd[:, 1:] = np.where(running > 1e-12, diff[:, 1:] * tau_idx / np.maximum(running, 1e-12), 1.0)
+    running_eps = np.maximum(total_energy[:, None] * 1e-12, 1e-30)
+    cmnd[:, 1:] = np.where(running > running_eps, diff[:, 1:] * tau_idx / np.maximum(running, running_eps), 1.0)
 
     for fi in range(n_frames):
-        if total_energy[fi] < 1e-9:
+        if total_energy[fi] < 1e-12:
             continue
         row = cmnd[fi]
         best_tau = -1
@@ -527,7 +548,7 @@ class AcousticAnalyzer:
         band_freqs = freqs[in_band]
         band_psd = clean_psd[in_band]
 
-        total_power = float(np.sum(band_psd))
+        total_power = float(np.sum(band_psd, dtype=np.float64))
         centroid = float(np.sum(band_freqs * band_psd) / total_power) if total_power > 0 else 0.0
         cum_power = np.cumsum(band_psd)
         rolloff_idx = int(np.searchsorted(cum_power, 0.85 * total_power)) if total_power > 0 else 0
@@ -552,7 +573,7 @@ class AcousticAnalyzer:
         # Spectral flux across STFT frames
         if stft_mag.shape[1] > 1:
             diffs = np.maximum(np.diff(stft_mag, axis=1), 0.0)
-            frame_sums = np.maximum(np.sum(stft_mag[:, 1:], axis=0), 1e-6)
+            frame_sums = np.maximum(np.sum(stft_mag[:, 1:], axis=0), 1e-12)
             spectral_flux = float(np.mean(np.sum(diffs, axis=0) / frame_sums))
         else:
             spectral_flux = 0.0
@@ -563,7 +584,9 @@ class AcousticAnalyzer:
                 mask = (freqs >= lo) & (freqs <= hi)
             else:
                 mask = (freqs >= lo) & (freqs < hi)
-            band_energy[label] = float(np.sum(clean_psd[mask]) / total_power) if total_power > 0 else 0.0
+            band_energy[label] = (
+                float(np.sum(clean_psd[mask], dtype=np.float64) / total_power) if total_power > 0 else 0.0
+            )
 
         osbh_low = float(np.sum(clean_psd[(freqs >= 200.0) & (freqs < 300.0)]))
         osbh_high = float(np.sum(clean_psd[(freqs >= 450.0) & (freqs < 550.0)]))
@@ -578,7 +601,15 @@ class AcousticAnalyzer:
             htk=False,
             norm="slaney",
         )
-        mel_db = (np.maximum(librosa.power_to_db(mel_spec, ref=np.max), -80.0) + 40.0) / 40.0
+        mel_peak = float(np.max(mel_spec)) if mel_spec.size else 0.0
+        mel_amin = max(mel_peak * 1e-8, 1e-30)
+        mel_db = (
+            np.maximum(
+                librosa.power_to_db(mel_spec, ref=max(mel_peak, 1e-30), amin=mel_amin, top_db=80.0),
+                -80.0,
+            )
+            + 40.0
+        ) / 40.0
         mfcc = librosa.feature.mfcc(S=mel_db, n_mfcc=13)
         mean_mfcc = np.mean(mfcc, axis=1)
         if mfcc.shape[1] >= 5:
@@ -631,7 +662,7 @@ class AcousticAnalyzer:
             if 200.0 <= f0_i <= 600.0 and harmonicity >= 0.42:
                 p1 = _peak_around(col, f0_i, 25.0)
                 p2 = _peak_around(col, f0_i * 2.0, 40.0)
-                noise_ref = _peak_around(col, f0_i * 1.5, 35.0) + 1e-6
+                noise_ref = _peak_around(col, f0_i * 1.5, 35.0) + max(p1 * 1e-6, 1e-12)
                 support = (p1 + 0.7 * p2) / (2.0 * noise_ref)
                 if 320.0 <= f0_i <= 600.0 and support >= 1.65:
                     toot_flags.append(True)
@@ -648,7 +679,7 @@ class AcousticAnalyzer:
                 toot_flags.append(False)
                 quack_flags.append(False)
 
-            col_tot = float(np.sum(col_pow)) + 1e-10
+            col_tot = float(np.sum(col_pow)) + 1e-30
             high_frac = float(np.sum(col_pow[high_mask])) / col_tot
             hiss_flags.append(high_frac > 0.42 and harmonicity < 0.38)
 
@@ -699,17 +730,7 @@ class AcousticAnalyzer:
 
         # Build [32 mels x 32 time frames] segment-global normalized Log-Mel patch
         # (pre-dB 4-mel pooling + area-averaged time pooling, matching src/lib/bee-sound.ts)
-        log_mel_32x32: Optional[np.ndarray] = None
-        if mel_spec.shape[0] == 128 and mel_spec.shape[1] >= 2:
-            mel_32 = mel_spec.reshape(32, 4, mel_spec.shape[1]).mean(axis=1)
-            t_count = mel_32.shape[1]
-            raw_patch = np.zeros((32, 32), dtype=np.float64)
-            for t_idx in range(32):
-                t_start = int((t_idx * t_count) // 32)
-                t_end = max(t_start + 1, int(((t_idx + 1) * t_count) // 32))
-                raw_patch[:, t_idx] = np.mean(mel_32[:, t_start:t_end], axis=1)
-            patch_peak = max(float(np.max(raw_patch)), 1e-12)
-            log_mel_32x32 = (np.maximum(10.0 * np.log10(np.maximum(raw_patch, 1e-12) / patch_peak), -80.0) + 40.0) / 40.0
+        log_mel_32x32 = _compute_log_mel_32x32(mel_spec)
 
         clf = _classify_feature_vector(vec, log_mel_32x32=log_mel_32x32)
         is_bee = clf["bee_confidence"] >= 0.45

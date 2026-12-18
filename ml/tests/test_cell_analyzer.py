@@ -26,7 +26,9 @@ Covers:
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, List, Optional, Tuple
 import numpy as np
@@ -45,9 +47,16 @@ from ml.beehealth_ai.beehealth.cell_analyzer import (
     shrink_occluding_bee_boxes,
     wrap_onnx_cell_batch_classifier,
 )
+from ml.beehealth_ai.beehealth.framesense import (
+    FrameSenseResult,
+    aggregate_framesense_inspection,
+    analyze_frame_sense,
+)
 from ml.beehealth_ai.beehealth.framesense_dots import (
+    CellPrediction,
     SCUTELLATA_CELL_PITCH_MM,
     build_framesense_dots,
+    compute_brood_solidity_from_dots,
 )
 from ml.beehealth_ai.beehealth.iot_edge_runner import (
     DetectionBox,
@@ -444,11 +453,205 @@ class TestResolutionAndEggParallaxMasking:
         assert fs_payload.scale.method == "cell_pitch"
         assert fs_payload.scale.can_detect_eggs is True
         assert fs_payload.counts_by_category["egg"] == 1
+        assert fs_payload.counts_by_category["empty_cell"] == 1
         assert fs_payload.counts_by_category["suspected_disease_cell"] == 1
         assert fs_payload.counts_by_category["worker_bee"] == 1
         assert fs_payload.colony_health_indicators["eggsConfirmed"] is True
+        assert fs_payload.colony_health_indicators["broodSolidityPct"] is not None
+        assert report.brood_solidity_pct is not None
+        assert report.brood_solidity_pct == pytest.approx(
+            fs_payload.colony_health_indicators["broodSolidityPct"], abs=0.2
+        )
 
         lesion_dots = [d for d in fs_payload.dots if d.category == "suspected_disease_cell"]
         assert len(lesion_dots) == 1
         assert lesion_dots[0].requires_physical_confirmation is True
         assert lesion_dots[0].sub_label == "perforated_or_sunken_capping"
+
+    def test_empty_label_from_cell_analyzer_maps_to_empty_cell_and_brood_solidity(self) -> None:
+        # 8 capped brood cells spanning x in [300..510], y in [300..440]
+        brood_cells = [
+            CellPrediction(cx=300.0 + i * 30.0, cy=300.0 if i < 4 else 440.0, radius_px=12.0, label="healthy_capped_brood", prob=0.90)
+            for i in range(8)
+        ]
+        # 2 empty cells emitted with FS-CELL-v3.0 Class 6 label="empty" INSIDE the brood patch
+        empty_inside = [
+            CellPrediction(cx=350.0, cy=370.0, radius_px=12.0, label="empty", prob=0.82),
+            CellPrediction(cx=420.0, cy=370.0, radius_px=12.0, label="empty", prob=0.79),
+        ]
+        # 3 empty cells OUTSIDE the brood patch (outer honey/margin area) — must NOT penalize brood solidity
+        empty_outside = [
+            CellPrediction(cx=80.0, cy=80.0, radius_px=12.0, label="empty", prob=0.88),
+            CellPrediction(cx=850.0, cy=120.0, radius_px=12.0, label="empty", prob=0.85),
+            CellPrediction(cx=900.0, cy=900.0, radius_px=12.0, label="empty", prob=0.86),
+        ]
+
+        payload = build_framesense_dots(
+            image_hw=(1000, 1000),
+            detections=[],
+            cell_predictions=brood_cells + empty_inside + empty_outside,
+            explicit_px_per_mm=5.0,
+        )
+        assert payload.counts_by_category["healthy_capped_brood"] == 8
+        assert payload.counts_by_category["empty_cell"] == 5
+
+        empty_dots = [d for d in payload.dots if d.category == "empty_cell"]
+        assert len(empty_dots) == 5
+        assert all(d.source_box is not None and d.source_box["x2"] > d.source_box["x1"] for d in empty_dots)
+
+        # Brood solidity = 8 / (8 + 2) * 100 = 80.0% (excludes the 3 outer empty cells)
+        assert payload.colony_health_indicators["broodSolidityPct"] == pytest.approx(80.0, abs=0.1)
+        assert compute_brood_solidity_from_dots(payload.dots) == pytest.approx(80.0, abs=0.1)
+
+        # Pure honey/pollen frame with zero brood cells must return None (not fabricated 0%)
+        stores_only = build_framesense_dots(
+            image_hw=(1000, 1000),
+            detections=[],
+            cell_predictions=[
+                CellPrediction(cx=300.0, cy=300.0, radius_px=12.0, label="pollen_cell", prob=0.88),
+                CellPrediction(cx=360.0, cy=300.0, radius_px=12.0, label="nectar_honey_cell", prob=0.90),
+            ],
+            explicit_px_per_mm=5.0,
+        )
+        assert stores_only.colony_health_indicators["broodSolidityPct"] is None
+
+    def test_from_weights_dir_returns_none_gracefully_when_weights_absent(self, tmp_path: Path) -> None:
+        assert CombCellAnalyzer.from_weights_dir(tmp_path) is None
+        # Even if only detector file exists without classifier, must still return None
+        (tmp_path / "comb_cell_det_v3.onnx").write_bytes(b"")
+        assert CombCellAnalyzer.from_weights_dir(tmp_path) is None
+
+    def test_onnx_batch_classifier_maps_none_sublabel_to_python_none(self) -> None:
+        class _FakeNoneSubSession:
+            def get_inputs(self) -> List[Any]:
+                return [SimpleNamespace(name="input_crops")]
+
+            def run(self, _out: Any, feed: dict[str, np.ndarray]) -> List[np.ndarray]:
+                n = feed["input_crops"].shape[0]
+                logits = np.zeros((n, len(CELL_CLASS_NAMES)), dtype=np.float32)
+                logits[:, CELL_CLASS_TO_IDX["egg"]] = 3.0
+                sub_logits = np.array([[5.0, 0.1]] * n, dtype=np.float32)  # argmax = 0 ("none")
+                return [logits, sub_logits]
+
+        fn = wrap_onnx_cell_batch_classifier(
+            _FakeNoneSubSession(),
+            temperature_scale=1.0,
+            sub_label_names=("none", "single_centered_egg"),
+        )
+        probs, subs = fn(np.full((2, 64, 64, 3), 128, dtype=np.uint8))
+        assert probs.shape == (2, len(CELL_CLASS_NAMES))
+        assert subs == [None, None]
+
+    def test_framesense_analyze_and_aggregate_compute_brood_solidity(self) -> None:
+        # Synthesize a textured warm-amber comb frame so Layer-1 comb gate passes and detects brood
+        rng = np.random.default_rng(7)
+        comb = np.zeros((320, 480, 3), dtype=np.uint8)
+        comb[:, :, 0] = rng.integers(175, 225, size=(320, 480), dtype=np.uint8)
+        comb[:, :, 1] = rng.integers(115, 155, size=(320, 480), dtype=np.uint8)
+        comb[:, :, 2] = rng.integers(40, 75, size=(320, 480), dtype=np.uint8)
+        # Add checkerboard texture so edge_energy > 6.0 and some dark empty cells inside brood patch
+        comb[::4, ::4, :] = (comb[::4, ::4, :].astype(np.int16) - 40).clip(0, 255).astype(np.uint8)
+        comb[120:160, 200:260, :] = 35  # dark empty cells inside central brood patch
+
+        res = analyze_frame_sense(comb)
+        assert res.comb_found is True
+        assert res.brood_solidity_pct is not None
+        assert 0.0 < res.brood_solidity_pct < 100.0
+
+        agg = aggregate_framesense_inspection([res], inspection_mode="quick")
+        assert agg["brood_solidity_pct"] == pytest.approx(res.brood_solidity_pct, abs=0.1)
+
+    def test_from_weights_dir_loads_valid_meta_and_rejects_nan_temperature(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import ml.beehealth_ai.beehealth.cell_analyzer as ca_mod
+
+        (tmp_path / "comb_cell_det_v3.onnx").write_bytes(b"stub-det")
+        (tmp_path / "comb_cell_cls_v3.onnx").write_bytes(b"stub-cls")
+
+        class _StubClsSession:
+            def get_inputs(self) -> List[Any]:
+                return [SimpleNamespace(name="input_crops")]
+
+            def run(self, _out: Any, feed: dict[str, np.ndarray]) -> List[np.ndarray]:
+                n = feed["input_crops"].shape[0]
+                logits = np.zeros((n, len(CELL_CLASS_NAMES)), dtype=np.float32)
+                logits[:, CELL_CLASS_TO_IDX["egg"]] = 4.0
+                return [logits]
+
+        monkeypatch.setattr(
+            ca_mod,
+            "build_edge_ort_session",
+            lambda _path, intra_op_threads=4: _StubClsSession(),
+        )
+
+        # 1. Valid per-class calibrated temperature vector softens egg logit (T=2.5)
+        meta_path = tmp_path / "comb_cell_cls_v3.meta.json"
+        meta_path.write_text(
+            json.dumps({"calibration": {"temperature_vector": [2.5] * len(CELL_CLASS_NAMES)}}),
+            encoding="utf-8",
+        )
+        analyzer_cal = CombCellAnalyzer.from_weights_dir(tmp_path)
+        assert analyzer_cal is not None and analyzer_cal.cell_batch_classifier is not None
+        probs_cal, _ = analyzer_cal.cell_batch_classifier(np.full((1, 64, 64, 3), 120, dtype=np.uint8))
+        assert np.all(np.isfinite(probs_cal))
+
+        # 2. Corrupt/non-positive temperature vector falls back cleanly to T=1.0 (sharper peak)
+        meta_path.write_text(
+            json.dumps({"calibration": {"temperature_vector": [0.0, -1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}}),
+            encoding="utf-8",
+        )
+        analyzer_fallback = CombCellAnalyzer.from_weights_dir(tmp_path)
+        assert analyzer_fallback is not None and analyzer_fallback.cell_batch_classifier is not None
+        probs_fb, _ = analyzer_fallback.cell_batch_classifier(np.full((1, 64, 64, 3), 120, dtype=np.uint8))
+        assert np.all(np.isfinite(probs_fb))
+        assert float(probs_cal[0, CELL_CLASS_TO_IDX["egg"]]) < float(probs_fb[0, CELL_CLASS_TO_IDX["egg"]])
+
+    def test_onnx_batch_classifier_sanitizes_non_finite_temperature_scale(self) -> None:
+        class _StubSession:
+            def get_inputs(self) -> List[Any]:
+                return [SimpleNamespace(name="input_crops")]
+
+            def run(self, _out: Any, feed: dict[str, np.ndarray]) -> List[np.ndarray]:
+                n = feed["input_crops"].shape[0]
+                logits = np.zeros((n, len(CELL_CLASS_NAMES)), dtype=np.float32)
+                logits[:, 0] = 2.0
+                return [logits]
+
+        fn = wrap_onnx_cell_batch_classifier(
+            _StubSession(),
+            temperature_scale=[float("nan"), float("inf"), -3.0, 0.0, 1.0, 1.0, 1.0],
+        )
+        probs, subs = fn(np.full((2, 64, 64, 3), 100, dtype=np.uint8))
+        assert subs is None
+        assert np.all(np.isfinite(probs))
+        assert np.allclose(np.sum(probs, axis=1), 1.0, atol=1e-5)
+
+    def test_brood_solidity_edge_cases_and_honey_frame_aggregation(self) -> None:
+        # Open larvae + empty cells with zero capped brood must return None
+        larvae_only = build_framesense_dots(
+            image_hw=(1000, 1000),
+            detections=[],
+            cell_predictions=[
+                CellPrediction(cx=400.0, cy=400.0, radius_px=15.0, label="healthy_larva", prob=0.88),
+                CellPrediction(cx=450.0, cy=400.0, radius_px=15.0, label="empty", prob=0.85),
+            ],
+            explicit_px_per_mm=6.0,
+        )
+        assert larvae_only.colony_health_indicators["broodSolidityPct"] is None
+
+        # Aggregating a brood frame (80.0%) + an outer honey-only frame (None) keeps 80.0%
+        brood_frame = FrameSenseResult(
+            comb_found=True,
+            comb_area_fraction=0.60,
+            brood_solidity_pct=80.0,
+            area_percentages={"capped_worker_brood": 50.0, "empty_cell": 10.0, "unread": 40.0},
+        )
+        honey_frame = FrameSenseResult(
+            comb_found=True,
+            comb_area_fraction=0.40,
+            brood_solidity_pct=None,
+            area_percentages={"capped_honey": 80.0, "empty_cell": 0.0, "unread": 20.0},
+        )
+        agg = aggregate_framesense_inspection([brood_frame, honey_frame], inspection_mode="complete")
+        assert agg["brood_solidity_pct"] == pytest.approx(80.0, abs=0.1)
