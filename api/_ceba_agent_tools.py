@@ -30,6 +30,7 @@ try:
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._ceba_memory import (
         clamp_memory_category,
+        contains_sensitive_secret,
         delete_memory,
         list_memories,
         upsert_memory,
@@ -45,6 +46,7 @@ except ImportError:
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _ceba_memory import (  # type: ignore
         clamp_memory_category,
+        contains_sensitive_secret,
         delete_memory,
         list_memories,
         upsert_memory,
@@ -359,7 +361,7 @@ async def execute_agent_tool(
 
     # 1. log_inspection
     if tool == "log_inspection":
-        hives, _ = await _load_user_hives_and_apiaries(uid, ctx)
+        hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
         hive_ref = args.get("hive_id") or args.get("hive_code") or args.get("hive") or args.get("nickname")
         hive, err = _resolve_hive(hives, str(hive_ref) if hive_ref else None)
         if not hive:
@@ -382,6 +384,51 @@ async def execute_agent_tool(
             )
             return res
 
+        resolved_apiary_id = hive.get("apiary_id")
+        if args.get("apiary_id") is not None and str(args.get("apiary_id")).strip():
+            apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id")).strip())
+            if not apiary_obj:
+                err_msg = "Apiary not found in your account."
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="inspections",
+                )
+                return res
+            if hive.get("apiary_id") and str(apiary_obj.get("id")) != str(hive.get("apiary_id")):
+                err_msg = "Apiary does not match the selected hive."
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="inspections",
+                )
+                return res
+            resolved_apiary_id = apiary_obj.get("id")
+
         now_iso = datetime.now(timezone.utc).isoformat()
         insp_date = _parse_due_date(args.get("inspection_date"))
         health_status = str(args.get("health_status") or "healthy").strip()[:64]
@@ -403,7 +450,7 @@ async def execute_agent_tool(
             "id": str(uuid.uuid4()),
             "user_id": uid,
             "hive_id": str(hive["id"]),
-            "apiary_id": args.get("apiary_id") or hive.get("apiary_id"),
+            "apiary_id": resolved_apiary_id,
             "inspector_name": args.get("inspector_name") or (ctx.get("user", {}).get("name") if isinstance(ctx, dict) else None),
             "inspection_date": insp_date,
             "health_rating": health_rating,
@@ -472,17 +519,61 @@ async def execute_agent_tool(
                 "sensors_connected": False,
             }
         hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
-        apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id") or args.get("apiary") or ""))
+        apiary_ref = str(args.get("apiary_id") or args.get("apiary") or args.get("apiary_name") or "").strip()
+        apiary_obj = None
+        if apiary_ref:
+            apiary_obj = _resolve_apiary(apiaries, apiary_ref)
+            if not apiary_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": f"Apiary '{apiary_ref}' not found in your account.",
+                    "reply": f"Apiary '{apiary_ref}' was not found in your account.",
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="notes",
+                )
+                return res
+
+        hive_ref = str(args.get("hive_id") or args.get("hive_code") or args.get("hive") or "").strip()
         hive_obj = None
-        if args.get("hive_id") or args.get("hive_code") or args.get("hive"):
-            hive_obj, _ = _resolve_hive(hives, str(args.get("hive_id") or args.get("hive_code") or args.get("hive")))
+        if hive_ref:
+            hive_obj, hive_err = _resolve_hive(hives, hive_ref)
+            if not hive_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": hive_err,
+                    "reply": hive_err,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="notes",
+                )
+                return res
+
         now_iso = datetime.now(timezone.utc).isoformat()
         title = str(args.get("title") or (apiary_obj.get("name") if apiary_obj else "Field Note")).strip()[:160]
         record = {
             "id": str(uuid.uuid4()),
             "user_id": uid,
-            "apiary_id": args.get("apiary_id") or (apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None)),
-            "hive_id": args.get("hive_id") or (hive_obj.get("id") if hive_obj else None),
+            "apiary_id": apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None),
+            "hive_id": hive_obj.get("id") if hive_obj else None,
             "title": title,
             "content": content[:2000],
             "category": str(args.get("category") or "general").strip()[:64],
@@ -535,10 +626,53 @@ async def execute_agent_tool(
                 "sensors_connected": False,
             }
         hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
-        apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id") or args.get("apiary") or ""))
+        apiary_ref = str(args.get("apiary_id") or args.get("apiary") or args.get("apiary_name") or "").strip()
+        apiary_obj = None
+        if apiary_ref:
+            apiary_obj = _resolve_apiary(apiaries, apiary_ref)
+            if not apiary_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": f"Apiary '{apiary_ref}' not found in your account.",
+                    "reply": f"Apiary '{apiary_ref}' was not found in your account.",
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="tasks",
+                )
+                return res
+
+        hive_ref = str(args.get("hive_id") or args.get("hive_code") or args.get("hive") or "").strip()
         hive_obj = None
-        if args.get("hive_id") or args.get("hive_code") or args.get("hive"):
-            hive_obj, _ = _resolve_hive(hives, str(args.get("hive_id") or args.get("hive_code") or args.get("hive")))
+        if hive_ref:
+            hive_obj, hive_err = _resolve_hive(hives, hive_ref)
+            if not hive_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": hive_err,
+                    "reply": hive_err,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="tasks",
+                )
+                return res
 
         due_date = _parse_due_date(args.get("due_date"), hint_text=f"{title} {args.get('description', '')}")
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -549,8 +683,8 @@ async def execute_agent_tool(
         record = {
             "id": str(uuid.uuid4()),
             "user_id": uid,
-            "hive_id": args.get("hive_id") or (hive_obj.get("id") if hive_obj else None),
-            "apiary_id": args.get("apiary_id") or (apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None)),
+            "hive_id": hive_obj.get("id") if hive_obj else None,
+            "apiary_id": apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None),
             "title": title[:240],
             "description": str(args.get("description") or "").strip()[:1000] or None,
             "due_date": due_date,
@@ -707,10 +841,73 @@ async def execute_agent_tool(
             pl = str(pref_patch["preferred_language"]).strip().lower()
             pref_patch["preferred_language"] = "sw" if pl.startswith("sw") else ("en" if pl.startswith("en") else "auto")
         if "daily_briefing_hour" in pref_patch:
-            pref_patch["daily_briefing_hour"] = max(0, min(23, int(pref_patch["daily_briefing_hour"])))
+            raw_hr = pref_patch["daily_briefing_hour"]
+            if isinstance(raw_hr, bool):
+                return {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": "daily_briefing_hour must be an integer between 0 and 23.",
+                    "reply": "daily_briefing_hour must be an integer between 0 and 23.",
+                    "sensors_connected": False,
+                }
+            try:
+                hr_val = int(raw_hr)
+            except (TypeError, ValueError):
+                return {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": "daily_briefing_hour must be an integer between 0 and 23.",
+                    "reply": "daily_briefing_hour must be an integer between 0 and 23.",
+                    "sensors_connected": False,
+                }
+            if not (0 <= hr_val <= 23):
+                return {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": "daily_briefing_hour must be between 0 and 23.",
+                    "reply": "daily_briefing_hour must be between 0 and 23.",
+                    "sensors_connected": False,
+                }
+            pref_patch["daily_briefing_hour"] = hr_val
         for qf in ("quiet_hours_start", "quiet_hours_end"):
             if qf in pref_patch and pref_patch[qf] is not None:
-                pref_patch[qf] = max(0, min(23, int(pref_patch[qf])))
+                raw_q = pref_patch[qf]
+                if raw_q == "":
+                    pref_patch[qf] = None
+                    continue
+                if isinstance(raw_q, bool):
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": f"{qf} must be an integer between 0 and 23.",
+                        "reply": f"{qf} must be an integer between 0 and 23.",
+                        "sensors_connected": False,
+                    }
+                try:
+                    q_val = int(raw_q)
+                except (TypeError, ValueError):
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": f"{qf} must be an integer between 0 and 23.",
+                        "reply": f"{qf} must be an integer between 0 and 23.",
+                        "sensors_connected": False,
+                    }
+                if not (0 <= q_val <= 23):
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": f"{qf} must be between 0 and 23.",
+                        "reply": f"{qf} must be between 0 and 23.",
+                        "sensors_connected": False,
+                    }
+                pref_patch[qf] = q_val
 
         if not pref_patch:
             return {
@@ -800,15 +997,35 @@ async def execute_agent_tool(
             slug = str(args.get("preset_slug") or args.get("slug") or "").strip()
             rule = str(args.get("natural_language_rule") or args.get("rule") or args.get("name") or "").strip()
             if slug:
-                created = await install_preset_recipe(uid, slug, overrides=args.get("overrides") or {})
+                try:
+                    created = await install_preset_recipe(uid, slug, overrides=args.get("overrides") or {})
+                except ValueError as exc:
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": str(exc),
+                        "reply": str(exc),
+                        "sensors_connected": False,
+                    }
             elif rule:
-                created = await create_recipe(
-                    uid,
-                    {
-                        "natural_language_rule": rule,
-                        "channel_preference": args.get("channel_preference") or "auto",
-                    },
-                )
+                try:
+                    created = await create_recipe(
+                        uid,
+                        {
+                            "natural_language_rule": rule,
+                            "channel_preference": args.get("channel_preference") or "auto",
+                        },
+                    )
+                except ValueError as exc:
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": str(exc),
+                        "reply": str(exc),
+                        "sensors_connected": False,
+                    }
             else:
                 return {
                     "ok": False,
@@ -984,18 +1201,58 @@ async def execute_agent_tool(
                 "sensors_connected": False,
             }
         mem_key = str(args.get("memory_key") or "").strip()
+        if contains_sensitive_secret(content) or contains_sensitive_secret(mem_key):
+            err_msg = "Cannot store sensitive tokens, passwords, or API keys in CEBA memory."
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": err_msg,
+                "reply": err_msg,
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json={"action": "save", "redacted": True},
+                result_json=res,
+                status="rejected",
+                target_table="ceba_memories",
+            )
+            return res
         if not mem_key:
             slug = re.sub(r"[^a-z0-9]+", "_", content.lower()).strip("_")[:48]
             mem_key = f"mem_{slug}" if slug else f"mem_{uuid.uuid4().hex[:8]}"
         cat = clamp_memory_category(args.get("category"))
-        saved = await upsert_memory(
-            uid,
-            memory_key=mem_key,
-            content=content,
-            category=cat,
-            source_channel=channel,
-            is_pinned=bool(args.get("is_pinned", True)),
-        )
+        try:
+            saved = await upsert_memory(
+                uid,
+                memory_key=mem_key,
+                content=content,
+                category=cat,
+                source_channel=channel,
+                is_pinned=bool(args.get("is_pinned", True)),
+            )
+        except ValueError as exc:
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": str(exc),
+                "reply": str(exc),
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json={"action": "save", "redacted": True},
+                result_json=res,
+                status="rejected",
+                target_table="ceba_memories",
+            )
+            return res
         res = {
             "ok": True,
             "tool_name": tool,

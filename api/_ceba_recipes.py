@@ -137,6 +137,64 @@ def _sb_headers(service_key: str, prefer: str = "") -> Dict[str, str]:
     return headers
 
 
+def _safe_float(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    if f != f or f in (float("inf"), float("-inf")):
+        return None
+    return f
+
+
+def _safe_int(val: Any) -> Optional[int]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        if isinstance(val, float) and not val.is_integer():
+            return None
+        return int(val)
+    except (TypeError, ValueError):
+        return None
+
+
+_COND_FLOAT_KEYS = (
+    "wind_kph_gte",
+    "wind_kph_gt",
+    "temp_c_gte",
+    "temp_c_gt",
+    "temp_c_lt",
+    "temp_c_lte",
+    "precip_mm_gte",
+    "precip_mm_gt",
+    "ndvi_lt",
+)
+_COND_INT_KEYS = ("due_within_days", "min_hourly_points")
+
+
+def _validate_condition_json(raw_cond: Any) -> Dict[str, Any]:
+    if raw_cond is None:
+        return {}
+    if not isinstance(raw_cond, dict):
+        raise ValueError("condition_json must be a JSON object")
+    cleaned = dict(raw_cond)
+    for k in _COND_FLOAT_KEYS:
+        if k in cleaned and cleaned[k] is not None:
+            parsed = _safe_float(cleaned[k])
+            if parsed is None:
+                raise ValueError(f"condition_json.{k} must be a finite number")
+            cleaned[k] = parsed
+    for k in _COND_INT_KEYS:
+        if k in cleaned and cleaned[k] is not None:
+            parsed_i = _safe_int(cleaned[k])
+            if parsed_i is None or parsed_i < 0:
+                raise ValueError(f"condition_json.{k} must be a non-negative integer")
+            cleaned[k] = parsed_i
+    return cleaned
+
+
 def _trim_mem() -> None:
     if len(_MEM_AUTOMATIONS_BY_USER) > _MEM_MAX_USERS:
         _MEM_AUTOMATIONS_BY_USER.clear()
@@ -373,18 +431,29 @@ async def create_recipe(
     if ch_pref not in VALID_CHANNEL_PREFS:
         ch_pref = "auto"
 
-    sched_hr = payload.get("schedule_hour") if "schedule_hour" in payload else parsed.get("schedule_hour")
+    sched_hr = data.get("schedule_hour") if "schedule_hour" in data else parsed.get("schedule_hour")
     if sched_hr is not None and sched_hr != "":
-        sched_hr = int(sched_hr)
-        if not (0 <= sched_hr <= 23):
-            raise ValueError("schedule_hour must be 0..23")
+        parsed_hr = _safe_int(sched_hr)
+        if parsed_hr is None or not (0 <= parsed_hr <= 23):
+            raise ValueError("schedule_hour must be an integer 0..23")
+        sched_hr = parsed_hr
     else:
         sched_hr = None
 
-    try:
-        cooldown = max(0, int(payload.get("cooldown_minutes", parsed.get("cooldown_minutes", 360))))
-    except (TypeError, ValueError):
-        cooldown = 360
+    if "cooldown_minutes" in data and data["cooldown_minutes"] is not None:
+        parsed_cd = _safe_int(data["cooldown_minutes"])
+        if parsed_cd is None or parsed_cd < 0:
+            raise ValueError("cooldown_minutes must be a non-negative integer")
+        cooldown = parsed_cd
+    else:
+        cooldown = max(0, int(parsed.get("cooldown_minutes", 360)))
+
+    raw_cond = data["condition_json"] if "condition_json" in data else (parsed.get("condition_json") or {})
+    validated_cond = _validate_condition_json(raw_cond)
+
+    raw_action_payload = data["action_payload"] if "action_payload" in data else (parsed.get("action_payload") or {})
+    if raw_action_payload is not None and not isinstance(raw_action_payload, dict):
+        raise ValueError("action_payload must be a JSON object")
 
     now_iso = datetime.now(timezone.utc).isoformat()
     record: Dict[str, Any] = {
@@ -392,13 +461,13 @@ async def create_recipe(
         "user_id": uid,
         "slug": slug or None,
         "name": name,
-        "description": payload.get("description") or parsed.get("description") or rule_text or None,
+        "description": data.get("description") or parsed.get("description") or rule_text or None,
         "source": source,
         "trigger_type": trigger_type,
-        "condition_json": payload.get("condition_json") if isinstance(payload.get("condition_json"), dict) else (parsed.get("condition_json") or {}),
+        "condition_json": validated_cond,
         "natural_language_rule": rule_text or None,
         "action_type": action_type,
-        "action_payload": payload.get("action_payload") if isinstance(payload.get("action_payload"), dict) else (parsed.get("action_payload") or {}),
+        "action_payload": raw_action_payload or {},
         "channel_preference": ch_pref,
         "schedule_hour": sched_hr,
         "cooldown_minutes": cooldown,
@@ -487,10 +556,26 @@ async def update_recipe(
         clean_patch["channel_preference"] = ch
 
     if "schedule_hour" in clean_patch and clean_patch["schedule_hour"] is not None:
-        hr = int(clean_patch["schedule_hour"])
-        if not (0 <= hr <= 23):
-            raise ValueError("schedule_hour must be 0..23")
-        clean_patch["schedule_hour"] = hr
+        if clean_patch["schedule_hour"] == "":
+            clean_patch["schedule_hour"] = None
+        else:
+            hr = _safe_int(clean_patch["schedule_hour"])
+            if hr is None or not (0 <= hr <= 23):
+                raise ValueError("schedule_hour must be an integer 0..23")
+            clean_patch["schedule_hour"] = hr
+
+    if "cooldown_minutes" in clean_patch:
+        cd = _safe_int(clean_patch["cooldown_minutes"])
+        if cd is None or cd < 0:
+            raise ValueError("cooldown_minutes must be a non-negative integer")
+        clean_patch["cooldown_minutes"] = cd
+
+    if "condition_json" in clean_patch:
+        clean_patch["condition_json"] = _validate_condition_json(clean_patch["condition_json"])
+
+    if "action_payload" in clean_patch and clean_patch["action_payload"] is not None:
+        if not isinstance(clean_patch["action_payload"], dict):
+            raise ValueError("action_payload must be a JSON object")
 
     now_iso = datetime.now(timezone.utc).isoformat()
     clean_patch["updated_at"] = now_iso
@@ -589,7 +674,7 @@ def evaluate_recipe_against_context(
 
     if trigger == "schedule":
         raw_hr = recipe.get("schedule_hour")
-        sched_hr = 7 if raw_hr is None else int(raw_hr)
+        sched_hr = 7 if raw_hr is None else (_safe_int(raw_hr) if _safe_int(raw_hr) is not None else 7)
         if not force_schedule and sched_hr > now.hour:
             return False, "before_schedule_hour", ""
         cat = str(action_payload.get("category") or "daily_briefing")
@@ -597,30 +682,39 @@ def evaluate_recipe_against_context(
         return True, "schedule_matched", msg
 
     if trigger == "weather_threshold":
-        temp = wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC")
-        wind = wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph")
-        precip = wx.get("outsidePrecipMm") if wx.get("outsidePrecipMm") is not None else hourly.get("latestPrecipMm")
+        temp = _safe_float(wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC"))
+        wind = _safe_float(wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph"))
+        precip = _safe_float(wx.get("outsidePrecipMm") if wx.get("outsidePrecipMm") is not None else hourly.get("latestPrecipMm"))
 
         if temp is None and wind is None and precip is None:
             return False, "missing_ground_truth", ""
 
         reasons: List[str] = []
-        if "wind_kph_gte" in cond and wind is not None and float(wind) >= float(cond["wind_kph_gte"]):
-            reasons.append(f"wind {wind} km/h >= {cond['wind_kph_gte']} km/h")
-        if "wind_kph_gt" in cond and wind is not None and float(wind) > float(cond["wind_kph_gt"]):
-            reasons.append(f"wind {wind} km/h > {cond['wind_kph_gt']} km/h")
-        if "temp_c_gte" in cond and temp is not None and float(temp) >= float(cond["temp_c_gte"]):
-            reasons.append(f"temp {temp}°C >= {cond['temp_c_gte']}°C")
-        if "temp_c_gt" in cond and temp is not None and float(temp) > float(cond["temp_c_gt"]):
-            reasons.append(f"temp {temp}°C > {cond['temp_c_gt']}°C")
-        if "temp_c_lt" in cond and temp is not None and float(temp) < float(cond["temp_c_lt"]):
-            reasons.append(f"temp {temp}°C < {cond['temp_c_lt']}°C")
-        if "temp_c_lte" in cond and temp is not None and float(temp) <= float(cond["temp_c_lte"]):
-            reasons.append(f"temp {temp}°C <= {cond['temp_c_lte']}°C")
-        if "precip_mm_gte" in cond and precip is not None and float(precip) >= float(cond["precip_mm_gte"]):
-            reasons.append(f"rain {precip} mm >= {cond['precip_mm_gte']} mm")
-        if "precip_mm_gt" in cond and precip is not None and float(precip) > float(cond["precip_mm_gt"]):
-            reasons.append(f"rain {precip} mm > {cond['precip_mm_gt']} mm")
+        w_gte = _safe_float(cond.get("wind_kph_gte"))
+        w_gt = _safe_float(cond.get("wind_kph_gt"))
+        t_gte = _safe_float(cond.get("temp_c_gte"))
+        t_gt = _safe_float(cond.get("temp_c_gt"))
+        t_lt = _safe_float(cond.get("temp_c_lt"))
+        t_lte = _safe_float(cond.get("temp_c_lte"))
+        p_gte = _safe_float(cond.get("precip_mm_gte"))
+        p_gt = _safe_float(cond.get("precip_mm_gt"))
+
+        if w_gte is not None and wind is not None and wind >= w_gte:
+            reasons.append(f"wind {wind} km/h >= {w_gte} km/h")
+        if w_gt is not None and wind is not None and wind > w_gt:
+            reasons.append(f"wind {wind} km/h > {w_gt} km/h")
+        if t_gte is not None and temp is not None and temp >= t_gte:
+            reasons.append(f"temp {temp}°C >= {t_gte}°C")
+        if t_gt is not None and temp is not None and temp > t_gt:
+            reasons.append(f"temp {temp}°C > {t_gt}°C")
+        if t_lt is not None and temp is not None and temp < t_lt:
+            reasons.append(f"temp {temp}°C < {t_lt}°C")
+        if t_lte is not None and temp is not None and temp <= t_lte:
+            reasons.append(f"temp {temp}°C <= {t_lte}°C")
+        if p_gte is not None and precip is not None and precip >= p_gte:
+            reasons.append(f"rain {precip} mm >= {p_gte} mm")
+        if p_gt is not None and precip is not None and precip > p_gt:
+            reasons.append(f"rain {precip} mm > {p_gt} mm")
 
         if not reasons:
             return False, "threshold_not_met", ""
@@ -646,14 +740,15 @@ def evaluate_recipe_against_context(
         return True, "weather_threshold_matched", msg
 
     if trigger == "forage_dearth":
-        ndvi = hourly.get("latestNdviForage1500m")
+        ndvi = _safe_float(hourly.get("latestNdviForage1500m"))
         risk = str(hourly.get("forageDearthRisk") or "").strip().lower()
         if ndvi is None and not risk:
             return False, "missing_ground_truth", ""
 
         reasons = []
-        if "ndvi_lt" in cond and ndvi is not None and float(ndvi) < float(cond["ndvi_lt"]):
-            reasons.append(f"NDVI 1.5km {ndvi} < {cond['ndvi_lt']}")
+        ndvi_lt = _safe_float(cond.get("ndvi_lt"))
+        if ndvi_lt is not None and ndvi is not None and ndvi < ndvi_lt:
+            reasons.append(f"NDVI 1.5km {ndvi} < {ndvi_lt}")
         expected_risk = str(cond.get("dearth_risk") or "high").strip().lower()
         if risk and expected_risk and risk == expected_risk:
             reasons.append(f"forage dearth risk = {risk}")
@@ -671,7 +766,8 @@ def evaluate_recipe_against_context(
 
     if trigger == "task_due":
         raw_tasks = ctx.get("tasks") or ctx.get("pendingTasks") or []
-        within_days = int(cond.get("due_within_days", 1))
+        within_days_parsed = _safe_int(cond.get("due_within_days"))
+        within_days = within_days_parsed if within_days_parsed is not None and within_days_parsed >= 0 else 1
         cutoff = (now + timedelta(days=within_days)).date()
         due_items: List[Dict[str, Any]] = []
         for t in raw_tasks:
@@ -703,8 +799,9 @@ def evaluate_recipe_against_context(
         return True, "task_due_matched", msg
 
     if trigger == "hourly_datapoint":
-        pts = int(hourly.get("hourlyPointsCount") or 0)
-        min_pts = int(cond.get("min_hourly_points", 1))
+        pts = _safe_int(hourly.get("hourlyPointsCount")) or 0
+        min_pts_parsed = _safe_int(cond.get("min_hourly_points"))
+        min_pts = min_pts_parsed if min_pts_parsed is not None and min_pts_parsed >= 0 else 1
         if pts < min_pts:
             return False, "missing_ground_truth", ""
         msg = _build_briefing_text(ctx, lang=lang, category="hourly_report")
@@ -751,11 +848,11 @@ def _is_critical_weather_bypass(ctx: Dict[str, Any]) -> bool:
     wx_map = ctx.get("weatherByApiary") or {}
     wx = next(iter(wx_map.values()), {}) if isinstance(wx_map, dict) and wx_map else {}
     hourly = ctx.get("hourlySummary") or {}
-    temp = wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC")
-    wind = wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph")
-    if temp is not None and (float(temp) < 12.0 or float(temp) >= 37.5):
+    temp = _safe_float(wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC"))
+    wind = _safe_float(wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph"))
+    if temp is not None and (temp < 12.0 or temp >= 37.5):
         return True
-    if wind is not None and float(wind) >= 35.0:
+    if wind is not None and wind >= 35.0:
         return True
     return False
 
@@ -833,7 +930,7 @@ async def _record_proactive_run(
 
 def _within_cooldown(recipe: Dict[str, Any], now_utc: datetime) -> bool:
     last_trig = recipe.get("last_triggered_at")
-    cooldown_min = int(recipe.get("cooldown_minutes") or 0)
+    cooldown_min = _safe_int(recipe.get("cooldown_minutes")) or 0
     if not last_trig or cooldown_min <= 0:
         return False
     try:
@@ -1208,16 +1305,30 @@ async def run_proactive_outreach_batch(
     total_suppressed = 0
     user_reports: List[Dict[str, Any]] = []
     for uid in user_ids:
-        rep = await run_proactive_outreach_for_user(uid, force=force, trigger_source="cron", now_utc=now)
-        total_dispatched += int(rep.get("dispatched") or 0)
-        total_suppressed += int(rep.get("suppressed") or 0)
-        user_reports.append(
-            {
-                "user_id": uid,
-                "dispatched": rep.get("dispatched", 0),
-                "suppressed": rep.get("suppressed", 0),
-            }
-        )
+        try:
+            rep = await run_proactive_outreach_for_user(uid, force=force, trigger_source="cron", now_utc=now)
+            d_cnt = int(rep.get("dispatched") or 0)
+            s_cnt = int(rep.get("suppressed") or 0)
+            total_dispatched += d_cnt
+            total_suppressed += s_cnt
+            user_reports.append(
+                {
+                    "user_id": uid,
+                    "dispatched": d_cnt,
+                    "suppressed": s_cnt,
+                }
+            )
+        except Exception as exc:
+            logger.warning("Proactive outreach failed for user %s: %s", uid, exc)
+            user_reports.append(
+                {
+                    "user_id": uid,
+                    "dispatched": 0,
+                    "suppressed": 0,
+                    "status": "failed",
+                    "error": str(exc),
+                }
+            )
 
     return {
         "ok": True,

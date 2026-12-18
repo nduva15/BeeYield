@@ -124,6 +124,7 @@ _is_valid_cron_or_admin = _default_is_valid_cron_or_admin
 
 # Bounded in-memory stores for offline / test execution without Supabase env vars
 _MEM_CHANNEL_BINDINGS: Dict[Tuple[str, str], Dict[str, Any]] = {}
+_MEM_WA_MIRRORED_USERS: set[str] = set()
 _MEM_CHANNEL_MESSAGES: List[Dict[str, Any]] = []
 _MEM_CHANNEL_SEEN_IDS: Dict[str, float] = {}
 _MEM_MAX_BINDINGS = 2000
@@ -611,7 +612,16 @@ async def check_address_conflict(user_id: str, channel: str, address: str) -> bo
             if any(str(r.get("user_id") or "") != user_id for r in wa_rows):
                 return True
 
-    for (uid, b_ch), row in _MEM_CHANNEL_BINDINGS.items():
+    for (uid, b_ch), row in list(_MEM_CHANNEL_BINDINGS.items()):
+        if (
+            b_ch == "whatsapp"
+            and not (sb_url and sb_key)
+            and uid in _MEM_WA_MIRRORED_USERS
+            and uid not in wa_mod._MEM_SETTINGS_BY_USER
+        ):
+            _MEM_CHANNEL_BINDINGS.pop((uid, b_ch), None)
+            _MEM_WA_MIRRORED_USERS.discard(uid)
+            continue
         if b_ch == ch and uid != user_id and row.get("address") == addr:
             return True
 
@@ -663,7 +673,10 @@ async def upsert_channel_binding(
 
     if len(_MEM_CHANNEL_BINDINGS) >= _MEM_MAX_BINDINGS:
         _MEM_CHANNEL_BINDINGS.clear()
+        _MEM_WA_MIRRORED_USERS.clear()
     _MEM_CHANNEL_BINDINGS[(user_id, ch)] = dict(merged)
+    if ch == "whatsapp" and mirror_whatsapp:
+        _MEM_WA_MIRRORED_USERS.discard(user_id)
 
     if ch == "whatsapp" and mirror_whatsapp:
         wa_patch = {
@@ -699,6 +712,7 @@ async def sync_whatsapp_binding_from_settings(settings_row: Dict[str, Any]) -> N
         return
     synced = _binding_from_wa_settings(settings_row)
     await upsert_channel_binding(uid, "whatsapp", synced, mirror_whatsapp=False)
+    _MEM_WA_MIRRORED_USERS.add(uid)
 
 
 async def update_user_channel_preferences(
@@ -1134,9 +1148,9 @@ def _verify_imessage_webhook(raw_body: bytes, request: Request) -> bool:
     relay_hdr = (request.headers.get("X-Relay-Secret") or request.headers.get("x-relay-secret") or "").strip()
     if relay_hdr and hmac.compare_digest(relay_hdr, secret):
         return True
-    sig_hdr = (request.headers.get("X-iMessage-Signature") or request.headers.get("x-imessage-signature") or "").strip()
+    sig_hdr = (request.headers.get("X-iMessage-Signature") or request.headers.get("x-imessage-signature") or "").strip().lower()
     if sig_hdr.startswith("sha256="):
-        digest = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        digest = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest().lower()
         return hmac.compare_digest(f"sha256={digest}", sig_hdr)
     return False
 
@@ -1657,7 +1671,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
         try:
             created = await create_recipe(uid, body)
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
         return JSONResponse(status_code=201, content={"recipe": created, "sensors_connected": False}, headers=cors)
 
@@ -1677,7 +1691,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
         try:
             updated = await update_recipe(uid, recipe_id, body)
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
         if not updated:
             return JSONResponse(status_code=404, content={"error": "Recipe not found"}, headers=cors)
@@ -1726,15 +1740,21 @@ def register_messaging_routes(app: FastAPI) -> None:
         if not content:
             return JSONResponse(status_code=400, content={"error": "content is required"}, headers=cors)
         mem_key = str(body.get("memory_key") or "").strip() or re.sub(r"[^a-z0-9]+", "_", content.lower()).strip("_")[:48]
-        saved = await upsert_memory(
-            uid,
-            memory_key=mem_key,
-            content=content,
-            category=str(body.get("category") or "general"),
-            source_channel=str(body.get("source_channel") or "dashboard"),
-            is_pinned=bool(body.get("is_pinned", False)),
-            confidence=float(body.get("confidence", 1.0)) if body.get("confidence") is not None else 1.0,
-        )
+        raw_conf = body.get("confidence", 1.0)
+        if raw_conf is None:
+            raw_conf = 1.0
+        try:
+            saved = await upsert_memory(
+                uid,
+                memory_key=mem_key,
+                content=content,
+                category=str(body.get("category") or "general"),
+                source_channel=str(body.get("source_channel") or "dashboard"),
+                is_pinned=bool(body.get("is_pinned", False)),
+                confidence=raw_conf,
+            )
+        except (TypeError, ValueError) as exc:
+            return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
         return JSONResponse(status_code=201, content={"memory": saved, "sensors_connected": False}, headers=cors)
 
     @app.delete("/api/v1/messaging/memories/{memory_id}")
@@ -1790,7 +1810,20 @@ def register_messaging_routes(app: FastAPI) -> None:
             user_email=str(user.get("email") or ""),
             user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
         )
-        res = await execute_agent_tool(uid, tool_name, arguments, channel=channel, ctx=ctx)
+        try:
+            res = await execute_agent_tool(uid, tool_name, arguments, channel=channel, ctx=ctx)
+        except (TypeError, ValueError) as exc:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "ok": False,
+                    "tool_name": tool_name,
+                    "status": "rejected",
+                    "error": str(exc),
+                    "sensors_connected": False,
+                },
+                headers=cors,
+            )
         status_code = 200 if res.get("ok") else 400
         return JSONResponse(status_code=status_code, content=res, headers=cors)
 
@@ -1895,19 +1928,38 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/webhook/sms")
     @app.post("/api/v1/messaging/webhook/sms/")
     async def sms_webhook_inbound(request: Request):
+        at_secret = (os.environ.get("AFRICASTALKING_WEBHOOK_SECRET") or "").strip()
+        at_hdr = (request.headers.get("X-AT-Webhook-Secret") or request.headers.get("x-at-webhook-secret") or "").strip()
+        at_verified = bool(at_secret and at_hdr and hmac.compare_digest(at_hdr, at_secret))
+        tw_sig = (request.headers.get("X-Twilio-Signature") or request.headers.get("x-twilio-signature") or "").strip()
+        tw_secret = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+
+        if not at_verified and not (tw_sig and tw_secret):
+            return JSONResponse(status_code=401, content={"error": "Invalid SMS webhook signature or secret"})
+
         content_type = (request.headers.get("content-type") or "").lower()
         params: Dict[str, str] = {}
         payload: Dict[str, Any] = {}
         if "application/json" in content_type:
             try:
                 parsed = await request.json()
-                if isinstance(parsed, dict):
-                    payload = parsed
-                    params = {str(k): str(v) for k, v in parsed.items()}
             except Exception:
+                if not at_verified:
+                    return JSONResponse(status_code=401, content={"error": "Invalid SMS webhook signature or secret"})
                 return JSONResponse(status_code=400, content={"error": "Invalid JSON payload"})
+            if not isinstance(parsed, dict):
+                if not at_verified:
+                    return JSONResponse(status_code=401, content={"error": "Invalid SMS webhook signature or secret"})
+                return JSONResponse(status_code=400, content={"error": "JSON object required"})
+            payload = parsed
+            params = {str(k): str(v) for k, v in parsed.items()}
         else:
-            form = await request.form()
+            try:
+                form = await request.form()
+            except Exception:
+                if not at_verified:
+                    return JSONResponse(status_code=401, content={"error": "Invalid SMS webhook signature or secret"})
+                return JSONResponse(status_code=400, content={"error": "Invalid form payload"})
             params = {str(k): str(v) for k, v in form.items()}
             payload = dict(params)
 

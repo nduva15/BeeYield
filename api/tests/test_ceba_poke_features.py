@@ -1177,3 +1177,247 @@ def test_poke_ceba_architecture_doc_grounded_and_complete() -> None:
         "sensors_connected: false",
     ):
         assert pattern_kw.lower() in doc.lower(), f"Architecture doc missing pattern/invariant: {pattern_kw}"
+
+
+# ---------------------------------------------------------------------------
+# 7. Gate 2 Regression Guards (Hardening & Ownership Edge Cases)
+# ---------------------------------------------------------------------------
+
+
+def test_skip_channel_sync_never_leaks_and_legacy_whatsapp_409_conflict(monkeypatch) -> None:
+    client = _make_client()
+    _install_multi_user_auth(monkeypatch)
+
+    # 1. Linking via /api/v1/messaging/channels/whatsapp must never persist or expose _skip_channel_sync
+    _link_and_verify_channel(client, "token-user-a", "whatsapp", "+254712555666")
+    assert "_skip_channel_sync" not in wa_mod._MEM_SETTINGS_BY_USER["user-poke-a"]
+
+    r_wa_get = client.get("/api/v1/whatsapp/settings", headers=_headers("token-user-a"))
+    assert r_wa_get.status_code == 200
+    assert "_skip_channel_sync" not in r_wa_get.json()["settings"]
+
+    # 2. Legacy WhatsApp endpoints MUST return 409 Conflict when User B attempts to claim User A's phone
+    r_leg_put = client.put(
+        "/api/v1/whatsapp/settings",
+        json={"phone_e164": "+254712555666"},
+        headers=_headers("token-user-b"),
+    )
+    assert r_leg_put.status_code == 409
+
+    r_leg_ver = client.post(
+        "/api/v1/whatsapp/verify/request",
+        json={"phone_e164": "+254712555666"},
+        headers=_headers("token-user-b"),
+    )
+    assert r_leg_ver.status_code == 409
+
+
+def test_cross_user_hive_and_apiary_id_ownership_bypass_rejected(monkeypatch) -> None:
+    client = _make_client()
+    _install_multi_user_auth(monkeypatch)
+
+    _seed_user_ground_truth(
+        "user-poke-a",
+        apiary_id="ap-owner-a",
+        apiary_name="User A Secret Apiary",
+        hive_id="hv-owner-a",
+        hive_code="OWNER-A1",
+    )
+    _seed_user_ground_truth(
+        "user-poke-b",
+        apiary_id="ap-owner-b",
+        apiary_name="User B Apiary",
+        hive_id="hv-owner-b",
+        hive_code="OWNER-B1",
+    )
+
+    # User B passing User A's hive_id / apiary_id MUST be rejected (400 / status="rejected")
+    r_insp = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={
+            "tool_name": "log_inspection",
+            "arguments": {"hive_id": "hv-owner-a", "health_status": "healthy"},
+        },
+        headers=_headers("token-user-b"),
+    )
+    assert r_insp.status_code == 400
+    assert r_insp.json()["status"] == "rejected"
+    assert tools_mod._MEM_INSPECTIONS.get("user-poke-b", []) == []
+
+    r_note = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={
+            "tool_name": "add_note",
+            "arguments": {"apiary_id": "ap-owner-a", "content": "Cross-tenant note attempt"},
+        },
+        headers=_headers("token-user-b"),
+    )
+    assert r_note.status_code == 400
+    assert r_note.json()["status"] == "rejected"
+    assert tools_mod._MEM_NOTES.get("user-poke-b", []) == []
+
+    r_task_apiary = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={
+            "tool_name": "create_task",
+            "arguments": {"apiary_id": "ap-owner-a", "title": "Cross-tenant task apiary"},
+        },
+        headers=_headers("token-user-b"),
+    )
+    assert r_task_apiary.status_code == 400
+    assert r_task_apiary.json()["status"] == "rejected"
+
+    r_task_hive = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={
+            "tool_name": "create_task",
+            "arguments": {"hive_id": "hv-owner-a", "title": "Cross-tenant task hive"},
+        },
+        headers=_headers("token-user-b"),
+    )
+    assert r_task_hive.status_code == 400
+    assert r_task_hive.json()["status"] == "rejected"
+    assert tools_mod._MEM_TASKS.get("user-poke-b", []) == []
+
+
+@pytest.mark.asyncio
+async def test_recipe_malformed_inputs_400_and_batch_isolates_per_user_errors(monkeypatch) -> None:
+    client = _make_client()
+    _install_multi_user_auth(monkeypatch)
+
+    # Malformed condition_json / cooldown_minutes on POST -> 400 (never 500)
+    r_bad_cond = client.post(
+        "/api/v1/messaging/recipes",
+        json={"name": "Bad Cond", "trigger_type": "schedule", "condition_json": "not-a-dict"},
+        headers=_headers("token-user-a"),
+    )
+    assert r_bad_cond.status_code == 400
+
+    r_bad_cd = client.post(
+        "/api/v1/messaging/recipes",
+        json={"name": "Bad Cooldown", "trigger_type": "schedule", "cooldown_minutes": "abc"},
+        headers=_headers("token-user-a"),
+    )
+    assert r_bad_cd.status_code == 400
+
+    # Valid recipe -> malformed PATCH -> 400 (never 500)
+    r_ok = client.post(
+        "/api/v1/messaging/recipes",
+        json={"preset_slug": "morning_apiary_brief"},
+        headers=_headers("token-user-a"),
+    )
+    assert r_ok.status_code == 201
+    rid = r_ok.json()["recipe"]["id"]
+
+    assert (
+        client.patch(
+            f"/api/v1/messaging/recipes/{rid}",
+            json={"condition_json": ["bad"]},
+            headers=_headers("token-user-a"),
+        ).status_code
+        == 400
+    )
+    assert (
+        client.patch(
+            f"/api/v1/messaging/recipes/{rid}",
+            json={"cooldown_minutes": "not-an-int"},
+            headers=_headers("token-user-a"),
+        ).status_code
+        == 400
+    )
+
+    # run_proactive_outreach_batch isolates per-user failures without crashing the batch
+    _link_and_verify_channel(client, "token-user-a", "telegram", "111000111")
+    _link_and_verify_channel(client, "token-user-b", "telegram", "222000222")
+
+    orig_run = rec_mod.run_proactive_outreach_for_user
+
+    async def _flaky_for_user(uid: str, **kwargs):
+        if uid == "user-poke-a":
+            raise RuntimeError("Simulated per-user DB failure")
+        return await orig_run(uid, **kwargs)
+
+    monkeypatch.setattr(rec_mod, "run_proactive_outreach_for_user", _flaky_for_user)
+    batch_rep = await rec_mod.run_proactive_outreach_batch(force=True)
+    assert batch_rep["ok"] is True
+    assert batch_rep["users_evaluated"] == 2
+    assert batch_rep["dispatched"] >= 1
+    by_uid = {u["user_id"]: u for u in batch_rep["users"]}
+    assert by_uid["user-poke-a"]["status"] == "failed"
+    assert by_uid["user-poke-b"]["dispatched"] >= 1
+
+
+def test_secret_memory_persistence_blocked_and_webhook_and_validation_edge_cases(monkeypatch) -> None:
+    client = _make_client()
+    _install_multi_user_auth(monkeypatch)
+    _link_and_verify_channel(client, "token-user-a", "imessage", "+14155550999")
+
+    secret_phrase = "Remember that my api_key: sk-ant-1234567890abcdef"
+
+    # 1a. Secret via messaging ceba-test MUST be rejected and NOT stored
+    r_chat_sec = client.post(
+        "/api/v1/messaging/ceba-test",
+        json={"channel": "imessage", "prompt": secret_phrase},
+        headers=_headers("token-user-a"),
+    )
+    assert r_chat_sec.status_code == 200
+    assert r_chat_sec.json()["action"]["status"] == "rejected"
+    assert mem_mod._MEM_MEMORIES_BY_USER.get("user-poke-a", []) == []
+
+    # 1b. Secret via tools/execute manage_memory MUST be rejected (400) and NOT stored
+    r_tool_sec = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={
+            "tool_name": "manage_memory",
+            "arguments": {"action": "save", "content": "api_key: sk-ant-1234567890abcdef"},
+        },
+        headers=_headers("token-user-a"),
+    )
+    assert r_tool_sec.status_code == 400
+    assert r_tool_sec.json()["status"] == "rejected"
+    assert mem_mod._MEM_MEMORIES_BY_USER.get("user-poke-a", []) == []
+
+    # 1c. Secret via POST /api/v1/messaging/memories MUST be rejected (400) and NOT stored
+    r_mem_sec = client.post(
+        "/api/v1/messaging/memories",
+        json={"content": "My token is sk-ant-1234567890abcdef", "category": "general"},
+        headers=_headers("token-user-a"),
+    )
+    assert r_mem_sec.status_code == 400
+    assert mem_mod._MEM_MEMORIES_BY_USER.get("user-poke-a", []) == []
+
+    # 2. Malformed confidence and daily_briefing_hour return 400 (never 500)
+    r_bad_conf = client.post(
+        "/api/v1/messaging/memories",
+        json={"content": "Kibwezi soil is sandy loam", "confidence": "high"},
+        headers=_headers("token-user-a"),
+    )
+    assert r_bad_conf.status_code == 400
+
+    r_bad_hr = client.post(
+        "/api/v1/messaging/tools/execute",
+        json={"tool_name": "update_preferences", "arguments": {"daily_briefing_hour": "seven"}},
+        headers=_headers("token-user-a"),
+    )
+    assert r_bad_hr.status_code == 400
+    assert r_bad_hr.json()["status"] == "rejected"
+
+    # 3. Unauthenticated invalid-JSON POST /api/v1/messaging/webhook/sms MUST fail closed with 401 (never 400)
+    r_sms_unauth_bad_json = client.post(
+        "/api/v1/messaging/webhook/sms",
+        content=b"{not-valid-json",
+        headers={"Content-Type": "application/json"},
+    )
+    assert r_sms_unauth_bad_json.status_code == 401
+
+    # 4. Uppercase hex X-iMessage-Signature verifies (200)
+    monkeypatch.setenv("IMESSAGE_WEBHOOK_SECRET", "im-upper-secret")
+    im_raw = json.dumps({"from": "+14155550999", "text": "BRIEF", "id": "im-upper-1"}).encode("utf-8")
+    upper_sig = "sha256=" + hmac.new(b"im-upper-secret", im_raw, hashlib.sha256).hexdigest().upper()
+    r_im_upper = client.post(
+        "/api/v1/messaging/webhook/imessage",
+        content=im_raw,
+        headers={"Content-Type": "application/json", "X-iMessage-Signature": upper_sig},
+    )
+    assert r_im_upper.status_code == 200
+    assert r_im_upper.json()["processed"]["channel"] == "imessage"
