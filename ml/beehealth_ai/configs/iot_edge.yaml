@@ -41,6 +41,13 @@ calibration:
   method: temperature_scaling
   target_max_ece: 0.05
 
+evaluation:
+  use_tta: true
+  tta_views: 4
+  target_weighted_f1: 0.96
+  target_accuracy: 0.96
+  target_min_class_f1: 0.85
+
 edge_gating:
   # High-precision alert gate (prefer missing borderline alert over false alarms)
   disease_alert_threshold: 0.87

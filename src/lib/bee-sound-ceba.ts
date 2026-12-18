@@ -39,6 +39,115 @@ export type CebaTriageQuestion = {
   whyItMatters: string;
 };
 
+export type CebaBeeSoundReport = {
+  hive_label?: string;
+  apiary_name?: string;
+  dominant_hz: number;
+  fundamental_iqr_hz: number;
+  hnr_db: number;
+  spectral_centroid_hz: number;
+  osbh_ratio: number;
+  predicted_state: string;
+  confidence: number;
+  inconclusive: boolean;
+  inconclusive_reason?: string | null;
+  queenless_prob: number;
+  swarm_prob: number;
+  stressed_prob: number;
+  healthy_prob: number;
+  piping_detected: boolean;
+  piping_tooting_events: number;
+  piping_quacking_events: number;
+  hissing_detected: boolean;
+  hissing_events: number;
+  snr_db: number;
+  clipping_ratio: number;
+  quality_grade: string;
+  mains_hum_hz: number | null;
+  bee_coverage_pct: number;
+  epistemic_tier: "A" | "B" | "C";
+  cross_apiary_uncertainty: "medium" | "high";
+  model_disclosure: string;
+  requires_physical_confirmation: true;
+  summary_text: string;
+};
+
+/**
+ * Normalizes a client-side BeeSound DSP `AnalysisResult` into the structured
+ * `telemetryContext.beeSoundReport` payload (PRD v3 MultimodalFactSchema).
+ */
+export function buildCebaAcousticSummary(
+  analysis: AnalysisResult,
+  options?: {
+    hiveLabel?: string;
+    apiaryName?: string;
+    ambientTempC?: number | null;
+    modelDisclosure?: string;
+  },
+): CebaBeeSoundReport {
+  const totalWindows = Math.max(1, analysis.health.windowsAnalyzed + analysis.health.windowsRejected);
+  const beeCoveragePct = Math.round((analysis.health.windowsAnalyzed / totalWindows) * 100);
+  const probs = analysis.health.probabilities || {};
+  const queenlessProb = Number((probs.Queenless ?? 0).toFixed(3));
+  const swarmProb = Number((probs.Swarming ?? 0).toFixed(3));
+  const stressedProb = Number((probs.Stressed ?? 0).toFixed(3));
+  const healthyProb = Number((probs.Healthy ?? 0).toFixed(3));
+
+  const state = analysis.health.inconclusive ? "Inconclusive" : analysis.health.state;
+  const epistemicTier: "A" | "B" | "C" = analysis.health.inconclusive
+    ? "B"
+    : state === "Queenless" || state === "Swarming" || analysis.piping.detected || analysis.hissing.detected
+      ? "A"
+      : "B";
+  const crossApiaryUncertainty: "medium" | "high" =
+    analysis.health.inconclusive || analysis.quality.snrDb < 6 ? "high" : "medium";
+  const modelDisclosure =
+    options?.modelDisclosure ||
+    "corpus-calibrated Gaussian MFCC (unbenchmarked screening; cross-apiary domain shift applies — confirm physically before re-queening or splitting)";
+
+  const summaryText = [
+    `[BeeSound Acoustic Screening${options?.hiveLabel ? ` — ${options.hiveLabel}` : ""}]`,
+    `State: ${state} (${Math.round(analysis.health.confidence * 100)}% calibrated score; Tier ${epistemicTier})`,
+    `Probs: Healthy ${Math.round(healthyProb * 100)}%, Queenless ${Math.round(queenlessProb * 100)}%, Swarming ${Math.round(swarmProb * 100)}%, Stressed ${Math.round(stressedProb * 100)}%`,
+    `DSP: f0=${analysis.aggregate.fundamentalHz}±${analysis.aggregate.fundamentalIqrHz} Hz, HNR=${analysis.aggregate.hnrDb} dB, OSBH 500/250Hz=${analysis.osbh.ratio}, SNR=${analysis.quality.snrDb} dB (${analysis.quality.qualityGrade}), clipping=${(analysis.quality.clippingRatio * 100).toFixed(1)}%, bee_coverage=${beeCoveragePct}%`,
+    `Events: piping=${analysis.piping.detected ? `${analysis.piping.tootingEvents}T/${analysis.piping.quackingEvents}Q` : "none"}, hissing=${analysis.hissing.detected ? `${analysis.hissing.events} bursts` : "none"}`,
+    `Disclosure: ${modelDisclosure}. Acoustics alone cannot diagnose Varroa, AFB, EFB, or Nosema.`,
+  ].join(" | ");
+
+  return {
+    hive_label: options?.hiveLabel,
+    apiary_name: options?.apiaryName,
+    dominant_hz: analysis.aggregate.fundamentalHz,
+    fundamental_iqr_hz: analysis.aggregate.fundamentalIqrHz,
+    hnr_db: analysis.aggregate.hnrDb,
+    spectral_centroid_hz: analysis.aggregate.spectralCentroid,
+    osbh_ratio: analysis.osbh.ratio,
+    predicted_state: state,
+    confidence: Number(analysis.health.confidence.toFixed(3)),
+    inconclusive: Boolean(analysis.health.inconclusive),
+    inconclusive_reason: analysis.health.inconclusiveReason || null,
+    queenless_prob: queenlessProb,
+    swarm_prob: swarmProb,
+    stressed_prob: stressedProb,
+    healthy_prob: healthyProb,
+    piping_detected: Boolean(analysis.piping.detected),
+    piping_tooting_events: analysis.piping.tootingEvents,
+    piping_quacking_events: analysis.piping.quackingEvents,
+    hissing_detected: Boolean(analysis.hissing.detected),
+    hissing_events: analysis.hissing.events,
+    snr_db: analysis.quality.snrDb,
+    clipping_ratio: Number(analysis.quality.clippingRatio.toFixed(4)),
+    quality_grade: analysis.quality.qualityGrade,
+    mains_hum_hz: analysis.quality.mainsHumDetected ? analysis.quality.mainsHumHz : null,
+    bee_coverage_pct: beeCoveragePct,
+    epistemic_tier: epistemicTier,
+    cross_apiary_uncertainty: crossApiaryUncertainty,
+    model_disclosure: modelDisclosure,
+    requires_physical_confirmation: true,
+    summary_text: summaryText,
+  };
+}
+
 export type CebaAcousticContextPacket = {
   hiveLabel: string;
   apiaryName?: string;
@@ -261,7 +370,8 @@ STRICT SCIENTIFIC & EPISTEMIC RULES:
 
 ACOUSTIC TELEMETRY PACKET:
 - Hive: ${packet.hiveLabel}${packet.apiaryName ? ` (Apiary: ${packet.apiaryName})` : ""}
-- Engine: ${runtime.engine} (${runtime.version})${runtime.lohoBenchmark ? ` | Verified Hive-Disjoint LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC: ${(runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, Calibration ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)} (${runtime.lohoBenchmark.windowCount.toLocaleString()} clips across ${runtime.lohoBenchmark.hiveCount} hives)` : ""}${runtime.beeGateBenchmark ? ` | TBON Bee Gate PR-AUC: ${(runtime.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}%` : ""}
+- Engine: ${runtime.engine} (${runtime.version})${runtime.lohoBenchmark ? ` | Verified Hive-Disjoint LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC: ${(runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, Calibration ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)} (${runtime.lohoBenchmark.windowCount.toLocaleString()} clips across ${runtime.lohoBenchmark.hiveCount} hives)` : " | Screening Disclosure: corpus-calibrated Gaussian MFCC (unbenchmarked; never quote unverified accuracy/F1 percentages)"}${runtime.beeGateBenchmark ? ` | TBON Bee Gate PR-AUC: ${(runtime.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}%` : ""}
+- Cross-Apiary Uncertainty: Even validated hive-audio models exhibit domain shift across unseen apiaries, hive geometries, and ambient noise — ALWAYS require physical frame/egg/queen-cell confirmation before any re-queening or split directive.
 - Hive Context: type=${conditioning.hiveType || "Langstroth"}, subspecies=${conditioning.subspecies || "apis_mellifera_scutellata"}, mic=${conditioning.micPlacement || "entrance"}${typeof conditioning.ambientTempC === "number" ? `, ambient_temp=${conditioning.ambientTempC}°C` : ""}
 - Predicted State: ${analysis.health.inconclusive ? "Inconclusive" : analysis.health.state} (${Math.round(analysis.health.confidence * 100)}% calibrated confidence)
 - Class Probabilities: ${probs}
@@ -363,7 +473,7 @@ export function buildDeterministicCebaAcousticBriefing(
       : "Broadband / noisy spectrum";
   const engineProvenance = packet.runtime.lohoBenchmark
     ? `${packet.runtime.engine} \`${packet.runtime.version}\` (Hive-disjoint LOHO ECE **${packet.runtime.lohoBenchmark.ece10Bin.toFixed(3)}**, PR-AUC **${(packet.runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%**)`
-    : `${packet.runtime.engine} \`${packet.runtime.version}\``;
+    : `${packet.runtime.engine} \`${packet.runtime.version}\` *(corpus-calibrated Gaussian MFCC screening — not independently benchmarked)*`;
 
   const differential =
     analysis.health.state === "Swarming" || analysis.piping.detected
@@ -430,5 +540,5 @@ ${actions.map((a, i) => `${i + 1}. ${a}`).join("\n")}
 * *Nolasco et al. (2019, IEEE/ACM TASLP — NU-Hive)* & *Terenzi et al. (2020, Ecol. Inform. — OSBH)* — Queen-absence spectral ratio validation.
 * *Hepburn & Radloff (1998)* — *Apis mellifera scutellata* wingbeat & swarming ecology; *Dietemann et al. (2013, COLOSS BEEBOOK)* — Physical brood & Varroa verification standards.
 
-> *Evidence Boundary:* Validated acoustics screen queenlessness, piping, hissing, and longitudinal drift. Pathogen or Varroa confirmation always requires physical brood and mite inspection.`;
+> *Evidence & Cross-Apiary Uncertainty Boundary:* Acoustic screening is subject to cross-apiary domain shift (ambient noise, hive construction, subspecies). Always verify physically (day-old eggs, queen cells, brood pattern, or 300-bee wash) before re-queening, splitting, or treating for Varroa/brood pathogens.`;
 }

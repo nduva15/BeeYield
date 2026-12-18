@@ -1,5 +1,5 @@
 """PRD-04 Bioacoustics, Pollination PAM & Noise Rejection Pipeline."""
-from ml.beesound_ai.beesound.dataset_registry import (
+from .dataset_registry import (
     COMMERCIAL_APPROVED_DATASETS,
     EXCLUDED_DATASETS,
     TIER1_SINGLE_CLIP_LOHO_GATES,
@@ -7,7 +7,7 @@ from ml.beesound_ai.beesound.dataset_registry import (
     BioacousticDatasetSpec,
     validate_manifest_corpora,
 )
-from ml.beesound_ai.beesound.pipeline_v5 import (
+from .pipeline_v5 import (
     AcousticConfig,
     AcousticQualityReport,
     BioacousticFeatures,
@@ -31,7 +31,7 @@ from ml.beesound_ai.beesound.pipeline_v5 import (
     evaluate_propolis_occlusion,
     extract_bioacoustic_features,
 )
-from ml.beesound_ai.beesound.pollination_pam import (
+from .pollination_pam import (
     PollinationPamConfig,
     PollinationPamReport,
     PollinationWindowDetection,

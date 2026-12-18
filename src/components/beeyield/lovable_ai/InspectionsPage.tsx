@@ -24,7 +24,7 @@ import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { toast } from "sonner";
 import { autoSyncRecord } from "@/lib/integration-sync";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
-import { normalizeApiaryName, deduplicateApiaries, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
+import { normalizeApiaryName, deduplicateApiaries } from "@/lib/apiary-normalization";
 
 export type Inspection = {
   id: string;
@@ -481,55 +481,58 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
         // Backend offline fallback
       }
 
-      // 2. Fetch from Supabase (real logged inspections)
+      // 2. Fetch from Supabase (real logged inspections strictly filtered by user_id)
       try {
-        const { data, error } = await (supabase as any)
-          .from("inspections")
-          .select("*")
-          .order("inspected_on", { ascending: false })
-          .limit(300);
+        if (user?.id) {
+          const { data, error } = await (supabase as any)
+            .from("inspections")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("inspected_on", { ascending: false })
+            .limit(300);
 
-        if (!error && data && data.length > 0) {
-          data.forEach((d: any) => {
-            if (String(d.id).startsWith("insp-0")) return; // purge mock IDs
-            const item: Inspection = {
-              id: String(d.id),
-              inspected_on: d.inspected_on || d.inspection_date || d.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10),
-              location: d.location || d.apiary_name || "",
-              hive_label: d.hive_label || d.hive_code || "Hive",
-              batch: d.batch || d.batch_code || "",
-              colony_health: d.colony_health || "Healthy",
-              temperament: d.temperament || "Calm",
-              queen_seen: Boolean(d.queen_seen),
-              queen_cells: Number(d.queen_cells) || 0,
-              total_frames: Number(d.total_frames) || (Number(d.brood_frames || 6) + Number(d.honey_frames || 4)),
-              brood_frames: Number(d.brood_frames) || 6,
-              honey_frames: Number(d.honey_frames) || 4,
-              varroa_count: Number(d.varroa_count || d.varroa_mite_count) || 0,
-              issues: Array.isArray(d.issues) ? d.issues : [],
-              actions: Array.isArray(d.actions) ? d.actions : [],
-              weather: d.weather || null,
-              notes: d.notes || null,
-              ai_insights: d.ai_insights || null,
-              created_at: d.created_at || new Date().toISOString(),
-            };
-            if (!userIds.has(item.id)) {
-              userIds.add(item.id);
-              userInspections.push(item);
-            }
-          });
+          if (!error && data && data.length > 0) {
+            data.forEach((d: any) => {
+              if (String(d.id).startsWith("insp-0") || String(d.id).startsWith("insp-kib-")) return; // purge mock IDs
+              const item: Inspection = {
+                id: String(d.id),
+                inspected_on: d.inspected_on || d.inspection_date || d.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+                location: d.location || d.apiary_name || "",
+                hive_label: d.hive_label || d.hive_code || "Hive",
+                batch: d.batch || d.batch_code || "",
+                colony_health: d.colony_health || "Healthy",
+                temperament: d.temperament || "Calm",
+                queen_seen: Boolean(d.queen_seen),
+                queen_cells: Number(d.queen_cells) || 0,
+                total_frames: Number(d.total_frames) || (Number(d.brood_frames || 6) + Number(d.honey_frames || 4)),
+                brood_frames: Number(d.brood_frames) || 6,
+                honey_frames: Number(d.honey_frames) || 4,
+                varroa_count: Number(d.varroa_count || d.varroa_mite_count) || 0,
+                issues: Array.isArray(d.issues) ? d.issues : [],
+                actions: Array.isArray(d.actions) ? d.actions : [],
+                weather: d.weather || null,
+                notes: d.notes || null,
+                ai_insights: d.ai_insights || null,
+                created_at: d.created_at || new Date().toISOString(),
+              };
+              if (!userIds.has(item.id)) {
+                userIds.add(item.id);
+                userInspections.push(item);
+              }
+            });
+          }
         }
       } catch (err) {
         // Supabase offline fallback
       }
 
-      // 3. Merge with LocalStorage (clean out any legacy mock data)
+      // 3. Merge with user-scoped LocalStorage (clean out any legacy mock data)
       try {
         const userLsKey = user?.id ? `beeyield_local_inspections_v1_${user.id}` : `beeyield_local_inspections_v1`;
         const raw = localStorage.getItem(userLsKey);
         if (raw) {
           const localItems: Inspection[] = JSON.parse(raw);
-          const cleanLocal = localItems.filter((item) => !item.id?.startsWith("insp-0"));
+          const cleanLocal = localItems.filter((item) => !item.id?.startsWith("insp-0") && !item.id?.startsWith("insp-kib-"));
           cleanLocal.forEach((item) => {
             if (!userIds.has(item.id)) {
               userIds.add(item.id);
@@ -537,7 +540,7 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
             }
           });
           if (cleanLocal.length !== localItems.length) {
-            localStorage.setItem("beeyield_local_inspections_v1", JSON.stringify(cleanLocal));
+            localStorage.setItem(userLsKey, JSON.stringify(cleanLocal));
           }
         }
       } catch { void 0; }
@@ -622,6 +625,12 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
       actions: r.actions || [],
       weather: r.weather || "",
       notes: r.notes || "",
+      temperature_c: r.temperature_c ?? null,
+      humidity_pct: r.humidity_pct ?? null,
+      weight_kg: r.weight_kg ?? null,
+      queen_status: r.queen_status ?? null,
+      queen_marking: r.queen_marking ?? null,
+      varroa_sighting: r.varroa_sighting ?? null,
     });
     setAiText(r.ai_insights || "");
     setShowForm(true);
@@ -764,9 +773,10 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
       console.warn("Supabase inspection sync fallback:", e);
     }
 
-    // 3. LocalStorage Sync
+    // 3. LocalStorage Sync (user-scoped)
     try {
-      const stored: Inspection[] = JSON.parse(localStorage.getItem("beeyield_local_inspections_v1") || "[]");
+      const userLsKey = user?.id ? `beeyield_local_inspections_v1_${user.id}` : `beeyield_local_inspections_v1`;
+      const stored: Inspection[] = JSON.parse(localStorage.getItem(userLsKey) || "[]");
       let nextLocal: Inspection[];
       if (editingId) {
         nextLocal = stored.map((h) => (h.id === editingId ? currentRecord : h));
@@ -776,7 +786,6 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
       } else {
         nextLocal = [currentRecord, ...stored.filter((h) => h.id !== recordId)];
       }
-      const userLsKey = user?.id ? `beeyield_local_inspections_v1_${user.id}` : `beeyield_local_inspections_v1`;
       localStorage.setItem(userLsKey, JSON.stringify(nextLocal));
     } catch { void 0; }
 
@@ -838,11 +847,12 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
       console.warn("Supabase inspection delete fallback:", e);
     }
 
-    // 3. LocalStorage Delete
+    // 3. LocalStorage Delete (user-scoped)
     try {
-      const stored: Inspection[] = JSON.parse(localStorage.getItem("beeyield_local_inspections_v1") || "[]");
+      const userLsKey = user?.id ? `beeyield_local_inspections_v1_${user.id}` : `beeyield_local_inspections_v1`;
+      const stored: Inspection[] = JSON.parse(localStorage.getItem(userLsKey) || "[]");
       const nextLocal = stored.filter((h) => h.id !== id);
-      localStorage.setItem("beeyield_local_inspections_v1", JSON.stringify(nextLocal));
+      localStorage.setItem(userLsKey, JSON.stringify(nextLocal));
     } catch { void 0; }
 
     // 4. Update UI
@@ -1233,7 +1243,8 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   type="number"
                   step="0.1"
                   value={draft.temperature_c ?? ""}
-                  onChange={(e) => setDraft({ ...draft, temperature_c: parseFloat(e.target.value) || 0 })}
+                  placeholder="Optional"
+                  onChange={(e) => setDraft({ ...draft, temperature_c: e.target.value === "" ? null : parseFloat(e.target.value) })}
                   className="w-full bg-card border border-border rounded-lg px-2.5 py-1.5 font-bold text-foreground"
                 />
               </label>
@@ -1247,7 +1258,8 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   min={0}
                   max={100}
                   value={draft.humidity_pct ?? ""}
-                  onChange={(e) => setDraft({ ...draft, humidity_pct: parseInt(e.target.value, 10) || 0 })}
+                  placeholder="Optional"
+                  onChange={(e) => setDraft({ ...draft, humidity_pct: e.target.value === "" ? null : parseInt(e.target.value, 10) })}
                   className="w-full bg-card border border-border rounded-lg px-2.5 py-1.5 font-bold text-foreground"
                 />
               </label>
@@ -1260,7 +1272,8 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   type="number"
                   step="0.1"
                   value={draft.weight_kg ?? ""}
-                  onChange={(e) => setDraft({ ...draft, weight_kg: parseFloat(e.target.value) || 0 })}
+                  placeholder="Optional"
+                  onChange={(e) => setDraft({ ...draft, weight_kg: e.target.value === "" ? null : parseFloat(e.target.value) })}
                   className="w-full bg-card border border-border rounded-lg px-2.5 py-1.5 font-bold text-foreground"
                 />
               </label>

@@ -53,10 +53,13 @@ def build_leakage_free_splits(
         cal_groups = set(remaining[:cal_count])
         train_groups = set(remaining[cal_count:])
 
-        # Hard leakage assertions
-        assert train_groups.isdisjoint(val_groups), "Data leakage: train/val group overlap!"
-        assert train_groups.isdisjoint(cal_groups), "Data leakage: train/calibration group overlap!"
-        assert val_groups.isdisjoint(cal_groups), "Data leakage: val/calibration group overlap!"
+        # Hard leakage checks (enforced even under python -O)
+        if not train_groups.isdisjoint(val_groups):
+            raise ValueError("Data leakage: train/val group overlap!")
+        if not train_groups.isdisjoint(cal_groups):
+            raise ValueError("Data leakage: train/calibration group overlap!")
+        if not val_groups.isdisjoint(cal_groups):
+            raise ValueError("Data leakage: val/calibration group overlap!")
 
         train_idx = [i for i, r in enumerate(records) if str(r[group_key]) in train_groups]
         val_idx = [i for i, r in enumerate(records) if str(r[group_key]) in val_groups]

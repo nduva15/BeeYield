@@ -30,11 +30,10 @@ function getStorageKey(scopeKey: string): string {
 }
 
 function getAllScopeKeys(userId?: string | null, deviceId?: string | null): string[] {
-  const keys = new Set<string>();
-  if (userId) keys.add(userId);
-  if (deviceId) keys.add(deviceId);
-  if (keys.size === 0) keys.add("guest");
-  return Array.from(keys);
+  // Strictly isolate authenticated users from shared device/guest scopes on cooperative tablets.
+  if (userId) return [userId];
+  if (deviceId) return [deviceId];
+  return ["guest"];
 }
 
 function getActiveSupabase() {
@@ -163,8 +162,7 @@ export async function listCebaConversations(
         if (!res.error && Array.isArray(res.data)) {
           rows = res.data;
         }
-      }
-      if (!rows && deviceId) {
+      } else if (deviceId) {
         const res = await (sb as any)
           .from("conversations")
           .select("id, title, updated_at")
@@ -280,16 +278,12 @@ export async function createCebaConversation(
     try {
       const fullPayload: Record<string, any> = {
         id: conv.id,
-        device_id: deviceId || scopeKey,
+        device_id: userId ? scopeKey : deviceId || scopeKey,
         title: cleanTitle,
         updated_at: now,
         ...(userId ? { user_id: userId } : {}),
       };
-      const { error } = await (sb as any).from("conversations").insert(fullPayload);
-      if (error && userId) {
-        const { user_id: _omit, ...deviceOnly } = fullPayload;
-        await (sb as any).from("conversations").insert(deviceOnly);
-      }
+      await (sb as any).from("conversations").insert(fullPayload);
     } catch {
       // Non-blocking: already persisted locally
     }
@@ -360,7 +354,8 @@ export async function renameCebaConversation(
   const sb = getActiveSupabase();
   if (sb) {
     try {
-      await (sb as any).from("conversations").update({ title: clean }).eq("id", conversationId);
+      const updateQuery = (sb as any).from("conversations").update({ title: clean }).eq("id", conversationId);
+      await (userId ? updateQuery.eq("user_id", userId) : updateQuery);
     } catch {
       // Non-blocking
     }
@@ -387,7 +382,8 @@ export async function deleteCebaConversation(
   for (const sb of clients) {
     try {
       await (sb as any).from("chat_messages").delete().eq("conversation_id", conversationId);
-      await (sb as any).from("conversations").delete().eq("id", conversationId);
+      const delQuery = (sb as any).from("conversations").delete().eq("id", conversationId);
+      await (userId ? delQuery.eq("user_id", userId) : delQuery);
     } catch {
       // Tombstone guarantees deleted chat never reappears even if remote RLS rejects delete
     }
@@ -424,12 +420,12 @@ export async function clearAllCebaConversations(
     try {
       if (idList.length > 0) {
         await (sb as any).from("chat_messages").delete().in("conversation_id", idList);
-        await (sb as any).from("conversations").delete().in("id", idList);
+        const delIds = (sb as any).from("conversations").delete().in("id", idList);
+        await (userId ? delIds.eq("user_id", userId) : delIds);
       }
       if (userId) {
         await (sb as any).from("conversations").delete().eq("user_id", userId);
-      }
-      if (deviceId) {
+      } else if (deviceId) {
         await (sb as any).from("conversations").delete().eq("device_id", deviceId);
       }
     } catch {

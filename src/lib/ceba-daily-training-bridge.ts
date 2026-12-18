@@ -65,7 +65,8 @@ export interface CebaTrainedPollinationProfile {
   actionableSteps: string[];
   /** Ready-to-inject CEBA AI prompt context block grounded in this user's daily trained data points */
   cebaPromptBlock: string;
-  sensorsConnected: false;
+  sensorsConnected: boolean;
+  flightHoursSource?: "daily_reports" | "live_weather" | "baseline_default";
 }
 
 export function buildCebaTrainedPollinationProfile(params: {
@@ -76,6 +77,7 @@ export function buildCebaTrainedPollinationProfile(params: {
   hivesCount?: number;
   weather?: LiveWeatherData | null;
   forage?: HiveSatelliteForagePayload | null;
+  sensorsConnected?: boolean;
 }): CebaTrainedPollinationProfile {
   const userId = params.userId || "guest-farmer";
   const reports: StoredUserDailyReport[] = getStoredUserDailyReports(userId);
@@ -107,6 +109,13 @@ export function buildCebaTrainedPollinationProfile(params: {
             (h.precipMm ?? 0) < 0.5
         ).length
       : null;
+
+  const flightHoursSource: "daily_reports" | "live_weather" | "baseline_default" =
+    reportFlightAvg !== null
+      ? "daily_reports"
+      : liveOptimalHours !== null
+        ? "live_weather"
+        : "baseline_default";
 
   const avgOptimalFlightHours = Number(
     (reportFlightAvg ?? liveOptimalHours ?? 6.5).toFixed(1)
@@ -267,7 +276,8 @@ export function buildCebaTrainedPollinationProfile(params: {
     advisoryHeadline: headline,
     advisoryReasons: reasons,
     actionableSteps: steps,
-    sensorsConnected: false as const,
+    sensorsConnected: Boolean(params.sensorsConnected),
+    flightHoursSource,
   };
 
   return {
@@ -289,11 +299,13 @@ export function buildCebaTrainedDailyPromptBlock(profile: CebaTrainedPollination
   return [
     `CEBA AI AUTO-TRAINED DAILY USER DATA POINTS (${profile.reportDate}):`,
     `- Apiary: ${profile.apiaryName} | Hives Tracked: ${profile.hivesTracked} | Today's Live Data Points: ${profile.dailyDataPointsToday.toLocaleString()} | Cumulative Trained Hive-Hours: ${profile.cumulativeTrainedPoints.toLocaleString()} across ${profile.daysTrained} day(s)`,
-    `- Trailing Optimal Bee Flight Hours: ${profile.avgOptimalFlightHours} h/day | Soil Moisture: ${profile.latestSoilMoisturePct ?? "n/a"}% | ET₀: ${profile.latestEt0Mm ?? "n/a"} mm | Water Balance: ${profile.latestWaterBalanceMm ?? "n/a"} mm | Dearth Risk: ${profile.forageDearthRisk}`,
+    `- Trailing Optimal Bee Flight Hours: ${profile.avgOptimalFlightHours} h/day${profile.flightHoursSource === "baseline_default" ? " (baseline default; live weather pending)" : ""} | Soil Moisture: ${profile.latestSoilMoisturePct ?? "n/a"}% | ET₀: ${profile.latestEt0Mm ?? "n/a"} mm | Water Balance: ${profile.latestWaterBalanceMm ?? "n/a"} mm | Dearth Risk: ${profile.forageDearthRisk}`,
     `- ${satLine}`,
     `- Data-Matched Pollination Recommendations: Readiness ${profile.pollinationReadinessScore}/100 (${profile.pollinationReadinessLabel}) | Competing Flora ~${profile.recommendedCompetingFloraPct}% | Stocking Multiplier ${profile.recommendedHiveDensityMultiplier}× | Pad Spacing Factor ${profile.recommendedDropSpacingFactor}×`,
     `- Advisory: ${profile.advisoryHeadline}`,
     `- Actions: ${profile.actionableSteps.join(" | ")}`,
-    `- Hardware Policy: sensors_connected=false (never fabricate internal IoT hive sensor metrics; ground pollination planning in these live weather, soil, AQI & Sentinel-2 data points).`,
+    profile.sensorsConnected
+      ? `- Hardware Policy: sensors_connected=true (combine paired in-hive telemetry with live weather, soil, AQI & Sentinel-2 data points; keep missing readings null/N/A).`
+      : `- Hardware Policy: sensors_connected=false (never fabricate internal IoT hive sensor metrics; ground pollination planning in these live weather, soil, AQI & Sentinel-2 data points).`,
   ].join("\n");
 }

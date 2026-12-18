@@ -592,7 +592,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
               {onTabChange && (
                 <button
                   type="button"
-                  onClick={() => onTabChange("hive-placement")}
+                  onClick={() => onTabChange("site-map")}
                   className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground"
                 >
                   Edit Placement
@@ -607,7 +607,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </span>
             <button
               type="button"
-              onClick={() => onTabChange("hive-placement")}
+              onClick={() => onTabChange("site-map")}
               className="px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-500/15"
             >
               Open Hive Placement Map

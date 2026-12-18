@@ -25,7 +25,7 @@ export interface CebaToolSuggestion {
   shortHint: string;
 }
 
-const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
+export const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   "bloom-phenology": {
     id: "bloom-phenology",
     dashboardTab: "bloom-phenology",
@@ -52,7 +52,7 @@ const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   },
   "precision-drilldown": {
     id: "precision-drilldown",
-    dashboardTab: "precision-pollination",
+    dashboardTab: "precision-drilldown",
     label: "Precision Grid",
     shortHint: "Inspect spatial visitation & field coverage",
   },
@@ -82,7 +82,7 @@ const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   },
   "varroa-sim": {
     id: "varroa-sim",
-    dashboardTab: "hive-health",
+    dashboardTab: "varroa-simulator",
     label: "Varroa Simulator",
     shortHint: "Model mite growth & honey-flow-safe IPM timing",
   },
@@ -106,7 +106,7 @@ const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   },
   alerts: {
     id: "alerts",
-    dashboardTab: "alerts",
+    dashboardTab: "sensor-alerts",
     label: "Daily Briefings & Alerts",
     shortHint: "Review daily bloom, weather & anomaly notifications",
   },

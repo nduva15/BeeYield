@@ -1259,7 +1259,7 @@ Required sections:
             }));
             toast.success(`Applied today's trained data points (${prof.hiveDensityMultiplier}× hive density, ${prof.optimalFlightHours}h flight) to Pollination Planning.`);
           }}
-          onAskCeba={onTabChange ? (prompt) => onTabChange('ceba-ai', prompt) : undefined}
+          onAskCeba={onTabChange ? (prompt) => onTabChange('assistant', prompt) : undefined}
         />
         {content}
       </motion.div>
@@ -1328,7 +1328,7 @@ Required sections:
             }));
             toast.success(`Applied today's trained data points (${prof.hiveDensityMultiplier}× hive density, ${prof.optimalFlightHours}h flight) to Pollination Planning.`);
           }}
-          onAskCeba={onTabChange ? (prompt) => onTabChange('ceba-ai', prompt) : undefined}
+          onAskCeba={onTabChange ? (prompt) => onTabChange('assistant', prompt) : undefined}
           className="mb-6"
         />
 

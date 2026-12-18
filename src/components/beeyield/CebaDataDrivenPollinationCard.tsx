@@ -57,6 +57,13 @@ export const CebaDataDrivenPollinationCard: React.FC<CebaDataDrivenPollinationCa
   const [applied, setApplied] = useState(false);
   const autoAppliedRef = useRef(false);
 
+  // Isolate state across account switches on shared devices
+  useEffect(() => {
+    autoAppliedRef.current = false;
+    setApplied(false);
+    setForage(null);
+  }, [effectiveUserId]);
+
   // Fetch live Copernicus Sentinel-2 L2A satellite forage for the exact apiary GPS
   useEffect(() => {
     if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
@@ -189,7 +196,13 @@ export const CebaDataDrivenPollinationCard: React.FC<CebaDataDrivenPollinationCa
             <Satellite className="w-3 h-3 text-emerald-600" /> Sentinel-2 NDVI (1.5km)
           </p>
           <p className="text-sm font-bold text-foreground tabular-nums">
-            {profile.ndviForage1500m !== null ? profile.ndviForage1500m.toFixed(2) : "Syncing..."}
+            {profile.ndviForage1500m !== null
+              ? profile.ndviForage1500m.toFixed(2)
+              : typeof latitude !== "number" || typeof longitude !== "number"
+                ? "Awaiting GPS"
+                : profile.satelliteStatus === "cloud_masked"
+                  ? "Cloud-masked"
+                  : "Pending pass"}
           </p>
           <p className="text-[10px] text-muted-foreground">
             {profile.ndviDelta14d !== null

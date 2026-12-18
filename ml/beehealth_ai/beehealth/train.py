@@ -52,7 +52,7 @@ def _predict_validation(
     tta_views: int = 4,
 ) -> np.ndarray:
     import torch
-    from PIL import Image
+    from PIL import Image, ImageOps
     from torch.utils.data import DataLoader
 
     model.eval()
@@ -71,7 +71,8 @@ def _predict_validation(
 
     with torch.no_grad():
         for rec in val_records:
-            img = Image.open(rec.image_path).convert("RGB")
+            with Image.open(rec.image_path) as raw_img:
+                img = ImageOps.exif_transpose(raw_img).convert("RGB")
             batch_np = build_tta_numpy_batch(img, image_size=image_size, views=tta_views)
             tensor = torch.from_numpy(batch_np).to(device)
             logits = model(tensor)
@@ -93,10 +94,10 @@ def train_cv(
     seed = int(config.get("seed", 42))
     seed_everything(seed)
 
-    data_cfg = config["data"]
-    model_cfg = config["model"]
-    train_cfg = config["training"]
-    eval_cfg = config["evaluation"]
+    data_cfg = config.get("data", {})
+    model_cfg = config.get("model", {})
+    train_cfg = config.get("training", {})
+    eval_cfg = config.get("evaluation") or {}
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "config_resolved.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
@@ -116,6 +117,7 @@ def train_cv(
         seed=seed,
         save_csv_path=out_dir / "splits" / "folds.csv",
     )
+    n_folds = len(splits)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = bool(train_cfg.get("mixed_precision", True) and device.type == "cuda")
@@ -146,6 +148,12 @@ def train_cv(
 
         tr_records = [records[i] for i in tr_idx]
         val_records = [records[i] for i in val_idx]
+        tr_hives = {r.hive_id for r in tr_records if r.hive_id}
+        val_hives = {r.hive_id for r in val_records if r.hive_id}
+        if tr_hives and val_hives and not tr_hives.isdisjoint(val_hives):
+            raise ValueError(
+                f"Hive-disjoint CV violation in fold {fold_idx}: overlapping hives {sorted(tr_hives & val_hives)[:5]}"
+            )
         tr_labels = [r.label_idx for r in tr_records]
         val_labels = np.array([r.label_idx for r in val_records], dtype=np.int64)
 
@@ -262,9 +270,13 @@ def train_cv(
                 stale_epochs = 0
                 torch.save(
                     {
+                        "schema_version": "3.0",
                         "model_state_dict": model.state_dict(),
+                        "arch": str(model_cfg["backbone"]),
                         "backbone": str(model_cfg["backbone"]),
+                        "img_size": image_size,
                         "image_size": image_size,
+                        "class_names": BEEIMAGE_CLASSES,
                         "classes": BEEIMAGE_CLASSES,
                         "fold": fold_idx,
                         "best_weighted_f1": best_wf1,

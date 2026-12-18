@@ -40,6 +40,15 @@ const PERSONAL_PHRASES = [
   "activity of my",
   "foraging flight viability",
   "synced apisense",
+  "my daily report",
+  "my hourly",
+  "my data points",
+  "mzinga wangu",
+  "mizinga yangu",
+  "shamba langu",
+  "mavuno yangu",
+  "ripoti yangu",
+  "nyuki wangu",
 ];
 
 const KNOWLEDGE_TRIGGERS = [
@@ -208,6 +217,20 @@ const KNOWLEDGE_TRIGGERS = [
   "pollination contract",
   "yield audit",
   "pesticide indemnity",
+  "pesticide",
+  "pesticides",
+  "spray",
+  "spraying",
+  "orient",
+  "orientation flight",
+  "kupe",
+  "siafu",
+  "nyegere",
+  "malkia",
+  "masika",
+  "vuli",
+  "kiangazi",
+  "kuchavusha",
 ];
 
 export function isClientPersonalAccountQuery(query: string): boolean {

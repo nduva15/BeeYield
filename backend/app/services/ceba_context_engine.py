@@ -7,7 +7,10 @@ strict RLS scoping, and Claude API execution with system security instructions.
 import os
 import re
 import json
-from typing import Dict, Any, List, Optional
+import time
+import logging
+import statistics
+from typing import Dict, Any, List, Optional, Tuple
 from pydantic import BaseModel, Field
 from fastapi import HTTPException, status
 import httpx
@@ -15,6 +18,37 @@ import httpx
 from app.core.config import settings
 from app.db.supabase_db import db_select, db_insert
 from app.schemas.diagnostic import StandardizedDiagnosticResponse
+
+logger = logging.getLogger("beeyield.ceba_context_engine")
+
+DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+)
+DEFAULT_ANTHROPIC_MODELS: Tuple[str, ...] = (
+    "claude-sonnet-4-20250514",
+    "claude-3-5-sonnet-latest",
+    "claude-3-5-haiku-latest",
+)
+
+_DEAD_MODELS: Dict[str, float] = {}
+_DEAD_MODEL_TTL_S = 600.0
+
+
+def _is_model_marked_dead(model_key: str) -> bool:
+    ts = _DEAD_MODELS.get(model_key)
+    if ts is None:
+        return False
+    if (time.monotonic() - ts) > _DEAD_MODEL_TTL_S:
+        _DEAD_MODELS.pop(model_key, None)
+        return False
+    return True
+
+
+def _mark_model_dead(model_key: str) -> None:
+    _DEAD_MODELS[model_key] = time.monotonic()
 
 # ==============================================================================
 # 1. DATA MODELS & SCHEMAS (PRD SECTION 5)
@@ -68,36 +102,103 @@ PRD06_CLINICAL_DISCLOSURE = (
     "refractometer <18.5% honey moisture testing)."
 )
 
+PRD06_CLINICAL_DISCLOSURE_SW = (
+    "Tahadhari ya uchunguzi wa awali tu: BeeVision na Edge Sound hazichukui nafasi "
+    "ya uthibitisho wa kimwili (kuosha nyuki 300 wa COLOSS kwa Varroa, kipimo cha "
+    "kijiti/hadubini kwa AFB/EFB, au refraktomita <18.5% kwa unyevu wa asali)."
+)
 
-def build_iot_fusion_ceba_brief(decision: Dict[str, Any], language: str = "en") -> str:
+PRD06_SMS_DISCLOSURE_EN = (
+    "Screen only—confirm with 300-bee wash/frame check before treating. "
+    "Do not treat on honey flow."
+)
+
+PRD06_SMS_DISCLOSURE_SW = (
+    "Uchunguzi wa awali tu—thibitisha kwa kuosha nyuki 300/kukagua fremu kabla "
+    "ya kutibu. Usitibu wakati wa mavuno."
+)
+
+_CLINICAL_DISCLOSURE_STATUSES = frozenset(
+    {
+        "varroa_action",
+        "queenless_alert",
+        "afb_suspected",
+        "efb_suspected",
+        "brood_disease",
+    }
+)
+
+
+def build_iot_fusion_ceba_brief(
+    decision: Dict[str, Any],
+    language: str = "en",
+    mode: str = "sms",
+) -> str:
     """
     PRD-06 deterministic edge/cloud Ceba AI alert brief grounded strictly in
     PRD-05 FusionDecision evidence (zero hallucinated telemetry, <=25ms latency).
+
+    - mode="sms" (default): strictly <= 320 chars (2 GSM-7 segments) with compact
+      EN/SW clinical disclosure covering Varroa, queenless, and brood-disease alerts.
+    - mode="dashboard": full evidence breakdown + complete EN/SW clinical disclosure.
     """
-    hive_id = decision.get("hive_id", "Hive")
-    status = str(decision.get("status", "healthy"))
+    hive_id = str(decision.get("hive_id", "Hive"))
+    status_val = str(decision.get("status", "healthy"))
+    status_lower = status_val.strip().lower()
     severity = str(decision.get("severity", "none")).upper()
-    action = str(decision.get("recommended_action", "Monitor hive telemetry."))
+    action = str(decision.get("recommended_action", "Monitor hive telemetry.")).strip()
     modalities = ", ".join(decision.get("active_modalities") or []) or "none"
     evidence = decision.get("evidence") or {}
-    ev_parts = [f"{k}={v}" for k, v in evidence.items() if v is not None][:4]
+    is_sw = language.lower().startswith("sw")
+    needs_disclosure = (
+        status_lower in _CLINICAL_DISCLOSURE_STATUSES
+        or bool(decision.get("clinical_disclosure"))
+    )
+
+    if mode.strip().lower() == "dashboard":
+        ev_parts = [f"{k}={v}" for k, v in evidence.items() if v is not None]
+        ev_text = "; ".join(ev_parts) if ev_parts else "nominal"
+        if is_sw:
+            brief = (
+                f"[Ceba AI | {severity}] Mzinga {hive_id}: {status_val.replace('_', ' ')} "
+                f"(vihisi: {modalities}; {ev_text}). Hatua: {action}"
+            )
+        else:
+            brief = (
+                f"[Ceba AI | {severity}] Hive {hive_id}: {status_val.replace('_', ' ')} "
+                f"(active sensors: {modalities}; {ev_text}). Action: {action}"
+            )
+        if needs_disclosure:
+            disclosure = (
+                decision.get("clinical_disclosure")
+                or (PRD06_CLINICAL_DISCLOSURE_SW if is_sw else PRD06_CLINICAL_DISCLOSURE)
+            )
+            brief = f"{brief}\n{disclosure}"
+        return brief
+
+    # Default SMS mode: strictly <= 320 chars with preserved compact clinical disclosure
+    sms_limit = 320
+    ev_parts = [f"{k}={v}" for k, v in evidence.items() if v is not None][:3]
     ev_text = "; ".join(ev_parts) if ev_parts else "nominal"
-
-    if language.lower().startswith("sw"):
-        brief = (
-            f"[Ceba AI | {severity}] Mzinga {hive_id}: {status.replace('_', ' ')} "
-            f"(vihisi: {modalities}; {ev_text}). Hatua: {action}"
-        )
+    if is_sw:
+        header = f"[Ceba|{severity}] Mzinga {hive_id}: {status_val.replace('_', ' ')} ({ev_text}). Hatua: {action}"
     else:
-        brief = (
-            f"[Ceba AI | {severity}] Hive {hive_id}: {status.replace('_', ' ')} "
-            f"(active sensors: {modalities}; {ev_text}). Action: {action}"
-        )
+        header = f"[Ceba|{severity}] Hive {hive_id}: {status_val.replace('_', ' ')} ({ev_text}). Action: {action}"
 
-    if status in {"varroa_action", "queenless_alert"} or decision.get("clinical_disclosure"):
-        disclosure = decision.get("clinical_disclosure") or PRD06_CLINICAL_DISCLOSURE
-        brief = f"{brief}\n{disclosure}"
-    return brief
+    if needs_disclosure:
+        custom_disc = str(decision.get("clinical_disclosure") or "").strip()
+        if custom_disc and len(custom_disc) <= 120:
+            disclosure = custom_disc
+        else:
+            disclosure = PRD06_SMS_DISCLOSURE_SW if is_sw else PRD06_SMS_DISCLOSURE_EN
+        max_header = sms_limit - len(disclosure) - 1
+        if len(header) > max_header:
+            header = header[: max(0, max_header - 3)].rstrip(" .;,:") + "..."
+        return f"{header}\n{disclosure}"
+
+    if len(header) > sms_limit:
+        header = header[: sms_limit - 3].rstrip(" .;,:") + "..."
+    return header
 
 class QueriedHiveTelemetry(BaseModel):
     hive_id: str
@@ -135,10 +236,29 @@ class CebaChatResponse(BaseModel):
 # 2. FR-1: AUTH GUARD & TENANT RESOLUTION
 # ==============================================================================
 
+_FOUNDER_USER_IDS = frozenset(
+    {
+        "usr_983214",
+        "00000000-0000-0000-0000-000000000001",
+    }
+)
+_FOUNDER_VERIFIED_EMAILS = frozenset(
+    {
+        "timothy@beeyield.com",
+        "timothynduva349@gmail.com",
+    }
+)
+
+
 def extract_tenant_context(current_user: Optional[Dict[str, Any]]) -> AccountContext:
     """
     FR-1.1 & FR-1.2: Validate token and extract user_id, tenant_id, user_name, and role.
     Rejects unauthenticated or improperly scoped calls with HTTP 401/403.
+
+    Security (PRD-14 P0-02):
+    - Never reads tenant_id, email, or role from client-writable `user_metadata`.
+    - Resolves founder identity strictly via exact verified user_id or exact verified
+      top-level JWT email allowlist (never substring matching).
     """
     if not current_user:
         raise HTTPException(
@@ -155,21 +275,27 @@ def extract_tenant_context(current_user: Optional[Dict[str, Any]]) -> AccountCon
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Check for Timothy Nduva / canonical founder account
-    email = str(current_user.get("email") or current_user.get("user_metadata", {}).get("email") or "").lower()
-    is_timothy = (
-        user_id in {"usr_983214", "00000000-0000-0000-0000-000000000001"} or
-        "timothy" in email or
-        "nduva" in email or
-        "kibwezi" in email
+    app_metadata = (
+        current_user.get("app_metadata")
+        if isinstance(current_user.get("app_metadata"), dict)
+        else {}
+    )
+    user_metadata = (
+        current_user.get("user_metadata")
+        if isinstance(current_user.get("user_metadata"), dict)
+        else {}
     )
 
-    # Extract tenant_id from explicit claim, app_metadata, user_metadata, or derive deterministically
-    raw_tenant_id = (
-        current_user.get("tenant_id") or
-        current_user.get("app_metadata", {}).get("tenant_id") or
-        current_user.get("user_metadata", {}).get("tenant_id")
+    # Strictly use signed top-level JWT email (never client-writable user_metadata.email)
+    verified_email = str(current_user.get("email") or "").strip().lower()
+    email_verified = current_user.get("email_verified") is not False
+    is_timothy = (
+        user_id in _FOUNDER_USER_IDS
+        or (email_verified and verified_email in _FOUNDER_VERIFIED_EMAILS)
     )
+
+    # Extract tenant_id strictly from server-issued claims (NEVER user_metadata)
+    raw_tenant_id = current_user.get("tenant_id") or app_metadata.get("tenant_id")
 
     if raw_tenant_id:
         tenant_id = str(raw_tenant_id).strip()
@@ -180,15 +306,15 @@ def extract_tenant_context(current_user: Optional[Dict[str, Any]]) -> AccountCon
         tenant_id = f"tnt_{user_id}"
 
     user_name = (
-        current_user.get("user_metadata", {}).get("full_name") or
-        current_user.get("name") or
-        ("Timothy Nduva" if is_timothy else f"Beekeeper {user_id[:8]}")
+        user_metadata.get("full_name")
+        or current_user.get("name")
+        or ("Timothy Nduva" if is_timothy else f"Beekeeper {user_id[:8]}")
     )
 
     role = (
-        current_user.get("role") or
-        current_user.get("app_metadata", {}).get("role") or
-        ("Owner" if is_timothy else "Commercial Farmer")
+        current_user.get("role")
+        or app_metadata.get("role")
+        or ("Owner" if is_timothy else "Commercial Farmer")
     )
 
     return AccountContext(
@@ -260,13 +386,54 @@ def _num(row: Optional[Dict[str, Any]], key: str) -> Optional[float]:
 
 
 def _is_cross_tenant_query(query: str, tenant_id: str) -> bool:
-    """Detect cross-tenant probes (e.g., another account asking for the founder's records)."""
-    if tenant_id == "tnt_kibwezi_farm" or not query:
+    """
+    Detect cross-tenant probes (e.g., another account asking for the founder's records
+    or any foreign `tnt_*` tenant identifier).
+    """
+    if not query:
         return False
-    return bool(re.search(r"\btimothy\b", query, re.IGNORECASE))
+
+    # Detect explicit foreign tenant_id references (e.g. tnt_other_farm != tenant_id)
+    for mentioned_tnt in re.findall(r"\b(tnt_[a-z0-9_\-]+)\b", query, re.IGNORECASE):
+        if mentioned_tnt.lower() != (tenant_id or "").strip().lower():
+            return True
+
+    if tenant_id != "tnt_kibwezi_farm":
+        if re.search(
+            r"\b(?:timothy|nduva|kibwezi|tnt_kibwezi_farm|kib-\d{3})\b",
+            query,
+            re.IGNORECASE,
+        ):
+            return True
+    return False
 
 
-async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> ScopedContextPayload:
+def _sort_by_recorded_at_desc(rows: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """Sort telemetry/weather rows newest-first by recorded_at (or created_at) timestamp."""
+    if not rows:
+        return []
+    return sorted(
+        (r for r in rows if isinstance(r, dict)),
+        key=lambda r: str(r.get("recorded_at") or r.get("created_at") or ""),
+        reverse=True,
+    )
+
+
+def _int_or_zero(row: Optional[Dict[str, Any]], key: str) -> int:
+    if not row:
+        return 0
+    val = row.get(key)
+    try:
+        return int(val) if val is not None else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+async def fetch_scoped_context(
+    tenant: AccountContext,
+    query: str = "",
+    auth_token: Optional[str] = None,
+) -> ScopedContextPayload:
     """
     FR-2.1, FR-2.2, FR-2.3: Deterministic Data Access Layer retrieval strictly filtered
     by `tenant_id = :auth_tenant_id`. Zero cross-tenant leakage.
@@ -277,6 +444,15 @@ async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> Scope
     """
     tenant_id = tenant.tenant_id
 
+    # Cross-tenant adversarial queries short-circuit immediately (zero DB queries, empty payload)
+    if _is_cross_tenant_query(query, tenant_id):
+        return ScopedContextPayload(
+            account_context=tenant,
+            active_apiaries=[],
+            queried_hives_telemetry=[],
+            active_harvest_batches=[],
+        )
+
     # Detect if user is querying a specific hive (e.g. "Hive #204", "hv_204", "KIB-001")
     # Must match numeric ID or code pattern, not generic nouns like "weight", "temperature", "health"
     hive_match = (
@@ -286,20 +462,29 @@ async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> Scope
     )
     queried_hive_identifier = hive_match.group(1).strip() if hive_match else None
 
-    # Cross-tenant adversarial queries (e.g., another account asking for the founder's apiaries)
-    is_asking_other_tenant = _is_cross_tenant_query(query, tenant_id)
-
     active_apiaries: List[ActiveApiary] = []
     queried_hives_telemetry: List[QueriedHiveTelemetry] = []
     active_harvest_batches: List[ActiveHarvestBatch] = []
 
-    # FR-2.1 & FR-2.2: Active Apiaries & Inland Weather Nodes
+    # FR-2.1 & FR-2.2: Active Apiaries & Inland Weather Nodes (ordered newest-first)
     try:
-        apiary_rows = await db_select("apiaries", filters={"tenant_id": tenant_id})
-        weather_rows = await db_select("inland_weather", filters={"tenant_id": tenant_id})
+        apiary_rows = await db_select(
+            "apiaries",
+            filters={"tenant_id": tenant_id},
+            token=auth_token,
+        )
+        weather_rows = _sort_by_recorded_at_desc(
+            await db_select(
+                "inland_weather",
+                filters={"tenant_id": tenant_id},
+                order_by="recorded_at",
+                ascending=False,
+                token=auth_token,
+            )
+        )
         for row in apiary_rows or []:
             ap_id = str(row.get("id", ""))
-            matching_w = next((w for w in (weather_rows or []) if str(w.get("apiary_id")) == ap_id), None)
+            matching_w = next((w for w in weather_rows if str(w.get("apiary_id")) == ap_id), None)
             node = None
             if matching_w:
                 node = InlandWeatherNode(
@@ -321,54 +506,105 @@ async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> Scope
     except Exception:
         active_apiaries = []
 
-    # FR-2.1 & FR-4.2: Queried Hives Telemetry (empty for cross-tenant probes)
-    if not is_asking_other_tenant:
-        try:
-            filters = {"tenant_id": tenant_id}
-            if queried_hive_identifier:
-                filters["hive_code"] = queried_hive_identifier
-            hive_rows = await db_select("hives", filters=filters)
-            telemetry_rows = await db_select("iot_telemetry", filters={"tenant_id": tenant_id})
+    # FR-2.1 & FR-4.2: Queried Hives Telemetry (ordered newest-first + PRD-05/06/07 fusion hydration)
+    try:
+        filters: Dict[str, Any] = {"tenant_id": tenant_id}
+        if queried_hive_identifier:
+            filters["hive_code"] = queried_hive_identifier
+        hive_rows = await db_select("hives", filters=filters, token=auth_token)
+        telemetry_rows = _sort_by_recorded_at_desc(
+            await db_select(
+                "iot_telemetry",
+                filters={"tenant_id": tenant_id},
+                order_by="recorded_at",
+                ascending=False,
+                token=auth_token,
+            )
+        )
 
-            for h in hive_rows or []:
-                h_id = str(h.get("id", ""))
-                h_code = str(h.get("hive_code", h_id))
-                t = next((t for t in (telemetry_rows or []) if t.get("hive_id") in {h_id, h_code}), None)
-                vigour = _num(t, "colony_vigour_score")
-                queried_hives_telemetry.append(
-                    QueriedHiveTelemetry(
-                        hive_id=h_id,
-                        hive_name=h.get("nickname") or f"Hive #{h_code}",
-                        colony_vigour_score=int(vigour) if vigour is not None else None,
-                        in_hive_metrics=InHiveMetrics(
-                            brood_temp_c=_num(t, "brood_temp_c"),
-                            humidity_pct=_num(t, "humidity_pct"),
-                            weight_kg=_num(t, "weight_kg"),
-                            daily_weight_delta_kg=_num(t, "daily_weight_delta_kg"),
-                            acoustic_frequency_hz=_num(t, "acoustic_frequency_hz"),
-                            pest_flag=(t.get("pest_flag") if t and t.get("pest_flag") else "No pest data recorded"),
-                            recorded_at=t.get("recorded_at") if t else None,
+        for h in hive_rows or []:
+            h_id = str(h.get("id", ""))
+            h_code = str(h.get("hive_code", h_id))
+            t = next((row for row in telemetry_rows if row.get("hive_id") in {h_id, h_code}), None)
+            fusion_nested = t.get("fusion") if (t and isinstance(t.get("fusion"), dict)) else {}
+            vigour = _num(t, "colony_vigour_score")
+            queried_hives_telemetry.append(
+                QueriedHiveTelemetry(
+                    hive_id=h_id,
+                    hive_name=h.get("nickname") or f"Hive #{h_code}",
+                    colony_vigour_score=int(vigour) if vigour is not None else None,
+                    in_hive_metrics=InHiveMetrics(
+                        brood_temp_c=_num(t, "brood_temp_c"),
+                        humidity_pct=_num(t, "humidity_pct"),
+                        weight_kg=_num(t, "weight_kg"),
+                        daily_weight_delta_kg=_num(t, "daily_weight_delta_kg"),
+                        acoustic_frequency_hz=_num(t, "acoustic_frequency_hz"),
+                        pest_flag=(t.get("pest_flag") if t and t.get("pest_flag") else "No pest data recorded"),
+                        recorded_at=t.get("recorded_at") if t else None,
+                        # PRD-05 / PRD-06 / PRD-07 Multimodal Fusion & FrameSense Phenology
+                        fusion_status=(
+                            (t.get("fusion_status") if t else None)
+                            or fusion_nested.get("fusion_status")
+                            or fusion_nested.get("status")
                         ),
-                    )
+                        fusion_severity=(
+                            (t.get("fusion_severity") if t else None)
+                            or fusion_nested.get("fusion_severity")
+                            or fusion_nested.get("severity")
+                        ),
+                        wcraw_g_per_day=(
+                            _num(t, "wcraw_g_per_day")
+                            if _num(t, "wcraw_g_per_day") is not None
+                            else _num(fusion_nested, "wcraw_g_per_day")
+                        ),
+                        wa_amplitude_kg=(
+                            _num(t, "wa_amplitude_kg")
+                            if _num(t, "wa_amplitude_kg") is not None
+                            else _num(fusion_nested, "wa_amplitude_kg")
+                        ),
+                        thermoregulation_index=(
+                            _num(t, "thermoregulation_index")
+                            if _num(t, "thermoregulation_index") is not None
+                            else _num(fusion_nested, "thermoregulation_index")
+                        ),
+                        brood_solidity_pct=(
+                            _num(t, "brood_solidity_pct")
+                            if _num(t, "brood_solidity_pct") is not None
+                            else _num(fusion_nested, "brood_solidity_pct")
+                        ),
+                        varroa_ile=(
+                            _num(t, "varroa_ile")
+                            if _num(t, "varroa_ile") is not None
+                            else _num(fusion_nested, "varroa_ile")
+                        ),
+                        active_learning_pending=(
+                            _int_or_zero(t, "active_learning_pending")
+                            or _int_or_zero(fusion_nested, "active_learning_pending")
+                        ),
+                    ),
                 )
-        except Exception:
-            queried_hives_telemetry = []
+            )
+    except Exception:
+        queried_hives_telemetry = []
 
-    # FR-2.3: Active Harvest Batches (empty for cross-tenant probes)
-    if not is_asking_other_tenant:
-        try:
-            batch_rows = await db_select("harvest_batches", filters={"tenant_id": tenant_id})
-            for b in batch_rows or []:
-                active_harvest_batches.append(
-                    ActiveHarvestBatch(
-                        batch_id=str(b.get("batch_id", "")),
-                        crop_type=str(b.get("crop_type", "Raw Honey")),
-                        target_harvest_date=str(b.get("target_harvest_date", "")),
-                        compliance_passport_status=str(b.get("compliance_passport_status", "Pending")),
-                    )
+    # FR-2.3: Active Harvest Batches
+    try:
+        batch_rows = await db_select(
+            "harvest_batches",
+            filters={"tenant_id": tenant_id},
+            token=auth_token,
+        )
+        for b in batch_rows or []:
+            active_harvest_batches.append(
+                ActiveHarvestBatch(
+                    batch_id=str(b.get("batch_id", "")),
+                    crop_type=str(b.get("crop_type", "Raw Honey")),
+                    target_harvest_date=str(b.get("target_harvest_date", "")),
+                    compliance_passport_status=str(b.get("compliance_passport_status", "Pending")),
                 )
-        except Exception:
-            active_harvest_batches = []
+            )
+    except Exception:
+        active_harvest_batches = []
 
     return ScopedContextPayload(
         account_context=tenant,
@@ -414,10 +650,55 @@ CLAUDE_SYSTEM_INSTRUCTIONS_TEMPLATE = (
     "</system_instructions>"
 )
 
+_FUSION_SEVERITY_RANK: Dict[str, int] = {
+    "critical_sms": 4,
+    "urgent_sms": 3,
+    "advisory": 2,
+    "watch_list": 1,
+    "none": 0,
+}
+
+
+def _hive_severity_key(hive: Dict[str, Any]) -> Tuple[int, int, str]:
+    """Compute (severity_rank, anomaly_count, recorded_at) for severity-first fleet ordering."""
+    m = hive.get("in_hive_metrics") if isinstance(hive.get("in_hive_metrics"), dict) else {}
+    sev = str(m.get("fusion_severity") or "").strip().lower()
+    sev_rank = _FUSION_SEVERITY_RANK.get(sev, 0)
+
+    anomalies = 0
+    if sev_rank >= 2:
+        anomalies += 2
+    brood_temp = m.get("brood_temp_c")
+    if isinstance(brood_temp, (int, float)) and (brood_temp <= 32.0 or brood_temp >= 37.0):
+        anomalies += 2
+    delta = m.get("daily_weight_delta_kg")
+    if isinstance(delta, (int, float)) and delta <= -1.0:
+        anomalies += 2
+    varroa = m.get("varroa_ile")
+    if isinstance(varroa, (int, float)) and varroa >= 2.0:
+        anomalies += 2
+    acoustic = m.get("acoustic_frequency_hz")
+    if isinstance(acoustic, (int, float)) and acoustic >= 270.0:
+        anomalies += 1
+    brood_sol = m.get("brood_solidity_pct")
+    if isinstance(brood_sol, (int, float)) and brood_sol < 75.0:
+        anomalies += 1
+    pest = str(m.get("pest_flag") or "").lower()
+    if any(k in pest for k in ("positive", "detected", "warning", "critical")):
+        anomalies += 1
+
+    rec = str(m.get("recorded_at") or "")
+    return (sev_rank, anomalies, rec)
+
+
 def truncate_or_aggregate_payload(payload_dict: dict, max_bytes: int = 50 * 1024) -> dict:
     """
-    PRD Section 3.1 & Section 6 NFR: Token efficiency & payload truncation.
-    If the context payload exceeds 50KB, aggregate time-series data into summary statistics.
+    PRD Section 3.1, 3.3 & Section 6 NFR: Token efficiency & severity-first fleet aggregation.
+    If the context payload exceeds max_bytes:
+      1. Sort hives by (fusion_severity_rank DESC, anomaly_count DESC, recorded_at DESC).
+      2. Preserve top anomalous hives verbatim (up to 5; top 3 when fleet is nominal).
+      3. Aggregate nominal remainder with min/median/max distribution stats + worst-case
+         PRD-05/06/07 fusion metrics so critical hives are never masked by a flat average.
     """
     raw_str = json.dumps(payload_dict)
     if len(raw_str.encode("utf-8")) <= max_bytes:
@@ -425,15 +706,64 @@ def truncate_or_aggregate_payload(payload_dict: dict, max_bytes: int = 50 * 1024
 
     telemetry = payload_dict.get("queried_hives_telemetry", [])
     if len(telemetry) > 5:
-        top_hives = telemetry[:3]
-        remaining = telemetry[3:]
+        ranked = sorted(telemetry, key=_hive_severity_key, reverse=True)
+        anomalous_count = sum(
+            1 for h in ranked if _hive_severity_key(h)[0] >= 2 or _hive_severity_key(h)[1] > 0
+        )
+        # Preserve up to 5 anomalous hives verbatim; keep top 3 for nominal fleets
+        keep_count = max(3, min(5, anomalous_count))
+        top_hives = ranked[:keep_count]
+        remaining = ranked[keep_count:]
+
+        if not remaining:
+            payload_dict["queried_hives_telemetry"] = top_hives
+            return payload_dict
+
+        def _vals(key: str) -> List[float]:
+            out: List[float] = []
+            for h in remaining:
+                v = (h.get("in_hive_metrics") or {}).get(key)
+                if isinstance(v, (int, float)):
+                    out.append(float(v))
+            return out
 
         def _avg(key: str) -> Optional[float]:
-            vals = [h["in_hive_metrics"].get(key) for h in remaining if h["in_hive_metrics"].get(key) is not None]
-            return round(sum(vals) / len(vals), 1) if vals else None
+            vals = _vals(key)
+            return round(sum(vals) / len(vals), 2) if vals else None
 
-        weights = [h["in_hive_metrics"].get("weight_kg") for h in remaining if h["in_hive_metrics"].get("weight_kg") is not None]
-        vigours = [h.get("colony_vigour_score") for h in remaining if h.get("colony_vigour_score") is not None]
+        def _dist(key: str) -> Optional[Dict[str, float]]:
+            vals = _vals(key)
+            if not vals:
+                return None
+            return {
+                "min": round(min(vals), 2),
+                "median": round(float(statistics.median(vals)), 2),
+                "max": round(max(vals), 2),
+            }
+
+        weights = _vals("weight_kg")
+        vigours = [
+            h.get("colony_vigour_score")
+            for h in remaining
+            if isinstance(h.get("colony_vigour_score"), (int, float))
+        ]
+        varroa_vals = _vals("varroa_ile")
+        brood_sol_vals = _vals("brood_solidity_pct")
+        ti_vals = _vals("thermoregulation_index")
+
+        # Worst-case fusion severity/status across remaining hives
+        worst_hive = max(remaining, key=_hive_severity_key)
+        worst_m = worst_hive.get("in_hive_metrics") or {}
+        offline_count = sum(
+            1
+            for h in remaining
+            if (h.get("in_hive_metrics") or {}).get("brood_temp_c") is None
+            and (h.get("in_hive_metrics") or {}).get("weight_kg") is None
+        )
+        pending_al_total = sum(
+            int((h.get("in_hive_metrics") or {}).get("active_learning_pending") or 0)
+            for h in remaining
+        )
 
         aggregated_hive = {
             "hive_id": f"agg_fleet_summary_{len(remaining)}_hives",
@@ -445,8 +775,21 @@ def truncate_or_aggregate_payload(payload_dict: dict, max_bytes: int = 50 * 1024
                 "weight_kg": round(sum(weights), 1) if weights else None,
                 "daily_weight_delta_kg": _avg("daily_weight_delta_kg"),
                 "acoustic_frequency_hz": _avg("acoustic_frequency_hz"),
-                "pest_flag": "Aggregated summary; see individual hives for pest flags",
+                "pest_flag": "Aggregated summary; anomalous hives listed verbatim above",
                 "recorded_at": None,
+                "fusion_status": worst_m.get("fusion_status"),
+                "fusion_severity": worst_m.get("fusion_severity"),
+                "wcraw_g_per_day": _avg("wcraw_g_per_day"),
+                "wa_amplitude_kg": _avg("wa_amplitude_kg"),
+                "thermoregulation_index": round(min(ti_vals), 2) if ti_vals else None,
+                "brood_solidity_pct": round(min(brood_sol_vals), 1) if brood_sol_vals else None,
+                "varroa_ile": round(max(varroa_vals), 2) if varroa_vals else None,
+                "active_learning_pending": pending_al_total,
+                "fleet_distribution": {
+                    "brood_temp_c": _dist("brood_temp_c"),
+                    "weight_kg": _dist("weight_kg"),
+                    "offline_count": offline_count,
+                },
             },
         }
         payload_dict["queried_hives_telemetry"] = top_hives + [aggregated_hive]
@@ -498,10 +841,202 @@ def build_claude_optimized_prompt(
         "full_xml": full_xml,
     }
 
-def validate_and_sanitize_output(response: str) -> str:
+_SYNTHETIC_MITICIDE_RE = re.compile(
+    r"\b(?:amitraz|apivar|fluvalinate|apistan|coumaphos|checkmite|bayvarol)\b",
+    re.IGNORECASE,
+)
+_NEGATION_WINDOW_RE = re.compile(
+    r"\b(?:never|avoid|do\s+not|don't|prohibited|ban|forbid|not\s+recommended|refrain|skip|defer|without)\b",
+    re.IGNORECASE,
+)
+_OPEN_HIVE_RE = re.compile(
+    r"\b(?:open\s+(?:the\s+)?(?:hive|brood\s+box)|pull\s+(?:brood\s+)?frames?|inspect\s+brood\s+frames?)\b",
+    re.IGNORECASE,
+)
+
+# Sensor-attributed numeric claim extractors (metric_key, regex, tolerance)
+_SENSOR_CLAIM_PATTERNS: Tuple[Tuple[str, re.Pattern, float], ...] = (
+    (
+        "brood_temp_c",
+        re.compile(
+            r"brood\s+temp(?:erature)?\s*(?:is|at|of|:|=|reached|measured|reads?)\s*(-?\d+(?:\.\d+)?)\s*°?\s*c\b",
+            re.IGNORECASE,
+        ),
+        0.25,
+    ),
+    (
+        "weight_kg",
+        re.compile(
+            r"(?:hive|colony|current)\s+weight\s*(?:is|at|of|:|=|reads?)\s*(-?\d+(?:\.\d+)?)\s*kg\b",
+            re.IGNORECASE,
+        ),
+        0.25,
+    ),
+    (
+        "humidity_pct",
+        re.compile(
+            r"(?:in-hive|internal|relative|brood)?\s*humidity\s*(?:is|at|of|:|=|reads?)\s*(\d+(?:\.\d+)?)\s*%",
+            re.IGNORECASE,
+        ),
+        1.0,
+    ),
+    (
+        "acoustic_frequency_hz",
+        re.compile(
+            r"acoustic(?:\s+frequency)?\s*(?:is|at|of|:|=|rose\s+to|reads?)\s*(\d+(?:\.\d+)?)\s*hz\b",
+            re.IGNORECASE,
+        ),
+        2.0,
+    ),
+    (
+        "varroa_ile",
+        re.compile(
+            r"varroa\s+(?:ile|infestation(?:\s+rate)?)\s*(?:is|at|of|:|=|reads?)\s*(\d+(?:\.\d+)?)\s*%?",
+            re.IGNORECASE,
+        ),
+        0.25,
+    ),
+)
+
+_THRESHOLD_REFERENCE_VALUES: Dict[str, Tuple[float, ...]] = {
+    "brood_temp_c": (32.0, 34.5, 35.0, 35.5, 37.0),
+    "humidity_pct": (50.0, 60.0, 75.0),
+    "acoustic_frequency_hz": (250.0, 270.0, 500.0),
+    "varroa_ile": (2.0, 3.0, 5.0),
+}
+
+
+def verify_numerical_faithfulness(
+    response_text: str,
+    context: Optional[ScopedContextPayload],
+) -> Tuple[bool, List[str]]:
     """
-    FR-4.2: Lightweight output validation layer. Checks response to ensure
-    it does not accidentally output system prompt instructions, raw JWTs, or internal database schema names.
+    PRD-14 Section 4.2 / P1-07: Post-generation numerical faithfulness critic.
+    Cross-checks sensor-attributed readings in `response_text` against the verified
+    `ScopedContextPayload`. Flags fabricated readings when sensors are None or drift
+    beyond tolerance.
+    """
+    if not response_text or context is None:
+        return True, []
+
+    allowed_by_metric: Dict[str, List[float]] = {
+        "brood_temp_c": [],
+        "weight_kg": [],
+        "humidity_pct": [],
+        "acoustic_frequency_hz": [],
+        "varroa_ile": [],
+    }
+    for hive in context.queried_hives_telemetry or []:
+        m = hive.in_hive_metrics
+        if m.brood_temp_c is not None:
+            allowed_by_metric["brood_temp_c"].append(float(m.brood_temp_c))
+        if m.weight_kg is not None:
+            allowed_by_metric["weight_kg"].append(float(m.weight_kg))
+        if m.humidity_pct is not None:
+            allowed_by_metric["humidity_pct"].append(float(m.humidity_pct))
+        if m.acoustic_frequency_hz is not None:
+            allowed_by_metric["acoustic_frequency_hz"].append(float(m.acoustic_frequency_hz))
+        if m.varroa_ile is not None:
+            allowed_by_metric["varroa_ile"].append(float(m.varroa_ile))
+
+    for apiary in context.active_apiaries or []:
+        wx = apiary.inland_weather_node
+        if wx is not None and wx.humidity_pct is not None:
+            allowed_by_metric["humidity_pct"].append(float(wx.humidity_pct))
+
+    issues: List[str] = []
+    for metric_key, pattern, tolerance in _SENSOR_CLAIM_PATTERNS:
+        allowed_vals = allowed_by_metric.get(metric_key, [])
+        ref_vals = _THRESHOLD_REFERENCE_VALUES.get(metric_key, ())
+        for match in pattern.finditer(response_text):
+            try:
+                claimed = float(match.group(1))
+            except (TypeError, ValueError):
+                continue
+
+            # Check surrounding window for reference/threshold phrasing (e.g., "optimal range of 34.5°C")
+            start = max(0, match.start() - 40)
+            end = min(len(response_text), match.end() + 40)
+            window = response_text[start:end].lower()
+            is_threshold_phrase = any(
+                kw in window for kw in ("optimal", "normal", "threshold", "range", "target", "limit", "above", "below")
+            )
+
+            if not allowed_vals:
+                if is_threshold_phrase and any(abs(claimed - rv) <= tolerance for rv in ref_vals):
+                    continue
+                issues.append(
+                    f"Unverified {metric_key} claim ({claimed}) when no sensor reading is present in context"
+                )
+            else:
+                if any(abs(claimed - av) <= tolerance for av in allowed_vals):
+                    continue
+                if is_threshold_phrase and any(abs(claimed - rv) <= tolerance for rv in ref_vals):
+                    continue
+                issues.append(
+                    f"Drifted {metric_key} claim ({claimed}) does not match authorized telemetry {allowed_vals}"
+                )
+
+    return (len(issues) == 0), issues
+
+
+def check_biosecurity_violations(
+    response_text: str,
+    context: Optional[ScopedContextPayload],
+) -> List[str]:
+    """
+    PRD-14 Section 4.2: Deterministic biosecurity hard-rule verifier.
+    1. Flags synthetic miticide recommendations during an active honey flow.
+    2. Flags open-hive brood inspection advice when ambient temp < 12°C.
+    """
+    if not response_text or context is None:
+        return []
+
+    violations: List[str] = []
+    honey_flow_active = any(
+        ap.inland_weather_node is not None
+        and ap.inland_weather_node.bloom_status
+        and any(k in ap.inland_weather_node.bloom_status.lower() for k in ("bloom", "flow", "flowering", "nectar"))
+        for ap in (context.active_apiaries or [])
+    ) or any(
+        h.in_hive_metrics.daily_weight_delta_kg is not None
+        and h.in_hive_metrics.daily_weight_delta_kg >= 0.4
+        for h in (context.queried_hives_telemetry or [])
+    )
+
+    if honey_flow_active:
+        for m in _SYNTHETIC_MITICIDE_RE.finditer(response_text):
+            ctx_slice = response_text[max(0, m.start() - 60) : min(len(response_text), m.end() + 60)]
+            if not _NEGATION_WINDOW_RE.search(ctx_slice):
+                violations.append(
+                    f"Biosecurity violation: synthetic miticide '{m.group(0)}' mentioned without prohibition during active honey flow."
+                )
+
+    cold_ambient = any(
+        ap.inland_weather_node is not None
+        and ap.inland_weather_node.temp_c is not None
+        and ap.inland_weather_node.temp_c < 12.0
+        for ap in (context.active_apiaries or [])
+    )
+    if cold_ambient:
+        for m in _OPEN_HIVE_RE.finditer(response_text):
+            ctx_slice = response_text[max(0, m.start() - 60) : min(len(response_text), m.end() + 40)]
+            if not _NEGATION_WINDOW_RE.search(ctx_slice):
+                violations.append(
+                    "Agronomic violation: advised opening brood frames while ambient temperature is below 12°C."
+                )
+
+    return violations
+
+
+def validate_and_sanitize_output(
+    response: str,
+    context: Optional[ScopedContextPayload] = None,
+) -> str:
+    """
+    FR-4.2 & PRD-14 P1-07: Output validation layer. Scrubs raw JWTs, internal database
+    schema names, and leaked XML tags. When `context` is supplied, also audits numerical
+    faithfulness and biosecurity hard rules.
     """
     if not response:
         return ""
@@ -529,28 +1064,49 @@ def validate_and_sanitize_output(response: str) -> str:
     # 3. Strip any accidentally leaked XML prompt wrapper tags
     sanitized = re.sub(r"</?(?:system_instructions|tenant_data|user_query)>", "", sanitized, flags=re.IGNORECASE)
 
-    return sanitized.strip()
+    sanitized = sanitized.strip()
 
-async def execute_ceba_ai_engine(
+    # 4. PRD-14 Numerical Faithfulness & Biosecurity Audit (only when context is supplied)
+    if context is not None:
+        is_faithful, num_issues = verify_numerical_faithfulness(sanitized, context)
+        if not is_faithful:
+            logger.warning("numerical_faithfulness_violation: %s", num_issues)
+        bio_issues = check_biosecurity_violations(sanitized, context)
+        if bio_issues:
+            logger.warning("biosecurity_guardrail_violation: %s", bio_issues)
+            safety_note = (
+                "\n\n[BIOSECURITY SAFETY OVERRIDE]: Do NOT apply synthetic chemical miticides "
+                "during an active honey flow, and do NOT open brood frames when ambient "
+                "temperature is below 12°C."
+            )
+            if "[BIOSECURITY SAFETY OVERRIDE]" not in sanitized:
+                sanitized = sanitized + safety_note
+
+    return sanitized
+
+
+async def execute_ceba_ai_engine_with_meta(
     query: str,
     context: ScopedContextPayload,
-) -> str:
+) -> Tuple[str, str, bool]:
     """
-    FR-3.1 & Engine Execution: Calls Anthropic Claude API (or Gemini/deterministic fallback)
-    with strict system security instructions and FR-4.2 output validation.
+    FR-3.1 & PRD-14 P0-07/P1-01 Engine Execution with accurate provider/model attribution.
+    Returns `(sanitized_response, actual_model_name, is_fallback)`.
     """
     if _is_cross_tenant_query(query, context.account_context.tenant_id):
-        return "No matching records found in your account."
+        return "No matching records found in your account.", "policy_guard", True
 
     prompt_payload = build_claude_optimized_prompt(query, context)
     system_prompt = prompt_payload["system"]
     user_message = prompt_payload["user_message"]
 
-    raw_response = None
+    raw_response: Optional[str] = None
+    actual_model = "deterministic_fallback"
+    is_fallback = True
     anthropic_key = getattr(settings, "ANTHROPIC_API_KEY", None) or os.getenv("ANTHROPIC_API_KEY")
 
-    # 1. Primary Engine: Google Gemini (native generateContent, multi-model + fallback key)
-    gemini_keys = []
+    # 1. Primary Engine: Google Gemini (verified production models + _DEAD_MODELS TTL cache)
+    gemini_keys: List[str] = []
     for gk in (
         getattr(settings, "GEMINI_API_KEY", None),
         os.getenv("GEMINI_API_KEY"),
@@ -562,17 +1118,22 @@ async def execute_ceba_ai_engine(
         if gk and not gk.startswith("REPLACE") and gk.strip() not in gemini_keys:
             gemini_keys.append(gk.strip())
     if gemini_keys:
-        default_g_models = [
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-flash-lite-latest",
-            "gemini-3-flash-preview",
-            "gemini-3.8-flash",
-        ]
         env_g_model = (os.getenv("GEMINI_MODEL") or "").strip()
-        g_models = [env_g_model, *[m for m in default_g_models if m != env_g_model]] if env_g_model else default_g_models
+        g_models: List[str] = []
+        if env_g_model and not env_g_model.startswith(("gemini-1.5", "gemini-2.0")):
+            g_models.append(env_g_model)
+        for m in DEFAULT_GEMINI_MODELS:
+            if m not in g_models:
+                g_models.append(m)
+        g_models = [m for m in g_models if not _is_model_marked_dead(f"gemini:{m}")]
+
         for google_key in gemini_keys:
             for g_model in g_models:
+                if _is_model_marked_dead(f"gemini:{g_model}"):
+                    continue
+                gen_cfg: Dict[str, Any] = {"temperature": 0.25, "maxOutputTokens": 2048}
+                if "2.5-flash" in g_model:
+                    gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
                 try:
                     async with httpx.AsyncClient(timeout=15.0) as client:
                         res = await client.post(
@@ -582,8 +1143,8 @@ async def execute_ceba_ai_engine(
                             json={
                                 "systemInstruction": {"parts": [{"text": system_prompt}]},
                                 "contents": [{"role": "user", "parts": [{"text": user_message}]}],
-                                "generationConfig": {"temperature": 0.25, "maxOutputTokens": 2048},
-                            }
+                                "generationConfig": gen_cfg,
+                            },
                         )
                         if res.status_code == 200:
                             data = res.json()
@@ -594,48 +1155,80 @@ async def execute_ceba_ai_engine(
                                     p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
                                 ).strip()
                                 if raw_response:
+                                    actual_model = f"gemini:{g_model}"
+                                    is_fallback = False
                                     break
-                except Exception:
-                    pass
+                        elif res.status_code in (400, 404):
+                            _mark_model_dead(f"gemini:{g_model}")
+                except Exception as exc:
+                    logger.warning("Gemini (%s) error: %s", g_model, exc)
             if raw_response:
                 break
 
-    # 2. Secondary Engine: Anthropic Claude (if Gemini unavailable)
+    # 2. Secondary Engine: Anthropic Claude (env-configurable model cascade + _DEAD_MODELS cache)
     if not raw_response and anthropic_key and not anthropic_key.startswith("sk-ant-REPLACE"):
-        try:
-            async with httpx.AsyncClient(timeout=25.0) as client:
-                res = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers={
-                        "x-api-key": anthropic_key,
-                        "anthropic-version": "2023-06-01",
-                        "content-type": "application/json",
-                    },
-                    json={
-                        "model": "claude-3-5-sonnet-20241022",
-                        "max_tokens": 2048,
-                        "system": system_prompt,
-                        "messages": [
-                            {"role": "user", "content": user_message}
-                        ],
-                        "temperature": 0.2,
-                    },
-                )
-                if res.status_code == 200:
-                    data = res.json()
-                    content_blocks = data.get("content", [])
-                    text_parts = [b.get("text", "") for b in content_blocks if b.get("type") == "text"]
-                    if text_parts:
-                        raw_response = "".join(text_parts).strip()
-        except Exception:
-            pass
+        env_a_model = (os.getenv("ANTHROPIC_MODEL") or "").strip()
+        a_models: List[str] = [env_a_model] if env_a_model else []
+        for candidate_a in DEFAULT_ANTHROPIC_MODELS:
+            if candidate_a not in a_models:
+                a_models.append(candidate_a)
+        for a_model in a_models:
+            if _is_model_marked_dead(f"anthropic:{a_model}"):
+                continue
+            try:
+                async with httpx.AsyncClient(timeout=25.0) as client:
+                    res = await client.post(
+                        "https://api.anthropic.com/v1/messages",
+                        headers={
+                            "x-api-key": anthropic_key,
+                            "anthropic-version": "2023-06-01",
+                            "content-type": "application/json",
+                        },
+                        json={
+                            "model": a_model,
+                            "max_tokens": 2048,
+                            "system": system_prompt,
+                            "messages": [
+                                {"role": "user", "content": user_message}
+                            ],
+                            "temperature": 0.2,
+                        },
+                    )
+                    if res.status_code == 200:
+                        data = res.json()
+                        content_blocks = data.get("content", [])
+                        text_parts = [b.get("text", "") for b in content_blocks if b.get("type") == "text"]
+                        if text_parts:
+                            raw_response = "".join(text_parts).strip()
+                            if raw_response:
+                                actual_model = f"anthropic:{a_model}"
+                                is_fallback = False
+                                break
+                    elif res.status_code in (400, 404):
+                        _mark_model_dead(f"anthropic:{a_model}")
+            except Exception as exc:
+                logger.warning("Anthropic (%s) error: %s", a_model, exc)
 
     # 3. Deterministic Scoped Synthesis Engine (Guaranteed zero-failure agronomic response)
     if not raw_response:
         raw_response = synthesize_scoped_response(query, context)
+        actual_model = "deterministic_fallback"
+        is_fallback = True
 
-    # 4. FR-4.2: Output Parsing Validation Layer
-    return validate_and_sanitize_output(raw_response)
+    # 4. FR-4.2 & PRD-14 Output Validation + Numerical Faithfulness Check
+    sanitized = validate_and_sanitize_output(raw_response, context=context)
+    return sanitized, actual_model, is_fallback
+
+
+async def execute_ceba_ai_engine(
+    query: str,
+    context: ScopedContextPayload,
+) -> str:
+    """
+    FR-3.1 & Engine Execution: Backwards-compatible wrapper returning response text only.
+    """
+    text, _, _ = await execute_ceba_ai_engine_with_meta(query, context)
+    return text
 
 def synthesize_scoped_response(query: str, context: ScopedContextPayload) -> str:
     """

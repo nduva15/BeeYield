@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
+from collections import Counter
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -372,9 +374,104 @@ _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
 ]
 
 
+_SWAHILI_BILINGUAL_EXPANSIONS: Dict[str, str] = {
+    "mzinga": "hive beehive",
+    "mizinga": "hives beehives",
+    "nyuki": "bee honeybee colony",
+    "malkia": "queen queenless",
+    "asali": "honey",
+    "mavuno": "harvest yield",
+    "kupe": "varroa mite parasite",
+    "siafu": "safari ant predator",
+    "mchwa": "termite predator",
+    "nyegere": "honey badger predator",
+    "nondo": "wax moth pest",
+    "kuhama": "absconding swarm",
+    "uchavushaji": "pollination crop",
+    "kuchavusha": "pollination crop",
+    "masika": "long rains bloom calendar",
+    "vuli": "short rains bloom calendar",
+    "kiangazi": "dry season dearth feeding",
+    "unyevu": "moisture humidity refractometer",
+    "sharubati": "sugar syrup feeding",
+    "kulisha": "feeding syrup nutrition",
+    "matibabu": "treatment ipm disease",
+    "dawa": "treatment miticide ipm",
+    "fremu": "frame comb brood",
+    "sega": "comb brood frame",
+    "maembe": "mango pollination",
+    "parachichi": "avocado pollination",
+    "makadamia": "macadamia pollination",
+    "kahawa": "coffee pollination",
+    "alizeti": "sunflower pollination",
+    "mchaichai": "lemongrass bait hive",
+    "joto": "heat stress temperature",
+    "ukame": "drought dearth absconding",
+    "wadudu": "pests predators",
+    "magonjwa": "diseases pathology",
+    "ubora": "quality kebs eas 36",
+    "malisho": "forage melliferous flora",
+}
+
+
 def _tokenize(text: str) -> List[str]:
     tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
     return [t for t in tokens if len(t) > 1 and t not in _STOPWORDS]
+
+
+def _expand_bilingual_tokens(query: str) -> List[str]:
+    """Expand colloquial Kiswahili/East African apiculture terms into bilingual query tokens."""
+    base_tokens = _tokenize(query)
+    expanded: List[str] = list(base_tokens)
+    lower = (query or "").lower()
+    if "mzinga wa gogo" in lower:
+        expanded.extend(["traditional", "log", "hive", "ktbh"])
+    for tok in base_tokens:
+        if tok in _SWAHILI_BILINGUAL_EXPANSIONS:
+            expanded.extend(_tokenize(_SWAHILI_BILINGUAL_EXPANSIONS[tok]))
+    return expanded
+
+
+def _sanitize_public_knowledge_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    PRD-14 P0-15 defense-in-depth: prevent unverified vendor accuracy percentages
+    or founder private fleet metrics from leaking via public RAG entries.
+    """
+    if entry.get("id") != "beeyield-platform-and-makueni-operations":
+        return entry
+    cleaned = dict(entry)
+    for field in ("summary", "body"):
+        val = str(cleaned.get(field) or "")
+        if not val:
+            continue
+        # Remove unverified accuracy claims
+        val = re.sub(
+            r"up to \*{0,2}95% disease recognition accuracy\*{0,2} and up to \*{0,2}85% spread prediction accuracy\*{0,2}",
+            "field screening telemetry (screening only; requires confirmatory physical/laboratory inspection)",
+            val,
+            flags=re.IGNORECASE,
+        )
+        # Remove private founder hive IDs, exact hive count, and harvest totals
+        val = re.sub(
+            r"\*{0,2}184\+?\s*managed hives\*{0,2}\s*(?:\(KIB-001\s*(?:to|–|-)\s*KIB-184\))?,?\s*",
+            "",
+            val,
+            flags=re.IGNORECASE,
+        )
+        val = re.sub(
+            r"\*{0,2}843\.0\s*kg\*{0,2}\s*certified raw honey harvested across\s*\*{0,2}423\s*batches(?:\s*\(2020[–-]2026\))?\*{0,2},?\s*",
+            "QR-verified pure raw honey batches, ",
+            val,
+            flags=re.IGNORECASE,
+        )
+        val = re.sub(
+            r"\b23 live partner IoT devices\b",
+            "partner IoT devices (Apisense VitalSensor + PLIP)",
+            val,
+            flags=re.IGNORECASE,
+        )
+        cleaned[field] = val
+    return cleaned
 
 
 def _knowledge_file_candidates() -> List[str]:
@@ -398,11 +495,49 @@ def load_knowledge_corpus() -> List[Dict[str, Any]]:
                     data = json.load(f)
                 entries = data.get("entries") if isinstance(data, dict) else data
                 if isinstance(entries, list):
-                    return entries
+                    return [
+                        _sanitize_public_knowledge_entry(e)
+                        for e in entries
+                        if isinstance(e, dict)
+                    ]
             except Exception as exc:
                 logger.warning("Failed to load knowledge corpus from %s: %s", norm, exc)
                 continue
     return []
+
+
+@lru_cache(maxsize=1)
+def _build_bm25_index() -> Tuple[Dict[str, float], List[Tuple[Counter, int]], float]:
+    """Build lightweight cached Okapi BM25 index (IDF, per-doc term freqs, avgdl)."""
+    entries = load_knowledge_corpus()
+    if not entries:
+        return {}, [], 1.0
+    doc_freqs: Counter = Counter()
+    doc_tfs: List[Tuple[Counter, int]] = []
+    total_len = 0
+    for entry in entries:
+        text = " ".join(
+            [
+                str(entry.get("title") or ""),
+                " ".join(str(t) for t in (entry.get("tags") or [])),
+                str(entry.get("summary") or ""),
+                str(entry.get("body") or "")[:1800],
+            ]
+        )
+        toks = _tokenize(text)
+        tf = Counter(toks)
+        dl = len(toks)
+        total_len += dl
+        doc_tfs.append((tf, dl))
+        for term in tf:
+            doc_freqs[term] += 1
+    n_docs = len(entries)
+    avgdl = max(1.0, total_len / max(1, n_docs))
+    idf = {
+        term: math.log((n_docs - df + 0.5) / (df + 0.5) + 1.0)
+        for term, df in doc_freqs.items()
+    }
+    return idf, doc_tfs, avgdl
 
 
 def is_personal_account_query(user_text: str) -> bool:
@@ -435,14 +570,17 @@ def is_personal_account_query(user_text: str) -> bool:
 
 def retrieve_knowledge(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
     """
-    Ranks entries in the unified Lovable + BeeYield knowledge corpus against `query`.
+    Hybrid BM25 + bilingual Swahili/English query expansion + tag/priority Reciprocal
+    Rank Fusion (RRF, k=60) retriever over the unified Lovable + BeeYield corpus.
     """
     entries = load_knowledge_corpus()
     if not entries:
         return []
 
     lower = (query or "").strip().lower()
-    q_tokens = set(_tokenize(lower))
+    expanded_tokens = _expand_bilingual_tokens(lower)
+    q_tokens = set(expanded_tokens)
+    idf, doc_tfs, avgdl = _build_bm25_index()
 
     by_id = {e.get("id"): e for e in entries if isinstance(e, dict) and e.get("id")}
     boosted_ids: List[str] = []
@@ -451,24 +589,39 @@ def retrieve_knowledge(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
             if target_id not in boosted_ids:
                 boosted_ids.append(target_id)
 
-    scored: List[Tuple[float, Dict[str, Any]]] = []
-    for entry in entries:
+    k1 = 1.5
+    b = 0.75
+    bm25_scores: List[Tuple[float, int]] = []
+    field_scores: List[Tuple[float, int]] = []
+
+    for idx, entry in enumerate(entries):
         eid = entry.get("id", "")
         title = str(entry.get("title") or "").lower()
         summary = str(entry.get("summary") or "").lower()
         body = str(entry.get("body") or "").lower()
         tags = [str(t).lower() for t in (entry.get("tags") or [])]
 
+        # 1. Okapi BM25 lexical score over bilingual-expanded query tokens
+        bm25 = 0.0
+        if idx < len(doc_tfs) and expanded_tokens:
+            tf_map, dl = doc_tfs[idx]
+            for term in q_tokens:
+                freq = tf_map.get(term, 0)
+                if freq > 0:
+                    term_idf = idf.get(term, 0.0)
+                    bm25 += term_idf * (freq * (k1 + 1.0)) / (freq + k1 * (1.0 - b + b * dl / avgdl))
+        if bm25 > 0.0:
+            bm25_scores.append((bm25, idx))
+
+        # 2. Field/tag/priority-weighted score
         score = 0.0
         if eid in boosted_ids:
             score += 40.0
 
-        # Exact tag substring match
         for tag in tags:
             if len(tag) >= 3 and tag in lower:
                 score += 9.0 if " " in tag else 5.0
 
-        # Token overlap
         if q_tokens:
             title_tokens = set(_tokenize(title))
             tag_tokens = set(_tokenize(" ".join(tags)))
@@ -480,38 +633,56 @@ def retrieve_knowledge(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
             score += 2.0 * len(q_tokens & summary_tokens)
             score += 0.8 * len(q_tokens & body_tokens)
 
-        if score >= 3.5:
-            scored.append((score, entry))
+        if score >= 3.5 or bm25 >= 4.0:
+            field_scores.append((score, idx))
 
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [item for _, item in scored[:top_k]]
+    if not field_scores and not bm25_scores:
+        return []
+
+    bm25_scores.sort(key=lambda pair: pair[0], reverse=True)
+    field_scores.sort(key=lambda pair: pair[0], reverse=True)
+
+    # Reciprocal Rank Fusion (k=60) + priority boost preservation
+    rrf_k = 60.0
+    fused: Dict[int, float] = {}
+    for rank, (_, idx) in enumerate(bm25_scores[:25], start=1):
+        fused[idx] = fused.get(idx, 0.0) + (1.0 / (rrf_k + rank))
+    for rank, (f_score, idx) in enumerate(field_scores[:25], start=1):
+        # Priority topic matches and strong field matches keep decisive weight
+        weight = 1.6 if f_score >= 40.0 else 1.2
+        fused[idx] = fused.get(idx, 0.0) + (weight / (rrf_k + rank))
+
+    ranked_indices = sorted(fused.keys(), key=lambda i: fused[i], reverse=True)
+    return [entries[i] for i in ranked_indices[:top_k]]
 
 
 def build_rag_context_block(query: str, max_chars: int = 3600) -> str:
     """
     Builds a concise reference block from the unified Lovable + BeeYield scientific corpus
-    to ground live LLM responses (Gemini / Claude / OpenAI) with cited peer-reviewed facts.
+    tagged with stable inline citation IDs `[KB:<id>]` to ground live LLM responses.
     """
     matches = retrieve_knowledge(query, top_k=4)
     if not matches:
         return ""
 
     parts: List[str] = [
-        "Verified BeeYield & Peer-Reviewed Apicultural Knowledge Reference (cite these facts, units, and references accurately):"
+        "Verified BeeYield & Peer-Reviewed Apicultural Knowledge Reference "
+        "(cite inline tags like [KB:<id>] alongside peer-reviewed references accurately):"
     ]
     used = len(parts[0])
     for item in matches:
+        eid = str(item.get("id") or "kb").strip()
         title = item.get("title", "")
         citation = item.get("citation", "")
         summary = str(item.get("summary") or "").strip()
         body = str(item.get("body") or summary).strip()
-        snippet = f"\n---\n## {title}\nCitation: {citation}\n{body}"
+        snippet = f"\n---\n## {title} [KB:{eid}]\nCitation: {citation}\n{body}"
         if used + len(snippet) > max_chars:
             remaining = max_chars - used - 40
             if remaining > 320:
                 parts.append(snippet[:remaining].rstrip() + "...")
-            elif summary and used + len(summary) + len(title) + 80 <= max_chars:
-                compact_snip = f"\n---\n## {title}\nCitation: {citation}\nSummary: {summary}"
+            elif summary and used + len(summary) + len(title) + len(eid) + 90 <= max_chars:
+                compact_snip = f"\n---\n## {title} [KB:{eid}]\nCitation: {citation}\nSummary: {summary}"
                 parts.append(compact_snip)
                 used += len(compact_snip)
             break
