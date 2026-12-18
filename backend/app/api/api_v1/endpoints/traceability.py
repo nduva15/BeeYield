@@ -1,13 +1,13 @@
 import logging
 import re
-from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Depends
-
-logger = logging.getLogger(__name__)
 from typing import Optional, Any
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Depends
 from app.core import security
 from app.schemas import traceability as schemas
 from app.services import traceability_service
 from app.blockchain.honey_chain import honey_blockchain
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

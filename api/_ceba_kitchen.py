@@ -1172,7 +1172,7 @@ def _validate_https_hook_url(url: str) -> Tuple[bool, Optional[str]]:
     if not host_unbracketed:
         return False, "Invalid hostname"
 
-    if host_unbracketed in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+    if host_unbracketed in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):  # noqa: S104
         return False, f"SSRF blocked: forbidden host '{host_unbracketed}'"
     if host_unbracketed.endswith((".local", ".localhost", ".internal", ".lan")):
         return False, f"SSRF blocked: forbidden internal domain '{host_unbracketed}'"

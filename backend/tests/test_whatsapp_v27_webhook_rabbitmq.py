@@ -18,7 +18,6 @@ Covers:
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
@@ -691,7 +690,7 @@ async def test_rabbitmq_publisher_topic_exchange_and_persistent_delivery() -> No
         headers = getattr(msg, "headers", {})
         assert headers.get("wamid") == src["wamid"]
         assert headers.get("wa_id") == src["wa_id"]
-        decoded = json.loads(getattr(msg, "body").decode("utf-8"))
+        decoded = json.loads(msg.body.decode("utf-8"))
         assert decoded["wamid"] == src["wamid"]
 
     # Unconfigured RABBITMQ_URL in-memory fallback never crashes

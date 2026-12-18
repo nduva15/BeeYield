@@ -19,11 +19,11 @@ import re
 import uuid
 import json
 
-logger = logging.getLogger(__name__)
-
 from app.core import security
 from app.db.supabase_db import db_select, db_insert, db_update, db_delete
 from app.services.report_worker import DataAggregator, PDFReportGenerator, ExcelReportGenerator
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

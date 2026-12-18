@@ -7,8 +7,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-
-logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -18,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.api.api_v1.endpoints.admin import check_admin_role, get_token
 from app.db.supabase_db import db_delete, db_insert, db_select, db_update, db_upsert
 
+logger = logging.getLogger(__name__)
 
 public_router = APIRouter()
 admin_router = APIRouter()

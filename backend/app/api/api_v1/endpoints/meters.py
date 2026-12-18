@@ -1,11 +1,11 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
-
-logger = logging.getLogger(__name__)
 from app.core import security
 from app.services.meter_service import MeterService
 from app.schemas import meter as schemas
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

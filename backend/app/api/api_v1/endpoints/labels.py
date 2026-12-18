@@ -7,11 +7,11 @@ import json
 import logging
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
-
 from app.core import security
 from app.db.supabase_db import db_select, db_delete, db_insert, db_update
 from app.services import label_studio_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

@@ -1,17 +1,17 @@
 import logging
 import os
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-
-logger = logging.getLogger(__name__)
 from datetime import datetime
 from typing import Any, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Request
+from pydantic import BaseModel
 from app.db.supabase_db import db_select, db_insert, db_update, db_delete, db_upsert, get_supabase
 from app.services.account_relink_service import relink_beeyield_account
 from app.services import traceability_service
 from app.services.traceability_batch_service import get_all_batch_views, sync_public_batch_from_harvest
 from app.core import security
 from app.core.config import settings
-from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

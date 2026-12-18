@@ -1,13 +1,12 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException
-
-logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from app.core import security
 from app.services.ai_service import AIService
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

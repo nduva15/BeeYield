@@ -9,14 +9,13 @@ Why:
 """
 
 import logging
-from fastapi import APIRouter, HTTPException, Query
-
-logger = logging.getLogger(__name__)
-from typing import Literal, Optional, Any
 import json
 from pathlib import Path
+from typing import Literal, Optional, Any
+from fastapi import APIRouter, HTTPException, Query
 from app.db.supabase_db import db_select
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 

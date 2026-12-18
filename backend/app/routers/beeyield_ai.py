@@ -22,11 +22,11 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 import uuid
 import wave
 
-logger = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 import numpy as np
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+logger = logging.getLogger(__name__)
 
 _BACKEND_DIR = str(Path(__file__).resolve().parents[2])
 _REPO_ROOT = str(Path(__file__).resolve().parents[3])

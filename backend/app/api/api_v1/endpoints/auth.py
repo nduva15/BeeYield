@@ -1,10 +1,10 @@
 import logging
 from fastapi import APIRouter, HTTPException
-
-logger = logging.getLogger(__name__)
 from pydantic import BaseModel, EmailStr
 from app.db.supabase_db import db_select, db_upsert, get_supabase
 from typing import Literal, Optional
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
