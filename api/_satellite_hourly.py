@@ -27,6 +27,7 @@ import json
 import logging
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -39,13 +40,164 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 import httpx
 
 try:
-    from api._admin_beeyield import _auth_project_candidates, _is_admin_user_payload, _require_admin_user  # noqa: E402
+    from api._admin_beeyield import (  # noqa: E402
+        _allowed_admin_emails,
+        _auth_project_candidates,
+        _is_admin_user_payload,
+        _require_admin_user,
+    )
     from api._security_guards import strict_cors_headers  # noqa: E402
 except ImportError:
-    from _admin_beeyield import _auth_project_candidates, _is_admin_user_payload, _require_admin_user  # type: ignore # noqa: E402
+    from _admin_beeyield import (  # type: ignore # noqa: E402
+        _allowed_admin_emails,
+        _auth_project_candidates,
+        _is_admin_user_payload,
+        _require_admin_user,
+    )
     from _security_guards import strict_cors_headers  # type: ignore # noqa: E402
 
 logger = logging.getLogger(__name__)
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CLOUD_MASK_THRESHOLD_PCT = 40.0
+_VALID_DB_SATELLITE_STATUSES = frozenset(
+    {"valid", "cloud_masked", "awaiting_pass", "awaiting_cdse_credentials"}
+)
+_FORBIDDEN_SENSOR_KEYS = frozenset(
+    {
+        "hive_temp_c",
+        "internal_temp_c",
+        "hive_weight_kg",
+        "bee_count",
+        "acoustic_db",
+        "sprayer_telemetry",
+        "sensors_connected",
+    }
+)
+_SPECTRAL_INDEX_KEYS = frozenset(
+    {
+        "ndvi_core_250m",
+        "ndvi_forage_1500m",
+        "ndvi_delta_14d",
+        "evi_forage_1500m",
+        "ndmi_canopy_moisture",
+        "ndwi_surface_water",
+        "yellowness_bloom_index",
+    }
+)
+_MAX_HIVES_TRACKED = 10_000
+_MAX_VARS_PER_HOUR = 128
+
+
+def _normalize_db_satellite_status(status: Any) -> str:
+    s = str(status or "").strip()
+    if s in _VALID_DB_SATELLITE_STATUSES:
+        return s
+    return "awaiting_cdse_credentials"
+
+
+def _sanitize_satellite_payload(sat: Any) -> Any:
+    """Strip forbidden IoT keys and null out spectral indices unless satellite status is 'valid'."""
+    cleaned = _strip_forbidden_sensor_keys(sat)
+    if not isinstance(cleaned, dict):
+        return cleaned
+    status = cleaned.get("status") if "status" in cleaned else cleaned.get("satellite_status")
+    if status is not None and str(status).strip() != "valid":
+        for k in _SPECTRAL_INDEX_KEYS:
+            if k in cleaned:
+                cleaned[k] = None
+    return cleaned
+
+
+def _strip_forbidden_sensor_keys(value: Any) -> Any:
+    """Recursively strip forbidden IoT sensor keys to enforce BeeYield's zero-sensor contract."""
+    if isinstance(value, dict):
+        return {
+            k: _strip_forbidden_sensor_keys(v)
+            for k, v in value.items()
+            if str(k).lower() not in _FORBIDDEN_SENSOR_KEYS
+        }
+    if isinstance(value, list):
+        return [_strip_forbidden_sensor_keys(item) for item in value]
+    return value
+
+
+def _safe_clamped_int(value: Any, low: int, high: int) -> int:
+    if isinstance(value, bool):
+        return low
+    try:
+        fval = float(value)
+        if not math.isfinite(fval):
+            return low
+        num = int(fval)
+    except (TypeError, ValueError, OverflowError):
+        return low
+    return max(low, min(high, num))
+
+
+def _beeyield_supabase_service_credentials() -> Tuple[str, str]:
+    """Return Supabase REST URL and service-role key (never falling back to anon keys)."""
+    sb_url = (
+        os.environ.get("SUPABASE_URL_BEEYIELD")
+        or os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    sb_key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or ""
+    ).strip()
+    return sb_url, sb_key
+
+
+def _derive_forage_dearth_risk(
+    ndmi: Optional[float],
+    ndvi_delta_14d: Optional[float],
+    water_balance_mm: Optional[float],
+    soil_moisture_pct: Optional[float] = None,
+) -> str:
+    """Derive PRD-08 §4 forage dearth risk ('low' | 'moderate' | 'high') from real EO + weather inputs."""
+    ndmi_v = float(ndmi) if isinstance(ndmi, (int, float)) and not isinstance(ndmi, bool) and math.isfinite(ndmi) else None
+    delta_v = (
+        float(ndvi_delta_14d)
+        if isinstance(ndvi_delta_14d, (int, float)) and not isinstance(ndvi_delta_14d, bool) and math.isfinite(ndvi_delta_14d)
+        else None
+    )
+    wb_v = (
+        float(water_balance_mm)
+        if isinstance(water_balance_mm, (int, float)) and not isinstance(water_balance_mm, bool) and math.isfinite(water_balance_mm)
+        else None
+    )
+    sm_v = (
+        float(soil_moisture_pct)
+        if isinstance(soil_moisture_pct, (int, float)) and not isinstance(soil_moisture_pct, bool) and math.isfinite(soil_moisture_pct)
+        else None
+    )
+
+    if (
+        (ndmi_v is not None and ndmi_v < 0.0)
+        or (ndmi_v is not None and ndmi_v < 0.05 and delta_v is not None and delta_v < -0.08)
+        or (
+            wb_v is not None
+            and wb_v < -6.0
+            and (
+                (sm_v is not None and sm_v < 15.0)
+                or (ndmi_v is not None and ndmi_v < 0.05)
+                or (delta_v is not None and delta_v < -0.08)
+            )
+        )
+    ):
+        return "high"
+
+    if (
+        (ndmi_v is not None and ndmi_v < 0.2)
+        or (delta_v is not None and delta_v < -0.05)
+        or (wb_v is not None and wb_v < -3.0)
+    ):
+        return "moderate"
+
+    return "low"
 
 
 async def _verify_bearer_user(request: Request) -> Optional[Dict[str, Any]]:
@@ -138,31 +290,23 @@ def _train_ceba_model_for_user(user_id: str) -> Dict[str, Any]:
         for r in unique_hours
         if isinstance((r.get("weather") or {}).get("wind_10m_kph"), (int, float))
     ]
-    ndvi_250_vals = [
-        float((r.get("satellite") or {}).get("ndvi_core_250m"))
-        for r in unique_hours
-        if isinstance((r.get("satellite") or {}).get("ndvi_core_250m"), (int, float))
-    ]
-    ndvi_1500_vals = [
-        float((r.get("satellite") or {}).get("ndvi_forage_1500m"))
-        for r in unique_hours
-        if isinstance((r.get("satellite") or {}).get("ndvi_forage_1500m"), (int, float))
-    ]
-    evi_vals = [
-        float((r.get("satellite") or {}).get("evi_forage_1500m"))
-        for r in unique_hours
-        if isinstance((r.get("satellite") or {}).get("evi_forage_1500m"), (int, float))
-    ]
-    ndmi_vals = [
-        float((r.get("satellite") or {}).get("ndmi_canopy_moisture"))
-        for r in unique_hours
-        if isinstance((r.get("satellite") or {}).get("ndmi_canopy_moisture"), (int, float))
-    ]
-    bloom_vals = [
-        float((r.get("satellite") or {}).get("yellowness_bloom_index"))
-        for r in unique_hours
-        if isinstance((r.get("satellite") or {}).get("yellowness_bloom_index"), (int, float))
-    ]
+    def _valid_sat_metric(row: Dict[str, Any], key: str) -> Optional[float]:
+        sat_obj = row.get("satellite")
+        if not isinstance(sat_obj, dict):
+            return None
+        sat_status = sat_obj.get("status") if "status" in sat_obj else sat_obj.get("satellite_status")
+        if sat_status is not None and str(sat_status).strip() != "valid":
+            return None
+        val = sat_obj.get(key)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+            return float(val)
+        return None
+
+    ndvi_250_vals = [v for r in unique_hours if (v := _valid_sat_metric(r, "ndvi_core_250m")) is not None]
+    ndvi_1500_vals = [v for r in unique_hours if (v := _valid_sat_metric(r, "ndvi_forage_1500m")) is not None]
+    evi_vals = [v for r in unique_hours if (v := _valid_sat_metric(r, "evi_forage_1500m")) is not None]
+    ndmi_vals = [v for r in unique_hours if (v := _valid_sat_metric(r, "ndmi_canopy_moisture")) is not None]
+    bloom_vals = [v for r in unique_hours if (v := _valid_sat_metric(r, "yellowness_bloom_index")) is not None]
 
     # Estimate daily optimal flight hours normalized to 24h day
     days_observed = max(1, len({str(r.get("report_date") or str(r.get("observed_hour") or "")[:10]) for r in unique_hours}))
@@ -437,23 +581,42 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
         except Exception:
             return None
 
-    def _extract_latest(intervals: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[Dict[str, float]], Optional[str], Optional[float], Optional[float]]:
+    def _extract_ring_stats(intervals: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
         if not intervals:
-            return None, None, None, None
-        valid_entries: List[Tuple[str, Dict[str, float], Optional[float]]] = []
-        for row in intervals:
+            return {
+                "has_passes": False,
+                "latest_is_clear": False,
+                "latest_cloud_pct": None,
+                "latest_vals": None,
+                "last_clear_date": None,
+                "delta_14d": None,
+            }
+        ordered = sorted(
+            [row for row in intervals if isinstance(row, dict)],
+            key=lambda row: str((row.get("interval") or {}).get("to") or ""),
+        )
+        all_passes: List[Tuple[Optional[str], float, bool]] = []
+        clear_entries: List[Tuple[Optional[str], Dict[str, Optional[float]], float]] = []
+        for row in ordered:
             bands = (row.get("outputs") or {}).get("indices", {}).get("bands") or {}
             b0 = (bands.get("B0") or {}).get("stats") or {}
             mean_ndvi = b0.get("mean")
             sample_cnt = b0.get("sampleCount") or 0
             no_data = b0.get("noDataCount") or 0
-            if isinstance(mean_ndvi, (int, float)) and not math.isnan(mean_ndvi) and sample_cnt > no_data:
-                cloud_pct = round(max(0.0, min(100.0, (float(no_data) / float(sample_cnt)) * 100.0)), 1) if sample_cnt > 0 else None
+            if sample_cnt <= 0:
+                continue
+            row_date = str((row.get("interval") or {}).get("to") or "")[:10] or None
+            cloud_pct = round(max(0.0, min(100.0, (float(no_data) / float(sample_cnt)) * 100.0)), 1)
+            has_valid_ndvi = isinstance(mean_ndvi, (int, float)) and not math.isnan(mean_ndvi) and sample_cnt > no_data
+            is_clear = has_valid_ndvi and cloud_pct <= _CLOUD_MASK_THRESHOLD_PCT
+            all_passes.append((row_date, cloud_pct, is_clear))
+            if is_clear:
                 def _band_mean(b_key: str, _bands: Dict[str, Any] = bands) -> Optional[float]:
                     val = ((_bands.get(b_key) or {}).get("stats") or {}).get("mean")
                     return round(float(val), 4) if isinstance(val, (int, float)) and not math.isnan(val) else None
-                valid_entries.append((
-                    (row.get("interval") or {}).get("to", "")[:10],
+
+                clear_entries.append((
+                    row_date,
                     {
                         "ndvi": round(float(mean_ndvi), 4),
                         "evi": _band_mean("B1"),
@@ -463,11 +626,43 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
                     },
                     cloud_pct,
                 ))
-        if not valid_entries:
-            return None, None, None, None
-        latest_date, latest_vals, latest_cloud_pct = valid_entries[-1]
-        delta_14d = round(latest_vals["ndvi"] - valid_entries[0][1]["ndvi"], 4) if len(valid_entries) >= 2 else None
-        return latest_vals, latest_date, delta_14d, latest_cloud_pct
+
+        if not all_passes:
+            return {
+                "has_passes": False,
+                "latest_is_clear": False,
+                "latest_cloud_pct": None,
+                "latest_vals": None,
+                "last_clear_date": None,
+                "delta_14d": None,
+            }
+
+        _, latest_cloud_pct, latest_is_clear = all_passes[-1]
+        last_clear_date = clear_entries[-1][0] if clear_entries else None
+        if latest_is_clear and clear_entries:
+            latest_vals = clear_entries[-1][1]
+            delta_14d = (
+                round(float(latest_vals["ndvi"]) - float(clear_entries[0][1]["ndvi"]), 4)
+                if len(clear_entries) >= 2 and latest_vals.get("ndvi") is not None and clear_entries[0][1].get("ndvi") is not None
+                else None
+            )
+            return {
+                "has_passes": True,
+                "latest_is_clear": True,
+                "latest_cloud_pct": latest_cloud_pct,
+                "latest_vals": latest_vals,
+                "last_clear_date": last_clear_date,
+                "delta_14d": delta_14d,
+            }
+
+        return {
+            "has_passes": True,
+            "latest_is_clear": False,
+            "latest_cloud_pct": latest_cloud_pct,
+            "latest_vals": None,
+            "last_clear_date": last_clear_date,
+            "delta_14d": None,
+        }
 
     with ThreadPoolExecutor(max_workers=2) as ring_pool:
         f_core = ring_pool.submit(_query_ring, 250.0)
@@ -475,12 +670,21 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
         core_raw = f_core.result()
         forage_raw = f_forage.result()
 
-    core_vals, core_date, core_delta, core_cloud = _extract_latest(core_raw)
-    forage_vals, forage_date, delta_14d, forage_cloud = _extract_latest(forage_raw)
+    core_info = _extract_ring_stats(core_raw)
+    forage_info = _extract_ring_stats(forage_raw)
 
-    if not forage_vals and not core_vals:
+    def _compute_age_days(scene_date_str: Optional[str]) -> Optional[int]:
+        if not scene_date_str:
+            return None
+        try:
+            dt = datetime.strptime(scene_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            return max(0, (now_utc - dt).days)
+        except ValueError:
+            return None
+
+    if not forage_info["has_passes"] and not core_info["has_passes"]:
         return {
-            "satellite_status": "cloud_masked",
+            "satellite_status": "awaiting_pass",
             "satellite_scene_date": None,
             "scene_age_days": None,
             "cloud_cover_pct": None,
@@ -493,24 +697,44 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
             "yellowness_bloom_index": None,
         }
 
-    scene_date = forage_date or core_date
-    age_days: Optional[int] = None
-    if scene_date:
-        try:
-            dt = datetime.strptime(scene_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            age_days = max(0, (now_utc - dt).days)
-        except ValueError:
-            age_days = None
+    primary_info = forage_info if forage_info["has_passes"] else core_info
+    if not primary_info["latest_is_clear"]:
+        last_clear_date = forage_info["last_clear_date"] or core_info["last_clear_date"]
+        latest_cloud = (
+            forage_info["latest_cloud_pct"]
+            if forage_info["latest_cloud_pct"] is not None
+            else core_info["latest_cloud_pct"]
+        )
+        return {
+            "satellite_status": "cloud_masked",
+            "satellite_scene_date": last_clear_date,
+            "scene_age_days": _compute_age_days(last_clear_date),
+            "cloud_cover_pct": latest_cloud,
+            "ndvi_core_250m": None,
+            "ndvi_forage_1500m": None,
+            "ndvi_delta_14d": None,
+            "evi_forage_1500m": None,
+            "ndmi_canopy_moisture": None,
+            "ndwi_surface_water": None,
+            "yellowness_bloom_index": None,
+        }
 
+    core_vals = core_info["latest_vals"]
+    forage_vals = forage_info["latest_vals"]
+    scene_date = forage_info["last_clear_date"] or core_info["last_clear_date"]
     primary_vals = forage_vals or core_vals or {}
     return {
         "satellite_status": "valid",
         "satellite_scene_date": scene_date,
-        "scene_age_days": age_days,
-        "cloud_cover_pct": forage_cloud if forage_cloud is not None else core_cloud,
+        "scene_age_days": _compute_age_days(scene_date),
+        "cloud_cover_pct": (
+            forage_info["latest_cloud_pct"]
+            if forage_info["latest_cloud_pct"] is not None
+            else core_info["latest_cloud_pct"]
+        ),
         "ndvi_core_250m": core_vals["ndvi"] if core_vals else None,
         "ndvi_forage_1500m": forage_vals["ndvi"] if forage_vals else None,
-        "ndvi_delta_14d": delta_14d if delta_14d is not None else core_delta,
+        "ndvi_delta_14d": forage_info["delta_14d"] if forage_info["delta_14d"] is not None else core_info["delta_14d"],
         "evi_forage_1500m": primary_vals.get("evi"),
         "ndmi_canopy_moisture": primary_vals.get("ndmi"),
         "ndwi_surface_water": primary_vals.get("ndwi"),
@@ -622,10 +846,29 @@ def _fetch_osm_forage_ring(lat: float, lon: float, radius_m: int = 1500) -> Dict
 
 
 def register_satellite_hourly_routes(app: FastAPI) -> None:
+    def _register_options(path: str) -> None:
+        @app.options(path)
+        async def _options_handler(request: Request):
+            return JSONResponse(status_code=200, content={"ok": True}, headers=strict_cors_headers(request))
+
+    for _opt_path in (
+        "/api/v1/satellite/hive-forage",
+        "/api/v1/ceba/training/ingest",
+        "/api/v1/ceba/training/export",
+        "/api/v1/admin/daily-datapoints-summary",
+        "/api/v1/ceba/training/daily-sync",
+        "/api/v1/ceba/training/train-now",
+        "/api/v1/ceba/trained-profile",
+        "/api/v1/ceba/training/reports",
+        "/api/v1/ceba/user-day-datapoints",
+    ):
+        _register_options(_opt_path)
+
     @app.get("/api/v1/satellite/hive-forage")
-    async def get_hive_satellite_forage(lat: float, lon: float):
+    async def get_hive_satellite_forage(request: Request, lat: float, lon: float):
+        cors = strict_cors_headers(request)
         if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
-            return JSONResponse(status_code=400, content={"error": "Invalid GPS coordinates"})
+            return JSONResponse(status_code=400, content={"error": "Invalid GPS coordinates"}, headers=cors)
 
         lat_r = round(lat, 5)
         lon_r = round(lon, 5)
@@ -636,7 +879,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         if cached and (now - cached["ts"]) < _FORAGE_CACHE_TTL_S:
             return JSONResponse(
                 content=cached["data"],
-                headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
+                headers={**cors, "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
             )
 
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -679,7 +922,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
         return JSONResponse(
             content=payload,
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
+            headers={**cors, "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
         )
 
     @app.post("/api/v1/ceba/training/ingest")
@@ -708,7 +951,11 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         report_date = str(body.get("report_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()[:10]
         points = body.get("datapoints")
         if not user_id or not isinstance(points, list) or len(points) == 0:
-            return JSONResponse(status_code=400, content={"error": "user_id and non-empty datapoints[] required"})
+            return JSONResponse(
+                status_code=400,
+                content={"error": "user_id and non-empty datapoints[] required"},
+                headers=cors,
+            )
 
         ingested = 0
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -725,10 +972,14 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             dedup_key = f"{user_id}:{hive_id}:{obs_hour}"
             hive_ids.add(hive_id)
             raw_mv = pt.get("measured_variables_count")
-            mv_count = int(raw_mv) if isinstance(raw_mv, (int, float)) and raw_mv > 0 else 40
+            mv_count = (
+                _safe_clamped_int(raw_mv, 1, _MAX_VARS_PER_HOUR)
+                if isinstance(raw_mv, (int, float)) and not isinstance(raw_mv, bool) and raw_mv > 0
+                else 40
+            )
             measured_vars_sum += mv_count
 
-            # Enforce strict zero-sensor-fabrication contract
+            # Enforce strict zero-sensor-fabrication contract (recursively strip forbidden IoT keys)
             sanitized = {
                 "user_id": user_id,
                 "apiary_id": apiary_id,
@@ -739,10 +990,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "latitude": pt.get("latitude"),
                 "longitude": pt.get("longitude"),
                 "measured_variables_count": mv_count,
-                "weather": pt.get("weather"),
-                "soil": pt.get("soil"),
-                "aqi": pt.get("aqi"),
-                "satellite": pt.get("satellite"),
+                "weather": _strip_forbidden_sensor_keys(pt.get("weather")),
+                "soil": _strip_forbidden_sensor_keys(pt.get("soil")),
+                "aqi": _strip_forbidden_sensor_keys(pt.get("aqi")),
+                "satellite": _sanitize_satellite_payload(pt.get("satellite")),
                 "flight_verdict": pt.get("flight_verdict"),
                 "sensors_connected": False,
                 "ingested_at": now_iso,
@@ -767,16 +1018,22 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         }
         user_points = [v for v in _CEBA_TRAINING_INDEX.values() if v["user_id"] == user_id]
         unique_hives = {v["hive_id"] for v in user_points}
-        body_hives_tracked = int(body.get("hives_tracked") or 0)
+        body_hives_tracked = _safe_clamped_int(body.get("hives_tracked"), 0, _MAX_HIVES_TRACKED)
         hives_tracked = max(len(unique_hives), len(hive_ids), body_hives_tracked)
-        body_hourly_count = int(body.get("hourly_points_count") or 0)
+        max_plausible_hive_hours = max(len(user_points), hives_tracked * 24)
+        body_hourly_count = _safe_clamped_int(body.get("hourly_points_count"), 0, max_plausible_hive_hours)
         full_hive_hours = max(len(user_points), body_hourly_count, hives_tracked * 24 if body_hives_tracked > 0 else 0)
         user_daily_vars = sum(int(v.get("measured_variables_count") or 40) for v in user_points)
-        body_daily_total = body.get("daily_datapoints_total")
-        if isinstance(body_daily_total, (int, float)) and body_daily_total > user_daily_vars:
-            user_daily_vars = int(body_daily_total)
-        body_avg_vars = int(body.get("avg_variables_per_hour") or 0)
+        body_avg_vars = _safe_clamped_int(body.get("avg_variables_per_hour"), 0, _MAX_VARS_PER_HOUR)
         avg_vars = body_avg_vars if body_avg_vars > 0 else (round(user_daily_vars / full_hive_hours) if full_hive_hours else 0)
+        avg_vars = max(0, min(_MAX_VARS_PER_HOUR, avg_vars))
+        max_plausible_daily_vars = max(
+            user_daily_vars,
+            full_hive_hours * (avg_vars if avg_vars > 0 else _MAX_VARS_PER_HOUR),
+        )
+        body_daily_total = _safe_clamped_int(body.get("daily_datapoints_total"), 0, max_plausible_daily_vars)
+        if body_daily_total > user_daily_vars:
+            user_daily_vars = body_daily_total
         if full_hive_hours > 0 and avg_vars > 0:
             user_daily_vars = max(user_daily_vars, full_hive_hours * avg_vars)
         latest_pt = points[0] if isinstance(points[0], dict) else {}
@@ -826,8 +1083,19 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         cap = max(1, min(2000, limit))
         rows = list(_CEBA_TRAINING_INDEX.values())[-cap:]
         if format.lower() == "json":
+            safe_rows = [
+                {
+                    **r,
+                    "weather": _strip_forbidden_sensor_keys(r.get("weather")),
+                    "soil": _strip_forbidden_sensor_keys(r.get("soil")),
+                    "aqi": _strip_forbidden_sensor_keys(r.get("aqi")),
+                    "satellite": _sanitize_satellite_payload(r.get("satellite")),
+                    "sensors_connected": False,
+                }
+                for r in rows
+            ]
             return JSONResponse(
-                content={"count": len(rows), "sensors_connected": False, "records": rows},
+                content={"count": len(safe_rows), "sensors_connected": False, "records": safe_rows},
                 headers=cors,
             )
         lines = []
@@ -837,10 +1105,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "input": {
                     "observed_hour": r.get("observed_hour"),
                     "gps": {"lat": r.get("latitude"), "lon": r.get("longitude")},
-                    "weather": r.get("weather"),
-                    "soil": r.get("soil"),
-                    "aqi": r.get("aqi"),
-                    "satellite": r.get("satellite"),
+                    "weather": _strip_forbidden_sensor_keys(r.get("weather")),
+                    "soil": _strip_forbidden_sensor_keys(r.get("soil")),
+                    "aqi": _strip_forbidden_sensor_keys(r.get("aqi")),
+                    "satellite": _sanitize_satellite_payload(r.get("satellite")),
                     "sensors_connected": False,
                 },
                 "output": {
@@ -859,13 +1127,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
     def _load_supabase_daily_user_reports() -> Dict[str, Dict[str, Any]]:
         """Read persistent per-user daily reports from Supabase REST when service credentials are configured."""
-        sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
-        sb_key = (
-            os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-            or os.environ.get("SUPABASE_ANON_KEY")
-            or os.environ.get("VITE_SUPABASE_ANON_KEY")
-            or ""
-        ).strip()
+        sb_url, sb_key = _beeyield_supabase_service_credentials()
         if not sb_url or not sb_key:
             return {}
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -890,15 +1152,17 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         if not isinstance(rows, list):
             return {}
 
-        # Deduplicate per (user_id, apiary_id), preferring today's report
+        # Deduplicate per (user_id, apiary_id), preferring today's report over older/other dates
         by_user_apiary: Dict[str, Dict[str, Any]] = {}
         for r in rows:
             if not isinstance(r, dict) or not r.get("user_id"):
                 continue
             key = f"{r['user_id']}::{r.get('apiary_id') or r.get('apiary_name') or 'default'}"
-            if key not in by_user_apiary or r.get("report_date") == today_str:
-                if key not in by_user_apiary:
-                    by_user_apiary[key] = r
+            existing = by_user_apiary.get(key)
+            if existing is None:
+                by_user_apiary[key] = r
+            elif r.get("report_date") == today_str and existing.get("report_date") != today_str:
+                by_user_apiary[key] = r
 
         agg: Dict[str, Dict[str, Any]] = {}
         for r in by_user_apiary.values():
@@ -1014,8 +1278,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         cors = strict_cors_headers(request)
         if not await _is_valid_cron_or_admin(request):
             return JSONResponse(status_code=404, content={"error": "Not found"}, headers=cors)
-        sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
-        sb_key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+        sb_url, sb_key = _beeyield_supabase_service_credentials()
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -1069,12 +1332,12 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 return False
 
         def _to_float(val: Any) -> Optional[float]:
-            if isinstance(val, (int, float)) and not math.isnan(val):
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
                 return float(val)
             if isinstance(val, str) and val.strip():
                 try:
                     f = float(val.strip())
-                    return f if not math.isnan(f) else None
+                    return f if math.isfinite(f) else None
                 except ValueError:
                     return None
             return None
@@ -1150,6 +1413,21 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             temps = [t for t in (hourly.get("temperature_2m") or [])[:24] if isinstance(t, (int, float))]
             rains = [r for r in (hourly.get("precipitation") or [])[:24] if isinstance(r, (int, float))]
             winds = [w for w in (hourly.get("wind_speed_10m") or [])[:24] if isinstance(w, (int, float))]
+            et0_vals = [e for e in (hourly.get("et0_fao_evapotranspiration") or [])[:24] if isinstance(e, (int, float))]
+            soil_m_vals = [m for m in (hourly.get("soil_moisture_3_to_9cm") or [])[:24] if isinstance(m, (int, float))]
+            rain_total = round(sum(rains), 1) if rains else 0.0
+            et0_total = round(sum(et0_vals), 1) if et0_vals else None
+            water_balance_mm = round(rain_total - et0_total, 1) if et0_total is not None else None
+            soil_moisture_pct = (
+                round((sum(soil_m_vals) / len(soil_m_vals)) * 100.0, 1) if soil_m_vals else None
+            )
+            normalized_sat_status = _normalize_db_satellite_status(sat.get("satellite_status"))
+            sat_ndmi = sat.get("ndmi_canopy_moisture") if normalized_sat_status == "valid" else None
+            sat_delta_14d = sat.get("ndvi_delta_14d") if normalized_sat_status == "valid" else None
+            dearth_risk = _derive_forage_dearth_risk(
+                sat_ndmi, sat_delta_14d, water_balance_mm, soil_moisture_pct
+            )
+            vars_per_hr = 48 if normalized_sat_status == "valid" else 39
             optimal_hrs = 0
             hourly_rows: List[Dict[str, Any]] = []
 
@@ -1170,16 +1448,28 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
                 for h in ap_hives[:25]:
                     hid = str(h.get("id"))
+                    h_lat = _to_float(h.get("latitude") if h.get("latitude") is not None else h.get("lat"))
+                    h_lon = _to_float(h.get("longitude") if h.get("longitude") is not None else h.get("lng"))
+                    has_hive_gps = (
+                        h_lat is not None
+                        and h_lon is not None
+                        and -90.0 <= h_lat <= 90.0
+                        and -180.0 <= h_lon <= 180.0
+                    )
+                    row_lat = round(float(h_lat), 5) if has_hive_gps else round(float(lat), 5)
+                    row_lon = round(float(h_lon), 5) if has_hive_gps else round(float(lon), 5)
+                    coord_src = "hive_gps" if has_hive_gps else "apiary_gps"
+                    obs_hour = f"{t_iso}:00Z" if len(t_iso) == 16 else t_iso
                     row = {
                         "user_id": uid,
                         "apiary_id": aid,
                         "hive_id": hid,
                         "hive_name": h.get("name") or h.get("hive_code") or "Hive",
-                        "observed_hour": f"{t_iso}:00Z" if len(t_iso) == 16 else t_iso,
+                        "observed_hour": obs_hour,
                         "report_date": today_str,
-                        "latitude": round(float(lat), 5),
-                        "longitude": round(float(lon), 5),
-                        "coordinate_source": "apiary_gps",
+                        "latitude": row_lat,
+                        "longitude": row_lon,
+                        "coordinate_source": coord_src,
                         "weather_source": "Open-Meteo + Copernicus Sentinel-2 L2A (Daily Cron)",
                         "temp_c": temp_c,
                         "feels_like_c": (hourly.get("apparent_temperature") or [None] * 24)[idx],
@@ -1203,7 +1493,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                         "soil_moisture_0_to_1": (hourly.get("soil_moisture_0_to_1cm") or [None] * 24)[idx],
                         "soil_moisture_3_to_9": (hourly.get("soil_moisture_3_to_9cm") or [None] * 24)[idx],
                         "soil_moisture_9_to_27": (hourly.get("soil_moisture_9_to_27cm") or [None] * 24)[idx],
-                        "satellite_status": sat.get("satellite_status") if sat.get("satellite_status") in ("valid", "cloud_masked", "awaiting_pass", "awaiting_cdse_credentials") else "awaiting_cdse_credentials",
+                        "satellite_status": normalized_sat_status,
                         "satellite_scene_date": sat.get("satellite_scene_date"),
                         "ndvi_core_250m": sat.get("ndvi_core_250m"),
                         "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
@@ -1211,12 +1501,52 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                         "flight_verdict": verdict,
                     }
                     hourly_rows.append(row)
+                    dedup_key = f"{uid}:{hid}:{obs_hour}"
+                    if len(_CEBA_TRAINING_INDEX) > 5000:
+                        _CEBA_TRAINING_INDEX.clear()
+                    _CEBA_TRAINING_INDEX[dedup_key] = {
+                        "user_id": uid,
+                        "apiary_id": aid,
+                        "hive_id": hid,
+                        "hive_name": row["hive_name"],
+                        "observed_hour": obs_hour,
+                        "report_date": today_str,
+                        "latitude": row_lat,
+                        "longitude": row_lon,
+                        "measured_variables_count": vars_per_hr,
+                        "weather": {
+                            "temp_c": temp_c,
+                            "humidity_pct": row["humidity_pct"],
+                            "vpd_kpa": row["vpd_kpa"],
+                            "wind_10m_kph": wind_kph,
+                            "wind_80m_kph": row["wind_80m_kph"],
+                            "pressure_msl_hpa": row["pressure_msl_hpa"],
+                            "precip_mm": precip_mm,
+                            "et0_mm": row["et0_mm"],
+                        },
+                        "soil": {
+                            "temp_6cm_c": row["soil_temp_6cm_c"],
+                            "moisture_3_to_9": row["soil_moisture_3_to_9"],
+                        },
+                        "aqi": None,
+                        "satellite": {
+                            "status": normalized_sat_status,
+                            "ndvi_core_250m": sat.get("ndvi_core_250m"),
+                            "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
+                            "evi_forage_1500m": sat.get("evi_forage_1500m"),
+                            "ndmi_canopy_moisture": sat.get("ndmi_canopy_moisture"),
+                            "yellowness_bloom_index": sat.get("yellowness_bloom_index"),
+                            "cloud_cover_pct": sat.get("cloud_cover_pct"),
+                        },
+                        "flight_verdict": verdict,
+                        "sensors_connected": False,
+                        "ingested_at": now_iso,
+                    }
 
             # Upsert hourly rows (automatically fires DB trigger trg_enqueue_ceba_training_hourly -> ceba_training_datapoints!)
             for chunk_start in range(0, min(len(hourly_rows), 480), 200):
                 _sb_upsert("user_hourly_hive_datapoints", hourly_rows[chunk_start:chunk_start + 200], "user_id,hive_id,observed_hour")
 
-            vars_per_hr = 48 if sat.get("satellite_status") == "valid" else 39
             hive_hours_total = len(ap_hives) * min(24, len(times))
             daily_vars_est = hive_hours_total * vars_per_hr
             _sb_upsert(
@@ -1233,11 +1563,11 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     "min_temp_c": round(min(temps), 1) if temps else None,
                     "max_temp_c": round(max(temps), 1) if temps else None,
                     "optimal_flight_hours": optimal_hrs,
-                    "rain_mm": round(sum(rains), 1) if rains else 0,
+                    "rain_mm": rain_total,
                     "max_wind_kph": round(max(winds), 1) if winds else None,
-                    "satellite_status": sat.get("satellite_status") or "awaiting_cdse_credentials",
+                    "satellite_status": normalized_sat_status,
                     "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
-                    "forage_dearth_risk": "low",
+                    "forage_dearth_risk": dearth_risk,
                     "summary_text": f"Automated daily CEBA AI sync: {daily_vars_est:,} live data points across {len(ap_hives)} hive(s), {optimal_hrs}h optimal flight.",
                 }],
                 "user_id,apiary_id,report_date",
@@ -1365,7 +1695,6 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         Strictly verified server-side via JWT for sole admin only.
         Returns 404 Not Found for any unauthorized caller.
         """
-        from api._admin_beeyield import _allowed_admin_emails
         cors = strict_cors_headers(request)
         _, err_resp = await _require_admin_user(request)
         if err_resp is not None:
@@ -1387,7 +1716,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "daily_datapoints_total": int(u.get("daily_datapoints_total") or 0),
                 "model_version": model.get("model_version") or f"ceba-user-{summary['report_date']}",
                 "training_status": "trained_automatically" if (u.get("daily_datapoints_total") or 0) > 0 else model.get("training_status", "awaiting_data"),
-                "trained_at": model.get("trained_at") or u.get("last_synced_at"),
+                "trained_at": model.get("last_trained_at") or model.get("trained_at") or u.get("last_synced_at"),
                 "latest_location": u.get("latest_location"),
                 "sensors_connected": False,
             })
@@ -1426,15 +1755,27 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             return JSONResponse(status_code=400, content={"error": "user_id is required"}, headers=cors)
         if uid != str(auth_user["id"]).strip() and not _is_admin_user_payload(auth_user):
             return JSONResponse(status_code=403, content={"error": "Forbidden"}, headers=cors)
-        target_date = (date or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()[:10]
+        raw_date = (date or "").strip()
+        if raw_date:
+            if not _ISO_DATE_RE.match(raw_date):
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "Invalid date format; expected YYYY-MM-DD"},
+                    headers=cors,
+                )
+            try:
+                datetime.strptime(raw_date, "%Y-%m-%d")
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "Invalid calendar date; expected YYYY-MM-DD"},
+                    headers=cors,
+                )
+            target_date = raw_date
+        else:
+            target_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-        sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
-        sb_key = (
-            os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-            or os.environ.get("SUPABASE_ANON_KEY")
-            or os.environ.get("VITE_SUPABASE_ANON_KEY")
-            or ""
-        ).strip()
+        sb_url, sb_key = _beeyield_supabase_service_credentials()
 
         daily_reports: List[Dict[str, Any]] = []
         hourly_samples: List[Dict[str, Any]] = []

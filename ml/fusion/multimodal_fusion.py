@@ -31,13 +31,11 @@ try:
     from fusion.hive_air_phenology import (  # type: ignore
         AirTrajectoryState,
         HiveAirPhenology,
-        compute_hive_air_phenology,
     )
 except ImportError:
     from ml.fusion.hive_air_phenology import (  # type: ignore
         AirTrajectoryState,
         HiveAirPhenology,
-        compute_hive_air_phenology,
     )
 
 
@@ -468,24 +466,38 @@ class BayesianLogOddsFuser:
         prior: float,
         evidences: Sequence[ModalityEvidence],
     ) -> BayesianFusionResult:
-        prior_logit = _logit(prior)
-        total_possible_weight = sum(max(e.weight, 0.0) for e in evidences)
+        safe_prior = prior if math.isfinite(prior) else 0.5
+        prior_logit = _logit(safe_prior)
+        total_possible_weight = sum(
+            max(e.weight, 0.0)
+            for e in evidences
+            if math.isfinite(e.weight)
+            and math.isfinite(e.quality)
+            and math.isfinite(e.probability)
+        )
         fused_logit = prior_logit
         active: List[ModalityEvidence] = []
         effective_weight = 0.0
 
         for ev in evidences:
+            if (
+                not math.isfinite(ev.probability)
+                or not math.isfinite(ev.quality)
+                or not math.isfinite(ev.weight)
+            ):
+                continue
             if ev.quality < self.min_quality_threshold or ev.weight <= 0.0:
                 continue
+            p = min(max(ev.probability, 0.0), 1.0)
             q = min(max(ev.quality, 0.0), 1.0)
-            fused_logit += ev.weight * q * (_logit(ev.probability) - prior_logit)
+            fused_logit += ev.weight * q * (_logit(p) - prior_logit)
             effective_weight += ev.weight * q
             active.append(ev)
 
         fused_prob = _sigmoid(fused_logit)
 
         if len(active) >= 2:
-            probs = [e.probability for e in active]
+            probs = [min(max(e.probability, 0.0), 1.0) for e in active]
             disagreement = float(max(probs) - min(probs))
         else:
             disagreement = 0.0
@@ -541,6 +553,11 @@ class MultimodalFusionEngine:
         sound: SoundObservation,
         thermal: ThermalPhenology,
     ) -> None:
+        if not math.isfinite(timestamp_s):
+            return
+        if state.last_eval_epoch_s is not None and timestamp_s < state.last_eval_epoch_s:
+            # Guard out-of-order / replayed telemetry so persistence clocks never rewind
+            return
         dt_hours = 0.0
         if state.last_eval_epoch_s is not None and timestamp_s > state.last_eval_epoch_s:
             dt_hours = min((timestamp_s - state.last_eval_epoch_s) / 3600.0, 2.0)
@@ -1478,6 +1495,7 @@ class MultimodalFusionEngine:
             ("robbing", rob_fusion),
             ("disturbance", dist_fusion),
             ("prime_swarm", swarm_fusion),
+            ("cast_swarm", cast_fusion),
             ("dearth_absconding", dearth_fusion),
         ]
         if not queen_suppressed:

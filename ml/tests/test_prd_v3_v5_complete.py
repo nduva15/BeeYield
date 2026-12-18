@@ -253,3 +253,127 @@ def test_prd06_leakage_free_cv_calibration_stress_active_learning_and_release_ga
     })
     assert gate_pass["release_approved"] is True
     assert gate_pass["failed_gates"] == []
+
+
+def test_prd08_active_learning_dedup_verification_stamping_and_anti_hallucination_export(
+    tmp_path: Path,
+) -> None:
+    q = ActiveLearningQueue(tmp_path / "al_prd08.jsonl")
+
+    # 1. Enqueue + deduplication on identical sample_id
+    r1 = q.enqueue(
+        "al-100",
+        "KIB-01",
+        0.74,
+        "varroa_visible",
+        apiary_id="APIARY-MAKUENI-01",
+        source="edge_pipeline",
+    )
+    r1_dup = q.enqueue(
+        "al-100",
+        "KIB-01",
+        0.79,
+        "varroa_visible",
+        apiary_id="APIARY-MAKUENI-01",
+    )
+    assert r1 is not None and r1_dup is not None
+    assert r1_dup["calibrated_prob"] == r1["calibrated_prob"]
+    assert r1["verification_status"] == "pending"
+
+    # 2. Raw LLM / uncorroborated source cannot self-promote to corroborated_multimodal
+    r_llm = q.enqueue(
+        "al-raw-llm",
+        "KIB-02",
+        0.70,
+        "robbing_behavior",
+        source="raw_llm",
+        verification_status="corroborated_multimodal",
+    )
+    assert r_llm is not None and r_llm["verification_status"] == "pending"
+
+    # 3. Legitimate corroborated multimodal sample
+    r_corr = q.enqueue(
+        "al-corr-1",
+        "KIB-03",
+        0.82,
+        "swarm_urgent",
+        modality_disagreement=False,
+        source="fusion_engine",
+        verification_status="corroborated_multimodal",
+    )
+    assert r_corr is not None and r_corr["verification_status"] == "corroborated_multimodal"
+
+    # 4. Unsure & False Alarm samples
+    q.enqueue("al-unsure", "KIB-04", 0.68, "dwv_visible")
+    q.enqueue("al-false-alarm", "KIB-05", 0.77, "ant_intrusion")
+
+    assert q.record_verification(
+        "al-100",
+        "Confirmed",
+        verified_label="varroa_visible",
+        verified_by="farmer-timothy",
+        alcohol_wash_mites_per_100=3.2,
+    ) is True
+    assert q.record_verification("al-false-alarm", "False Alarm", verified_by="farmer-grace") is True
+    assert q.record_verification("al-unsure", "Unsure", verified_by="farmer-grace") is True
+
+    items_by_id = {it["sample_id"]: it for it in q.list_items()}
+    assert len(items_by_id) == 5
+    assert items_by_id["al-100"]["verification_status"] == "farmer_verified"
+    assert items_by_id["al-100"]["is_true_positive"] is True
+    assert items_by_id["al-100"]["alcohol_wash_mites_per_100"] == 3.2
+    assert items_by_id["al-false-alarm"]["verification_status"] == "farmer_verified"
+    assert items_by_id["al-false-alarm"]["is_true_positive"] is False
+    assert items_by_id["al-unsure"]["verification_status"] == "unsure"
+    assert items_by_id["al-unsure"]["is_true_positive"] is None
+
+    # 5. Export strictly blocks pending, unsure, and raw_llm records
+    export_path = tmp_path / "verified_export.jsonl"
+    exported = q.export_verified_records(export_path)
+    exported_ids = {r["sample_id"] for r in exported}
+    assert exported_ids == {"al-100", "al-false-alarm", "al-corr-1"}
+    assert export_path.exists()
+    assert len(export_path.read_text(encoding="utf-8").splitlines()) == 3
+    assert ActiveLearningQueue.is_eligible_for_training(
+        {"verification_status": "farmer_verified", "farmer_verification": None}
+    ) is False
+
+    # 6. Canonical PRD-08 LLM / single-sensor sources cannot self-promote without farmer verification
+    for untrusted_src in ("ceba_chat", "beevision", "framesense", "fusion_disagreement"):
+        rec = q.enqueue(
+            f"al-src-{untrusted_src}",
+            "KIB-06",
+            0.72,
+            "varroa_visible",
+            source=untrusted_src,
+            verification_status="corroborated_multimodal",
+        )
+        assert rec is not None
+        assert rec["verification_status"] == "pending"
+        assert ActiveLearningQueue.is_eligible_for_training(
+            {
+                "source": untrusted_src,
+                "verification_status": "corroborated_multimodal",
+                "modality_disagreement": False,
+            }
+        ) is False
+
+    # Contradictory corroborated_multimodal + modality_disagreement=True must be rejected
+    assert ActiveLearningQueue.is_eligible_for_training(
+        {
+            "source": "fusion_engine",
+            "verification_status": "corroborated_multimodal",
+            "modality_disagreement": True,
+        }
+    ) is False
+
+    # Non-finite probability with modality_disagreement still produces finite valid JSON
+    rec_nan = q.enqueue(
+        "al-nan-prob",
+        "KIB-07",
+        float("nan"),
+        "robbing_behavior",
+        modality_disagreement=True,
+    )
+    assert rec_nan is not None
+    assert 0.0 <= rec_nan["calibrated_prob"] <= 1.0

@@ -18,6 +18,8 @@ Covers Agent 17A P0/P1 backend fixes:
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -530,3 +532,331 @@ def test_knowledge_corpus_runtime_scrubbing_and_bilingual_rag():
 
     rag_block = ceba_knowledge.build_rag_context_block("kuhama kwa nyuki kiangazi")
     assert "[KB:east-africa-absconding-and-heat-stress]" in rag_block
+
+
+# ==============================================================================
+# 7. PRD-14 Wave 2 Security, Isolation, Notification & Multimodal Client Contracts
+# ==============================================================================
+
+
+def _run_ts_runtime_probe(entry_file: Path, runner_js: str, tmp_path: Path) -> Dict[str, Any]:
+    """Bundles a TypeScript module with local esbuild and runs a Node assertion script."""
+    esbuild_bin = ROOT / "node_modules" / ".bin" / ("esbuild.cmd" if sys.platform == "win32" else "esbuild")
+    node_bin = shutil.which("node")
+    if not esbuild_bin.exists() or not node_bin:
+        pytest.skip("Local esbuild/node toolchain unavailable for TS runtime probe")
+
+    bundle_path = tmp_path / f"{entry_file.stem}.mjs"
+    build = subprocess.run(
+        [
+            str(esbuild_bin),
+            str(entry_file),
+            "--bundle",
+            "--format=esm",
+            "--platform=node",
+            "--alias:@=" + str(ROOT / "src"),
+            "--external:@supabase/supabase-js",
+            f"--outfile={bundle_path}",
+        ],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert build.returncode == 0, f"esbuild failed for {entry_file}: {build.stderr}"
+
+    probe_path = tmp_path / f"probe_{entry_file.stem}.mjs"
+    probe_path.write_text(
+        runner_js.replace("__BUNDLE_URL__", bundle_path.as_uri()),
+        encoding="utf-8",
+    )
+    run = subprocess.run(
+        [node_bin, str(probe_path)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == 0, f"Node probe failed for {entry_file}:\nSTDOUT: {run.stdout}\nSTDERR: {run.stderr}"
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+def test_admin_digest_edge_function_security_invariants():
+    edge_src = (ROOT / "supabase" / "functions" / "admin-ceba-daily-digest" / "index.ts").read_text(
+        encoding="utf-8"
+    )
+    # No wildcard CORS; echoes matched allowlisted origin + Vary: Origin
+    assert '"Access-Control-Allow-Origin": "*"' not in edge_src
+    assert "'Access-Control-Allow-Origin': '*'" not in edge_src
+    assert '"Vary": "Origin"' in edge_src
+    assert "DEFAULT_ALLOWED_ORIGINS" in edge_src
+
+    # Pre-DB/pre-Resend authentication via constant-time X-Cron-Secret or verified Supabase admin JWT
+    auth_pos = edge_src.index("const auth = await authenticateRequest(req)")
+    db_pos = edge_src.index('supabase.from("orders")')
+    resend_pos = edge_src.index("https://api.resend.com/emails")
+    assert auth_pos < db_pos < resend_pos
+    assert "constantTimeEquals" in edge_src
+    assert "authClient.auth.getUser(token)" in edge_src
+
+    # Recipient allowlist fails closed with 403; no retired /admin URL; caller HTML restricted & validated
+    assert "recipientAllowlist" in edge_src
+    assert "https://www.beeyield.com/admin" not in edge_src
+    assert "PRIVATE_ADMIN_URL" in edge_src
+    assert 'auth.mode === "admin_jwt"' in edge_src
+    assert "validateCallerHtml" in edge_src
+    assert "escapeHtml" in edge_src
+
+
+def test_admin_ceba_service_html_escaping_and_private_admin_url(tmp_path):
+    service_path = ROOT / "src" / "services" / "adminCebaService.ts"
+    service_src = service_path.read_text(encoding="utf-8")
+    assert "https://www.beeyield.com/admin" not in service_src
+    assert "PRIVATE_ADMIN_PATH" in service_src
+    assert "Authorization: `Bearer ${token}`" in service_src
+
+    # Bundle a minimal shim so Vite import.meta.env & @/lib/supabase resolve cleanly in Node
+    shim_entry = tmp_path / "admin_service_harness.ts"
+    shim_entry.write_text(
+        f'import {{ buildAdminDailyDigestHtml }} from "{service_path.as_posix()}";\n'
+        "export { buildAdminDailyDigestHtml };\n",
+        encoding="utf-8",
+    )
+    esbuild_bin = ROOT / "node_modules" / ".bin" / ("esbuild.cmd" if sys.platform == "win32" else "esbuild")
+    node_bin = shutil.which("node")
+    if not esbuild_bin.exists() or not node_bin:
+        pytest.skip("Local esbuild/node toolchain unavailable")
+
+    mock_supabase = tmp_path / "mock_supabase.ts"
+    mock_supabase.write_text(
+        "export const supabaseBeeYield = null;\n"
+        "export const supabaseCEBA = null;\n"
+        "export const supabaseShop = null;\n",
+        encoding="utf-8",
+    )
+    mock_constants = tmp_path / "mock_constants.ts"
+    mock_constants.write_text(
+        'export const PRIVATE_ADMIN_PATH = "/vault-ops-99";\n',
+        encoding="utf-8",
+    )
+    bundle_path = tmp_path / "admin_service.mjs"
+    build = subprocess.run(
+        [
+            str(esbuild_bin),
+            str(shim_entry),
+            "--bundle",
+            "--format=esm",
+            "--platform=node",
+            f"--alias:@/lib/supabase={mock_supabase}",
+            f"--alias:@/config/constants={mock_constants}",
+            f"--outfile={bundle_path}",
+        ],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert build.returncode == 0, build.stderr
+
+    probe = tmp_path / "probe_admin_html.mjs"
+    probe.write_text(
+        f"""
+import {{ buildAdminDailyDigestHtml }} from "{bundle_path.as_uri()}";
+const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
+const out = buildAdminDailyDigestHtml({{
+  orders24h: [{{ customer_name: xss, total_amount: 1500, status: '<b>paid</b>' }}],
+  pendingOrders: [],
+  orders24hRevenueKes: 1500,
+  totalOrdersCount: 1,
+  contacts24h: [{{ name: xss, email: 'a@b.com" onclick="x()', subject: '<svg onload=1>' }}],
+  openContacts: [],
+  totalContactsCount: 1,
+  subscribers24h: [{{ email: '<script>s()</script>@evil.test' }}],
+  totalSubscribersCount: 1,
+  pollination24h: [],
+  pendingPollination: [],
+  totalPollinationCount: 0,
+}});
+console.log(JSON.stringify({{ html: out.html }}));
+""",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node_bin, str(probe)], capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stderr
+    html = json.loads(run.stdout.strip().splitlines()[-1])["html"]
+    assert "<script>" not in html
+    assert "<img src=x" not in html
+    assert "<svg onload=1>" not in html
+    assert "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;" in html
+    assert "https://www.beeyield.com/vault-ops-99" in html
+    assert "https://www.beeyield.com/admin" not in html
+
+
+def test_bloom_pollination_bridge_cross_user_isolation_and_logout_clear(tmp_path):
+    result = _run_ts_runtime_probe(
+        ROOT / "src" / "lib" / "bloom-pollination-bridge.ts",
+        """
+const store = new Map();
+const events = [];
+globalThis.window = {
+  dispatchEvent(ev) { events.push(ev.detail); },
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.CustomEvent = class CustomEvent {
+  constructor(type, init) { this.type = type; this.detail = init?.detail; }
+};
+globalThis.localStorage = {
+  get length() { return store.size; },
+  key(i) { return Array.from(store.keys())[i] ?? null; },
+  getItem(k) { return store.has(k) ? store.get(k) : null; },
+  setItem(k, v) { store.set(k, String(v)); },
+  removeItem(k) { store.delete(k); },
+};
+
+const mod = await import("__BUNDLE_URL__");
+
+// Corrupted primary key must not prevent resolving secondary valid session key
+localStorage.setItem("sb-auth-token-beeyield", "{bad-json");
+localStorage.setItem("sb-auth-token-ceba", JSON.stringify({ user: { id: "user-a" } }));
+const resolvedAfterBadKey = mod.resolveActiveUserScope();
+
+// User A saves bloom & scenario without explicit userId -> scoped to user-a
+mod.saveLinkedBloomPhenology({ cropIdOrName: "mango", intensity: 75, region: "Makueni" });
+const hasUnscopedBloom = localStorage.getItem("beeyield_linked_bloom_phenology_v1") !== null;
+const userABloom = mod.getLinkedBloomPhenology("user-a");
+
+// Switch active session to User B -> MUST NOT see User A's bloom
+localStorage.setItem("sb-auth-token-beeyield", JSON.stringify({ user: { id: "user-b" } }));
+const userBBloomBefore = mod.getLinkedBloomPhenology();
+const guestBloom = mod.getLinkedBloomPhenology("guest");
+
+// Legacy unscoped record tagged for user-b is readable ONLY by user-b, never user-a
+localStorage.setItem("beeyield_linked_bloom_phenology_v1", JSON.stringify({ userId: "user-b", cropId: "avocado", cropName: "Avocado" }));
+const legacyForB = mod.getLinkedBloomPhenology("user-b");
+const legacyForA = mod.getLinkedBloomPhenology("user-c");
+
+// Logout cleanup clears scoped keys cleanly
+mod.clearScopedBloomPollinationStorage("user-a");
+const userAAfterClear = mod.getLinkedBloomPhenology("user-a");
+
+console.log(JSON.stringify({
+  resolvedAfterBadKey,
+  hasUnscopedBloom,
+  userABloomCrop: userABloom?.cropId ?? null,
+  userABloomUid: userABloom?.userId ?? null,
+  userBBloomBefore,
+  guestBloom,
+  legacyForBCrop: legacyForB?.cropId ?? null,
+  legacyForA,
+  userAAfterClear,
+}));
+""",
+        tmp_path,
+    )
+    assert result["resolvedAfterBadKey"] == "user-a"
+    assert result["hasUnscopedBloom"] is False
+    assert result["userABloomCrop"] == "mango"
+    assert result["userABloomUid"] == "user-a"
+    assert result["userBBloomBefore"] is None
+    assert result["guestBloom"] is None
+    assert result["legacyForBCrop"] == "avocado"
+    assert result["legacyForA"] is None
+    assert result["userAAfterClear"] is None
+
+
+def test_notification_beevision_routing_and_related_tools_wiring(tmp_path):
+    result = _run_ts_runtime_probe(
+        ROOT / "src" / "lib" / "cebaNotificationPrompt.ts",
+        """
+const mod = await import("__BUNDLE_URL__");
+const cases = {
+  beevision: mod.resolveNotificationAction({
+    title: "BeeVision Alert · Hive K-04 — Varroa Screening",
+    message: "Varroa mites flagged in comb photo for Hive K-04",
+    category: "hive-alert",
+  }),
+  framesense: mod.resolveNotificationAction({
+    title: "FrameSense Brood Solidity Drop",
+    message: "Spotty brood detected on brood frame scan",
+  }),
+  foulbrood: mod.resolveNotificationAction({
+    title: "Suspected Foulbrood Screening",
+    message: "Hive K-09 flagged abnormal capped cells",
+  }),
+  sound: mod.resolveNotificationAction({
+    title: "Acoustic Alert · Hive K-01",
+    message: "Queen piping detected during hive scan",
+  }),
+  sensor: mod.resolveNotificationAction({
+    title: "Brood Temp Alert",
+    message: "Hive sensor threshold exceeded 37.5C",
+  }),
+};
+console.log(JSON.stringify(cases));
+""",
+        tmp_path,
+    )
+    assert result["beevision"]["tab"] == "beevision-lab"
+    assert result["framesense"]["tab"] == "beevision-lab"
+    assert result["foulbrood"]["tab"] == "beevision-lab"
+    assert result["sound"]["tab"] == "sound-analysis"
+    assert result["sensor"]["tab"] == "hive-health"
+
+    popover_src = (ROOT / "src" / "components" / "beeyield" / "NotificationsPopover.tsx").read_text(
+        encoding="utf-8"
+    )
+    assert "normalizeRelatedTools(n.relatedTools)" in popover_src
+    assert "selectedItem.relatedTools.map(" in popover_src
+    assert "resolvePrimaryAction" in popover_src
+
+
+def test_lovable_index_multimodal_and_auth_contract_matches_beegpt_server():
+    lovable_src = (
+        ROOT / "src" / "components" / "beeyield" / "lovable_ai" / "LovableIndex.tsx"
+    ).read_text(encoding="utf-8")
+    # Media-only submit, 4 MB image & 6 MB audio raw server caps matching api/_beegpt.py
+    assert "MAX_SERVER_IMAGE_BYTES = 4 * 1024 * 1024" in lovable_src
+    assert "MAX_SERVER_AUDIO_BYTES = 6 * 1024 * 1024" in lovable_src
+    assert "DEFAULT_IMAGE_PROMPT" in lovable_src
+    assert "DEFAULT_AUDIO_PROMPT" in lovable_src
+    assert "(!input.trim() && !attachedImage && !attachedAudio) || isLoading" in lovable_src
+    # Embedded dashboard routing via TOOL_CATALOG
+    assert "onTabChange(tool.dashboardTab)" in lovable_src
+    # Client-side BeeSound DSP + structured CV/DSP telemetry preservation + Bearer auth
+    assert "buildCebaAcousticSummary" in lovable_src
+    assert "beeVisionReport: structuredBeeVisionReport" in lovable_src
+    assert "beeSoundReport: beeSoundReport" in lovable_src
+    assert 'headers["Authorization"] = `Bearer ${accessToken}`' in lovable_src
+
+    # Verify backend accepts the exact structured shapes emitted by LovableIndex.tsx
+    sample_tel = {
+        "user": {"id": "usr-42", "name": "Grace", "isGuest": False},
+        "beeVisionReport": {
+            "summary_text": "[BeeVision Scientific CV Report] Health 72/100",
+            "health_score": 72,
+            "health_status": "Warning",
+            "bee_count": 140,
+            "pest_count": 3,
+            "disease_indicators": [{"name": "Varroa", "confidence": 0.81}],
+            "scientific_metrics": {"brood_solidity_pct": 68.4},
+            "recommendations": ["Confirm with 300-bee alcohol wash"],
+        },
+        "beeSoundReport": {
+            "dominant_hz": 412,
+            "predicted_state": "Swarming",
+            "confidence": 0.78,
+            "piping_detected": True,
+            "summary_text": "[BeeSound Acoustic Screening] State: Swarming (78% calibrated score)",
+        },
+    }
+    compact = beegpt.compact_telemetry_context(sample_tel)
+    assert compact["beeVisionReport"]["pest_count"] == 3
+    assert compact["beeSoundReport"]["dominant_hz"] == 412
+    assert beegpt._has_private_or_live_context(compact) is True
+    prompt = beegpt.build_beegpt_system_prompt(
+        compact,
+        user_query="Analyze this attached hive audio recording for swarming, queen state, and colony stress.",
+    )
+    assert "BeeVision Scientific CV Report" in prompt
+    assert "BeeSound Acoustic Screening" in prompt

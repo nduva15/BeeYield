@@ -116,8 +116,10 @@ def evaluate_release_gates(
         reasons.append(f"INT8 Macro-F1 drop {f1_drop:.4f} exceeds max {thresholds.max_int8_f1_drop:.4f}")
     if ece_shift > thresholds.max_int8_ece_shift:
         reasons.append(f"INT8 ECE shift {ece_shift:.4f} exceeds max {thresholds.max_int8_ece_shift:.4f}")
-    if brier_after > brier_before:
-        reasons.append(f"Post-calibration Brier {brier_after:.4f} did not improve over {brier_before:.4f}")
+    if brier_after >= brier_before:
+        reasons.append(
+            f"Post-calibration Brier {brier_after:.4f} did not strictly improve over {brier_before:.4f}"
+        )
 
     return ReleaseGateAudit(
         passed=len(reasons) == 0,

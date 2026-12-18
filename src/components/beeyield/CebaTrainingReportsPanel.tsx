@@ -48,6 +48,33 @@ export interface CebaTrainingReportsPanelProps {
   className?: string;
 }
 
+async function getActiveAdminBearerToken(): Promise<string> {
+  for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
+    try {
+      const sessionResp = await (client as any)?.auth?.getSession?.();
+      const accessToken = sessionResp?.data?.session?.access_token;
+      if (accessToken) {
+        return String(accessToken);
+      }
+    } catch {
+      // try next client
+    }
+  }
+  return "";
+}
+
+function formatTrainedTimestamp(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return "—";
+  return new Date(ts).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> = ({
   forceVisible = false,
   className = "",
@@ -66,23 +93,16 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     setLoading(true);
     setError(null);
     try {
-      let token = "";
-      for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
-        try {
-          const sessionResp = await (client as any)?.auth?.getSession?.();
-          const accessToken = sessionResp?.data?.session?.access_token;
-          if (accessToken) {
-            token = accessToken;
-            break;
-          }
-        } catch {
-          // try next client
-        }
-      }
+      const token = await getActiveAdminBearerToken();
       const res = await fetch(`${API_BASE_URL}/ceba/training/reports`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) {
+        if (res.status === 401 || res.status === 404) {
+          throw new Error(
+            "Sole-admin verification required. Please sign in with the authorized admin account to view CEBA AI training reports."
+          );
+        }
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error || `HTTP ${res.status}`);
       }
@@ -103,25 +123,16 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     setTrainingNow(true);
     setError(null);
     try {
-      let token = "";
-      for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
-        try {
-          const sessionResp = await (client as any)?.auth?.getSession?.();
-          const accessToken = sessionResp?.data?.session?.access_token;
-          if (accessToken) {
-            token = accessToken;
-            break;
-          }
-        } catch {
-          // try next client
-        }
-      }
+      const token = await getActiveAdminBearerToken();
       const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       const syncRes = await fetch(`${API_BASE_URL}/ceba/training/daily-sync`, {
         method: "POST",
         headers: authHeaders,
       });
       if (!syncRes.ok) {
+        if (syncRes.status === 401 || syncRes.status === 404) {
+          throw new Error("Sole-admin authorization required to trigger daily CEBA AI sync.");
+        }
         const j = await syncRes.json().catch(() => ({}));
         throw new Error(j.error || `Daily sync failed (HTTP ${syncRes.status})`);
       }
@@ -131,6 +142,9 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
         body: JSON.stringify({}),
       });
       if (!trainRes.ok) {
+        if (trainRes.status === 401 || trainRes.status === 404) {
+          throw new Error("Sole-admin authorization required to run CEBA AI training.");
+        }
         const j = await trainRes.json().catch(() => ({}));
         throw new Error(j.error || `Training trigger failed (HTTP ${trainRes.status})`);
       }
@@ -256,6 +270,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
                   <th className="px-3 py-2 text-right font-semibold">Hives</th>
                   <th className="px-3 py-2 text-right font-semibold">Daily Points Trained</th>
                   <th className="px-3 py-2 text-left font-semibold">Model Version</th>
+                  <th className="px-3 py-2 text-left font-semibold">Trained At</th>
                   <th className="px-3 py-2 text-left font-semibold">Status</th>
                 </tr>
               </thead>
@@ -272,6 +287,9 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
                         {row.daily_datapoints_total.toLocaleString()}
                       </td>
                       <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{row.model_version}</td>
+                      <td className="px-3 py-2 text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
+                        {formatTrainedTimestamp(row.trained_at)}
+                      </td>
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                           {row.training_status}
@@ -281,7 +299,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-3 py-4 text-center text-muted-foreground">
+                    <td colSpan={7} className="px-3 py-4 text-center text-muted-foreground">
                       No per-user training records synced yet today — click &quot;Sync &amp; Train Now&quot;.
                     </td>
                   </tr>

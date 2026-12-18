@@ -40,8 +40,11 @@ export interface CebaTrainedPollinationProfile {
   latestEt0Mm: number | null;
   latestWaterBalanceMm: number | null;
   forageDearthRisk: "low" | "moderate" | "high";
-  // Live Copernicus Sentinel-2 L2A satellite metrics (null if unavailable)
+  // Live Copernicus Sentinel-2 L2A satellite metrics (null if unavailable or cloud-masked)
   satelliteStatus: string;
+  satelliteSceneDate?: string | null;
+  satelliteSceneAgeDays?: number | null;
+  satelliteCloudCoverPct?: number | null;
   ndviCore250m: number | null;
   ndviForage1500m: number | null;
   ndviDelta14d: number | null;
@@ -121,15 +124,24 @@ export function buildCebaTrainedPollinationProfile(params: {
     (reportFlightAvg ?? liveOptimalHours ?? 6.5).toFixed(1)
   );
 
-  const ndvi1500 =
-    params.forage?.ndvi_forage_1500m ?? latestReport?.ndvi_forage_1500m ?? null;
-  const ndvi250 = params.forage?.ndvi_core_250m ?? null;
-  const ndviDelta14d = params.forage?.ndvi_delta_14d ?? null;
-  const evi1500 = params.forage?.evi_forage_1500m ?? null;
-  const ndmi = params.forage?.ndmi_canopy_moisture ?? null;
-  const bloomIdx = params.forage?.yellowness_bloom_index ?? null;
   const satStatus =
     params.forage?.satellite_status || latestReport?.satellite_status || "awaiting_cdse_credentials";
+  const hasValidForageSat = params.forage?.satellite_status === "valid";
+  const hasValidReportSat = !params.forage && latestReport?.satellite_status === "valid";
+
+  const ndvi1500 = hasValidForageSat
+    ? (params.forage?.ndvi_forage_1500m ?? null)
+    : hasValidReportSat
+      ? (latestReport?.ndvi_forage_1500m ?? null)
+      : null;
+  const ndvi250 = hasValidForageSat ? (params.forage?.ndvi_core_250m ?? null) : null;
+  const ndviDelta14d = hasValidForageSat ? (params.forage?.ndvi_delta_14d ?? null) : null;
+  const evi1500 = hasValidForageSat ? (params.forage?.evi_forage_1500m ?? null) : null;
+  const ndmi = hasValidForageSat ? (params.forage?.ndmi_canopy_moisture ?? null) : null;
+  const bloomIdx = hasValidForageSat ? (params.forage?.yellowness_bloom_index ?? null) : null;
+  const satelliteSceneDate = params.forage?.satellite_scene_date ?? null;
+  const satelliteSceneAgeDays = params.forage?.scene_age_days ?? null;
+  const satelliteCloudCoverPct = params.forage?.cloud_cover_pct ?? null;
 
   const soilMoisturePct =
     params.weather?.soil?.moisture3to9 !== undefined
@@ -142,13 +154,25 @@ export function buildCebaTrainedPollinationProfile(params: {
   const currentTempC = params.weather?.currentTemp ?? null;
   const humidityPct = params.weather?.currentHumidity ?? null;
 
-  const dearthRisk: "low" | "moderate" | "high" =
-    latestReport?.forage_dearth_risk ||
-    (waterBal !== null && waterBal < -6 && (soilMoisturePct ?? 50) < 15
+  const hasLiveRiskInputs =
+    ndmi !== null || ndviDelta14d !== null || waterBal !== null || soilMoisturePct !== null;
+  const derivedDearthRisk: "low" | "moderate" | "high" =
+    (ndmi !== null && ndmi < 0.0) ||
+    (ndmi !== null && ndmi < 0.05 && ndviDelta14d !== null && ndviDelta14d < -0.08) ||
+    (waterBal !== null &&
+      waterBal < -6 &&
+      ((soilMoisturePct !== null && soilMoisturePct < 15) ||
+        (ndmi !== null && ndmi < 0.05) ||
+        (ndviDelta14d !== null && ndviDelta14d < -0.08)))
       ? "high"
-      : waterBal !== null && waterBal < -3
+      : (ndmi !== null && ndmi < 0.2) ||
+          (ndviDelta14d !== null && ndviDelta14d < -0.05) ||
+          (waterBal !== null && waterBal < -3)
         ? "moderate"
-        : "low");
+        : "low";
+  const dearthRisk: "low" | "moderate" | "high" = hasLiveRiskInputs
+    ? derivedDearthRisk
+    : (latestReport?.forage_dearth_risk || "low");
 
   // 1. Derive competing flora % from live Sentinel-2 1.5km NDVI & Yellowness Bloom Index
   // High lush surrounding NDVI (>0.65) + active bloom index means surrounding wildflowers compete for foragers
@@ -256,6 +280,9 @@ export function buildCebaTrainedPollinationProfile(params: {
     latestWaterBalanceMm: waterBal,
     forageDearthRisk: dearthRisk,
     satelliteStatus: satStatus,
+    satelliteSceneDate,
+    satelliteSceneAgeDays,
+    satelliteCloudCoverPct,
     ndviCore250m: ndvi250,
     ndviForage1500m: ndvi1500,
     ndviDelta14d,
@@ -291,15 +318,31 @@ export function buildCebaTrainedPollinationProfile(params: {
  * injected automatically into CEBA AI's reasoning prompt for every pollination & planning query.
  */
 export function buildCebaTrainedDailyPromptBlock(profile: CebaTrainedPollinationProfile): string {
+  const provenanceParts: string[] = [];
+  if (profile.satelliteSceneDate) {
+    provenanceParts.push(
+      `scene=${profile.satelliteSceneDate}${profile.satelliteSceneAgeDays != null ? ` (${profile.satelliteSceneAgeDays}d ago)` : ""}`
+    );
+  }
+  if (profile.satelliteCloudCoverPct != null) {
+    provenanceParts.push(`cloud=${profile.satelliteCloudCoverPct}%`);
+  }
+  const provenanceSuffix = provenanceParts.length > 0 ? ` [${provenanceParts.join(", ")}]` : "";
+
   const satLine =
-    profile.ndviForage1500m !== null
-      ? `Sentinel-2 L2A (${profile.satelliteStatus}): NDVI 250m=${profile.ndviCore250m?.toFixed(3) ?? "n/a"}, NDVI 1.5km=${profile.ndviForage1500m.toFixed(3)}, 14d ΔNDVI=${profile.ndviDelta14d !== null ? `${profile.ndviDelta14d >= 0 ? "+" : ""}${profile.ndviDelta14d.toFixed(3)}` : "n/a"}, EVI=${profile.eviForage1500m?.toFixed(3) ?? "n/a"}, NDMI=${profile.ndmiCanopyMoisture?.toFixed(3) ?? "n/a"}, BloomIdx=${profile.yellownessBloomIndex?.toFixed(3) ?? "n/a"}`
-      : `Satellite status: ${profile.satelliteStatus}`;
+    profile.satelliteStatus === "valid" && profile.ndviForage1500m !== null
+      ? `Sentinel-2 L2A (${profile.satelliteStatus}${provenanceSuffix}): NDVI 250m=${profile.ndviCore250m?.toFixed(3) ?? "n/a"}, NDVI 1.5km=${profile.ndviForage1500m.toFixed(3)}, 14d ΔNDVI=${profile.ndviDelta14d !== null ? `${profile.ndviDelta14d >= 0 ? "+" : ""}${profile.ndviDelta14d.toFixed(3)}` : "n/a"}, EVI=${profile.eviForage1500m?.toFixed(3) ?? "n/a"}, NDMI=${profile.ndmiCanopyMoisture?.toFixed(3) ?? "n/a"}, BloomIdx=${profile.yellownessBloomIndex?.toFixed(3) ?? "n/a"}`
+      : `Satellite status: ${profile.satelliteStatus}${provenanceSuffix} (no clear spectral indices applied)`;
+
+  const weatherAvailabilityNote =
+    profile.latestCurrentTempC === null && profile.latestTempMaxC === null
+      ? " (live weather pending; fallback defaults not treated as live readings)"
+      : "";
 
   return [
     `CEBA AI AUTO-TRAINED DAILY USER DATA POINTS (${profile.reportDate}):`,
     `- Apiary: ${profile.apiaryName} | Hives Tracked: ${profile.hivesTracked} | Today's Live Data Points: ${profile.dailyDataPointsToday.toLocaleString()} | Cumulative Trained Hive-Hours: ${profile.cumulativeTrainedPoints.toLocaleString()} across ${profile.daysTrained} day(s)`,
-    `- Trailing Optimal Bee Flight Hours: ${profile.avgOptimalFlightHours} h/day${profile.flightHoursSource === "baseline_default" ? " (baseline default; live weather pending)" : ""} | Soil Moisture: ${profile.latestSoilMoisturePct ?? "n/a"}% | ET₀: ${profile.latestEt0Mm ?? "n/a"} mm | Water Balance: ${profile.latestWaterBalanceMm ?? "n/a"} mm | Dearth Risk: ${profile.forageDearthRisk}`,
+    `- Trailing Optimal Bee Flight Hours: ${profile.avgOptimalFlightHours} h/day${profile.flightHoursSource === "baseline_default" ? " (baseline default; live weather pending)" : ""}${weatherAvailabilityNote} | Soil Moisture: ${profile.latestSoilMoisturePct ?? "n/a"}% | ET₀: ${profile.latestEt0Mm ?? "n/a"} mm | Water Balance: ${profile.latestWaterBalanceMm ?? "n/a"} mm | Dearth Risk: ${profile.forageDearthRisk}`,
     `- ${satLine}`,
     `- Data-Matched Pollination Recommendations: Readiness ${profile.pollinationReadinessScore}/100 (${profile.pollinationReadinessLabel}) | Competing Flora ~${profile.recommendedCompetingFloraPct}% | Stocking Multiplier ${profile.recommendedHiveDensityMultiplier}× | Pad Spacing Factor ${profile.recommendedDropSpacingFactor}×`,
     `- Advisory: ${profile.advisoryHeadline}`,
