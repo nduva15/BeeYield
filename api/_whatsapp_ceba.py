@@ -476,16 +476,44 @@ async def _get_settings_by_phone(phone_e164: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+async def _has_whatsapp_phone_conflict(user_id: str, phone_e164: str) -> bool:
+    if not phone_e164:
+        return False
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        rows = await _sb_get_rows(
+            f"whatsapp_user_settings?phone_e164=eq.{quote(phone_e164, safe='')}&select=user_id&limit=5"
+        )
+        if any(str(r.get("user_id") or "") != user_id for r in rows):
+            return True
+    for uid, row in _MEM_SETTINGS_BY_USER.items():
+        if uid != user_id and row.get("phone_e164") == phone_e164:
+            return True
+    try:
+        try:
+            from api._messaging_channels import check_address_conflict
+        except ImportError:
+            from _messaging_channels import check_address_conflict  # type: ignore
+        if await check_address_conflict(user_id, "whatsapp", phone_e164):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 async def _upsert_user_settings(user_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     existing = await _get_user_settings(user_id)
+    clean_patch = dict(patch or {})
+    skip_sync = clean_patch.pop("_skip_channel_sync", False) is True
     now_iso = datetime.now(timezone.utc).isoformat()
     merged = {
         **_default_settings(user_id),
         **existing,
-        **patch,
+        **clean_patch,
         "user_id": user_id,
         "updated_at": now_iso,
     }
+    merged.pop("_skip_channel_sync", None)
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key:
         try:
@@ -505,7 +533,7 @@ async def _upsert_user_settings(user_id: str, patch: Dict[str, Any]) -> Dict[str
     if len(_MEM_SETTINGS_BY_USER) >= _MEM_MAX_SETTINGS:
         _MEM_SETTINGS_BY_USER.clear()
     _MEM_SETTINGS_BY_USER[user_id] = dict(merged)
-    if patch.get("_skip_channel_sync") is not True:
+    if not skip_sync:
         try:
             try:
                 from api._messaging_channels import sync_whatsapp_binding_from_settings
@@ -1335,6 +1363,12 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                         content={"error": "Invalid phone number (use E.164 like +254712345678)"},
                         headers=cors,
                     )
+                if await _has_whatsapp_phone_conflict(uid, norm):
+                    return JSONResponse(
+                        status_code=409,
+                        content={"error": "This WhatsApp phone number is already linked to another BeeYield account."},
+                        headers=cors,
+                    )
                 if norm != current.get("phone_e164"):
                     patch["phone_verified"] = False
                     patch["verification_code_hash"] = None
@@ -1416,6 +1450,12 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"error": "Valid WhatsApp phone_e164 is required"},
+                headers=cors,
+            )
+        if await _has_whatsapp_phone_conflict(uid, phone):
+            return JSONResponse(
+                status_code=409,
+                content={"error": "This WhatsApp phone number is already linked to another BeeYield account."},
                 headers=cors,
             )
 

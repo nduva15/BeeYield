@@ -41,9 +41,14 @@ _MEM_MAX_USERS = 1000
 _MEM_MAX_PER_USER = 100
 
 _SECRET_LEAK_RE = re.compile(
-    r"(?:eyJ[A-Za-z0-9_\-]{10,}\.|sk_live_|sk-ant-|AIzaSy|ghp_|password\s*[:=]|api[_\s-]?key\s*[:=]|secret\s*[:=])",
+    r"(?:eyJ[A-Za-z0-9_\-]{10,}\.|sk_live_|sk_test_|sk-ant-|sk-proj-|AIzaSy|ghp_|password\s*[:=]|api[_\s-]?key\s*[:=]|secret\s*[:=])",
     re.IGNORECASE,
 )
+
+
+def contains_sensitive_secret(text: str) -> bool:
+    """Return True if text appears to contain a JWT, API key, password, or secret."""
+    return bool(_SECRET_LEAK_RE.search(str(text or "")))
 
 
 def clamp_memory_category(category: Optional[str]) -> str:
@@ -135,12 +140,19 @@ async def upsert_memory(
         clean_key = _slugify_key(clean_content)
     if not uid or not clean_content:
         raise ValueError("user_id and non-empty content are required")
+    if contains_sensitive_secret(clean_content) or contains_sensitive_secret(str(memory_key or "")):
+        raise ValueError("Memory content cannot store sensitive tokens, passwords, or API keys.")
 
     clamped_cat = clamp_memory_category(category)
+    if isinstance(confidence, bool):
+        raise ValueError("confidence must be a number between 0 and 1")
     try:
-        conf_val = round(max(0.0, min(1.0, float(confidence))), 2)
-    except (TypeError, ValueError):
-        conf_val = 1.0
+        conf_float = float(confidence)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("confidence must be a number between 0 and 1") from exc
+    if conf_float != conf_float:  # NaN check
+        raise ValueError("confidence must be a number between 0 and 1")
+    conf_val = round(max(0.0, min(1.0, conf_float)), 2)
 
     now_iso = datetime.now(timezone.utc).isoformat()
     existing_mem = next(

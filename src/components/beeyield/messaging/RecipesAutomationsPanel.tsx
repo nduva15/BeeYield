@@ -252,33 +252,37 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {proactiveRuns.map((run, idx) => {
-                  const suppressed = (run.status || '').startsWith('suppressed');
+                  const rawStatus = run.status || (run.matched === false ? 'not_triggered' : 'evaluated');
+                  const suppressed = rawStatus.startsWith('suppressed') || rawStatus === 'not_triggered';
+                  const title =
+                    run.name || (run.run_kind || run.trigger_type || 'automation').replace(/_/g, ' ');
+                  const statusText = rawStatus.replace(/_/g, ' ');
+                  const bodyText = run.message || run.summary || run.reason;
                   return (
                     <div
-                      key={`${run.dedupe_key || run.run_kind}-${idx}`}
+                      key={`${run.dedupe_key || run.recipe_id || run.run_kind || 'run'}-${idx}`}
                       className="rounded-lg border border-border bg-background/70 p-3 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-foreground capitalize">
-                          {run.run_kind.replace(/_/g, ' ')} · {run.channel}
+                          {title}
+                          {run.channel ? ` · ${run.channel}` : ''}
                         </span>
                         <span
                           className={cn(
                             'px-2 py-0.5 rounded-md text-[10px] font-semibold border',
                             suppressed
                               ? 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                              : run.status === 'failed'
+                              : rawStatus === 'failed'
                                 ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
                                 : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                           )}
                         >
-                          {run.status.replace(/_/g, ' ')}
+                          {statusText}
                         </span>
                       </div>
-                      {(run.summary || run.reason) && (
-                        <p className="text-xs text-muted-foreground line-clamp-3">
-                          {run.summary || run.reason}
-                        </p>
+                      {bodyText && (
+                        <p className="text-xs text-muted-foreground line-clamp-3">{bodyText}</p>
                       )}
                     </div>
                   );

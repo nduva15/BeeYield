@@ -94,7 +94,9 @@ export interface ChannelEntry {
 }
 
 export interface MessagingChannelsResponse {
-  channels?: ChannelEntry[] | Record<MessagingChannel, { binding?: ChannelBinding; provider_status?: ChannelProviderStatus }>;
+  channels?:
+    | (ChannelBinding | ChannelEntry)[]
+    | Record<MessagingChannel, { binding?: ChannelBinding; provider_status?: ChannelProviderStatus }>;
   bindings?: ChannelBinding[];
   providers?: Record<string, ChannelProviderStatus>;
   provider_statuses?: Record<string, ChannelProviderStatus>;
@@ -339,20 +341,28 @@ export interface ActionLogsListResponse {
 
 export interface ProactiveRunItem {
   id?: string;
+  recipe_id?: string;
   automation_id?: string | null;
-  run_kind: string;
+  name?: string | null;
+  trigger_type?: string;
+  matched?: boolean;
+  run_kind?: string;
   dedupe_key?: string;
-  channel: MessagingChannel | string;
-  status:
+  channel?: MessagingChannel | string;
+  status?:
     | 'sent'
     | 'dry_run'
     | 'suppressed_quiet_hours'
     | 'suppressed_cooldown'
     | 'suppressed_disabled'
     | 'failed'
+    | 'not_triggered'
+    | 'evaluated'
     | string;
+  message?: string | null;
   summary?: string | null;
   reason?: string | null;
+  delivery?: ChannelDeliveryResult | null;
   metadata?: Record<string, unknown>;
   created_at?: string;
 }

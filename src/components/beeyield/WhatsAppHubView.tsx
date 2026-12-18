@@ -132,17 +132,17 @@ function normalizeChannelsResponse(res: MessagingChannelsResponse): {
 
   if (Array.isArray(res.channels)) {
     for (const entry of res.channels) {
-      if (entry?.channel && MESSAGING_CHANNELS.includes(entry.channel)) {
-        if (entry.binding) {
-          bindings[entry.channel] = {
-            ...createDefaultBinding(entry.channel),
-            ...entry.binding,
-            channel: entry.channel,
-          };
-        }
-        if (entry.provider_status) {
-          providers[entry.channel] = entry.provider_status;
-        }
+      if (!entry || typeof entry !== 'object') continue;
+      const ch = entry.channel;
+      if (!ch || !MESSAGING_CHANNELS.includes(ch)) continue;
+      const rawBinding = 'binding' in entry && entry.binding ? entry.binding : (entry as ChannelBinding);
+      bindings[ch] = {
+        ...createDefaultBinding(ch),
+        ...rawBinding,
+        channel: ch,
+      };
+      if ('provider_status' in entry && entry.provider_status) {
+        providers[ch] = entry.provider_status;
       }
     }
   } else if (res.channels && typeof res.channels === 'object') {

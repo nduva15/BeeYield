@@ -85,7 +85,7 @@ const AGENTIC_EXAMPLES: { action: string; example: string }[] = [
   { action: 'log_inspection', example: 'Log inspection for HIVE-01: healthy, queen seen, 0 varroa' },
   { action: 'create_task', example: 'Remind me tomorrow to check brood frames' },
   { action: 'add_note', example: 'Add note: Shade nets installed at main yard' },
-  { action: 'manage_recipe', example: 'Alert me on Telegram if wind > 25 km/h' },
+  { action: 'manage_recipe', example: 'Create recipe: alert me on Telegram if wind > 25 km/h' },
   { action: 'manage_memory', example: 'Remember my yard uses 10-frame Langstroth hives' },
 ];
 
