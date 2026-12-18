@@ -600,6 +600,16 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
                 else None
             )
         ),
+        "hourlySummary": (
+            telemetry_context.get("hourlySummary")
+            if isinstance(telemetry_context.get("hourlySummary"), dict)
+            else None
+        ),
+        **(
+            {"sensors_connected": bool(telemetry_context.get("sensors_connected"))}
+            if isinstance(telemetry_context.get("sensors_connected"), bool)
+            else {}
+        ),
         "timestamp": telemetry_context.get("timestamp"),
     }
 
@@ -698,6 +708,16 @@ def build_beegpt_system_prompt(
             "ADMIN OPERATIONS CO-PILOT MODE: You are assisting an authenticated BeeYield platform administrator. "
             "Ground operational summaries strictly in the Verified BeeYield Admin Operations Pulse supplied below.\n"
         )
+    elif prompt_variant == "whatsapp_concise":
+        variant_note = (
+            "WHATSAPP MOBILE CHAT MODE (MANDATORY):\n"
+            "- Respond concisely for WhatsApp mobile chat: start with a short crisp 1-sentence takeaway, "
+            "followed by tight bullet points (`•` or `-`).\n"
+            "- Use WhatsApp single-asterisk `*bold*` instead of Markdown `**bold**`, and NEVER emit wide Markdown tables (`| col |`) or `###` headers.\n"
+            "- Cite the user's real live apiary, hive, weather, and hourly metrics from `hourlySummary` and `weatherByApiary` when available.\n"
+            "- Strictly NEVER fabricate IoT sensor telemetry (brood temp, internal humidity, hive weight, acoustic Hz) when `sensors_connected` is false; "
+            "state clearly that hardware IoT sensors are not connected.\n"
+        )
 
     isolation_rule = (
         f"You are advising {user_name}. Reference ONLY this user's own apiaries, hives, harvests, weather, and sensor records."
@@ -795,6 +815,7 @@ def build_beegpt_system_prompt(
     )
     needs_live_context = (
         not user_query
+        or prompt_variant == "whatsapp_concise"
         or is_personal_account_query(user_query)
         or has_multimodal_attachments
         or has_rich_training_context

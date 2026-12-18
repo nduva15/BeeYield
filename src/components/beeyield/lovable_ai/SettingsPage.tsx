@@ -1,11 +1,11 @@
 import beeyieldLogo from "@/assets/beeyield-logo.png";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   X, Settings as SettingsIcon, Info, Database, Globe, Microscope, Heart, Zap, User, Blocks, BellRing, ShieldCheck, Wifi,
   Loader2, Save, Link2, Trash2, Copy, CheckCircle2, Shield, AlertCircle, Sparkles, Check, RefreshCw,
   CreditCard, Clock, Plus, Lock, Calendar, FileText, Download, CheckCircle, ArrowUpRight, TrendingUp,
-  TrendingDown, Wallet, ExternalLink, ShieldAlert, Camera, Upload, LogIn
+  TrendingDown, Wallet, ExternalLink, ShieldAlert, Camera, Upload, LogIn, MessageCircle, ArrowRight
 } from "lucide-react";
 import {
   Dialog,
@@ -117,7 +117,20 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   );
 }
 
-export default function SettingsPage({ isOpen = true, onClose, embedded = false, initialTab = "profile" }: { isOpen?: boolean; onClose?: () => void; embedded?: boolean; initialTab?: Tab }) {
+export default function SettingsPage({
+  isOpen = true,
+  onClose,
+  embedded = false,
+  initialTab = "profile",
+  onTabChange,
+}: {
+  isOpen?: boolean;
+  onClose?: () => void;
+  embedded?: boolean;
+  initialTab?: Tab;
+  onTabChange?: (tab: string) => void;
+}) {
+  const navigate = useNavigate();
   const deviceId = useDeviceId();
   const auth = useAuth() as any;
   const { profile, refreshProfile, signOut, updateAvatar } = auth;
@@ -755,27 +768,60 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
         )}
 
         {tab === "alerting" && (
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-sans text-lg text-honey">Alert Triggers & Push Delivery</h2>
-            <p className="text-xs text-muted-foreground">Configure acoustic anomalies, sensor threshold excursions, and queen failure notifications.</p>
-            <div className="space-y-3">
-              {ALERTS.map((a) => (
-                <div key={a.key} className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-background/50 hover:bg-background transition-colors">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">{a.label}</p>
-                    <p className="text-xs text-muted-foreground">{a.help}</p>
-                  </div>
-                  <Toggle
-                    label={a.label}
-                    on={Boolean(alerts[a.key])}
-                    onChange={(val) => {
-                      const next = { ...alerts, [a.key]: val };
-                      setAlerts(next);
-                      void savePrefs(modules, next);
-                    }}
-                  />
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+                  <MessageCircle className="w-5 h-5" />
                 </div>
-              ))}
+                <div className="space-y-1">
+                  <h2 className="font-sans text-base font-semibold text-foreground">
+                    WhatsApp Alerts &amp; 2-Way CEBA AI
+                  </h2>
+                  <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
+                    Receive scheduled morning briefings, live weather &amp; wind flight alerts, hourly data digests, and chat directly with CEBA on WhatsApp in English or Kiswahili.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onTabChange) {
+                    onTabChange("whatsapp");
+                  } else {
+                    navigate("/beeyield-dashboard?tab=whatsapp");
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-sm border border-emerald-500/40 transition-colors shrink-0 self-start sm:self-center cursor-pointer"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Configure WhatsApp &amp; CEBA Bot</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+              <h2 className="font-sans text-lg text-honey">Alert Triggers & Push Delivery</h2>
+              <p className="text-xs text-muted-foreground">Configure acoustic anomalies, sensor threshold excursions, and queen failure notifications.</p>
+              <div className="space-y-3">
+                {ALERTS.map((a) => (
+                  <div key={a.key} className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-background/50 hover:bg-background transition-colors">
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium text-foreground">{a.label}</p>
+                      <p className="text-xs text-muted-foreground">{a.help}</p>
+                    </div>
+                    <Toggle
+                      label={a.label}
+                      on={Boolean(alerts[a.key])}
+                      onChange={(val) => {
+                        const next = { ...alerts, [a.key]: val };
+                        setAlerts(next);
+                        void savePrefs(modules, next);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}

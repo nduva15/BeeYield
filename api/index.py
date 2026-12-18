@@ -2175,6 +2175,14 @@ except ImportError:
 
 register_satellite_hourly_routes(app)
 
+# Register BeeYield WhatsApp Messaging, Notifications & CEBA AI Bot Endpoints
+try:
+    from _whatsapp_ceba import register_whatsapp_ceba_routes  # type: ignore
+except ImportError:
+    from api._whatsapp_ceba import register_whatsapp_ceba_routes  # type: ignore
+
+register_whatsapp_ceba_routes(app)
+
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
 # ---------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import {
   Layers,
   LifeBuoy,
   MapPin,
+  MessageCircle,
   Navigation,
   Package,
   Plane,
@@ -74,6 +75,14 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         icon: Hexagon,
         aliases: ['agro-intelligence', 'ceba-ai'],
         keywords: ['ai', 'chat', 'copilot', 'ceba', 'beegpt'],
+      },
+      {
+        id: 'whatsapp',
+        label: 'WhatsApp & CEBA Bot',
+        description: 'WhatsApp alerts, daily briefings & 2-way CEBA AI chat',
+        icon: MessageCircle,
+        aliases: ['whatsapp-alerts', 'whatsapp-ceba'],
+        keywords: ['whatsapp', 'messaging', 'alerts', 'ceba', 'sms', 'notifications'],
       },
       {
         id: 'places',
