@@ -3165,6 +3165,34 @@ async def _analyze_whatsapp_media(
                     hive_id=fusion_hive_id,
                     vision_diag=analysis,
                 )
+                # Auto-record Varroa episodic memory for 14-day follow-up nudge
+                if user_id:
+                    try:
+                        varroa_count = float(analysis.get("varroa_mites_per_100") or analysis.get("mites_per_100_bees") or 0.0)
+                    except (TypeError, ValueError):
+                        varroa_count = 0.0
+                    lbl_low = str(analysis.get("label") or analysis.get("predicted_class") or "").lower()
+                    sev_low = str(analysis.get("severity") or "").lower()
+                    if varroa_count >= 3.0 or ("varroa" in lbl_low and sev_low in ("medium", "high", "critical")):
+                        try:
+                            try:
+                                from api._ceba_watchdog import record_hive_episode
+                            except ImportError:
+                                from _ceba_watchdog import record_hive_episode  # type: ignore
+                            await record_hive_episode(
+                                user_id,
+                                {
+                                    "hive_id": hive_id,
+                                    "hive_name": hive_name or fusion_hive_id,
+                                    "episode_type": "varroa_elevated",
+                                    "severity": sev_low if sev_low in ("low", "medium", "high", "critical") else "high",
+                                    "summary": str(analysis.get("whatsapp_summary") or "FrameSense flagged elevated Varroa."),
+                                    "metrics_json": {"varroa_mites_per_100": varroa_count, "source": "framesense_whatsapp"},
+                                    "source": "framesense_whatsapp",
+                                },
+                            )
+                        except Exception as ep_exc:
+                            logger.warning("Failed to record Varroa episode: %s", ep_exc)
                 escalated, escalation_id = await _maybe_auto_escalate(
                     m_type="image",
                     analysis_dict=analysis,
@@ -4044,6 +4072,29 @@ async def process_inbound_whatsapp_message(
         outbound_meta["location"] = location
         outbound_meta["weather"] = wx
     # 0c. Interactive Callback IDs (meta button_reply / list_reply / template quick_reply)
+    elif clean_interactive_id and clean_interactive_id.startswith(
+        ("wd_full_metrics:", "wd_log_inspection:", "wd_call_officer:")
+    ):
+        outbound_meta["interactive_id"] = clean_interactive_id
+        outbound_meta["interactive_title"] = cleaned
+        try:
+            try:
+                from api._ceba_watchdog import handle_watchdog_button_action
+            except ImportError:
+                from _ceba_watchdog import handle_watchdog_button_action  # type: ignore
+            wd_res = await handle_watchdog_button_action(
+                user_id,
+                str(interactive_id or clean_interactive_id).strip(),
+                channel="whatsapp",
+            )
+            reply_text = str(wd_res.get("reply") or "✅ Watchdog action completed.")
+            outbound_cat = "hive_alert"
+            ceba_provider = "ceba_watchdog"
+            outbound_meta["watchdog_action"] = wd_res
+        except Exception as wd_exc:
+            logger.warning("Watchdog interactive button failed: %s", wd_exc)
+            reply_text = "⚠️ Could not run Watchdog action right now. Please try again."
+            outbound_cat = "hive_alert"
     elif clean_interactive_id in (
         "btn_hive_status",
         "view_hives",

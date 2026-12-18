@@ -6,6 +6,7 @@ import {
   Clock,
   Copy,
   Cpu,
+  Code2,
   Eye,
   Flame,
   Flower2,
@@ -14,10 +15,12 @@ import {
   Pause,
   Play,
   Plus,
+  Share2,
   ShieldAlert,
   Sparkles,
   Sun,
   Trash2,
+  Users,
   Webhook,
   Wind,
   X,
@@ -25,21 +28,16 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type {
   CebaAutomation,
   CebaWebhookKey,
+  CompileJsonLogicResponse,
   CreateWebhookKeyResponse,
   MessagingChannel,
   ProactiveRunResult,
   RecipePreset,
+  SharedRecipePack,
 } from '@/services/cebaMessagingService';
 import {
   CHANNEL_META,
@@ -93,10 +91,10 @@ const FALLBACK_PRESETS: RecipePreset[] = [
 ];
 
 const NL_RULE_EXAMPLES = [
+  'Alert me on WhatsApp whenever any hive in Block B drops more than 0.8 kg in 24 hours or acoustic readings signal swarming',
+  'Notify the orchard manager if hive foraging drops during peak avocado or macadamia bloom',
   'Alert me on WhatsApp if wind > 25 km/h',
   'Every morning at 6am send me a Swahili briefing',
-  'Message me when temperature drops below 12C',
-  'Remind me about due hive tasks',
 ];
 
 function getPresetIcon(slug: string) {
@@ -227,6 +225,14 @@ export interface RecipesAutomationsPanelProps {
   onRevokeWebhookKey: (keyId: string) => Promise<void>;
   onDismissCreatedKey: () => void;
   onTestInboundWebhook: (channel?: MessagingChannel) => Promise<void>;
+  sharedPacks?: SharedRecipePack[];
+  compiledPreview?: CompileJsonLogicResponse | null;
+  compilingJsonLogic?: boolean;
+  sharingRecipeId?: string | null;
+  cloningShareCode?: string | null;
+  onCompileJsonLogic?: (rule: string) => Promise<void>;
+  onShareRecipe?: (recipe: CebaAutomation) => Promise<void>;
+  onCloneSharedPack?: (shareCode: string, farmBlocks: string[]) => Promise<void>;
 }
 
 export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = ({
@@ -251,13 +257,22 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
   onRevokeWebhookKey,
   onDismissCreatedKey,
   onTestInboundWebhook,
+  sharedPacks = [],
+  compiledPreview = null,
+  compilingJsonLogic = false,
+  sharingRecipeId = null,
+  cloningShareCode = null,
+  onCompileJsonLogic,
+  onShareRecipe,
+  onCloneSharedPack,
 }) => {
   const [ruleInput, setRuleInput] = useState('');
-  const [ruleChannel, setRuleChannel] = useState<MessagingChannel | 'auto'>('auto');
-  const [proactiveChannel, setProactiveChannel] = useState<MessagingChannel | 'auto'>('auto');
+  const [ruleChannel] = useState<MessagingChannel | 'auto'>('auto');
+  const [proactiveChannel] = useState<MessagingChannel | 'auto'>('auto');
   const [forceProactive, setForceProactive] = useState(true);
   const [webhookLabel, setWebhookLabel] = useState('');
   const [copiedField, setCopiedField] = useState<'key' | 'curl' | null>(null);
+  const [coopBlocksInput, setCoopBlocksInput] = useState('Block A, Block B');
 
   const effectivePresets = presets.length > 0 ? presets : FALLBACK_PRESETS;
 
@@ -407,7 +422,39 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
             )}
             <span>Create Rule</span>
           </button>
+
+          {onCompileJsonLogic && (
+            <button
+              type="button"
+              disabled={compilingJsonLogic || !ruleInput.trim()}
+              onClick={() => void onCompileJsonLogic(ruleInput.trim())}
+              className="h-10 px-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 text-emerald-800 dark:text-emerald-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {compilingJsonLogic ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Code2 className="w-3.5 h-3.5" />
+              )}
+              <span>Preview JsonLogic</span>
+            </button>
+          )}
         </form>
+
+        {compiledPreview?.compiled && (
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                Compiled JsonLogic AST · {compiledPreview.compiled.trigger_type}
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {compiledPreview.compiled.human_summary}
+              </span>
+            </div>
+            <pre className="p-2.5 rounded-lg bg-stone-950 text-emerald-300 text-[11px] font-mono overflow-x-auto">
+              {JSON.stringify(compiledPreview.compiled.jsonlogic, null, 2)}
+            </pre>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
           {NL_RULE_EXAMPLES.map((ex) => (
@@ -552,6 +599,22 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {onShareRecipe && (
+                      <button
+                        type="button"
+                        disabled={busy || sharingRecipeId === recipe.id}
+                        onClick={() => void onShareRecipe(recipe)}
+                        className="h-8 px-2.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 hover:bg-emerald-100/70 text-emerald-800 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                        title="Share recipe to cooperative farmers"
+                      >
+                        {sharingRecipeId === recipe.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Share2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>Share</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busy}
@@ -584,6 +647,83 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
           </div>
         )}
       </div>
+
+      {/* Cooperative Recipe Sharing Gallery */}
+      {onCloneSharedPack && (
+        <div className="rounded-xl border border-border bg-card p-5 space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-sm font-bold text-foreground">
+                  Cooperative Recipe Library (1-Tap Partner Rollout)
+                </h3>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Clone proven dry-season feeding, Varroa monitoring, or harvest-readiness standards across your farm blocks or partner outgrowers.
+              </p>
+            </div>
+            <input
+              type="text"
+              value={coopBlocksInput}
+              onChange={(e) => setCoopBlocksInput(e.target.value)}
+              placeholder="Blocks (e.g. Block A, Block B)"
+              className="h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground w-full sm:w-52"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {sharedPacks.map((pack) => {
+              const cloning = cloningShareCode === pack.share_code;
+              const targetBlocks = coopBlocksInput
+                .split(',')
+                .map((b) => b.trim())
+                .filter(Boolean);
+              return (
+                <div
+                  key={pack.share_code}
+                  className="rounded-xl border border-border bg-background/60 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <code className="px-2 py-0.5 rounded bg-stone-900 text-amber-300 text-[10px] font-mono font-bold">
+                        {pack.share_code}
+                      </code>
+                      <span className="text-[10px] text-muted-foreground font-semibold">
+                        v{pack.version || '1.0.0'}
+                      </span>
+                    </div>
+                    <h4 className="text-xs font-bold text-foreground">{pack.title}</h4>
+                    {pack.description && (
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        {pack.description}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cloning}
+                    onClick={() =>
+                      void onCloneSharedPack(
+                        pack.share_code,
+                        targetBlocks.length > 0 ? targetBlocks : ['Default']
+                      )
+                    }
+                    className="h-8 px-3 rounded-lg bg-stone-900 hover:bg-stone-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    {cloning ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="w-3.5 h-3.5" />
+                    )}
+                    <span>Clone to Blocks</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* CEBA Kitchen Webhook Connectors (Zapier / Make / n8n) */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">

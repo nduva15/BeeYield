@@ -2925,6 +2925,34 @@ async def detect_and_execute_agent_turn(
         return None
     low = raw.lower()
 
+    # -1. Compound Voice-to-Log (e.g. "Just fed Hive 14 sugar syrup and saw two queen cells in Hive 9—remind me to re-check Hive 9 on Thursday at 6 AM")
+    has_remind_clause = bool(re.search(r"\b(?:remind\s+me|nikumbushe)\b", low))
+    has_compound_sep = bool(re.search(r"[—;\n]|\band\b|\bna\b", low))
+    has_past_field_log = bool(
+        re.search(
+            r"\b(?:just\s+fed|fed\b|nimelisha|queen\s+cells?|seli\s+za\s+malkia|saw\b|nikaona|checked\b|spotted\b)\b",
+            low,
+        )
+    )
+    if has_remind_clause and has_compound_sep and has_past_field_log:
+        try:
+            try:
+                from api._ceba_field_scheduler import execute_voice_to_log
+            except ImportError:
+                from _ceba_field_scheduler import execute_voice_to_log  # type: ignore
+            v_res = await execute_voice_to_log(user_id, raw, channel=channel, ctx=ctx)
+            return {
+                "handled": True,
+                "ok": True,
+                "tool_name": "voice_to_log",
+                "status": "executed",
+                "reply": v_res.get("reply_text") or "Logged field update and scheduled reminder.",
+                "result": v_res,
+                "sensors_connected": False,
+            }
+        except Exception as exc:
+            logger.warning("Compound voice-to-log routing failed: %s", exc)
+
     # 0. Human agronomist escalation triggers (HUMAN, AGRONOMIST, FIELD OFFICER, MTAALAMU, TALK TO HUMAN, ESCALATE)
     m_esc = re.match(
         r"^(?:(?:please|tafadhali|naomba|nataka|connect\s+(?:me\s+)?(?:to|with)\s+(?:a|an)?)\s+)?"

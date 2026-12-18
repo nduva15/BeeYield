@@ -1,0 +1,1650 @@
+"""
+CEBA AI Safe JsonLogic Evaluator, Natural-Language Compiler & Cooperative Recipe Sharing.
+
+Vercel-native pure Python module (stdlib + fastapi + httpx only).
+Implements:
+  1. `validate_jsonlogic` and `evaluate_jsonlogic` (safe, depth/node-bounded, None-safe)
+  2. `compile_nl_to_jsonlogic` (EN + Kiswahili farm/apiary/pollination rules -> JsonLogic AST)
+  3. Cooperative Recipe Sharing (`COOP_STARTER_PACKS`, `publish_shared_recipe_pack`,
+     `list_shared_recipe_packs`, `clone_shared_recipe_pack`) with Supabase PostgREST +
+     bounded `_MEM_SHARED_PACKS` fallback
+  4. FastAPI route registration (`register_jsonlogic_recipe_routes`)
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import logging
+import math
+import re
+import secrets
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+import httpx
+
+try:
+    from api._admin_beeyield import _beeyield_service_key, _beeyield_url
+    from api._ceba_recipes import (
+        _MEM_AUTOMATIONS_BY_USER,
+        VALID_CHANNEL_PREFS,
+        create_recipe,
+        list_recipes,
+    )
+    from api._security_guards import check_rate_limit, strict_cors_headers
+except ImportError:
+    from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
+    from _ceba_recipes import (  # type: ignore
+        _MEM_AUTOMATIONS_BY_USER,
+        VALID_CHANNEL_PREFS,
+        create_recipe,
+        list_recipes,
+    )
+    from _security_guards import check_rate_limit, strict_cors_headers  # type: ignore
+
+logger = logging.getLogger("beeyield.ceba_jsonlogic")
+
+ALLOWED_JSONLOGIC_OPS = frozenset(
+    {
+        "var",
+        "and",
+        "or",
+        "!",
+        "!!",
+        "==",
+        "!=",
+        "===",
+        "!==",
+        ">",
+        ">=",
+        "<",
+        "<=",
+        "in",
+        "+",
+        "-",
+        "*",
+        "/",
+        "min",
+        "max",
+        "missing",
+        "some",
+        "all",
+        "if",
+    }
+)
+
+SWARMING_ACOUSTIC_EVENTS: List[str] = [
+    "swarming",
+    "swarm_prep",
+    "prime_swarm_excitation",
+]
+
+_MEM_SHARED_PACKS: Dict[str, Dict[str, Any]] = {}
+_MEM_STARTER_CLONE_COUNTS: Dict[str, int] = {}
+_MEM_MAX_SHARED_PACKS = 500
+
+COOP_STARTER_PACKS: List[Dict[str, Any]] = [
+    {
+        "id": "00000000-0000-4000-8000-00000000c001",
+        "share_code": "CEBA-COOP-FEED",
+        "title": "Dry-Season Feeding Standard",
+        "description": (
+            "Cooperative standard for dry-season colony nutrition: alerts when 24h hive weight "
+            "drops > 0.6 kg or satellite NDVI signals forage dearth (< 0.30)."
+        ),
+        "crop_type": "general",
+        "season_tag": "dry_season",
+        "version": "1.0.0",
+        "is_public": True,
+        "is_starter": True,
+        "clone_count": 0,
+        "jsonlogic_json": {
+            "or": [
+                {"<=": [{"var": "weight_delta_24h_kg"}, -0.6]},
+                {">": [{"var": "weight_drop_24h_kg"}, 0.6]},
+                {"<": [{"var": "ndvi"}, 0.30]},
+                {"==": [{"var": "forage_dearth_risk"}, "high"]},
+            ]
+        },
+        "rules_json": [
+            {
+                "slug": "coop_dry_season_feeding_weight_ndvi",
+                "name": "Dry-Season Feeding & Dearth Watch",
+                "description": "Triggers supplemental sugar-syrup feeding alert on weight drop or low NDVI.",
+                "trigger_type": "forage_dearth",
+                "condition_json": {"ndvi_lt": 0.30, "dearth_risk": "high"},
+                "jsonlogic_json": {
+                    "or": [
+                        {"<=": [{"var": "weight_delta_24h_kg"}, -0.6]},
+                        {">": [{"var": "weight_drop_24h_kg"}, 0.6]},
+                        {"<": [{"var": "ndvi"}, 0.30]},
+                        {"==": [{"var": "forage_dearth_risk"}, "high"]},
+                    ]
+                },
+                "natural_language_rule": (
+                    "Alert when hive weight drops more than 0.6 kg in 24 hours or NDVI drops below 0.30"
+                ),
+                "action_type": "send_alert",
+                "action_payload": {
+                    "category": "proactive_recipe",
+                    "protocol": "Dry-Season Feeding Standard",
+                },
+                "cooldown_minutes": 720,
+            }
+        ],
+    },
+    {
+        "id": "00000000-0000-4000-8000-00000000c002",
+        "share_code": "CEBA-COOP-VARROA",
+        "title": "Varroa Monitoring Protocol",
+        "description": (
+            "Cooperative IPM Varroa mite threshold protocol: triggers urgent treatment and 7-day "
+            "recheck reminders when Varroa load reaches >= 3 mites per 100 bees."
+        ),
+        "crop_type": "general",
+        "season_tag": "all_seasons",
+        "version": "1.0.0",
+        "is_public": True,
+        "is_starter": True,
+        "clone_count": 0,
+        "jsonlogic_json": {
+            "or": [
+                {">=": [{"var": "varroa_mites_per_100"}, 3]},
+                {"in": [{"var": "pathology"}, ["varroa", "varroa_mite"]]},
+            ]
+        },
+        "rules_json": [
+            {
+                "slug": "coop_varroa_threshold_protocol",
+                "name": "Varroa Threshold & Recheck Alert",
+                "description": "Alerts when Varroa count >= 3 per 100 bees or FrameSense flags Varroa.",
+                "trigger_type": "webhook_event",
+                "condition_json": {"varroa_mites_per_100_gte": 3},
+                "jsonlogic_json": {
+                    "or": [
+                        {">=": [{"var": "varroa_mites_per_100"}, 3]},
+                        {"in": [{"var": "pathology"}, ["varroa", "varroa_mite"]]},
+                    ]
+                },
+                "natural_language_rule": (
+                    "Alert whenever Varroa mites per 100 bees reaches 3 or more"
+                ),
+                "action_type": "send_alert",
+                "action_payload": {
+                    "category": "hive_alert",
+                    "protocol": "Varroa Monitoring Protocol",
+                },
+                "cooldown_minutes": 360,
+            }
+        ],
+    },
+    {
+        "id": "00000000-0000-4000-8000-00000000c003",
+        "share_code": "CEBA-COOP-HARVEST",
+        "title": "Harvest Readiness Standard",
+        "description": (
+            "Cooperative honey harvest standard: notifies when peak floral bloom (NDVI >= 0.55) "
+            "aligns with strong super weight gain and stable brood temperatures."
+        ),
+        "crop_type": "avocado",
+        "season_tag": "peak_bloom",
+        "version": "1.0.0",
+        "is_public": True,
+        "is_starter": True,
+        "clone_count": 0,
+        "jsonlogic_json": {
+            "and": [
+                {">=": [{"var": "ndvi"}, 0.55]},
+                {"==": [{"var": "bloom_stage"}, "peak"]},
+                {">=": [{"var": "weight_kg"}, 28]},
+            ]
+        },
+        "rules_json": [
+            {
+                "slug": "coop_harvest_readiness_standard",
+                "name": "Harvest Readiness Standard",
+                "description": "Notifies when NDVI >= 0.55, bloom is peak, and hive weight >= 28 kg.",
+                "trigger_type": "forage_dearth",
+                "condition_json": {"ndvi_gte": 0.55, "bloom_stage": "peak"},
+                "jsonlogic_json": {
+                    "and": [
+                        {">=": [{"var": "ndvi"}, 0.55]},
+                        {"==": [{"var": "bloom_stage"}, "peak"]},
+                        {">=": [{"var": "weight_kg"}, 28]},
+                    ]
+                },
+                "natural_language_rule": (
+                    "Notify when peak bloom NDVI exceeds 0.55 and hive weight reaches 28 kg"
+                ),
+                "action_type": "send_alert",
+                "action_payload": {
+                    "category": "proactive_recipe",
+                    "protocol": "Harvest Readiness Standard",
+                },
+                "cooldown_minutes": 1440,
+            }
+        ],
+    },
+]
+
+_STARTER_PACKS_BY_CODE: Dict[str, Dict[str, Any]] = {
+    p["share_code"]: p for p in COOP_STARTER_PACKS
+}
+
+
+def _sb_creds() -> Tuple[str, str]:
+    return _beeyield_url(), _beeyield_service_key()
+
+
+def _sb_headers(service_key: str, prefer: str = "") -> Dict[str, str]:
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    return headers
+
+
+def _trim_shared_packs_mem() -> None:
+    if len(_MEM_SHARED_PACKS) > _MEM_MAX_SHARED_PACKS:
+        oldest_keys = list(_MEM_SHARED_PACKS.keys())[: len(_MEM_SHARED_PACKS) - _MEM_MAX_SHARED_PACKS]
+        for k in oldest_keys:
+            _MEM_SHARED_PACKS.pop(k, None)
+
+
+# ============================================================================
+# 1. Safe JsonLogic Validator & Evaluator
+# ============================================================================
+
+
+def _is_finite_number(val: Any) -> bool:
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, (int, float)):
+        return math.isfinite(float(val))
+    return False
+
+
+def _to_number(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        f = float(val)
+        return f if math.isfinite(f) else None
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return None
+        try:
+            f = float(s)
+            return f if math.isfinite(f) else None
+        except ValueError:
+            return None
+    return None
+
+
+def _truthy(val: Any) -> bool:
+    if val is None or val is False:
+        return False
+    if isinstance(val, (int, float)):
+        return val != 0 and math.isfinite(float(val))
+    if isinstance(val, (str, list, tuple, dict, set)):
+        return len(val) > 0
+    return bool(val)
+
+
+def _validate_node(
+    node: Any,
+    depth: int,
+    max_depth: int,
+    max_nodes: int,
+    state: Dict[str, int],
+) -> Optional[str]:
+    if depth > max_depth:
+        return f"JsonLogic depth exceeds maximum ({max_depth})"
+    state["nodes"] += 1
+    if state["nodes"] > max_nodes:
+        return f"JsonLogic node count exceeds maximum ({max_nodes})"
+
+    if node is None or isinstance(node, (bool, str)):
+        return None
+    if isinstance(node, (int, float)):
+        if not math.isfinite(float(node)):
+            return "Non-finite numeric literal in JsonLogic"
+        return None
+    if isinstance(node, list):
+        for item in node:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+    if not isinstance(node, dict):
+        return f"Unsupported JsonLogic value type: {type(node).__name__}"
+
+    if len(node) != 1:
+        return "JsonLogic operation object must contain exactly one operator key"
+
+    op, args = next(iter(node.items()))
+    if op not in ALLOWED_JSONLOGIC_OPS:
+        return f"Unsupported or unsafe JsonLogic operator: {op}"
+
+    # Arity & argument shape validation
+    if op == "var":
+        if args is None or isinstance(args, (str, int)):
+            return None
+        if isinstance(args, list):
+            if len(args) not in (1, 2):
+                return "'var' array form requires 1 or 2 elements"
+            if args[0] is not None and not isinstance(args[0], (str, int)):
+                return "'var' path must be a string, integer, or null"
+            if len(args) == 2:
+                return _validate_node(args[1], depth + 1, max_depth, max_nodes, state)
+            return None
+        return "'var' argument must be a string, integer, null, or [path, default]"
+
+    if op == "missing":
+        if isinstance(args, str):
+            return None
+        if isinstance(args, list) and len(args) >= 1 and all(isinstance(x, str) for x in args):
+            return None
+        return "'missing' requires a string or non-empty list of strings"
+
+    if op in ("!", "!!"):
+        if isinstance(args, list):
+            if len(args) != 1:
+                return f"'{op}' requires exactly 1 argument"
+            return _validate_node(args[0], depth + 1, max_depth, max_nodes, state)
+        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+
+    if op in ("==", "!=", "===", "!==", "in", "/"):
+        if not isinstance(args, list) or len(args) != 2:
+            return f"'{op}' requires exactly 2 arguments"
+        for item in args:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+
+    if op in (">", ">=", "<", "<="):
+        if not isinstance(args, list) or len(args) not in (2, 3):
+            return f"'{op}' requires 2 or 3 arguments"
+        for item in args:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+
+    if op in ("and", "or"):
+        if not isinstance(args, list) or len(args) < 1:
+            return f"'{op}' requires a non-empty list of arguments"
+        for item in args:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+
+    if op in ("+", "*", "min", "max"):
+        if isinstance(args, list):
+            if len(args) < 1:
+                return f"'{op}' requires at least 1 argument"
+            for item in args:
+                err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+                if err:
+                    return err
+            return None
+        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+
+    if op == "-":
+        if isinstance(args, list):
+            if len(args) not in (1, 2):
+                return "'-' requires 1 or 2 arguments"
+            for item in args:
+                err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+                if err:
+                    return err
+            return None
+        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+
+    if op in ("some", "all"):
+        if not isinstance(args, list) or len(args) != 2:
+            return f"'{op}' requires [array_expr, condition_expr]"
+        for item in args:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+
+    if op == "if":
+        if not isinstance(args, list) or len(args) < 2:
+            return "'if' requires at least 2 arguments"
+        for item in args:
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            if err:
+                return err
+        return None
+
+    return f"Unsupported operator: {op}"
+
+
+def validate_jsonlogic(
+    rule: Any,
+    max_depth: int = 12,
+    max_nodes: int = 128,
+) -> Tuple[bool, Optional[str]]:
+    """Validate a JsonLogic AST against allowed operators, depth, node count, and arity."""
+    if not isinstance(rule, dict):
+        return False, "Top-level JsonLogic rule must be a JSON object"
+    err = _validate_node(rule, depth=1, max_depth=max_depth, max_nodes=max_nodes, state={"nodes": 0})
+    if err:
+        return False, err
+    return True, None
+
+
+def _resolve_var(data: Any, path: Any, default: Any = None) -> Any:
+    if path is None or path == "":
+        return data if data is not None else default
+    if isinstance(path, int):
+        if isinstance(data, list) and 0 <= path < len(data):
+            return data[path]
+        return default
+    parts = str(path).split(".")
+    cur = data
+    for part in parts:
+        if isinstance(cur, dict):
+            if part in cur:
+                cur = cur[part]
+            else:
+                return default
+        elif isinstance(cur, list):
+            try:
+                idx = int(part)
+            except ValueError:
+                return default
+            if 0 <= idx < len(cur):
+                cur = cur[idx]
+            else:
+                return default
+        else:
+            return default
+    return cur
+
+
+def _loose_equal(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a is b
+    if _is_finite_number(a) and _is_finite_number(b):
+        return float(a) == float(b)
+    if isinstance(a, str) and isinstance(b, str):
+        return a == b
+    na = _to_number(a)
+    nb = _to_number(b)
+    if na is not None and nb is not None and (isinstance(a, (int, float)) or isinstance(b, (int, float))):
+        return na == nb
+    return a == b
+
+
+def _strict_equal(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a is b
+    if _is_finite_number(a) and _is_finite_number(b):
+        return float(a) == float(b)
+    return type(a) is type(b) and a == b
+
+
+def _compare_pair(op: str, left: Any, right: Any) -> bool:
+    # Handle None safely in numeric comparisons (never raise TypeError).
+    if left is None or right is None:
+        return False
+    ln = _to_number(left)
+    rn = _to_number(right)
+    if ln is None or rn is None:
+        if isinstance(left, str) and isinstance(right, str):
+            if op == ">":
+                return left > right
+            if op == ">=":
+                return left >= right
+            if op == "<":
+                return left < right
+            if op == "<=":
+                return left <= right
+        return False
+    if op == ">":
+        return ln > rn
+    if op == ">=":
+        return ln >= rn
+    if op == "<":
+        return ln < rn
+    if op == "<=":
+        return ln <= rn
+    return False
+
+
+def _eval_node(node: Any, data: Any) -> Any:
+    if node is None or isinstance(node, (bool, int, float, str)):
+        return node
+    if isinstance(node, list):
+        return [_eval_node(item, data) for item in node]
+    if not isinstance(node, dict) or len(node) != 1:
+        return None
+
+    op, args = next(iter(node.items()))
+    if op not in ALLOWED_JSONLOGIC_OPS:
+        raise ValueError(f"Unsupported JsonLogic operator: {op}")
+
+    if op == "var":
+        if isinstance(args, list):
+            path = args[0] if args else ""
+            default = _eval_node(args[1], data) if len(args) > 1 else None
+            return _resolve_var(data, path, default)
+        return _resolve_var(data, args, None)
+
+    if op == "missing":
+        keys = [args] if isinstance(args, str) else list(args)
+        missing_keys: List[str] = []
+        sentinel = object()
+        for k in keys:
+            val = _resolve_var(data, k, sentinel)
+            if val is sentinel or val is None or val == "":
+                missing_keys.append(k)
+        return missing_keys
+
+    if op == "!":
+        arg = args[0] if isinstance(args, list) else args
+        return not _truthy(_eval_node(arg, data))
+
+    if op == "!!":
+        arg = args[0] if isinstance(args, list) else args
+        return _truthy(_eval_node(arg, data))
+
+    if op == "and":
+        result: Any = True
+        for item in args:
+            result = _eval_node(item, data)
+            if not _truthy(result):
+                return result
+        return result
+
+    if op == "or":
+        result = False
+        for item in args:
+            result = _eval_node(item, data)
+            if _truthy(result):
+                return result
+        return result
+
+    if op == "if":
+        idx = 0
+        while idx < len(args) - 1:
+            if _truthy(_eval_node(args[idx], data)):
+                return _eval_node(args[idx + 1], data)
+            idx += 2
+        if len(args) % 2 == 1:
+            return _eval_node(args[-1], data)
+        return None
+
+    if op in ("==", "!=", "===", "!=="):
+        a = _eval_node(args[0], data)
+        b = _eval_node(args[1], data)
+        if op == "==":
+            return _loose_equal(a, b)
+        if op == "!=":
+            return not _loose_equal(a, b)
+        if op == "===":
+            return _strict_equal(a, b)
+        return not _strict_equal(a, b)
+
+    if op in (">", ">=", "<", "<="):
+        vals = [_eval_node(item, data) for item in args]
+        if len(vals) == 2:
+            return _compare_pair(op, vals[0], vals[1])
+        return _compare_pair(op, vals[0], vals[1]) and _compare_pair(op, vals[1], vals[2])
+
+    if op == "in":
+        needle = _eval_node(args[0], data)
+        haystack = _eval_node(args[1], data)
+        if needle is None or haystack is None:
+            return False
+        if isinstance(haystack, str):
+            return str(needle).lower() in haystack.lower()
+        if isinstance(haystack, (list, tuple, set)):
+            if isinstance(needle, str):
+                needle_low = needle.lower()
+                return any(
+                    (isinstance(item, str) and item.lower() == needle_low) or _loose_equal(needle, item)
+                    for item in haystack
+                )
+            return any(_loose_equal(needle, item) for item in haystack)
+        return False
+
+    if op == "+":
+        items = args if isinstance(args, list) else [args]
+        vals = [_to_number(_eval_node(item, data)) for item in items]
+        if len(vals) == 1:
+            return vals[0]
+        if any(v is None for v in vals):
+            return None
+        return sum(v for v in vals if v is not None)
+
+    if op == "-":
+        items = args if isinstance(args, list) else [args]
+        vals = [_to_number(_eval_node(item, data)) for item in items]
+        if any(v is None for v in vals):
+            return None
+        if len(vals) == 1:
+            return -(vals[0] or 0.0)
+        return (vals[0] or 0.0) - (vals[1] or 0.0)
+
+    if op == "*":
+        items = args if isinstance(args, list) else [args]
+        vals = [_to_number(_eval_node(item, data)) for item in items]
+        if any(v is None for v in vals):
+            return None
+        acc = 1.0
+        for v in vals:
+            acc *= v if v is not None else 1.0
+        return acc
+
+    if op == "/":
+        a = _to_number(_eval_node(args[0], data))
+        b = _to_number(_eval_node(args[1], data))
+        if a is None or b is None or b == 0.0:
+            return None
+        return a / b
+
+    if op in ("min", "max"):
+        items = args if isinstance(args, list) else [args]
+        nums = [v for v in (_to_number(_eval_node(item, data)) for item in items) if v is not None]
+        if not nums:
+            return None
+        return min(nums) if op == "min" else max(nums)
+
+    if op in ("some", "all"):
+        arr = _eval_node(args[0], data)
+        cond_expr = args[1]
+        if not isinstance(arr, list) or len(arr) == 0:
+            return False
+        if op == "some":
+            return any(_truthy(_eval_node(cond_expr, item)) for item in arr)
+        return all(_truthy(_eval_node(cond_expr, item)) for item in arr)
+
+    return None
+
+
+def evaluate_jsonlogic(rule: Any, data: Optional[Dict[str, Any]] = None) -> Any:
+    """Safely validate and evaluate a JsonLogic AST against `data`."""
+    if not isinstance(rule, dict):
+        raise ValueError("JsonLogic rule must be a JSON object")
+    ok, err = validate_jsonlogic(rule)
+    if not ok:
+        raise ValueError(err or "Invalid JsonLogic rule")
+    return _eval_node(rule, data if data is not None else {})
+
+
+# ============================================================================
+# 2. Natural-Language (EN + Kiswahili) -> JsonLogic Compiler
+# ============================================================================
+
+_CROP_MAP: Tuple[Tuple[str, str], ...] = (
+    ("avocado", "avocado"),
+    ("parachichi", "avocado"),
+    ("macadamia", "macadamia"),
+    ("makadamia", "macadamia"),
+    ("coffee", "coffee"),
+    ("kahawa", "coffee"),
+    ("mango", "mango"),
+    ("embe", "mango"),
+    ("sunflower", "sunflower"),
+    ("alizeti", "sunflower"),
+    ("citrus", "citrus"),
+    ("machungwa", "citrus"),
+)
+
+_SW_MARKERS = (
+    "niarifu",
+    "nikumbushe",
+    "nitumie",
+    "kitalu",
+    "mzinga",
+    "mizinga",
+    "uzito",
+    "upepo",
+    "joto",
+    "baridi",
+    "mvua",
+    "uchavushaji",
+    "parachichi",
+    "makadamia",
+    "kahawa",
+    "kundi",
+    "nyuki",
+    "kuhama",
+    "malisho",
+    "maua",
+    "ukosefu",
+    "kiswahili",
+    "swahili",
+)
+
+
+def _extract_farm_block(raw: str) -> Optional[str]:
+    m = re.search(r"\b(?:block|kitalu)\s+([A-Za-z0-9_-]{1,20})\b", raw, flags=re.IGNORECASE)
+    if not m:
+        return None
+    token = m.group(1).strip()
+    if len(token) == 1 and token.isalpha():
+        token = token.upper()
+    return f"Block {token}"
+
+
+def _extract_crops(low: str) -> List[str]:
+    found: List[str] = []
+    for kw, canonical in _CROP_MAP:
+        if re.search(rf"\b{re.escape(kw)}\b", low) and canonical not in found:
+            found.append(canonical)
+    return found
+
+
+def _has_event_or_connector(low: str) -> bool:
+    # Remove "cropA or cropB" phrases so crop alternatives don't force an OR over events.
+    cleaned = re.sub(
+        r"\b(?:avocado|parachichi|macadamia|makadamia|coffee|kahawa|mango|embe|sunflower|alizeti|citrus|machungwa)"
+        r"\s+(?:or|au|ama)\s+"
+        r"(?:avocado|parachichi|macadamia|makadamia|coffee|kahawa|mango|embe|sunflower|alizeti|citrus|machungwa)\b",
+        " ",
+        low,
+    )
+    return bool(re.search(r"\b(?:or|au|ama)\b", cleaned))
+
+
+def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
+    """
+    Compile plain-text English or Kiswahili farm/apiary/pollination instructions
+    into a validated JsonLogic AST and structured automation metadata.
+    """
+    raw = re.sub(r"\s+", " ", (rule_text or "").strip())
+    low = raw.lower()
+    if not raw:
+        raise ValueError("rule_text is required")
+
+    language = "sw" if any(re.search(rf"\b{re.escape(m)}\b", low) for m in _SW_MARKERS) else "en"
+    if "english" in low and "kiswahili" not in low and "swahili" not in low:
+        language = "en"
+
+    channel_pref = "auto"
+    for ch in ("whatsapp", "telegram", "imessage", "sms"):
+        if re.search(rf"\b{ch}\b", low):
+            channel_pref = ch
+            break
+
+    target_recipient = "owner"
+    if "orchard manager" in low or "meneja wa shamba" in low:
+        target_recipient = "orchard_manager"
+    elif "agronomist" in low or "mtaalamu wa kilimo" in low:
+        target_recipient = "agronomist"
+    elif "cooperative" in low or "ushirika" in low:
+        target_recipient = "cooperative"
+
+    farm_block = _extract_farm_block(raw)
+    crops = _extract_crops(low)
+
+    scope_clauses: List[Dict[str, Any]] = []
+    event_clauses: List[Dict[str, Any]] = []
+    condition_json: Dict[str, Any] = {}
+    detected_signals: List[str] = []
+
+    if farm_block:
+        scope_clauses.append({"==": [{"var": "block"}, farm_block]})
+        condition_json["block"] = farm_block
+        detected_signals.append("farm_block")
+
+    # Bloom stage scope (EN + SW)
+    if re.search(r"\b(?:peak\s+bloom|peak\b.*\bbloom|wakati\s+wa\s+maua|kilele\s+cha\s+maua)\b", low):
+        scope_clauses.append({"==": [{"var": "bloom_stage"}, "peak"]})
+        condition_json["bloom_stage"] = "peak"
+        detected_signals.append("peak_bloom")
+    elif "bloom" in low or "maua" in low:
+        scope_clauses.append({"in": [{"var": "bloom_stage"}, ["early", "peak"]]})
+        condition_json["bloom_stage"] = "active"
+        detected_signals.append("bloom_window")
+
+    if crops:
+        if len(crops) == 1:
+            scope_clauses.append({"==": [{"var": "crop"}, crops[0]]})
+        else:
+            scope_clauses.append({"in": [{"var": "crop"}, crops]})
+        condition_json["crops"] = crops
+        detected_signals.append("crop_filter")
+
+    # 1. Weight drop (EN + SW)
+    weight_m = re.search(
+        r"(?:drops?|loses?|decreases?|down|uzito\s+(?:wa\s+\w+\s+)?(?:ukishuka|ukipungua|chini\s+ya|zaidi\s+ya))"
+        r"(?:\s+(?:more\s+than|by|over|zaidi\s+ya|>=|>))?\s*(\d+(?:\.\d+)?)\s*kg",
+        low,
+    )
+    if not weight_m and ("weight" in low or "uzito" in low) and any(
+        w in low for w in ("drop", "loss", "ukishuka", "ukipungua", "pungua")
+    ):
+        weight_m = re.search(r"(\d+(?:\.\d+)?)\s*kg", low)
+    if weight_m:
+        drop_kg = round(abs(float(weight_m.group(1))), 3)
+        event_clauses.append(
+            {
+                "or": [
+                    {"<=": [{"var": "weight_delta_24h_kg"}, -drop_kg]},
+                    {">": [{"var": "weight_drop_24h_kg"}, drop_kg]},
+                ]
+            }
+        )
+        condition_json["weight_delta_24h_kg_lte"] = -drop_kg
+        condition_json["weight_drop_24h_kg_gt"] = drop_kg
+        detected_signals.append("weight_drop")
+
+    # 2. Acoustic swarming / queenless / absconding (EN + SW)
+    if any(
+        k in low
+        for k in ("swarming", "swarm", "acoustic", "edgesound", "piping", "kundi", "kuhama")
+    ):
+        if "queenless" in low:
+            event_clauses.append(
+                {"in": [{"var": "acoustic_event"}, ["queenless", "roaring", "distress"]]}
+            )
+            detected_signals.append("acoustic_queenless")
+        else:
+            event_clauses.append(
+                {"in": [{"var": "acoustic_event"}, list(SWARMING_ACOUSTIC_EVENTS)]}
+            )
+            detected_signals.append("acoustic_swarming")
+
+    # 3. Foraging / pollination drop (EN + SW)
+    if any(k in low for k in ("foraging", "pollination", "uchavushaji")) and any(
+        k in low for k in ("drop", "low", "decline", "ukishuka", "pungua", "chini", "slow")
+    ):
+        foraging_m = re.search(r"(?:below|under|<|<=|chini\s+ya)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
+        threshold = float(foraging_m.group(1)) if foraging_m else 0.6
+        event_clauses.append(
+            {
+                "or": [
+                    {"==": [{"var": "foraging_drop"}, True]},
+                    {"<": [{"var": "foraging_activity_index"}, threshold]},
+                ]
+            }
+        )
+        condition_json["foraging_activity_index_lt"] = threshold
+        detected_signals.append("foraging_drop")
+
+    # 4. Brood temperature & swing
+    brood_swing_m = re.search(
+        r"brood\s+temp(?:erature)?\s+swing\s*(?:>|>=|exceeds?|above|over)?\s*(\d+(?:\.\d+)?)",
+        low,
+    )
+    if brood_swing_m:
+        swing_val = float(brood_swing_m.group(1))
+        event_clauses.append({">": [{"var": "brood_temp_swing_c"}, swing_val]})
+        condition_json["brood_temp_swing_c_gt"] = swing_val
+        detected_signals.append("brood_temp_swing")
+
+    brood_low_m = re.search(
+        r"brood\s+temp(?:erature)?\s*(?:drops?\s+below|below|under|<|<=)\s*(-?\d+(?:\.\d+)?)",
+        low,
+    )
+    if brood_low_m:
+        b_low = float(brood_low_m.group(1))
+        event_clauses.append({"<": [{"var": "brood_temp_c"}, b_low]})
+        condition_json["brood_temp_c_lt"] = b_low
+        detected_signals.append("brood_temp_low")
+
+    brood_high_m = re.search(
+        r"brood\s+temp(?:erature)?\s*(?:exceeds?|above|over|>=|>)\s*(-?\d+(?:\.\d+)?)",
+        low,
+    )
+    if brood_high_m:
+        b_high = float(brood_high_m.group(1))
+        event_clauses.append({">": [{"var": "brood_temp_c"}, b_high]})
+        condition_json["brood_temp_c_gt"] = b_high
+        detected_signals.append("brood_temp_high")
+
+    # 5. Weather thresholds (wind, temp, rain) (EN + SW)
+    wind_m = re.search(
+        r"\b(?:wind(?:\s+speed)?|upepo)\s*(?:exceeds?|above|over|greater\s+than|unapozidi|ukizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(\d+(?:\.\d+)?)",
+        low,
+    )
+    if wind_m:
+        w_val = float(wind_m.group(1))
+        event_clauses.append({">=": [{"var": "wind_kph"}, w_val]})
+        condition_json["wind_kph_gte"] = w_val
+        detected_signals.append("wind_kph")
+
+    if "brood" not in low:
+        temp_high_m = re.search(
+            r"\b(?:temp(?:erature)?|joto)\s*(?:exceeds?|above|over|greater\s+than|linapozidi|likizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(-?\d+(?:\.\d+)?)",
+            low,
+        )
+        if temp_high_m:
+            t_hi = float(temp_high_m.group(1))
+            event_clauses.append({">=": [{"var": "temp_c"}, t_hi]})
+            condition_json["temp_c_gte"] = t_hi
+            detected_signals.append("temp_high")
+
+        temp_low_m = re.search(
+            r"\b(?:temp(?:erature)?|joto|baridi)\s*(?:drops?\s+below|below|under|less\s+than|likishuka\s+chini\s+ya|chini\s+ya|<|<=)\s*(-?\d+(?:\.\d+)?)",
+            low,
+        )
+        if temp_low_m:
+            t_lo = float(temp_low_m.group(1))
+            event_clauses.append({"<": [{"var": "temp_c"}, t_lo]})
+            condition_json["temp_c_lt"] = t_lo
+            detected_signals.append("temp_low")
+        elif re.search(r"\bbaridi\b", low) and "temp_high" not in detected_signals:
+            event_clauses.append({"<": [{"var": "temp_c"}, 12.0]})
+            condition_json["temp_c_lt"] = 12.0
+            detected_signals.append("temp_low")
+
+    rain_m = re.search(
+        r"\b(?:rain|precip(?:itation)?|mvua)\s*(?:exceeds?|above|over|inapozidi|ikizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(\d+(?:\.\d+)?)",
+        low,
+    )
+    if rain_m:
+        r_val = float(rain_m.group(1))
+        event_clauses.append({">=": [{"var": "precip_mm"}, r_val]})
+        condition_json["precip_mm_gte"] = r_val
+        detected_signals.append("precip_mm")
+
+    # 6. Varroa mites
+    varroa_m = re.search(
+        r"varroa(?:\s+mites?)?(?:\s+per\s+100(?:\s+bees)?)?\s*(?:exceeds?|above|over|reaches?|>=|>)\s*(\d+(?:\.\d+)?)",
+        low,
+    )
+    if varroa_m or "varroa" in low:
+        v_val = float(varroa_m.group(1)) if varroa_m else 3.0
+        event_clauses.append(
+            {
+                "or": [
+                    {">=": [{"var": "varroa_mites_per_100"}, v_val]},
+                    {"in": [{"var": "pathology"}, ["varroa", "varroa_mite"]]},
+                ]
+            }
+        )
+        condition_json["varroa_mites_per_100_gte"] = v_val
+        detected_signals.append("varroa")
+
+    # 7. NDVI / Forage dearth
+    ndvi_low_m = re.search(r"\bndvi\s*(?:drops?\s+below|below|under|chini\s+ya|<|<=)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
+    ndvi_high_m = re.search(r"\bndvi\s*(?:exceeds?|above|over|>=|>)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
+    if ndvi_low_m or any(k in low for k in ("forage dearth", "dearth", "ukosefu wa malisho", "ukame wa malisho")):
+        ndvi_thr = float(ndvi_low_m.group(1)) if ndvi_low_m else 0.30
+        event_clauses.append(
+            {
+                "or": [
+                    {"<": [{"var": "ndvi"}, ndvi_thr]},
+                    {"==": [{"var": "forage_dearth_risk"}, "high"]},
+                ]
+            }
+        )
+        condition_json["ndvi_lt"] = ndvi_thr
+        condition_json["dearth_risk"] = "high"
+        detected_signals.append("forage_dearth")
+    elif ndvi_high_m:
+        ndvi_hi = float(ndvi_high_m.group(1))
+        event_clauses.append({">=": [{"var": "ndvi"}, ndvi_hi]})
+        condition_json["ndvi_gte"] = ndvi_hi
+        detected_signals.append("ndvi_high")
+
+    # 8. Soil moisture
+    soil_m = re.search(
+        r"(?:soil\s+moisture|unyevu\s+wa\s+udongo)\s*(?:drops?\s+below|below|under|chini\s+ya|<|<=)\s*(\d+(?:\.\d+)?)\s*%?",
+        low,
+    )
+    if soil_m:
+        s_val = float(soil_m.group(1))
+        event_clauses.append({"<": [{"var": "soil_moisture_pct"}, s_val]})
+        condition_json["soil_moisture_pct_lt"] = s_val
+        detected_signals.append("soil_moisture")
+
+    # Build event expression
+    event_expr: Optional[Dict[str, Any]] = None
+    if len(event_clauses) == 1:
+        event_expr = event_clauses[0]
+    elif len(event_clauses) > 1:
+        if _has_event_or_connector(low):
+            # Flatten nested top-level "or" clauses (like weight_drop's dual representation) for cleaner AST
+            flat_or: List[Dict[str, Any]] = []
+            for cl in event_clauses:
+                if len(cl) == 1 and "or" in cl and isinstance(cl["or"], list):
+                    flat_or.extend(cl["or"])
+                else:
+                    flat_or.append(cl)
+            event_expr = {"or": flat_or}
+        else:
+            event_expr = {"and": event_clauses}
+
+    # Combine scope + event into JsonLogic AST
+    all_parts: List[Dict[str, Any]] = [*scope_clauses]
+    if event_expr is not None:
+        all_parts.append(event_expr)
+
+    if len(all_parts) == 1:
+        jsonlogic_ast = all_parts[0]
+    elif len(all_parts) > 1:
+        jsonlogic_ast = {"and": all_parts}
+    else:
+        # Schedule / general fallback
+        sched_hr = 7
+        time_m = re.search(r"\b(?:(?:at|saa)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", low)
+        if time_m:
+            hr = int(time_m.group(1))
+            ampm = (time_m.group(3) or "").lower()
+            if ampm == "pm" and hr < 12:
+                hr += 12
+            elif ampm == "am" and hr == 12:
+                hr = 0
+            if 0 <= hr <= 23:
+                sched_hr = hr
+        jsonlogic_ast = {"==": [{"var": "schedule_hour"}, sched_hr]}
+        detected_signals.append("schedule")
+
+    ok, err = validate_jsonlogic(jsonlogic_ast)
+    if not ok:
+        raise ValueError(f"Compiled JsonLogic failed validation: {err}")
+
+    # Determine DB-safe trigger_type & action_type
+    if any(s in detected_signals for s in ("wind_kph", "temp_high", "temp_low", "precip_mm")) and not any(
+        s in detected_signals for s in ("weight_drop", "acoustic_swarming", "acoustic_queenless", "varroa")
+    ):
+        trigger_type = "weather_threshold"
+    elif any(s in detected_signals for s in ("forage_dearth", "ndvi_high", "foraging_drop")):
+        trigger_type = "forage_dearth"
+    elif detected_signals == ["schedule"]:
+        trigger_type = "schedule"
+    else:
+        trigger_type = "webhook_event"
+
+    action_type = "send_briefing" if trigger_type == "schedule" else "send_alert"
+
+    signal_summary = ", ".join(detected_signals) if detected_signals else "schedule"
+    human_summary = (
+        f"Triggers {action_type} via {channel_pref} for {target_recipient}"
+        + (f" in {farm_block}" if farm_block else "")
+        + f" when signals match ({signal_summary})."
+    )
+
+    return {
+        "rule_text": raw,
+        "jsonlogic_json": jsonlogic_ast,
+        "trigger_type": trigger_type,
+        "action_type": action_type,
+        "channel_preference": channel_pref,
+        "farm_block": farm_block,
+        "target_recipient": target_recipient,
+        "condition_json": condition_json,
+        "human_summary": human_summary,
+        "detected_signals": detected_signals,
+        "language": language,
+    }
+
+
+# ============================================================================
+# 3. Cooperative Recipe Sharing
+# ============================================================================
+
+
+def _generate_share_code() -> str:
+    return f"CEBA-PACK-{secrets.token_hex(2).upper()}"
+
+
+def _sanitize_pack(row: Dict[str, Any]) -> Dict[str, Any]:
+    code = str(row.get("share_code") or "")
+    clone_count = int(row.get("clone_count") or 0)
+    if code in _MEM_STARTER_CLONE_COUNTS:
+        clone_count = max(clone_count, _MEM_STARTER_CLONE_COUNTS[code])
+    return {
+        "id": row.get("id"),
+        "user_id": row.get("user_id"),
+        "share_code": code,
+        "title": row.get("title"),
+        "description": row.get("description"),
+        "crop_type": row.get("crop_type"),
+        "season_tag": row.get("season_tag"),
+        "rules_json": row.get("rules_json") if isinstance(row.get("rules_json"), list) else [],
+        "jsonlogic_json": row.get("jsonlogic_json") if isinstance(row.get("jsonlogic_json"), dict) else {},
+        "version": row.get("version") or "1.0.0",
+        "is_public": bool(row.get("is_public", True)),
+        "is_starter": bool(row.get("is_starter", False)),
+        "clone_count": clone_count,
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+    }
+
+
+async def publish_shared_recipe_pack(
+    user_id: str,
+    recipe_id: str,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Publish one of the user's recipes as a shareable `CEBA-PACK-XXXX` cooperative pack."""
+    uid = str(user_id or "").strip()
+    rid = str(recipe_id or "").strip()
+    if not uid or not rid:
+        raise ValueError("user_id and recipe_id are required")
+
+    recipes = await list_recipes(uid)
+    recipe = next(
+        (r for r in recipes if str(r.get("id") or "") == rid or (r.get("slug") and str(r.get("slug")) == rid)),
+        None,
+    )
+    if not recipe:
+        raise LookupError(f"Recipe not found: {rid}")
+
+    body = dict(payload or {})
+    title = str(body.get("title") or recipe.get("name") or "Shared CEBA Recipe Pack").strip()[:140]
+    if not title:
+        raise ValueError("title cannot be empty")
+
+    # Derive JsonLogic from recipe if not already present
+    rule_jsonlogic = recipe.get("jsonlogic_json")
+    if not isinstance(rule_jsonlogic, dict) or not rule_jsonlogic:
+        nl = str(recipe.get("natural_language_rule") or "").strip()
+        if nl:
+            try:
+                rule_jsonlogic = compile_nl_to_jsonlogic(nl)["jsonlogic_json"]
+            except Exception:
+                rule_jsonlogic = {}
+        if not rule_jsonlogic:
+            rule_jsonlogic = {}
+
+    share_code = _generate_share_code()
+    while share_code in _MEM_SHARED_PACKS or share_code in _STARTER_PACKS_BY_CODE:
+        share_code = _generate_share_code()
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pack_rule = {
+        "slug": recipe.get("slug"),
+        "name": recipe.get("name"),
+        "description": recipe.get("description"),
+        "trigger_type": recipe.get("trigger_type") or "webhook_event",
+        "condition_json": recipe.get("condition_json") or {},
+        "jsonlogic_json": rule_jsonlogic,
+        "natural_language_rule": recipe.get("natural_language_rule"),
+        "action_type": recipe.get("action_type") or "send_alert",
+        "action_payload": recipe.get("action_payload") or {},
+        "schedule_hour": recipe.get("schedule_hour"),
+        "cooldown_minutes": recipe.get("cooldown_minutes", 360),
+    }
+
+    record: Dict[str, Any] = {
+        "id": str(uuid.uuid4()),
+        "user_id": uid,
+        "share_code": share_code,
+        "title": title,
+        "description": body.get("description") or recipe.get("description") or recipe.get("natural_language_rule"),
+        "crop_type": (str(body.get("crop_type")).strip().lower() if body.get("crop_type") else None),
+        "season_tag": (str(body.get("season_tag")).strip().lower() if body.get("season_tag") else None),
+        "rules_json": [pack_rule],
+        "jsonlogic_json": rule_jsonlogic,
+        "version": str(body.get("version") or "1.0.0").strip() or "1.0.0",
+        "is_public": bool(body.get("is_public", True)),
+        "clone_count": 0,
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.post(
+                    f"{sb_url}/rest/v1/ceba_shared_recipe_packs",
+                    headers=_sb_headers(sb_key, prefer="return=representation"),
+                    json=record,
+                )
+                if resp.status_code < 400:
+                    data = resp.json()
+                    if isinstance(data, list) and data:
+                        record = data[0]
+        except Exception as exc:
+            logger.warning("Supabase publish_shared_recipe_pack failed: %s", exc)
+
+    _MEM_SHARED_PACKS[share_code] = dict(record)
+    _trim_shared_packs_mem()
+    return _sanitize_pack(record)
+
+
+async def list_shared_recipe_packs(
+    user_id: str,
+    crop_type: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Return built-in `COOP_STARTER_PACKS` plus public/user-owned shared recipe packs."""
+    uid = str(user_id or "").strip()
+    crop_filter = str(crop_type or "").strip().lower() or None
+
+    by_code: Dict[str, Dict[str, Any]] = {}
+    for starter in COOP_STARTER_PACKS:
+        by_code[starter["share_code"]] = _sanitize_pack(starter)
+
+    for code, mem_pack in _MEM_SHARED_PACKS.items():
+        if mem_pack.get("is_public", True) or str(mem_pack.get("user_id") or "") == uid:
+            by_code[code] = _sanitize_pack(mem_pack)
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            or_filter = f"(is_public.eq.true,user_id.eq.{uid})" if uid else "(is_public.eq.true)"
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(
+                    f"{sb_url}/rest/v1/ceba_shared_recipe_packs?or={quote(or_filter, safe='().,=')}&order=created_at.desc&limit=100",
+                    headers=_sb_headers(sb_key),
+                )
+                if resp.status_code < 400:
+                    rows = resp.json()
+                    if isinstance(rows, list):
+                        for row in rows:
+                            sc = str(row.get("share_code") or "").strip()
+                            if sc:
+                                by_code[sc] = _sanitize_pack(row)
+        except Exception as exc:
+            logger.warning("Supabase list_shared_recipe_packs failed: %s", exc)
+
+    packs = list(by_code.values())
+    if crop_filter:
+        packs = [
+            p
+            for p in packs
+            if (str(p.get("crop_type") or "").strip().lower() == crop_filter)
+        ]
+    return packs
+
+
+async def _find_shared_pack(user_id: str, share_code: str) -> Optional[Dict[str, Any]]:
+    code = str(share_code or "").strip().upper()
+    if not code:
+        return None
+    if code in _STARTER_PACKS_BY_CODE:
+        return dict(_STARTER_PACKS_BY_CODE[code])
+    if code in _MEM_SHARED_PACKS:
+        pack = _MEM_SHARED_PACKS[code]
+        if pack.get("is_public", True) or str(pack.get("user_id") or "") == user_id:
+            return dict(pack)
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(
+                    f"{sb_url}/rest/v1/ceba_shared_recipe_packs?share_code=eq.{quote(code, safe='')}&limit=1",
+                    headers=_sb_headers(sb_key),
+                )
+                if resp.status_code < 400:
+                    rows = resp.json()
+                    if isinstance(rows, list) and rows:
+                        row = rows[0]
+                        if row.get("is_public", True) or str(row.get("user_id") or "") == user_id:
+                            return row
+        except Exception as exc:
+            logger.warning("Supabase _find_shared_pack failed: %s", exc)
+    return None
+
+
+async def _enrich_automation_metadata(
+    user_id: str,
+    recipe_id: str,
+    extra: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Persist pillar-1 extended columns on `ceba_automations` in mem and Supabase."""
+    uid = str(user_id or "").strip()
+    rid = str(recipe_id or "").strip()
+    bucket = _MEM_AUTOMATIONS_BY_USER.get(uid, [])
+    updated_mem: Optional[Dict[str, Any]] = None
+    for idx, row in enumerate(bucket):
+        if str(row.get("id") or "") == rid:
+            merged = {**row, **extra}
+            bucket[idx] = merged
+            updated_mem = merged
+            break
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key and rid:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.patch(
+                    f"{sb_url}/rest/v1/ceba_automations?id=eq.{quote(rid, safe='')}&user_id=eq.{quote(uid, safe='')}",
+                    headers=_sb_headers(sb_key, prefer="return=representation"),
+                    json=extra,
+                )
+                if resp.status_code < 400:
+                    rows = resp.json()
+                    if isinstance(rows, list) and rows:
+                        return rows[0]
+        except Exception as exc:
+            logger.warning("Supabase _enrich_automation_metadata failed: %s", exc)
+
+    return updated_mem or extra
+
+
+async def _increment_pack_clone_count(share_code: str, current_count: int) -> int:
+    new_count = current_count + 1
+    if share_code in _STARTER_PACKS_BY_CODE:
+        _MEM_STARTER_CLONE_COUNTS[share_code] = max(
+            _MEM_STARTER_CLONE_COUNTS.get(share_code, 0) + 1, new_count
+        )
+        return _MEM_STARTER_CLONE_COUNTS[share_code]
+
+    if share_code in _MEM_SHARED_PACKS:
+        _MEM_SHARED_PACKS[share_code]["clone_count"] = new_count
+        _MEM_SHARED_PACKS[share_code]["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                await client.patch(
+                    f"{sb_url}/rest/v1/ceba_shared_recipe_packs?share_code=eq.{quote(share_code, safe='')}",
+                    headers=_sb_headers(sb_key),
+                    json={
+                        "clone_count": new_count,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+        except Exception as exc:
+            logger.warning("Supabase _increment_pack_clone_count failed: %s", exc)
+    return new_count
+
+
+async def clone_shared_recipe_pack(
+    user_id: str,
+    share_code: str,
+    farm_blocks: Optional[List[str]] = None,
+    channel_preference: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Clone a shared recipe pack (`CEBA-COOP-*` or `CEBA-PACK-*`) into `user_id`'s
+    `ceba_automations` (one recipe per rule x farm_block) and increment `clone_count`.
+    """
+    uid = str(user_id or "").strip()
+    code = str(share_code or "").strip().upper()
+    if not uid or not code:
+        raise ValueError("user_id and share_code are required")
+
+    pack = await _find_shared_pack(uid, code)
+    if not pack:
+        raise LookupError(f"Shared recipe pack not found: {code}")
+
+    ch_pref = str(channel_preference or "auto").strip().lower()
+    if ch_pref not in VALID_CHANNEL_PREFS:
+        ch_pref = "auto"
+
+    clean_blocks: List[Optional[str]] = []
+    if farm_blocks:
+        for blk in farm_blocks:
+            b = str(blk or "").strip()
+            if b and b not in clean_blocks:
+                clean_blocks.append(b)
+    if not clean_blocks:
+        clean_blocks = [None]
+
+    rules = pack.get("rules_json") if isinstance(pack.get("rules_json"), list) else []
+    if not rules:
+        rules = [
+            {
+                "name": pack.get("title") or code,
+                "description": pack.get("description"),
+                "trigger_type": "webhook_event",
+                "condition_json": {},
+                "jsonlogic_json": pack.get("jsonlogic_json") or {},
+                "action_type": "send_alert",
+                "action_payload": {"category": "proactive_recipe"},
+                "cooldown_minutes": 360,
+            }
+        ]
+
+    cloned_recipes: List[Dict[str, Any]] = []
+    pack_version = str(pack.get("version") or "1.0.0")
+    pack_slug = code.lower().replace("-", "_")
+
+    for blk in clean_blocks:
+        for rule in rules:
+            if not isinstance(rule, dict):
+                continue
+            base_name = str(rule.get("name") or pack.get("title") or code).strip()
+            recipe_name = f"{base_name} ({blk})" if blk else base_name
+            base_logic = rule.get("jsonlogic_json") or pack.get("jsonlogic_json") or {}
+            if blk and isinstance(base_logic, dict) and base_logic:
+                scoped_logic: Any = {"and": [{"==": [{"var": "block"}, blk]}, base_logic]}
+            else:
+                scoped_logic = base_logic
+
+            cond_json = dict(rule.get("condition_json") or {})
+            if blk:
+                cond_json["block"] = blk
+
+            action_payload = dict(rule.get("action_payload") or {"category": "proactive_recipe"})
+            action_payload["shared_from_code"] = code
+            if blk:
+                action_payload["farm_block"] = blk
+
+            create_payload: Dict[str, Any] = {
+                "name": recipe_name[:120],
+                "description": rule.get("description") or pack.get("description"),
+                "source": "custom",
+                "trigger_type": rule.get("trigger_type") or "webhook_event",
+                "condition_json": cond_json,
+                "natural_language_rule": rule.get("natural_language_rule"),
+                "action_type": rule.get("action_type") or "send_alert",
+                "action_payload": action_payload,
+                "channel_preference": ch_pref,
+                "schedule_hour": rule.get("schedule_hour"),
+                "cooldown_minutes": rule.get("cooldown_minutes", 360),
+                "enabled": True,
+            }
+            created = await create_recipe(uid, create_payload, _resolve_preset=False)
+            extra = {
+                "jsonlogic_json": scoped_logic if isinstance(scoped_logic, dict) else {},
+                "farm_block": blk,
+                "crop_pack_slug": pack_slug,
+                "crop_pack_version": pack_version,
+                "shared_from_code": code,
+            }
+            enriched = await _enrich_automation_metadata(uid, str(created["id"]), extra)
+            merged_recipe = {**created, **enriched}
+            cloned_recipes.append(merged_recipe)
+
+    current_count = int(pack.get("clone_count") or 0)
+    if code in _MEM_STARTER_CLONE_COUNTS:
+        current_count = max(current_count, _MEM_STARTER_CLONE_COUNTS[code])
+    new_clone_count = await _increment_pack_clone_count(code, current_count)
+
+    return {
+        "share_code": code,
+        "pack_title": pack.get("title"),
+        "version": pack_version,
+        "farm_blocks": [b for b in clean_blocks if b is not None],
+        "cloned_recipes": cloned_recipes,
+        "cloned_count": len(cloned_recipes),
+        "clone_count": new_clone_count,
+    }
+
+
+# ============================================================================
+# 4. FastAPI Route Registration
+# ============================================================================
+
+
+async def _require_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    try:
+        from api._messaging_channels import _require_beeyield_messaging_user
+    except ImportError:
+        from _messaging_channels import _require_beeyield_messaging_user  # type: ignore
+    return await _require_beeyield_messaging_user(request)
+
+
+def register_jsonlogic_recipe_routes(app: FastAPI) -> None:
+    """Register JsonLogic compiler & cooperative recipe pack sharing routes."""
+
+    @app.post("/api/v1/messaging/recipes/compile")
+    @app.post("/api/v1/messaging/recipes/compile/")
+    async def compile_recipe_jsonlogic_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_recipe_compile:{uid}", max_requests=60, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        sample_data = body.get("sample_data")
+        if sample_data is not None and not isinstance(sample_data, dict):
+            return JSONResponse(status_code=400, content={"error": "sample_data must be a JSON object"}, headers=cors)
+
+        if "jsonlogic" in body and body["jsonlogic"] is not None:
+            ast = body["jsonlogic"]
+            ok, err = validate_jsonlogic(ast)
+            if not ok:
+                return JSONResponse(status_code=400, content={"error": err or "Invalid JsonLogic"}, headers=cors)
+            result_payload: Dict[str, Any] = {
+                "jsonlogic_json": ast,
+                "valid": True,
+                "sensors_connected": False,
+            }
+            if sample_data is not None:
+                eval_val = evaluate_jsonlogic(ast, sample_data)
+                result_payload["evaluation"] = {
+                    "matched": bool(_truthy(eval_val)),
+                    "result": eval_val,
+                    "sample_data": sample_data,
+                }
+            return JSONResponse(content=result_payload, headers=cors)
+
+        rule_text = str(body.get("rule") or body.get("natural_language_rule") or "").strip()
+        if not rule_text:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "rule or natural_language_rule is required"},
+                headers=cors,
+            )
+
+        try:
+            compiled = compile_nl_to_jsonlogic(rule_text)
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
+
+        response_payload: Dict[str, Any] = {
+            **compiled,
+            "valid": True,
+            "sensors_connected": False,
+        }
+        if sample_data is not None:
+            eval_val = evaluate_jsonlogic(compiled["jsonlogic_json"], sample_data)
+            response_payload["evaluation"] = {
+                "matched": bool(_truthy(eval_val)),
+                "result": eval_val,
+                "sample_data": sample_data,
+            }
+        return JSONResponse(content=response_payload, headers=cors)
+
+    @app.get("/api/v1/messaging/recipes/shared")
+    @app.get("/api/v1/messaging/recipes/shared/")
+    async def list_shared_packs_endpoint(request: Request, crop_type: Optional[str] = None):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+        packs = await list_shared_recipe_packs(uid, crop_type=crop_type)
+        return JSONResponse(
+            content={"packs": packs, "count": len(packs), "sensors_connected": False},
+            headers=cors,
+        )
+
+    @app.post("/api/v1/messaging/recipes/{recipe_id}/share")
+    @app.post("/api/v1/messaging/recipes/{recipe_id}/share/")
+    async def share_recipe_pack_endpoint(recipe_id: str, request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_recipe_share:{uid}", max_requests=20, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        try:
+            pack = await publish_shared_recipe_pack(uid, recipe_id, body)
+        except LookupError as exc:
+            return JSONResponse(status_code=404, content={"error": str(exc)}, headers=cors)
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
+
+        return JSONResponse(
+            status_code=201,
+            content={"pack": pack, "share_code": pack["share_code"], "sensors_connected": False},
+            headers=cors,
+        )
+
+    @app.post("/api/v1/messaging/recipes/shared/{share_code}/clone")
+    @app.post("/api/v1/messaging/recipes/shared/{share_code}/clone/")
+    async def clone_shared_pack_endpoint(share_code: str, request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_recipe_clone:{uid}", max_requests=30, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        raw_blocks = body.get("farm_blocks")
+        blocks: Optional[List[str]] = None
+        if isinstance(raw_blocks, list):
+            blocks = [str(b).strip() for b in raw_blocks if str(b).strip()]
+        elif body.get("farm_block"):
+            blocks = [str(body["farm_block"]).strip()]
+
+        ch_pref = str(body.get("channel_preference") or "auto").strip().lower()
+
+        try:
+            result = await clone_shared_recipe_pack(
+                uid,
+                share_code,
+                farm_blocks=blocks,
+                channel_preference=ch_pref,
+            )
+        except LookupError as exc:
+            return JSONResponse(status_code=404, content={"error": str(exc)}, headers=cors)
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"error": str(exc)}, headers=cors)
+
+        return JSONResponse(
+            status_code=201,
+            content={**result, "sensors_connected": False},
+            headers=cors,
+        )

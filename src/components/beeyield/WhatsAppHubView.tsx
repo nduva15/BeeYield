@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
+  CalendarClock,
   Camera,
   Clock,
   Copy,
@@ -13,12 +14,14 @@ import {
   MessageCircle,
   Mic,
   Phone,
+  Radar,
   Radio,
   RefreshCw,
   Send,
   ShieldCheck,
   Sliders,
   Terminal,
+  Webhook,
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,33 +30,57 @@ import { cn } from '@/lib/utils';
 import {
   DEFAULT_META_UTILITY_TEMPLATES,
   analyzeCebaMedia,
+  checkDueWatchdogFollowups,
+  cloneSharedRecipePack,
+  compileNaturalLanguageJsonLogic,
+  completeScheduledJob,
   computeWhatsApp24hWindow,
   confirmChannelVerification,
   createAgronomistEscalation,
+  createKitchenHook,
+  createPollinationPlan,
   createRecipe,
   createWebhookKey,
   deleteMemory,
   deleteRecipe,
+  deleteScheduledJob,
+  deployKitchenCropPack,
+  dispatchDueScheduledJobs,
+  dispatchKitchenHook,
+  evaluateColonyWatchdog,
   getMessagingChannels,
+  getMorningChecklist,
   getRecipePresets,
   getUnifiedMessages,
+  ingestKitchenTelemetry,
   listActionLogs,
   listAgronomistEscalations,
+  listHiveEpisodes,
+  listKitchenCropPacks,
+  listKitchenDevices,
+  listKitchenHooks,
   listMemories,
   listMetaUtilityTemplates,
   listRecipes,
+  listScheduledJobs,
+  listSharedRecipePacks,
   listWebhookKeys,
+  registerKitchenDevice,
   requestChannelVerification,
   revokeWebhookKey,
   runProactiveOutreach,
+  runWatchdogAction,
   saveMemory,
   sendChannelMessage,
   sendMetaUtilityTemplate,
+  shareRecipeToCoop,
+  submitVoiceToLog,
   testCebaMessaging,
-  updateAgronomistEscalation,
   testInboundApiWebhook,
+  updateAgronomistEscalation,
   updateMessagingChannel,
   updateRecipe,
+  verifyHiveEpisode,
   type AgronomistEscalation,
   type CebaActionLog,
   type CebaAutomation,
@@ -61,17 +88,30 @@ import {
   type CebaWebhookKey,
   type ChannelBinding,
   type ChannelProviderStatus,
-  type EscalationSeverity,
+  type CompileJsonLogicResponse,
   type CreateWebhookKeyResponse,
+  type CropRecipePack,
+  type EscalationSeverity,
+  type HardwareDevice,
+  type HiveEpisode,
   type MemoryCategory,
   type MessageCategory,
   type MessagingChannel,
   type MessagingChannelsResponse,
   type MessagingLanguage,
   type MetaUtilityTemplate,
+  type MorningChecklistResponse,
   type ProactiveRunResult,
   type RecipePreset,
+  type ScheduledJob,
+  type SharedRecipePack,
+  type TelemetryIngestResult,
+  type TraceabilityDispatchResult,
+  type TraceabilityHook,
   type UnifiedMessage,
+  type VoiceToLogResult,
+  type WatchdogActionResult,
+  type WatchdogEvaluationResult,
 } from '@/services/cebaMessagingService';
 import {
   getWhatsAppMessages,
@@ -88,6 +128,9 @@ import {
 import { RecipesAutomationsPanel } from '@/components/beeyield/messaging/RecipesAutomationsPanel';
 import { MemoryAndAuditPanel } from '@/components/beeyield/messaging/MemoryAndAuditPanel';
 import { MetaTemplatesAndEscalationPanel } from '@/components/beeyield/messaging/MetaTemplatesAndEscalationPanel';
+import { FieldSchedulerPanel } from '@/components/beeyield/messaging/FieldSchedulerPanel';
+import { ColonyWatchdogPanel } from '@/components/beeyield/messaging/ColonyWatchdogPanel';
+import { CebaKitchenPanel } from '@/components/beeyield/messaging/CebaKitchenPanel';
 import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
 import {
   CHANNEL_META,
@@ -102,7 +145,15 @@ export interface WhatsAppHubViewProps {
   embedded?: boolean;
 }
 
-type SubTab = 'setup' | 'ceba' | 'recipes' | 'dispatch' | 'templates';
+type SubTab =
+  | 'setup'
+  | 'ceba'
+  | 'recipes'
+  | 'scheduler'
+  | 'watchdog'
+  | 'kitchen'
+  | 'dispatch'
+  | 'templates';
 
 const BILINGUAL_QUICK_COMMANDS: {
   cmd: string;
@@ -334,6 +385,41 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const [revokingWebhookKeyId, setRevokingWebhookKeyId] = useState<string | null>(null);
   const [testingInboundWebhook, setTestingInboundWebhook] = useState(false);
 
+  // 5-Pillar State: Recipes Co-op/JsonLogic, Field Scheduler, Watchdog, Kitchen
+  const [sharedPacks, setSharedPacks] = useState<SharedRecipePack[]>([]);
+  const [compiledPreview, setCompiledPreview] = useState<CompileJsonLogicResponse | null>(null);
+  const [compilingJsonLogic, setCompilingJsonLogic] = useState(false);
+  const [sharingRecipeId, setSharingRecipeId] = useState<string | null>(null);
+  const [cloningShareCode, setCloningShareCode] = useState<string | null>(null);
+
+  const [scheduledJobs, setScheduledJobs] = useState<ScheduledJob[]>([]);
+  const [morningChecklist, setMorningChecklist] = useState<MorningChecklistResponse | null>(null);
+  const [voiceResult, setVoiceResult] = useState<VoiceToLogResult | null>(null);
+  const [submittingVoice, setSubmittingVoice] = useState(false);
+  const [creatingPollination, setCreatingPollination] = useState(false);
+  const [refreshingChecklist, setRefreshingChecklist] = useState(false);
+  const [dispatchingDue, setDispatchingDue] = useState(false);
+  const [mutatingJobId, setMutatingJobId] = useState<string | null>(null);
+
+  const [hiveEpisodes, setHiveEpisodes] = useState<HiveEpisode[]>([]);
+  const [watchdogEvalResult, setWatchdogEvalResult] = useState<WatchdogEvaluationResult | null>(null);
+  const [watchdogActionResult, setWatchdogActionResult] = useState<WatchdogActionResult | null>(null);
+  const [evaluatingWatchdog, setEvaluatingWatchdog] = useState(false);
+  const [runningWatchdogActionId, setRunningWatchdogActionId] = useState<string | null>(null);
+  const [sweepingFollowups, setSweepingFollowups] = useState(false);
+  const [verifyingEpisodeId, setVerifyingEpisodeId] = useState<string | null>(null);
+
+  const [cropPacks, setCropPacks] = useState<CropRecipePack[]>([]);
+  const [kitchenDevices, setKitchenDevices] = useState<HardwareDevice[]>([]);
+  const [kitchenHooks, setKitchenHooks] = useState<TraceabilityHook[]>([]);
+  const [telemetryResult, setTelemetryResult] = useState<TelemetryIngestResult | null>(null);
+  const [hookDispatchResult, setHookDispatchResult] = useState<TraceabilityDispatchResult | null>(null);
+  const [deployingPackSlug, setDeployingPackSlug] = useState<string | null>(null);
+  const [registeringDevice, setRegisteringDevice] = useState(false);
+  const [ingestingTelemetry, setIngestingTelemetry] = useState(false);
+  const [creatingKitchenHook, setCreatingKitchenHook] = useState(false);
+  const [dispatchingKitchenHook, setDispatchingKitchenHook] = useState(false);
+
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
@@ -350,6 +436,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         templatesRes,
         escalationsRes,
         webhookKeysRes,
+        sharedPacksRes,
+        jobsRes,
+        checklistRes,
+        episodesRes,
+        cropPacksRes,
+        devicesRes,
+        hooksRes,
       ] = await Promise.all([
         getMessagingChannels().catch(() => null),
         getUnifiedMessages('all', 60).catch(() => null),
@@ -360,6 +453,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         listMetaUtilityTemplates().catch(() => null),
         listAgronomistEscalations().catch(() => null),
         listWebhookKeys().catch(() => null),
+        listSharedRecipePacks().catch(() => null),
+        listScheduledJobs().catch(() => null),
+        getMorningChecklist().catch(() => null),
+        listHiveEpisodes().catch(() => null),
+        listKitchenCropPacks().catch(() => null),
+        listKitchenDevices().catch(() => null),
+        listKitchenHooks().catch(() => null),
       ]);
 
       if (channelsRes) {
@@ -430,6 +530,16 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         setEscalations(escalationsRes);
       }
       setWebhookKeys(Array.isArray(webhookKeysRes?.keys) ? webhookKeysRes.keys : []);
+      if (Array.isArray(sharedPacksRes?.packs)) setSharedPacks(sharedPacksRes.packs);
+      if (Array.isArray(jobsRes)) setScheduledJobs(jobsRes);
+      if (checklistRes) setMorningChecklist(checklistRes);
+      if (Array.isArray(episodesRes)) setHiveEpisodes(episodesRes);
+      if (Array.isArray(cropPacksRes)) setCropPacks(cropPacksRes);
+      if (Array.isArray(devicesRes)) {
+        setKitchenDevices(devicesRes);
+        if (devicesRes.length > 0) setSensorsConnected(true);
+      }
+      if (Array.isArray(hooksRes)) setKitchenHooks(hooksRes);
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to load CEBA Messaging Hub');
       setLoadError(msg);
@@ -1275,6 +1385,323 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     }
   };
 
+  // --- Pillar 2: JsonLogic Compile & Co-op Recipe Sharing ---
+  const handleCompileJsonLogic = async (rule: string) => {
+    setCompilingJsonLogic(true);
+    try {
+      const res = await compileNaturalLanguageJsonLogic(rule);
+      setCompiledPreview(res);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to compile JsonLogic rule'));
+    } finally {
+      setCompilingJsonLogic(false);
+    }
+  };
+
+  const handleShareRecipe = async (recipe: CebaAutomation) => {
+    setSharingRecipeId(recipe.id);
+    try {
+      const res = await shareRecipeToCoop(recipe.id, { title: recipe.name });
+      toast.success(`Shared to Co-op library (${res.share_code})`);
+      const packsRes = await listSharedRecipePacks().catch(() => null);
+      if (packsRes?.packs) setSharedPacks(packsRes.packs);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to share recipe'));
+    } finally {
+      setSharingRecipeId(null);
+    }
+  };
+
+  const handleCloneSharedPack = async (shareCode: string, farmBlocks: string[]) => {
+    setCloningShareCode(shareCode);
+    try {
+      const res = await cloneSharedRecipePack(shareCode, farmBlocks, 'whatsapp');
+      toast.success(`Cloned ${res.cloned_count ?? farmBlocks.length} automation(s) to your account`);
+      await refreshRecipes();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to clone shared recipe'));
+    } finally {
+      setCloningShareCode(null);
+    }
+  };
+
+  // --- Pillar 3: Field Scheduler ---
+  const refreshSchedulerState = async () => {
+    const [jobsRes, checkRes] = await Promise.all([
+      listScheduledJobs().catch(() => null),
+      getMorningChecklist().catch(() => null),
+    ]);
+    if (jobsRes) setScheduledJobs(jobsRes);
+    if (checkRes) setMorningChecklist(checkRes);
+  };
+
+  const handleVoiceToLog = async (utterance: string, channel: MessagingChannel) => {
+    setSubmittingVoice(true);
+    try {
+      const res = await submitVoiceToLog(utterance, channel);
+      setVoiceResult(res);
+      toast.success('Voice note logged & reminder scheduled');
+      await refreshSchedulerState();
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Voice-to-log failed'));
+      return false;
+    } finally {
+      setSubmittingVoice(false);
+    }
+  };
+
+  const handleCreatePollinationPlan = async (plan: {
+    farm_block: string;
+    crop_type: string;
+    bloom_start_date: string;
+    bloom_end_date: string;
+    hive_count: number;
+    spray_scheduled_at?: string;
+    spray_chemical?: string;
+  }) => {
+    setCreatingPollination(true);
+    try {
+      const res = await createPollinationPlan(plan);
+      toast.success(res.summary || 'Pollination & spray safety schedule created');
+      await refreshSchedulerState();
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to schedule pollination plan'));
+      return false;
+    } finally {
+      setCreatingPollination(false);
+    }
+  };
+
+  const handleRefreshChecklist = async () => {
+    setRefreshingChecklist(true);
+    try {
+      const res = await getMorningChecklist();
+      setMorningChecklist(res);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to refresh morning checklist'));
+    } finally {
+      setRefreshingChecklist(false);
+    }
+  };
+
+  const handleDispatchDueJobs = async () => {
+    setDispatchingDue(true);
+    try {
+      const res = await dispatchDueScheduledJobs();
+      toast.success(`Dispatched ${res.dispatched ?? 0} due field reminder(s)`);
+      await Promise.all([refreshSchedulerState(), refreshMessages()]);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to dispatch due jobs'));
+    } finally {
+      setDispatchingDue(false);
+    }
+  };
+
+  const handleCompleteJob = async (jobId: string) => {
+    setMutatingJobId(jobId);
+    try {
+      await completeScheduledJob(jobId);
+      toast.success('Field task marked complete');
+      await refreshSchedulerState();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to complete job'));
+    } finally {
+      setMutatingJobId(null);
+    }
+  };
+
+  const handleDeleteJob = async (jobId: string) => {
+    setMutatingJobId(jobId);
+    try {
+      await deleteScheduledJob(jobId);
+      toast.success('Scheduled job deleted');
+      await refreshSchedulerState();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to delete job'));
+    } finally {
+      setMutatingJobId(null);
+    }
+  };
+
+  // --- Pillar 4: Colony Watchdog & Episodic Memory ---
+  const handleEvaluateWatchdog = async (input: Record<string, unknown>) => {
+    setEvaluatingWatchdog(true);
+    try {
+      const res = await evaluateColonyWatchdog(input);
+      setWatchdogEvalResult(res);
+      const eps = await listHiveEpisodes().catch(() => null);
+      if (eps) setHiveEpisodes(eps);
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Watchdog evaluation failed'));
+      return false;
+    } finally {
+      setEvaluatingWatchdog(false);
+    }
+  };
+
+  const handleWatchdogAction = async (
+    actionId: string,
+    context?: { hive_name?: string; episode_id?: string }
+  ) => {
+    setRunningWatchdogActionId(actionId);
+    try {
+      const res = await runWatchdogAction(
+        actionId,
+        context?.hive_name || watchdogEvalResult?.hive_name
+      );
+      setWatchdogActionResult(res);
+      toast.success('Watchdog action executed');
+      if (actionId.includes('call') || actionId.includes('officer')) {
+        await refreshEscalations();
+      }
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to execute watchdog action'));
+      return false;
+    } finally {
+      setRunningWatchdogActionId(null);
+    }
+  };
+
+  const handleCheckFollowups = async () => {
+    setSweepingFollowups(true);
+    try {
+      const res = await checkDueWatchdogFollowups();
+      toast.success(`Checked follow-ups (${res.nudged ?? 0} nudged)`);
+      const eps = await listHiveEpisodes().catch(() => null);
+      if (eps) setHiveEpisodes(eps);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Follow-up sweep failed'));
+    } finally {
+      setSweepingFollowups(false);
+    }
+  };
+
+  const handleVerifyEpisode = async (episodeId: string) => {
+    setVerifyingEpisodeId(episodeId);
+    try {
+      await verifyHiveEpisode(episodeId);
+      toast.success('Episode verified & closed');
+      const eps = await listHiveEpisodes().catch(() => null);
+      if (eps) setHiveEpisodes(eps);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to verify episode'));
+    } finally {
+      setVerifyingEpisodeId(null);
+    }
+  };
+
+  // --- Pillar 5: CEBA Kitchen ---
+  const handleDeployCropPack = async (slug: string, farmBlocks: string[]) => {
+    setDeployingPackSlug(slug);
+    try {
+      const res = await deployKitchenCropPack(slug, farmBlocks);
+      toast.success(`Deployed ${res.deployed_count ?? farmBlocks.length} crop pack rules`);
+      await refreshRecipes();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to deploy crop pack'));
+    } finally {
+      setDeployingPackSlug(null);
+    }
+  };
+
+  const handleRegisterDevice = async (device: {
+    device_uid: string;
+    name: string;
+    protocol: string;
+    device_type: string;
+    hive_name?: string;
+    farm_block?: string;
+    mqtt_topic?: string;
+  }) => {
+    setRegisteringDevice(true);
+    try {
+      await registerKitchenDevice(device);
+      toast.success(`Registered hardware node ${device.device_uid}`);
+      const devs = await listKitchenDevices().catch(() => null);
+      if (devs) setKitchenDevices(devs);
+      return true;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to register hardware device'));
+      return false;
+    } finally {
+      setRegisteringDevice(false);
+    }
+  };
+
+  const handleIngestTelemetry = async (input: {
+    device_uid: string;
+    protocol?: string;
+    payload: Record<string, unknown>;
+  }) => {
+    setIngestingTelemetry(true);
+    try {
+      const res = await ingestKitchenTelemetry(input);
+      setTelemetryResult(res);
+      setSensorsConnected(res.sensors_connected);
+      toast.success('Telemetry ingested & evaluated');
+      const [devs, eps] = await Promise.all([
+        listKitchenDevices().catch(() => null),
+        listHiveEpisodes().catch(() => null),
+      ]);
+      if (devs) setKitchenDevices(devs);
+      if (eps) setHiveEpisodes(eps);
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Telemetry ingestion failed'));
+      return false;
+    } finally {
+      setIngestingTelemetry(false);
+    }
+  };
+
+  const handleCreateKitchenHook = async (hook: {
+    name: string;
+    hook_type: string;
+    target_url?: string;
+  }) => {
+    setCreatingKitchenHook(true);
+    try {
+      await createKitchenHook(hook);
+      toast.success('Traceability/ERP hook saved');
+      const hs = await listKitchenHooks().catch(() => null);
+      if (hs) setKitchenHooks(hs);
+      return true;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to create Kitchen hook'));
+      return false;
+    } finally {
+      setCreatingKitchenHook(false);
+    }
+  };
+
+  const handleDispatchKitchenHook = async (input: {
+    hook_type: string;
+    hook_id?: string;
+    batch_weight_kg?: number;
+    moisture_pct?: number;
+    floral_source?: string;
+    target_url?: string;
+    kes_per_kg?: number;
+    farmer_phone?: string;
+  }) => {
+    setDispatchingKitchenHook(true);
+    try {
+      const res = await dispatchKitchenHook(input);
+      setHookDispatchResult(res);
+      toast.success(`Kitchen hook ${res.status || 'completed'}`);
+      return res;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Kitchen hook dispatch failed'));
+      return false;
+    } finally {
+      setDispatchingKitchenHook(false);
+    }
+  };
+
   return (
     <div className={cn('w-full space-y-5 sm:space-y-6 pb-10', !embedded && 'p-4 sm:p-6')}>
       {/* Header */}
@@ -1583,13 +2010,38 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         </div>
       </div>
 
-      {/* 5 Pill Sub-Tabs */}
+      {/* Pillar (1) Connected Farm & Apiary Data Sources Strip */}
+      <div className="rounded-xl border border-border bg-card/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="font-bold text-foreground">Connected Farm &amp; Apiary Sources:</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            'ApiSense In-Hive Sensors',
+            'PLIP Solar Microclimate',
+            'FrameSense Comb Photos',
+            'Local Weather Feeds',
+            'Harvest Ledgers',
+            'Pollination Schedules',
+          ].map((src) => (
+            <span
+              key={src}
+              className="px-2 py-0.5 rounded-full border border-border bg-background text-muted-foreground font-medium"
+            >
+              {src}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* 8 Pill Sub-Tabs (Full 5-Pillar CEBA Suite) */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border border-border bg-stone-100/80 dark:bg-stone-900/60 w-fit max-w-full">
         {(
           [
             { id: 'setup', label: 'Phone Connect & Alerts', icon: Sliders },
-            { id: 'ceba', label: 'CEBA WhatsApp Chat', icon: Bot },
-            { id: 'recipes', label: 'Recipes & Automations', icon: Zap },
+            { id: 'ceba', label: 'CEBA Chat', icon: Bot },
+            { id: 'recipes', label: 'CEBA Recipes', icon: Zap },
+            { id: 'scheduler', label: 'Field Scheduler', icon: CalendarClock },
+            { id: 'watchdog', label: 'Colony Watchdog', icon: Radar },
+            { id: 'kitchen', label: 'CEBA Kitchen', icon: Webhook },
             { id: 'dispatch', label: 'Memory & History', icon: History },
             { id: 'templates', label: 'Templates & Escalations', icon: FileText },
           ] as const
@@ -1696,6 +2148,69 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               onRevokeWebhookKey={handleRevokeWebhookKey}
               onDismissCreatedKey={() => setLatestCreatedKey(null)}
               onTestInboundWebhook={handleTestInboundWebhook}
+              sharedPacks={sharedPacks}
+              compiledPreview={compiledPreview}
+              compilingJsonLogic={compilingJsonLogic}
+              sharingRecipeId={sharingRecipeId}
+              cloningShareCode={cloningShareCode}
+              onCompileJsonLogic={handleCompileJsonLogic}
+              onShareRecipe={handleShareRecipe}
+              onCloneSharedPack={handleCloneSharedPack}
+            />
+          )}
+
+          {activeSubTab === 'scheduler' && (
+            <FieldSchedulerPanel
+              jobs={scheduledJobs}
+              checklist={morningChecklist}
+              voiceResult={voiceResult}
+              submittingVoice={submittingVoice}
+              creatingPollination={creatingPollination}
+              refreshingChecklist={refreshingChecklist}
+              dispatchingDue={dispatchingDue}
+              mutatingJobId={mutatingJobId}
+              onVoiceToLog={handleVoiceToLog}
+              onCreatePollinationPlan={handleCreatePollinationPlan}
+              onRefreshChecklist={handleRefreshChecklist}
+              onDispatchDueJobs={handleDispatchDueJobs}
+              onCompleteJob={handleCompleteJob}
+              onDeleteJob={handleDeleteJob}
+            />
+          )}
+
+          {activeSubTab === 'watchdog' && (
+            <ColonyWatchdogPanel
+              episodes={hiveEpisodes}
+              evaluationResult={watchdogEvalResult}
+              actionResult={watchdogActionResult}
+              evaluating={evaluatingWatchdog}
+              runningActionId={runningWatchdogActionId}
+              sweepingFollowups={sweepingFollowups}
+              verifyingEpisodeId={verifyingEpisodeId}
+              onEvaluateWatchdog={(input) => handleEvaluateWatchdog(input as unknown as Record<string, unknown>)}
+              onWatchdogAction={handleWatchdogAction}
+              onCheckFollowups={handleCheckFollowups}
+              onVerifyEpisode={handleVerifyEpisode}
+            />
+          )}
+
+          {activeSubTab === 'kitchen' && (
+            <CebaKitchenPanel
+              cropPacks={cropPacks}
+              devices={kitchenDevices}
+              hooks={kitchenHooks}
+              telemetryResult={telemetryResult}
+              dispatchResult={hookDispatchResult}
+              deployingPackSlug={deployingPackSlug}
+              registeringDevice={registeringDevice}
+              ingestingTelemetry={ingestingTelemetry}
+              creatingHook={creatingKitchenHook}
+              dispatchingHook={dispatchingKitchenHook}
+              onDeployCropPack={handleDeployCropPack}
+              onRegisterDevice={handleRegisterDevice}
+              onIngestTelemetry={handleIngestTelemetry}
+              onCreateHook={handleCreateKitchenHook}
+              onDispatchHook={handleDispatchKitchenHook}
             />
           )}
 

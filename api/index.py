@@ -2493,6 +2493,35 @@ except ImportError:
 
 register_messaging_routes(app)
 
+# Register CEBA 5-Pillar Endpoints (JsonLogic Recipes, Field Scheduler, Watchdog, Kitchen)
+try:
+    from _ceba_jsonlogic import register_jsonlogic_recipe_routes  # type: ignore
+except ImportError:
+    from api._ceba_jsonlogic import register_jsonlogic_recipe_routes  # type: ignore
+
+register_jsonlogic_recipe_routes(app)
+
+try:
+    from _ceba_field_scheduler import register_field_scheduler_routes  # type: ignore
+except ImportError:
+    from api._ceba_field_scheduler import register_field_scheduler_routes  # type: ignore
+
+register_field_scheduler_routes(app)
+
+try:
+    from _ceba_watchdog import register_watchdog_routes  # type: ignore
+except ImportError:
+    from api._ceba_watchdog import register_watchdog_routes  # type: ignore
+
+register_watchdog_routes(app)
+
+try:
+    from _ceba_kitchen import register_kitchen_routes  # type: ignore
+except ImportError:
+    from api._ceba_kitchen import register_kitchen_routes  # type: ignore
+
+register_kitchen_routes(app)
+
 # Register WhatsApp Cloud API v27.0 Root Webhook Gateway (/whatsapp/webhook)
 try:
     from api._whatsapp_v27_gateway import register_whatsapp_v27_routes  # type: ignore

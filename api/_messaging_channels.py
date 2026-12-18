@@ -1143,6 +1143,21 @@ async def process_inbound_channel_message(
         outbound_buttons = wa_mod._onboarding_menu_buttons(lang)
         outbound_cat = "system"
         ceba_provider = "system"
+    elif cleaned.lower().startswith(("wd_full_metrics:", "wd_log_inspection:", "wd_call_officer:")):
+        try:
+            try:
+                from api._ceba_watchdog import handle_watchdog_button_action
+            except ImportError:
+                from _ceba_watchdog import handle_watchdog_button_action  # type: ignore
+            wd_res = await handle_watchdog_button_action(user_id, cleaned, channel=ch)
+            reply_text = str(wd_res.get("reply") or "✅ Watchdog action completed.")
+            outbound_cat = "hive_alert"
+            ceba_provider = "ceba_watchdog"
+            outbound_meta["watchdog_action"] = wd_res
+        except Exception as wd_exc:
+            logger.warning("Channel watchdog action failed: %s", wd_exc)
+            reply_text = "⚠️ Watchdog action unavailable right now."
+            outbound_cat = "hive_alert"
     elif is_inspect_prompt:
         reply_text = (
             "🪴 Tuma ukaguzi kama: *Andika ukaguzi wa KIB-001: nzuri, malkia ameonekana, 0 varroa*"
@@ -1304,10 +1319,15 @@ def _hash_webhook_key(raw_key: str) -> str:
 
 
 def _sanitize_webhook_key(row: Dict[str, Any]) -> Dict[str, Any]:
+    role = str(row.get("role") or "developer").strip() or "developer"
+    raw_scopes = row.get("scopes")
+    scopes = list(raw_scopes) if isinstance(raw_scopes, list) else None
     return {
         "id": row.get("id"),
         "label": row.get("label"),
         "key_prefix": row.get("key_prefix"),
+        "role": role,
+        "scopes": scopes,
         "revoked": bool(row.get("revoked", False)),
         "last_used_at": row.get("last_used_at"),
         "created_at": row.get("created_at"),
@@ -1325,17 +1345,37 @@ async def _list_webhook_keys(user_id: str) -> List[Dict[str, Any]]:
     return [_sanitize_webhook_key(r) for r in _MEM_WEBHOOK_KEYS_BY_USER.get(user_id, [])]
 
 
-async def _create_webhook_key(user_id: str, label: str) -> Tuple[Dict[str, Any], str]:
+async def _create_webhook_key(
+    user_id: str,
+    label: str,
+    *,
+    role: str = "developer",
+    scopes: Optional[List[str]] = None,
+) -> Tuple[Dict[str, Any], str]:
     raw_key = f"ceba_wh_{secrets.token_urlsafe(24)}"
     key_hash = _hash_webhook_key(raw_key)
     key_prefix = raw_key[:16]
     now_iso = datetime.now(timezone.utc).isoformat()
+    clean_role = str(role or "developer").strip().lower() or "developer"
+    default_scopes = [
+        "recipes:read",
+        "recipes:deploy",
+        "devices:read",
+        "devices:manage",
+        "readings:read",
+        "ingest:telemetry",
+        "hooks:manage",
+        "hooks:dispatch",
+    ]
+    clean_scopes = [str(s).strip() for s in scopes if str(s).strip()] if isinstance(scopes, list) else default_scopes
     record: Dict[str, Any] = {
         "id": str(uuid.uuid4()),
         "user_id": user_id,
         "label": label[:80],
         "key_prefix": key_prefix,
         "key_hash": key_hash,
+        "role": clean_role,
+        "scopes": clean_scopes,
         "revoked": False,
         "last_used_at": None,
         "created_at": now_iso,
@@ -1344,15 +1384,24 @@ async def _create_webhook_key(user_id: str, label: str) -> Tuple[Dict[str, Any],
     if sb_url and sb_key:
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/ceba_webhook_keys",
-                    headers=_sb_headers(sb_key, prefer="return=representation"),
-                    json=record,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        record = data[0]
+                sb_body = dict(record)
+                for _ in range(3):
+                    resp = await client.post(
+                        f"{sb_url}/rest/v1/ceba_webhook_keys",
+                        headers=_sb_headers(sb_key, prefer="return=representation"),
+                        json=sb_body,
+                    )
+                    if resp.status_code < 400:
+                        data = resp.json()
+                        if isinstance(data, list) and data:
+                            record = {**record, **data[0]}
+                        break
+                    err_txt = resp.text or ""
+                    missing_m = re.search(r"Could not find the '([^']+)' column", err_txt)
+                    if missing_m and missing_m.group(1) in sb_body:
+                        sb_body.pop(missing_m.group(1), None)
+                        continue
+                    break
         except Exception as exc:
             logger.warning("Supabase insert ceba_webhook_keys failed: %s", exc)
 
@@ -2263,7 +2312,23 @@ def register_messaging_routes(app: FastAPI) -> None:
         else:
             label = "Poke Kitchen Key"
 
-        sanitized, raw_key = await _create_webhook_key(uid, label)
+        req_role = str(body.get("role") or "developer").strip().lower() or "developer"
+        req_scopes: Optional[List[str]] = None
+        if isinstance(body.get("scopes"), list):
+            req_scopes = [str(s).strip() for s in body["scopes"] if str(s).strip()]
+        else:
+            try:
+                try:
+                    from api._ceba_kitchen import KITCHEN_ROLES
+                except ImportError:
+                    from _ceba_kitchen import KITCHEN_ROLES  # type: ignore
+                if req_role not in KITCHEN_ROLES:
+                    return JSONResponse(status_code=400, content={"error": f"Invalid Kitchen role: {req_role}"}, headers=cors)
+                req_scopes = list(KITCHEN_ROLES[req_role])
+            except ImportError:
+                req_scopes = None
+
+        sanitized, raw_key = await _create_webhook_key(uid, label, role=req_role, scopes=req_scopes)
         return JSONResponse(
             status_code=201,
             content={

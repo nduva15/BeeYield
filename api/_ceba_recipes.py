@@ -663,6 +663,51 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 1440,
         }
 
+    # 5d. Hive / Pollination / Soil JsonLogic rules (weight drop, Block B, avocado/macadamia foraging drop, soil moisture)
+    try:
+        try:
+            from api._ceba_jsonlogic import compile_nl_to_jsonlogic
+        except ImportError:
+            from _ceba_jsonlogic import compile_nl_to_jsonlogic  # type: ignore
+        jl_compiled = compile_nl_to_jsonlogic(raw)
+        jl_signals = set(jl_compiled.get("detected_signals") or [])
+        if jl_signals & {
+            "weight_drop",
+            "foraging_drop",
+            "soil_moisture",
+            "brood_temp_swing",
+            "brood_temp_low",
+            "brood_temp_high",
+            "farm_block",
+            "crop_filter",
+        }:
+            jl_ast = jl_compiled.get("jsonlogic_json") or jl_compiled.get("jsonlogic")
+            jl_cond = dict(jl_compiled.get("condition_json") or {})
+            if jl_ast is not None:
+                jl_cond["jsonlogic"] = jl_ast
+            if jl_compiled.get("farm_block"):
+                action_payload.setdefault("farm_block", jl_compiled["farm_block"])
+            if jl_compiled.get("target_recipient"):
+                action_payload.setdefault("target_recipient", jl_compiled["target_recipient"])
+            action_payload.setdefault("category", "proactive_recipe")
+            return {
+                "name": str(jl_compiled.get("name") or raw[:80] or "CEBA JsonLogic Recipe"),
+                "description": raw,
+                "source": "natural_language",
+                "trigger_type": str(jl_compiled.get("trigger_type") or "webhook_event"),
+                "condition_json": jl_cond,
+                "jsonlogic_json": jl_ast,
+                "farm_block": jl_compiled.get("farm_block"),
+                "natural_language_rule": raw,
+                "action_type": str(jl_compiled.get("action_type") or "send_alert"),
+                "action_payload": action_payload,
+                "channel_preference": jl_compiled.get("channel_preference") or channel_pref,
+                "schedule_hour": None,
+                "cooldown_minutes": 360,
+            }
+    except Exception:
+        pass
+
     # 6. Schedule / daily briefing default (EN + SW)
     sched_hr = 7
     time_m = re.search(r"\b(?:(?:at|saa)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", low)
@@ -783,6 +828,12 @@ async def create_recipe(
         raise ValueError("action_payload must be a JSON object")
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    jsonlogic_payload = data.get("jsonlogic_json") or parsed.get("jsonlogic_json") or (
+        validated_cond.get("jsonlogic") if isinstance(validated_cond.get("jsonlogic"), dict) else None
+    )
+    if jsonlogic_payload is not None and "jsonlogic" not in validated_cond:
+        validated_cond["jsonlogic"] = jsonlogic_payload
+
     record: Dict[str, Any] = {
         "id": str(uuid.uuid4()),
         "user_id": uid,
@@ -792,6 +843,11 @@ async def create_recipe(
         "source": source,
         "trigger_type": trigger_type,
         "condition_json": validated_cond,
+        "jsonlogic_json": jsonlogic_payload,
+        "farm_block": data.get("farm_block") or parsed.get("farm_block") or validated_cond.get("block"),
+        "crop_pack_slug": data.get("crop_pack_slug"),
+        "crop_pack_version": data.get("crop_pack_version"),
+        "shared_from_code": data.get("shared_from_code"),
         "natural_language_rule": rule_text or None,
         "action_type": action_type,
         "action_payload": raw_action_payload or {},
@@ -809,15 +865,24 @@ async def create_recipe(
     if sb_url and sb_key:
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/ceba_automations",
-                    headers=_sb_headers(sb_key, prefer="return=representation"),
-                    json=record,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        record = data[0]
+                sb_body = {k: v for k, v in record.items() if v is not None}
+                for _ in range(6):
+                    resp = await client.post(
+                        f"{sb_url}/rest/v1/ceba_automations",
+                        headers=_sb_headers(sb_key, prefer="return=representation"),
+                        json=sb_body,
+                    )
+                    if resp.status_code < 400:
+                        res_data = resp.json()
+                        if isinstance(res_data, list) and res_data:
+                            record = {**record, **res_data[0]}
+                        break
+                    err_text = resp.text or ""
+                    missing_m = re.search(r"Could not find the '([^']+)' column", err_text)
+                    if missing_m and missing_m.group(1) in sb_body:
+                        sb_body.pop(missing_m.group(1), None)
+                        continue
+                    break
         except Exception as exc:
             logger.warning("Supabase create_recipe failed: %s", exc)
 
@@ -1301,6 +1366,35 @@ def evaluate_recipe_against_context(
         return True, "weather_threshold_matched", msg
 
     if trigger == "forage_dearth":
+        # JsonLogic-compiled pollination / foraging rules when eventPayload or foraging telemetry is present
+        jl_rule = cond.get("jsonlogic") or recipe.get("jsonlogic_json")
+        if isinstance(jl_rule, dict) and (
+            "foraging_activity_index_lt" in cond or "crops" in cond
+        ):
+            ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
+            if ev:
+                try:
+                    try:
+                        from api._ceba_jsonlogic import evaluate_jsonlogic
+                    except ImportError:
+                        from _ceba_jsonlogic import evaluate_jsonlogic  # type: ignore
+                    flat_data = {
+                        **ev,
+                        "ndvi": ev.get("ndvi") if ev.get("ndvi") is not None else hourly.get("latestNdviForage1500m"),
+                        "bloom_stage": ev.get("bloom_stage") or hourly.get("bloomStage") or hourly.get("floralBloomStage"),
+                    }
+                    if bool(evaluate_jsonlogic(jl_rule, flat_data)):
+                        msg = (
+                            f"🌸 *CEBA Pollination Alert — {recipe.get('name', 'Pollination Watch')}*\n"
+                            f"• *Block / Crop*: {flat_data.get('block') or recipe.get('farm_block') or 'All Blocks'} ({flat_data.get('crop') or 'Bloom'})\n"
+                            f"• *Foraging Index*: {flat_data.get('foraging_activity_index', 'drop detected')}\n"
+                            "• *Action*: Check hive shade, water access, and spray schedule."
+                        )
+                        return True, "jsonlogic_matched", msg
+                    return False, "threshold_not_met", ""
+                except Exception:
+                    pass
+
         # Harvest readiness mode (peak floral NDVI/bloom + strong colony)
         is_harvest_watch = (
             "ndvi_gte" in cond
@@ -1424,6 +1518,32 @@ def evaluate_recipe_against_context(
         ev = ctx.get("eventPayload")
         if not isinstance(ev, dict) or not ev:
             return False, "no_webhook_event", ""
+        jl_rule = cond.get("jsonlogic") or recipe.get("jsonlogic_json")
+        if isinstance(jl_rule, dict):
+            try:
+                try:
+                    from api._ceba_jsonlogic import evaluate_jsonlogic
+                except ImportError:
+                    from _ceba_jsonlogic import evaluate_jsonlogic  # type: ignore
+                flat_data = {
+                    **ev,
+                    "temp_c": ev.get("temp_c") if ev.get("temp_c") is not None else wx.get("outsideTemp"),
+                    "wind_kph": ev.get("wind_kph") if ev.get("wind_kph") is not None else wx.get("outsideWind"),
+                    "precip_mm": ev.get("precip_mm") if ev.get("precip_mm") is not None else wx.get("outsidePrecipMm"),
+                    "ndvi": ev.get("ndvi") if ev.get("ndvi") is not None else hourly.get("latestNdviForage1500m"),
+                }
+                if not bool(evaluate_jsonlogic(jl_rule, flat_data)):
+                    return False, "jsonlogic_not_matched", ""
+                summary = str(ev.get("message") or ev.get("summary") or ev.get("event_type") or "JsonLogic rule matched").strip()
+                msg = (
+                    f"⚡ *CEBA Recipe Triggered — {recipe.get('name', 'Automation')}*\n"
+                    f"• *Event*: {summary}\n"
+                    f"• *Block / Hive*: {flat_data.get('block') or flat_data.get('farm_block') or recipe.get('farm_block') or 'Apiary'} / {flat_data.get('hive_name') or 'All Hives'}\n"
+                    f"• *IoT Sensors*: {'Connected' if flat_data.get('sensors_connected') else 'Not connected (sensors_connected: false)'}"
+                )
+                return True, "jsonlogic_matched", msg
+            except Exception:
+                pass
         expected_ev = str(cond.get("event_type") or "").strip().lower()
         actual_ev = str(ev.get("event_type") or "").strip().lower()
         if expected_ev and actual_ev != expected_ev:
@@ -2587,6 +2707,26 @@ async def run_proactive_outreach_batch(
                 }
             )
 
+    # Also sweep due Field Scheduler jobs and Watchdog episodic follow-ups
+    scheduler_summary: Dict[str, Any] = {}
+    followup_summary: Dict[str, Any] = {}
+    try:
+        try:
+            from api._ceba_field_scheduler import dispatch_due_scheduled_jobs
+        except ImportError:
+            from _ceba_field_scheduler import dispatch_due_scheduled_jobs  # type: ignore
+        scheduler_summary = await dispatch_due_scheduled_jobs(now_utc=now, force=False)
+    except Exception as exc:
+        logger.warning("Proactive batch scheduler sweep failed: %s", exc)
+    try:
+        try:
+            from api._ceba_watchdog import check_due_episode_followups
+        except ImportError:
+            from _ceba_watchdog import check_due_episode_followups  # type: ignore
+        followup_summary = await check_due_episode_followups(now_utc=now)
+    except Exception as exc:
+        logger.warning("Proactive batch episode followup sweep failed: %s", exc)
+
     return {
         "ok": True,
         "status": "completed",
@@ -2595,5 +2735,7 @@ async def run_proactive_outreach_batch(
         "dispatched": total_dispatched,
         "suppressed": total_suppressed,
         "users": user_reports,
+        "scheduled_jobs": scheduler_summary,
+        "episode_followups": followup_summary,
         "sensors_connected": False,
     }
