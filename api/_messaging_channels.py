@@ -54,6 +54,7 @@ try:
         run_proactive_outreach_batch,
         run_proactive_outreach_for_user,
         update_recipe,
+        validate_timezone_name,
     )
     from api._satellite_hourly import (
         _is_valid_cron_or_admin as _default_is_valid_cron_or_admin,
@@ -85,6 +86,7 @@ except ImportError:
         run_proactive_outreach_batch,
         run_proactive_outreach_for_user,
         update_recipe,
+        validate_timezone_name,
     )
     from _satellite_hourly import (  # type: ignore
         _is_valid_cron_or_admin as _default_is_valid_cron_or_admin,
@@ -127,9 +129,12 @@ _MEM_CHANNEL_BINDINGS: Dict[Tuple[str, str], Dict[str, Any]] = {}
 _MEM_WA_MIRRORED_USERS: set[str] = set()
 _MEM_CHANNEL_MESSAGES: List[Dict[str, Any]] = []
 _MEM_CHANNEL_SEEN_IDS: Dict[str, float] = {}
+_MEM_WEBHOOK_KEYS_BY_USER: Dict[str, List[Dict[str, Any]]] = {}
+_MEM_WEBHOOK_KEYS_BY_HASH: Dict[str, Dict[str, Any]] = {}
 _MEM_MAX_BINDINGS = 2000
 _MEM_MAX_MESSAGES = 1000
 _MEM_MAX_SEEN_IDS = 2000
+_MEM_MAX_KEYS_USERS = 1000
 
 
 def _sb_creds() -> Tuple[str, str]:
@@ -344,6 +349,7 @@ async def send_channel_message(
     address: str,
     body: str,
     client: Optional[httpx.AsyncClient] = None,
+    buttons: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     """Send outbound message across WhatsApp, SMS, Telegram, or iMessage with dry_run fallback."""
     ch = (channel or "").strip().lower()
@@ -358,8 +364,13 @@ async def send_channel_message(
             "error": f"Invalid {ch} address",
         }
 
+    norm_buttons = wa_mod._normalize_interactive_buttons(buttons) if buttons else []
+
     if ch == "whatsapp":
-        res = await wa_mod.send_whatsapp_text(norm_addr, body, client=client)
+        if norm_buttons:
+            res = await wa_mod.send_whatsapp_interactive_buttons(norm_addr, body, norm_buttons, client=client)
+        else:
+            res = await wa_mod.send_whatsapp_text(norm_addr, body, client=client)
         return {"channel": "whatsapp", "address": norm_addr, **res}
 
     chunks = format_for_channel(ch, body)
@@ -386,6 +397,7 @@ async def send_channel_message(
             "status": "dry_run",
             "chunks": len(chunks),
             "formatted_body": "\n\n".join(chunks),
+            **({"buttons": norm_buttons} if norm_buttons else {}),
             "provider_message_id": None,
         }
 
@@ -430,8 +442,15 @@ async def send_channel_message(
         elif ch == "telegram":
             bot_token = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
             url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-            for chunk in chunks:
-                resp = await http_client.post(url, json={"chat_id": norm_addr, "text": chunk})
+            for idx_c, chunk in enumerate(chunks):
+                tg_payload: Dict[str, Any] = {"chat_id": norm_addr, "text": chunk}
+                if norm_buttons and idx_c == len(chunks) - 1:
+                    tg_payload["reply_markup"] = {
+                        "inline_keyboard": [
+                            [{"text": b["title"], "callback_data": b["id"]}] for b in norm_buttons
+                        ]
+                    }
+                resp = await http_client.post(url, json=tg_payload)
                 if resp.status_code >= 400:
                     return {"ok": False, "sent": False, "channel": ch, "provider": provider, "status": "failed", "error": f"Telegram HTTP {resp.status_code}"}
                 data = resp.json() if resp.content else {}
@@ -506,6 +525,7 @@ def _default_channel_binding(user_id: str, channel: str) -> Dict[str, Any]:
         "ceba_chat_enabled": True,
         "proactive_enabled": True,
         "preferred_language": "auto",
+        "timezone": "Africa/Nairobi",
         "quiet_hours_start": None,
         "quiet_hours_end": None,
         "metadata": {},
@@ -558,6 +578,7 @@ def _binding_from_wa_settings(wa: Dict[str, Any]) -> Dict[str, Any]:
             "hourly_report_enabled": bool(wa.get("hourly_report_enabled", False)),
             "ceba_chat_enabled": bool(wa.get("ceba_chat_enabled", True)),
             "preferred_language": wa.get("preferred_language", "auto"),
+            "timezone": wa.get("timezone", "Africa/Nairobi"),
             "quiet_hours_start": wa.get("quiet_hours_start"),
             "quiet_hours_end": wa.get("quiet_hours_end"),
             "last_inbound_at": wa.get("last_inbound_at"),
@@ -692,6 +713,7 @@ async def upsert_channel_binding(
             "hourly_report_enabled": bool(merged.get("hourly_report_enabled", False)),
             "ceba_chat_enabled": bool(merged.get("ceba_chat_enabled", True)),
             "preferred_language": merged.get("preferred_language", "auto"),
+            "timezone": merged.get("timezone", "Africa/Nairobi"),
             "quiet_hours_start": merged.get("quiet_hours_start"),
             "quiet_hours_end": merged.get("quiet_hours_end"),
             "last_inbound_at": merged.get("last_inbound_at"),
@@ -961,12 +983,14 @@ async def process_inbound_channel_message(
     otp_match = re.match(r"^(?:VERIFY\s+)?(\d{6})$", upper)
     verdict = parse_farmer_sms_reply(cleaned) if cleaned else "unsure"
     is_verdict_cmd = verdict in ("confirmed", "false_alarm") and len(cleaned) <= 24
+    is_help_cmd = upper in ("HI", "HELLO", "HABARI", "HELP", "MENU", "MSAADA")
+    is_inspect_prompt = upper == "__CMD_INSPECT__"
 
     inbound_cat = "ceba_chat"
     inbound_meta: Dict[str, Any] = {}
     if otp_match:
         inbound_cat = "verification"
-    elif upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA", "START", "SUBSCRIBE", "OPT IN", "ANZA"):
+    elif upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA", "START", "SUBSCRIBE", "OPT IN", "ANZA") or is_help_cmd:
         inbound_cat = "system"
     elif is_verdict_cmd:
         inbound_cat = "hive_alert"
@@ -993,8 +1017,22 @@ async def process_inbound_channel_message(
     outbound_cat = inbound_cat
     ceba_provider: Optional[str] = None
     outbound_meta: Dict[str, Any] = {"verdict": verdict} if is_verdict_cmd else {}
+    outbound_buttons: Optional[List[Dict[str, str]]] = None
 
-    if upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA"):
+    if is_help_cmd:
+        reply_text = wa_mod._onboarding_help_text(lang)
+        outbound_buttons = wa_mod._onboarding_menu_buttons(lang)
+        outbound_cat = "system"
+        ceba_provider = "system"
+    elif is_inspect_prompt:
+        reply_text = (
+            "🪴 Tuma ukaguzi kama: *Andika ukaguzi wa KIB-001: nzuri, malkia ameonekana, 0 varroa*"
+            if lang == "sw"
+            else "🪴 Reply with: *Log inspection for KIB-001: healthy, queen seen, 0 varroa*"
+        )
+        outbound_cat = "hive_alert"
+        ceba_provider = "system"
+    elif upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA"):
         await upsert_channel_binding(user_id, ch, {"enabled": False})
         reply_text = (
             f"Umesitisha arifa za BeeYield ({ch}). Jibu START wakati wowote kuwasha tena."
@@ -1112,7 +1150,7 @@ async def process_inbound_channel_message(
                 reply_text = "\n\n".join(chunks) if chunks else raw_reply
                 outbound_cat = "ceba_chat"
 
-    delivery = await send_channel_message(ch, addr, reply_text)
+    delivery = await send_channel_message(ch, addr, reply_text, buttons=outbound_buttons)
     await upsert_channel_binding(user_id, ch, {"last_outbound_at": datetime.now(timezone.utc).isoformat()})
     out_msg = await insert_channel_message(
         user_id=user_id,
@@ -1135,10 +1173,150 @@ async def process_inbound_channel_message(
         "category": outbound_cat,
         "ceba_provider": ceba_provider,
         "reply": reply_text,
+        **({"buttons": outbound_buttons} if outbound_buttons else {}),
         "delivery": delivery,
         "message_id": out_msg["id"],
         "sensors_connected": False,
     }
+
+
+def _hash_webhook_key(raw_key: str) -> str:
+    return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+
+def _sanitize_webhook_key(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": row.get("id"),
+        "label": row.get("label"),
+        "key_prefix": row.get("key_prefix"),
+        "revoked": bool(row.get("revoked", False)),
+        "last_used_at": row.get("last_used_at"),
+        "created_at": row.get("created_at"),
+    }
+
+
+async def _list_webhook_keys(user_id: str) -> List[Dict[str, Any]]:
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        rows = await _sb_get_rows(
+            f"ceba_webhook_keys?user_id=eq.{quote(user_id, safe='')}&order=created_at.desc&limit=50"
+        )
+        if rows:
+            return [_sanitize_webhook_key(r) for r in rows]
+    return [_sanitize_webhook_key(r) for r in _MEM_WEBHOOK_KEYS_BY_USER.get(user_id, [])]
+
+
+async def _create_webhook_key(user_id: str, label: str) -> Tuple[Dict[str, Any], str]:
+    raw_key = f"ceba_wh_{secrets.token_urlsafe(24)}"
+    key_hash = _hash_webhook_key(raw_key)
+    key_prefix = raw_key[:16]
+    now_iso = datetime.now(timezone.utc).isoformat()
+    record: Dict[str, Any] = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "label": label[:80],
+        "key_prefix": key_prefix,
+        "key_hash": key_hash,
+        "revoked": False,
+        "last_used_at": None,
+        "created_at": now_iso,
+    }
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.post(
+                    f"{sb_url}/rest/v1/ceba_webhook_keys",
+                    headers=_sb_headers(sb_key, prefer="return=representation"),
+                    json=record,
+                )
+                if resp.status_code < 400:
+                    data = resp.json()
+                    if isinstance(data, list) and data:
+                        record = data[0]
+        except Exception as exc:
+            logger.warning("Supabase insert ceba_webhook_keys failed: %s", exc)
+
+    if len(_MEM_WEBHOOK_KEYS_BY_USER) >= _MEM_MAX_KEYS_USERS:
+        _MEM_WEBHOOK_KEYS_BY_USER.clear()
+        _MEM_WEBHOOK_KEYS_BY_HASH.clear()
+    _MEM_WEBHOOK_KEYS_BY_USER.setdefault(user_id, []).insert(0, dict(record))
+    _MEM_WEBHOOK_KEYS_BY_HASH[key_hash] = dict(record)
+    return _sanitize_webhook_key(record), raw_key
+
+
+async def _revoke_webhook_key(user_id: str, key_id: str) -> bool:
+    revoked_any = False
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.patch(
+                    f"{sb_url}/rest/v1/ceba_webhook_keys?id=eq.{quote(key_id, safe='')}&user_id=eq.{quote(user_id, safe='')}",
+                    headers=_sb_headers(sb_key, prefer="return=representation"),
+                    json={"revoked": True},
+                )
+                if resp.status_code < 400 and resp.content:
+                    data = resp.json()
+                    if isinstance(data, list) and len(data) > 0:
+                        revoked_any = True
+        except Exception as exc:
+            logger.warning("Supabase revoke ceba_webhook_keys failed: %s", exc)
+
+    for row in _MEM_WEBHOOK_KEYS_BY_USER.get(user_id, []):
+        if str(row.get("id") or "") == key_id:
+            row["revoked"] = True
+            k_hash = str(row.get("key_hash") or "")
+            if k_hash and k_hash in _MEM_WEBHOOK_KEYS_BY_HASH:
+                _MEM_WEBHOOK_KEYS_BY_HASH[k_hash]["revoked"] = True
+            revoked_any = True
+    return revoked_any
+
+
+async def _resolve_webhook_key_owner(raw_key: str) -> Optional[Dict[str, Any]]:
+    token = (raw_key or "").strip()
+    if not token:
+        return None
+    key_hash = _hash_webhook_key(token)
+    matched: Optional[Dict[str, Any]] = None
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        rows = await _sb_get_rows(f"ceba_webhook_keys?key_hash=eq.{quote(key_hash, safe='')}&limit=1")
+        if rows:
+            matched = rows[0]
+
+    if matched is None:
+        mem_row = _MEM_WEBHOOK_KEYS_BY_HASH.get(key_hash)
+        if mem_row:
+            matched = dict(mem_row)
+
+    if not matched:
+        return None
+    if not hmac.compare_digest(str(matched.get("key_hash") or ""), key_hash):
+        return None
+    if matched.get("revoked"):
+        return None
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    matched["last_used_at"] = now_iso
+    if key_hash in _MEM_WEBHOOK_KEYS_BY_HASH:
+        _MEM_WEBHOOK_KEYS_BY_HASH[key_hash]["last_used_at"] = now_iso
+    for row in _MEM_WEBHOOK_KEYS_BY_USER.get(str(matched.get("user_id") or ""), []):
+        if str(row.get("id") or "") == str(matched.get("id") or ""):
+            row["last_used_at"] = now_iso
+            break
+    if sb_url and sb_key and matched.get("id"):
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                await client.patch(
+                    f"{sb_url}/rest/v1/ceba_webhook_keys?id=eq.{quote(str(matched['id']), safe='')}",
+                    headers=_sb_headers(sb_key),
+                    json={"last_used_at": now_iso},
+                )
+        except Exception:
+            pass
+    return matched
 
 
 def _verify_imessage_webhook(raw_body: bytes, request: Request) -> bool:
@@ -1293,6 +1471,12 @@ def register_messaging_routes(app: FastAPI) -> None:
             if lang not in _VALID_LANGUAGES:
                 return JSONResponse(status_code=400, content={"error": "preferred_language must be en, sw, or auto"}, headers=cors)
             patch["preferred_language"] = lang
+
+        if "timezone" in body:
+            valid_tz = validate_timezone_name(body["timezone"])
+            if not valid_tz:
+                return JSONResponse(status_code=400, content={"error": "Invalid IANA timezone"}, headers=cors)
+            patch["timezone"] = valid_tz
 
         updated = await upsert_channel_binding(uid, ch, patch)
         return JSONResponse(
@@ -1533,8 +1717,13 @@ def register_messaging_routes(app: FastAPI) -> None:
             return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
 
         prompt = str(body.get("prompt") or body.get("message") or "").strip()
+        raw_image_b64 = body.get("image_base64")
+        raw_image_type = str(body.get("image_type") or "image/jpeg").strip()
+        has_image = raw_image_b64 is not None and str(raw_image_b64).strip() != ""
+        if not prompt and not has_image:
+            return JSONResponse(status_code=400, content={"error": "prompt or image_base64 is required"}, headers=cors)
         if not prompt:
-            return JSONResponse(status_code=400, content={"error": "prompt is required"}, headers=cors)
+            prompt = "Analyze this hive comb photo"
 
         ch = str(body.get("channel") or "whatsapp").strip().lower()
         if ch not in _VALID_CHANNELS:
@@ -1550,41 +1739,66 @@ def register_messaging_routes(app: FastAPI) -> None:
         )
 
         agent_res: Optional[Dict[str, Any]] = None
-        if body.get("execute_tools", True):
-            agent_res = await detect_and_execute_agent_turn(uid, prompt, ch, ctx, lang=resolved_lang)
-
-        if agent_res and agent_res.get("handled"):
-            raw_reply = str(agent_res.get("reply") or "")
-            ceba_provider = "ceba_agent_tools"
-            out_cat = "agent_action"
-        else:
-            for cand in extract_memory_candidates(prompt):
-                await upsert_memory(
-                    uid,
-                    memory_key=cand["memory_key"],
-                    content=cand["content"],
-                    category=cand["category"],
-                    source_channel=ch,
-                    is_pinned=bool(cand.get("is_pinned")),
-                    confidence=float(cand.get("confidence", 0.95)),
-                )
-            ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
-            raw_reply, ceba_provider = await _resolve_beegpt(
-                {
-                    "messages": [{"role": "user", "content": prompt}],
-                    "promptVariant": "whatsapp_concise",
-                    "language": lang_pref if lang_pref in ("en", "sw") else "",
-                    "telemetryContext": ctx,
-                }
+        buttons_preview: Optional[List[Dict[str, str]]] = None
+        if has_image:
+            clean_b64, _, img_err = wa_mod._decode_image_b64_safe(str(raw_image_b64))
+            if img_err or not clean_b64:
+                return JSONResponse(status_code=400, content={"error": img_err or "Invalid image_base64"}, headers=cors)
+            triage = await wa_mod.analyze_inbound_bee_photo(
+                clean_b64,
+                raw_image_type,
+                prompt,
+                uid,
+                ctx,
+                lang=resolved_lang,
+                completion_fn=_resolve_beegpt,
             )
+            if not triage.get("ok"):
+                return JSONResponse(status_code=400, content={"error": triage.get("error") or "Invalid image"}, headers=cors)
+            raw_reply = str(triage.get("reply") or "")
+            ceba_provider = str(triage.get("ceba_provider") or "beevision")
             out_cat = "ceba_chat"
+        elif prompt.upper() in ("HI", "HELLO", "HABARI", "HELP", "MENU", "MSAADA"):
+            raw_reply = wa_mod._onboarding_help_text(resolved_lang)
+            buttons_preview = wa_mod._onboarding_menu_buttons(resolved_lang)
+            ceba_provider = "system"
+            out_cat = "system"
+        else:
+            if body.get("execute_tools", True):
+                agent_res = await detect_and_execute_agent_turn(uid, prompt, ch, ctx, lang=resolved_lang)
+
+            if agent_res and agent_res.get("handled"):
+                raw_reply = str(agent_res.get("reply") or "")
+                ceba_provider = "ceba_agent_tools"
+                out_cat = "agent_action"
+            else:
+                for cand in extract_memory_candidates(prompt):
+                    await upsert_memory(
+                        uid,
+                        memory_key=cand["memory_key"],
+                        content=cand["content"],
+                        category=cand["category"],
+                        source_channel=ch,
+                        is_pinned=bool(cand.get("is_pinned")),
+                        confidence=float(cand.get("confidence", 0.95)),
+                    )
+                ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
+                raw_reply, ceba_provider = await _resolve_beegpt(
+                    {
+                        "messages": [{"role": "user", "content": prompt}],
+                        "promptVariant": "whatsapp_concise",
+                        "language": lang_pref if lang_pref in ("en", "sw") else "",
+                        "telemetryContext": ctx,
+                    }
+                )
+                out_cat = "ceba_chat"
 
         chunks = format_for_channel(ch, raw_reply)
         formatted = "\n\n".join(chunks) if chunks else raw_reply
 
         delivery: Optional[Dict[str, Any]] = None
         if body.get("deliver") and binding.get("address") and binding.get("verified"):
-            delivery = await send_channel_message(ch, str(binding["address"]), formatted)
+            delivery = await send_channel_message(ch, str(binding["address"]), formatted, buttons=buttons_preview)
             await insert_channel_message(
                 user_id=uid,
                 channel=ch,
@@ -1606,6 +1820,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                 "chunks": chunks,
                 "ceba_provider": ceba_provider,
                 "action": agent_res if (agent_res and agent_res.get("handled")) else None,
+                **({"buttons": buttons_preview} if buttons_preview else {}),
                 "memories_used": len(ctx.get("memories") or []),
                 "sensors_connected": False,
                 "sent": bool(delivery and delivery.get("sent")),
@@ -1861,18 +2076,96 @@ def register_messaging_routes(app: FastAPI) -> None:
         )
         return JSONResponse(content=rep, headers=cors)
 
+    @app.get("/api/v1/messaging/webhook-keys")
+    @app.get("/api/v1/messaging/webhook-keys/")
+    async def list_webhook_keys_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user = await _resolve_auth_user(request)
+        if not user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        uid = str(user["id"])
+        keys = await _list_webhook_keys(uid)
+        return JSONResponse(content={"keys": keys, "count": len(keys), "sensors_connected": False}, headers=cors)
+
+    @app.post("/api/v1/messaging/webhook-keys")
+    @app.post("/api/v1/messaging/webhook-keys/")
+    async def create_webhook_key_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user = await _resolve_auth_user(request)
+        if not user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_wh_key_create:{uid}", max_requests=10, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        if "label" in body:
+            label = str(body.get("label") or "").strip()
+            if not label:
+                return JSONResponse(status_code=400, content={"error": "label cannot be empty"}, headers=cors)
+        else:
+            label = "Poke Kitchen Key"
+
+        sanitized, raw_key = await _create_webhook_key(uid, label)
+        return JSONResponse(
+            status_code=201,
+            content={
+                "key": sanitized,
+                "api_key": raw_key,
+                "webhook_url": "https://www.beeyield.com/api/v1/messaging/inbound/api-message",
+                "sensors_connected": False,
+            },
+            headers=cors,
+        )
+
+    @app.delete("/api/v1/messaging/webhook-keys/{key_id}")
+    @app.delete("/api/v1/messaging/webhook-keys/{key_id}/")
+    async def revoke_webhook_key_endpoint(key_id: str, request: Request):
+        cors = strict_cors_headers(request)
+        user = await _resolve_auth_user(request)
+        if not user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        uid = str(user["id"])
+        revoked = await _revoke_webhook_key(uid, key_id)
+        if not revoked:
+            return JSONResponse(status_code=404, content={"error": "Webhook key not found"}, headers=cors)
+        return JSONResponse(content={"revoked": True, "id": key_id, "sensors_connected": False}, headers=cors)
+
     @app.post("/api/v1/messaging/inbound/api-message")
     @app.post("/api/v1/messaging/inbound/api-message/")
     async def inbound_api_message_endpoint(request: Request):
         cors = strict_cors_headers(request)
         auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
         token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+        wh_key_hdr = (
+            request.headers.get("X-CEBA-Webhook-Key")
+            or request.headers.get("x-ceba-webhook-key")
+            or ""
+        ).strip()
         cron_secret = (os.environ.get("CRON_SECRET") or "").strip()
 
-        is_cron = bool(cron_secret and token and hmac.compare_digest(token, cron_secret))
-        auth_user = None if is_cron else await _resolve_auth_user(request)
-        if not is_cron and not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        key_owner: Optional[Dict[str, Any]] = None
+        is_cron = False
+        auth_user: Optional[Dict[str, Any]] = None
+
+        if wh_key_hdr or token.startswith("ceba_wh_"):
+            candidate_key = wh_key_hdr or token
+            key_owner = await _resolve_webhook_key_owner(candidate_key)
+            if not key_owner:
+                return JSONResponse(status_code=401, content={"error": "Invalid or revoked webhook key"}, headers=cors)
+        elif cron_secret and token and hmac.compare_digest(token, cron_secret):
+            is_cron = True
+        else:
+            auth_user = await _resolve_auth_user(request)
+            if not auth_user:
+                return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
 
         try:
             body = await request.json()
@@ -1881,7 +2174,12 @@ def register_messaging_routes(app: FastAPI) -> None:
         if not isinstance(body, dict):
             return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
 
-        target_uid = str(body.get("user_id") or "").strip() if is_cron else str(auth_user["id"])  # type: ignore[index]
+        if key_owner:
+            target_uid = str(key_owner["user_id"])
+        elif is_cron:
+            target_uid = str(body.get("user_id") or "").strip()
+        else:
+            target_uid = str(auth_user["id"])  # type: ignore[index]
         if not target_uid:
             return JSONResponse(status_code=400, content={"error": "user_id is required when authenticating with CRON_SECRET"}, headers=cors)
 
@@ -2001,12 +2299,37 @@ def register_messaging_routes(app: FastAPI) -> None:
         msg = payload.get("message") or payload.get("edited_message") or {}
         if not isinstance(msg, dict) or not msg:
             cb = payload.get("callback_query") or {}
-            if isinstance(cb, dict) and cb.get("message"):
-                msg = {
-                    "chat": (cb.get("message") or {}).get("chat") or {},
-                    "text": cb.get("data") or "",
-                    "message_id": cb.get("id"),
+            if isinstance(cb, dict):
+                cb_id = str(cb.get("id") or "").strip()
+                cb_data = str(cb.get("data") or "").strip()
+                cb_map = {
+                    "cmd_brief": "BRIEF",
+                    "cmd_status": "STATUS",
+                    "cmd_confirm": "1",
+                    "cmd_false": "2",
+                    "cmd_help": "HELP",
+                    "cmd_inspect": "__CMD_INSPECT__",
                 }
+                mapped_data = cb_map.get(cb_data, cb_data)
+                cb_chat = (cb.get("message") or {}).get("chat") or {}
+                if not cb_chat and isinstance(cb.get("from"), dict) and cb["from"].get("id") is not None:
+                    cb_chat = {"id": cb["from"]["id"]}
+                if cb_chat.get("id") is not None:
+                    msg = {
+                        "chat": cb_chat,
+                        "text": mapped_data,
+                        "message_id": cb_id,
+                    }
+                    bot_token = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+                    if bot_token and cb_id:
+                        try:
+                            async with httpx.AsyncClient(timeout=5.0) as client:
+                                await client.post(
+                                    f"https://api.telegram.org/bot{bot_token}/answerCallbackQuery",
+                                    json={"callback_query_id": cb_id},
+                                )
+                        except Exception:
+                            pass
 
         chat = msg.get("chat") if isinstance(msg, dict) else {}
         chat_id = str((chat or {}).get("id") or "").strip()

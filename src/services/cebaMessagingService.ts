@@ -78,6 +78,7 @@ export interface ChannelBinding {
   ceba_chat_enabled: boolean;
   proactive_enabled: boolean;
   preferred_language: MessagingLanguage | string;
+  timezone?: string;
   quiet_hours_start?: number | null;
   quiet_hours_end?: number | null;
   metadata?: Record<string, unknown>;
@@ -200,6 +201,8 @@ export interface CebaMessagingTestPayload {
   language?: MessagingLanguage;
   execute_tools?: boolean;
   deliver?: boolean;
+  image_base64?: string;
+  image_type?: string;
 }
 
 export interface CebaMessagingTestResponse {
@@ -214,6 +217,8 @@ export interface CebaMessagingTestResponse {
   tool_result?: AgentToolExecutionResult | null;
   action?: AgentToolExecutionResult | null;
   memories_used?: number;
+  buttons?: Array<{ id: string; title: string }>;
+  image_analyzed?: boolean;
 }
 
 export interface CebaAutomation {
@@ -377,6 +382,7 @@ export interface ProactiveRunResult {
   status?: string;
   user_id?: string;
   channel?: MessagingChannel | string | null;
+  dry_run_preview?: boolean;
   evaluated?: number;
   dispatched?: number;
   sent?: number;
@@ -385,6 +391,37 @@ export interface ProactiveRunResult {
   results?: ProactiveRunItem[];
   sensors_connected: boolean;
   evaluated_at?: string;
+}
+
+export interface CebaWebhookKey {
+  id: string;
+  label: string;
+  key_prefix: string;
+  revoked: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface WebhookKeysListResponse {
+  keys: CebaWebhookKey[];
+  count?: number;
+  sensors_connected?: boolean;
+}
+
+export interface CreateWebhookKeyResponse {
+  key: CebaWebhookKey;
+  api_key: string;
+  webhook_url: string;
+  sensors_connected?: boolean;
+}
+
+export interface InboundApiWebhookPayload {
+  event_type?: string;
+  message?: string;
+  channel?: MessagingChannel;
+  force?: boolean;
+  event_id?: string;
+  event?: Record<string, unknown>;
 }
 
 export async function getMessagingChannels(): Promise<MessagingChannelsResponse> {
@@ -430,14 +467,21 @@ export async function testCebaMessaging(
   payload: CebaMessagingTestPayload
 ): Promise<CebaMessagingTestResponse> {
   const trimmed = payload.prompt.trim();
-  return apiPost<CebaMessagingTestResponse>('/messaging/ceba-test', {
+  const body: Record<string, unknown> = {
     channel: payload.channel || 'whatsapp',
     prompt: trimmed,
     message: (payload.message || trimmed).trim(),
     language: payload.language || 'auto',
     execute_tools: payload.execute_tools ?? true,
     deliver: payload.deliver ?? false,
-  });
+  };
+  if (payload.image_base64) {
+    body.image_base64 = payload.image_base64;
+    if (payload.image_type) {
+      body.image_type = payload.image_type;
+    }
+  }
+  return apiPost<CebaMessagingTestResponse>('/messaging/ceba-test', body);
 }
 
 export async function getUnifiedMessages(
@@ -529,4 +573,32 @@ export async function runProactiveOutreach(
   payload: ProactiveRunPayload = {}
 ): Promise<ProactiveRunResult> {
   return apiPost<ProactiveRunResult>('/messaging/proactive/run', payload);
+}
+
+export async function listWebhookKeys(): Promise<WebhookKeysListResponse> {
+  return apiGet<WebhookKeysListResponse>('/messaging/webhook-keys');
+}
+
+export async function createWebhookKey(label: string): Promise<CreateWebhookKeyResponse> {
+  return apiPost<CreateWebhookKeyResponse>('/messaging/webhook-keys', {
+    label: label.trim(),
+  });
+}
+
+export async function revokeWebhookKey(
+  keyId: string
+): Promise<{
+  revoked?: boolean;
+  deleted?: boolean;
+  ok?: boolean;
+  id?: string;
+  sensors_connected?: boolean;
+}> {
+  return apiDelete(`/messaging/webhook-keys/${encodeURIComponent(keyId)}`);
+}
+
+export async function testInboundApiWebhook(
+  payload: InboundApiWebhookPayload = {}
+): Promise<ProactiveRunResult> {
+  return apiPost<ProactiveRunResult>('/messaging/inbound/api-message', payload);
 }

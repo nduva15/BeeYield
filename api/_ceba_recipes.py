@@ -19,6 +19,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
@@ -120,6 +121,44 @@ _MEM_PROACTIVE_RUNS: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_MAX_USERS = 1000
 _MEM_MAX_PER_USER = 100
 
+_DEFAULT_TIMEZONE = "Africa/Nairobi"
+_TZ_SYNTAX_RE = re.compile(r"^[A-Za-z_]+(?:/[A-Za-z0-9_+-]+){0,2}$")
+
+
+def validate_timezone_name(raw_tz: Any) -> Optional[str]:
+    """Validate an IANA timezone string (<= 64 chars). Returns normalized name or None."""
+    if raw_tz is None or isinstance(raw_tz, (bool, int, float, dict, list)):
+        return None
+    tz = str(raw_tz).strip()
+    if not tz or len(tz) > 64 or not _TZ_SYNTAX_RE.match(tz):
+        return None
+    if tz.upper() in ("UTC", "GMT", "ETC/UTC", "ETC/GMT"):
+        return "UTC" if tz.upper() == "UTC" else tz
+    try:
+        ZoneInfo(tz)
+        return tz
+    except (ZoneInfoNotFoundError, KeyError, ValueError, Exception):
+        return None
+
+
+def resolve_local_hour(tz_name: Optional[str], now_utc: datetime) -> int:
+    """Resolve local hour (0..23) for `now_utc` using ZoneInfo with safe Africa/Nairobi (UTC+3) fallback."""
+    dt = now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+    dt_utc = dt.astimezone(timezone.utc)
+    raw_tz = str(tz_name or "").strip() or _DEFAULT_TIMEZONE
+    upper_tz = raw_tz.upper()
+    if upper_tz in ("UTC", "GMT", "ETC/UTC", "ETC/GMT"):
+        return dt_utc.hour
+    try:
+        return dt_utc.astimezone(ZoneInfo(raw_tz)).hour
+    except (ZoneInfoNotFoundError, KeyError, ValueError, Exception):
+        if raw_tz == _DEFAULT_TIMEZONE or upper_tz in ("EAT", "AFRICA/NAIROBI"):
+            return (dt_utc + timedelta(hours=3)).hour
+        try:
+            return dt_utc.astimezone(ZoneInfo(_DEFAULT_TIMEZONE)).hour
+        except Exception:
+            return (dt_utc + timedelta(hours=3)).hour
+
 
 def _sb_creds() -> Tuple[str, str]:
     return _beeyield_url(), _beeyield_service_key()
@@ -214,17 +253,42 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             break
 
     action_payload: Dict[str, Any] = {}
-    if "swahili" in low or "kiswahili" in low:
-        action_payload["language"] = "sw"
-    elif "english" in low:
+    sw_markers = (
+        "swahili",
+        "kiswahili",
+        "kila",
+        "asubuhi",
+        "jioni",
+        "mchana",
+        "niarifu",
+        "nikumbushe",
+        "upepo",
+        "joto",
+        "mvua",
+        "kazi za",
+        "mizinga",
+        "mzinga",
+        "ripoti",
+        "nitumie",
+        "ukosefu",
+        "malisho",
+    )
+    if "english" in low and "kiswahili" not in low and "swahili" not in low:
         action_payload["language"] = "en"
+    elif any(m in low for m in sw_markers):
+        action_payload["language"] = "sw"
 
-    # 1. Weather threshold rules
+    # 1. Weather threshold rules (EN + SW)
     cond: Dict[str, Any] = {}
     wind_m = re.search(
         r"\bwind(?:\s+speed)?\s*(?:exceeds?|above|over|greater\s+than|>=|>)\s*(\d+(?:\.\d+)?)\s*(?:km/h|kph)?",
         low,
     )
+    if not wind_m:
+        wind_m = re.search(
+            r"\bupepo\s*(?:unapozidi|ukizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(\d+(?:\.\d+)?)\s*(?:km/h|kph)?",
+            low,
+        )
     if wind_m:
         cond["wind_kph_gte"] = float(wind_m.group(1))
 
@@ -232,6 +296,11 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
         r"\btemp(?:erature)?\s*(?:exceeds?|above|over|greater\s+than|>=|>)\s*(-?\d+(?:\.\d+)?)\s*(?:°?\s*c)?",
         low,
     )
+    if not temp_high_m:
+        temp_high_m = re.search(
+            r"\bjoto\s*(?:linapozidi|likizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(-?\d+(?:\.\d+)?)\s*(?:°?\s*c)?",
+            low,
+        )
     if temp_high_m:
         cond["temp_c_gte"] = float(temp_high_m.group(1))
 
@@ -239,6 +308,11 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
         r"\btemp(?:erature)?\s*(?:drops?\s+below|below|under|less\s+than|<|<=)\s*(-?\d+(?:\.\d+)?)\s*(?:°?\s*c)?",
         low,
     )
+    if not temp_low_m:
+        temp_low_m = re.search(
+            r"\bjoto\s*(?:likishuka\s+chini\s+ya|chini\s+ya|<|<=)\s*(-?\d+(?:\.\d+)?)\s*(?:°?\s*c)?",
+            low,
+        )
     if temp_low_m:
         cond["temp_c_lt"] = float(temp_low_m.group(1))
 
@@ -246,6 +320,11 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
         r"\b(?:rain|precip(?:itation)?)\s*(?:exceeds?|above|over|>=|>)\s*(\d+(?:\.\d+)?)\s*(?:mm)?",
         low,
     )
+    if not rain_m:
+        rain_m = re.search(
+            r"\bmvua\s*(?:inapozidi|ikizidi|zaidi\s+ya|juu\s+ya|>=|>)\s*(\d+(?:\.\d+)?)\s*(?:mm)?",
+            low,
+        )
     if rain_m:
         cond["precip_mm_gte"] = float(rain_m.group(1))
 
@@ -266,8 +345,8 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
         }
 
     # 2. Forage dearth / NDVI watch
-    ndvi_m = re.search(r"\bndvi\s*(?:<|<=|below|under)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
-    if "forage dearth" in low or "dearth" in low or ndvi_m:
+    ndvi_m = re.search(r"\bndvi\s*(?:<|<=|below|under|chini\s+ya)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
+    if any(k in low for k in ("forage dearth", "dearth", "ukosefu wa malisho", "ukosefu wa maua", "ukame wa malisho")) or ndvi_m:
         f_cond: Dict[str, Any] = {"dearth_risk": "high"}
         f_cond["ndvi_lt"] = float(ndvi_m.group(1)) if ndvi_m else 0.30
         action_payload.setdefault("category", "proactive_recipe")
@@ -285,8 +364,21 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 720,
         }
 
-    # 3. Due tasks / inspection reminder
-    if any(k in low for k in ("due task", "due hive task", "overdue task", "inspection reminder", "pending task")):
+    # 3. Due tasks / inspection reminder (EN + SW)
+    if any(
+        k in low
+        for k in (
+            "due task",
+            "due hive task",
+            "overdue task",
+            "inspection reminder",
+            "pending task",
+            "kazi za mizinga",
+            "kazi za mzinga",
+            "nikumbushe kazi",
+            "kumbusho la ukaguzi",
+        )
+    ):
         action_payload.setdefault("category", "hive_alert")
         return {
             "name": raw[:80] if raw else "Due Hive Task Reminder",
@@ -302,8 +394,8 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 720,
         }
 
-    # 4. Hourly datapoint digest
-    if "hourly" in low or "datapoint" in low:
+    # 4. Hourly datapoint digest (EN + SW)
+    if any(k in low for k in ("hourly", "datapoint", "ripoti ya saa", "data ya saa", "nukta za saa")):
         action_payload.setdefault("category", "hourly_report")
         return {
             "name": raw[:80] if raw else "Hourly Datapoint Digest",
@@ -336,9 +428,9 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 60,
         }
 
-    # 6. Schedule / daily briefing default
+    # 6. Schedule / daily briefing default (EN + SW)
     sched_hr = 7
-    time_m = re.search(r"\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", low)
+    time_m = re.search(r"\b(?:(?:at|saa)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", low)
     if time_m:
         hr = int(time_m.group(1))
         ampm = (time_m.group(3) or "").lower()
@@ -348,9 +440,9 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             hr = 0
         if 0 <= hr <= 23:
             sched_hr = hr
-    elif "evening" in low:
+    elif "evening" in low or "jioni" in low:
         sched_hr = 18
-    elif "noon" in low or "midday" in low:
+    elif "noon" in low or "midday" in low or "mchana" in low:
         sched_hr = 12
 
     action_payload.setdefault("category", "daily_briefing")
@@ -657,12 +749,14 @@ def evaluate_recipe_against_context(
     now_utc: Optional[datetime] = None,
     *,
     force_schedule: bool = False,
+    local_hour: Optional[int] = None,
 ) -> Tuple[bool, str, str]:
     """
     Evaluate a recipe strictly against real per-user `ctx`.
     Never fabricates sensor telemetry; returns `(matched, reason, message_text)`.
     """
     now = now_utc or datetime.now(timezone.utc)
+    eval_hour = local_hour if local_hour is not None else now.hour
     trigger = str(recipe.get("trigger_type") or "").strip().lower()
     cond = recipe.get("condition_json") if isinstance(recipe.get("condition_json"), dict) else {}
     action_payload = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), dict) else {}
@@ -675,7 +769,7 @@ def evaluate_recipe_against_context(
     if trigger == "schedule":
         raw_hr = recipe.get("schedule_hour")
         sched_hr = 7 if raw_hr is None else (_safe_int(raw_hr) if _safe_int(raw_hr) is not None else 7)
-        if not force_schedule and sched_hr > now.hour:
+        if not force_schedule and sched_hr > eval_hour:
             return False, "before_schedule_hour", ""
         cat = str(action_payload.get("category") or "daily_briefing")
         msg = _build_briefing_text(ctx, lang=lang, category=cat)
@@ -1007,6 +1101,7 @@ async def _resolve_user_bindings_and_fallback(user_id: str) -> List[Dict[str, An
                 "ceba_chat_enabled": bool(wa_settings.get("ceba_chat_enabled", True)),
                 "proactive_enabled": True,
                 "preferred_language": wa_settings.get("preferred_language", "auto"),
+                "timezone": wa_settings.get("timezone", _DEFAULT_TIMEZONE),
                 "quiet_hours_start": wa_settings.get("quiet_hours_start"),
                 "quiet_hours_end": wa_settings.get("quiet_hours_end"),
             }
@@ -1127,11 +1222,13 @@ async def run_proactive_outreach_for_user(
             act_pay["language"] = target_binding.get("preferred_language", "en")
         recipe_eval["action_payload"] = act_pay
 
+        local_hour = resolve_local_hour(target_binding.get("timezone"), now)
         matched, reason, msg_text = evaluate_recipe_against_context(
             recipe_eval,
             ctx,
             now,
             force_schedule=force,
+            local_hour=local_hour,
         )
         if not matched:
             results.append(
@@ -1151,11 +1248,11 @@ async def run_proactive_outreach_for_user(
         elif trigger_type == "schedule":
             base_dedupe = f"schedule:{rid}:{today_str}"
         else:
-            window_bucket = f"{today_str}T{now.hour:02d}"
+            window_bucket = f"{today_str}T{local_hour:02d}"
             base_dedupe = f"{run_kind}:{rid}:{window_bucket}"
 
         is_critical_alert = trigger_type == "weather_threshold" and critical_bypass
-        if not force and not is_critical_alert and _in_quiet_hours(target_binding, now.hour):
+        if not force and not is_critical_alert and _in_quiet_hours(target_binding, local_hour):
             suppressed += 1
             await _record_proactive_run(
                 user_id=uid,

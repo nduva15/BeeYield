@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
+  Camera,
   Check,
   CheckCheck,
   Cpu,
@@ -13,7 +14,9 @@ import {
   Sparkles,
   Terminal,
   Wrench,
+  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import type {
@@ -71,7 +74,56 @@ const QUICK_PROMPTS: { label: string; prompt: string; kind: 'qa' | 'agent' }[] =
     prompt: 'Ripoti ya leo kwa Kiswahili',
     kind: 'qa',
   },
+  {
+    label: 'Log harvest 12 kg Acacia',
+    prompt: 'Log harvest 12 kg Acacia moisture 17.5%',
+    kind: 'agent',
+  },
+  {
+    label: 'Andika ukaguzi (Kiswahili)',
+    prompt: 'Andika ukaguzi wa mzinga HIVE-01: afya njema',
+    kind: 'agent',
+  },
 ];
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+interface AttachedImageState {
+  imageBase64: string;
+  imageType: string;
+  previewUrl: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+const BUTTON_ID_COMMAND_MAP: Record<string, string> = {
+  cmd_brief: 'BRIEF',
+  cmd_status: 'STATUS',
+  cmd_confirm: '1',
+  cmd_false: '2',
+  cmd_help: 'HELP',
+};
+
+function resolveButtonPrompt(btn: { id: string; title: string }): string {
+  return BUTTON_ID_COMMAND_MAP[btn.id] || btn.title || btn.id;
+}
+
+function getMessageQuickButtons(
+  msg: ChatPreviewMessage
+): Array<{ id: string; title: string }> {
+  const raw =
+    msg.buttons ??
+    (Array.isArray(msg.metadata?.buttons) ? msg.metadata.buttons : undefined);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is { id: string; title: string } =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as { id?: unknown }).id === 'string' &&
+      typeof (item as { title?: unknown }).title === 'string'
+  );
+}
 
 const SUPPORTED_COMMANDS: { cmd: string; desc: string }[] = [
   { cmd: 'BRIEF', desc: 'Instant daily colony & weather briefing' },
@@ -91,6 +143,9 @@ const AGENTIC_EXAMPLES: { action: string; example: string }[] = [
 
 export interface ChatPreviewMessage extends UnifiedMessage {
   toolResult?: AgentToolExecutionResult | null;
+  buttons?: Array<{ id: string; title: string }>;
+  imageAnalyzed?: boolean;
+  attachmentPreviewUrl?: string;
 }
 
 export interface CebaAgenticChatPanelProps {
@@ -104,7 +159,13 @@ export interface CebaAgenticChatPanelProps {
   onRefreshMessages: () => Promise<void>;
   onSendCebaPrompt: (
     prompt: string,
-    options: { deliver: boolean; executeTools: boolean }
+    options: {
+      deliver: boolean;
+      executeTools: boolean;
+      imageBase64?: string;
+      imageType?: string;
+      attachmentPreviewUrl?: string;
+    }
   ) => Promise<void>;
 }
 
@@ -122,7 +183,9 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
   const [cebaPrompt, setCebaPrompt] = useState('');
   const [deliverToChannel, setDeliverToChannel] = useState(false);
   const [executeTools, setExecuteTools] = useState(true);
+  const [attachedImage, setAttachedImage] = useState<AttachedImageState | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const meta = CHANNEL_META[selectedChannel];
   const binding = bindingsByChannel[selectedChannel];
@@ -139,13 +202,62 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
     );
   }, [messages, previewMessages, selectedChannel]);
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      toast.error('Please select a JPEG, PNG, or WebP comb/bee image.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error('Image exceeds the 4 MB limit. Choose a smaller photo.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) {
+        toast.error('Could not read selected image.');
+        return;
+      }
+      const imageBase64 = dataUrl.replace(/^data:[^;]+;base64,/, '');
+      setAttachedImage({
+        imageBase64,
+        imageType: file.type || 'image/jpeg',
+        previewUrl: dataUrl,
+        fileName: file.name,
+        sizeBytes: file.size,
+      });
+    };
+    reader.onerror = () => {
+      toast.error('Failed to read image file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmitPrompt = async (promptText?: string) => {
-    const query = (promptText ?? cebaPrompt).trim();
-    if (!query || askingCeba) return;
-    if (!promptText) setCebaPrompt('');
+    if (askingCeba) return;
+    const usingComposer = !promptText;
+    const pendingImage = usingComposer ? attachedImage : null;
+    const query =
+      (promptText ?? cebaPrompt).trim() ||
+      (pendingImage ? 'Analyze this comb/bee photo for colony health and Varroa.' : '');
+    if (!query) return;
+
+    if (usingComposer) {
+      setCebaPrompt('');
+      setAttachedImage(null);
+    }
+
     await onSendCebaPrompt(query, {
       deliver: deliverToChannel,
       executeTools,
+      imageBase64: pendingImage?.imageBase64,
+      imageType: pendingImage?.imageType,
+      attachmentPreviewUrl: pendingImage?.previewUrl,
     });
     setTimeout(() => {
       threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -247,11 +359,18 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
               const metaToolStatus =
                 msg.toolResult?.status ||
                 (typeof msg.metadata?.tool_status === 'string' ? msg.metadata.tool_status : undefined);
+              const imageAnalyzed = Boolean(
+                msg.imageAnalyzed || msg.metadata?.image_analyzed
+              );
+              const quickButtons = !isInbound ? getMessageQuickButtons(msg) : [];
 
               return (
                 <div
                   key={msg.id}
-                  className={cn('flex', isInbound ? 'justify-end' : 'justify-start')}
+                  className={cn(
+                    'flex flex-col',
+                    isInbound ? 'items-end' : 'items-start'
+                  )}
                 >
                   <div
                     className={cn(
@@ -266,6 +385,12 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                         {isInbound ? `You · ${meta.shortLabel}` : `CEBA · ${getCategoryLabel(msg)}`}
                       </span>
                       <div className="flex items-center gap-1.5">
+                        {imageAnalyzed && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-semibold border border-amber-200/80 dark:border-amber-800/60">
+                            <Camera className="w-2.5 h-2.5" />
+                            <span>Photo analyzed</span>
+                          </span>
+                        )}
                         {metaToolName && (
                           <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-semibold border border-emerald-200/80 dark:border-emerald-800/60">
                             <Wrench className="w-2.5 h-2.5" />
@@ -282,6 +407,16 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                         )}
                       </div>
                     </div>
+
+                    {msg.attachmentPreviewUrl && (
+                      <div className="mb-2">
+                        <img
+                          src={msg.attachmentPreviewUrl}
+                          alt="Attached comb or bee photo"
+                          className="max-h-36 rounded-xl border border-stone-200/80 dark:border-stone-700 object-cover"
+                        />
+                      </div>
+                    )}
 
                     <div className="whitespace-pre-wrap break-words">
                       {renderMessagingFormattedText(msg.body)}
@@ -304,6 +439,22 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {quickButtons.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5 max-w-[85%] sm:max-w-[76%]">
+                      {quickButtons.map((btn) => (
+                        <button
+                          key={`${msg.id}-${btn.id}-${btn.title}`}
+                          type="button"
+                          disabled={askingCeba}
+                          onClick={() => void handleSubmitPrompt(resolveButtonPrompt(btn))}
+                          className="px-2.5 py-1 rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-white dark:bg-stone-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          {btn.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -345,7 +496,57 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
             }}
             className="space-y-2.5"
           >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageSelect}
+              className="hidden"
+              aria-label="Attach comb or bee photo"
+            />
+
+            {attachedImage && (
+              <div className="inline-flex items-center gap-2.5 p-1.5 pr-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30">
+                <img
+                  src={attachedImage.previewUrl}
+                  alt={attachedImage.fileName}
+                  className="w-10 h-10 rounded-lg object-cover border border-amber-200 dark:border-amber-800 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-stone-800 dark:text-stone-100 truncate max-w-[180px]">
+                    {attachedImage.fileName}
+                  </p>
+                  <p className="text-[10px] text-stone-500 dark:text-stone-400">
+                    {(attachedImage.sizeBytes / 1024).toFixed(0)} KB · Comb / bee photo
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAttachedImage(null)}
+                  className="p-1 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-900/50 text-stone-600 dark:text-stone-300 cursor-pointer"
+                  aria-label="Remove attached photo"
+                  title="Remove photo"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={askingCeba}
+                onClick={() => fileInputRef.current?.click()}
+                className={cn(
+                  'h-10 w-10 rounded-xl border border-border bg-background hover:bg-muted/60 text-stone-600 dark:text-stone-300 inline-flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 cursor-pointer',
+                  attachedImage && 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/30'
+                )}
+                title="Attach comb or bee photo (JPEG, PNG, WebP, max 4 MB)"
+                aria-label="Attach comb or bee photo"
+              >
+                <Camera className="w-4 h-4" />
+              </button>
+
               <input
                 type="text"
                 value={cebaPrompt}
@@ -355,7 +556,7 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
               />
               <button
                 type="submit"
-                disabled={askingCeba || !cebaPrompt.trim()}
+                disabled={askingCeba || (!cebaPrompt.trim() && !attachedImage)}
                 className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 {askingCeba ? (

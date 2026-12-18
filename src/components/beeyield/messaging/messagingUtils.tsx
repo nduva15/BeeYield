@@ -93,6 +93,7 @@ export function createDefaultBinding(channel: MessagingChannel): ChannelBinding 
     ceba_chat_enabled: true,
     proactive_enabled: true,
     preferred_language: 'auto',
+    timezone: 'Africa/Nairobi',
     quiet_hours_start: null,
     quiet_hours_end: null,
   };
