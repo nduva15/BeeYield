@@ -90,10 +90,11 @@ export function melPowerSpectrum(mag: Float32Array, sr: number, fftSize: number)
 
 /** Convert a raw Mel power vector to normalized dB [-1, +1] against `refPeak` (segment-global max). */
 export function melPowerToNormDb(melPow: Float32Array, refPeak: number): Float32Array {
-  const peak = Math.max(refPeak, 1e-12);
+  const peak = Math.max(refPeak, 1e-30);
+  const floor = Math.max(peak * 1e-8, 1e-30);
   const out = new Float32Array(melPow.length);
   for (let m = 0; m < melPow.length; m++) {
-    const db = 10 * Math.log10(Math.max(melPow[m], peak * 1e-8) / peak);
+    const db = 10 * Math.log10(Math.max(melPow[m], floor) / peak);
     out[m] = (Math.max(db, -80) + 40) / 40;
   }
   return out;
@@ -102,7 +103,7 @@ export function melPowerToNormDb(melPow: Float32Array, refPeak: number): Float32
 /** Log-power mel spectrum (librosa.feature.melspectrogram + power_to_db). */
 export function melSpectrum(mag: Float32Array, sr: number, fftSize: number, refPeak?: number): Float32Array {
   const raw = melPowerSpectrum(mag, sr, fftSize);
-  let peak = refPeak ?? 1e-12;
+  let peak = refPeak ?? 1e-30;
   if (refPeak === undefined) {
     for (let m = 0; m < raw.length; m++) {
       if (raw[m] > peak) peak = raw[m];

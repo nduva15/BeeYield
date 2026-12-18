@@ -371,8 +371,13 @@ class IoTEdgeBeeNode:
         self.backbone: str = "unknown"
         self.temperature: float = 1.0
 
-        meta_file = self.classifier_path.with_suffix(".meta.json")
-        if meta_file.exists():
+        meta_candidates = [self.classifier_path.with_suffix(".meta.json")]
+        clf_name = self.classifier_path.name
+        for suffix in (".int8.onnx", ".fp16.onnx", "_int8.onnx"):
+            if clf_name.endswith(suffix):
+                meta_candidates.append(self.classifier_path.with_name(clf_name[: -len(suffix)] + ".meta.json"))
+        meta_file = next((p for p in meta_candidates if p.exists() and p.is_file()), None)
+        if meta_file is not None:
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
             raw_classes = meta.get("class_names") or meta.get("classes") or self.classes
             self.classes = normalize_class_names(raw_classes)

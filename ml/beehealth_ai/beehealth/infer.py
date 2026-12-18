@@ -43,6 +43,19 @@ def compute_energy_ood_score(logits: np.ndarray, temperature: float = 1.0) -> fl
     return float(np.mean(-t * lse))
 
 
+def _resolve_onnx_meta_path(model_path: Path) -> Optional[Path]:
+    """Resolve sidecar `.meta.json` for FP32 or quantized (`.int8.onnx` / `.fp16.onnx`) ONNX models."""
+    candidates = [model_path.with_suffix(".meta.json")]
+    name = model_path.name
+    for suffix in (".int8.onnx", ".fp16.onnx", "_int8.onnx"):
+        if name.endswith(suffix):
+            candidates.append(model_path.with_name(name[: -len(suffix)] + ".meta.json"))
+    for cand in candidates:
+        if cand.exists() and cand.is_file():
+            return cand
+    return None
+
+
 class BeeHealthPredictor:
     """Unified inference wrapper supporting both ONNX Runtime (.onnx) and PyTorch (.pt) checkpoints."""
 
@@ -66,8 +79,8 @@ class BeeHealthPredictor:
             available = ort.get_available_providers()
             chosen = [p for p in providers if p in available] or ["CPUExecutionProvider"]
             self._ort_session = ort.InferenceSession(str(self.model_path), providers=chosen)
-            meta_file = self.model_path.with_suffix(".meta.json")
-            if meta_file.exists():
+            meta_file = _resolve_onnx_meta_path(self.model_path)
+            if meta_file is not None:
                 self.metadata = json.loads(meta_file.read_text(encoding="utf-8"))
                 raw_classes = self.metadata.get("class_names") or self.metadata.get("classes") or self.classes
                 self.classes = normalize_class_names(raw_classes)

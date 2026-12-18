@@ -132,8 +132,9 @@ def build_stratified_folds(
     has_folds = all(r.fold is not None and r.fold >= 0 for r in records)
     unique_folds = sorted({int(r.fold) for r in records if r.fold is not None and r.fold >= 0}) if has_folds else []
     hive_ids = [r.hive_id for r in records]
-    has_hives = all(bool(h) for h in hive_ids)
-    unique_hives = sorted({str(h) for h in hive_ids if h}) if has_hives else []
+    has_any_hives = any(bool(h) for h in hive_ids)
+    resolved_groups = [str(h) if h else f"__row_{i}" for i, h in enumerate(hive_ids)]
+    unique_groups = sorted(set(resolved_groups)) if has_any_hives else []
 
     splits: List[Tuple[np.ndarray, np.ndarray]] = []
     if has_folds and len(unique_folds) >= 2:
@@ -143,23 +144,23 @@ def build_stratified_folds(
             tr_idx = np.where(fold_arr != f_val)[0]
             if len(tr_idx) == 0 or len(val_idx) == 0:
                 continue
-            if has_hives:
-                tr_hives = {str(records[i].hive_id) for i in tr_idx}
-                va_hives = {str(records[i].hive_id) for i in val_idx}
-                if not tr_hives.isdisjoint(va_hives):
+            if has_any_hives:
+                tr_hives = {str(records[i].hive_id) for i in tr_idx if records[i].hive_id}
+                va_hives = {str(records[i].hive_id) for i in val_idx if records[i].hive_id}
+                if tr_hives and va_hives and not tr_hives.isdisjoint(va_hives):
                     raise ValueError(
                         f"Hive leakage detected in pre-assigned fold {f_val}: "
                         f"{sorted(tr_hives & va_hives)[:5]}"
                     )
             splits.append((tr_idx, val_idx))
-    elif has_hives and len(unique_hives) >= 2:
-        effective_folds = min(n_folds, len(unique_hives))
-        groups = np.array([str(h) for h in hive_ids])
+    elif has_any_hives and len(unique_groups) >= 2:
+        effective_folds = min(n_folds, len(unique_groups))
+        groups = np.array(resolved_groups)
         sgkf = StratifiedGroupKFold(n_splits=effective_folds, shuffle=True, random_state=seed)
         for tr_idx, val_idx in sgkf.split(np.zeros(len(records)), y, groups=groups):
-            tr_hives = {str(records[i].hive_id) for i in tr_idx}
-            va_hives = {str(records[i].hive_id) for i in val_idx}
-            if not tr_hives.isdisjoint(va_hives):
+            tr_hives = {str(records[i].hive_id) for i in tr_idx if records[i].hive_id}
+            va_hives = {str(records[i].hive_id) for i in val_idx if records[i].hive_id}
+            if tr_hives and va_hives and not tr_hives.isdisjoint(va_hives):
                 raise ValueError(f"Hive leakage detected in StratifiedGroupKFold: {sorted(tr_hives & va_hives)[:5]}")
             splits.append((tr_idx, val_idx))
     else:

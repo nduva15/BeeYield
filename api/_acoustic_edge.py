@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -35,6 +37,22 @@ MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
 MIN_PROMOTION_BEE_GATE_ROC_AUC = 0.70
 MIN_MAGNITUDE_FLATNESS_MEAN = 0.005
 MAX_TRIAGE_PROMPT_CHARS = 12000
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+POLLINATION_PAM_STATUS: Dict[str, Any] = {
+    "available": True,
+    "pam_weights_loaded": False,
+    "evidence_tier": "pollination-telemetry",
+    "domain_validation_status": "dsp-screening-no-pam-weights",
+    "window_sec": 1.0,
+    "target_precision": 0.90,
+}
+
+
+def _is_valid_uuid(value: str) -> bool:
+    return bool(_UUID_RE.match(value))
 
 
 def _beeyield_supabase_creds() -> Tuple[str, str, str]:
@@ -102,6 +120,7 @@ def _load_deployed_ensemble_meta() -> Dict[str, Any]:
                     "bee_gate_benchmark": bee_gate,
                     "bee_gate_quarantined": bee_gate_quarantined,
                     "onnx_model_url": data.get("onnxModelUrl"),
+                    "pollination_pam": dict(POLLINATION_PAM_STATUS),
                 }
             except Exception as exc:
                 logger.warning("Could not parse deployed ensemble artifact %s: %s", path, exc)
@@ -109,8 +128,14 @@ def _load_deployed_ensemble_meta() -> Dict[str, Any]:
         "engine": "conditioned-dsp-gaussian-v3",
         "version": "3.0.0-dsp",
         "checkpoint_loaded": False,
+        "checkpoint_quarantined": False,
+        "quarantine_reason": None,
+        "quarantined_version": None,
         "loho_benchmark": None,
+        "bee_gate_benchmark": None,
+        "bee_gate_quarantined": False,
         "onnx_model_url": None,
+        "pollination_pam": dict(POLLINATION_PAM_STATUS),
     }
 
 
@@ -222,6 +247,23 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
                 headers=cors,
             )
 
+        parsed_vector: list[float] = []
+        for elem in feature_vector:
+            if isinstance(elem, bool) or not isinstance(elem, (int, float)):
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "feature_vector must contain 13 finite numeric values"},
+                    headers=cors,
+                )
+            fval = float(elem)
+            if not math.isfinite(fval):
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "feature_vector must contain 13 finite numeric values"},
+                    headers=cors,
+                )
+            parsed_vector.append(fval)
+
         uid = str(user_data["id"])
         base_url, _, service_key = _beeyield_supabase_creds()
         if not base_url or not service_key:
@@ -246,7 +288,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             "mic_placement": body.get("mic_placement") or "entrance",
             "ambient_temp_c": body.get("ambient_temp_c"),
             "snr_db": body.get("snr_db"),
-            "feature_vector": [float(v) for v in feature_vector],
+            "feature_vector": parsed_vector,
             "osbh_ratio": body.get("osbh_ratio"),
             "fundamental_hz": body.get("fundamental_hz"),
             "model_version": str(body.get("model_version") or "3.0.0"),
@@ -254,8 +296,16 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             "consent_for_training": bool(body.get("consent_for_training", True)),
         }
         for fk in ("sound_analysis_id", "hive_id", "apiary_id"):
-            if body.get(fk):
-                row[fk] = str(body[fk]).strip()
+            raw_fk = body.get(fk)
+            if raw_fk is not None and str(raw_fk).strip() != "":
+                fk_val = str(raw_fk).strip()
+                if not _is_valid_uuid(fk_val):
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": f"{fk} must be a valid UUID"},
+                        headers=cors,
+                    )
+                row[fk] = fk_val
 
         headers = {
             "apikey": service_key,

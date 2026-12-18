@@ -9,10 +9,12 @@
 const DB_NAME = "beeyield_acoustic_offline_v1";
 const DB_VERSION = 1;
 const STORE_NAME = "queue";
+const RESOLVED_IDS_STORAGE_KEY = "beeyield_resolved_local_scan_ids_v1";
+const MAX_STORED_RESOLVED_IDS = 100;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isUuid(value: unknown): value is string {
+export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value.trim());
 }
 
@@ -34,8 +36,85 @@ export type QueuedAcousticItem =
       createdAt: string;
     };
 
-const flushInFlightByUser = new Map<string, Promise<{ synced: number; remaining: number }>>();
+export type AcousticFlushResult = {
+  synced: number;
+  remaining: number;
+  resolvedIds: Record<string, string>;
+};
+
+const flushInFlightByUser = new Map<string, Promise<AcousticFlushResult>>();
 const resolvedLocalScanIds = new Map<string, string>();
+let resolvedIdsHydrated = false;
+
+function scopedResolvedKey(userId: string, localClientId: string): string {
+  return `${userId}::${localClientId}`;
+}
+
+function hydrateResolvedLocalScanIds(): void {
+  if (resolvedIdsHydrated) return;
+  resolvedIdsHydrated = true;
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(RESOLVED_IDS_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const entry of parsed) {
+        if (
+          Array.isArray(entry) &&
+          entry.length === 3 &&
+          typeof entry[0] === "string" &&
+          entry[0].length > 0 &&
+          typeof entry[1] === "string" &&
+          entry[1].startsWith("local_") &&
+          isUuid(entry[2])
+        ) {
+          resolvedLocalScanIds.set(scopedResolvedKey(entry[0], entry[1]), entry[2]);
+        }
+      }
+    }
+  } catch {
+    // Best-effort persistence only
+  }
+}
+
+function persistResolvedLocalScanId(userId: string, localClientId: string, serverUuid: string): void {
+  if (!userId) return;
+  hydrateResolvedLocalScanIds();
+  const key = scopedResolvedKey(userId, localClientId);
+  resolvedLocalScanIds.delete(key);
+  resolvedLocalScanIds.set(key, serverUuid);
+  while (resolvedLocalScanIds.size > MAX_STORED_RESOLVED_IDS) {
+    const oldestKey = resolvedLocalScanIds.keys().next().value;
+    if (oldestKey) resolvedLocalScanIds.delete(oldestKey);
+    else break;
+  }
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") return;
+  try {
+    const entries = Array.from(resolvedLocalScanIds.entries())
+      .slice(-MAX_STORED_RESOLVED_IDS)
+      .map(([k, uuid]) => {
+        const sep = k.indexOf("::");
+        return sep > 0 ? [k.slice(0, sep), k.slice(sep + 2), uuid] : null;
+      })
+      .filter((item): item is [string, string, string] => item !== null);
+    window.localStorage.setItem(RESOLVED_IDS_STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
+export function getResolvedServerScanId(
+  localClientId: string | null | undefined,
+  userId?: string | null,
+): string | null {
+  if (!localClientId) return null;
+  if (isUuid(localClientId)) return localClientId;
+  if (!userId) return null;
+  hydrateResolvedLocalScanIds();
+  const mapped = resolvedLocalScanIds.get(scopedResolvedKey(userId, localClientId));
+  return mapped && isUuid(mapped) ? mapped : null;
+}
 
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof window === "undefined" || !("indexedDB" in window)) {
@@ -133,10 +212,11 @@ export async function enqueueGroundTruthLabel(
 async function runFlushAcousticOfflineQueue(
   sbClient: any,
   userId: string,
-): Promise<{ synced: number; remaining: number }> {
+): Promise<AcousticFlushResult> {
+  hydrateResolvedLocalScanIds();
   if (!sbClient || !userId || (typeof navigator !== "undefined" && !navigator.onLine)) {
     const items = await listQueuedAcousticItems(userId);
-    return { synced: 0, remaining: items.length };
+    return { synced: 0, remaining: items.length, resolvedIds: {} };
   }
 
   const items = await listQueuedAcousticItems(userId);
@@ -145,6 +225,13 @@ async function runFlushAcousticOfflineQueue(
     ...items.filter((i) => i.kind === "sound_analysis"),
     ...items.filter((i) => i.kind === "ground_truth_label"),
   ];
+  const pendingLocalParentIds = new Set<string>(
+    items
+      .filter((i): i is Extract<QueuedAcousticItem, { kind: "sound_analysis" }> => i.kind === "sound_analysis")
+      .map((i) => i.localClientId)
+      .filter((id): id is string => typeof id === "string" && id.length > 0),
+  );
+  const resolvedIds: Record<string, string> = {};
   let synced = 0;
 
   for (const item of ordered) {
@@ -157,13 +244,19 @@ async function runFlushAcousticOfflineQueue(
           .single();
         if (!error) {
           if (item.localClientId && inserted?.id && isUuid(inserted.id)) {
-            resolvedLocalScanIds.set(item.localClientId, inserted.id);
+            persistResolvedLocalScanId(userId, item.localClientId, inserted.id);
+            resolvedIds[item.localClientId] = inserted.id;
+            pendingLocalParentIds.delete(item.localClientId);
           }
           await deleteItem(item.id);
           synced += 1;
         }
       } else if (item.kind === "ground_truth_label") {
-        const mappedId = resolvedLocalScanIds.get(item.soundAnalysisId) ?? item.soundAnalysisId;
+        // If parent offline scan is still queued (failed to sync on this pass), keep child label queued for FK linkage
+        if (item.soundAnalysisId.startsWith("local_") && pendingLocalParentIds.has(item.soundAnalysisId)) {
+          continue;
+        }
+        const mappedId = resolvedLocalScanIds.get(scopedResolvedKey(userId, item.soundAnalysisId)) ?? item.soundAnalysisId;
         const resolvedUuid = isUuid(mappedId) ? mappedId : null;
         const payloadToInsert = {
           ...item.labelPayload,
@@ -197,14 +290,14 @@ async function runFlushAcousticOfflineQueue(
   }
 
   const remaining = (await listQueuedAcousticItems(userId)).length;
-  return { synced, remaining };
+  return { synced, remaining, resolvedIds };
 }
 
 export async function flushAcousticOfflineQueue(
   sbClient: any,
   userId: string,
-): Promise<{ synced: number; remaining: number }> {
-  if (!userId) return { synced: 0, remaining: 0 };
+): Promise<AcousticFlushResult> {
+  if (!userId) return { synced: 0, remaining: 0, resolvedIds: {} };
   const existing = flushInFlightByUser.get(userId);
   if (existing) return existing;
 

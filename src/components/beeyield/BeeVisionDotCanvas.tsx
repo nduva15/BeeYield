@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import type { BeeDetection, ImageAnalysisResponse, ScientificMetrics } from '@/services/imageAnalysisService';
+import { CLINICAL_DISCLOSURE } from '@/lib/beevision-offline-db';
 import {
   COMB_CELL_META,
   COMB_CELL_ORDER,
@@ -71,12 +72,26 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
       .join(', ') || '0 localized object boxes';
 
   const sci = r.scientific_metrics;
+  const extVision = vision as ImageAnalysisResponse & {
+    brood_solidity_pct?: number | null;
+    calibrated_px_per_mm?: number | null;
+    layer2_status?: string | null;
+    clinical_disclosure?: string | null;
+  };
   const lines = [
     `[BeeVision Scientific CV Report]`,
     `Colony Health Score: ${r.health_score}/100 (${r.health_status})`,
     `Localized Detections: ${r.bee_count} (${dotSummary})`,
     `Disease / Colony Indicators: ${diseaseLine}`,
   ];
+  if (typeof extVision.brood_solidity_pct === 'number') {
+    lines.push(
+      `Layer-2 Brood Solidity: ${extVision.brood_solidity_pct.toFixed(1)}%` +
+        (typeof extVision.calibrated_px_per_mm === 'number'
+          ? ` (auto-calibrated ${extVision.calibrated_px_per_mm.toFixed(1)} px/mm)`
+          : '')
+    );
+  }
   if (sci) {
     const oq = sci.optical_quality;
     const gateLabel =
@@ -99,6 +114,9 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
     );
   } else {
     lines.push(`Top Recommendations: ${(r.recommendations || []).slice(0, 2).join(' | ')}`);
+    if (indicators.length > 0 || extVision.clinical_disclosure) {
+      lines.push(`Clinical Disclosure: ${extVision.clinical_disclosure || CLINICAL_DISCLOSURE.en}`);
+    }
   }
   return lines.join('\n');
 }
@@ -129,6 +147,17 @@ export default function BeeVisionDotCanvas({
   const realCellSummary = useMemo(
     () => (cellAnnotations && cellAnnotations.length > 0 ? summarizeCombCellDots(cellAnnotations) : null),
     [cellAnnotations]
+  );
+
+  // PRD-07 Section 3.2: Always surface verbatim clinical disclosure when Varroa/DWV/brood threats appear
+  const hasClinicalScreeningThreat = useMemo(
+    () =>
+      (detections || []).some((d) =>
+        /varroa|mite|dwv|deformed|foulbrood|afb|efb|brood|suspect|lesion/i.test(
+          `${d.label || ''} ${d.health || ''}`
+        )
+      ) || Boolean(realCellSummary && realCellSummary.counts.anomaly > 0),
+    [detections, realCellSummary]
   );
 
   useEffect(() => {
@@ -354,8 +383,14 @@ export default function BeeVisionDotCanvas({
             <span className="font-normal text-muted-foreground">{scientificMetrics.coloss_protocol}</span>
           </p>
           <p className="text-xs text-muted-foreground leading-snug border-t border-border/60 pt-1.5">
-            {scientificMetrics.clinical_disclosure}
+            {scientificMetrics.clinical_disclosure || CLINICAL_DISCLOSURE.en}
           </p>
+        </div>
+      )}
+
+      {!scientificMetrics && hasClinicalScreeningThreat && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground leading-snug">
+          {CLINICAL_DISCLOSURE.en}
         </div>
       )}
     </div>
