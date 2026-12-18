@@ -19,12 +19,12 @@ import ShopRegisterForm from '@/components/auth/shop/ShopRegisterForm';
 import { StripeCardForm } from '@/components/payments/StripeCardForm';
 import { StripeEmbeddedCheckoutForm } from '@/components/payments/StripeEmbeddedCheckoutForm';
 import { MpesaPaymentModal } from '@/components/payments/MpesaPaymentModal';
-import { initializeCheckout, CheckoutOrder, downloadInvoice, createStripePaymentIntent } from '@/services/shopService';
+import { initializeCheckout, CheckoutOrder, validateCoupon, createStripePaymentIntent, confirmStripePayment } from '@/services/shopService';
 import { adminService } from '@/services/adminService';
 import {
-    ShoppingCart, Truck, MapPin, Tag, Minus, Plus, X, ArrowRight,
+    ShoppingCart, Truck, Tag, Minus, Plus, X, ArrowRight,
     CheckCircle2, CreditCard, Smartphone, Shield, Loader2, ChevronRight,
-    Gift, Store, Package, Heart, ShieldCheck, FileText, Printer, User
+    Store, Package, Heart, ShieldCheck, FileText, User
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAnalytics } from '@/hooks/useAnalytics';
@@ -56,17 +56,28 @@ const Checkout = () => {
     // Checkout state
     const [currentStep, setCurrentStep] = useState<CheckoutStep>('cart');
     const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
+    const [pickupCity, setPickupCity] = useState<'nairobi' | 'mombasa' | 'kisumu'>('nairobi');
     const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'card'>('mpesa');
     const [isProcessing, setIsProcessing] = useState(false);
+    const [completedOrder, setCompletedOrder] = useState(false);
     const [orderNumber, setOrderNumber] = useState('');
     const [orderId, setOrderId] = useState('');
     const [orderTraceabilityBatches, setOrderTraceabilityBatches] = useState<string[]>([]);
     const [orderedItems, setOrderedItems] = useState<any[]>([]);
-    const [orderedTotals, setOrderedTotals] = useState({ subtotal: 0, tax: 0, delivery: 0, total: 0 });
+    const [orderedTotals, setOrderedTotals] = useState({
+        subtotal: 0,
+        discount: 0,
+        delivery: 0,
+        serviceFee: 0,
+        tax: 0,
+        tip: 0,
+        total: 0,
+    });
+    const checkoutIdRef = useRef<string | null>(null);
 
     // Coupon state
     const [couponCode, setCouponCode] = useState('');
-    const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+    const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number; discountAmount?: number } | null>(null);
     const [couponLoading, setCouponLoading] = useState(false);
 
     // Tip state
@@ -141,6 +152,8 @@ const Checkout = () => {
                         setOrderedTotals((prev) => ({ ...prev, total: major }));
                     }
                     setPaymentMethod('card');
+                    setCompletedOrder(true);
+                    checkoutIdRef.current = null;
                     clearCartRef.current();
                     setCurrentStep('receipt');
                     toast.success('Card payment confirmed! Your receipt is ready.');
@@ -190,13 +203,30 @@ const Checkout = () => {
 
     // Pricing calculations
     const subtotal = getTotalPrice();
+    const couponDiscount = appliedCoupon
+        ? Math.min(
+            subtotal,
+            appliedCoupon.discountAmount && appliedCoupon.discountAmount > 0
+                ? appliedCoupon.discountAmount
+                : Math.round((subtotal * appliedCoupon.discount) / 100)
+        )
+        : 0;
     const deliveryCost = deliveryMethod === 'delivery' ? (subtotal >= 5000 ? 0 : 350) : 0;
-    const tipAmount = selectedTip || (customTipPercent ? (subtotal * parseFloat(customTipPercent) / 100) : 0);
+    const parsedCustomTip = customTipPercent.trim() === '' ? 0 : Number(customTipPercent);
+    const validCustomTipPercent = Number.isFinite(parsedCustomTip) && parsedCustomTip >= 0 && parsedCustomTip <= 100
+        ? parsedCustomTip
+        : 0;
+    const tipAmount = selectedTip !== null
+        ? selectedTip
+        : validCustomTipPercent > 0
+            ? Math.round((subtotal * validCustomTipPercent) / 100)
+            : 0;
     const serviceFee = Math.round(subtotal * 0.025); // 2.5% service fee
     const taxAmount = Math.round(subtotal * 0.16); // 16% VAT
-    const couponDiscount = appliedCoupon ? Math.round(subtotal * appliedCoupon.discount / 100) : 0;
-    const isBypassActive = (shippingDetails.phone === '0742004187' || paymentDetails.mpesaNumber === '0742004187');
-    const totalPayable = isBypassActive ? 0 : (subtotal + deliveryCost + tipAmount + serviceFee + taxAmount - couponDiscount);
+    const totalPayable = Math.max(
+        0,
+        subtotal - couponDiscount + deliveryCost + serviceFee + taxAmount + tipAmount
+    );
 
     const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
 
@@ -207,12 +237,20 @@ const Checkout = () => {
         }
         setCouponLoading(true);
         try {
-            // In production, call backend API
-            // For now, since user said "delete all mock data", we'll just try to fetch it if API exists
-            // or return error if not found.
-            toast.error('Coupon system currently unavailable');
-        } catch (error) {
-            toast.error('Invalid coupon code');
+            const res = await validateCoupon(couponCode.trim(), subtotal);
+            if (res.valid) {
+                setAppliedCoupon({
+                    code: res.code,
+                    discount: res.discount_percent,
+                    discountAmount: res.discount_amount,
+                });
+                toast.success(res.message || `Coupon ${res.code} applied!`);
+            } else {
+                setAppliedCoupon(null);
+                toast.error(res.message || 'Invalid coupon code');
+            }
+        } catch (error: any) {
+            toast.error(error?.message || 'Unable to validate coupon code');
         } finally {
             setCouponLoading(false);
         }
@@ -225,6 +263,11 @@ const Checkout = () => {
     };
 
     const handleProceedToCheckout = () => {
+        if (!user) {
+            setShowAuthModal(true);
+            toast.info('Please sign in or create an account to continue checkout');
+            return;
+        }
         setCurrentStep('payment-info');
     };
 
@@ -246,15 +289,19 @@ const Checkout = () => {
             }
         }
         if (paymentMethod === 'card' && !stripeCardReady && !useEmbeddedStripeCheckout) {
-            toast.error('Please verify your card using the secure form');
+            toast.error('Card payments are currently unavailable. Please select M-Pesa to continue.');
             return;
         }
         setCurrentStep('delivery');
     };
 
     const handleDeliveryNext = () => {
-        if (!shippingDetails.fullName || !shippingDetails.phone || !shippingDetails.address) {
-            toast.error('Please fill in all required shipping details');
+        if (!shippingDetails.fullName.trim() || !shippingDetails.phone.trim()) {
+            toast.error('Please fill in your full name and phone number');
+            return;
+        }
+        if (deliveryMethod === 'delivery' && !shippingDetails.address.trim()) {
+            toast.error('Please fill in your delivery street address');
             return;
         }
         if (paymentMethod === 'mpesa' && !paymentDetails.mpesaNumber && shippingDetails.phone) {
@@ -265,11 +312,13 @@ const Checkout = () => {
 
     const handleAuthSuccess = () => {
         setShowAuthModal(false);
-        toast.success('Information saved!');
+        toast.success('Signed in! Continuing checkout.');
     };
 
     const handleMpesaSuccess = (result: any) => {
         setShowMpesaModal(false);
+        setCompletedOrder(true);
+        checkoutIdRef.current = null;
         const orderNum = mpesaModalData?.orderNumber || orderNumber;
 
         // Log payment for admin dashboard
@@ -298,8 +347,8 @@ const Checkout = () => {
         toast.success(`M-Pesa payment confirmed! Reference: ${result.mpesa_code || 'PROCESSED'}`);
     };
 
-    const handlePlaceOrder = async () => {
-        if (!user && !isBypassActive) {
+    const handlePlaceOrder = async (embeddedStripeAlreadyConfirmed = false) => {
+        if (!user) {
             setShowAuthModal(true);
             toast.error('Please sign in to complete your order');
             return;
@@ -311,74 +360,85 @@ const Checkout = () => {
             return;
         }
 
+        if (paymentMethod === 'card' && !embeddedStripeAlreadyConfirmed && !stripePaymentMethodId) {
+            toast.error('Please complete card authorization before placing your order.');
+            return;
+        }
+
         setIsProcessing(true);
         try {
+            if (!checkoutIdRef.current) {
+                checkoutIdRef.current = crypto.randomUUID();
+            }
+
+            const pickupLabel = pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1);
+            const resolvedCity = deliveryMethod === 'pickup' ? pickupLabel : shippingDetails.city;
+            const resolvedAddress = deliveryMethod === 'pickup'
+                ? (shippingDetails.address.trim() || `${pickupLabel} BeeYield Pickup Hub`)
+                : shippingDetails.address;
+
             const orderData: CheckoutOrder = {
                 shipping_address: {
                     first_name: shippingDetails.fullName.split(' ')[0] || '',
                     last_name: shippingDetails.fullName.split(' ').slice(1).join(' ') || '',
-                    email: shippingDetails.email,
+                    email: shippingDetails.email || user.email || '',
                     phone: shippingDetails.phone,
-                    address: shippingDetails.address,
-                    city: shippingDetails.city,
+                    address: resolvedAddress,
+                    city: resolvedCity,
                     county: shippingDetails.county,
                     postal_code: shippingDetails.postalCode,
                 },
+                delivery_method: deliveryMethod,
                 payment_method: paymentMethod,
                 mpesa_phone: mpesaPhoneToUse,
                 payment_method_id: paymentMethod === 'card' ? (stripePaymentMethodId || undefined) : undefined,
+                coupon_code: appliedCoupon?.code,
                 items: items.map(item => ({
                     product_id: item.productId.toString(),
                     variant_id: item.variantId,
-                    quantity: item.quantity
+                    quantity: item.quantity,
+                    unit_price: item.price,
+                    product_name: item.name,
+                    variant_size: item.size,
+                    product_image: item.image,
                 })),
                 total_kes: totalPayable,
                 notes: shippingDetails.notes,
-                idempotency_key: (window as any)._checkoutId || crypto.randomUUID(),
+                idempotency_key: checkoutIdRef.current,
             };
-
-            // Persist the checkout ID for retry safety
-            (window as any)._checkoutId = orderData.idempotency_key;
 
             const response = await initializeCheckout(orderData, session?.access_token);
 
-            // Use the actual UUID for functional calls and Pretty Number for display
-            const orderId = response.order_id;
+            const createdOrderId = response.order_id;
             const orderNum = response.order_number || `BY-${Date.now().toString(36).toUpperCase()}`;
 
             setOrderNumber(orderNum);
-            setOrderId(orderId);
-            (window as any)._lastOrderId = orderId;
+            setOrderId(createdOrderId);
 
-            // Capture current cart state for receipt
+            // Capture current cart state & full financial breakdown for receipt
             setOrderedItems([...items]);
             setOrderedTotals({
                 subtotal,
-                tax: taxAmount,
+                discount: couponDiscount,
                 delivery: deliveryCost,
-                total: totalPayable
+                serviceFee,
+                tax: taxAmount,
+                tip: tipAmount,
+                total: totalPayable,
             });
 
             // Assign traceability batches
             if (response.batches && response.batches.length > 0) {
                 setOrderTraceabilityBatches(response.batches);
-            } else if (items.some(item => item.category === 'honey') || isBypassActive) {
+            } else if (items.some(item => item.category === 'honey')) {
                 setOrderTraceabilityBatches(['KIB-ACACIAL-26']);
             }
 
-            if (isBypassActive) {
-                trackConversion('purchase', totalPayable, 'KES');
-                trackEvent('order_completed', { order_number: orderNum, items_count: items.length });
-                setCurrentStep('shipment');
-                toast.success('Bypass Active: Order confirmed!');
-                return;
-            }
-
-            // M-Pesa Prompt Trigger
+            // M-Pesa Prompt Trigger — keep currentStep at 'payment' while modal is open
             if (paymentMethod === 'mpesa') {
                 const checkoutReqId = response.checkout_request_id || (response.payment_info as any)?.CheckoutRequestID;
                 setMpesaModalData({
-                    orderId,
+                    orderId: createdOrderId,
                     orderNumber: orderNum,
                     amount: totalPayable,
                     phone: mpesaPhoneToUse,
@@ -389,7 +449,15 @@ const Checkout = () => {
                 return;
             }
 
-            // Card flow
+            // Card flow: settle via real Stripe payment intent when using a saved payment method
+            if (!embeddedStripeAlreadyConfirmed) {
+                const intent = await createStripePaymentIntent(totalPayable, 'kes');
+                if (!intent?.payment_intent_id) {
+                    throw new Error('Could not create Stripe payment intent.');
+                }
+                await confirmStripePayment(intent.payment_intent_id, createdOrderId);
+            }
+
             adminService.logPayment({
                 order_number: orderNum,
                 payment_method: paymentMethod,
@@ -407,10 +475,11 @@ const Checkout = () => {
                 metadata: { total: totalPayable, items_count: items.length }
             }).catch(() => { });
 
-            await new Promise(r => setTimeout(r, 1500));
             trackConversion('purchase', totalPayable, 'KES');
             trackEvent('order_completed', { order_number: orderNum, items_count: items.length });
 
+            setCompletedOrder(true);
+            checkoutIdRef.current = null;
             setCurrentStep('shipment');
             toast.success('Payment successful!');
         } catch (error: any) {
@@ -463,8 +532,15 @@ const Checkout = () => {
         );
     }
 
-    // Empty cart and wishlist check
-    if (items.length === 0 && wishlistItems.length === 0 && currentStep !== 'payment') {
+    // Empty cart and wishlist check (never trap user on receipt or completed order steps)
+    if (
+        items.length === 0 &&
+        wishlistItems.length === 0 &&
+        currentStep !== 'payment' &&
+        currentStep !== 'shipment' &&
+        currentStep !== 'receipt' &&
+        !completedOrder
+    ) {
         return (
             <BeeYieldPageShell className="min-h-screen bg-background p-0">
                 <div className="container max-w-6xl mx-auto px-4 py-12">
@@ -486,7 +562,7 @@ const Checkout = () => {
     }
 
     // --- SUCCESS / RECEIPT VIEW ---
-    if ((currentStep === 'payment' || currentStep === 'shipment' || currentStep === 'receipt') && orderNumber) {
+    if ((currentStep === 'shipment' || currentStep === 'receipt') && orderNumber && completedOrder && !showMpesaModal) {
         return (
             <BeeYieldPageShell className="min-h-screen bg-muted/30 p-0">
                 <div className="container max-w-4xl mx-auto px-4 py-0 md:py-12">
@@ -498,8 +574,8 @@ const Checkout = () => {
                                 <span className="font-bold text-xl text-foreground">BeeYield</span>
                             </div>
 
-                            <div className="w-24 h-24 rounded-full bg-[#1B9157] flex items-center justify-center mx-auto mb-8 mt-4">
-                                <CheckCircle2 className="w-12 h-12 text-[#1B9157]" />
+                            <div className="w-24 h-24 rounded-full bg-[#1B9157] flex items-center justify-center mx-auto mb-8 mt-4 shadow-lg shadow-[#1B9157]/25">
+                                <CheckCircle2 className="w-12 h-12 text-white" />
                             </div>
                             <h1 className="text-4xl font-bold mb-4">Order Confirmed!</h1>
                             <p className="text-muted-foreground text-lg max-w-md mx-auto">
@@ -583,14 +659,32 @@ const Checkout = () => {
                                         <span className="text-muted-foreground">Subtotal</span>
                                         <span className="font-bold">{formatPrice(orderedTotals.subtotal)}</span>
                                     </div>
-                                    <div className="flex justify-between text-sm">
-                                        <span className="text-muted-foreground">Tax (VAT 16%)</span>
-                                        <span className="font-bold">{formatPrice(orderedTotals.tax)}</span>
-                                    </div>
+                                    {orderedTotals.discount > 0 && (
+                                        <div className="flex justify-between text-sm text-[#1B9157]">
+                                            <span>Coupon Discount</span>
+                                            <span className="font-bold">-{formatPrice(orderedTotals.discount)}</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between text-sm">
                                         <span className="text-muted-foreground">Delivery</span>
                                         <span className="font-bold">{orderedTotals.delivery === 0 ? 'Free' : formatPrice(orderedTotals.delivery)}</span>
                                     </div>
+                                    {orderedTotals.serviceFee > 0 && (
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Service Fee</span>
+                                            <span className="font-bold">{formatPrice(orderedTotals.serviceFee)}</span>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-muted-foreground">Tax (VAT 16%)</span>
+                                        <span className="font-bold">{formatPrice(orderedTotals.tax)}</span>
+                                    </div>
+                                    {orderedTotals.tip > 0 && (
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Tip</span>
+                                            <span className="font-bold">{formatPrice(orderedTotals.tip)}</span>
+                                        </div>
+                                    )}
                                     <Separator />
                                     <div className="flex justify-between items-center">
                                         <span className="text-xl font-bold">Total Paid</span>
@@ -641,18 +735,20 @@ const Checkout = () => {
                             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4 no-print">
                                 <Button
                                     onClick={() => {
-                                        const id = (window as any)._lastOrderId || orderId || orderNumber;
+                                        const id = orderId || orderNumber;
                                         navigate(`/receipt/${id}`);
                                     }}
                                     variant="outline"
-                                    className="rounded-full h-12 px-8 flex items-center gap-2 border-primary text-primary hover:bg-primary/5"
+                                    size="lg"
+                                    className="border-beeyield-green text-beeyield-green hover:bg-beeyield-green/5"
                                 >
                                     <FileText className="w-4 h-4" />
-                                    View & Print Receipt
+                                    View &amp; Print Receipt
                                 </Button>
                                 <Button
                                     onClick={() => navigate('/shop')}
-                                    className="rounded-full h-12 px-12 bg-primary font-bold shadow-premium"
+                                    size="lg"
+                                    className="shadow-premium"
                                 >
                                     Continue Shopping
                                 </Button>
@@ -712,7 +808,7 @@ const Checkout = () => {
                             return (
                                 <div key={step.id} className="flex items-center gap-2 md:gap-4">
                                     <div className={`flex items-center gap-2 ${isActive ? 'text-primary' : isPast ? 'text-[#1B9157]' : 'text-muted-foreground'}`}>
-                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isActive ? 'bg-primary text-[#1A1A1A]' : isPast ? 'bg-green-600 text-[#1A1A1A]' : 'bg-muted'}`}>
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isActive ? 'bg-beeyield-green text-white' : isPast ? 'bg-green-600 text-white' : 'bg-muted'}`}>
                                             {isPast ? <CheckCircle2 className="w-5 h-5" /> : <step.icon className="w-4 h-4" />}
                                         </div>
                                         <span className="font-semibold hidden sm:inline">{step.label}</span>
@@ -898,7 +994,7 @@ const Checkout = () => {
                                                                 size="sm"
                                                                 disabled={!item.inStock}
                                                                 onClick={() => moveFromWishlistToCart(item)}
-                                                                className="w-full rounded-full bg-primary hover:bg-primary/90 text-[#1A1A1A] font-bold"
+                                                                className="w-full"
                                                             >
                                                                 Add To Cart
                                                             </Button>
@@ -927,7 +1023,7 @@ const Checkout = () => {
                                             onClick={() => setPaymentMethod('mpesa')}
                                         >
                                             <div className="flex items-center gap-6">
-                                                <div className="w-14 h-14 rounded-2xl bg-[#1B9157] flex items-center justify-center">
+                                                <div className="w-14 h-14 rounded-2xl bg-[#1B9157]/15 flex items-center justify-center">
                                                     <Smartphone className="text-[#1B9157] w-8 h-8" />
                                                 </div>
                                                 <div>
@@ -974,32 +1070,39 @@ const Checkout = () => {
                                                 {savedCards.length > 0 && (
                                                     <div className="grid gap-2 mb-4">
                                                         <Label className="text-sm font-bold mb-2">Select a Saved Card</Label>
-                                                        {savedCards.map(card => (
+                                                        {savedCards.map(card => {
+                                                            const pmId = card.stripe_payment_method_id || card.id;
+                                                            return (
                                                             <div
                                                                 key={card.id}
                                                                 onClick={() => {
-                                                                    setStripePaymentMethodId(card.stripe_payment_method_id);
+                                                                    setStripePaymentMethodId(pmId);
                                                                     setStripeCardReady(true);
                                                                     setPaymentDetails({
                                                                         ...paymentDetails,
-                                                                        cardNumber: `**** **** **** ${card.last4}`,
-                                                                        cardExpiry: `${card.expiry_month}/${card.expiry_year}`,
+                                                                        cardNumber: card.last4 ? `**** **** **** ${card.last4}` : 'Saved card',
+                                                                        cardExpiry: card.expiry_month && card.expiry_year ? `${card.expiry_month}/${card.expiry_year}` : '',
                                                                     });
                                                                 }}
-                                                                className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between ${stripePaymentMethodId === card.stripe_payment_method_id ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}
+                                                                className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between ${stripePaymentMethodId === pmId ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}
                                                             >
                                                                 <div className="flex items-center gap-3">
                                                                     <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
                                                                         <CreditCard className="w-5 h-5 text-primary" />
                                                                     </div>
                                                                     <div>
-                                                                        <p className="font-bold">{card.provider} card ending in {card.last4}</p>
-                                                                        <p className="text-xs text-muted-foreground">Expires {card.expiry_month}/{card.expiry_year}</p>
+                                                                        <p className="font-bold">
+                                                                            {card.provider || card.brand || 'Card'} {card.last4 ? `ending in ${card.last4}` : ''}
+                                                                        </p>
+                                                                        {card.expiry_month && card.expiry_year && (
+                                                                            <p className="text-xs text-muted-foreground">Expires {card.expiry_month}/{card.expiry_year}</p>
+                                                                        )}
                                                                     </div>
                                                                 </div>
-                                                                {stripePaymentMethodId === card.stripe_payment_method_id && <CheckCircle2 className="w-5 h-5 text-primary" />}
+                                                                {stripePaymentMethodId === pmId && <CheckCircle2 className="w-5 h-5 text-primary" />}
                                                             </div>
-                                                        ))}
+                                                            );
+                                                        })}
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
@@ -1028,13 +1131,14 @@ const Checkout = () => {
                                                         <StripeCardForm
                                                             mode="save"
                                                             onSuccess={(pm) => {
-                                                                setStripePaymentMethodId(pm.id);
+                                                                const resolvedPmId = pm.paymentMethodId || pm.id;
+                                                                setStripePaymentMethodId(resolvedPmId);
                                                                 setStripeCardReady(true);
                                                                 setPaymentDetails({
                                                                     ...paymentDetails,
                                                                     cardHolder: '',
-                                                                    cardNumber: `**** **** **** ${pm.last4}`,
-                                                                    cardExpiry: `${pm.exp_month}/${pm.exp_year}`,
+                                                                    cardNumber: pm.last4 ? `**** **** **** ${pm.last4}` : 'Card verified',
+                                                                    cardExpiry: pm.exp_month && pm.exp_year ? `${pm.exp_month}/${pm.exp_year}` : '',
                                                                 });
                                                                 toast.success('Card verified successfully!');
                                                             }}
@@ -1051,7 +1155,9 @@ const Checkout = () => {
                                                     <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
                                                         <CheckCircle2 className="w-5 h-5 text-[#1B9157]" />
                                                         <p className="text-sm text-[#1B9157] font-medium">
-                                                            Card ending in {paymentDetails.cardNumber.slice(-4)} selected
+                                                            {paymentDetails.cardNumber && paymentDetails.cardNumber.includes('*')
+                                                                ? `Card ending in ${paymentDetails.cardNumber.slice(-4)} selected`
+                                                                : 'Card verified and selected'}
                                                         </p>
                                                     </div>
                                                 )}
@@ -1059,16 +1165,18 @@ const Checkout = () => {
                                         )}
                                     </RadioGroup>
 
-                                    <div className="flex gap-4 pt-4">
-                                        <Button variant="outline" onClick={handleBackStep} className="rounded-full">
+                                    <div className="flex gap-3 pt-4">
+                                        <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
                                             Back
                                         </Button>
                                         <Button
+                                            type="button"
+                                            size="lg"
                                             onClick={handlePaymentInfoNext}
-                                            className="flex-1 rounded-full h-12 text-lg font-bold bg-primary hover:bg-primary/90"
+                                            className="flex-1"
                                         >
                                             Continue to Delivery
-                                            <ArrowRight className="ml-2 w-5 h-5" />
+                                            <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </div>
                                 </CardContent>
@@ -1120,39 +1228,47 @@ const Checkout = () => {
                                                 placeholder="+254 700 000 000"
                                             />
                                         </div>
-                                        <div className="md:col-span-2 space-y-2">
-                                            <Label htmlFor="checkout-address">Address</Label>
-                                            <Input
-                                                id="checkout-address"
-                                                name="address"
-                                                autoComplete="street-address"
-                                                value={shippingDetails.address}
-                                                onChange={e => setShippingDetails({ ...shippingDetails, address: e.target.value })}
-                                                placeholder="123 Bee Street, Building A"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="checkout-city">City</Label>
-                                            <Input
-                                                id="checkout-city"
-                                                name="city"
-                                                autoComplete="address-level2"
-                                                value={shippingDetails.city}
-                                                onChange={e => setShippingDetails({ ...shippingDetails, city: e.target.value })}
-                                                placeholder="Nairobi"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="checkout-county">County</Label>
-                                            <Input
-                                                id="checkout-county"
-                                                name="county"
-                                                autoComplete="address-level1"
-                                                value={shippingDetails.county}
-                                                onChange={e => setShippingDetails({ ...shippingDetails, county: e.target.value })}
-                                                placeholder="Nairobi County"
-                                            />
-                                        </div>
+                                        {deliveryMethod === 'delivery' ? (
+                                            <>
+                                                <div className="md:col-span-2 space-y-2">
+                                                    <Label htmlFor="checkout-address">Address</Label>
+                                                    <Input
+                                                        id="checkout-address"
+                                                        name="address"
+                                                        autoComplete="street-address"
+                                                        value={shippingDetails.address}
+                                                        onChange={e => setShippingDetails({ ...shippingDetails, address: e.target.value })}
+                                                        placeholder="123 Bee Street, Building A"
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="checkout-city">City</Label>
+                                                    <Input
+                                                        id="checkout-city"
+                                                        name="city"
+                                                        autoComplete="address-level2"
+                                                        value={shippingDetails.city}
+                                                        onChange={e => setShippingDetails({ ...shippingDetails, city: e.target.value })}
+                                                        placeholder="Nairobi"
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="checkout-county">County</Label>
+                                                    <Input
+                                                        id="checkout-county"
+                                                        name="county"
+                                                        autoComplete="address-level1"
+                                                        value={shippingDetails.county}
+                                                        onChange={e => setShippingDetails({ ...shippingDetails, county: e.target.value })}
+                                                        placeholder="Nairobi County"
+                                                    />
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="md:col-span-2 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-sm text-emerald-900">
+                                                Pickup Station selected: <strong className="capitalize">{pickupCity}</strong> BeeYield Hub. No street address required.
+                                            </div>
+                                        )}
                                         <div className="md:col-span-2 space-y-2">
                                             <Label htmlFor="checkout-notes">Order Notes (Optional)</Label>
                                             <Textarea
@@ -1166,16 +1282,18 @@ const Checkout = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex gap-4 pt-4">
-                                        <Button variant="outline" onClick={handleBackStep} className="rounded-full">
+                                    <div className="flex gap-3 pt-4">
+                                        <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
                                             Back
                                         </Button>
                                         <Button
+                                            type="button"
+                                            size="lg"
                                             onClick={handleDeliveryNext}
-                                            className="flex-1 rounded-full h-12 text-lg font-bold bg-primary hover:bg-primary/90"
+                                            className="flex-1"
                                         >
                                             Review Order
-                                            <ArrowRight className="ml-2 w-5 h-5" />
+                                            <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </div>
                                 </CardContent>
@@ -1219,10 +1337,31 @@ const Checkout = () => {
                                                 {paymentMethod === 'mpesa' ? `M-PESA (${paymentDetails.mpesaNumber || shippingDetails.phone})` : 'CARD'}
                                             </span>
                                         </p>
-                                        <p className="text-sm flex justify-between"><span>Delivery:</span> <span>{shippingDetails.city}, {shippingDetails.address}</span></p>
+                                        <p className="text-sm flex justify-between">
+                                            <span>{deliveryMethod === 'pickup' ? 'Pickup Hub:' : 'Delivery:'}</span>
+                                            <span>
+                                                {deliveryMethod === 'pickup'
+                                                    ? `${pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1)} Hub`
+                                                    : [shippingDetails.city, shippingDetails.address].filter(Boolean).join(', ')}
+                                            </span>
+                                        </p>
                                     </div>
                                 </div>
-                                {paymentMethod === 'card' && !isBypassActive && !stripePaymentMethodId && useEmbeddedStripeCheckout ? (
+                                {!user ? (
+                                    <div className="p-6 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-4">
+                                        <p className="text-sm font-medium text-amber-900">
+                                            Please sign in to your BeeYield Shop account before initiating payment.
+                                        </p>
+                                        <div className="flex gap-3 justify-center">
+                                            <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
+                                                Back
+                                            </Button>
+                                            <Button type="button" size="lg" onClick={() => setShowAuthModal(true)} className="bg-beeyield-green hover:bg-emerald-700 text-white">
+                                                Sign in to Pay
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : paymentMethod === 'card' && !stripePaymentMethodId && useEmbeddedStripeCheckout ? (
                                     <div className="space-y-6">
                                         <div className="p-5 bg-white rounded-2xl border border-border shadow-xs">
                                             <StripeEmbeddedCheckoutForm
@@ -1244,40 +1383,42 @@ const Checkout = () => {
                                                 orderNumber={orderNumber || undefined}
                                                 onSuccess={() => {
                                                     toast.success('Card payment completed!');
-                                                    handlePlaceOrder();
+                                                    void handlePlaceOrder(true);
                                                 }}
                                                 onUnavailable={() => setEmbeddedStripeUnavailable(true)}
                                             />
                                         </div>
                                         <div className="flex justify-start">
-                                            <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
+                                            <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
                                                 Back
                                             </Button>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="flex gap-4">
-                                        <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
+                                    <div className="flex gap-3">
+                                        <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
                                             Back
                                         </Button>
                                         <Button
-                                            onClick={handlePlaceOrder}
+                                            type="button"
+                                            size="lg"
+                                            onClick={() => void handlePlaceOrder(false)}
                                             disabled={isProcessing}
-                                            className={`flex-1 rounded-full h-12 text-lg font-bold ${paymentMethod === 'mpesa'
+                                            className={`flex-1 ${paymentMethod === 'mpesa'
                                                     ? 'bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20'
-                                                    : 'bg-gradient-to-r from-primary to-amber-600 shadow-glow'
+                                                    : 'bg-gradient-to-r from-beeyield-green to-emerald-700 text-white shadow-lg'
                                                 }`}
                                         >
                                             {isProcessing ? (
                                                 <>
-                                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
                                                     Sending STK Prompt...
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Smartphone className="mr-2 w-5 h-5" />
+                                                    <Smartphone className="w-4 h-4" />
                                                     {paymentMethod === 'mpesa' ? 'Send M-Pesa Prompt' : 'Pay Now'} {formatPrice(totalPayable)}
-                                                    <ArrowRight className="ml-2 w-5 h-5" />
+                                                    <ArrowRight className="w-4 h-4" />
                                                 </>
                                             )}
                                         </Button>
@@ -1293,7 +1434,7 @@ const Checkout = () => {
                                         <h2 className="text-2xl font-bold">Shipment Status</h2>
                                         <p className="text-muted-foreground">Order ID: {orderNumber}</p>
                                     </div>
-                                    <div className="w-16 h-16 rounded-full bg-[#1B9157] flex items-center justify-center">
+                                    <div className="w-16 h-16 rounded-full bg-[#1B9157]/15 flex items-center justify-center">
                                         <Package className="w-8 h-8 text-[#1B9157]" />
                                     </div>
                                 </div>
@@ -1321,11 +1462,13 @@ const Checkout = () => {
                                 </div>
 
                                 <Button
+                                    type="button"
+                                    size="lg"
                                     onClick={() => { clearCart(); setCurrentStep('receipt'); }}
-                                    className="w-full rounded-full h-12 font-bold text-lg"
+                                    className="w-full"
                                 >
                                     Get Receipt Instantly
-                                    <ChevronRight className="ml-2 w-5 h-5" />
+                                    <ChevronRight className="w-4 h-4" />
                                 </Button>
                             </Card>
                         )}
@@ -1346,7 +1489,7 @@ const Checkout = () => {
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 {appliedCoupon ? (
-                                    <div className="flex items-center justify-between p-3 bg-[#1B9157] rounded-xl border border-[#1B9157]">
+                                    <div className="flex items-center justify-between p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                                         <div className="flex items-center gap-2">
                                             <CheckCircle2 className="w-5 h-5 text-[#1B9157]" />
                                             <span className="font-bold text-[#1B9157]">{appliedCoupon.code}</span>
@@ -1354,7 +1497,7 @@ const Checkout = () => {
                                                 {appliedCoupon.discount}% OFF
                                             </Badge>
                                         </div>
-                                        <button onClick={handleRemoveCoupon} className="text-muted-foreground hover:text-destructive" aria-label="Remove coupon">
+                                        <button type="button" onClick={handleRemoveCoupon} className="text-muted-foreground hover:text-destructive" aria-label="Remove coupon">
                                             <X className="w-4 h-4" />
                                         </button>
                                     </div>
@@ -1364,14 +1507,16 @@ const Checkout = () => {
                                             placeholder="Coupon code"
                                             value={couponCode}
                                             onChange={e => setCouponCode(e.target.value)}
-                                            className="flex-1"
+                                            className="flex-1 h-10"
                                         />
                                         <Button
+                                            type="button"
+                                            size="default"
                                             onClick={handleApplyCoupon}
                                             disabled={couponLoading}
-                                            className="bg-foreground text-background hover:bg-foreground/90 font-bold"
+                                            className="bg-foreground text-background hover:bg-foreground/90"
                                         >
-                                            {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'APPLY NOW'}
+                                            {couponLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
                                         </Button>
                                     </div>
                                 )}
@@ -1415,7 +1560,7 @@ const Checkout = () => {
                                                 </Label>
                                             </div>
                                             {deliveryMethod === 'pickup' && (
-                                                <Select defaultValue="nairobi">
+                                                <Select value={pickupCity} onValueChange={v => setPickupCity(v as 'nairobi' | 'mombasa' | 'kisumu')}>
                                                     <SelectTrigger className="w-24 h-8">
                                                         <SelectValue />
                                                     </SelectTrigger>
@@ -1439,8 +1584,12 @@ const Checkout = () => {
                                         {[200, 400, 700].map(amount => (
                                             <button
                                                 key={amount}
-                                                onClick={() => { setSelectedTip(amount); setCustomTipPercent(''); }}
-                                                className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${selectedTip === amount ? 'bg-primary text-[#1A1A1A] border-primary' : 'border-border hover:border-primary'}`}
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedTip((prev) => (prev === amount ? null : amount));
+                                                    setCustomTipPercent('');
+                                                }}
+                                                className={`flex-1 min-h-[36px] py-2 rounded-lg border text-sm font-medium transition-colors ${selectedTip === amount ? 'bg-beeyield-green text-white border-beeyield-green' : 'border-border hover:border-beeyield-green'}`}
                                             >
                                                 {formatPrice(amount)}
                                             </button>
@@ -1448,9 +1597,26 @@ const Checkout = () => {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Input
+                                            type="number"
+                                            min={0}
+                                            max={100}
                                             placeholder="%"
                                             value={customTipPercent}
-                                            onChange={e => { setCustomTipPercent(e.target.value); setSelectedTip(null); }}
+                                            onChange={e => {
+                                                const raw = e.target.value;
+                                                if (raw === '') {
+                                                    setCustomTipPercent('');
+                                                    setSelectedTip(null);
+                                                    return;
+                                                }
+                                                const parsed = Number(raw);
+                                                if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+                                                    toast.error('Tip percentage must be between 0 and 100');
+                                                    return;
+                                                }
+                                                setCustomTipPercent(raw);
+                                                setSelectedTip(null);
+                                            }}
                                             className="w-16 text-center"
                                         />
                                         <Input
@@ -1494,10 +1660,12 @@ const Checkout = () => {
                                 {/* Proceed Button */}
                                 {currentStep === 'cart' && (
                                     <Button
+                                        type="button"
+                                        size="lg"
                                         onClick={handleProceedToCheckout}
-                                        className="w-full h-12 rounded-xl text-lg font-bold bg-gradient-to-r from-primary to-amber-600 hover:from-primary/90 hover:to-amber-600/90 shadow-glow"
+                                        className="w-full shadow-lg shadow-beeyield-green/25"
                                     >
-                                        PAY
+                                        Proceed to Payment
                                     </Button>
                                 )}
 
@@ -1534,12 +1702,14 @@ const Checkout = () => {
                         </TabsList>
                         <TabsContent value="login" className="p-6 pt-4">
                             <ShopLoginForm
+                                returnTo="/checkout"
                                 onSuccess={handleAuthSuccess}
                                 onSwitchToRegister={() => setAuthTab('register')}
                             />
                         </TabsContent>
                         <TabsContent value="register" className="p-6 pt-4">
                             <ShopRegisterForm
+                                returnTo="/checkout"
                                 onSuccess={handleAuthSuccess}
                                 onSwitchToLogin={() => setAuthTab('login')}
                             />

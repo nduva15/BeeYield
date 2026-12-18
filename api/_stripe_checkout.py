@@ -22,21 +22,23 @@ import os
 import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 import httpx
 
+try:
+    from api._security_guards import strict_cors_headers  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers  # type: ignore
+
 logger = logging.getLogger("beeyield.stripe_checkout")
 
 STRIPE_API_BASE = "https://api.stripe.com/v1"
 
-STRIPE_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
+STRIPE_CORS_HEADERS: Dict[str, str] = strict_cors_headers(None)
+_PROCESSED_STRIPE_WEBHOOK_EVENTS: set[str] = set()
 
 # Authoritative server-side catalog — prices are NEVER trusted from the client.
 # IDs match the active BeeYield Stripe products/prices (overridable via env vars for live mode).
@@ -314,32 +316,201 @@ async def create_stripe_checkout_session(
     )
 
 
+def _supabase_service_config() -> Tuple[str, str]:
+    url = (
+        os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or os.environ.get("SUPABASE_URL_SHOP")
+        or ""
+    ).strip().rstrip("/")
+    key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY_SHOP")
+        or ""
+    ).strip()
+    return url, key
+
+
+async def mark_supabase_order_paid_from_stripe(order_id: str) -> bool:
+    """Mark a Supabase order as paid/processing and decrement variant stock once."""
+    clean_id = (order_id or "").strip()
+    sb_url, sb_key = _supabase_service_config()
+    if not clean_id or not sb_url or not sb_key:
+        return False
+
+    headers = {
+        "apikey": sb_key,
+        "Authorization": f"Bearer {sb_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            o_resp = await client.get(
+                f"{sb_url}/rest/v1/orders?id=eq.{quote(clean_id, safe='')}&select=id,status,payment_status&limit=1",
+                headers=headers,
+            )
+            if o_resp.status_code != 200:
+                return False
+            rows = o_resp.json()
+            if not isinstance(rows, list) or not rows:
+                return False
+            order_row = rows[0]
+            was_paid = str(order_row.get("payment_status") or "").strip().lower() == "paid"
+            curr_status = str(order_row.get("status") or "pending").strip().lower()
+
+            patch_data: Dict[str, Any] = {"payment_status": "paid"}
+            if curr_status in ("", "pending", "processing"):
+                patch_data["status"] = "processing"
+
+            upd = await client.patch(
+                f"{sb_url}/rest/v1/orders?id=eq.{quote(clean_id, safe='')}",
+                json=patch_data,
+                headers={**headers, "Prefer": "return=minimal"},
+            )
+            if upd.status_code >= 400:
+                logger.warning("Failed to mark order %s paid (%s): %s", clean_id, upd.status_code, upd.text[:200])
+                return False
+
+            if not was_paid:
+                it_resp = await client.get(
+                    f"{sb_url}/rest/v1/order_items?order_id=eq.{quote(clean_id, safe='')}&select=variant_id,quantity",
+                    headers=headers,
+                )
+                if it_resp.status_code == 200 and isinstance(it_resp.json(), list):
+                    for item in it_resp.json():
+                        vid = str(item.get("variant_id") or "").strip()
+                        qty = int(item.get("quantity") or 0)
+                        if not vid or qty <= 0:
+                            continue
+                        v_resp = await client.get(
+                            f"{sb_url}/rest/v1/product_variants?id=eq.{quote(vid, safe='')}&select=id,stock_quantity&limit=1",
+                            headers=headers,
+                        )
+                        if v_resp.status_code == 200 and isinstance(v_resp.json(), list) and v_resp.json():
+                            cur_stock = int(v_resp.json()[0].get("stock_quantity") or 0)
+                            new_stock = max(0, cur_stock - qty)
+                            await client.patch(
+                                f"{sb_url}/rest/v1/product_variants?id=eq.{quote(vid, safe='')}",
+                                json={"stock_quantity": new_stock, "is_available": new_stock > 0},
+                                headers={**headers, "Prefer": "return=minimal"},
+                            )
+            return True
+    except Exception as exc:
+        logger.warning("mark_supabase_order_paid_from_stripe error for %s: %s", clean_id, exc)
+        return False
+
+
+async def record_stripe_webhook_event_and_mark_order(event: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Idempotently log a verified Stripe webhook event into `stripe_webhook_events`
+    and mark any referenced `order_id` as `payment_status='paid'`, `status='processing'`.
+    """
+    event_id = str(event.get("id") or "").strip()
+    event_type = str(event.get("type") or "").strip()
+    obj = (event.get("data") or {}).get("object") or {}
+    if not isinstance(obj, dict):
+        obj = {}
+    metadata = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
+    order_id = str(metadata.get("order_id") or metadata.get("orderId") or "").strip() or None
+    user_id = str(metadata.get("user_id") or metadata.get("userId") or "").strip() or None
+
+    if event_id and event_id in _PROCESSED_STRIPE_WEBHOOK_EVENTS:
+        return {"duplicate": True, "order_updated": False, "logged": False}
+
+    sb_url, sb_key = _supabase_service_config()
+    logged = False
+    if event_id and sb_url and sb_key:
+        headers = {
+            "apikey": sb_key,
+            "Authorization": f"Bearer {sb_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                chk = await client.get(
+                    f"{sb_url}/rest/v1/stripe_webhook_events?event_id=eq.{quote(event_id, safe='')}&select=event_id&limit=1",
+                    headers=headers,
+                )
+                if chk.status_code == 200 and isinstance(chk.json(), list) and len(chk.json()) > 0:
+                    if len(_PROCESSED_STRIPE_WEBHOOK_EVENTS) >= 5000:
+                        _PROCESSED_STRIPE_WEBHOOK_EVENTS.clear()
+                    _PROCESSED_STRIPE_WEBHOOK_EVENTS.add(event_id)
+                    return {"duplicate": True, "order_updated": False, "logged": False}
+
+                row: Dict[str, Any] = {
+                    "event_id": event_id,
+                    "event_type": event_type,
+                }
+                if order_id and re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+                    order_id,
+                    re.IGNORECASE,
+                ):
+                    row["order_id"] = order_id
+                ins = await client.post(
+                    f"{sb_url}/rest/v1/stripe_webhook_events?on_conflict=event_id",
+                    json=row,
+                    headers={**headers, "Prefer": "resolution=ignore-duplicates,return=minimal"},
+                )
+                if ins.status_code >= 400:
+                    ins = await client.post(
+                        f"{sb_url}/rest/v1/stripe_webhook_events",
+                        json=row,
+                        headers={**headers, "Prefer": "return=minimal"},
+                    )
+                logged = ins.status_code < 400
+        except Exception as exc:
+            logger.warning("Failed to record stripe_webhook_events for %s: %s", event_id, exc)
+
+    if event_id:
+        if len(_PROCESSED_STRIPE_WEBHOOK_EVENTS) >= 5000:
+            _PROCESSED_STRIPE_WEBHOOK_EVENTS.clear()
+        _PROCESSED_STRIPE_WEBHOOK_EVENTS.add(event_id)
+
+    order_updated = False
+    is_paid_event = (
+        event_type == "payment_intent.succeeded"
+        or event_type == "checkout.session.async_payment_succeeded"
+        or (
+            event_type == "checkout.session.completed"
+            and str(obj.get("payment_status") or "").strip().lower() in ("paid", "no_payment_required")
+        )
+    )
+    if is_paid_event and order_id:
+        order_updated = await mark_supabase_order_paid_from_stripe(order_id)
+
+    return {"duplicate": False, "order_updated": order_updated, "logged": logged}
+
+
 def register_stripe_checkout_routes(app: FastAPI) -> None:
     @app.get("/api/v1/stripe/catalog")
     @app.get("/api/stripe/catalog")
-    async def get_stripe_catalog() -> JSONResponse:
+    async def get_stripe_catalog(request: Request) -> JSONResponse:
         return JSONResponse(
             content={"currency": "kes", "products": list(HONEY_STRIPE_CATALOG.values())},
-            headers=STRIPE_CORS_HEADERS,
+            headers=strict_cors_headers(request),
         )
 
     @app.post("/api/v1/stripe/checkout")
     @app.post("/api/checkout")
     async def create_checkout_endpoint(request: Request) -> JSONResponse:
+        cors = strict_cors_headers(request)
         try:
             payload = await request.json()
         except Exception:
             return JSONResponse(
                 status_code=400,
                 content={"error": "Invalid JSON body."},
-                headers=STRIPE_CORS_HEADERS,
+                headers=cors,
             )
 
         if not isinstance(payload, dict):
             return JSONResponse(
                 status_code=400,
                 content={"error": "Request body must be a JSON object."},
-                headers=STRIPE_CORS_HEADERS,
+                headers=cors,
             )
 
         items, err = validate_checkout_payload(payload)
@@ -347,7 +518,7 @@ def register_stripe_checkout_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"error": err or "Invalid checkout items."},
-                headers=STRIPE_CORS_HEADERS,
+                headers=cors,
             )
 
         idem_key = request.headers.get("Idempotency-Key") or payload.get("idempotency_key")
@@ -363,36 +534,53 @@ def register_stripe_checkout_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=status_code,
                 content={"error": stripe_err or "Checkout session creation failed."},
-                headers=STRIPE_CORS_HEADERS,
+                headers=cors,
             )
 
-        return JSONResponse(content=result, headers=STRIPE_CORS_HEADERS)
+        return JSONResponse(content=result, headers=cors)
 
     @app.post("/api/v1/stripe/webhook")
     @app.post("/api/stripe/webhook")
     async def stripe_webhook_endpoint(request: Request) -> JSONResponse:
+        cors = strict_cors_headers(request)
         webhook_secret = (os.environ.get("STRIPE_WEBHOOK_SECRET") or "").strip()
         if not webhook_secret:
             return JSONResponse(
                 status_code=503,
                 content={"error": "STRIPE_WEBHOOK_SECRET is not configured."},
+                headers=cors,
             )
 
         raw_body = await request.body()
-        sig = request.headers.get("Stripe-Signature", "")
+        sig = request.headers.get("Stripe-Signature") or request.headers.get("stripe-signature") or ""
         ok, reason = verify_stripe_webhook_signature(raw_body, sig, webhook_secret)
         if not ok:
             logger.warning("Rejected Stripe webhook: %s", reason)
-            return JSONResponse(status_code=400, content={"error": reason})
+            return JSONResponse(status_code=400, content={"error": reason}, headers=cors)
 
         try:
             event = await request.json()
         except Exception:
-            return JSONResponse(status_code=400, content={"error": "Invalid webhook JSON."})
+            return JSONResponse(status_code=400, content={"error": "Invalid webhook JSON."}, headers=cors)
+        if not isinstance(event, dict):
+            return JSONResponse(status_code=400, content={"error": "Invalid webhook payload."}, headers=cors)
 
         event_type = str(event.get("type") or "")
         event_id = str(event.get("id") or "")
         logger.info("Verified Stripe webhook %s (%s)", event_id, event_type)
+
+        hook_result = await record_stripe_webhook_event_and_mark_order(event)
+        if hook_result.get("duplicate"):
+            return JSONResponse(
+                content={
+                    "received": True,
+                    "duplicate": True,
+                    "event_id": event_id,
+                    "type": event_type,
+                    "subscription_synced": False,
+                },
+                headers=cors,
+            )
 
         synced_subscription = False
         if event_type.startswith("customer.subscription.") or event_type in (
@@ -411,8 +599,11 @@ def register_stripe_checkout_routes(app: FastAPI) -> None:
         return JSONResponse(
             content={
                 "received": True,
+                "duplicate": False,
                 "event_id": event_id,
                 "type": event_type,
+                "order_updated": bool(hook_result.get("order_updated")),
                 "subscription_synced": synced_subscription,
-            }
+            },
+            headers=cors,
         )

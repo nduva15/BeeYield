@@ -21,6 +21,11 @@ import {
   getEsgReportPdfBase64,
 } from "@/lib/esg-report";
 import { requestImpactReportEmail } from "@/services/contactService";
+import {
+  FORM_INPUT_CLASS,
+  FORM_LABEL_CLASS,
+  FORM_SUBMIT_BUTTON_CLASS,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 interface ImpactReportModalProps {
   open: boolean;
@@ -157,7 +162,7 @@ export const ImpactReportModal = ({
 
             <form onSubmit={handleEmailReport} className="space-y-4 mt-2">
               <div className="space-y-1.5">
-                <Label htmlFor="impact-first-name" className="text-xs font-semibold text-neutral-700">
+                <Label htmlFor="impact-first-name" className={FORM_LABEL_CLASS}>
                   First name (optional)
                 </Label>
                 <Input
@@ -166,12 +171,12 @@ export const ImpactReportModal = ({
                   placeholder="e.g. Amina"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  className="h-11 rounded-xl border-neutral-200 bg-neutral-50/60 focus:bg-white"
+                  className={FORM_INPUT_CLASS}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="impact-email" className="text-xs font-semibold text-neutral-700">
+                <Label htmlFor="impact-email" className={FORM_LABEL_CLASS}>
                   Email address
                 </Label>
                 <Input
@@ -181,7 +186,7 @@ export const ImpactReportModal = ({
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 rounded-xl border-neutral-200 bg-neutral-50/60 focus:bg-white"
+                  className={FORM_INPUT_CLASS}
                 />
               </div>
 
@@ -192,7 +197,7 @@ export const ImpactReportModal = ({
               <Button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-12 rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold text-sm shadow-lg shadow-beeyield-green/20"
+                className={FORM_SUBMIT_BUTTON_CLASS}
               >
                 {submitting ? (
                   <>

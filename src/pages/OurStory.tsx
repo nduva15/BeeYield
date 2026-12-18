@@ -656,11 +656,11 @@ const OurStory = () => {
               <p className="text-neutral-600 max-w-2xl mx-auto mb-10 text-lg relative z-10">
                 From a small honey business with 4 hives to 140+ hives, 21 IoT devices (20 Apisense + 1 PLIP), 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
-                <Button size="lg" className="bg-[#1B9157] text-white hover:bg-[#157a48] font-bold px-8 h-12 rounded-xl" asChild>
+              <div className="flex flex-col sm:flex-row gap-3.5 justify-center relative z-10">
+                <Button size="lg" className="shadow-lg shadow-beeyield-green/20" asChild>
                   <Link to="/contact">Get In Touch</Link>
                 </Button>
-                <Button variant="outline" size="lg" className="border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl" asChild>
+                <Button variant="outline" size="lg" className="border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50" asChild>
                   <Link to="/careers">Join Our Team</Link>
                 </Button>
               </div>

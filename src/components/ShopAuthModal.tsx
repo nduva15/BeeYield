@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -31,12 +31,13 @@ import {
 } from "lucide-react";
 import { useShopAuth } from "@/hooks/use-shop-auth";
 import { VerificationSentPanel, UnverifiedEmailBanner } from "@/components/auth/EmailVerificationNotice";
+import { completeLoginFlow, completeSignupFlow, validateNistPassword } from "@/services/backendAuth";
 import { toast } from "sonner";
 
 interface ShopAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultTab?: "signin" | "signup" | "demo";
+  defaultTab?: "signin" | "signup";
 }
 
 const KENYA_COUNTIES = [
@@ -60,11 +61,19 @@ export default function ShopAuthModal({
   onClose,
   defaultTab = "signin",
 }: ShopAuthModalProps) {
-  const { signIn, signUp, isDedicatedBackend } = useShopAuth();
+  const { isDedicatedBackend, refreshShopUser } = useShopAuth();
 
-  const [activeTab, setActiveTab] = useState<"signin" | "signup">(defaultTab === "demo" ? "signin" : defaultTab);
+  const [activeTab, setActiveTab] = useState<"signin" | "signup">(defaultTab);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultTab);
+      setUnverifiedEmail(null);
+      setPendingVerificationEmail(null);
+    }
+  }, [isOpen, defaultTab]);
 
   // Sign In Form State
   const [signInEmail, setSignInEmail] = useState("");
@@ -95,14 +104,17 @@ export default function ShopAuthModal({
 
     setUnverifiedEmail(null);
     setLoading(true);
-    const res = await signIn({ email: signInEmail, password: signInPassword });
+    const res = await completeLoginFlow("shop", signInEmail, signInPassword);
     setLoading(false);
 
     if (res.success) {
+      await refreshShopUser();
       toast.success("Welcome to BeeYield Store!");
       onClose();
+    } else if (res.needsMFA) {
+      toast.info("Two-step verification is enabled on this account. Please sign in at /login.");
     } else if (res.emailNotConfirmed) {
-      setUnverifiedEmail(res.email || signInEmail.trim());
+      setUnverifiedEmail(res.email || signInEmail.trim().toLowerCase());
       toast.error("Please verify your email before signing in.");
     } else {
       toast.error(res.error || "Failed to sign in. Please check your credentials.");
@@ -123,22 +135,41 @@ export default function ShopAuthModal({
       toast.error("Please enter your phone number");
       return;
     }
-    if (signUpPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    const passwordError = validateNistPassword(signUpPassword);
+    if (passwordError) {
+      toast.error(passwordError);
       return;
     }
 
+    const nameParts = fullName.trim().split(/\s+/);
+    const firstName = nameParts[0] || "";
+    const lastName = nameParts.slice(1).join(" ") || firstName;
+
     setLoading(true);
-    const res = await signUp({
-      full_name: fullName,
-      email: signUpEmail,
-      phone,
-      password: signUpPassword,
-      street,
-      city,
-      county,
-      role: accountType,
-    });
+    const res = await completeSignupFlow(
+      "shop",
+      signUpEmail,
+      signUpPassword,
+      firstName,
+      lastName,
+      "user",
+      {
+        full_name: fullName.trim(),
+        phone: phone.trim(),
+        street: street.trim(),
+        city: city.trim(),
+        county: county.trim(),
+        shipping_address: {
+          street: street.trim(),
+          city: city.trim(),
+          county: county.trim(),
+        },
+        account_type: accountType,
+        auth_backend: "shop",
+        shop_active: true,
+        beeyield_active: false,
+      }
+    );
     setLoading(false);
 
     if (res.success) {
@@ -146,6 +177,7 @@ export default function ShopAuthModal({
         setPendingVerificationEmail(res.email || signUpEmail.trim().toLowerCase());
         toast.success("Verification email sent! Please check your inbox before signing in.");
       } else {
+        await refreshShopUser();
         toast.success("Shop account created successfully!");
         onClose();
       }
@@ -376,7 +408,8 @@ export default function ShopAuthModal({
                 </Label>
                 <Input
                   type="password"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 12 characters (spaces & symbols allowed)"
+                  minLength={12}
                   value={signUpPassword}
                   onChange={(e) => setSignUpPassword(e.target.value)}
                   className="h-9 text-xs bg-background/60 border-input rounded-xl"

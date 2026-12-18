@@ -158,10 +158,11 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                 subtitle="Operational data for this location."
                 actions={
                     <div className="flex items-center gap-2 relative z-10">
-                        <div className="flex bg-muted/20 p-1 rounded-lg border border-border/ gap-1">
+                        <div className="flex bg-muted/20 p-1 rounded-xl border border-border gap-1">
                             <button
+                                type="button"
                                 onClick={() => setActiveView('dashboard')}
-                                className={cn('h-7 px-3 rounded-md text-xs font-bold transition-all flex items-center gap-1.5',
+                                className={cn('h-9 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
                                     activeView === 'dashboard' ? 'bg-[#F4D03F] text-foreground shadow-sm' : 'text-muted-foreground/70 hover:text-[#F4D03F]'
                                 )}
                             >
@@ -169,8 +170,9 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                                 Interactive
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setActiveView('details')}
-                                className={cn('h-7 px-3 rounded-md text-xs font-bold transition-all flex items-center gap-1.5',
+                                className={cn('h-9 px-3 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
                                     activeView === 'details' ? 'bg-[#F4D03F] text-foreground shadow-sm' : 'text-muted-foreground/70 hover:text-[#F4D03F]'
                                 )}
                             >
@@ -230,22 +232,24 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                                         <h3 className="text-xs font-bold text-foreground">Asset Matrix</h3>
                                         <p className="text-xs font-bold text-muted-foreground/70">High-Density Grid</p>
                                     </div>
-                                    <div className="flex bg-[#F4D03F]/5 p-1 rounded-lg gap-1 border border-border/ shadow-inner">
+                                    <div className="flex bg-[#F4D03F]/5 p-1 rounded-xl gap-1 border border-border shadow-inner">
                                         <button
-                                            className={cn("h-7 w-7 rounded-md transition-all flex items-center justify-center", viewMode === 'grid' ? "bg-white shadow-md text-[#F4D03F] border border-border/" : "text-gray-300 hover:text-foreground")}
+                                            type="button"
+                                            className={cn("h-9 w-9 rounded-lg transition-all flex items-center justify-center", viewMode === 'grid' ? "bg-white shadow-md text-[#F4D03F] border border-border" : "text-gray-400 hover:text-foreground")}
                                             onClick={() => setViewMode('grid')}
                                             aria-label="Grid view"
                                             title="Grid view"
                                         >
-                                            <LayoutGrid className="w-3.5 h-3.5" />
+                                            <LayoutGrid className="w-4 h-4" />
                                         </button>
                                         <button
-                                            className={cn("h-7 w-7 rounded-md transition-all flex items-center justify-center", viewMode === 'list' ? "bg-white shadow-md text-[#F4D03F] border border-border/" : "text-gray-300 hover:text-foreground")}
+                                            type="button"
+                                            className={cn("h-9 w-9 rounded-lg transition-all flex items-center justify-center", viewMode === 'list' ? "bg-white shadow-md text-[#F4D03F] border border-border" : "text-gray-400 hover:text-foreground")}
                                             onClick={() => setViewMode('list')}
                                             aria-label="List view"
                                             title="List view"
                                         >
-                                            <ListIcon className="w-3.5 h-3.5" />
+                                            <ListIcon className="w-4 h-4" />
                                         </button>
                                     </div>
                                 </div>

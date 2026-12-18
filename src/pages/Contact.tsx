@@ -16,11 +16,19 @@ import { useToast } from "@/hooks/use-toast";
 import { submitContactForm, submitContactMessage, ContactSubmission } from "@/services/contactService";
 import {
   Mail, Phone, MapPin,
-  Sprout, Bug, MessageSquare, Stethoscope, Send, Loader2, CheckCircle2
+  Sprout, Bug, MessageSquare, Stethoscope, Send, Loader2
 } from "lucide-react";
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import {
+  FORM_CARD_CLASS,
+  FORM_INPUT_CLASS,
+  FORM_LABEL_CLASS,
+  FORM_SUBMIT_BUTTON_CLASS,
+  FORM_TEXTAREA_CLASS,
+  FormSuccessState,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 const Contact = () => {
   const { toast } = useToast();
@@ -70,6 +78,7 @@ const Contact = () => {
   const handleTabChange = (tabId: "quick" | "grower" | "beekeeper" | "general" | "diseases") => {
     setActiveTab(tabId);
     setQuickSent(false);
+    setFormSubmitted(false);
     // Reset topic based on tab
     let defaultTopic = "Pollination Services";
     if (tabId === "beekeeper") defaultTopic = "Technology Integration";
@@ -169,6 +178,8 @@ const Contact = () => {
         description: response?.message || "We'll get back to you as soon as possible.",
       });
 
+      setFormSubmitted(true);
+
       // Reset form (keep tab)
       setFormData({
         firstName: "",
@@ -243,21 +254,22 @@ const Contact = () => {
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-12 max-w-5xl mx-auto">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-10 max-w-5xl mx-auto">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center justify-center gap-3 p-4 rounded-xl border transition-all duration-200 ${isActive
-                  ? "border-primary bg-primary/10 text-primary shadow-sm"
-                  : "border-border bg-card shadow-sm text-muted-foreground hover:bg-muted/50"
+                className={`flex items-center justify-center gap-2.5 h-12 px-3 rounded-xl border transition-all duration-200 ${isActive
+                  ? "border-beeyield-green bg-beeyield-green/10 text-beeyield-green shadow-sm"
+                  : "border-neutral-200 bg-white text-neutral-600 hover:border-beeyield-green/40 hover:text-neutral-900"
                   }`}
               >
-                <Icon className={`h-5 w-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                <span className="font-bold text-sm">{tab.label}</span>
+                <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-beeyield-green" : "text-neutral-400"}`} />
+                <span className="font-semibold text-xs sm:text-sm truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -265,38 +277,28 @@ const Contact = () => {
 
         {/* Quick Message Form — PRD Contact Messages */}
         {activeTab === "quick" && (
-          <Card className="max-w-xl mx-auto border-none shadow-premium rounded-3xl overflow-hidden glass animate-in fade-in slide-in-from-bottom-3 duration-500">
+          <Card className={`max-w-xl mx-auto animate-in fade-in slide-in-from-bottom-3 duration-500 ${FORM_CARD_CLASS}`}>
             <CardContent className="p-8 md:p-10">
               {quickSent ? (
-                <div className="text-center py-12 space-y-4 animate-in fade-in zoom-in duration-500">
-                  <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                    <CheckCircle2 className="h-8 w-8 text-[#1B9157]" />
-                  </div>
-                  <h3 className="text-2xl font-bold">Message Sent!</h3>
-                  <p className="text-muted-foreground max-w-sm mx-auto">
-                    Thank you for reaching out. Our team will get back to you shortly.
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => setQuickSent(false)}
-                    className="mt-4"
-                  >
-                    Send Another Message
-                  </Button>
-                </div>
+                <FormSuccessState
+                  title="Message Sent!"
+                  description="Thank you for reaching out. Our team will get back to you shortly."
+                  actionLabel="Send Another Message"
+                  onReset={() => setQuickSent(false)}
+                />
               ) : (
-                <form onSubmit={handleQuickSubmit} className="space-y-6">
+                <form onSubmit={handleQuickSubmit} className="space-y-5">
                   <div className="text-center mb-2">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-4">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-beeyield-green/10 text-beeyield-green text-xs font-semibold mb-4">
                       <Send className="h-3 w-3" />
                       Quick Contact
                     </div>
-                    <h2 className="text-2xl font-bold">Send Us a Message</h2>
-                    <p className="text-muted-foreground text-sm mt-1">Sales, Support, or Partnerships — we're here to help.</p>
+                    <h2 className="text-2xl font-bold text-neutral-900">Send Us a Message</h2>
+                    <p className="text-neutral-600 text-sm mt-1">Sales, Support, or Partnerships — we're here to help.</p>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="quick-fullname">Full Name *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quick-fullname" className={FORM_LABEL_CLASS}>Full Name *</Label>
                     <Input
                       id="quick-fullname"
                       name="full_name"
@@ -306,11 +308,12 @@ const Contact = () => {
                       onChange={(e) => handleQuickChange("fullName", e.target.value)}
                       placeholder="Timothy Nduva"
                       autoComplete="name"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="quick-email">Email Address *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quick-email" className={FORM_LABEL_CLASS}>Email Address *</Label>
                     <Input
                       id="quick-email"
                       name="email"
@@ -320,23 +323,25 @@ const Contact = () => {
                       onChange={(e) => handleQuickChange("email", e.target.value)}
                       placeholder="timothy@beeyield.com"
                       autoComplete="email"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="quick-subject">Subject</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quick-subject" className={FORM_LABEL_CLASS}>Subject</Label>
                     <Input
                       id="quick-subject"
                       name="subject"
                       type="text"
                       value={quickForm.subject}
                       onChange={(e) => handleQuickChange("subject", e.target.value)}
-                      placeholder="e.g. Pricing Question"
+                      placeholder="e.g. Precision Pollination Pricing"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="quick-message">Message *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quick-message" className={FORM_LABEL_CLASS}>Message *</Label>
                     <Textarea
                       id="quick-message"
                       name="message"
@@ -344,14 +349,14 @@ const Contact = () => {
                       value={quickForm.message}
                       onChange={(e) => handleQuickChange("message", e.target.value)}
                       placeholder="How can we help you?"
-                      className="min-h-[150px] resize-y"
+                      className={FORM_TEXTAREA_CLASS}
                     />
                   </div>
 
                   <Button
                     type="submit"
                     size="lg"
-                    className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-[#1A1A1A] shadow-lg shadow-amber-500/20 font-bold"
+                    className={FORM_SUBMIT_BUTTON_CLASS}
                     disabled={quickLoading}
                   >
                     {quickLoading ? (
@@ -374,13 +379,21 @@ const Contact = () => {
 
         {/* Detailed Inquiry Forms */}
         {activeTab !== "quick" && (
-          <Card className="max-w-4xl mx-auto border-none shadow-premium rounded-3xl overflow-hidden glass">
-            <CardContent className="p-8 md:p-12">
-              <form onSubmit={handleSubmit} className="space-y-8">
+          <Card className={`max-w-4xl mx-auto ${FORM_CARD_CLASS}`}>
+            <CardContent className="p-8 md:p-10">
+              {formSubmitted ? (
+                <FormSuccessState
+                  title="Inquiry Received!"
+                  description="Thank you for contacting BeeYield. Our team has logged your inquiry and will follow up shortly."
+                  actionLabel="Submit Another Inquiry"
+                  onReset={() => setFormSubmitted(false)}
+                />
+              ) : (
+              <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Common Fields */}
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name *</Label>
+                <div className="grid md:grid-cols-2 gap-5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="firstName" className={FORM_LABEL_CLASS}>First Name *</Label>
                     <Input
                       id="firstName"
                       name="given-name"
@@ -390,10 +403,11 @@ const Contact = () => {
                       value={formData.firstName}
                       onChange={(e) => handleChange("firstName", e.target.value)}
                       placeholder="Timothy"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lastName" className={FORM_LABEL_CLASS}>Last Name *</Label>
                     <Input
                       id="lastName"
                       name="family-name"
@@ -403,11 +417,12 @@ const Contact = () => {
                       value={formData.lastName}
                       onChange={(e) => handleChange("lastName", e.target.value)}
                       placeholder="Nduva"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="city" className={FORM_LABEL_CLASS}>City / Town *</Label>
                     <Input
                       id="city"
                       name="city"
@@ -416,12 +431,13 @@ const Contact = () => {
                       required
                       value={formData.city}
                       onChange={(e) => handleChange("city", e.target.value)}
-                      placeholder="New York"
+                      placeholder="Nairobi"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="state">State *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="state" className={FORM_LABEL_CLASS}>County / State *</Label>
                       <Input
                         id="state"
                         name="state"
@@ -430,11 +446,12 @@ const Contact = () => {
                         required
                         value={formData.state}
                         onChange={(e) => handleChange("state", e.target.value)}
-                        placeholder="NY"
+                        placeholder="Makueni"
+                        className={FORM_INPUT_CLASS}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="country">Country *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="country" className={FORM_LABEL_CLASS}>Country *</Label>
                       <Input
                         id="country"
                         name="country"
@@ -443,13 +460,14 @@ const Contact = () => {
                         required
                         value={formData.country}
                         onChange={(e) => handleChange("country", e.target.value)}
-                        placeholder="USA"
+                        placeholder="Kenya"
+                        className={FORM_INPUT_CLASS}
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="email" className={FORM_LABEL_CLASS}>Email *</Label>
                     <Input
                       id="email"
                       name="email"
@@ -458,11 +476,12 @@ const Contact = () => {
                       required
                       value={formData.email}
                       onChange={(e) => handleChange("email", e.target.value)}
-                      placeholder="info@beeyield.com"
+                      placeholder="you@organization.com"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="phone" className={FORM_LABEL_CLASS}>Phone Number *</Label>
                     <Input
                       id="phone"
                       name="phone"
@@ -471,20 +490,21 @@ const Contact = () => {
                       required
                       value={formData.phone}
                       onChange={(e) => handleChange("phone", e.target.value)}
-                      placeholder="+1 (555) 000-0000"
+                      placeholder="+254 700 000 000"
+                      className={FORM_INPUT_CLASS}
                     />
                   </div>
                 </div>
 
-                <div className="h-px bg-border/50" />
+                <div className="h-px bg-neutral-200/70" />
 
                 {/* Specific Fields based on Tab */}
-                <div className="grid md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="grid md:grid-cols-2 gap-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
 
                   {activeTab === "grower" && (
                     <>
-                      <div className="space-y-2">
-                        <Label htmlFor="farmName">Farm Name *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="farmName" className={FORM_LABEL_CLASS}>Farm Name *</Label>
                         <Input
                           id="farmName"
                           name="farm_name"
@@ -492,16 +512,17 @@ const Contact = () => {
                           required={activeTab === "grower"}
                           value={formData.farmName}
                           onChange={(e) => handleChange("farmName", e.target.value)}
-                          placeholder="Green Acres Farm"
+                          placeholder="Kibwezi Orchard Farm"
+                          className={FORM_INPUT_CLASS}
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="cropType">Crop *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cropType" className={FORM_LABEL_CLASS}>Crop *</Label>
                         <Select
                           value={formData.cropType}
                           onValueChange={(value) => handleChange("cropType", value)}
                         >
-                          <SelectTrigger id="cropType" aria-label="Select Crop">
+                          <SelectTrigger id="cropType" aria-label="Select Crop" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Select Crop" />
                           </SelectTrigger>
                           <SelectContent>
@@ -516,26 +537,28 @@ const Contact = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="acres">Acres *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="acres" className={FORM_LABEL_CLASS}>Acres *</Label>
                         <Input
                           id="acres"
                           name="acres"
                           type="number"
                           step="any"
+                          min="0.5"
                           required={activeTab === "grower"}
                           value={formData.acres}
                           onChange={(e) => handleChange("acres", e.target.value)}
-                          placeholder="500"
+                          placeholder="50"
+                          className={FORM_INPUT_CLASS}
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="growerTopic">Topic *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="growerTopic" className={FORM_LABEL_CLASS}>Topic *</Label>
                         <Select
                           value={formData.topic}
                           onValueChange={(value) => handleChange("topic", value)}
                         >
-                          <SelectTrigger id="growerTopic" aria-label="Select Topic">
+                          <SelectTrigger id="growerTopic" aria-label="Select Topic" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Select Topic" />
                           </SelectTrigger>
                           <SelectContent>
@@ -551,8 +574,8 @@ const Contact = () => {
 
                   {activeTab === "beekeeper" && (
                     <>
-                      <div className="space-y-2">
-                        <Label htmlFor="apiaryName">Apiary Name *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="apiaryName" className={FORM_LABEL_CLASS}>Apiary Name *</Label>
                         <Input
                           id="apiaryName"
                           name="apiary_name"
@@ -560,28 +583,31 @@ const Contact = () => {
                           required={activeTab === "beekeeper"}
                           value={formData.apiaryName}
                           onChange={(e) => handleChange("apiaryName", e.target.value)}
-                          placeholder="Busy Bee Apiaries"
+                          placeholder="Makueni Bee Apiaries"
+                          className={FORM_INPUT_CLASS}
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="hiveCount">Number of Hives *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="hiveCount" className={FORM_LABEL_CLASS}>Number of Hives *</Label>
                         <Input
                           id="hiveCount"
                           name="hive_count"
                           type="number"
+                          min="1"
                           required={activeTab === "beekeeper"}
                           value={formData.hiveCount}
                           onChange={(e) => handleChange("hiveCount", e.target.value)}
-                          placeholder="1000"
+                          placeholder="50"
+                          className={FORM_INPUT_CLASS}
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="experienceYears">Years of Experience *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="experienceYears" className={FORM_LABEL_CLASS}>Years of Experience *</Label>
                         <Select
                           value={formData.experienceYears}
                           onValueChange={(value) => handleChange("experienceYears", value)}
                         >
-                          <SelectTrigger id="experienceYears" aria-label="Experience">
+                          <SelectTrigger id="experienceYears" aria-label="Experience" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Experience" />
                           </SelectTrigger>
                           <SelectContent>
@@ -591,13 +617,13 @@ const Contact = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="beekeeperTopic">Topic *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="beekeeperTopic" className={FORM_LABEL_CLASS}>Topic *</Label>
                         <Select
                           value={formData.topic}
                           onValueChange={(value) => handleChange("topic", value)}
                         >
-                          <SelectTrigger id="beekeeperTopic" aria-label="Topic">
+                          <SelectTrigger id="beekeeperTopic" aria-label="Topic" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Topic" />
                           </SelectTrigger>
                           <SelectContent>
@@ -613,13 +639,13 @@ const Contact = () => {
 
                   {activeTab === "diseases" && (
                     <>
-                      <div className="md:col-span-2 space-y-2">
-                        <Label htmlFor="diseaseTopic">Which disease are you inquiring about? *</Label>
+                      <div className="md:col-span-2 space-y-1.5">
+                        <Label htmlFor="diseaseTopic" className={FORM_LABEL_CLASS}>Which disease are you inquiring about? *</Label>
                         <Select
                           value={formData.topic}
                           onValueChange={(value) => handleChange("topic", value)}
                         >
-                          <SelectTrigger id="diseaseTopic" aria-label="Select Disease">
+                          <SelectTrigger id="diseaseTopic" aria-label="Select Disease" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Select Disease" />
                           </SelectTrigger>
                           <SelectContent>
@@ -641,8 +667,8 @@ const Contact = () => {
 
                   {activeTab === "general" && (
                     <>
-                      <div className="md:col-span-2 space-y-2">
-                        <Label htmlFor="company">Company / Organization</Label>
+                      <div className="md:col-span-2 space-y-1.5">
+                        <Label htmlFor="company" className={FORM_LABEL_CLASS}>Company / Organization</Label>
                         <Input
                           id="company"
                           name="organization"
@@ -651,15 +677,16 @@ const Contact = () => {
                           value={formData.company}
                           onChange={(e) => handleChange("company", e.target.value)}
                           placeholder="Optional"
+                          className={FORM_INPUT_CLASS}
                         />
                       </div>
-                      <div className="md:col-span-2 space-y-2">
-                        <Label htmlFor="generalTopic">Topic *</Label>
+                      <div className="md:col-span-2 space-y-1.5">
+                        <Label htmlFor="generalTopic" className={FORM_LABEL_CLASS}>Topic *</Label>
                         <Select
                           value={formData.topic}
                           onValueChange={(value) => handleChange("topic", value)}
                         >
-                          <SelectTrigger id="generalTopic" aria-label="Select Topic">
+                          <SelectTrigger id="generalTopic" aria-label="Select Topic" className={FORM_INPUT_CLASS}>
                             <SelectValue placeholder="Select Topic" />
                           </SelectTrigger>
                           <SelectContent>
@@ -676,37 +703,48 @@ const Contact = () => {
 
                 {/* Message Area for general and diseases */}
                 {(activeTab === 'general' || activeTab === 'diseases') && (
-                  <div className="space-y-2">
-                    <Label htmlFor="message">Message</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="message" className={FORM_LABEL_CLASS}>Message</Label>
                     <Textarea
                       id="message"
                       name="message"
                       value={formData.message}
                       onChange={(e) => handleChange("message", e.target.value)}
                       placeholder="How can we help you?"
-                      className="min-h-[120px]"
+                      className={FORM_TEXTAREA_CLASS}
                     />
                   </div>
                 )}
 
-                <div className="space-y-6 pt-4">
+                <div className="space-y-5 pt-2">
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="terms"
                       checked={termsAccepted}
                       onCheckedChange={(checked) => setTermsAccepted(checked as boolean)}
                     />
-                    <Label htmlFor="terms" className="text-sm font-medium leading-none text-muted-foreground cursor-pointer">
-                      I agree with the <a href="/terms" className="text-primary hover:underline">Terms and Conditions</a> and <a href="/privacy" className="text-primary hover:underline">Privacy Policy</a>
+                    <Label htmlFor="terms" className="text-sm font-medium leading-none text-neutral-600 cursor-pointer">
+                      I agree with the <a href="/terms" className="text-beeyield-green hover:underline">Terms and Conditions</a> and <a href="/privacy" className="text-beeyield-green hover:underline">Privacy Policy</a>
                     </Label>
                   </div>
 
-                  <Button size="lg" className="min-w-[200px] font-bold" disabled={loading}>
-                    {loading ? "Submitting..." : "Submit Inquiry"}
+                  <Button type="submit" size="lg" className={FORM_SUBMIT_BUTTON_CLASS} disabled={loading}>
+                    {loading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="mr-2 h-4 w-4" />
+                        Submit Inquiry
+                      </>
+                    )}
                   </Button>
                 </div>
 
               </form>
+              )}
             </CardContent>
           </Card>
         )}

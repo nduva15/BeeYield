@@ -29,7 +29,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
   onTabChange,
 }) => {
   const { data: apiaries = [] } = useApiaries();
-  const { selectedApiaryId, setSelectedApiaryId } = useSelectedApiary();
+  const [selectedApiaryId, setSelectedApiaryId] = useSelectedApiary();
   const activeApiary =
     apiaries.find((a) => a.id === selectedApiaryId) || apiaries[0] || null;
   const { data: apiaryHives = [] } = useHives(activeApiary?.id);
@@ -163,7 +163,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
                     setSyncedGps(null);
                   }}
                 >
-                  <SelectTrigger className="h-8 rounded-full border border-border bg-background text-xs font-semibold text-foreground px-3">
+                  <SelectTrigger className="h-9 rounded-xl border border-border bg-background text-xs font-semibold text-foreground px-3">
                     <MapPin className="w-3 h-3 mr-1 shrink-0" />
                     <SelectValue placeholder="Select apiary" />
                   </SelectTrigger>

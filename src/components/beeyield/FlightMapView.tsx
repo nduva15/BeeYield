@@ -382,7 +382,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
 
     const { data: iotDevices = [] } = useQuery({
         queryKey: ['flight-map-iot-devices'],
-        queryFn: () => beeyieldService.getIoTDevices(),
+        queryFn: () => beeyieldService.getIotDevices(),
         staleTime: 60000,
     });
 
@@ -603,9 +603,10 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         locationOptions.find((option: any) => option.id === startPointId) ||
         flightArea?.apiary;
 
-    const latestBroodReading = iotReadings.find((r: any) =>
-        Number.isFinite(Number(r.brood_temp ?? r.temperature))
-    );
+    const latestBroodReading = iotReadings.find((r) => {
+        const raw = (r as { brood_temp?: number | null; temperature?: number | null });
+        return Number.isFinite(Number(raw.brood_temp ?? raw.temperature));
+    }) as ({ brood_temp?: number | null; temperature?: number | null } | undefined);
     const iotBroodTempC = latestBroodReading
         ? Number(latestBroodReading.brood_temp ?? latestBroodReading.temperature)
         : null;
@@ -787,7 +788,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             else refetchPublic();
                         }}
                         disabled={isFetching}
-                        className="p-2 rounded-xl border border-border hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
+                        className="h-10 w-10 rounded-xl border border-border hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors shrink-0"
                         title="Refresh Flight Data & Live Weather"
                     >
                         <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-honey' : ''}`} />
@@ -796,7 +797,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         type="button"
                         onClick={handlePlanRoute}
                         disabled={planningRoute || selectedHiveIds.length === 0}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all border border-emerald-500/40 disabled:opacity-50"
+                        className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all border border-[#1B9157]/30 disabled:opacity-50"
                         title="Plan Route"
                     >
                         {planningRoute ? <Loader2 className="w-4 h-4 text-white animate-spin" /> : <Route className="w-4 h-4 text-white stroke-[2.5]" />}
@@ -1513,16 +1514,18 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     );
                                     const syncedNodes =
                                         iotDevices.length > 0
-                                            ? iotDevices.slice(0, 8).map((dev: any, idx: number) => ({
-                                                  id: dev.id || `iot-${idx}`,
-                                                  serial: dev.serial_number || dev.device_name || `IoT-${idx + 1}`,
-                                                  lat: Number(dev.latitude) || mapCenter[0] + (idx % 3 - 1) * 0.0008,
-                                                  lng: Number(dev.longitude) || mapCenter[1] + (Math.floor(idx / 3) - 1) * 0.0008,
-                                                  temp:
-                                                      iotReadings.find((r: any) => r.device_id === dev.id)?.brood_temp ??
-                                                      iotReadings.find((r: any) => r.device_id === dev.id)?.temperature ??
-                                                      null,
-                                              }))
+                                            ? iotDevices.slice(0, 8).map((dev: any, idx: number) => {
+                                                  const devReading = iotReadings.find((r: any) => r.device_id === dev.id) as
+                                                      | { brood_temp?: number | null; temperature?: number | null }
+                                                      | undefined;
+                                                  return {
+                                                      id: dev.id || `iot-${idx}`,
+                                                      serial: dev.serial_number || dev.device_name || `IoT-${idx + 1}`,
+                                                      lat: Number(dev.latitude) || mapCenter[0] + (idx % 3 - 1) * 0.0008,
+                                                      lng: Number(dev.longitude) || mapCenter[1] + (Math.floor(idx / 3) - 1) * 0.0008,
+                                                      temp: devReading?.brood_temp ?? devReading?.temperature ?? null,
+                                                  };
+                                              })
                                             : [
                                                   {
                                                       id: 'apiary-iot-anchor',
@@ -1635,16 +1638,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     {/* Colony Health Gate & Synced IoT Bee Crossings Ledger */}
                     <div className="border-t border-border p-4 space-y-3 bg-card/30">
                         <ColonyHealthPollinationGateCard
-                            iotBroodTempC={
-                                iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
-                                    ? Number(
-                                          iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
-                                              ?.brood_temp ??
-                                              iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
-                                                  ?.temperature
-                                      )
-                                    : null
-                            }
+                            iotBroodTempC={iotBroodTempC}
                             iotDevicesSynced={iotDevices.length}
                             onTabChange={onTabChange}
                         />

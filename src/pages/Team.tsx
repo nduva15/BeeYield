@@ -1,39 +1,15 @@
-import { useState, useEffect } from "react";
-import { 
-  Globe, 
-  Award, 
-  Users, 
-  Code, 
-  Briefcase, 
-  Mail, 
-  Cpu, 
-  Droplet, 
-  ShieldCheck, 
-  Terminal,
-  Layers,
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Code,
+  Mail,
+  Cpu,
   Sparkles,
-  X,
-  Target,
   ArrowRight,
-  Shield,
-  Zap,
-  BookOpen,
-  Hexagon,
-  Heart,
-  CheckCircle2,
-  Activity,
-  Star,
-  Trophy,
   Leaf,
   Bug,
   Microscope,
   Binary,
-  Database,
-  Search,
-  Fingerprint,
-  PlayCircle,
-  Video,
-  Home,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -246,11 +222,12 @@ const Team = () => {
                             className="flex flex-col sm:flex-row gap-4 justify-center"
                         >
                             <Button
+                                type="button"
                                 size="lg"
-                                className="h-14 px-10 bg-neutral-900 text-beeyield-green font-bold text-xs rounded-2xl hover:bg-neutral-800 transition-all shadow-xl shadow-neutral-900/20"
+                                className="shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('workforce')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Technical Specialists <ArrowRight className="ml-2 h-4 w-4" />
+                                Technical Specialists <ArrowRight className="h-4 w-4" />
                             </Button>
                         </motion.div>
                     </div>
@@ -744,8 +721,10 @@ const Team = () => {
             <section className="bg-neutral-50 py-24 border-t border-neutral-200 text-center">
                 <div className="container mx-auto px-4">
                     <h2 className="text-3xl font-bold text-neutral-900 mb-8 tracking-tight">Join the Mission</h2>
-                    <Button size="lg" className="h-14 px-12 bg-neutral-900 text-beeyield-green font-bold text-xs rounded-2xl hover:bg-neutral-800 transition-all shadow-xl shadow-neutral-900/20">
-                        Contact the Directorate <ArrowRight className="ml-2 h-5 w-5" />
+                    <Button size="lg" className="shadow-xl shadow-beeyield-green/25" asChild>
+                        <Link to="/contact">
+                            Contact the Directorate <ArrowRight className="h-4 w-4" />
+                        </Link>
                     </Button>
                 </div>
             </section>
@@ -827,13 +806,13 @@ const Team = () => {
                                         ))}
                                     </div>
 
-                                    <div className="flex gap-4">
-                                        <Button asChild className="h-14 px-8 rounded-2xl bg-neutral-900 text-white font-bold shadow-xl">
-                                            <a href={selectedMember.linkedin}>Connect</a>
+                                    <div className="flex items-center gap-3">
+                                        <Button asChild size="lg" className="bg-neutral-900 text-white hover:bg-neutral-800 shadow-lg">
+                                            <a href={selectedMember.linkedin} target="_blank" rel="noopener noreferrer">Connect</a>
                                         </Button>
                                         {selectedMember.email && (
-                                            <Button asChild variant="outline" className="h-14 w-14 p-0 rounded-2xl border-neutral-100">
-                                                <a href={`mailto:${selectedMember.email}`}><Mail className="w-5 h-5" /></a>
+                                            <Button asChild variant="outline" size="icon" className="h-11 w-11 sm:h-12 sm:w-12 border-neutral-200 text-neutral-800 hover:bg-neutral-50">
+                                                <a href={`mailto:${selectedMember.email}`} aria-label={`Email ${selectedMember.name}`}><Mail className="w-5 h-5" /></a>
                                             </Button>
                                         )}
                                     </div>

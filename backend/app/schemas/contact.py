@@ -54,3 +54,11 @@ class ContactMessageCreate(BaseModel):
 class ContactMessageUpdate(BaseModel):
     """Admin-only: update the status of a contact message."""
     status: Literal["new", "read", "replied", "archived"]
+
+
+class ImpactReportRequestCreate(BaseModel):
+    """Schema for 2026 Impact / ESG Report email & newsletter subscription."""
+    email: EmailStr
+    first_name: Optional[str] = None
+    pdf_base64: Optional[str] = None
+    report_type: Optional[Literal["impact", "esg"]] = "impact"

@@ -2,25 +2,34 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
+  Camera,
   Clock,
+  Copy,
   Cpu,
   ExternalLink,
+  FileText,
   History,
   Loader2,
   MessageCircle,
+  Mic,
   Phone,
   Radio,
   RefreshCw,
   Send,
   ShieldCheck,
   Sliders,
+  Terminal,
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/beeyield/GlassTheme';
 import { cn } from '@/lib/utils';
 import {
+  DEFAULT_META_UTILITY_TEMPLATES,
+  analyzeCebaMedia,
+  computeWhatsApp24hWindow,
   confirmChannelVerification,
+  createAgronomistEscalation,
   createRecipe,
   deleteMemory,
   deleteRecipe,
@@ -28,25 +37,32 @@ import {
   getRecipePresets,
   getUnifiedMessages,
   listActionLogs,
+  listAgronomistEscalations,
   listMemories,
+  listMetaUtilityTemplates,
   listRecipes,
   requestChannelVerification,
   runProactiveOutreach,
   saveMemory,
   sendChannelMessage,
+  sendMetaUtilityTemplate,
   testCebaMessaging,
+  updateAgronomistEscalation,
   updateMessagingChannel,
   updateRecipe,
+  type AgronomistEscalation,
   type CebaActionLog,
   type CebaAutomation,
   type CebaMemory,
   type ChannelBinding,
   type ChannelProviderStatus,
+  type EscalationSeverity,
   type MemoryCategory,
   type MessageCategory,
   type MessagingChannel,
   type MessagingChannelsResponse,
   type MessagingLanguage,
+  type MetaUtilityTemplate,
   type ProactiveRunResult,
   type RecipePreset,
   type UnifiedMessage,
@@ -59,13 +75,16 @@ import {
 import { ChannelSetupPanel } from '@/components/beeyield/messaging/ChannelSetupPanel';
 import {
   CebaAgenticChatPanel,
+  type CebaDiagnosticEscalationInput,
+  type CebaMediaSendInput,
   type ChatPreviewMessage,
 } from '@/components/beeyield/messaging/CebaAgenticChatPanel';
 import { RecipesAutomationsPanel } from '@/components/beeyield/messaging/RecipesAutomationsPanel';
 import { MemoryAndAuditPanel } from '@/components/beeyield/messaging/MemoryAndAuditPanel';
+import { MetaTemplatesAndEscalationPanel } from '@/components/beeyield/messaging/MetaTemplatesAndEscalationPanel';
+import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
 import {
   CHANNEL_META,
-  MESSAGING_CHANNELS,
   createDefaultBinding,
   formatHourLabel,
   getApiErrorMessage,
@@ -77,7 +96,54 @@ export interface WhatsAppHubViewProps {
   embedded?: boolean;
 }
 
-type SubTab = 'setup' | 'ceba' | 'recipes' | 'dispatch';
+type SubTab = 'setup' | 'ceba' | 'recipes' | 'dispatch' | 'templates';
+
+const BILINGUAL_QUICK_COMMANDS: {
+  cmd: string;
+  copyText: string;
+  desc: string;
+}[] = [
+  {
+    cmd: 'HALI / STATUS',
+    copyText: 'HALI',
+    desc: 'Live apiary, hive & flight window check',
+  },
+  {
+    cmd: 'MUHTASARI / BRIEF',
+    copyText: 'MUHTASARI',
+    desc: 'Instant daily colony & weather briefing',
+  },
+  {
+    cmd: 'MSAADA / HELP',
+    copyText: 'MSAADA',
+    desc: 'Show all commands, photo & voice scan tips',
+  },
+  {
+    cmd: 'KUMBUSHA / REMIND',
+    copyText: 'KUMBUSHA',
+    desc: 'Create a hive inspection or feeding reminder',
+  },
+  {
+    cmd: 'KUMBUKA / REMEMBER',
+    copyText: 'KUMBUKA',
+    desc: 'Save a persistent apiary or hive memory',
+  },
+  {
+    cmd: 'LUGHA SW / EN',
+    copyText: 'LUGHA SW',
+    desc: 'Switch CEBA replies to Kiswahili or English',
+  },
+  {
+    cmd: 'ACHA / STOP',
+    copyText: 'ACHA',
+    desc: 'Pause outbound alerts & daily briefings',
+  },
+  {
+    cmd: 'ANZA / START',
+    copyText: 'ANZA',
+    desc: 'Resume outbound alerts & daily briefings',
+  },
+];
 
 function createInitialBindings(): Record<MessagingChannel, ChannelBinding> {
   return {
@@ -114,6 +180,7 @@ function whatsappSettingsToBinding(wa: Partial<WhatsAppSettings>): ChannelBindin
     ceba_chat_enabled: wa.ceba_chat_enabled ?? true,
     proactive_enabled: true,
     preferred_language: wa.preferred_language || 'auto',
+    voice_reply_enabled: Boolean(wa.voice_reply_enabled),
     quiet_hours_start: wa.quiet_hours_start ?? null,
     quiet_hours_end: wa.quiet_hours_end ?? null,
     last_inbound_at: wa.last_inbound_at ?? null,
@@ -121,6 +188,56 @@ function whatsappSettingsToBinding(wa: Partial<WhatsAppSettings>): ChannelBindin
     created_at: wa.created_at,
     updated_at: wa.updated_at,
   };
+}
+
+const ALL_BINDING_CHANNELS: readonly MessagingChannel[] = [
+  'whatsapp',
+  'sms',
+  'telegram',
+  'imessage',
+];
+
+function isValidMessagingChannel(value: unknown): value is MessagingChannel {
+  return (
+    typeof value === 'string' &&
+    (ALL_BINDING_CHANNELS as readonly string[]).includes(value)
+  );
+}
+
+function hydrateChannelEntry(
+  ch: MessagingChannel,
+  entry: unknown,
+  bindings: Record<MessagingChannel, ChannelBinding>,
+  providers: Record<MessagingChannel, ChannelProviderStatus | null>
+): void {
+  if (!entry || typeof entry !== 'object') return;
+  const record = entry as Partial<ChannelBinding> & {
+    binding?: ChannelBinding | null;
+    provider_status?: ChannelProviderStatus | null;
+  };
+
+  if (record.binding && typeof record.binding === 'object') {
+    bindings[ch] = {
+      ...createDefaultBinding(ch),
+      ...record.binding,
+      channel: ch,
+    };
+  } else {
+    const flatBinding: Partial<ChannelBinding> = { ...record };
+    delete (flatBinding as Record<string, unknown>).binding;
+    delete (flatBinding as Record<string, unknown>).provider_status;
+    if (Object.keys(flatBinding).length > 0) {
+      bindings[ch] = {
+        ...createDefaultBinding(ch),
+        ...flatBinding,
+        channel: ch,
+      };
+    }
+  }
+
+  if (record.provider_status && typeof record.provider_status === 'object') {
+    providers[ch] = record.provider_status;
+  }
 }
 
 function normalizeChannelsResponse(res: MessagingChannelsResponse): {
@@ -132,34 +249,23 @@ function normalizeChannelsResponse(res: MessagingChannelsResponse): {
 
   if (Array.isArray(res.channels)) {
     for (const entry of res.channels) {
-      if (entry?.channel && MESSAGING_CHANNELS.includes(entry.channel)) {
-        if (entry.binding) {
-          bindings[entry.channel] = {
-            ...createDefaultBinding(entry.channel),
-            ...entry.binding,
-            channel: entry.channel,
-          };
-        }
-        if (entry.provider_status) {
-          providers[entry.channel] = entry.provider_status;
-        }
+      if (!entry || typeof entry !== 'object') continue;
+      if (isValidMessagingChannel(entry.channel)) {
+        hydrateChannelEntry(entry.channel, entry, bindings, providers);
       }
     }
   } else if (res.channels && typeof res.channels === 'object') {
-    for (const ch of MESSAGING_CHANNELS) {
-      const entry = res.channels[ch];
-      if (entry?.binding) {
-        bindings[ch] = { ...createDefaultBinding(ch), ...entry.binding, channel: ch };
-      }
-      if (entry?.provider_status) {
-        providers[ch] = entry.provider_status;
+    const channelMap = res.channels as Partial<Record<MessagingChannel, unknown>>;
+    for (const ch of ALL_BINDING_CHANNELS) {
+      if (channelMap[ch]) {
+        hydrateChannelEntry(ch, channelMap[ch], bindings, providers);
       }
     }
   }
 
   if (Array.isArray(res.bindings)) {
     for (const b of res.bindings) {
-      if (b?.channel && MESSAGING_CHANNELS.includes(b.channel)) {
+      if (b && isValidMessagingChannel(b.channel)) {
         bindings[b.channel] = { ...createDefaultBinding(b.channel), ...b, channel: b.channel };
       }
     }
@@ -167,7 +273,7 @@ function normalizeChannelsResponse(res: MessagingChannelsResponse): {
 
   const providerMap = res.provider_statuses || res.providers;
   if (providerMap && typeof providerMap === 'object') {
-    for (const ch of MESSAGING_CHANNELS) {
+    for (const ch of ALL_BINDING_CHANNELS) {
       if (providerMap[ch]) {
         providers[ch] = providerMap[ch];
       }
@@ -199,15 +305,22 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const [memories, setMemories] = useState<CebaMemory[]>([]);
   const [actionLogs, setActionLogs] = useState<CebaActionLog[]>([]);
   const [proactiveResult, setProactiveResult] = useState<ProactiveRunResult | null>(null);
+  const [metaTemplates, setMetaTemplates] = useState<MetaUtilityTemplate[]>(
+    DEFAULT_META_UTILITY_TEMPLATES
+  );
+  const [escalations, setEscalations] = useState<AgronomistEscalation[]>([]);
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [askingCeba, setAskingCeba] = useState(false);
+  const [sendingMedia, setSendingMedia] = useState(false);
   const [dispatchingCategory, setDispatchingCategory] = useState<MessageCategory | null>(null);
   const [runningProactive, setRunningProactive] = useState(false);
   const [creatingRecipe, setCreatingRecipe] = useState(false);
   const [mutatingRecipeId, setMutatingRecipeId] = useState<string | null>(null);
   const [savingMemory, setSavingMemory] = useState(false);
   const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null);
+  const [windowClockTick, setWindowClockTick] = useState(0);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -222,6 +335,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         recipesRes,
         memoriesRes,
         actionsRes,
+        templatesRes,
+        escalationsRes,
       ] = await Promise.all([
         getMessagingChannels().catch(() => null),
         getUnifiedMessages('all', 60).catch(() => null),
@@ -229,6 +344,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         listRecipes().catch(() => null),
         listMemories().catch(() => null),
         listActionLogs(30).catch(() => null),
+        listMetaUtilityTemplates().catch(() => null),
+        listAgronomistEscalations().catch(() => null),
       ]);
 
       if (channelsRes) {
@@ -292,6 +409,12 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             ? actionsRes.action_logs
             : []
       );
+      if (Array.isArray(templatesRes?.templates) && templatesRes.templates.length > 0) {
+        setMetaTemplates(templatesRes.templates);
+      }
+      if (Array.isArray(escalationsRes)) {
+        setEscalations(escalationsRes);
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to load CEBA Messaging Hub');
       setLoadError(msg);
@@ -306,19 +429,23 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     void loadAll(false);
   }, [loadAll]);
 
-  const refreshMessages = useCallback(async () => {
+  const fetchAndSyncMessages = useCallback(async (): Promise<UnifiedMessage[] | null> => {
     try {
       const res = await getUnifiedMessages('all', 60);
-      setMessages(
-        (res?.messages || []).map((m) => ({
-          ...m,
-          channel: (m.channel || 'whatsapp') as MessagingChannel,
-        }))
-      );
+      const normalized = (res?.messages || []).map((m) => ({
+        ...m,
+        channel: (m.channel || 'whatsapp') as MessagingChannel,
+      }));
+      setMessages(normalized);
+      return normalized;
     } catch {
-      // non-blocking refresh
+      return null;
     }
   }, []);
+
+  const refreshMessages = useCallback(async (): Promise<void> => {
+    await fetchAndSyncMessages();
+  }, [fetchAndSyncMessages]);
 
   const refreshRecipes = useCallback(async () => {
     try {
@@ -359,12 +486,63 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     }
   }, []);
 
+  const refreshEscalations = useCallback(async () => {
+    try {
+      const items = await listAgronomistEscalations();
+      if (Array.isArray(items)) {
+        setEscalations(items);
+      }
+    } catch {
+      // non-blocking
+    }
+  }, []);
+
+  const refreshTemplatesAndEscalations = useCallback(async () => {
+    setLoadingTemplates(true);
+    try {
+      const [templatesRes, escalationsRes] = await Promise.all([
+        listMetaUtilityTemplates().catch(() => null),
+        listAgronomistEscalations().catch(() => null),
+      ]);
+      if (Array.isArray(templatesRes?.templates) && templatesRes.templates.length > 0) {
+        setMetaTemplates(templatesRes.templates);
+      }
+      if (Array.isArray(escalationsRes)) {
+        setEscalations(escalationsRes);
+      }
+    } finally {
+      setLoadingTemplates(false);
+    }
+  }, []);
+
   const activeBinding = bindingsByChannel[selectedChannel];
   const activeProvider = providersByChannel[selectedChannel];
   const activeMeta = CHANNEL_META[selectedChannel];
   const providerBadge = useMemo(
     () => getProviderBadgeMeta(selectedChannel, activeProvider),
     [selectedChannel, activeProvider]
+  );
+
+  useEffect(() => {
+    if (!activeBinding?.last_inbound_at) return undefined;
+    const timer = window.setInterval(() => {
+      setWindowClockTick((prev) => prev + 1);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [activeBinding?.last_inbound_at]);
+
+  const meta24hWindow = useMemo(() => {
+    void windowClockTick;
+    return computeWhatsApp24hWindow(activeBinding?.last_inbound_at);
+  }, [activeBinding?.last_inbound_at, windowClockTick]);
+
+  const activeEscalationsCount = useMemo(
+    () =>
+      escalations.filter((esc) => {
+        const st = (esc.status || 'open').toLowerCase();
+        return st !== 'resolved' && st !== 'dismissed';
+      }).length,
+    [escalations]
   );
 
   const waMeHref = useMemo(() => {
@@ -402,7 +580,22 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       if (updated) {
         setBindingsByChannel((prev) => ({
           ...prev,
-          [channel]: { ...createDefaultBinding(channel), ...updated, channel },
+          [channel]: {
+            ...createDefaultBinding(channel),
+            ...prev[channel],
+            ...updated,
+            preferred_language:
+              updated.preferred_language ||
+              patch.preferred_language ||
+              prev[channel].preferred_language,
+            voice_reply_enabled:
+              typeof updated.voice_reply_enabled === 'boolean'
+                ? updated.voice_reply_enabled
+                : typeof patch.voice_reply_enabled === 'boolean'
+                  ? patch.voice_reply_enabled
+                  : prev[channel].voice_reply_enabled,
+            channel,
+          },
         }));
       }
       if (res?.provider_status) {
@@ -608,6 +801,225 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     }
   };
 
+  const handleSendMedia = async (payload: CebaMediaSendInput) => {
+    setSendingMedia(true);
+    const requestStartedMs = Date.now();
+    try {
+      const res = await analyzeCebaMedia({
+        channel: selectedChannel,
+        mediaType: payload.mediaType,
+        mediaBase64: payload.mediaBase64,
+        mimeType: payload.mimeType,
+        filename: payload.filename,
+        hiveName: payload.hiveName,
+        caption: payload.caption,
+        deliverToChannel: payload.deliverToChannel,
+      });
+
+      const [syncedMessages] = await Promise.all([
+        fetchAndSyncMessages(),
+        res.escalated ? refreshEscalations() : Promise.resolve(),
+      ]);
+
+      const nowMs = Date.now();
+      const normalizedReply = (res.reply || '').trim();
+      const inboundLabel =
+        payload.mediaType === 'image'
+          ? `Sent comb photo${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`
+          : `Sent audio clip${payload.filename ? `: ${payload.filename}` : ''}${payload.hiveName ? ` (${payload.hiveName})` : ''}${payload.caption ? `\n${payload.caption}` : ''}`;
+
+      const matchedPersistedOutbound = Array.isArray(syncedMessages)
+        ? syncedMessages.find((m) => {
+            if ((m.channel || 'whatsapp') !== selectedChannel) return false;
+            if (m.direction !== 'outbound') return false;
+            const msgTime = new Date(m.created_at).getTime();
+            const isRecent = Number.isFinite(msgTime) && msgTime >= requestStartedMs - 30_000;
+            if (!isRecent) return false;
+            if (normalizedReply && (m.body || '').trim() === normalizedReply) return true;
+            if (m.media_type === res.media_type && Boolean(m.media_analysis_json)) return true;
+            return false;
+          })
+        : undefined;
+
+      const matchedPersistedInbound = Array.isArray(syncedMessages)
+        ? syncedMessages.some((m) => {
+            if ((m.channel || 'whatsapp') !== selectedChannel) return false;
+            if (m.direction !== 'inbound') return false;
+            const msgTime = new Date(m.created_at).getTime();
+            const isRecent = Number.isFinite(msgTime) && msgTime >= requestStartedMs - 30_000;
+            return isRecent && m.media_type === payload.mediaType;
+          })
+        : false;
+
+      if (matchedPersistedOutbound) {
+        const outboundMs = new Date(matchedPersistedOutbound.created_at).getTime();
+        const inboundTs = Number.isFinite(outboundMs)
+          ? Math.min(requestStartedMs, outboundMs - 1000)
+          : requestStartedMs;
+        setPreviewMessages((prev) => {
+          const cleaned = prev.filter(
+            (item) =>
+              !(
+                item.id.startsWith('media-out-') &&
+                (item.channel || 'whatsapp') === selectedChannel &&
+                normalizedReply &&
+                (item.body || '').trim() === normalizedReply
+              )
+          );
+          if (matchedPersistedInbound) {
+            return cleaned;
+          }
+          return [
+            ...cleaned,
+            {
+              id: `media-in-${requestStartedMs}`,
+              channel: selectedChannel,
+              direction: 'inbound',
+              category: 'media_diagnosis',
+              media_type: payload.mediaType,
+              media_mime_type: payload.mimeType,
+              body: inboundLabel,
+              status: 'delivered',
+              created_at: new Date(inboundTs).toISOString(),
+            },
+          ];
+        });
+      } else {
+        const mergedAnalysis: Record<string, unknown> = {
+          ...(res.analysis || {}),
+          ...(res.transcript && !res.analysis?.transcript ? { transcript: res.transcript } : {}),
+          ...(res.quick_reply_buttons && !res.analysis?.quick_reply_buttons
+            ? { quick_reply_buttons: res.quick_reply_buttons }
+            : {}),
+        };
+
+        setPreviewMessages((prev) => {
+          const next = [...prev];
+          if (!matchedPersistedInbound) {
+            next.push({
+              id: `media-in-${requestStartedMs}`,
+              channel: selectedChannel,
+              direction: 'inbound',
+              category: 'media_diagnosis',
+              media_type: payload.mediaType,
+              media_mime_type: payload.mimeType,
+              body: inboundLabel,
+              status: 'delivered',
+              created_at: new Date(requestStartedMs).toISOString(),
+            });
+          }
+          next.push({
+            id: `media-out-${nowMs + 1}`,
+            channel: selectedChannel,
+            direction: 'outbound',
+            category: 'media_diagnosis',
+            media_type: res.media_type,
+            body: res.reply,
+            status: res.delivered ? 'sent' : 'dry_run',
+            media_analysis_json: {
+              analysis: mergedAnalysis,
+              fusion: res.fusion ?? null,
+            },
+            fusion: res.fusion ?? null,
+            quick_reply_buttons: res.quick_reply_buttons,
+            escalated: res.escalated,
+            escalation_id: res.escalation_id,
+            created_at: new Date(Math.max(nowMs + 1, requestStartedMs + 1)).toISOString(),
+          });
+          return next;
+        });
+      }
+
+      if (res.escalated) {
+        toast.warning(
+          `${payload.mediaType === 'image' ? 'Comb photo' : 'Audio'} analyzed — high-risk finding auto-escalated to Human Agronomist`
+        );
+      } else {
+        toast.success(
+          `${payload.mediaType === 'image' ? 'FrameSense + BeeVision' : 'Edge Sound v5.0'} analysis complete`
+        );
+      }
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Multimodal CEBA analysis failed'));
+    } finally {
+      setSendingMedia(false);
+    }
+  };
+
+  const handleSendMetaTemplate = async (templateName: string, variables: string[]) => {
+    try {
+      const res = await sendMetaUtilityTemplate({
+        templateName,
+        variables,
+        channel: selectedChannel,
+      });
+      const isDry =
+        res.delivery?.provider === 'dry_run' || res.delivery?.status === 'dry_run';
+      toast.success(
+        isDry
+          ? `Utility template "${templateName}" logged in Dry-Run preview`
+          : `Utility template "${templateName}" dispatched via WhatsApp`
+      );
+      await refreshMessages();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Failed to dispatch template ${templateName}`));
+      throw err;
+    }
+  };
+
+  const handleCreateEscalation = async (payload: {
+    reason: string;
+    severity: EscalationSeverity;
+    hiveName?: string;
+    aiSummary?: string;
+    mediaType?: string;
+  }) => {
+    try {
+      await createAgronomistEscalation({
+        reason: payload.reason,
+        severity: payload.severity,
+        hiveName: payload.hiveName,
+        aiSummary: payload.aiSummary,
+        mediaType: payload.mediaType,
+      });
+      toast.success('Case escalated to Human Agronomist queue');
+      await refreshEscalations();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to create agronomist escalation'));
+      throw err;
+    }
+  };
+
+  const handleEscalateFromChat = async (payload: CebaDiagnosticEscalationInput) => {
+    await handleCreateEscalation({
+      reason: payload.reason,
+      severity: payload.severity,
+      hiveName: payload.hiveName,
+      aiSummary: payload.aiSummary,
+      mediaType: payload.mediaType,
+    });
+  };
+
+  const handleUpdateEscalation = async (
+    id: string,
+    status: 'in_review' | 'resolved' | 'dismissed'
+  ) => {
+    try {
+      await updateAgronomistEscalation(id, { status });
+      toast.success(
+        status === 'resolved'
+          ? 'Escalation marked as resolved'
+          : status === 'in_review'
+            ? 'Escalation marked in review'
+            : 'Escalation dismissed'
+      );
+      await refreshEscalations();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to update escalation status'));
+      throw err;
+    }
+  };
+
   const handleInstallPreset = async (slug: string, channelPref: MessagingChannel | 'auto') => {
     setMutatingRecipeId(`preset:${slug}`);
     try {
@@ -752,21 +1164,32 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     }
   };
 
+  const handleCopyCommand = (cmd: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard
+        .writeText(cmd)
+        .then(() => toast.success(`Copied command: ${cmd}`))
+        .catch(() => toast.info(`Send "${cmd}" to CEBA on WhatsApp`));
+    } else {
+      toast.info(`Send "${cmd}" to CEBA on WhatsApp`);
+    }
+  };
+
   return (
     <div className={cn('w-full space-y-5 sm:space-y-6 pb-10', !embedded && 'p-4 sm:p-6')}>
       {/* Header */}
       <PageHeader
         icon={MessageCircle}
-        label="CEBA Messaging Hub"
+        label="WhatsApp-Only CEBA Agent"
         color="text-emerald-600 dark:text-emerald-400"
         bg="bg-emerald-50 dark:bg-emerald-500/15"
         borderColor="border-emerald-200 dark:border-emerald-500/30"
         title={
           <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Unified CEBA Messaging, Recipes &amp; Memory
+            CEBA AI on WhatsApp
           </span>
         }
-        subtitle="Proactive outreach, natural-language automations, chat-first agentic actions, and persistent memory across WhatsApp, SMS, Telegram & iMessage."
+        subtitle="Poke-style proactive WhatsApp briefings, weather & pollination alerts, comb photo & voice note scanning, bilingual quick commands, and persistent farm memory."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -859,6 +1282,31 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             </span>
           </span>
 
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('templates')}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
+              meta24hWindow.open
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700/60 hover:bg-amber-100/80 dark:hover:bg-amber-950/70'
+            )}
+            title={meta24hWindow.label}
+          >
+            <span
+              className={cn(
+                'w-2 h-2 rounded-full shrink-0',
+                meta24hWindow.open ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+              )}
+            />
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {meta24hWindow.open
+                ? `24h Meta Window · ${meta24hWindow.hoursRemaining}h left`
+                : '24h Window Closed — Utility Template Required'}
+            </span>
+          </button>
+
           {activeBinding.verified && !activeBinding.enabled && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
@@ -898,14 +1346,151 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         </div>
       )}
 
-      {/* 4 Pill Sub-Tabs */}
+      {/* WhatsApp Photo & Voice Note AI Scanning + Bilingual Quick Commands */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Photo & Voice Note AI Scanning Card */}
+        <div className="xl:col-span-6 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-gradient-to-br from-emerald-50/50 via-card to-card dark:from-emerald-950/20 p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300">
+                  <Camera className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-foreground">
+                    WhatsApp Photo &amp; Voice Note AI Scanning
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Instant BeeVision &amp; BeeSound diagnostics directly inside WhatsApp
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                No App Required
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border bg-background/80 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Camera className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Comb &amp; Bee Photo</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                    BeeVision AI
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Send a comb or bee photo on WhatsApp for instant Varroa mite, brood health, DWV &amp; pest analysis.
+                </p>
+                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                  Tip: Hold phone 15–25 cm from the comb in indirect daylight.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/80 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Mic className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>10–15s Hive Voice Note</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                    BeeSound AI
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Send a 10–15s hive voice note on WhatsApp for instant queenless, swarming &amp; colony stress detection.
+                </p>
+                <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  Tip: Record 10 cm from the hive entrance in calm weather.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70">
+            <span className="text-[11px] text-muted-foreground">
+              Replies automatically in Kiswahili or English based on your language setting.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('ceba')}
+                className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Try in CEBA AI Chat</span>
+              </button>
+              {waMeHref && (
+                <a
+                  href={waMeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-8 px-3 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Send on WhatsApp</span>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Bilingual Quick Commands Card */}
+        <div className="xl:col-span-6 rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                <Terminal className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  Bilingual Quick Commands (Kiswahili &amp; English)
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Text any keyword directly to CEBA on WhatsApp — tap a command to copy
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-border bg-muted/50 text-muted-foreground">
+              SW / EN Supported
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {BILINGUAL_QUICK_COMMANDS.map((item) => (
+              <button
+                key={item.cmd}
+                type="button"
+                onClick={() => handleCopyCommand(item.copyText)}
+                title={`Copy ${item.copyText}`}
+                className="group text-left p-2.5 rounded-lg border border-border bg-background/60 hover:bg-muted/50 hover:border-emerald-400/60 transition-colors flex flex-col gap-1 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <code className="px-2 py-0.5 rounded bg-stone-900 text-amber-300 dark:bg-stone-800 text-[11px] font-mono font-bold">
+                    {item.cmd}
+                  </code>
+                  <Copy className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                </div>
+                <span className="text-[11px] text-muted-foreground leading-snug">
+                  {item.desc}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 5 Pill Sub-Tabs */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border border-border bg-stone-100/80 dark:bg-stone-900/60 w-fit max-w-full">
         {(
           [
-            { id: 'setup', label: 'Setup & Channels', icon: Sliders },
-            { id: 'ceba', label: 'CEBA AI Chat', icon: Bot },
+            { id: 'setup', label: 'Phone Connect & Alerts', icon: Sliders },
+            { id: 'ceba', label: 'CEBA WhatsApp Chat', icon: Bot },
             { id: 'recipes', label: 'Recipes & Automations', icon: Zap },
             { id: 'dispatch', label: 'Memory & History', icon: History },
+            { id: 'templates', label: 'Templates & Escalations', icon: FileText },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -924,6 +1509,18 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
+              {tab.id === 'templates' && activeEscalationsCount > 0 && (
+                <span
+                  className={cn(
+                    'px-1.5 py-0.25 rounded-full text-[10px] font-bold',
+                    active
+                      ? 'bg-amber-400 text-stone-950'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                  )}
+                >
+                  {activeEscalationsCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -937,17 +1534,24 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       ) : (
         <>
           {activeSubTab === 'setup' && (
-            <ChannelSetupPanel
-              selectedChannel={selectedChannel}
-              onSelectChannel={setSelectedChannel}
-              bindingsByChannel={bindingsByChannel}
-              providersByChannel={providersByChannel}
-              savingSettings={savingSettings}
-              onPatchChannel={handlePatchChannel}
-              onUpdateLocalBinding={handleUpdateLocalBinding}
-              onRequestVerification={handleRequestVerification}
-              onConfirmVerification={handleConfirmVerification}
-            />
+            <div className="space-y-5">
+              <WhatsAppPhoneConnectCard
+                isAuthenticated={true}
+                initialPhone={activeBinding.address}
+                onRequestVerification={(phone) => handleRequestVerification('whatsapp', phone)}
+              />
+              <ChannelSetupPanel
+                selectedChannel="whatsapp"
+                onSelectChannel={() => setSelectedChannel('whatsapp')}
+                bindingsByChannel={bindingsByChannel}
+                providersByChannel={providersByChannel}
+                savingSettings={savingSettings}
+                onPatchChannel={handlePatchChannel}
+                onUpdateLocalBinding={handleUpdateLocalBinding}
+                onRequestVerification={handleRequestVerification}
+                onConfirmVerification={handleConfirmVerification}
+              />
+            </div>
           )}
 
           {activeSubTab === 'ceba' && (
@@ -958,9 +1562,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               messages={messages}
               previewMessages={previewMessages}
               askingCeba={askingCeba}
+              sendingMedia={sendingMedia}
               sensorsConnected={sensorsConnected}
+              lastInboundAt={activeBinding.last_inbound_at}
               onRefreshMessages={refreshMessages}
               onSendCebaPrompt={handleSendCebaPrompt}
+              onSendMedia={handleSendMedia}
+              onEscalateDiagnostic={handleEscalateFromChat}
             />
           )}
 
@@ -994,6 +1602,20 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               onSaveMemory={handleSaveMemory}
               onTogglePinMemory={handleTogglePinMemory}
               onDeleteMemory={handleDeleteMemory}
+            />
+          )}
+
+          {activeSubTab === 'templates' && (
+            <MetaTemplatesAndEscalationPanel
+              lastInboundAt={activeBinding.last_inbound_at}
+              verified={activeBinding.verified}
+              templates={metaTemplates}
+              escalations={escalations}
+              loading={loadingTemplates}
+              onSendTemplate={handleSendMetaTemplate}
+              onCreateEscalation={handleCreateEscalation}
+              onUpdateEscalation={handleUpdateEscalation}
+              onRefresh={() => void refreshTemplatesAndEscalations()}
             />
           )}
         </>

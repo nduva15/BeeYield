@@ -3,19 +3,123 @@ Stripe Payment Endpoints
 Secure card management and checkout with Stripe
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
-from typing import Optional, List
+from typing import Optional, List, Any
 from pydantic import BaseModel, ConfigDict
-from uuid import uuid4
+import re
+from urllib.parse import urlparse
 from app.core.config import settings
 from app.core import security
 import stripe
 import logging
 
 # Import shop service for order updates
-from app.services.shop_service import set_order_paid
+from app.services.shop_service import get_order, set_order_paid
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+_ALLOWED_PAYMENT_RETURN_HOSTS = {"www.beeyield.com", "beeyield.com", "localhost", "127.0.0.1"}
+_EXACT_FEE_LABELS = frozenset({
+    "delivery",
+    "delivery fee",
+    "shipping",
+    "shipping fee",
+    "standard delivery",
+    "express delivery",
+    "service fee",
+    "vat",
+    "tax",
+})
+_HONEY_FLOOR_MINOR = {
+    "250g": 25000,
+    "500g": 50000,
+    "1kg": 100000,
+}
+
+
+def _is_allowed_return_url(url: str) -> bool:
+    try:
+        parsed = urlparse((url or "").strip())
+    except Exception:
+        return False
+    if parsed.scheme not in ("https", "http"):
+        return False
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return False
+    if parsed.scheme == "http" and host not in ("localhost", "127.0.0.1"):
+        return False
+    app_host = (urlparse(getattr(settings, "APP_URL", "") or "").hostname or "").lower()
+    allowed = set(_ALLOWED_PAYMENT_RETURN_HOSTS)
+    if app_host:
+        allowed.add(app_host)
+    return host in allowed or host.endswith(".beeyield.com") or host.endswith(".vercel.app")
+
+
+def _check_order_ownership(order: dict, current_user: Optional[dict]) -> None:
+    order_uid = order.get("user_id")
+    if order_uid is not None and str(order_uid).strip() != "":
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if str(current_user.get("sub")) != str(order_uid):
+            raise HTTPException(status_code=403, detail="Access denied")
+
+
+async def _validate_checkout_items(items: List[Any]) -> int:
+    from app.db.supabase_db import db_select
+
+    submitted_minor = 0
+    product_count = 0
+    for raw in items[:50]:
+        name = str(getattr(raw, "name", None) if not isinstance(raw, dict) else raw.get("name") or "BeeYield Item").strip()[:160]
+        name_low = re.sub(r"\s+", " ", name.lower())
+        raw_unit = getattr(raw, "unit_amount", None) if not isinstance(raw, dict) else raw.get("unit_amount")
+        raw_qty = getattr(raw, "quantity", 1) if not isinstance(raw, dict) else raw.get("quantity", 1)
+        if isinstance(raw_qty, bool):
+            raise HTTPException(status_code=400, detail="Invalid item quantity.")
+        try:
+            unit_amt = int(raw_unit or 0)
+            qty = int(raw_qty or 1)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid item pricing.")
+
+        is_fee = name_low in _EXACT_FEE_LABELS
+        if qty < 1 or qty > 100 or unit_amt < (0 if is_fee else 50):
+            raise HTTPException(status_code=400, detail="Invalid item pricing.")
+
+        if not is_fee:
+            product_count += 1
+            if re.search(r"\b250\s*g\b", name_low) and unit_amt < _HONEY_FLOOR_MINOR["250g"]:
+                raise HTTPException(status_code=400, detail="Invalid item pricing.")
+            if re.search(r"\b500\s*g\b", name_low) and unit_amt < _HONEY_FLOOR_MINOR["500g"]:
+                raise HTTPException(status_code=400, detail="Invalid item pricing.")
+            if re.search(r"\b1\s*kg\b", name_low) and unit_amt < _HONEY_FLOOR_MINOR["1kg"]:
+                raise HTTPException(status_code=400, detail="Invalid item pricing.")
+            if unit_amt < 10000:
+                raise HTTPException(status_code=400, detail="Invalid item pricing.")
+
+            variant_id = getattr(raw, "variant_id", None) if not isinstance(raw, dict) else raw.get("variant_id")
+            if variant_id:
+                variants = await db_select(
+                    "product_variants",
+                    filters={"id": str(variant_id)},
+                    limit=1,
+                    token=settings.SUPABASE_SERVICE_ROLE_KEY,
+                )
+                if not variants:
+                    raise HTTPException(status_code=400, detail="Unknown product variant.")
+                v_row = variants[0]
+                if v_row.get("is_available") is False:
+                    raise HTTPException(status_code=400, detail="Product variant is unavailable.")
+                v_minor = int(round(float(v_row.get("price_kes") or 0) * 100))
+                if v_minor > 0 and unit_amt < v_minor:
+                    raise HTTPException(status_code=400, detail="Invalid item pricing.")
+
+        submitted_minor += unit_amt * qty
+
+    if product_count == 0 or submitted_minor < 10000:
+        raise HTTPException(status_code=400, detail="Invalid item pricing.")
+    return submitted_minor
 
 def get_token(request: Request) -> Optional[str]:
     """Extract raw token from Authorization header"""
@@ -33,6 +137,8 @@ class PaymentIntentRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
     amount: float  # Amount in KES
     currency: str = "kes"
+    order_id: Optional[str] = None
+    items: Optional[List[dict]] = None
 
 
 class SetupIntentRequest(BaseModel):
@@ -96,50 +202,68 @@ async def create_payment_intent(
     current_user: Optional[dict] = Depends(security.get_optional_current_user)
 ):
     """
-    Create a Stripe PaymentIntent for checkout.
-    Returns client_secret for frontend to complete payment.
+    Create a Stripe PaymentIntent for checkout using DB-validated order or variant pricing.
     """
+    if not getattr(settings, 'STRIPE_SECRET_KEY', None):
+        raise HTTPException(status_code=503, detail="Stripe is not configured on the server.")
+
+    stripe.api_key = settings.STRIPE_SECRET_KEY
     user_id = current_user.get("sub") if current_user else "guest_user"
     user_email = current_user.get("email", "guest@beeyield.com") if current_user else "guest@beeyield.com"
-    
-    if not getattr(settings, 'STRIPE_SECRET_KEY', None):
-        # Graceful development / preview mock secret for seamless end-to-end checkout
-        mock_id = f"pi_sim_{uuid4().hex[:16]}"
-        return {
-            "client_secret": f"{mock_id}_secret_{uuid4().hex[:24]}",
-            "payment_intent_id": mock_id,
-            "status": "requires_payment_method",
-            "mode": "simulated_vault"
-        }
-    
+
+    authoritative_kes = 0.0
+    if request.order_id:
+        order = await get_order(request.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        _check_order_ownership(order, current_user)
+        if str(order.get("payment_status") or "").lower() == "paid":
+            raise HTTPException(status_code=400, detail="Order is already paid.")
+        authoritative_kes = float(order.get("total_kes") or 0.0)
+        if authoritative_kes <= 0:
+            raise HTTPException(status_code=400, detail="Invalid order total.")
+        if request.amount < authoritative_kes - 1.0:
+            raise HTTPException(status_code=400, detail="Order total mismatch.")
+    elif request.items:
+        total_minor = await _validate_checkout_items(request.items)
+        authoritative_kes = total_minor / 100.0
+        if request.amount < authoritative_kes - 1.0:
+            raise HTTPException(status_code=400, detail="Item pricing mismatch.")
+    else:
+        raise HTTPException(status_code=400, detail="order_id or items is required.")
+
     try:
         if request.currency.lower() == 'kes':
-            amount_cents = int(request.amount * 100)
+            amount_cents = int(round(authoritative_kes * 100))
             currency = 'kes'
         else:
             kes_to_usd = 0.0069
-            amount_usd = request.amount * kes_to_usd
-            amount_cents = max(50, int(amount_usd * 100))
+            amount_usd = authoritative_kes * kes_to_usd
+            amount_cents = max(50, int(round(amount_usd * 100)))
             currency = 'usd'
-        
+
+        metadata = {
+            "user_id": user_id,
+            "user_email": user_email,
+            "platform": "BeeYield Web",
+        }
+        if request.order_id:
+            metadata["order_id"] = request.order_id
+
         intent = stripe.PaymentIntent.create(
             amount=amount_cents,
             currency=currency,
-            metadata={
-                "user_id": user_id,
-                "user_email": user_email,
-                "platform": "BeeYield Web"
-            },
+            metadata=metadata,
             automatic_payment_methods={
                 "enabled": True,
             },
         )
-        
+
         return {
             "client_secret": intent.client_secret,
             "payment_intent_id": intent.id,
         }
-        
+
     except stripe.error.StripeError as e:
         logger.error(f"Stripe payment intent error: {type(e).__name__}")
         raise HTTPException(
@@ -156,24 +280,24 @@ async def create_payment_intent(
 
 @router.post("/create-setup-intent")
 async def create_setup_intent(
-    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     request: Optional[SetupIntentRequest] = None
 ):
     """
     Create a Stripe SetupIntent for saving card without immediate payment.
     Used in the Payment Methods section to add cards securely.
     """
-    user_id = current_user.get("sub") if current_user else "default-user"
-    
-    if not getattr(settings, 'STRIPE_SECRET_KEY', None):
-        # Graceful sandbox / vault secret so adding cards always works
-        mock_id = f"seti_vault_{uuid4().hex[:16]}"
-        return {
-            "client_secret": f"{mock_id}_secret_{uuid4().hex[:24]}",
-            "setup_intent_id": mock_id,
-            "status": "requires_payment_method",
-            "mode": "vault_simulation"
-        }
+    user_id = current_user.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authenticated user required")
+
+    stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', None)
+    if not stripe_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Card setup service is not configured",
+        )
+    stripe.api_key = stripe_key
     
     try:
         intent = stripe.SetupIntent.create(
@@ -222,13 +346,32 @@ async def create_checkout_session(
 
     stripe.api_key = secret_key
     currency = (request.currency or "kes").lower()
-    origin = raw_request.headers.get("origin") or "https://www.beeyield.com"
-    return_url = request.return_url or f"{origin}/checkout?session_id={{CHECKOUT_SESSION_ID}}"
+    if request.return_url:
+        if not _is_allowed_return_url(request.return_url):
+            raise HTTPException(status_code=400, detail="Untrusted return_url.")
+        return_url = request.return_url.strip()
+    else:
+        origin = raw_request.headers.get("origin") or settings.APP_URL or "https://www.beeyield.com"
+        candidate_return = f"{origin.rstrip('/')}/checkout?session_id={{CHECKOUT_SESSION_ID}}"
+        return_url = candidate_return if _is_allowed_return_url(candidate_return) else "https://www.beeyield.com/checkout?session_id={CHECKOUT_SESSION_ID}"
+
+    order = None
+    if request.order_id:
+        order = await get_order(request.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        _check_order_ownership(order, current_user)
+        if str(order.get("payment_status") or "").lower() == "paid":
+            raise HTTPException(status_code=400, detail="Order is already paid.")
 
     line_items = []
+    submitted_minor = 0
     if request.items:
+        submitted_minor = await _validate_checkout_items(request.items)
         for item in request.items:
-            unit_amt = max(50, int(item.unit_amount))
+            unit_amt = int(item.unit_amount)
+            if unit_amt <= 0:
+                continue
             product_data = {"name": item.name}
             if item.description:
                 product_data["description"] = item.description
@@ -242,17 +385,28 @@ async def create_checkout_session(
                 },
                 "quantity": max(1, int(item.quantity)),
             })
-    elif request.amount and request.amount > 0:
+    elif order is not None:
+        expected_minor = int(round(float(order.get("total_kes") or 0) * 100))
+        if expected_minor < 50:
+            raise HTTPException(status_code=400, detail="Invalid order total.")
+        if request.amount is not None and int(round(request.amount * 100)) < max(0, expected_minor - 100):
+            raise HTTPException(status_code=400, detail="Order total mismatch.")
+        submitted_minor = expected_minor
         line_items.append({
             "price_data": {
                 "currency": currency,
                 "product_data": {"name": "BeeYield Order"},
-                "unit_amount": max(50, int(round(request.amount * 100))),
+                "unit_amount": expected_minor,
             },
             "quantity": 1,
         })
     else:
-        raise HTTPException(status_code=400, detail="Cart items or a positive amount is required.")
+        raise HTTPException(status_code=400, detail="Cart items or a verified order_id is required.")
+
+    if order is not None:
+        expected_minor = int(round(float(order.get("total_kes") or 0) * 100))
+        if submitted_minor < max(0, expected_minor - 100):
+            raise HTTPException(status_code=400, detail="Order total mismatch.")
 
     session_kwargs = {
         "mode": "payment",
@@ -298,7 +452,7 @@ async def get_checkout_session_status(
         session = stripe.checkout.Session.retrieve(session_id)
         order_id = (session.metadata or {}).get("order_id")
         if session.payment_status == "paid" and order_id:
-            await set_order_paid(order_id, token=token)
+            await set_order_paid(order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
         return {
             "session_id": session.id,
             "status": session.status,
@@ -321,34 +475,46 @@ async def confirm_payment(
     token: Optional[str] = Depends(get_token)
 ):
     """
-    Confirm that a payment was successful and update order status.
+    Verify Stripe PaymentIntent settlement and mark order paid/processing.
     """
-    if not getattr(settings, 'STRIPE_SECRET_KEY', None):
-        await set_order_paid(request.order_id, token=token)
-        return {
-            "status": "success",
-            "message": "Payment confirmed (simulation mode)",
-            "payment_status": "succeeded",
-        }
-    
+    secret_key = getattr(settings, 'STRIPE_SECRET_KEY', None)
+    if not secret_key:
+        raise HTTPException(status_code=503, detail="Stripe is not configured on the server.")
+
+    order = await get_order(request.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    _check_order_ownership(order, current_user)
+
+    stripe.api_key = secret_key
     try:
         intent = stripe.PaymentIntent.retrieve(request.payment_intent_id)
+        meta_order_id = str(((getattr(intent, "metadata", None) or {}).get("order_id")) or "").strip()
+        if meta_order_id != str(request.order_id):
+            raise HTTPException(status_code=400, detail="PaymentIntent does not match order.")
+
+        expected_minor = int(round(float(order.get("total_kes") or 0) * 100))
+        intent_amount = int(getattr(intent, "amount", 0) or 0)
+        if intent_amount < expected_minor:
+            raise HTTPException(status_code=400, detail="Payment amount mismatch.")
+
         if intent.status == "succeeded":
-            await set_order_paid(request.order_id, token=token)
+            await set_order_paid(request.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
             return {
                 "status": "success",
                 "message": "Payment confirmed",
                 "payment_status": intent.status,
             }
-        else:
-            return {
-                "status": "pending",
-                "message": f"Payment status: {intent.status}",
-                "payment_status": intent.status,
-            }
-            
-    except stripe.error.StripeError as e:
-        logger.error(f"Stripe payment confirm error: {type(e).__name__}")
+        return {
+            "status": "pending",
+            "message": f"Payment status: {intent.status}",
+            "payment_status": intent.status,
+        }
+
+    except HTTPException:
+        raise
+    except stripe.error.StripeError:
+        logger.error("Stripe payment confirm error")
         raise HTTPException(
             status_code=400,
             detail="Payment verification failed. Please try again."
@@ -383,54 +549,43 @@ async def _handle_payment_intent_succeeded(event: dict) -> None:
     intent = event["data"]["object"]
     metadata = intent.get("metadata") or {}
     order_id = metadata.get("order_id") or metadata.get("orderId")
-    user_id = metadata.get("user_id") or metadata.get("userId")
     if order_id:
         await set_order_paid(str(order_id))
-    await _db_safe_upsert(
-        "stripe_webhook_events",
-        {
-            "event_id": event.get("id"),
-            "event_type": "payment_intent.succeeded",
-            "user_id": user_id,
-            "reference_id": intent.get("id"),
-            "amount": intent.get("amount"),
-            "currency": intent.get("currency"),
-            "status": "completed",
-        },
-    )
+    record: dict[str, Any] = {
+        "event_id": event.get("id"),
+        "event_type": "payment_intent.succeeded",
+    }
+    if order_id and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", str(order_id), re.IGNORECASE):
+        record["order_id"] = str(order_id)
+    await _db_safe_upsert("stripe_webhook_events", record)
 
 
 async def _handle_payment_intent_failed(event: dict) -> None:
     intent = event["data"]["object"]
     metadata = intent.get("metadata") or {}
+    order_id = metadata.get("order_id") or metadata.get("orderId")
     err_msg = (intent.get("last_payment_error") or {}).get("message", "Payment failed")
     logger.warning(f"Stripe PaymentIntent failed: {intent.get('id')} reason={err_msg}")
-    await _db_safe_upsert(
-        "stripe_webhook_events",
-        {
-            "event_id": event.get("id"),
-            "event_type": "payment_intent.payment_failed",
-            "user_id": metadata.get("user_id") or metadata.get("userId"),
-            "reference_id": intent.get("id"),
-            "status": "failed",
-            "error": err_msg,
-        },
-    )
+    record: dict[str, Any] = {
+        "event_id": event.get("id"),
+        "event_type": "payment_intent.payment_failed",
+    }
+    if order_id and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", str(order_id), re.IGNORECASE):
+        record["order_id"] = str(order_id)
+    await _db_safe_upsert("stripe_webhook_events", record)
 
 
 async def _handle_charge_refunded(event: dict) -> None:
     charge = event["data"]["object"]
-    await _db_safe_upsert(
-        "stripe_webhook_events",
-        {
-            "event_id": event.get("id"),
-            "event_type": "charge.refunded",
-            "reference_id": charge.get("id"),
-            "amount": charge.get("amount_refunded"),
-            "currency": charge.get("currency"),
-            "status": "refunded",
-        },
-    )
+    metadata = charge.get("metadata") or {}
+    order_id = metadata.get("order_id") or metadata.get("orderId")
+    record: dict[str, Any] = {
+        "event_id": event.get("id"),
+        "event_type": "charge.refunded",
+    }
+    if order_id and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", str(order_id), re.IGNORECASE):
+        record["order_id"] = str(order_id)
+    await _db_safe_upsert("stripe_webhook_events", record)
 
 
 async def _handle_subscription_upsert(event: dict) -> None:
@@ -488,8 +643,6 @@ async def _handle_invoice_payment_failed(event: dict) -> None:
         {
             "event_id": event.get("id"),
             "event_type": "invoice.payment_failed",
-            "reference_id": invoice.get("id"),
-            "status": "renewal_failed",
         },
     )
 
@@ -546,8 +699,6 @@ async def stripe_webhook(request: Request):
             {
                 "event_id": event.get("id"),
                 "event_type": event_type,
-                "status": "dead_letter",
-                "error": str(exc),
             },
         )
         return {"received": True, "handled": False, "dead_letter": True}
@@ -556,36 +707,59 @@ async def stripe_webhook(request: Request):
 @router.post("/customer-portal")
 async def create_customer_portal_session(
     body: CustomerPortalRequest,
-    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
 ):
     """
-    Create a Stripe Billing Customer Portal session (Pattern 4) so users can
-    manage subscriptions, payment methods, and invoices without custom UI.
+    Create a Stripe Billing Customer Portal session (Pattern 4) for an authenticated
+    user's own Stripe customer record.
     """
     if not getattr(settings, "STRIPE_SECRET_KEY", None):
         raise HTTPException(status_code=503, detail="Stripe is not configured.")
 
-    customer_id = body.customer_id
-    if not customer_id and current_user:
-        user_id = current_user.get("sub")
-        user_email = current_user.get("email")
-        try:
-            from app.db.supabase_db import get_supabase
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    user_id = str(current_user.get("sub") or "").strip()
+    user_email = str(current_user.get("email") or "").strip().lower()
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required.")
 
-            sb = get_supabase()
-            if sb and user_id:
-                res = (
-                    sb.table("stripe_subscriptions")
-                    .select("stripe_customer_id")
-                    .eq("user_id", user_id)
-                    .limit(1)
-                    .execute()
-                )
-                if res.data:
-                    customer_id = res.data[0].get("stripe_customer_id")
-        except Exception as exc:
-            logger.warning("Failed to look up Stripe customer ID in Supabase for user %s: %s", user_id, exc)
+    if body.return_url and not _is_allowed_return_url(body.return_url):
+        raise HTTPException(status_code=400, detail="Untrusted return_url.")
 
+    owned_customer_ids: set[str] = set()
+    try:
+        from app.db.supabase_db import db_select
+
+        for table in ("stripe_subscriptions", "subscriptions"):
+            rows = await db_select(
+                table,
+                columns="stripe_customer_id",
+                filters={"user_id": user_id},
+                limit=10,
+                token=settings.SUPABASE_SERVICE_ROLE_KEY,
+            )
+            for row in rows:
+                cid = str(row.get("stripe_customer_id") or "").strip()
+                if cid:
+                    owned_customer_ids.add(cid)
+    except Exception as exc:
+        logger.warning("Failed to look up Stripe customer ID in Supabase for user %s: %s", user_id, exc)
+
+    customer_id = (body.customer_id or "").strip() or None
+    if customer_id:
+        if customer_id not in owned_customer_ids:
+            # Verify via Stripe Customer metadata/email before allowing portal creation
+            try:
+                cust_obj = stripe.Customer.retrieve(customer_id)
+                cust_uid = str(((getattr(cust_obj, "metadata", None) or {}).get("user_id")) or "").strip()
+                cust_email = str(getattr(cust_obj, "email", "") or "").strip().lower()
+                if cust_uid != user_id and (not user_email or cust_email != user_email):
+                    raise HTTPException(status_code=403, detail="Access denied for Stripe customer.")
+            except HTTPException:
+                raise
+            except stripe.error.StripeError:
+                raise HTTPException(status_code=404, detail="Stripe customer not found.")
+    else:
+        customer_id = next(iter(owned_customer_ids), None)
         if not customer_id and user_email:
             try:
                 found = stripe.Customer.list(email=user_email, limit=1)
@@ -597,7 +771,10 @@ async def create_customer_portal_session(
     if not customer_id:
         raise HTTPException(status_code=404, detail="No Stripe customer/subscription found")
 
-    return_url = body.return_url or f"{settings.APP_URL.rstrip('/')}/beeyield-dashboard?tab=settings"
+    default_return = f"{settings.APP_URL.rstrip('/')}/beeyield-dashboard?tab=settings"
+    return_url = body.return_url.strip() if body.return_url else (
+        default_return if _is_allowed_return_url(default_return) else "https://www.beeyield.com/beeyield-dashboard?tab=settings"
+    )
     try:
         portal_session = stripe.billing_portal.Session.create(
             customer=customer_id,
@@ -612,22 +789,38 @@ async def create_customer_portal_session(
 @router.post("/invoice/send")
 async def send_invoice(
     request: InvoiceSendRequest,
-    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """
-    Send an invoice/confirmation email for an order using Resend.
+    Send an invoice/confirmation email for an authenticated user's own order using Resend.
     """
-    from app.services.shop_service import get_order
     from app.services.email_service import email_service
-    
-    order = await get_order(request.order_id, token=token)
+
+    user_id = str(current_user.get("sub") or "").strip()
+    user_email = str(current_user.get("email") or "").strip()
+
+    order = await get_order(request.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    
-    recipient = request.recipient_email or order.get("shipping_address", {}).get("email")
+    if str(order.get("user_id") or "") != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    shipping = dict(order.get("shipping_address") or {})
+    order_email = str(shipping.get("email") or "").strip()
+    allowed_emails = {e.lower() for e in (user_email, order_email) if e}
+    requested_email = str(request.recipient_email or "").strip()
+    if requested_email:
+        if allowed_emails and requested_email.lower() not in allowed_emails:
+            raise HTTPException(status_code=403, detail="Recipient email must match account or order email.")
+        recipient = requested_email
+    else:
+        recipient = order_email or user_email
+
     if not recipient:
         raise HTTPException(status_code=400, detail="Recipient email not found")
+
+    order_for_email = {**order, "shipping_address": {**shipping, "email": recipient}}
 
     items = order.get("items", [])
     flat_items = []
@@ -637,18 +830,18 @@ async def send_invoice(
             "product_name": p.get("name", "Premium Honey"),
             "variant_size": "Standard",
             "quantity": it.get("quantity", 1),
-            "total_price": it.get("price_at_purchase", 0) * it.get("quantity", 1)
+            "total_price": (it.get("unit_price") or it.get("price_at_purchase") or 0) * it.get("quantity", 1),
         })
 
     batch_number = None
     if request.include_traceability:
-        batch_number = f"BY-BATCH-{str(order.get('id',''))[:4].upper()}"
+        batch_number = f"BY-BATCH-{str(order.get('id', ''))[:4].upper()}"
 
     try:
         email_service.send_order_confirmation(
-            order=order,
+            order=order_for_email,
             items=flat_items,
-            batch_number=batch_number
+            batch_number=batch_number,
         )
         return {"status": "success", "message": f"Invoice sent to {recipient}"}
     except Exception as e:

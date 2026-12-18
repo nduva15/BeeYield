@@ -17,6 +17,7 @@ from api._stripe_subscriptions import (  # noqa: E402
 @pytest.mark.asyncio
 async def test_direct_payment_method_subscription_create(monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_beeyield_mock")
+    monkeypatch.setenv("STRIPE_PRICE_SUB_PRO", "price_test_pro_monthly")
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
 
@@ -72,6 +73,7 @@ async def test_direct_payment_method_subscription_create(monkeypatch):
 @pytest.mark.asyncio
 async def test_hosted_checkout_subscription_mode(monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_beeyield_mock")
+    monkeypatch.setenv("STRIPE_PRICE_SUB_PRO", "price_test_pro_monthly")
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.method == "GET" and request.url.path.endswith("/customers"):
@@ -152,3 +154,15 @@ async def test_cancel_subscription_enforces_ownership_and_graceful_cancel(monkey
         assert err_ok is None
         assert res_ok["cancelAtPeriodEnd"] is True
         assert res_ok["status"] == "cancel_at_period_end"
+
+        # 3. Arbitrary unallowlisted price ID is rejected cleanly
+        res_bad_plan, err_bad_plan, code_bad_plan = await create_subscription_flow(
+            user_id="user_abc",
+            email="farmer@beeyield.com",
+            plan_key_or_price_id="price_arbitrary_client_bypass",
+            payment_method_id="pm_card_visa",
+            client=client,
+        )
+        assert res_bad_plan is None
+        assert code_bad_plan == 400
+        assert err_bad_plan is not None

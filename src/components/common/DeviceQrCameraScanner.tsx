@@ -49,6 +49,9 @@ function playScanBeep() {
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      void ctx.close().catch(() => {});
+    };
     osc.start();
     osc.stop(ctx.currentTime + 0.16);
   } catch {}

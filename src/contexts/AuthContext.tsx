@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 import { Session, User, AuthError, AuthMFAEnrollResponse, AuthMFAChallengeResponse, AuthMFAVerifyResponse, Factor, SupabaseClient } from '@supabase/supabase-js';
 import { buildAuthCallbackUrl, persistAuthRedirectState, readAuthCallbackState } from '@/lib/authRedirect';
@@ -14,9 +14,9 @@ import {
     requestBackendVerificationEmail,
     UNVERIFIED_SIGNIN_MESSAGE,
 } from '@/lib/emailVerification';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { PRIVATE_ADMIN_PATH, SUPER_ADMIN_EMAIL, isSoleAdminEmail } from '@/config/constants';
 
-interface MFAEnrollResult {
+export interface MFAEnrollResult {
     id: string;
     type: 'totp';
     totp: {
@@ -26,19 +26,27 @@ interface MFAEnrollResult {
     };
 }
 
-type AuthBackend = 'shop' | 'beeyield' | 'ceba';
+export type AuthBackend = 'shop' | 'beeyield' | 'ceba';
 
-interface AuthContextType {
+export interface AuthContextType {
     // Current active user/session based on path
     user: User | null;
     session: Session | null;
     loading: boolean;
     activeBackend: AuthBackend;
 
-    // Backend-specific users
+    // Backend-specific users & sessions
     shopUser: User | null;
     beeyieldUser: User | null;
     cebaUser: User | null;
+    shopSession: Session | null;
+    beeyieldSession: Session | null;
+    cebaSession: Session | null;
+
+    // BeeYield portal access (authoritatively backed by public.profiles.beeyield_access)
+    beeyieldAccess: boolean | null;
+    beeyieldAccessLoading: boolean;
+    refreshBeeYieldAccess: () => Promise<boolean>;
 
     // Methods
     signIn: (email: string, password: string, backend?: AuthBackend) => Promise<{ error: AuthError | null; mfaRequired?: boolean; emailNotConfirmed?: boolean }>;
@@ -82,14 +90,26 @@ export const useAuth = () => {
     return context;
 };
 
-// Internal sync component that uses useLocation from Router
-const BackendSynchronizer = ({ onPathChange }: { onPathChange: (path: string) => void }) => {
-    const location = useLocation();
-    useEffect(() => {
-        onPathChange(location.pathname);
-    }, [location.pathname, onPathChange]);
-    return null;
-};
+const SHOP_STORAGE_KEYS = [
+    'beeyield_cart',
+    'beeyield_customer_cart_v2',
+    'beeyield_customer_orders',
+    'beeyield_saved_addresses',
+    'shop_vaulted_cards',
+    'beeyield_vaulted_cards',
+    'beeyield_support_tickets',
+    'beeyield_wishlist',
+    'shop_local_user',
+] as const;
+
+const BEEYIELD_STORAGE_KEYS = [
+    'beeyield_local_user',
+    'beeyield_auth:email',
+    'beeyield:auth:email',
+    'beeyield_saved_email',
+    'beeyield_user_profile',
+    'profile',
+] as const;
 
 interface AuthProviderProps {
     children: ReactNode;
@@ -128,14 +148,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const [cebaUser, setCebaUser] = useState<User | null>(initialCebaSession?.user ?? null);
     const [cebaSession, setCebaSession] = useState<Session | null>(initialCebaSession);
 
+    const location = useLocation();
     const [loading, setLoading] = useState(true);
     const [mfaRequired, setMfaRequired] = useState(false);
     const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+    const [beeyieldAccess, setBeeyieldAccess] = useState<boolean | null>(() => {
+        if (!initialBeeyieldSession?.user) return null;
+        return isSoleAdminEmail(initialBeeyieldSession.user.email) ? true : null;
+    });
+    const [beeyieldAccessLoading, setBeeyieldAccessLoading] = useState<boolean>(() => {
+        if (!initialBeeyieldSession?.user) return false;
+        return !isSoleAdminEmail(initialBeeyieldSession.user.email);
+    });
 
-    // Determine current backend based on path
-    const getActiveBackendFromPath = (path: string): AuthBackend => {
+    // Derive active backend synchronously from location pathname (eliminates 1-frame race)
+    const getActiveBackendFromPath = useCallback((path: string): AuthBackend => {
         const lowerPath = path.toLowerCase();
-        if (lowerPath.includes('/ceba') || lowerPath.startsWith('/admin')) {
+        if (
+            (PRIVATE_ADMIN_PATH && lowerPath.startsWith(PRIVATE_ADMIN_PATH.toLowerCase())) ||
+            lowerPath.includes('/ceba') ||
+            lowerPath.startsWith('/admin')
+        ) {
             return 'ceba';
         }
         if (
@@ -143,7 +176,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             lowerPath.startsWith('/assistant') ||
             lowerPath.startsWith('/bee-calculator') ||
             lowerPath.startsWith('/calculator-suite') ||
-            lowerPath.startsWith('/measurements')
+            lowerPath.startsWith('/measurements') ||
+            lowerPath === '/auth'
         ) {
             return 'beeyield';
         }
@@ -151,14 +185,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             return readAuthCallbackState().backend as AuthBackend;
         }
         return 'shop';
-    };
-
-    const [activeBackend, setActiveBackend] = useState<AuthBackend>(getActiveBackendFromPath(window.location.pathname));
-
-    const handlePathChange = useMemo(() => (path: string) => {
-        const newBackend = getActiveBackendFromPath(path);
-        setActiveBackend(prev => prev !== newBackend ? newBackend : prev);
     }, []);
+
+    const activeBackend = useMemo(
+        () => getActiveBackendFromPath(location.pathname),
+        [location.pathname, getActiveBackendFromPath]
+    );
 
     const getClient = (backend?: AuthBackend): SupabaseClient => {
         const target = backend || activeBackend;
@@ -187,7 +219,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const metadata = user.user_metadata ?? {};
         if (backend === 'shop') return true;
         if (metadata.auth_backend === backend) return true;
-        if (backend === 'shop' && metadata.shop_active === true) return true;
         if (backend === 'beeyield' && metadata.beeyield_active === true) return true;
         if (backend === 'ceba' && metadata.ceba_active === true) return true;
         return false;
@@ -195,7 +226,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const canBootstrapMissingProfile = (user: User, backend: AuthBackend) => {
         if (backend === 'shop') return true;
-        if (backend === 'beeyield') return true;
+        if (backend === 'beeyield') return false;
         if (userWasCreatedForBackend(user, backend)) return true;
 
         if (backend === 'ceba') {
@@ -209,7 +240,118 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return false;
     };
 
+    const fetchBeeYieldAccessForUser = useCallback(async (targetUser: User | null): Promise<boolean> => {
+        if (!targetUser) {
+            setBeeyieldAccess(null);
+            setBeeyieldAccessLoading(false);
+            return false;
+        }
+        if (isSoleAdminEmail(targetUser.email)) {
+            setBeeyieldAccess(true);
+            setBeeyieldAccessLoading(false);
+            return true;
+        }
+        if (!supabaseBeeYield) {
+            setBeeyieldAccess(false);
+            setBeeyieldAccessLoading(false);
+            return false;
+        }
+
+        setBeeyieldAccessLoading(true);
+        try {
+            const { data, error } = await withAuthTimeout(
+                'beeyield access check',
+                (supabaseBeeYield as any)
+                    .from('profiles')
+                    .select('beeyield_access')
+                    .eq('id', targetUser.id)
+                    .maybeSingle(),
+                4000,
+            ) as { data: { beeyield_access?: boolean } | null; error: any };
+
+            const allowed = !error && data?.beeyield_access === true;
+            setBeeyieldAccess(allowed);
+            setBeeyieldAccessLoading(false);
+            return allowed;
+        } catch (err) {
+            console.warn('Unable to verify BeeYield workspace access:', err);
+            setBeeyieldAccess(false);
+            setBeeyieldAccessLoading(false);
+            return false;
+        }
+    }, []);
+
+    const refreshBeeYieldAccess = useCallback(async () => {
+        return fetchBeeYieldAccessForUser(beeyieldUser);
+    }, [fetchBeeYieldAccessForUser, beeyieldUser]);
+
+    const beeyieldUserId = beeyieldUser?.id ?? null;
+    const beeyieldUserEmail = beeyieldUser?.email ?? null;
+
+    useEffect(() => {
+        let cancelled = false;
+        if (!beeyieldUserId) {
+            setBeeyieldAccess(null);
+            setBeeyieldAccessLoading(false);
+            return;
+        }
+        if (isSoleAdminEmail(beeyieldUserEmail)) {
+            setBeeyieldAccess(true);
+            setBeeyieldAccessLoading(false);
+            return;
+        }
+        setBeeyieldAccessLoading(true);
+        void (async () => {
+            if (!supabaseBeeYield) {
+                if (!cancelled) {
+                    setBeeyieldAccess(false);
+                    setBeeyieldAccessLoading(false);
+                }
+                return;
+            }
+            try {
+                const { data, error } = await withAuthTimeout(
+                    'beeyield access check',
+                    (supabaseBeeYield as any)
+                        .from('profiles')
+                        .select('beeyield_access')
+                        .eq('id', beeyieldUserId)
+                        .maybeSingle(),
+                    4000,
+                ) as { data: { beeyield_access?: boolean } | null; error: any };
+                if (!cancelled) {
+                    setBeeyieldAccess(!error && data?.beeyield_access === true);
+                    setBeeyieldAccessLoading(false);
+                }
+            } catch {
+                if (!cancelled) {
+                    setBeeyieldAccess(false);
+                    setBeeyieldAccessLoading(false);
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [beeyieldUserId, beeyieldUserEmail]);
+
     const requirePlatformMembership = async (client: SupabaseClient, backend: AuthBackend, user: User) => {
+        if (backend === 'beeyield') {
+            if (isSoleAdminEmail(user.email)) {
+                setBeeyieldAccess(true);
+                setBeeyieldAccessLoading(false);
+                return null;
+            }
+            const allowed = await fetchBeeYieldAccessForUser(user);
+            if (!allowed) {
+                await client.auth.signOut().catch(() => {});
+                return platformError(
+                    'This email is registered as a BeeYield Shop customer account and does not have BeeYield workspace access. Sign in at the Shop or activate a BeeYield account.'
+                );
+            }
+            return null;
+        }
+
         const profile = await withAuthTimeout(
             `${backend} profile verification`,
             hasProfileForUser(client, backend, user.id),
@@ -235,7 +377,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (!canBootstrapMissingProfile(user, backend)) {
             await client.auth.signOut();
-            const area = backend === 'beeyield' ? 'BeeYield dashboard' : backend === 'ceba' ? 'admin dashboard' : 'shop';
+            const area = backend === 'ceba' ? 'admin dashboard' : 'shop';
             return platformError(`This email is not registered for the ${area}. Please create the right account first.`);
         }
 
@@ -246,9 +388,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                     ? (user.user_metadata?.role === 'super_admin' ? 'super_admin' : 'admin')
                     : typeof user.user_metadata?.role === 'string'
                         ? user.user_metadata.role
-                        : backend === 'beeyield'
-                            ? 'professional'
-                            : 'user',
+                        : 'user',
             }),
         ).catch((error) => {
             console.warn(`Timed out syncing ${backend} profile; continuing login`, error);
@@ -435,13 +575,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }, [activeBackend, shopSession, beeyieldSession, cebaSession]);
 
     // Keep the legacy `@/integrations/supabase/client` (sb-auth-token-knowledge)
-    // authenticated with the active BeeYield/Shop session so tools querying it
-    // directly pass strict per-user RLS (`user_id = auth.uid()`).
-    const activeToken = beeyieldSession?.access_token || shopSession?.access_token || null;
-    const activeRefresh = beeyieldSession?.refresh_token || shopSession?.refresh_token || null;
-    const activeExpiresAt = beeyieldSession?.expires_at || shopSession?.expires_at || 0;
+    // authenticated ONLY with a verified BeeYield session that has `beeyieldAccess === true`
+    // (never fall back to shopSession).
+    const beeyieldToken = beeyieldAccess === true ? (beeyieldSession?.access_token || null) : null;
+    const beeyieldRefresh = beeyieldAccess === true ? (beeyieldSession?.refresh_token || null) : null;
+    const beeyieldExpiresAt = beeyieldSession?.expires_at || 0;
     useEffect(() => {
-        if (loading) return;
+        if (loading || beeyieldAccessLoading) return;
         let cancelled = false;
         const syncKnowledgeSession = async () => {
             try {
@@ -450,15 +590,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 const nowSec = Math.floor(Date.now() / 1000);
                 // Only push non-expired tokens so knowledgeSupabase never triggers a competing
                 // refresh-token exchange against Supabase's single-use refresh token rotation.
-                if (activeToken && activeRefresh && (!activeExpiresAt || activeExpiresAt > nowSec + 30)) {
+                if (beeyieldAccess === true && beeyieldToken && beeyieldRefresh && (!beeyieldExpiresAt || beeyieldExpiresAt > nowSec + 30)) {
                     const { data } = await knowledgeSupabase.auth.getSession();
-                    if (data?.session?.access_token !== activeToken) {
+                    if (data?.session?.access_token !== beeyieldToken) {
                         await knowledgeSupabase.auth.setSession({
-                            access_token: activeToken,
-                            refresh_token: activeRefresh,
+                            access_token: beeyieldToken,
+                            refresh_token: beeyieldRefresh,
                         });
                     }
-                } else if (!activeToken) {
+                } else {
                     await knowledgeSupabase.auth.signOut({ scope: 'local' }).catch(() => {});
                 }
             } catch {
@@ -469,7 +609,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return () => {
             cancelled = true;
         };
-    }, [loading, activeToken, activeRefresh, activeExpiresAt]);
+    }, [loading, beeyieldAccessLoading, beeyieldAccess, beeyieldToken, beeyieldRefresh, beeyieldExpiresAt]);
 
     const signIn = async (email: string, password: string, backend?: AuthBackend) => {
         const client = getClient(backend);
@@ -540,7 +680,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                     ...metadata,
                     ...(fullName ? { full_name: fullName } : {}),
                     auth_backend: targetBackend,
-                    [`${targetBackend}_active`]: true,
+                    beeyield_active: targetBackend === 'beeyield',
+                    shop_active: targetBackend === 'shop',
+                    signup_source: targetBackend,
                 },
                 emailRedirectTo:
                     options?.emailRedirectTo
@@ -657,30 +799,37 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
 
     const signOut = async (backend?: AuthBackend | 'all') => {
+        const target = backend || activeBackend;
         void clearQueryCache().catch(() => {});
         try {
-            for (const k of [
-                'beeyield_local_user',
-                'beeyield_auth:email',
-                'beeyield:auth:email',
-                'beeyield_saved_email',
-                'beeyield_user_profile',
-                'profile',
-            ]) {
-                localStorage.removeItem(k);
+            if (target === 'shop' || target === 'all') {
+                for (const k of SHOP_STORAGE_KEYS) {
+                    localStorage.removeItem(k);
+                }
+            }
+            if (target === 'beeyield' || target === 'all') {
+                for (const k of BEEYIELD_STORAGE_KEYS) {
+                    localStorage.removeItem(k);
+                }
             }
         } catch {}
         setMfaRequired(false);
         setMfaFactorId(null);
 
-        if (backend === 'all') {
+        if (target === 'all') {
+            setBeeyieldAccess(null);
+            setBeeyieldAccessLoading(false);
             await Promise.allSettled([
                 supabaseShop?.auth.signOut(),
                 supabaseBeeYield?.auth.signOut(),
                 supabaseCEBA?.auth.signOut()
             ]);
         } else {
-            const client = getClient(backend);
+            if (target === 'beeyield') {
+                setBeeyieldAccess(null);
+                setBeeyieldAccessLoading(false);
+            }
+            const client = getClient(target);
             await client.auth.signOut();
         }
     };
@@ -793,6 +942,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         shopUser,
         beeyieldUser,
         cebaUser,
+        shopSession,
+        beeyieldSession,
+        cebaSession,
+        beeyieldAccess,
+        beeyieldAccessLoading,
+        refreshBeeYieldAccess,
         mfaRequired,
         mfaFactorId,
         signIn,
@@ -813,9 +968,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return (
         <AuthContext.Provider value={value}>
             {children}
-            {/* Note: This component MUST be rendered inside a Router. 
-                Move AuthProvider inside BrowserRouter in main.tsx if using this. */}
-            <BackendSynchronizer onPathChange={handlePathChange} />
         </AuthContext.Provider>
     );
 };

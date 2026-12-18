@@ -29,7 +29,6 @@ import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
   HIVE_TO_HONEY_VALUE_CHAIN,
-  BEEYIELD_TRACEABILITY_STORY,
 } from "@/lib/traceabilityNarrative";
 import { BLOG_POSTS } from "@/data/blogPosts";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
@@ -420,7 +419,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
     summary:
       "Healthy pollinators depend on native tree corridors. BeeYield links commercial pollination and raw honey traceability with indigenous tree planting and habitat protection across Makueni drylands.",
     metrics: [
-      { label: "Trees Planted", value: BEEYIELD_TRACEABILITY_STORY.treesPlanted },
+      { label: "Trees Planted", value: "2,500+" },
       { label: "Managed Hives", value: "140+" },
       { label: "Harvest Model", value: "50 / 50" },
     ],
@@ -661,16 +660,16 @@ const Media: React.FC = () => {
 
               <div className="flex flex-wrap justify-center gap-2.5">
                 <Button
+                  type="button"
                   size="sm"
-                  className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-4"
                   onClick={() =>
                     document
                       .getElementById("field-dispatch-viewer")
                       ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  <Camera className="w-4 h-4 mr-1.5" />
-                  IoT & Farm Gallery
+                  <Camera className="w-4 h-4" />
+                  IoT &amp; Farm Gallery
                 </Button>
                 {[
                   { id: "how-we-do-it", label: "How We Do It" },
@@ -682,9 +681,10 @@ const Media: React.FC = () => {
                 ].map((chip) => (
                   <Button
                     key={chip.id}
+                    type="button"
                     variant="outline"
                     size="sm"
-                    className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                    className="border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
                     onClick={() =>
                       document
                         .getElementById(chip.id)
@@ -719,21 +719,22 @@ const Media: React.FC = () => {
 
               <div className="flex flex-wrap justify-center gap-2.5">
                 <Button
+                  type="button"
                   size="sm"
-                  className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-4"
                   onClick={() =>
                     document
                       .getElementById("honey-dispatches")
                       ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  <Camera className="w-4 h-4 mr-1.5" />
-                  Extraction & Apiary Photos
+                  <Camera className="w-4 h-4" />
+                  Extraction &amp; Apiary Photos
                 </Button>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                  className="border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
                   onClick={() =>
                     document
                       .getElementById("honey-value-chain")
@@ -743,25 +744,26 @@ const Media: React.FC = () => {
                   5-Step Value Chain
                 </Button>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                  className="border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
                   onClick={() =>
                     document
                       .getElementById("honey-purity-defense")
                       ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  Purity & 50/50 Standard
+                  Purity &amp; 50/50 Standard
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   size="sm"
-                  className="rounded-xl border-beeyield-green text-beeyield-green hover:bg-beeyield-green/5 font-bold"
+                  className="border-beeyield-green text-beeyield-green hover:bg-beeyield-green/5"
                 >
                   <Link to="/traceability">
-                    <QrCode className="w-4 h-4 mr-1.5" />
+                    <QrCode className="w-4 h-4" />
                     Verify a Batch
                   </Link>
                 </Button>
@@ -1664,24 +1666,20 @@ const Media: React.FC = () => {
               ? "Book a Makueni County farm assessment or partner with BeeYield on commercial pollination, colony health data, and apiary scaling."
               : "Every jar is cold-spun below 35°C, verified by QR code from Makueni hives, and harvested under our 50/50 bee reserve promise."}
           </p>
-          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row justify-center gap-3.5 pt-2">
             {activeTab === "bee" ? (
               <>
-                <Button
-                  asChild
-                  size="lg"
-                  className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-8"
-                >
+                <Button asChild size="lg">
                   <Link to="/pollination-request">
                     <span>Schedule Farm Assessment</span>
-                    <ArrowRight className="w-4 h-4 ml-2" />
+                    <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   size="lg"
-                  className="rounded-2xl border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold px-8"
+                  className="border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
                 >
                   <Link to="/partners">
                     <span>Partner With BeeYield</span>
@@ -1690,21 +1688,17 @@ const Media: React.FC = () => {
               </>
             ) : (
               <>
-                <Button
-                  asChild
-                  size="lg"
-                  className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-8"
-                >
+                <Button asChild size="lg">
                   <Link to="/shop">
                     <span>Shop Traceable Honey</span>
-                    <ArrowRight className="w-4 h-4 ml-2" />
+                    <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   size="lg"
-                  className="rounded-2xl border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold px-8"
+                  className="border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
                 >
                   <Link to="/traceability">
                     <span>Open Traceability Ledger</span>

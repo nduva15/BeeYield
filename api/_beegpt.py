@@ -43,14 +43,18 @@ except ImportError:
 try:
     from api._security_guards import (  # type: ignore
         check_rate_limit,
+        log_security_audit_event,
         require_verified_user,
         strict_cors_headers,
+        user_has_beeyield_access,
     )
 except ImportError:
     from _security_guards import (  # type: ignore
         check_rate_limit,
+        log_security_audit_event,
         require_verified_user,
         strict_cors_headers,
+        user_has_beeyield_access,
     )
 
 try:
@@ -712,12 +716,25 @@ _SWAHILI_MARKERS = (
 )
 
 
+_SHENG_MARKERS = (
+    "niaje", "iko aje", "ziko aje", "uko aje", "cheki", "wasee", "mbogi",
+    "msee", "rada", "fiti", "bana", "maze", "sasa buda", "sheng",
+)
+
+
 def _detect_swahili(text: str) -> bool:
     lower = (text or "").lower()
     if not lower:
         return False
     hits = sum(1 for m in _SWAHILI_MARKERS if m in lower)
     return hits >= 1
+
+
+def _detect_sheng(text: str) -> bool:
+    lower = (text or "").lower()
+    if not lower:
+        return False
+    return any(re.search(rf"\b{re.escape(m)}\b", lower) for m in _SHENG_MARKERS)
 
 
 def build_beegpt_system_prompt(
@@ -730,21 +747,38 @@ def build_beegpt_system_prompt(
     user_name = user.get("name") or "Beekeeper"
     is_guest = bool(user.get("isGuest", True))
     is_timothy = bool(user.get("isTimothy") is True)
-    use_swahili = (language or "").strip().lower() in ("sw", "swahili", "kiswahili") or _detect_swahili(user_query)
+    lang_norm = (language or "").strip().lower()
+    use_sheng = lang_norm in ("sheng", "ke-sheng", "kenyan_sheng") or (
+        lang_norm not in ("en", "english", "sw", "swahili", "kiswahili")
+        and _detect_sheng(user_query)
+    )
+    use_swahili = (not use_sheng) and (
+        lang_norm in ("sw", "swahili", "kiswahili") or _detect_swahili(user_query)
+    )
 
-    language_directive = (
-        "LANGUAGE DIRECTIVE (MANDATORY — KISWAHILI):\n"
-        "- Respond 100% in fluent, natural, warm, practical East African Kiswahili (Kiswahili sanifu cha vitendo).\n"
-        "- Use authentic East African apiculture terms naturally (e.g., *mzinga* / *mizinga*, *malkia*, *nyuki*, *asali*, *uchavushaji*, *kuhama kwa nyuki* [absconding], *siafu*, *mchwa*, *nyegere*, *mzinga wa gogo*, *kiangazi*, *masika*, *vuli*, *unyevu wa asali*).\n"
-        "- Keep scientific/technical terms or units clear in parentheses where helpful (e.g., *Varroa destructor*, *34.5–35.5°C*, *KEBS / EAS 36*, *Langstroth*, *KTBH*, *PLIP*).\n"
-        "- Translate ALL headings, table headers, callouts, and checklists into natural Kiswahili.\n\n"
-        if use_swahili
-        else (
+    if use_sheng:
+        language_directive = (
+            "LANGUAGE DIRECTIVE (MANDATORY — KENYAN SHENG):\n"
+            "- Respond naturally in warm, respectful, practical Kenyan Sheng (Kenyan Swahili-English code-switching) "
+            "tailored for East African commercial and youth beekeepers.\n"
+            "- Keep critical apiculture, pathology, dosage, and safety terms unmistakable "
+            "(e.g., *Varroa destructor*, *AFB/EFB*, *34.5–35.5°C*, *KEBS / EAS 36*, *Langstroth*, *KTBH*, *2:1 syrup*).\n"
+            "- Never use slang that could obscure biosecurity, honey-flow safety, or disease quarantine instructions.\n\n"
+        )
+    elif use_swahili:
+        language_directive = (
+            "LANGUAGE DIRECTIVE (MANDATORY — KISWAHILI):\n"
+            "- Respond 100% in fluent, natural, warm, practical East African Kiswahili (Kiswahili sanifu cha vitendo).\n"
+            "- Use authentic East African apiculture terms naturally (e.g., *mzinga* / *mizinga*, *malkia*, *nyuki*, *asali*, *uchavushaji*, *kuhama kwa nyuki* [absconding], *siafu*, *mchwa*, *nyegere*, *mzinga wa gogo*, *kiangazi*, *masika*, *vuli*, *unyevu wa asali*).\n"
+            "- Keep scientific/technical terms or units clear in parentheses where helpful (e.g., *Varroa destructor*, *34.5–35.5°C*, *KEBS / EAS 36*, *Langstroth*, *KTBH*, *PLIP*).\n"
+            "- Translate ALL headings, table headers, callouts, and checklists into natural Kiswahili.\n\n"
+        )
+    else:
+        language_directive = (
             "LANGUAGE DIRECTIVE:\n"
             "- Write in clear, polished, practical English tailored for farmers and agronomists. "
-            "If the user switches to Kiswahili at any point, immediately reply 100% in fluent East African Kiswahili.\n\n"
+            "If the user switches to Kiswahili or Kenyan Sheng at any point, immediately reply naturally in that language.\n\n"
         )
-    )
 
     variant_note = ""
     if prompt_variant in ("bloom-only", "bloom"):
@@ -760,13 +794,20 @@ def build_beegpt_system_prompt(
         )
     elif prompt_variant == "whatsapp_concise":
         variant_note = (
-            "WHATSAPP MOBILE CHAT MODE (MANDATORY):\n"
-            "- Respond concisely for WhatsApp mobile chat: start with a short crisp 1-sentence takeaway, "
-            "followed by tight bullet points (`•` or `-`).\n"
-            "- Use WhatsApp single-asterisk `*bold*` instead of Markdown `**bold**`, and NEVER emit wide Markdown tables (`| col |`) or `###` headers.\n"
-            "- Cite the user's real live apiary, hive, weather, and hourly metrics from `hourlySummary` and `weatherByApiary` when available.\n"
-            "- Strictly NEVER fabricate IoT sensor telemetry (brood temp, internal humidity, hive weight, acoustic Hz) when `sensors_connected` is false; "
-            "state clearly that hardware IoT sensors are not connected.\n"
+            "WHATSAPP MOBILE CHAT MODE & META 2026 BUSINESS AI POLICY (MANDATORY — OVERRIDES LONG-FORM MARKDOWN RULES BELOW):\n"
+            "- STRICT VERTICAL SCOPE (Meta 2026 Business AI Policy): You are strictly a specialized vertical assistant for "
+            "apiculture, beekeeping, crop pollination, hive telemetry, honey traceability, East African bee agronomy, and BeeYield services. "
+            "Politely decline off-topic general-purpose AI requests (e.g., software coding, politics, general news, school homework, unrelated essays) "
+            "in the farmer's language (English, Kiswahili, or Kenyan Sheng) and redirect back to their apiaries, hives, pollination, or honey topics.\n"
+            "- MULTILINGUAL SUPPORT: Support English (`en`), East African Kiswahili (`sw`), and Kenyan Sheng (`sheng`) naturally whenever requested or detected.\n"
+            "- CRISP WHATSAPP FORMAT: Keep replies crisp at 3-5 short scannable lines (a 1-sentence takeaway followed by tight `•` or `-` bullets). "
+            "Use WhatsApp single-asterisk `*bold*` instead of Markdown `**bold**`, and NEVER emit Markdown tables (`| col |`) or `###` headers.\n"
+            "- HUMAN AGRONOMIST ESCALATION (MANDATORY): Whenever diagnostic confidence is low, notifiable brood disease (AFB/EFB) is suspected, "
+            "severe colony stress occurs, or colony collapse is reported, ALWAYS offer human escalation with the exact prompt: "
+            "`Reply HUMAN or MTAALAMU to connect with a BeeYield field agronomist`.\n"
+            "- GROUNDING & ZERO SENSOR FABRICATION: Cite the user's real live apiary, hive, weather, and hourly metrics from `hourlySummary` and `weatherByApiary` when available. "
+            "Strictly NEVER fabricate IoT sensor telemetry (brood temp, internal humidity, hive weight, acoustic Hz) when `sensors_connected` is false; "
+            "state clearly that hardware IoT sensors are not connected (`sensors_connected: false`).\n"
         )
 
     isolation_rule = (
@@ -1885,7 +1926,76 @@ async def handle_beegpt_request(request: Request) -> Response:
             is_verified_founder = (uid in _FOUNDER_USER_IDS) or (v_email in _FOUNDER_VERIFIED_EMAILS)
             is_verified_admin = _is_admin_user_payload(user_data)
 
+    raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context")
+    has_private_telemetry = False
+    if isinstance(raw_telemetry, dict):
+        tel_user = raw_telemetry.get("user") if isinstance(raw_telemetry.get("user"), dict) else {}
+        try:
+            _th = float(tel_user.get("totalHives") or 0)
+        except (TypeError, ValueError):
+            _th = 0.0
+        try:
+            _tb = float(tel_user.get("totalBatches") or 0)
+        except (TypeError, ValueError):
+            _tb = 0.0
+        has_private_telemetry = bool(
+            raw_telemetry.get("adminPulse")
+            or _th > 0
+            or _tb > 0
+            or any(
+                bool(raw_telemetry.get(k))
+                for k in (
+                    "apiaries",
+                    "hives",
+                    "harvests",
+                    "weatherByApiary",
+                    "syncedDevices",
+                    "forageZones",
+                    "sensorDeltas",
+                    "anomalies",
+                    "bloomPhenology",
+                    "pollinationScenario",
+                    "beeVisionReport",
+                    "beeSoundReport",
+                    "dailyTrainedProfile",
+                    "healthGate",
+                    "userDailyReports",
+                    "userHourlyDataPoints",
+                    "recentSoundAnalyses",
+                    "recentVisionAnalyses",
+                    "recentInspections",
+                    "memories",
+                    "recentNotes",
+                    "pendingTasks",
+                )
+            )
+        )
+
     prompt_variant = str(body.get("promptVariant") or "").strip().lower()
+    if verified_user is not None and not is_verified_admin:
+        has_beeyield = await user_has_beeyield_access(verified_user)
+        if not has_beeyield:
+            if prompt_variant == "admin_ops" or has_private_telemetry:
+                log_security_audit_event(
+                    "beeyield_access_denied",
+                    user_id=str(verified_user.get("id") or "") or None,
+                    ip=client_ip,
+                    metadata={"surface": "beegpt", "prompt_variant": prompt_variant},
+                )
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "error": "BeeYield dashboard account required",
+                        "code": "BEEYIELD_ACCESS_REQUIRED",
+                    },
+                    headers=cors,
+                )
+            # Safe public knowledge Q&A for authenticated non-BeeYield (e.g. Shop) users:
+            # strip any client telemetryContext so request runs strictly in guest Q&A mode.
+            body.pop("telemetryContext", None)
+            body.pop("telemetry_context", None)
+            raw_telemetry = None
+
     if prompt_variant == "admin_ops" and not is_verified_admin:
         return JSONResponse(
             status_code=403,
@@ -1894,7 +2004,6 @@ async def handle_beegpt_request(request: Request) -> Response:
         )
 
     # Sanitize client-supplied telemetryContext identity flags server-side (never trust client isTimothy or adminPulse)
-    raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context")
     if isinstance(raw_telemetry, dict):
         sanitized_tel = dict(raw_telemetry)
         if not is_verified_admin:

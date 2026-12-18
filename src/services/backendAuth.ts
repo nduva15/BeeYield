@@ -5,6 +5,7 @@
 
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 import { getDefaultReturnTo } from '@/lib/authRedirect';
+import { isSoleAdminEmail } from '@/config/constants';
 import {
     getEmailVerificationRedirectUrl,
     isEmailNotConfirmedError,
@@ -44,8 +45,6 @@ export function clearBackendStorage(backend: AuthBackend): void {
  * Signs out from other backends immediately without waiting
  */
 export async function isolateBackendSession(targetBackend: AuthBackend): Promise<void> {
-    console.log(`[Auth] Isolating to ${targetBackend} backend`);
-
     const otherBackends: AuthBackend[] = (['shop', 'beeyield', 'ceba'] as const).filter(
         b => b !== targetBackend
     );
@@ -54,7 +53,6 @@ export async function isolateBackendSession(targetBackend: AuthBackend): Promise
         otherBackends.forEach(backend => {
             const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
             if (client) {
-                console.log(`[Auth] Signing out from ${backend}`);
                 client.auth.signOut().catch(err => console.warn(`[Auth] Logout from ${backend} failed:`, err));
                 clearBackendStorage(backend);
             }
@@ -119,16 +117,31 @@ export async function completeSignupFlow(
             return { success: false, error: 'Backend not configured' };
         }
 
-        isolateBackendSession(backend);
+        void isolateBackendSession(backend).catch(() => {});
 
         const defaultReturnTo = getDefaultReturnTo(backend);
         const emailRedirectTo = getEmailVerificationRedirectUrl(backend, defaultReturnTo);
 
-        // Strip privileged fields from any caller-supplied metadata to block role injection
+        // Strip privileged fields from any caller-supplied metadata to block role/access injection
         const safeMeta: Record<string, any> = {};
         if (metadata && typeof metadata === 'object') {
             for (const [k, v] of Object.entries(metadata)) {
-                if (!['role', 'is_admin', 'isAdmin', 'status', 'shop_id', 'shopId'].includes(k)) {
+                if (
+                    ![
+                        'role',
+                        'is_admin',
+                        'isAdmin',
+                        'status',
+                        'shop_id',
+                        'shopId',
+                        'auth_backend',
+                        'beeyield_active',
+                        'shop_active',
+                        'ceba_active',
+                        'signup_source',
+                        'beeyield_access',
+                    ].includes(k)
+                ) {
                     safeMeta[k] = v;
                 }
             }
@@ -148,7 +161,9 @@ export async function completeSignupFlow(
                     role: enforcedRole,
                     is_admin: false,
                     auth_backend: backend,
-                    [`${backend}_active`]: true,
+                    beeyield_active: backend === 'beeyield',
+                    shop_active: backend === 'shop',
+                    signup_source: backend,
                 },
             },
         });
@@ -225,7 +240,6 @@ export async function completeSignupFlow(
             emailConfirmed: true,
         });
 
-        console.log(`[${backend}] Signup successful:`, cleanEmail);
         return { success: true, requiresEmailVerification: false, email: cleanEmail };
     } catch (error: any) {
         console.error(`[${backend}] Signup error:`, error);
@@ -243,6 +257,7 @@ export async function completeLoginFlow(
 ): Promise<{
     success: boolean;
     error?: string;
+    code?: string;
     needsMFA?: boolean;
     emailNotConfirmed?: boolean;
     email?: string;
@@ -254,9 +269,8 @@ export async function completeLoginFlow(
             return { success: false, error: 'Backend not configured' };
         }
 
-        isolateBackendSession(backend);
+        void isolateBackendSession(backend).catch(() => {});
 
-        console.log(`[${backend}] Signing in on Supabase:`, cleanEmail);
         const timeoutPromise = new Promise<{ data: any; error: any }>((_, reject) => {
             setTimeout(() => {
                 reject(new Error('Sign in request timed out. Please check your network connection and try again.'));
@@ -285,7 +299,6 @@ export async function completeLoginFlow(
         if (data.session === null && !error) {
             const { data: factorsData } = await client.auth.mfa.listFactors();
             if (factorsData?.totp && factorsData.totp.length > 0) {
-                console.log(`[${backend}] MFA required for user`);
                 return { success: false, error: undefined, needsMFA: true };
             }
         }
@@ -306,10 +319,29 @@ export async function completeLoginFlow(
             };
         }
 
+        // STRICT PORTAL ISOLATION: Verify BeeYield workspace entitlement before completing BeeYield login
+        if (backend === 'beeyield' && !isSoleAdminEmail(data.user.email)) {
+            const { data: profileRow, error: profileError } = await (client as any)
+                .from('profiles')
+                .select('beeyield_access')
+                .eq('id', data.user.id)
+                .maybeSingle();
+
+            if (profileError || profileRow?.beeyield_access !== true) {
+                await client.auth.signOut().catch(() => {});
+                clearBackendStorage('beeyield');
+                return {
+                    success: false,
+                    code: 'SHOP_ONLY_ACCOUNT',
+                    email: cleanEmail,
+                    error: 'This email is registered as a BeeYield Shop customer account and does not have BeeYield workspace access. Sign in at the Shop or activate a BeeYield beekeeper account.',
+                };
+            }
+        }
+
         localStorage.setItem(getBackendStorageKey(backend, 'auth:email'), cleanEmail);
         localStorage.setItem(getBackendStorageKey(backend, 'auth:backend'), backend);
 
-        console.log(`[${backend}] Login successful`);
         return { success: true };
     } catch (error: any) {
         console.error(`[${backend}] Login error:`, error);
@@ -322,16 +354,12 @@ export async function completeLoginFlow(
  */
 export async function completeLogoutFlow(backend: AuthBackend): Promise<void> {
     try {
-        console.log(`[${backend}] Starting logout`);
-
         const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
         if (client) {
             await client.auth.signOut();
         }
 
         clearBackendStorage(backend);
-
-        console.log(`[${backend}] Logout complete`);
     } catch (error) {
         console.error(`[${backend}] Logout error:`, error);
     }

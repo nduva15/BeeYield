@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Any, Optional
 from datetime import datetime
 
 # --- Products ---
@@ -46,7 +46,7 @@ class CartItem(CartItemAdd):
 class OrderItem(BaseModel):
     product_id: str
     variant_id: str
-    quantity: int
+    quantity: int = Field(..., ge=1, le=999)
 
 class OrderCreate(BaseModel):
     shipping_address: dict
@@ -69,6 +69,7 @@ class MpesaConfirmRequest(BaseModel):
     order_id: str
     mpesa_code: Optional[str] = None
     checkout_request_id: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class Order(OrderCreate):
@@ -78,6 +79,10 @@ class Order(OrderCreate):
     total_kes: float
     created_at: datetime
     payment_status: Optional[str] = "pending"
+    payment_method: Optional[str] = None
+    delivery_method: Optional[str] = "delivery"
+    shipping_address: dict = {}
+    items: list[Any] = []
 
 # --- Address ---
 class AddressBase(BaseModel):
@@ -125,7 +130,8 @@ class WalletTransaction(BaseModel):
     id: str
     type: str
     amount: float
-    description: str
+    description: Optional[str] = None
+    reference: Optional[str] = None
     reference_id: Optional[str] = None
     created_at: datetime
 

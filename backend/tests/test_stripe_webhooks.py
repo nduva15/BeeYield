@@ -54,17 +54,33 @@ def test_webhook_dispatches_payment_intent_and_subscription():
 
 
 def test_customer_portal_creates_session():
-    with (
-        patch.object(payments.settings, "STRIPE_SECRET_KEY", "sk_test_123"),
-        patch.object(
-            payments.stripe.billing_portal.Session,
-            "create",
-            return_value=SimpleNamespace(url="https://billing.stripe.com/p/session/test_123"),
-        ),
-    ):
-        resp = client.post(
+    with patch.object(payments.settings, "STRIPE_SECRET_KEY", "sk_test_123"):
+        # Unauthenticated request must be rejected (401/403)
+        unauth = client.post(
             "/api/v1/payments/customer-portal",
             json={"customer_id": "cus_test_123", "return_url": "https://beeyield.com/account/billing"},
         )
-        assert resp.status_code == 200
-        assert resp.json()["url"] == "https://billing.stripe.com/p/session/test_123"
+        assert unauth.status_code in (401, 403)
+
+    app.dependency_overrides[payments.security.get_current_user] = lambda: {
+        "sub": "usr-1",
+        "email": "buyer@beeyield.com",
+    }
+    try:
+        with (
+            patch.object(payments.settings, "STRIPE_SECRET_KEY", "sk_test_123"),
+            patch("app.db.supabase_db.db_select", new_callable=AsyncMock, return_value=[{"stripe_customer_id": "cus_test_123"}]),
+            patch.object(
+                payments.stripe.billing_portal.Session,
+                "create",
+                return_value=SimpleNamespace(url="https://billing.stripe.com/p/session/test_123"),
+            ),
+        ):
+            resp = client.post(
+                "/api/v1/payments/customer-portal",
+                json={"customer_id": "cus_test_123", "return_url": "https://beeyield.com/account/billing"},
+            )
+            assert resp.status_code == 200
+            assert resp.json()["url"] == "https://billing.stripe.com/p/session/test_123"
+    finally:
+        app.dependency_overrides.pop(payments.security.get_current_user, None)

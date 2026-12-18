@@ -78,8 +78,8 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
       },
       {
         id: 'whatsapp',
-        label: 'CEBA Messaging & Alerts',
-        description: 'WhatsApp, SMS, Telegram & iMessage alerts, proactive recipes & 2-way CEBA AI',
+        label: 'CEBA on WhatsApp',
+        description: 'Poke-style WhatsApp AI agent, QR/vCard phone setup & proactive alerts',
         icon: MessageCircle,
         aliases: ['whatsapp-alerts', 'whatsapp-ceba', 'ceba-messaging', 'messaging-hub'],
         keywords: [
@@ -87,9 +87,8 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
           'messaging',
           'alerts',
           'ceba',
-          'sms',
-          'telegram',
-          'imessage',
+          'qr',
+          'vcard',
           'recipes',
           'automations',
           'memory',

@@ -18,7 +18,10 @@ from app.services.ceba_context_engine import (
     ScopedContextPayload,
 )
 from app.services.ceba_router import ComplexityRouter
-from scripts.filter_distillation_dataset import BiosecurityRulesEngine
+try:
+    from backend.scripts.filter_distillation_dataset import BiosecurityRulesEngine
+except ModuleNotFoundError:
+    from scripts.filter_distillation_dataset import BiosecurityRulesEngine
 
 
 @pytest.fixture

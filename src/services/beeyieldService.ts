@@ -401,6 +401,7 @@ export interface SensorReading {
   battery_level?: number;
   // Flat accessors for common fields
   temperature?: number;
+  brood_temp?: number | null;
   humidity?: number;
   weight?: number;
   delta_w?: number;
@@ -842,6 +843,7 @@ export interface Hive {
   apiary_id?: string | null;
   farmer_id?: string | null;
   hive_code: string;
+  name?: string;
   hive_type?: string;
   bee_type?: string;
   frame_count?: number;
@@ -980,6 +982,7 @@ export interface BatchBlockchainStatus {
 export interface BatchView {
   id: string;
   batch_code: string;
+  hive_code?: string;
   honey_type?: string;
   harvest_date?: string;
   quantity_kg?: number;
@@ -1257,6 +1260,8 @@ export interface UserSettings {
 export interface UserSettingsUpdate {
   language?: string;
   unit_system?: "Metric" | "Imperial";
+  temp_unit?: "celsius" | "fahrenheit";
+  weight_unit?: "kg" | "lbs";
   theme?: "Light" | "Dark" | "System";
   timezone?: string;
   temp_threshold_high?: number;
@@ -2949,7 +2954,6 @@ export const beeyieldService = {
 
   async deleteApiary(id: string): Promise<{ error: any }> {
     try {
-      console.log(`[BeeYieldService] Attempting to delete apiary: ${id}`);
       await apiDelete(`beeyield/apiaries/${id}`);
       toast.success("Apiary removed");
       return { error: null };
@@ -3245,7 +3249,6 @@ export const beeyieldService = {
   async deleteNote(id: string): Promise<{ error: any }> {
     // 1. Try backend API
     try {
-      console.log(`[BeeYieldService] Attempting to delete note: ${id}`);
       await apiDelete(`beeyield/notes/${id}`);
     } catch (apiErr) {
       console.warn("deleteNote API failed, proceeding to Supabase / local:", apiErr);
@@ -3373,7 +3376,6 @@ export const beeyieldService = {
 
   async deleteHive(id: string): Promise<{ error: any }> {
     try {
-      console.log(`[BeeYieldService] Attempting to delete hive: ${id}`);
       await apiDelete(`beeyield/hives/${id}`);
       toast.success("Hive removed");
       return { error: null };

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, Printer, ArrowLeft, Download, CheckCircle2, MapPin, Phone, Mail, Globe, ShieldCheck, Package, Truck } from 'lucide-react';
+import { Loader2, Printer, ArrowLeft, Download, CheckCircle2, MapPin, Phone, Mail, Globe, ShieldCheck, Package, Truck, QrCode } from 'lucide-react';
 import { getOrder, downloadInvoice } from '@/services/shopService';
 import { toast } from 'sonner';
 import logo from '@/assets/Logo.png';
@@ -15,6 +16,7 @@ const Receipt = () => {
     const { user } = useAuth();
     const [order, setOrder] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
     useEffect(() => {
         const fetchOrder = async () => {
@@ -36,6 +38,14 @@ const Receipt = () => {
 
         fetchOrder();
     }, [orderId]);
+
+    useEffect(() => {
+        if (!order) return;
+        const traceUrl = `${window.location.origin}/traceability`;
+        QRCode.toDataURL(traceUrl, { width: 128, margin: 1 })
+            .then((url) => setQrDataUrl(url))
+            .catch(() => setQrDataUrl(''));
+    }, [order]);
 
     if (loading) {
         return (
@@ -73,14 +83,25 @@ const Receipt = () => {
         }
     };
 
-    const subtotal = Number(order.total_kes) / 1.16;
-    const vat = Number(order.total_kes) - subtotal;
+    const totalPaid = Number(order.total_kes ?? order.total_amount ?? 0);
+    const itemsSubtotal = Array.isArray(order.items)
+        ? order.items.reduce((sum: number, item: any) => {
+            const lineTotal = Number(item.total_price) || (Number(item.unit_price ?? item.price_at_purchase ?? 0) * Number(item.quantity || 1));
+            return sum + (Number.isFinite(lineTotal) ? lineTotal : 0);
+        }, 0)
+        : 0;
+    const subtotal = itemsSubtotal > 0 ? itemsSubtotal : Math.round(totalPaid / 1.16);
+    const discount = Number(order.discount_kes ?? order.discount ?? 0);
+    const shipping = Number(order.shipping_kes ?? order.delivery_cost ?? 0);
+    const vat = itemsSubtotal > 0
+        ? Math.max(0, Math.round(totalPaid - (subtotal - discount + shipping)))
+        : Math.max(0, totalPaid - subtotal);
 
     return (
         <BeeYieldPageShell className="min-h-screen bg-[#F1F5F9] py-12 px-4 print:bg-[#FFF9F0] print:py-0 print:px-0 p-0 m-0">
             {/* Toolbar */}
             <div className="max-w-4xl mx-auto mb-8 flex items-center justify-between print:hidden">
-                <Button variant="ghost" onClick={() => navigate(-1)} className="gap-2 text-slate-600 hover:text-[#1A1A1A] group">
+                <Button variant="ghost" onClick={() => navigate(user ? '/shop-dashboard' : -1 as any)} className="gap-2 text-slate-600 hover:text-[#1A1A1A] group">
                     <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to Dashboard
                 </Button>
                 <div className="flex gap-3">
@@ -193,8 +214,10 @@ const Receipt = () => {
                                                     </div>
                                                     <div className="space-y-1">
                                                         <h4 className="font-bold text-[#1A1A1A] text-lg leading-tight tracking-tight">{item.product_name}</h4>
-                                                        <p className="text-sm font-bold text-primary">{item.variant_size || 'Standard Jar'}</p>
-                                                        <p className="text-xs text-slate-400 max-w-xs line-clamp-1">Natural honey product from Makueni.</p>
+                                                        <p className="text-sm font-bold text-primary">{item.variant_size || 'Standard'}</p>
+                                                        {item.product?.description && (
+                                                            <p className="text-xs text-slate-500 max-w-xs line-clamp-1">{item.product.description}</p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </td>
@@ -216,20 +239,30 @@ const Receipt = () => {
 
                             {/* Calculation Table */}
                             <div className="w-full md:w-80 space-y-4">
-                                <div className="flex justify-between items-center text-slate-500 font-medium">
-                                    <span>Subtotal (Net)</span>
+                                <div className="flex justify-between items-center text-slate-600 font-medium">
+                                    <span>Subtotal</span>
                                     <span className="font-bold">{formatCurrency(subtotal)}</span>
                                 </div>
-                                <div className="flex justify-between items-center text-slate-500 font-medium">
+                                {discount > 0 && (
+                                    <div className="flex justify-between items-center text-emerald-700 font-medium">
+                                        <span>Discount</span>
+                                        <span className="font-bold">-{formatCurrency(discount)}</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between items-center text-slate-600 font-medium">
+                                    <span>Shipping</span>
+                                    <span className="font-bold">{shipping > 0 ? formatCurrency(shipping) : 'Free'}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-slate-600 font-medium">
                                     <div className="flex items-center gap-1.5">
-                                        VAT <span className="text-xs bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">16%</span>
+                                        Tax / VAT <span className="text-xs bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">16%</span>
                                     </div>
                                     <span className="font-bold">{formatCurrency(vat)}</span>
                                 </div>
                                 <div className="pt-6 border-t font-bold text-[#1A1A1A]">
                                     <div className="flex justify-between items-center text-2xl tracking-tighter">
                                         <span>Total Paid</span>
-                                        <span className="text-primary">{formatCurrency(Number(order.total_kes))}</span>
+                                        <span className="text-primary">{formatCurrency(totalPaid)}</span>
                                     </div>
                                     <p className="text-right text-xs text-slate-400 mt-2">Inclusive of all taxes</p>
                                 </div>
@@ -237,29 +270,36 @@ const Receipt = () => {
                         </div>
 
                         {/* Traceability Seal */}
-                        <div className="mt-16 bg-[#1e293b] rounded-2xl p-8 text-[#1A1A1A] relative overflow-hidden group">
+                        <div className="mt-16 bg-[#1e293b] rounded-2xl p-8 text-white relative overflow-hidden group">
                             <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:scale-150 transition-transform duration-1000" />
 
                             <div className="flex flex-col md:flex-row items-center gap-8 relative z-10">
-                                <div className="w-24 h-24 bg-[#F4D03F]/10 rounded-2xl flex items-center justify-center backdrop-blur-md border border-[#F4D03F]/40">
-                                    <div className="w-16 h-16 bg-[#FFF9F0] rounded-lg flex items-center justify-center">
-                                        {/* Mock QR */}
-                                        <div className="grid grid-cols-2 gap-1 p-2">
-                                            <div className="w-4 h-4 bg-[#FFF9F0]" />
-                                            <div className="w-4 h-4 bg-[#FFF9F0]" />
-                                            <div className="w-4 h-4 bg-[#FFF9F0]" />
-                                            <div className="w-4 h-4 border-2 border-slate-900" />
+                                <Link
+                                    to="/traceability"
+                                    aria-label="Open Hive-to-Jar Traceability"
+                                    className="w-24 h-24 bg-[#F4D03F]/15 rounded-2xl flex items-center justify-center backdrop-blur-md border border-[#F4D03F]/40 hover:scale-105 transition-transform shrink-0"
+                                >
+                                    {qrDataUrl ? (
+                                        <img src={qrDataUrl} alt="Traceability QR Code" className="w-20 h-20 rounded-lg bg-white p-1" />
+                                    ) : (
+                                        <div className="w-16 h-16 bg-white rounded-lg flex items-center justify-center text-slate-900">
+                                            <QrCode className="w-10 h-10" />
                                         </div>
-                                    </div>
-                                </div>
+                                    )}
+                                </Link>
                                 <div className="flex-1 text-center md:text-left">
-                                    <h3 className="text-xl font-bold mb-2 flex items-center justify-center md:justify-start gap-2">
-                                        Honey History Verification <ShieldCheck className="w-5 h-5 text-primary" />
+                                    <h3 className="text-xl font-bold text-white mb-2 flex items-center justify-center md:justify-start gap-2">
+                                        Honey History Verification <ShieldCheck className="w-5 h-5 text-[#F4D03F]" />
                                     </h3>
-                                    <p className="text-slate-400 text-sm leading-relaxed max-w-xl">
-                                        This honey is verified through our system. Scan the QR code or use the Transaction ID to trace your jar's journey from our hives in Kibwezi to your doorstep.
-                                        <span className="text-primary font-bold block mt-1 hover:underline cursor-pointer">View Verified Journey →</span>
+                                    <p className="text-slate-300 text-sm leading-relaxed max-w-xl">
+                                        This order is linked to our Hive-to-Jar verification registry. Scan the QR code or use Transaction ID <span className="font-mono font-bold text-white">#{order.order_number}</span> to trace your batch from our Kibwezi apiaries.
                                     </p>
+                                    <Link
+                                        to="/traceability"
+                                        className="text-[#F4D03F] font-bold inline-block mt-2 text-sm hover:underline"
+                                    >
+                                        View Verified Journey →
+                                    </Link>
                                 </div>
                             </div>
                         </div>
@@ -267,14 +307,14 @@ const Receipt = () => {
                 </CardContent>
             </Card>
 
-            <div className="text-center mt-12 text-slate-400 text-sm font-medium print:hidden">
+            <div className="text-center mt-12 text-slate-500 text-sm font-medium print:hidden">
                 <p>&copy; {new Date().getFullYear()} BeeYield Limited. All Rights Reserved.</p>
-                <div className="flex justify-center gap-6 mt-4 opacity-50">
-                    <span>Privacy Policy</span>
+                <div className="flex justify-center gap-6 mt-4">
+                    <Link to="/privacy" className="hover:text-slate-900 hover:underline transition-colors">Privacy Policy</Link>
                     <span>•</span>
-                    <span>Terms of Service</span>
+                    <Link to="/terms" className="hover:text-slate-900 hover:underline transition-colors">Terms of Service</Link>
                     <span>•</span>
-                    <span>Support</span>
+                    <Link to="/shop-dashboard?tab=support" className="hover:text-slate-900 hover:underline transition-colors">Support</Link>
                 </div>
             </div>
         </BeeYieldPageShell>

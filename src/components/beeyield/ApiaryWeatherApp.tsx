@@ -357,6 +357,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
 
       if (
         !sunsetInserted &&
+        sunsetStr &&
         sunsetMins !== null &&
         hMins !== null &&
         nextMins !== null &&

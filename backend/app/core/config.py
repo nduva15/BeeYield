@@ -132,6 +132,14 @@ class Settings(BaseSettings):
     ETIMS_BASE_URL: str = "https://etims-sandbox.kra.go.ke/api/v1"
     ETIMS_VSCU_SERIAL: str = ""
 
+    # ============ WHATSAPP CLOUD API v27.0 & RABBITMQ ============
+    META_GRAPH_API_VERSION: str = Field(default="v27.0")
+    RABBITMQ_URL: Optional[str] = Field(default=None)
+    WHATSAPP_VERIFY_TOKEN: Optional[str] = Field(default=None)
+    WHATSAPP_APP_SECRET: Optional[str] = Field(default=None)
+    WHATSAPP_ACCESS_TOKEN: Optional[str] = Field(default=None)
+    WHATSAPP_PHONE_NUMBER_ID: Optional[str] = Field(default=None)
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         env_file=".env",

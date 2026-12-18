@@ -39,16 +39,16 @@ export const glass = {
     modalCard: 'rounded-xl border border-border bg-card shadow-lg overflow-hidden max-w-2xl w-full relative',
 
     /** Primary Button */
-    btnPrimary: 'h-9 px-3.5 sm:px-4 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-medium shadow-xs transition-colors gap-2 inline-flex items-center justify-center border border-[#1B9157]/30 whitespace-nowrap max-w-full select-none',
+    btnPrimary: 'h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-semibold shadow-xs transition-colors gap-2 inline-flex items-center justify-center border border-[#1B9157]/30 whitespace-nowrap max-w-full select-none',
 
     /** Secondary Button */
-    btnSecondary: 'h-9 px-3 sm:px-4 rounded-lg bg-card border border-border text-foreground hover:bg-muted/60 transition-colors text-sm font-medium inline-flex items-center gap-2 justify-center whitespace-nowrap max-w-full select-none shadow-xs',
+    btnSecondary: 'h-10 px-4 rounded-xl bg-card border border-border text-foreground hover:bg-muted/60 transition-colors text-sm font-semibold inline-flex items-center gap-2 justify-center whitespace-nowrap max-w-full select-none shadow-xs',
 
     /** Form Input */
-    input: 'h-9 rounded-lg border border-border bg-background text-sm text-foreground transition-colors focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3 placeholder:text-muted-foreground/60',
+    input: 'h-10 rounded-xl border border-border bg-background text-sm text-foreground transition-colors focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3 placeholder:text-muted-foreground/60',
 
     /** Select Trigger */
-    select: 'h-9 rounded-lg border border-border bg-background text-sm text-foreground focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3',
+    select: 'h-10 rounded-xl border border-border bg-background text-sm text-foreground focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3',
 
     /** Select Dropdown */
     selectContent: 'rounded-xl border border-border bg-popover text-popover-foreground shadow-lg p-1.5 min-w-[180px]',
@@ -139,9 +139,10 @@ interface GlassStatCardProps {
     icon: LucideIcon;
     index?: number;
     color?: string;
+    sub?: string;
 }
 
-export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon: Icon, index = 0, color = "text-primary" }) => (
+export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon: Icon, index = 0, color = "text-primary", sub }) => (
     <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -159,6 +160,11 @@ export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon
                 <h3 className="text-xl sm:text-2xl font-extrabold font-sans text-foreground tabular-nums tracking-tight leading-none truncate">
                     {value}
                 </h3>
+                {sub && (
+                    <p className="mt-1.5 text-xs text-muted-foreground truncate">
+                        {sub}
+                    </p>
+                )}
             </div>
         </div>
     </motion.div>
@@ -216,8 +222,9 @@ export const GlassModal: React.FC<GlassModalProps> = ({
                             </div>
                             {!hideClose && (
                                 <button
+                                    type="button"
                                     onClick={onClose}
-                                    className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-accent/10 transition-all"
+                                    className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center hover:bg-accent/10 transition-all"
                                     aria-label="Close"
                                     title="Close"
                                 >
@@ -303,25 +310,27 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-border">
                     <button
+                        type="button"
                         onClick={onClose}
-                        className={cn(glass.btnSecondary, "h-11 px-6 text-xs font-bold")}
+                        className={cn(glass.btnSecondary, "h-10 px-5 rounded-xl text-sm font-semibold")}
                         disabled={isLoading}
                     >
                         {cancelLabel}
                     </button>
                     <button
+                        type="button"
                         onClick={onConfirm}
                         disabled={isLoading}
                         className={cn(
-                            "h-11 px-8 rounded-xl font-bold text-xs transition-all flex items-center gap-2 shadow-xl",
+                            "h-10 px-5 rounded-xl text-sm font-semibold transition-all inline-flex items-center justify-center gap-2 shadow-sm",
                             config.btnClass,
                             isLoading && "opacity-50 cursor-not-allowed"
                         )}
                     >
                         {isLoading ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <RefreshCw className="w-4 h-4 animate-spin" />
                         ) : (
-                            <Check className="w-3.5 h-3.5" />
+                            <Check className="w-4 h-4" />
                         )}
                         {confirmLabel}
                     </button>

@@ -3,52 +3,29 @@ import { cn } from "@/lib/utils";
 import {
   Home,
   LogIn,
-  Calendar,
   Calculator,
   Sprout,
   Flower2,
   Target,
-  Box,
   Check,
   CheckSquare,
   Compass,
-  Layers,
   Search,
-  Bell,
   Settings,
   ChevronDown,
   Plus,
   LogOut,
   Sun,
   Moon,
-  Activity,
-  ShieldCheck,
   Hexagon,
-  Command,
   Menu,
-  Lock,
-  Unlock,
-  LayoutGrid,
   ClipboardList,
-  Award,
   MapPin,
   Navigation,
-  Bot,
-  Brain,
-  Heart,
-  Volume2,
   Bug,
   Sparkles,
-  Gauge,
-  Cpu,
-  Scale,
-  Zap,
-  Puzzle,
   LifeBuoy,
-  Plane,
   HeartPulse,
-  Info,
-  Download,
   Plug,
   Package,
   AudioLines,
@@ -56,6 +33,9 @@ import {
   Tag,
   Camera,
   Globe,
+  Wifi,
+  WifiOff,
+  ScanEye,
 } from "lucide-react";
 import { NavItem } from "./DashboardSidebar";
 import { useAuth } from "@/hooks/use-auth";
@@ -70,13 +50,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { beeyieldService, SensorAlert } from "@/services/beeyieldService";
-import { formatDistanceToNow } from "date-fns";
-import { motion, AnimatePresence } from "framer-motion";
 import AddApiaryModal from "@/components/AddApiaryModal";
 import { AddHiveModal } from "@/components/AddHiveModal";
 import NewRecordModal from "./NewRecordModal";
@@ -94,7 +71,6 @@ import { NotificationsPopover } from "./NotificationsPopover";
 import { findNavItem } from "@/config/beeyieldNavigation";
 import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
 import { DashboardCommandPalette } from "./DashboardCommandPalette";
-import { Wifi, WifiOff, ScanEye } from "lucide-react";
 
 
 interface DashboardHeaderProps {
@@ -485,7 +461,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Global Active Apiary & Hive Context Switcher */}
         {workspace && workspace.apiaries.length > 0 && (
-          <div className="hidden md:flex items-center gap-1 bg-stone-100/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 rounded-xl px-2 py-1">
+          <div className="hidden md:flex items-center gap-1.5 h-9 sm:h-10 bg-stone-100/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 rounded-xl px-2.5">
             <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <select
               aria-label="Active workspace apiary"
@@ -513,7 +489,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   </option>
                   {workspace.apiaryHives.map((h) => (
                     <option key={h.id} value={h.id} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
-                      {h.hive_code || h.name}
+                      {h.hive_code || (h as { name?: string }).name || h.id}
                     </option>
                   ))}
                 </select>
@@ -528,7 +504,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             type="button"
             onClick={() => handleTabSelect("hive-health")}
             className={cn(
-              "hidden 2xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
+              "hidden 2xl:inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
               !workspace.online
                 ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
                 : workspace.systemStatus?.vision.onnx_deployed || workspace.systemStatus?.acoustic.checkpoint_loaded
@@ -556,7 +532,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-stone-100/80 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 rounded-2xl w-44 transition-all text-left cursor-pointer"
+          className="hidden xl:flex items-center gap-2 h-10 px-3 bg-stone-100/80 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 rounded-xl w-44 transition-all text-left cursor-pointer"
           aria-label="Open Command Palette"
           title="Jump to any tool, apiary, or hive (Ctrl+K)"
         >
@@ -577,7 +553,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 dark:hover:border-amber-500/50 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 h-9 sm:h-10 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 dark:hover:border-amber-500/50 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer shrink-0"
               aria-label="Switch dashboard language"
               title="Switch language (English / Kiswahili / Suomi)"
             >
@@ -627,7 +603,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               setIsNewRecordModalOpen(true);
             }
           }}
-          className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:h-10 sm:px-4 rounded-xl sm:rounded-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold shadow-xs hover:shadow-md transition-all duration-150 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/30 touch-manipulation shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:h-10 sm:px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-xs sm:text-sm font-semibold shadow-xs hover:shadow-md transition-all duration-150 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1B9157]/30 touch-manipulation shrink-0"
           aria-label="Create new record"
           title="Create new record (Add Hive Colony or Add Apiary Site)"
         >
@@ -722,7 +698,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <div className="p-3 mb-2 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 dark:border-amber-500/15">
               <div className="flex items-center gap-3">
                 <div
-                  onSelect={() => {
+                  onClick={() => {
                     requestAnimationFrame(() => {
                       React.startTransition(() => {
                         setIsAvatarPickerOpen(true);

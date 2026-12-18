@@ -354,3 +354,81 @@ async def subscribe_newsletter(
         return {"status": "success", "message": "Welcome to BeeYield! You're now subscribed to our newsletter."}
 
 
+@router.post("/impact-report", response_model=dict)
+async def request_impact_report(
+    request_in: schemas.ImpactReportRequestCreate,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    token: Optional[str] = Depends(get_token),
+):
+    """
+    Subscribe requester to newsletter and optionally email the 2026 Impact/ESG Report PDF.
+    """
+    try:
+        client_ip = request.client.host if request.client else "unknown"
+        if not check_rate_limit(client_ip + ":impact_report", limit_seconds=5):
+            raise HTTPException(status_code=429, detail="Rate limit exceeded. Please try again soon.")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
+    is_esg = (request_in.report_type or "impact").lower() == "esg"
+    report_label = "2026 ESG Report" if is_esg else "2026 Impact Report"
+    db_data = {
+        "email": request_in.email,
+        "first_name": request_in.first_name,
+        "source": "esg_report" if is_esg else "impact_report",
+    }
+
+    try:
+        result = await db_upsert(
+            "newsletter_subscribers",
+            {k: v for k, v in db_data.items() if v is not None},
+            on_conflict="email",
+            merge_duplicates=False,
+            token=_public_form_db_token(token),
+        )
+        if not result.get("success"):
+            raise RuntimeError(result.get("error", "impact report newsletter upsert failed"))
+    except Exception as e:
+        print(f"[WARNING] DB Connection Failed (Impact Report): {e}")
+        success = await _save_offline("impact_report_subscription", db_data)
+        if not success:
+            raise HTTPException(status_code=500, detail="Could not process impact report request.")
+
+    email_sent = False
+    try:
+        resend_key = os.getenv("RESEND_API_KEY", "").strip()
+        if resend_key and resend_key != "REPLACE_WITH_YOUR_RESEND_KEY":
+            from api._forms import _send_impact_report_via_resend
+
+            email_sent = _send_impact_report_via_resend(
+                request_in.email,
+                request_in.first_name,
+                request_in.pdf_base64,
+                is_esg=is_esg,
+            )
+        else:
+            background_tasks.add_task(
+                email.send_email,
+                request_in.email,
+                f"Your BeeYield {report_label}",
+                f"Hi {request_in.first_name or 'there'},\n\nThank you for requesting the BeeYield {report_label}. You have also been subscribed to BeeYield updates.\n\nWarm regards,\nThe BeeYield Team",
+            )
+    except Exception as email_err:
+        print(f"[WARNING] Impact report email delivery failed: {email_err}")
+
+    message = (
+        f"Your {report_label} has been emailed to you, and you're now subscribed to our newsletter."
+        if email_sent
+        else f"You're subscribed to our newsletter! Your {report_label} PDF is downloading now."
+    )
+    return {
+        "status": "success",
+        "email_sent": email_sent,
+        "subscribed": True,
+        "message": message,
+    }
+
+

@@ -161,9 +161,13 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                     }
 
                     if (setupIntent?.status === 'succeeded') {
+                        const paymentMethodObj =
+                            typeof setupIntent.payment_method === 'object' && setupIntent.payment_method !== null
+                                ? setupIntent.payment_method
+                                : null;
                         const paymentMethodId = typeof setupIntent.payment_method === 'string'
                             ? setupIntent.payment_method
-                            : setupIntent.payment_method?.id;
+                            : paymentMethodObj?.id;
 
                         setVaultedCard({
                             paymentMethodId,
@@ -174,6 +178,10 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                             id: setupIntent.id,
                             paymentMethodId,
                             setupIntentId: setupIntent.id,
+                            last4: paymentMethodObj?.card?.last4,
+                            brand: paymentMethodObj?.card?.brand,
+                            exp_month: paymentMethodObj?.card?.exp_month,
+                            exp_year: paymentMethodObj?.card?.exp_year,
                         });
                         toast.success('Card vaulted successfully!');
                         cardElement.clear();
@@ -182,7 +190,6 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                         setCardError(null);
                     }
                 } else {
-                    // Fallback to client-side Stripe PaymentMethod creation
                     const { error, paymentMethod } = await stripe.createPaymentMethod({
                         type: 'card',
                         card: cardElement,
@@ -200,25 +207,6 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                             paymentMethodId: paymentMethod.id,
                         });
 
-                        // Cache in local vault
-                        try {
-                            const existing = JSON.parse(localStorage.getItem('beeyield_vaulted_cards') || '[]');
-                            const newCard = {
-                                id: paymentMethod.id,
-                                stripe_payment_method_id: paymentMethod.id,
-                                last4: paymentMethod.card?.last4 || '4242',
-                                brand: paymentMethod.card?.brand || 'visa',
-                                provider: (paymentMethod.card?.brand || 'VISA').toUpperCase(),
-                                expiry_month: paymentMethod.card?.exp_month || 12,
-                                expiry_year: paymentMethod.card?.exp_year || 2030,
-                                card_holder_name: cardholderName,
-                                created_at: new Date().toISOString()
-                            };
-                            localStorage.setItem('beeyield_vaulted_cards', JSON.stringify([newCard, ...existing]));
-                        } catch (e) {
-                            console.warn('Could not cache card in localStorage', e);
-                        }
-
                         onSuccess?.({
                             id: paymentMethod.id,
                             paymentMethodId: paymentMethod.id,
@@ -227,7 +215,7 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                             exp_month: paymentMethod.card?.exp_month,
                             exp_year: paymentMethod.card?.exp_year,
                         });
-                        toast.success('Card verified and vaulted!');
+                        toast.success('Card verified!');
                         cardElement.clear();
                         setCardholderName('');
                         setCardComplete(false);
@@ -253,12 +241,21 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                 }
 
                 if (paymentIntent?.status === 'succeeded') {
+                    const paymentMethodObj =
+                        typeof paymentIntent.payment_method === 'object' && paymentIntent.payment_method !== null
+                            ? paymentIntent.payment_method
+                            : null;
+                    const paymentMethodId = typeof paymentIntent.payment_method === 'string'
+                        ? paymentIntent.payment_method
+                        : paymentMethodObj?.id;
+
                     onSuccess?.({
                         id: paymentIntent.id,
-                        last4: '',
-                        brand: 'card',
-                        exp_month: 0,
-                        exp_year: 0,
+                        paymentMethodId,
+                        last4: paymentMethodObj?.card?.last4,
+                        brand: paymentMethodObj?.card?.brand,
+                        exp_month: paymentMethodObj?.card?.exp_month,
+                        exp_year: paymentMethodObj?.card?.exp_year,
                     });
                     toast.success('Payment successful!');
                 }

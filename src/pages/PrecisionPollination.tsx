@@ -166,8 +166,8 @@ const PrecisionPollination = () => {
               Simple idea: pay for active, healthy bees—not empty wooden boxes. We count live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-              <Button size="lg" className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-beeyield-green-dark transition-all shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
-                Get a Free Consultation <ArrowRight className="ml-2 h-4 w-4" />
+              <Button size="lg" className="shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
+                Get a Free Consultation <ArrowRight className="h-4 w-4" />
               </Button>
             </motion.div>
           </div>

@@ -118,7 +118,9 @@ import {
   fetchLiveWeather,
   getDynamicFallbackWeather,
   getWeatherMeta as getServiceWeatherMeta,
+  type LiveWeatherData,
 } from "@/services/weatherService";
+export type { LiveWeatherData };
 import ApisenseHarvestWeightCard from "@/components/beeyield/ApisenseHarvestWeightCard";
 
 export interface ApiarySite {
@@ -138,29 +140,6 @@ export interface ApiarySite {
   notes?: string;
   created_at: string;
   add_mode?: "with_devices" | "without_devices";
-}
-
-export interface LiveWeatherData {
-  currentTemp: number;
-  currentHumidity: number;
-  currentWind: number;
-  weatherCode: number;
-  conditionText: string;
-  todayMin: number;
-  todayMax: number;
-  hourly: Array<{
-    time: string;
-    temp: number;
-    code: number;
-  }>;
-  daily: Array<{
-    day: string;
-    min: number;
-    max: number;
-    code: number;
-  }>;
-  lastUpdated: string;
-  source: string;
 }
 
 export interface HiveHarvestBatch {
@@ -9488,7 +9467,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
                       width: `${widthPct}%`,
                     }}
                   >
-                    {dIdx === 0 && effectiveWeather.currentTemp !== undefined && (
+                    {dIdx === 0 && effectiveWeather && effectiveWeather.currentTemp !== undefined && (
                       <span
                         className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white border border-orange-500 shadow"
                         style={{

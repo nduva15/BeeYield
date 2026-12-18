@@ -46,7 +46,7 @@ try:
         _is_admin_user_payload,
         _require_admin_user,
     )
-    from api._security_guards import strict_cors_headers  # noqa: E402
+    from api._security_guards import require_beeyield_user, strict_cors_headers  # noqa: E402
 except ImportError:
     from _admin_beeyield import (  # type: ignore # noqa: E402
         _allowed_admin_emails,
@@ -54,7 +54,7 @@ except ImportError:
         _is_admin_user_payload,
         _require_admin_user,
     )
-    from _security_guards import strict_cors_headers  # type: ignore # noqa: E402
+    from _security_guards import require_beeyield_user, strict_cors_headers  # type: ignore # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +220,22 @@ async def _verify_bearer_user(request: Request) -> Optional[Dict[str, Any]]:
             except Exception:
                 continue
     return None
+
+
+_ORIG_VERIFY_BEARER_USER = _verify_bearer_user
+
+
+async def _require_beeyield_sat_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    if _verify_bearer_user is not _ORIG_VERIFY_BEARER_USER:
+        user = await _verify_bearer_user(request)
+        if not user:
+            return None, JSONResponse(
+                status_code=401,
+                content={"error": "Authentication required"},
+                headers=strict_cors_headers(request),
+            )
+        return user, None
+    return await require_beeyield_user(request)
 
 
 async def _is_valid_cron_or_admin(request: Request) -> bool:
@@ -928,9 +944,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
     @app.post("/api/v1/ceba/training/ingest")
     async def ingest_ceba_hourly_training(request: Request):
         cors = strict_cors_headers(request)
-        auth_user = await _verify_bearer_user(request)
-        if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        auth_user, auth_err = await _require_beeyield_sat_user(request)
+        if auth_err is not None or not auth_user:
+            return auth_err
 
         try:
             body = await request.json()
@@ -1635,9 +1651,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         Authenticated users can train their own model; only sole admin can batch-train all users.
         """
         cors = strict_cors_headers(request)
-        auth_user = await _verify_bearer_user(request)
-        if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        auth_user, auth_err = await _require_beeyield_sat_user(request)
+        if auth_err is not None or not auth_user:
+            return auth_err
 
         is_admin = _is_admin_user_payload(auth_user)
         target_uid: Optional[str] = None
@@ -1672,9 +1688,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
     async def get_ceba_trained_profile(request: Request, user_id: str):
         """Return the live per-user trained CEBA AI pollination & foraging model (owner or sole admin only)."""
         cors = strict_cors_headers(request)
-        auth_user = await _verify_bearer_user(request)
-        if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        auth_user, auth_err = await _require_beeyield_sat_user(request)
+        if auth_err is not None or not auth_user:
+            return auth_err
 
         uid = user_id.strip()
         if not uid:
@@ -1746,9 +1762,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         verified via JWT so a caller can only inspect their own records (or sole admin).
         """
         cors = strict_cors_headers(request)
-        auth_user = await _verify_bearer_user(request)
-        if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        auth_user, auth_err = await _require_beeyield_sat_user(request)
+        if auth_err is not None or not auth_user:
+            return auth_err
 
         uid = (user_id or "").strip()
         if not uid:

@@ -15,10 +15,16 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 import uuid
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # pragma: no cover
+    ZoneInfo = None  # type: ignore
 
 import httpx
 
@@ -29,6 +35,74 @@ except ImportError:
 
 logger = logging.getLogger("beeyield.ceba_recipes")
 
+MAX_DAILY_PROACTIVE_PER_USER = 6
+WHATSAPP_24H_WINDOW_SECONDS = 24 * 3600
+
+DEFAULT_QUICK_REPLY_BUTTONS: List[str] = [
+    "Show Hive Data",
+    "Log Inspection",
+    "Snooze 24h",
+]
+
+WHATSAPP_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
+    "hive_critical_alert": {
+        "template_name": "hive_critical_alert",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+    "daily_apiary_brief": {
+        "template_name": "daily_apiary_brief",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+    "inspection_reminder": {
+        "template_name": "inspection_reminder",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+    "harvest_readiness": {
+        "template_name": "harvest_readiness",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+    "sensor_offline_warning": {
+        "template_name": "sensor_offline_warning",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+    "media_diagnostic_alert": {
+        "template_name": "media_diagnostic_alert",
+        "category": "UTILITY",
+        "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+    },
+}
+
+_FALLBACK_TZ_OFFSETS_MIN: Dict[str, int] = {
+    "utc": 0,
+    "etc/utc": 0,
+    "gmt": 0,
+    "africa/nairobi": 180,
+    "africa/kampala": 180,
+    "africa/dar_es_salaam": 180,
+    "africa/addis_ababa": 180,
+    "africa/mogadishu": 180,
+    "africa/juba": 120,
+    "africa/kigali": 120,
+    "africa/bujumbura": 120,
+    "africa/johannesburg": 120,
+    "africa/cairo": 120,
+    "africa/lagos": 60,
+    "africa/accra": 0,
+    "eat": 180,
+    "east africa time": 180,
+    "cat": 120,
+    "wat": 60,
+    "europe/london": 0,
+    "america/new_york": -300,
+    "america/chicago": -360,
+    "america/los_angeles": -480,
+}
+
 VALID_TRIGGER_TYPES = frozenset(
     {
         "schedule",
@@ -37,6 +111,9 @@ VALID_TRIGGER_TYPES = frozenset(
         "forage_dearth",
         "task_due",
         "webhook_event",
+        "media_diagnostic",
+        "vision_pathology",
+        "acoustic_anomaly",
     }
 )
 VALID_ACTION_TYPES = frozenset(
@@ -46,6 +123,8 @@ VALID_ACTION_TYPES = frozenset(
         "create_task",
         "add_note",
         "run_ceba_prompt",
+        "escalate_agronomist",
+        "send_template",
     }
 )
 VALID_CHANNEL_PREFS = frozenset({"auto", "whatsapp", "sms", "telegram", "imessage"})
@@ -113,7 +192,82 @@ RECIPE_PRESETS: List[Dict[str, Any]] = [
     },
 ]
 
-_PRESETS_BY_SLUG: Dict[str, Dict[str, Any]] = {p["slug"]: p for p in RECIPE_PRESETS}
+# Extended multimodal & harvest presets (6th & 7th presets; indexed in _PRESETS_BY_SLUG
+# and ALL_RECIPE_PRESETS while preserving the 5 core slugs in RECIPE_PRESETS for
+# strict backwards compatibility with existing API consumers and tests).
+MULTIMODAL_RECIPE_PRESETS: List[Dict[str, Any]] = [
+    {
+        "slug": "multimodal_hive_anomaly_alert",
+        "name": "Multimodal Hive Anomaly Alert",
+        "description": (
+            "Fires on high-severity FrameSense Varroa/brood pathology or EdgeSound "
+            "swarming/queenless acoustic diagnostics and sends the hive_critical_alert "
+            "Meta Utility Template with Quick Reply buttons."
+        ),
+        "trigger_type": "media_diagnostic",
+        "schedule_hour": None,
+        "condition_json": {
+            "severity_in": ["high", "critical"],
+            "pathologies": [
+                "varroa",
+                "varroa_mite",
+                "afb",
+                "efb",
+                "chalkbrood",
+                "brood_disease",
+                "small_hive_beetle",
+            ],
+            "acoustic_anomalies": [
+                "swarming",
+                "swarm_prep",
+                "queenless",
+                "piping",
+                "roaring",
+                "distress",
+            ],
+            "min_confidence": 0.65,
+        },
+        "action_type": "send_template",
+        "action_payload": {
+            "category": "hive_alert",
+            "template_name": "hive_critical_alert",
+            "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+        },
+        "cooldown_minutes": 180,
+    },
+    {
+        "slug": "harvest_readiness_watch",
+        "name": "Harvest Readiness Watch",
+        "description": (
+            "Fires when peak floral NDVI/bloom aligns with strong colony readiness "
+            "and dispatches the harvest_readiness Meta Utility Template."
+        ),
+        "trigger_type": "forage_dearth",
+        "schedule_hour": None,
+        "condition_json": {
+            "ndvi_gte": 0.55,
+            "bloom_stage": "peak",
+            "require_strong_colony": True,
+        },
+        "action_type": "send_template",
+        "action_payload": {
+            "category": "proactive_recipe",
+            "template_name": "harvest_readiness",
+            "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
+        },
+        "cooldown_minutes": 1440,
+    },
+]
+
+ALL_RECIPE_PRESETS: List[Dict[str, Any]] = [*RECIPE_PRESETS, *MULTIMODAL_RECIPE_PRESETS]
+
+_PRESETS_BY_SLUG: Dict[str, Dict[str, Any]] = {p["slug"]: p for p in ALL_RECIPE_PRESETS}
+
+
+def list_preset_recipes(*, include_multimodal: bool = True) -> List[Dict[str, Any]]:
+    """Return built-in recipe presets (5 core or all 7 including multimodal & harvest)."""
+    source = ALL_RECIPE_PRESETS if include_multimodal else RECIPE_PRESETS
+    return [dict(p) for p in source]
 
 _MEM_AUTOMATIONS_BY_USER: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_PROACTIVE_RUNS: Dict[str, List[Dict[str, Any]]] = {}
@@ -276,6 +430,87 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "channel_preference": channel_pref,
             "schedule_hour": None,
             "cooldown_minutes": 60,
+        }
+
+    # 5b. Multimodal vision / acoustic / media diagnostics
+    inferred_action = "escalate_agronomist" if ("agronomist" in low or "escalate" in low) else "send_template"
+    if any(k in low for k in ("varroa", "brood disease", "framesense", "chalkbrood", "afb", "efb", "vision pathology")):
+        action_payload.setdefault("category", "hive_alert")
+        action_payload.setdefault("template_name", "hive_critical_alert")
+        action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
+        return {
+            "name": raw[:80] if raw else "Vision Pathology Alert",
+            "description": raw,
+            "source": "natural_language",
+            "trigger_type": "vision_pathology",
+            "condition_json": {"severity_in": ["high", "critical"], "min_confidence": 0.65},
+            "natural_language_rule": raw,
+            "action_type": inferred_action,
+            "action_payload": action_payload,
+            "channel_preference": channel_pref,
+            "schedule_hour": None,
+            "cooldown_minutes": 180,
+        }
+
+    if any(k in low for k in ("swarming", "queenless", "edgesound", "acoustic anomaly", "piping", "buzz anomaly")):
+        action_payload.setdefault("category", "hive_alert")
+        action_payload.setdefault("template_name", "hive_critical_alert")
+        action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
+        return {
+            "name": raw[:80] if raw else "Acoustic Anomaly Alert",
+            "description": raw,
+            "source": "natural_language",
+            "trigger_type": "acoustic_anomaly",
+            "condition_json": {"severity_in": ["high", "critical"], "min_confidence": 0.65},
+            "natural_language_rule": raw,
+            "action_type": inferred_action,
+            "action_payload": action_payload,
+            "channel_preference": channel_pref,
+            "schedule_hour": None,
+            "cooldown_minutes": 180,
+        }
+
+    if any(k in low for k in ("media diagnostic", "hive anomaly", "multimodal")):
+        action_payload.setdefault("category", "hive_alert")
+        action_payload.setdefault("template_name", "media_diagnostic_alert")
+        action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
+        return {
+            "name": raw[:80] if raw else "Multimodal Diagnostic Alert",
+            "description": raw,
+            "source": "natural_language",
+            "trigger_type": "media_diagnostic",
+            "condition_json": {"severity_in": ["high", "critical"], "min_confidence": 0.65},
+            "natural_language_rule": raw,
+            "action_type": inferred_action,
+            "action_payload": action_payload,
+            "channel_preference": channel_pref,
+            "schedule_hour": None,
+            "cooldown_minutes": 180,
+        }
+
+    # 5c. Harvest readiness / peak floral bloom watch
+    ndvi_high_m = re.search(r"\bndvi\s*(?:>=|>|above|over|exceeds?)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
+    if "harvest" in low or "peak bloom" in low or "floral bloom" in low or ndvi_high_m:
+        h_cond: Dict[str, Any] = {
+            "ndvi_gte": float(ndvi_high_m.group(1)) if ndvi_high_m else 0.55,
+            "bloom_stage": "peak",
+            "require_strong_colony": True,
+        }
+        action_payload.setdefault("category", "proactive_recipe")
+        action_payload.setdefault("template_name", "harvest_readiness")
+        action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
+        return {
+            "name": raw[:80] if raw else "Harvest Readiness Watch",
+            "description": raw,
+            "source": "natural_language",
+            "trigger_type": "forage_dearth",
+            "condition_json": h_cond,
+            "natural_language_rule": raw,
+            "action_type": "send_template",
+            "action_payload": action_payload,
+            "channel_preference": channel_pref,
+            "schedule_hour": None,
+            "cooldown_minutes": 1440,
         }
 
     # 6. Schedule / daily briefing default
@@ -566,6 +801,238 @@ def _build_briefing_text(ctx: Dict[str, Any], lang: str = "en", category: str = 
     return _build_user_daily_briefing_text(ctx, language=lang, category=category)
 
 
+def _resolve_media_diagnostic(ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Extract grounded multimodal diagnostic payload from per-user context without fabricating."""
+    for key in ("mediaDiagnostic", "diagnosticPayload", "latestDiagnostic"):
+        val = ctx.get(key)
+        if isinstance(val, dict) and val:
+            return val
+    for list_key in ("recentDiagnostics", "diagnostics"):
+        items = ctx.get(list_key)
+        if isinstance(items, list) and items and isinstance(items[0], dict):
+            return items[0]
+    ev = ctx.get("eventPayload")
+    if isinstance(ev, dict) and ev:
+        diag_keys = {
+            "label",
+            "pathology",
+            "anomaly",
+            "predicted_class",
+            "finding",
+            "severity",
+            "risk_level",
+            "modality",
+            "engine",
+            "diagnostic_type",
+        }
+        if any(k in ev for k in diag_keys):
+            return ev
+    return None
+
+
+def _has_strong_colony_signal(ctx: Dict[str, Any]) -> Tuple[bool, str]:
+    """Check whether real hives or inspections in `ctx` indicate a strong/healthy colony."""
+    hives = [h for h in (ctx.get("hives") or []) if isinstance(h, dict)]
+    inspections = [i for i in (ctx.get("inspections") or ctx.get("recentInspections") or []) if isinstance(i, dict)]
+    if not hives and not inspections:
+        return False, "missing_ground_truth"
+
+    strong_labels = {"strong", "healthy", "excellent", "good", "active", "thriving"}
+    for insp in inspections:
+        h_status = str(insp.get("health_status") or "").strip().lower()
+        rating = insp.get("health_rating")
+        if h_status in strong_labels:
+            return True, f"inspection health={h_status}"
+        if rating is not None:
+            try:
+                if float(rating) >= 4.0:
+                    return True, f"inspection rating={rating}/5"
+            except (TypeError, ValueError):
+                pass
+
+    for hive in hives:
+        strength = str(hive.get("colony_strength") or hive.get("health_status") or hive.get("status") or "").strip().lower()
+        if strength in strong_labels:
+            code = str(hive.get("hive_code") or hive.get("nickname") or "Hive")
+            return True, f"colony {code} ({strength})"
+
+    return False, "colony_not_ready"
+
+
+def resolve_user_local_time(
+    now_utc: datetime,
+    tz_name: Optional[str] = None,
+    tz_offset_minutes: Optional[int] = None,
+) -> datetime:
+    """
+    Convert `now_utc` to user's local timezone.
+    Defaults cleanly to UTC when unset so existing UTC schedule & quiet-hour callers behave identically.
+    Supports IANA names (including `Africa/Nairobi` UTC+3 even on Windows without tzdata) and UTC±H offsets.
+    """
+    utc_dt = now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+    utc_dt = utc_dt.astimezone(timezone.utc)
+
+    if tz_offset_minutes is not None:
+        try:
+            return utc_dt.astimezone(timezone(timedelta(minutes=int(tz_offset_minutes))))
+        except (TypeError, ValueError):
+            pass
+
+    raw_tz = str(tz_name or "").strip()
+    if not raw_tz or raw_tz.lower() in ("utc", "etc/utc", "gmt", "z"):
+        return utc_dt
+
+    if ZoneInfo is not None:
+        try:
+            return utc_dt.astimezone(ZoneInfo(raw_tz))
+        except Exception:
+            pass
+
+    low = raw_tz.lower()
+    if low in _FALLBACK_TZ_OFFSETS_MIN:
+        return utc_dt.astimezone(timezone(timedelta(minutes=_FALLBACK_TZ_OFFSETS_MIN[low])))
+
+    off_m = re.match(r"^(?:utc|gmt)?\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$", low)
+    if off_m:
+        sign = 1 if off_m.group(1) == "+" else -1
+        hrs = int(off_m.group(2))
+        mins = int(off_m.group(3) or 0)
+        if hrs <= 14 and mins < 60:
+            return utc_dt.astimezone(timezone(timedelta(minutes=sign * (hrs * 60 + mins))))
+
+    return utc_dt
+
+
+def is_within_whatsapp_24h_window(
+    last_inbound_at: Optional[Any],
+    now_utc: Optional[datetime] = None,
+) -> bool:
+    """
+    Return True iff `last_inbound_at` is within Meta's 24-hour customer service window.
+    Lazily delegates to `api._whatsapp_media_pipeline.is_within_whatsapp_24h_window` when available.
+    """
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+
+    try:
+        from api._whatsapp_media_pipeline import (  # type: ignore
+            is_within_whatsapp_24h_window as _ext_24h_check,
+        )
+
+        try:
+            ext_res = _ext_24h_check(last_inbound_at, now_utc=now)
+        except TypeError:
+            ext_res = _ext_24h_check(last_inbound_at)
+        if isinstance(ext_res, dict):
+            return bool(ext_res.get("open"))
+        return bool(ext_res)
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.debug("External 24h window helper fallback: %s", exc)
+
+    if not last_inbound_at:
+        return False
+
+    try:
+        if isinstance(last_inbound_at, datetime):
+            prev_dt = last_inbound_at
+        else:
+            prev_dt = datetime.fromisoformat(str(last_inbound_at).strip().replace("Z", "+00:00"))
+        if prev_dt.tzinfo is None:
+            prev_dt = prev_dt.replace(tzinfo=timezone.utc)
+        delta_s = (now.astimezone(timezone.utc) - prev_dt.astimezone(timezone.utc)).total_seconds()
+        return -300.0 <= delta_s < float(WHATSAPP_24H_WINDOW_SECONDS)
+    except (TypeError, ValueError):
+        return False
+
+
+def _sanitize_template_param(text: str, max_len: int = 180) -> str:
+    cleaned = re.sub(r"[\r\n\t]+", " ", str(text or ""))
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    return cleaned[:max_len] if cleaned else "N/A"
+
+
+def resolve_whatsapp_utility_template(
+    *,
+    run_kind: str,
+    trigger_type: str,
+    recipe: Dict[str, Any],
+    ctx: Dict[str, Any],
+    msg_text: str,
+    lang: str = "en",
+) -> Dict[str, Any]:
+    """
+    Map a proactive run/recipe to the appropriate Meta Utility Template and Quick Reply buttons
+    so tapping any button reopens the 24-hour customer service window.
+    """
+    act_pay = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), dict) else {}
+    slug = str(recipe.get("slug") or "").strip().lower()
+    explicit_tpl = str(act_pay.get("template_name") or "").strip().lower()
+    ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
+    ev_type = str(ev.get("event_type") or "").strip().lower()
+    diag = _resolve_media_diagnostic(ctx) or {}
+    diag_sev = str(diag.get("severity") or diag.get("risk_level") or "").strip().lower()
+
+    if explicit_tpl in WHATSAPP_UTILITY_TEMPLATES:
+        template_name = explicit_tpl
+    elif slug == "harvest_readiness_watch" or run_kind == "harvest_readiness":
+        template_name = "harvest_readiness"
+    elif slug == "multimodal_hive_anomaly_alert":
+        template_name = "hive_critical_alert"
+    elif run_kind == "sensor_offline" or "sensor_offline" in ev_type:
+        template_name = "sensor_offline_warning"
+    elif trigger_type in ("media_diagnostic", "vision_pathology", "acoustic_anomaly"):
+        template_name = "hive_critical_alert" if diag_sev in ("high", "critical") else "media_diagnostic_alert"
+    elif run_kind == "daily_briefing" or trigger_type == "schedule":
+        template_name = "daily_apiary_brief"
+    elif run_kind == "task_reminder" or trigger_type == "task_due":
+        template_name = "inspection_reminder"
+    elif run_kind in ("weather_alert", "forage_alert"):
+        template_name = "hive_critical_alert"
+    else:
+        template_name = "daily_apiary_brief"
+
+    apiary_name = "Primary Apiary"
+    apiaries = ctx.get("apiaries") or []
+    if isinstance(apiaries, list) and apiaries and isinstance(apiaries[0], dict) and apiaries[0].get("name"):
+        apiary_name = str(apiaries[0]["name"])
+    elif diag.get("hive_code") or diag.get("hive_name"):
+        apiary_name = str(diag.get("hive_code") or diag.get("hive_name"))
+
+    raw_params = act_pay.get("template_params")
+    if isinstance(raw_params, list) and raw_params:
+        template_params = [_sanitize_template_param(str(p)) for p in raw_params[:4]]
+    else:
+        snippet = _sanitize_template_param(msg_text.replace("*", ""), max_len=160)
+        action_hint = (
+            "Tap a quick reply below to view hive data, log an inspection, or snooze 24h."
+            if not str(lang or "en").lower().startswith("sw")
+            else "Bonyeza kitufe hapa chini kuona data ya mzinga, kuandika ukaguzi, au kusitisha saa 24."
+        )
+        template_params = [
+            _sanitize_template_param(apiary_name, max_len=80),
+            snippet,
+            _sanitize_template_param(action_hint, max_len=120),
+        ]
+
+    raw_buttons = act_pay.get("quick_reply_buttons")
+    if isinstance(raw_buttons, list) and raw_buttons:
+        quick_reply_buttons = [str(b).strip()[:25] for b in raw_buttons[:3] if str(b).strip()]
+    else:
+        quick_reply_buttons = list(DEFAULT_QUICK_REPLY_BUTTONS)
+
+    lang_code = "sw" if str(lang or "en").lower().startswith("sw") else "en"
+    return {
+        "template_name": template_name,
+        "category": "UTILITY",
+        "language_code": lang_code,
+        "template_params": template_params,
+        "quick_reply_buttons": quick_reply_buttons,
+    }
+
+
 def evaluate_recipe_against_context(
     recipe: Dict[str, Any],
     ctx: Dict[str, Any],
@@ -646,6 +1113,58 @@ def evaluate_recipe_against_context(
         return True, "weather_threshold_matched", msg
 
     if trigger == "forage_dearth":
+        # Harvest readiness mode (peak floral NDVI/bloom + strong colony)
+        is_harvest_watch = (
+            "ndvi_gte" in cond
+            or "bloom_stage" in cond
+            or str(recipe.get("slug") or "").strip().lower() == "harvest_readiness_watch"
+        )
+        if is_harvest_watch:
+            ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
+            ndvi = hourly.get("latestNdviForage1500m")
+            if ndvi is None:
+                ndvi = hourly.get("latestNdvi") if hourly.get("latestNdvi") is not None else ev.get("ndvi")
+            bloom_stage = str(
+                hourly.get("bloomStage")
+                or hourly.get("floralBloomStage")
+                or ev.get("bloom_stage")
+                or ""
+            ).strip().lower()
+            if ndvi is None and not bloom_stage:
+                return False, "missing_ground_truth", ""
+
+            reasons = []
+            if "ndvi_gte" in cond and ndvi is not None and float(ndvi) >= float(cond["ndvi_gte"]):
+                reasons.append(f"NDVI 1.5km {ndvi} >= {cond['ndvi_gte']}")
+            expected_bloom = str(cond.get("bloom_stage") or "").strip().lower()
+            if bloom_stage and expected_bloom and bloom_stage == expected_bloom:
+                reasons.append(f"floral bloom stage = {bloom_stage}")
+            if not reasons:
+                return False, "threshold_not_met", ""
+
+            colony_note = ""
+            if cond.get("require_strong_colony"):
+                strong_ok, strong_reason = _has_strong_colony_signal(ctx)
+                if not strong_ok:
+                    return False, strong_reason, ""
+                colony_note = f"; {strong_reason}"
+
+            if lang == "sw":
+                msg = (
+                    f"🍯 *Ufuatiliaji wa Mavuno — {recipe.get('name', 'Mavuno Tayari')}*\n"
+                    f"• *Ishara halisi*: {'; '.join(reasons)}{colony_note}\n"
+                    "• *Hatua*: Kagua masega yaliyofungwa (>= 75% capped) na uache hifadhi ya kutosha ya koloni.\n"
+                    "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+                )
+            else:
+                msg = (
+                    f"🍯 *CEBA Harvest Readiness Watch — {recipe.get('name', 'Harvest Readiness')}*\n"
+                    f"• *Observed signal*: {'; '.join(reasons)}{colony_note}\n"
+                    "• *Action*: Inspect supers for >=75% capped honey frames while leaving healthy colony reserves.\n"
+                    "• *IoT Sensors*: Not connected (sensors_connected: false)."
+                )
+            return True, "harvest_readiness_matched", msg
+
         ndvi = hourly.get("latestNdviForage1500m")
         risk = str(hourly.get("forageDearthRisk") or "").strip().lower()
         if ndvi is None and not risk:
@@ -727,6 +1246,77 @@ def evaluate_recipe_against_context(
         )
         return True, "webhook_event_matched", msg
 
+    if trigger in ("media_diagnostic", "vision_pathology", "acoustic_anomaly"):
+        diag = _resolve_media_diagnostic(ctx)
+        if not diag:
+            return False, "missing_ground_truth", ""
+
+        modality = str(diag.get("modality") or diag.get("source") or diag.get("engine") or "").strip().lower()
+        if trigger == "vision_pathology" and any(k in modality for k in ("audio", "acoustic", "edgesound")):
+            return False, "modality_mismatch", ""
+        if trigger == "acoustic_anomaly" and any(k in modality for k in ("vision", "image", "photo", "framesense")):
+            return False, "modality_mismatch", ""
+
+        label = str(
+            diag.get("label")
+            or diag.get("pathology")
+            or diag.get("anomaly")
+            or diag.get("predicted_class")
+            or diag.get("finding")
+            or ""
+        ).strip().lower()
+        severity = str(diag.get("severity") or diag.get("risk_level") or "").strip().lower()
+        confidence = diag.get("confidence")
+
+        if "min_confidence" in cond and confidence is not None:
+            try:
+                if float(confidence) < float(cond["min_confidence"]):
+                    return False, "confidence_below_threshold", ""
+            except (TypeError, ValueError):
+                pass
+
+        sev_allow = [str(s).strip().lower() for s in (cond.get("severity_in") or []) if str(s).strip()]
+        if sev_allow and (not severity or severity not in sev_allow):
+            return False, "threshold_not_met", ""
+
+        allowed_terms = [
+            str(x).strip().lower()
+            for x in [*(cond.get("pathologies") or []), *(cond.get("acoustic_anomalies") or [])]
+            if str(x).strip()
+        ]
+        if allowed_terms and label:
+            if not any(term in label or label in term for term in allowed_terms):
+                return False, "threshold_not_met", ""
+        elif not label and not severity:
+            return False, "missing_ground_truth", ""
+
+        hive_label = str(diag.get("hive_code") or diag.get("hive_name") or diag.get("hive_id") or "Primary Hive")
+        engine_label = str(
+            diag.get("engine")
+            or ("FrameSense Vision" if trigger == "vision_pathology" else ("EdgeSound Acoustic" if trigger == "acoustic_anomaly" else "CEBA Multimodal"))
+        )
+        conf_str = f" ({round(float(confidence) * 100)}% confidence)" if confidence is not None else ""
+        finding_display = label.replace("_", " ").title() if label else "Anomaly Detected"
+        sev_display = severity.upper() if severity else "HIGH"
+
+        if lang == "sw":
+            msg = (
+                f"🚨 *Tahadhari ya Uchunguzi wa CEBA — {recipe.get('name', 'Uchunguzi wa Mzinga')}*\n"
+                f"• *Mzinga*: {hive_label}\n"
+                f"• *Matokeo ({engine_label})*: {finding_display}{conf_str} | Ukali: {sev_display}\n"
+                "• *Hatua*: Fanya ukaguzi wa haraka na uandike matokeo kupitia vitufe hapa chini.\n"
+                "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+            )
+        else:
+            msg = (
+                f"🚨 *CEBA Diagnostic Alert — {recipe.get('name', 'Hive Anomaly')}*\n"
+                f"• *Hive*: {hive_label}\n"
+                f"• *Finding ({engine_label})*: {finding_display}{conf_str} | Severity: {sev_display}\n"
+                "• *Action*: Inspect brood/colony promptly and tap a quick reply to log inspection or review hive data.\n"
+                "• *IoT Sensors*: Not connected (sensors_connected: false)."
+            )
+        return True, f"{trigger}_matched", msg
+
     return False, "unsupported_trigger", ""
 
 
@@ -760,6 +1350,16 @@ def _is_critical_weather_bypass(ctx: Dict[str, Any]) -> bool:
     return False
 
 
+def _is_critical_diagnostic_bypass(ctx: Dict[str, Any], trigger_type: str, recipe: Dict[str, Any]) -> bool:
+    if trigger_type not in ("media_diagnostic", "vision_pathology", "acoustic_anomaly"):
+        return False
+    diag = _resolve_media_diagnostic(ctx) or {}
+    sev = str(diag.get("severity") or diag.get("risk_level") or "").strip().lower()
+    if sev in ("high", "critical"):
+        return True
+    return str(recipe.get("slug") or "").strip().lower() == "multimodal_hive_anomaly_alert"
+
+
 async def _has_proactive_dedupe(user_id: str, dedupe_key: str) -> bool:
     for row in _MEM_PROACTIVE_RUNS.get(user_id, []):
         if row.get("dedupe_key") == dedupe_key and row.get("status") in ("sent", "dry_run"):
@@ -782,6 +1382,59 @@ async def _has_proactive_dedupe(user_id: str, dedupe_key: str) -> bool:
     return False
 
 
+async def _count_daily_proactive_dispatches(
+    user_id: str,
+    day_start_utc: datetime,
+    day_end_utc: datetime,
+) -> int:
+    """Count sent/dry_run proactive dispatches for `user_id` within `[day_start_utc, day_end_utc)`."""
+    seen_keys: set[str] = set()
+
+    def _collect(rows: List[Dict[str, Any]]) -> None:
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if row.get("status") not in ("sent", "dry_run"):
+                continue
+            raw_ts = row.get("created_at")
+            if not raw_ts:
+                continue
+            try:
+                dt = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                dt_utc = dt.astimezone(timezone.utc)
+            except ValueError:
+                continue
+            if day_start_utc <= dt_utc < day_end_utc:
+                ident = str(row.get("dedupe_key") or row.get("id") or f"ts:{raw_ts}")
+                seen_keys.add(ident)
+
+    _collect(_MEM_PROACTIVE_RUNS.get(user_id, []))
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            start_q = quote(day_start_utc.isoformat(), safe="")
+            end_q = quote(day_end_utc.isoformat(), safe="")
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(
+                    f"{sb_url}/rest/v1/ceba_proactive_runs"
+                    f"?user_id=eq.{quote(user_id, safe='')}"
+                    f"&created_at=gte.{start_q}&created_at=lt.{end_q}"
+                    f"&select=id,dedupe_key,status,created_at&limit=50",
+                    headers=_sb_headers(sb_key),
+                )
+                if resp.status_code < 400:
+                    data = resp.json()
+                    if isinstance(data, list):
+                        _collect(data)
+        except Exception as exc:
+            logger.warning("Supabase daily proactive count failed: %s", exc)
+
+    return len(seen_keys)
+
+
 async def _record_proactive_run(
     *,
     user_id: str,
@@ -792,8 +1445,9 @@ async def _record_proactive_run(
     status: str,
     summary: str,
     metadata: Optional[Dict[str, Any]] = None,
+    created_at_iso: Optional[str] = None,
 ) -> Dict[str, Any]:
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = created_at_iso or datetime.now(timezone.utc).isoformat()
     row: Dict[str, Any] = {
         "id": str(uuid.uuid4()),
         "user_id": user_id,
@@ -838,12 +1492,18 @@ def _within_cooldown(recipe: Dict[str, Any], now_utc: datetime) -> bool:
         return False
     try:
         prev_dt = datetime.fromisoformat(str(last_trig).replace("Z", "+00:00"))
-        return (now_utc - prev_dt) < timedelta(minutes=cooldown_min)
+        if prev_dt.tzinfo is None:
+            prev_dt = prev_dt.replace(tzinfo=timezone.utc)
+        now_aware = now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+        return (now_aware.astimezone(timezone.utc) - prev_dt.astimezone(timezone.utc)) < timedelta(minutes=cooldown_min)
     except ValueError:
         return False
 
 
-def _map_trigger_to_run_kind(trigger_type: str) -> str:
+def _map_trigger_to_run_kind(trigger_type: str, recipe: Optional[Dict[str, Any]] = None) -> str:
+    slug = str((recipe or {}).get("slug") or "").strip().lower()
+    if slug == "harvest_readiness_watch":
+        return "harvest_readiness"
     return {
         "schedule": "daily_briefing",
         "weather_threshold": "weather_alert",
@@ -851,6 +1511,9 @@ def _map_trigger_to_run_kind(trigger_type: str) -> str:
         "task_due": "task_reminder",
         "hourly_datapoint": "recipe",
         "webhook_event": "webhook_event",
+        "media_diagnostic": "media_diagnostic",
+        "vision_pathology": "media_diagnostic",
+        "acoustic_anomaly": "media_diagnostic",
     }.get(trigger_type, "recipe")
 
 
@@ -876,6 +1539,9 @@ def _map_trigger_to_msg_category(trigger_type: str, recipe: Dict[str, Any]) -> s
         "task_due": "hive_alert",
         "hourly_datapoint": "hourly_report",
         "webhook_event": "proactive_recipe",
+        "media_diagnostic": "hive_alert",
+        "vision_pathology": "hive_alert",
+        "acoustic_anomaly": "hive_alert",
     }.get(trigger_type, "proactive_recipe")
 
 
@@ -912,9 +1578,338 @@ async def _resolve_user_bindings_and_fallback(user_id: str) -> List[Dict[str, An
                 "preferred_language": wa_settings.get("preferred_language", "auto"),
                 "quiet_hours_start": wa_settings.get("quiet_hours_start"),
                 "quiet_hours_end": wa_settings.get("quiet_hours_end"),
+                "last_inbound_at": wa_settings.get("last_inbound_at"),
+                "timezone": wa_settings.get("timezone"),
+                "timezone_offset_minutes": wa_settings.get("timezone_offset_minutes"),
             }
         ]
     return []
+
+
+async def _execute_recipe_action(
+    *,
+    user_id: str,
+    recipe: Dict[str, Any],
+    ctx: Dict[str, Any],
+    channel: str,
+    base_msg: str,
+    is_critical_alert: bool,
+    lang: str,
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """
+    Execute side-effecting recipe `action_type` values (`create_task`, `add_note`,
+    `run_ceba_prompt`, `escalate_agronomist`) and return `(final_msg_text, action_result)`.
+    """
+    action_type = str(recipe.get("action_type") or "send_alert").strip().lower()
+    act_pay = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), dict) else {}
+
+    if action_type in ("send_briefing", "send_alert", "send_template"):
+        return base_msg, None
+
+    if action_type == "run_ceba_prompt":
+        prompt_text = str(
+            act_pay.get("prompt")
+            or recipe.get("natural_language_rule")
+            or recipe.get("description")
+            or recipe.get("name")
+            or "Provide a concise grounded apiary update."
+        ).strip()
+        ceba_provider = "grounded_fallback"
+        final_reply = ""
+        try:
+            try:
+                import api._whatsapp_ceba as wa_mod
+            except ImportError:
+                import _whatsapp_ceba as wa_mod  # type: ignore
+
+            ai_reply, ai_provider = await wa_mod.generate_beegpt_completion(
+                {
+                    "messages": [{"role": "user", "content": prompt_text}],
+                    "promptVariant": "whatsapp_concise",
+                    "language": lang if lang in ("en", "sw") else "",
+                    "telemetryContext": ctx,
+                }
+            )
+            if str(ai_reply or "").strip():
+                final_reply = str(ai_reply).strip()
+                ceba_provider = str(ai_provider or "ceba_ai")
+        except Exception as exc:
+            logger.warning("Proactive run_ceba_prompt fell back to grounded summary: %s", exc)
+
+        if not final_reply:
+            final_reply = base_msg or _build_briefing_text(ctx, lang=lang, category="daily_briefing")
+        if "sensors_connected" not in final_reply.lower():
+            final_reply = f"{final_reply}\n• IoT Sensors: Not connected (sensors_connected: false)."
+
+        return final_reply, {
+            "ok": True,
+            "action_type": "run_ceba_prompt",
+            "status": "executed",
+            "prompt": prompt_text[:240],
+            "ceba_provider": ceba_provider,
+            "sensors_connected": False,
+        }
+
+    try:
+        from api._ceba_agent_tools import execute_agent_tool
+    except ImportError:
+        from _ceba_agent_tools import execute_agent_tool  # type: ignore
+
+    if action_type == "create_task":
+        task_args: Dict[str, Any] = {
+            "title": str(
+                act_pay.get("title")
+                or act_pay.get("task_title")
+                or f"Follow-up: {recipe.get('name', 'Apiary Task')}"
+            ).strip()[:200],
+            "description": str(act_pay.get("description") or base_msg)[:800],
+            "due_date": act_pay.get("due_date"),
+            "priority": str(act_pay.get("priority") or ("high" if is_critical_alert else "medium")),
+            "category": str(act_pay.get("task_category") or act_pay.get("category") or "apiary"),
+            "hive_id": act_pay.get("hive_id"),
+            "hive_code": act_pay.get("hive_code"),
+            "apiary_id": act_pay.get("apiary_id"),
+            "apiary": act_pay.get("apiary"),
+        }
+        tool_res = await execute_agent_tool(
+            user_id,
+            "create_task",
+            task_args,
+            channel=channel,
+            ctx=ctx,
+            lang=lang,
+        )
+        confirm = str(tool_res.get("reply") or "").strip()
+        final_msg = f"{base_msg}\n\n{confirm}" if (base_msg and confirm) else (confirm or base_msg)
+        return final_msg, tool_res
+
+    if action_type == "add_note":
+        note_args: Dict[str, Any] = {
+            "title": str(act_pay.get("title") or recipe.get("name") or "CEBA Proactive Note").strip()[:160],
+            "content": str(act_pay.get("content") or act_pay.get("note") or base_msg)[:1800],
+            "category": str(act_pay.get("note_category") or act_pay.get("category") or "proactive"),
+            "priority": str(act_pay.get("priority") or ("high" if is_critical_alert else "medium")),
+            "hive_id": act_pay.get("hive_id"),
+            "hive_code": act_pay.get("hive_code"),
+            "apiary_id": act_pay.get("apiary_id"),
+            "apiary": act_pay.get("apiary"),
+        }
+        tool_res = await execute_agent_tool(
+            user_id,
+            "add_note",
+            note_args,
+            channel=channel,
+            ctx=ctx,
+            lang=lang,
+        )
+        confirm = str(tool_res.get("reply") or "").strip()
+        final_msg = f"{base_msg}\n\n{confirm}" if (base_msg and confirm) else (confirm or base_msg)
+        return final_msg, tool_res
+
+    if action_type == "escalate_agronomist":
+        diag = _resolve_media_diagnostic(ctx) or {}
+        esc_args: Dict[str, Any] = {
+            "reason": str(act_pay.get("reason") or base_msg)[:600],
+            "severity": str(
+                act_pay.get("severity")
+                or diag.get("severity")
+                or ("critical" if is_critical_alert else "high")
+            ),
+            "hive_id": act_pay.get("hive_id") or diag.get("hive_id"),
+            "hive_code": act_pay.get("hive_code") or diag.get("hive_code"),
+            "apiary_id": act_pay.get("apiary_id") or diag.get("apiary_id"),
+            "apiary": act_pay.get("apiary"),
+            "diagnostic": diag,
+        }
+        tool_res = await execute_agent_tool(
+            user_id,
+            "escalate_to_agronomist",
+            esc_args,
+            channel=channel,
+            ctx=ctx,
+            lang=lang,
+        )
+        if tool_res.get("ok"):
+            confirm = str(tool_res.get("reply") or "").strip()
+        else:
+            confirm = (
+                "🆘 Agronomist escalation queued for review (sensors_connected: false)."
+                if not lang.startswith("sw")
+                else "🆘 Rufaa kwa mtaalamu wa nyuki imesajiliwa (sensors_connected: false)."
+            )
+        final_msg = f"{base_msg}\n\n{confirm}" if (base_msg and confirm) else (confirm or base_msg)
+        return final_msg, tool_res
+
+    return base_msg, None
+
+
+async def _send_whatsapp_utility_template(
+    *,
+    phone_e164: str,
+    template_spec: Dict[str, Any],
+    fallback_body: str,
+    send_channel_message_fn: Any,
+) -> Dict[str, Any]:
+    """
+    Dispatch a Meta Cloud WhatsApp Utility Template with Quick Reply buttons when Meta Cloud
+    provider is active; otherwise preserve dry_run / fallback sender compatibility while
+    recording `delivery_mode="utility_template"` and full template metadata cleanly.
+    """
+    template_name = str(template_spec["template_name"])
+    template_params = list(template_spec.get("template_params") or [])
+    quick_reply_buttons = list(template_spec.get("quick_reply_buttons") or DEFAULT_QUICK_REPLY_BUTTONS)
+    language_code = str(template_spec.get("language_code") or "en")
+
+    # 1. Check if WhatsApp provider is live Meta Cloud API
+    try:
+        import api._whatsapp_ceba as wa_mod
+    except ImportError:
+        import _whatsapp_ceba as wa_mod  # type: ignore
+
+    p_info = wa_mod.detect_whatsapp_provider()
+    provider = str(p_info.get("provider") or "dry_run")
+
+    # 2. If live Meta Cloud is active, delegate to shared template sender if available or post Meta Graph API template
+    if provider == "meta_cloud":
+        ext_sender = None
+        for mod_name in ("api._whatsapp_media_pipeline", "_whatsapp_media_pipeline"):
+            try:
+                mod = __import__(mod_name, fromlist=["send_whatsapp_template"])
+                if hasattr(mod, "send_whatsapp_template"):
+                    ext_sender = getattr(mod, "send_whatsapp_template")
+                    break
+            except ImportError:
+                continue
+        if ext_sender is None and hasattr(wa_mod, "send_whatsapp_template"):
+            ext_sender = getattr(wa_mod, "send_whatsapp_template")
+
+        if ext_sender is not None:
+            try:
+                formatted_buttons: List[Dict[str, str]] = [
+                    b
+                    if isinstance(b, dict)
+                    else {
+                        "id": f"btn_{idx}",
+                        "title": str(b)[:20],
+                    }
+                    for idx, b in enumerate(quick_reply_buttons[:3])
+                ]
+                res = await ext_sender(
+                    phone_e164,
+                    template_name=template_name,
+                    language_code=language_code,
+                    body_params=template_params,
+                    quick_reply_buttons=formatted_buttons,
+                )
+                return {
+                    **dict(res or {}),
+                    "channel": "whatsapp",
+                    "address": phone_e164,
+                    "delivery_mode": "utility_template",
+                    "template_name": template_name,
+                    "template_params": template_params,
+                    "quick_reply_buttons": quick_reply_buttons,
+                }
+            except Exception as exc:
+                logger.warning("Delegated send_whatsapp_template failed, falling back to direct Graph API: %s", exc)
+
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = str(p_info.get("phone_number_id") or "")
+        api_ver = str(p_info.get("api_version") or "v21.0")
+        url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        components: List[Dict[str, Any]] = []
+        if template_params:
+            components.append(
+                {
+                    "type": "body",
+                    "parameters": [{"type": "text", "text": p} for p in template_params],
+                }
+            )
+        for idx, btn_label in enumerate(quick_reply_buttons[:3]):
+            payload_slug = re.sub(r"[^a-z0-9]+", "_", btn_label.lower()).strip("_") or f"action_{idx}"
+            components.append(
+                {
+                    "type": "button",
+                    "sub_type": "quick_reply",
+                    "index": str(idx),
+                    "parameters": [{"type": "payload", "payload": payload_slug}],
+                }
+            )
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": phone_e164.lstrip("+"),
+            "type": "template",
+            "template": {
+                "name": template_name,
+                "language": {"code": language_code},
+                "components": components,
+            },
+        }
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    url,
+                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                    json=payload,
+                )
+            if resp.status_code >= 400:
+                logger.warning("Meta Utility Template HTTP %s: %s", resp.status_code, resp.text[:240])
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "channel": "whatsapp",
+                    "address": phone_e164,
+                    "provider": "meta_cloud",
+                    "status": "failed",
+                    "delivery_mode": "utility_template",
+                    "template_name": template_name,
+                    "template_params": template_params,
+                    "quick_reply_buttons": quick_reply_buttons,
+                    "error": f"Meta Template HTTP {resp.status_code}",
+                }
+            data = resp.json() if resp.content else {}
+            msgs = data.get("messages") if isinstance(data, dict) else None
+            msg_id = str(msgs[0]["id"]) if (isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id")) else None
+            return {
+                "ok": True,
+                "sent": True,
+                "dry_run": False,
+                "channel": "whatsapp",
+                "address": phone_e164,
+                "provider": "meta_cloud",
+                "status": "sent",
+                "delivery_mode": "utility_template",
+                "template_name": template_name,
+                "template_params": template_params,
+                "quick_reply_buttons": quick_reply_buttons,
+                "provider_message_id": msg_id,
+            }
+        except Exception as exc:
+            logger.warning("Meta Utility Template send failed: %s", exc)
+            return {
+                "ok": False,
+                "sent": False,
+                "channel": "whatsapp",
+                "address": phone_e164,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "delivery_mode": "utility_template",
+                "template_name": template_name,
+                "template_params": template_params,
+                "quick_reply_buttons": quick_reply_buttons,
+                "error": "Upstream WhatsApp template delivery failed",
+            }
+
+    # 3. Non-Meta / dry_run mode: delegate cleanly to send_channel_message and attach template metadata
+    delivery = await send_channel_message_fn("whatsapp", phone_e164, fallback_body)
+    return {
+        **dict(delivery or {}),
+        "delivery_mode": "utility_template",
+        "template_name": template_name,
+        "template_params": template_params,
+        "quick_reply_buttons": quick_reply_buttons,
+    }
 
 
 async def run_proactive_outreach_for_user(
@@ -929,18 +1924,23 @@ async def run_proactive_outreach_for_user(
 ) -> Dict[str, Any]:
     """
     Evaluate enabled recipes and proactive briefings strictly for `user_id`,
-    enforcing quiet hours, cooldowns, deduplication, and `sensors_connected: False`.
+    enforcing user timezone, quiet hours, cooldowns, deduplication, daily proactive cap,
+    WhatsApp 24-hour window gate (with automatic Meta Utility Template + Quick Reply fallback),
+    real agentic action execution, and strict `sensors_connected: False`.
     """
     uid = str(user_id or "").strip()
     now = now_utc or datetime.now(timezone.utc)
-    today_str = now.strftime("%Y-%m-%d")
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
 
     try:
         from api._messaging_channels import insert_channel_message, send_channel_message
-        from api._whatsapp_ceba import _load_user_whatsapp_context
+        from api._whatsapp_ceba import _get_user_settings, _load_user_whatsapp_context
     except ImportError:
         from _messaging_channels import insert_channel_message, send_channel_message  # type: ignore
-        from _whatsapp_ceba import _load_user_whatsapp_context  # type: ignore
+        from _whatsapp_ceba import _get_user_settings, _load_user_whatsapp_context  # type: ignore
 
     bindings = await _resolve_user_bindings_and_fallback(uid)
     if not bindings:
@@ -978,7 +1978,15 @@ async def run_proactive_outreach_for_user(
     ctx = await _load_user_whatsapp_context(uid)
     if event_payload:
         ctx["eventPayload"] = event_payload
-    critical_bypass = _is_critical_weather_bypass(ctx)
+    critical_weather_bypass = _is_critical_weather_bypass(ctx)
+
+    wa_settings_cache: Optional[Dict[str, Any]] = None
+
+    async def _get_wa_settings_cached() -> Dict[str, Any]:
+        nonlocal wa_settings_cache
+        if wa_settings_cache is None:
+            wa_settings_cache = await _get_user_settings(uid)
+        return wa_settings_cache
 
     recipes = await list_recipes(uid)
     enabled_recipes = [r for r in recipes if r.get("enabled", True)]
@@ -1012,7 +2020,8 @@ async def run_proactive_outreach_for_user(
     for recipe in candidates:
         rid = str(recipe.get("id") or "")
         trigger_type = str(recipe.get("trigger_type") or "schedule")
-        run_kind = _map_trigger_to_run_kind(trigger_type)
+        action_type = str(recipe.get("action_type") or "send_alert").strip().lower()
+        run_kind = _map_trigger_to_run_kind(trigger_type, recipe)
 
         pref_ch = str(channel_override or recipe.get("channel_preference") or "auto").lower()
         target_binding = (
@@ -1023,17 +2032,26 @@ async def run_proactive_outreach_for_user(
         ch = str(target_binding["channel"])
         address = str(target_binding["address"])
 
+        # Resolve user local time (defaults to UTC if timezone is unset)
+        local_now = resolve_user_local_time(
+            now,
+            tz_name=target_binding.get("timezone"),
+            tz_offset_minutes=target_binding.get("timezone_offset_minutes"),
+        )
+        local_today_str = local_now.strftime("%Y-%m-%d")
+
         # Apply user's preferred language unless recipe explicitly specifies one
         recipe_eval = dict(recipe)
         act_pay = dict(recipe.get("action_payload") or {})
         if not act_pay.get("language"):
             act_pay["language"] = target_binding.get("preferred_language", "en")
         recipe_eval["action_payload"] = act_pay
+        resolved_lang = "sw" if str(act_pay.get("language") or "en").lower().startswith("sw") else "en"
 
         matched, reason, msg_text = evaluate_recipe_against_context(
             recipe_eval,
             ctx,
-            now,
+            local_now,
             force_schedule=force,
         )
         if not matched:
@@ -1052,13 +2070,18 @@ async def run_proactive_outreach_for_user(
         if trigger_type == "webhook_event" and isinstance(event_payload, dict) and event_payload.get("event_id"):
             base_dedupe = f"webhook:{rid}:{event_payload['event_id']}"
         elif trigger_type == "schedule":
-            base_dedupe = f"schedule:{rid}:{today_str}"
+            base_dedupe = f"schedule:{rid}:{local_today_str}"
         else:
-            window_bucket = f"{today_str}T{now.hour:02d}"
+            window_bucket = f"{local_today_str}T{local_now.hour:02d}"
             base_dedupe = f"{run_kind}:{rid}:{window_bucket}"
 
-        is_critical_alert = trigger_type == "weather_threshold" and critical_bypass
-        if not force and not is_critical_alert and _in_quiet_hours(target_binding, now.hour):
+        is_critical_alert = (
+            (trigger_type == "weather_threshold" and critical_weather_bypass)
+            or _is_critical_diagnostic_bypass(ctx, trigger_type, recipe_eval)
+        )
+
+        # Quiet hours check in user's local timezone
+        if not force and not is_critical_alert and _in_quiet_hours(target_binding, local_now.hour):
             suppressed += 1
             await _record_proactive_run(
                 user_id=uid,
@@ -1068,6 +2091,8 @@ async def run_proactive_outreach_for_user(
                 channel=ch,
                 status="suppressed_quiet_hours",
                 summary="Suppressed due to quiet hours",
+                metadata={"local_hour": local_now.hour, "timezone": target_binding.get("timezone") or "UTC"},
+                created_at_iso=now.isoformat(),
             )
             results.append(
                 {
@@ -1080,6 +2105,7 @@ async def run_proactive_outreach_for_user(
             )
             continue
 
+        # Cooldown & dedupe check
         if not force and (_within_cooldown(recipe, now) or await _has_proactive_dedupe(uid, base_dedupe)):
             suppressed += 1
             results.append(
@@ -1094,29 +2120,138 @@ async def run_proactive_outreach_for_user(
             )
             continue
 
+        # Per-user daily proactive cap (critical alerts bypass cap to protect colonies; keeps Meta WABA Green)
+        local_day_start_utc = local_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        local_day_end_utc = local_day_start_utc + timedelta(days=1)
+        daily_count = await _count_daily_proactive_dispatches(uid, local_day_start_utc, local_day_end_utc)
+        if not is_critical_alert and daily_count >= MAX_DAILY_PROACTIVE_PER_USER:
+            suppressed += 1
+            await _record_proactive_run(
+                user_id=uid,
+                automation_id=None if recipe.get("_synthetic_default") else rid,
+                run_kind=run_kind,
+                dedupe_key=f"{base_dedupe}:cap:{uuid.uuid4().hex[:6]}",
+                channel=ch,
+                status="suppressed_daily_cap",
+                summary=f"Suppressed due to daily proactive cap ({MAX_DAILY_PROACTIVE_PER_USER}/day)",
+                metadata={
+                    "daily_cap": MAX_DAILY_PROACTIVE_PER_USER,
+                    "daily_count": daily_count,
+                    "timezone": target_binding.get("timezone") or "UTC",
+                },
+                created_at_iso=now.isoformat(),
+            )
+            results.append(
+                {
+                    "recipe_id": rid,
+                    "name": recipe.get("name"),
+                    "matched": True,
+                    "status": "suppressed_daily_cap",
+                    "channel": ch,
+                    "daily_cap": MAX_DAILY_PROACTIVE_PER_USER,
+                    "daily_count": daily_count,
+                }
+            )
+            continue
+
         final_dedupe = (
             f"{base_dedupe}:force:{uuid.uuid4().hex[:8]}"
             if (force and await _has_proactive_dedupe(uid, base_dedupe))
             else base_dedupe
         )
 
+        # Resolve WhatsApp 24-hour window gate & Utility Template specification
+        delivery_mode = "free_form"
+        within_24h: Optional[bool] = None
+        template_spec: Optional[Dict[str, Any]] = None
+        if ch == "whatsapp":
+            last_inbound_at = target_binding.get("last_inbound_at")
+            if not last_inbound_at:
+                wa_cfg = await _get_wa_settings_cached()
+                last_inbound_at = wa_cfg.get("last_inbound_at")
+            within_24h = is_within_whatsapp_24h_window(last_inbound_at, now_utc=now)
+            if not within_24h or action_type == "send_template":
+                delivery_mode = "utility_template"
+                template_spec = resolve_whatsapp_utility_template(
+                    run_kind=run_kind,
+                    trigger_type=trigger_type,
+                    recipe=recipe_eval,
+                    ctx=ctx,
+                    msg_text=msg_text,
+                    lang=resolved_lang,
+                )
+
         if dry_run_preview:
-            results.append(
-                {
-                    "recipe_id": rid,
-                    "name": recipe.get("name"),
-                    "matched": True,
-                    "status": "preview",
-                    "channel": ch,
-                    "message": msg_text,
-                    "dedupe_key": final_dedupe,
-                }
-            )
+            preview_item: Dict[str, Any] = {
+                "recipe_id": rid,
+                "name": recipe.get("name"),
+                "matched": True,
+                "status": "preview",
+                "channel": ch,
+                "delivery_mode": delivery_mode,
+                "message": msg_text,
+                "dedupe_key": final_dedupe,
+            }
+            if template_spec is not None:
+                preview_item["within_24h_window"] = within_24h
+                preview_item["template_name"] = template_spec["template_name"]
+                preview_item["template_params"] = template_spec["template_params"]
+                preview_item["quick_reply_buttons"] = template_spec["quick_reply_buttons"]
+            results.append(preview_item)
             continue
 
-        delivery = await send_channel_message(ch, address, msg_text)
+        # Execute recipe action (create_task, add_note, run_ceba_prompt, escalate_agronomist)
+        msg_text, action_result = await _execute_recipe_action(
+            user_id=uid,
+            recipe=recipe_eval,
+            ctx=ctx,
+            channel=ch,
+            base_msg=msg_text,
+            is_critical_alert=is_critical_alert,
+            lang=resolved_lang,
+        )
+
+        # Refresh template params with final post-action text when using utility template
+        if ch == "whatsapp" and delivery_mode == "utility_template":
+            template_spec = resolve_whatsapp_utility_template(
+                run_kind=run_kind,
+                trigger_type=trigger_type,
+                recipe=recipe_eval,
+                ctx=ctx,
+                msg_text=msg_text,
+                lang=resolved_lang,
+            )
+            delivery = await _send_whatsapp_utility_template(
+                phone_e164=address,
+                template_spec=template_spec,
+                fallback_body=msg_text,
+                send_channel_message_fn=send_channel_message,
+            )
+        else:
+            delivery = await send_channel_message(ch, address, msg_text)
+
         deliv_status = str(delivery.get("status") or ("dry_run" if delivery.get("dry_run") else "failed"))
         run_status = "sent" if deliv_status in ("sent", "delivered") else ("dry_run" if deliv_status == "dry_run" else "failed")
+
+        run_meta: Dict[str, Any] = {
+            "trigger_source": trigger_source,
+            "provider": delivery.get("provider"),
+            "delivery_mode": delivery_mode,
+            "action_type": action_type,
+            "timezone": target_binding.get("timezone") or "UTC",
+        }
+        if within_24h is not None:
+            run_meta["within_24h_window"] = within_24h
+        if template_spec is not None:
+            run_meta["template_name"] = template_spec["template_name"]
+            run_meta["template_params"] = template_spec["template_params"]
+            run_meta["quick_reply_buttons"] = template_spec["quick_reply_buttons"]
+        if action_result is not None:
+            run_meta["action_result"] = {
+                "ok": action_result.get("ok"),
+                "status": action_result.get("status"),
+                "tool_name": action_result.get("tool_name") or action_result.get("action_type"),
+            }
 
         await _record_proactive_run(
             user_id=uid,
@@ -1126,12 +2261,29 @@ async def run_proactive_outreach_for_user(
             channel=ch,
             status=run_status,
             summary=msg_text[:300],
-            metadata={"trigger_source": trigger_source, "provider": delivery.get("provider")},
+            metadata=run_meta,
+            created_at_iso=now.isoformat(),
         )
 
         if run_status in ("sent", "dry_run"):
             dispatched += 1
             msg_cat = _map_trigger_to_msg_category(trigger_type, recipe_eval)
+            msg_meta: Dict[str, Any] = {
+                "proactive": True,
+                "recipe_id": rid,
+                "trigger_source": trigger_source,
+                "delivery_mode": delivery_mode,
+                "action_type": action_type,
+            }
+            if within_24h is not None:
+                msg_meta["within_24h_window"] = within_24h
+            if template_spec is not None:
+                msg_meta["template_name"] = template_spec["template_name"]
+                msg_meta["template_params"] = template_spec["template_params"]
+                msg_meta["quick_reply_buttons"] = template_spec["quick_reply_buttons"]
+            if action_result is not None:
+                msg_meta["action_status"] = action_result.get("status")
+
             await insert_channel_message(
                 user_id=uid,
                 channel=ch,
@@ -1142,25 +2294,33 @@ async def run_proactive_outreach_for_user(
                 provider=str(delivery.get("provider") or "dry_run"),
                 status=deliv_status,
                 provider_message_id=delivery.get("provider_message_id"),
-                metadata={"proactive": True, "recipe_id": rid, "trigger_source": trigger_source},
+                metadata=msg_meta,
             )
             if not recipe.get("_synthetic_default"):
                 await _mark_recipe_triggered(uid, rid, now.isoformat())
         else:
             suppressed += 1
 
-        results.append(
-            {
-                "recipe_id": rid,
-                "name": recipe.get("name"),
-                "matched": True,
-                "status": run_status,
-                "channel": ch,
-                "delivery": delivery,
-                "message": msg_text,
-                "dedupe_key": final_dedupe,
-            }
-        )
+        res_item: Dict[str, Any] = {
+            "recipe_id": rid,
+            "name": recipe.get("name"),
+            "matched": True,
+            "status": run_status,
+            "channel": ch,
+            "delivery_mode": delivery_mode,
+            "delivery": delivery,
+            "message": msg_text,
+            "dedupe_key": final_dedupe,
+        }
+        if within_24h is not None:
+            res_item["within_24h_window"] = within_24h
+        if template_spec is not None:
+            res_item["template_name"] = template_spec["template_name"]
+            res_item["template_params"] = template_spec["template_params"]
+            res_item["quick_reply_buttons"] = template_spec["quick_reply_buttons"]
+        if action_result is not None:
+            res_item["action_result"] = action_result
+        results.append(res_item)
 
     return {
         "ok": True,

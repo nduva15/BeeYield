@@ -1,130 +1,155 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   CreditCard,
   Plus,
   ShieldCheck,
-  Eye,
-  EyeOff,
   Lock,
   Unlock,
-  Sparkles,
-  ArrowUpRight,
   RefreshCw,
   CheckCircle2,
   Trash2,
-  Database,
-  Layers,
-  Zap,
-  Calendar,
+  Wallet,
   User,
-  Check,
-  X,
-  Loader2,
-  Wifi,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ShopCard,
   getShopCards,
-  addShopCard,
-  topUpShopCardBalance,
   toggleFreezeShopCard,
   setDefaultShopCard,
   deleteShopCard,
 } from "@/services/shopCardService";
+import * as shopService from "@/services/shopService";
+import { supabaseShop } from "@/lib/supabase";
 import { useShopAuth } from "@/hooks/use-shop-auth";
 
-const detectCardBrand = (cardNumber: string) => {
-  const clean = cardNumber.replace(/\D/g, "");
-  if (/^4/.test(clean)) return { name: "Visa", badge: "VISA", bg: "from-blue-700 via-indigo-900 to-slate-950", accent: "text-blue-400" };
-  if (/^(5[1-5]|2[2-7])/.test(clean)) return { name: "Mastercard", badge: "MASTERCARD", bg: "from-rose-700 via-amber-900 to-slate-950", accent: "text-amber-400" };
-  if (/^3[47]/.test(clean)) return { name: "Amex", badge: "AMEX", bg: "from-emerald-700 via-teal-900 to-slate-950", accent: "text-emerald-400" };
-  if (/^6(011|5)/.test(clean)) return { name: "Discover", badge: "DISCOVER", bg: "from-orange-700 via-amber-900 to-slate-950", accent: "text-orange-400" };
-  return { name: "Shop Vault Card", badge: "SHOP VAULT", bg: "from-emerald-950 via-slate-950 to-stone-900", accent: "text-emerald-400" };
-};
-
-interface ShopCardWidgetProps {
+export interface ShopCardWidgetProps {
   onCardSelect?: (card: ShopCard) => void;
+  onAddCardClick?: () => void;
   className?: string;
   compact?: boolean;
 }
 
+interface WalletState {
+  balanceKes: number;
+  currency: string;
+  accountReference: string | null;
+}
+
 export default function ShopCardWidget({
   onCardSelect,
+  onAddCardClick,
   className = "",
   compact = false,
 }: ShopCardWidgetProps) {
   const { shopUser, isShopAuthenticated } = useShopAuth();
   const [cards, setCards] = useState<ShopCard[]>([]);
   const [selectedCardIndex, setSelectedCardIndex] = useState(0);
+  const [wallet, setWallet] = useState<WalletState>({
+    balanceKes: 0,
+    currency: "KES",
+    accountReference: null,
+  });
   const [isLoading, setIsLoading] = useState(true);
-  const [showFullNumber, setShowFullNumber] = useState(false);
-  const [isTopUpOpen, setIsTopUpOpen] = useState(false);
-  const [topUpAmount, setTopUpAmount] = useState<number>(2500);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
 
-  // New Card Modal State
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [showModalCvv, setShowModalCvv] = useState(false);
-  const [newCardData, setNewCardData] = useState({
-    cardNumber: "",
-    cardHolder: "",
-    expiry: "",
-    cvv: "",
-    type: "shop_honey_card" as "shop_honey_card" | "card",
-    isDefault: false,
-  });
-
-  const newCardBrand = useMemo(() => detectCardBrand(newCardData.cardNumber), [newCardData.cardNumber]);
-
-  const openAddCardModal = () => {
-    setNewCardData({
-      cardNumber: "",
-      cardHolder: shopUser?.full_name || "",
-      expiry: "",
-      cvv: "",
-      type: "shop_honey_card",
-      isDefault: cards.length === 0,
-    });
-    setShowModalCvv(false);
-    setIsAddModalOpen(true);
-  };
-
-  const loadCards = useCallback(async () => {
+  const loadWalletAndCards = useCallback(async () => {
     setIsLoading(true);
     try {
-      const fetched = await getShopCards(shopUser?.id);
-      setCards(fetched);
-      setSelectedCardIndex((prev) => (fetched.length > 0 && prev >= fetched.length ? 0 : prev));
+      // 1. Load tokenized saved cards (shop_cards + payment_methods)
+      const [vaultCards, paymentMethods] = await Promise.all([
+        getShopCards(shopUser?.id).catch(() => []),
+        shopService.getPaymentMethods().catch(() => []),
+      ]);
+
+      const cardMap = new Map<string, ShopCard>();
+      vaultCards.forEach((c) => cardMap.set(c.id, c));
+      paymentMethods
+        .filter((pm) => pm.type === "card" && pm.last4)
+        .forEach((pm) => {
+          const cleanLast4 = String(pm.last4 || "").replace(/\D/g, "").slice(-4);
+          if (cleanLast4.length !== 4) return;
+          if (!cardMap.has(pm.id)) {
+            cardMap.set(pm.id, {
+              id: pm.id,
+              type: "card",
+              provider: pm.provider || pm.brand || "Card",
+              brand: pm.brand || pm.provider || "Card",
+              last4: cleanLast4,
+              cardNumberMasked: `•••• •••• •••• ${cleanLast4}`,
+              card_holder_name: pm.card_holder_name || "",
+              expiry:
+                pm.expiry ||
+                (pm.expiry_month && pm.expiry_year
+                  ? `${String(pm.expiry_month).padStart(2, "0")}/${String(pm.expiry_year).slice(-2)}`
+                  : ""),
+              expiry_month: pm.expiry_month,
+              expiry_year: pm.expiry_year,
+              stripe_payment_method_id: pm.stripe_payment_method_id,
+              is_default: Boolean(pm.is_default),
+              status: pm.status === "frozen" ? "frozen" : "active",
+              created_at: pm.created_at,
+              backend_source: "supabase_shop",
+            });
+          }
+        });
+
+      const mergedCards = Array.from(cardMap.values()).sort((a, b) => {
+        if (a.is_default && !b.is_default) return -1;
+        if (!a.is_default && b.is_default) return 1;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+
+      setCards(mergedCards);
+      setSelectedCardIndex((prev) => (mergedCards.length > 0 && prev >= mergedCards.length ? 0 : prev));
+
+      // 2. Load real buyer wallet balance (read-only)
+      let nextWallet: WalletState = { balanceKes: 0, currency: "KES", accountReference: null };
+      const getWalletFn = (shopService as Record<string, unknown>).getWallet as
+        | (() => Promise<any>)
+        | undefined;
+
+      if (typeof getWalletFn === "function") {
+        const walletData = await getWalletFn().catch(() => null);
+        if (walletData && typeof walletData === "object") {
+          const bal = Number(walletData.balance_kes ?? walletData.balance ?? 0);
+          nextWallet = {
+            balanceKes: Number.isFinite(bal) ? bal : 0,
+            currency: String(walletData.currency || "KES"),
+            accountReference: walletData.account_reference ? String(walletData.account_reference) : null,
+          };
+        } else if (typeof walletData === "number" && Number.isFinite(walletData)) {
+          nextWallet.balanceKes = walletData;
+        }
+      } else if (supabaseShop && shopUser?.id) {
+        const { data: walletRow } = await (supabaseShop as any)
+          .from("wallets")
+          .select("balance, currency, account_reference")
+          .eq("user_id", shopUser.id)
+          .maybeSingle();
+        if (walletRow) {
+          const bal = Number(walletRow.balance ?? 0);
+          nextWallet = {
+            balanceKes: Number.isFinite(bal) ? bal : 0,
+            currency: String(walletRow.currency || "KES"),
+            accountReference: walletRow.account_reference ? String(walletRow.account_reference) : null,
+          };
+        }
+      }
+      setWallet(nextWallet);
     } catch {
-      toast.error("Could not sync cards with shop database");
+      toast.error("Could not load buyer wallet and saved cards");
     } finally {
       setIsLoading(false);
     }
   }, [shopUser?.id]);
 
   useEffect(() => {
-    void loadCards();
-  }, [loadCards]);
+    void loadWalletAndCards();
+  }, [loadWalletAndCards]);
 
   const activeCard: ShopCard | undefined = cards[selectedCardIndex] || cards[0];
-
-  const handleTopUp = async (amount: number) => {
-    if (!activeCard) return;
-    setIsProcessingAction(true);
-    try {
-      const updated = await topUpShopCardBalance(activeCard.id, amount);
-      if (updated) {
-        toast.success(`KES ${amount.toLocaleString()} deposited to ${activeCard.provider}! 🍯`);
-        setIsTopUpOpen(false);
-        await loadCards();
-      }
-    } catch {
-      toast.error("Failed to process deposit");
-    } finally {
-      setIsProcessingAction(false);
-    }
-  };
 
   const handleToggleFreeze = async () => {
     if (!activeCard) return;
@@ -134,10 +159,10 @@ export default function ShopCardWidget({
       if (updated) {
         toast.info(
           updated.status === "frozen"
-            ? `Card ${activeCard.last4} has been frozen.`
-            : `Card ${activeCard.last4} is now active.`
+            ? `Card •••• ${activeCard.last4} has been frozen.`
+            : `Card •••• ${activeCard.last4} is now active.`
         );
-        await loadCards();
+        await loadWalletAndCards();
       }
     } catch {
       toast.error("Failed to update card status");
@@ -151,8 +176,8 @@ export default function ShopCardWidget({
     setIsProcessingAction(true);
     try {
       await setDefaultShopCard(activeCard.id);
-      toast.success("Default payment card updated in shop database");
-      await loadCards();
+      toast.success("Default saved card updated");
+      await loadWalletAndCards();
     } catch {
       toast.error("Failed to set default card");
     } finally {
@@ -162,83 +187,27 @@ export default function ShopCardWidget({
 
   const handleDeleteCard = async () => {
     if (!activeCard) return;
-    if (cards.length <= 1) {
-      toast.error("You must keep at least one vaulted shop card");
-      return;
-    }
-    if (!window.confirm(`Delete card ending in •••• ${activeCard.last4} from shop database?`)) return;
+    if (!window.confirm(`Remove card ending in •••• ${activeCard.last4}?`)) return;
 
     setIsProcessingAction(true);
     try {
       await deleteShopCard(activeCard.id);
-      toast.success("Card removed from shop database");
+      await shopService.deletePaymentMethod(activeCard.id).catch(() => {});
+      toast.success("Saved card removed");
       setSelectedCardIndex(0);
-      await loadCards();
+      await loadWalletAndCards();
     } catch {
-      toast.error("Failed to delete card");
+      toast.error("Failed to remove saved card");
     } finally {
       setIsProcessingAction(false);
     }
   };
 
-  const handleAddCardSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const rawNumber = newCardData.cardNumber.replace(/\s+/g, "");
-    if (rawNumber.length < 15 || rawNumber.length > 19) {
-      toast.error("Please enter a valid 16-digit card number");
-      return;
-    }
-    if (!newCardData.expiry || !newCardData.expiry.includes("/")) {
-      toast.error("Please enter card expiry in MM/YY format (e.g. 12/28)");
-      return;
-    }
-    const [mStr, yStr] = newCardData.expiry.split("/");
-    const m = parseInt(mStr, 10);
-    const y = parseInt(yStr, 10);
-    if (isNaN(m) || m < 1 || m > 12) {
-      toast.error("Expiry month must be between 01 and 12");
-      return;
-    }
-    if (isNaN(y)) {
-      toast.error("Please enter a valid 2-digit expiry year");
-      return;
-    }
-    if (!newCardData.cvv || newCardData.cvv.length < 3) {
-      toast.error("Please enter a valid 3 or 4-digit CVV code");
-      return;
-    }
-    if (!newCardData.cardHolder.trim()) {
-      toast.error("Please enter the name on the card");
-      return;
-    }
-
-    setIsProcessingAction(true);
-    try {
-      await addShopCard({
-        cardNumberFull: newCardData.cardNumber,
-        card_holder_name: newCardData.cardHolder.trim() || shopUser?.full_name || "Valued Shop Customer",
-        expiry: newCardData.expiry,
-        type: newCardData.type,
-        is_default: newCardData.isDefault,
-        user_id: shopUser?.id,
-      });
-
-      toast.success("Card securely vaulted in shop database! 💳");
-      setIsAddModalOpen(false);
-      setNewCardData({
-        cardNumber: "",
-        cardHolder: "",
-        expiry: "",
-        cvv: "",
-        type: "shop_honey_card",
-        isDefault: false,
-      });
-      setShowModalCvv(false);
-      await loadCards();
-    } catch {
-      toast.error("Failed to save card to database");
-    } finally {
-      setIsProcessingAction(false);
+  const handleAddCardRedirect = () => {
+    if (onAddCardClick) {
+      onAddCardClick();
+    } else {
+      toast.info("Use the Payments tab to save a tokenized card via Stripe.");
     }
   };
 
@@ -246,23 +215,25 @@ export default function ShopCardWidget({
     <div
       className={`rounded-2xl border border-emerald-500/30 bg-card/95 backdrop-blur-md shadow-lg overflow-hidden transition-all ${className}`}
     >
-      {/* Header with Database Isolation Badge */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-border/60 bg-gradient-to-r from-emerald-950/20 via-card to-card">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-honey/20 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shadow-inner">
-            <CreditCard className="w-5 h-5" />
+            <Wallet className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-display text-sm sm:text-base font-bold text-foreground">
-                Shop Customer Card & Wallet
+                BeeYield Buyer Account &amp; Wallet Overview
               </h3>
               <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                <Database className="w-3 h-3 text-emerald-500" /> Dedicated DB
+                <ShieldCheck className="w-3 h-3 text-emerald-500" /> Tokenized
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Isolated Shop Backend card vault · Independent from Apiary data
+              {isShopAuthenticated && shopUser
+                ? `${shopUser.full_name}${shopUser.email ? ` · ${shopUser.email}` : ""}`
+                : "Sign in to sync your buyer wallet and Stripe-tokenized payment methods"}
             </p>
           </div>
         </div>
@@ -270,17 +241,17 @@ export default function ShopCardWidget({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={openAddCardModal}
+            onClick={handleAddCardRedirect}
             className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Card
+            <Plus className="w-3.5 h-3.5" /> Add Card via Stripe
           </button>
           <button
             type="button"
-            onClick={() => void loadCards()}
+            onClick={() => void loadWalletAndCards()}
             disabled={isLoading}
             className="p-1.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            title="Refresh Card State from Database"
+            title="Refresh wallet & saved cards"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-emerald-500" : ""}`} />
           </button>
@@ -289,38 +260,26 @@ export default function ShopCardWidget({
 
       {/* Main Content Area */}
       <div className="p-4 sm:p-5">
-        <div className="grid lg:grid-cols-12 gap-5 items-center">
-          {/* DIGITAL CARD PREVIEW (Col 1-7) */}
-          <div className="lg:col-span-7">
+        <div className={`grid ${compact ? "gap-4" : "lg:grid-cols-12 gap-5 items-start"}`}>
+          {/* TOKENIZED SAVED CARD PREVIEW (Col 1-7) */}
+          <div className={compact ? "" : "lg:col-span-7"}>
             {activeCard ? (
               <div
-                className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 text-white shadow-2xl transition-all border ${
+                className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 text-white shadow-xl transition-all border ${
                   activeCard.status === "frozen"
                     ? "bg-gradient-to-tr from-slate-900 via-gray-900 to-slate-950 border-amber-500/40 opacity-90"
-                    : activeCard.type === "shop_honey_card"
-                      ? "bg-gradient-to-tr from-emerald-950 via-slate-950 to-emerald-900 border-emerald-500/40"
-                      : "bg-gradient-to-tr from-slate-950 via-indigo-950 to-slate-900 border-indigo-500/40"
+                    : "bg-gradient-to-tr from-slate-950 via-indigo-950 to-slate-900 border-indigo-500/40"
                 }`}
               >
-                {/* Glow & Honeycomb Background Elements */}
                 <div className="absolute -top-14 -right-14 w-44 h-44 bg-honey/15 rounded-full blur-3xl pointer-events-none" />
                 <div className="absolute -bottom-14 -left-14 w-44 h-44 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
 
-                {/* Top Row: Chip, Brand & Status */}
+                {/* Top Row: Brand & Status */}
                 <div className="relative z-10 flex items-center justify-between pb-5">
-                  <div className="flex items-center gap-3">
-                    {/* Realistic Gold EMV Chip */}
-                    <div className="w-11 h-8 rounded-md bg-gradient-to-br from-amber-200 via-amber-400 to-yellow-600 border border-amber-300 shadow-md flex items-center justify-center">
-                      <div className="w-9 h-6 border border-amber-800/40 rounded flex items-center justify-center">
-                        <div className="w-5 h-4 border-r border-l border-amber-800/40" />
-                      </div>
-                    </div>
-
-                    {/* Contactless Signal Icon */}
-                    <Zap className="w-4 h-4 text-emerald-400 opacity-80" />
-
+                  <div className="flex items-center gap-2.5">
+                    <CreditCard className="w-5 h-5 text-emerald-400" />
                     <span className="text-xs font-mono tracking-wide uppercase font-bold text-emerald-400">
-                      {activeCard.tier || "Gold Member"}
+                      {activeCard.brand}
                     </span>
                   </div>
 
@@ -342,22 +301,10 @@ export default function ShopCardWidget({
                   </div>
                 </div>
 
-                {/* Card Number & Reveal Action */}
+                {/* Masked Last4 Display (PCI-DSS compliant: never displays full PAN) */}
                 <div className="relative z-10 py-2">
-                  <div className="flex items-center justify-between">
-                    <div className="font-mono text-lg sm:text-2xl font-bold tracking-wide text-slate-100 drop-shadow">
-                      {showFullNumber
-                        ? activeCard.cardNumberFull || `4242 8901 2345 ${activeCard.last4}`
-                        : activeCard.cardNumberMasked || `•••• •••• •••• ${activeCard.last4}`}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowFullNumber(!showFullNumber)}
-                      className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition-colors cursor-pointer"
-                      title={showFullNumber ? "Hide number" : "Reveal full number"}
-                    >
-                      {showFullNumber ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
+                  <div className="font-mono text-lg sm:text-2xl font-bold tracking-wide text-slate-100 drop-shadow">
+                    •••• •••• •••• {activeCard.last4}
                   </div>
                 </div>
 
@@ -366,35 +313,39 @@ export default function ShopCardWidget({
                   <div>
                     <span className="block text-[11px] uppercase tracking-wider text-slate-400">Cardholder</span>
                     <span className="font-bold tracking-wide uppercase truncate max-w-[200px] block text-slate-200">
-                      {activeCard.card_holder_name || shopUser?.full_name || "VALUED SHOP CUSTOMER"}
+                      {activeCard.card_holder_name || shopUser?.full_name || "—"}
                     </span>
                   </div>
                   <div className="text-right">
                     <span className="block text-[11px] uppercase tracking-wider text-slate-400">Expires</span>
-                    <span className="font-mono font-bold text-slate-200">{activeCard.expiry || "12/28"}</span>
+                    <span className="font-mono font-bold text-slate-200">
+                      {activeCard.expiry || "—"}
+                    </span>
                   </div>
                   <div className="text-right">
-                    <span className="block text-[11px] uppercase tracking-wider text-slate-400">Brand</span>
-                    <span className="font-bold text-emerald-400">{activeCard.brand || "BeeYield"}</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-400">Network</span>
+                    <span className="font-bold text-emerald-400">{activeCard.brand}</span>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="p-8 text-center border border-dashed border-border rounded-2xl bg-card/60 space-y-2.5">
                 <CreditCard className="w-8 h-8 text-muted-foreground mx-auto mb-1 opacity-50" />
-                <p className="text-sm font-semibold text-foreground">No cards vaulted in shop database</p>
-                <p className="text-xs text-muted-foreground">Add your first credit or debit card for instant checkout.</p>
+                <p className="text-sm font-semibold text-foreground">No saved cards on file</p>
+                <p className="text-xs text-muted-foreground">
+                  Save a card securely through Stripe tokenization in the Payments tab.
+                </p>
                 <button
                   type="button"
-                  onClick={openAddCardModal}
+                  onClick={handleAddCardRedirect}
                   className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Vault First Card
+                  <ExternalLink className="w-3.5 h-3.5" /> Go to Stripe Payments
                 </button>
               </div>
             )}
 
-            {/* Card Switcher Carousel Tabs */}
+            {/* Saved Card Switcher */}
             {cards.length > 1 && (
               <div className="flex items-center gap-2 mt-3 overflow-x-auto pb-1 custom-scroll">
                 {cards.map((card, idx) => (
@@ -421,376 +372,101 @@ export default function ShopCardWidget({
             )}
           </div>
 
-          {/* CARD CONTROLS & WALLET BALANCE (Col 8-12) */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* Live Balance Card */}
+          {/* BUYER ACCOUNT & READ-ONLY WALLET BALANCE (Col 8-12) */}
+          <div className={`${compact ? "" : "lg:col-span-5"} space-y-4`}>
             <div className="p-4 rounded-xl border border-border bg-gradient-to-br from-card to-emerald-950/10 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-honey" /> Store Card Balance
+                  <Wallet className="w-3.5 h-3.5 text-honey" /> Buyer Wallet Balance
                 </span>
-                <span className="text-xs font-mono text-emerald-500 font-bold">DATABASE SYNCED</span>
+                <span className="text-xs font-mono text-muted-foreground font-semibold">READ-ONLY</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-display font-bold text-foreground">
-                  KES {(activeCard?.balance_kes || 0).toLocaleString()}
+                  {wallet.currency} {wallet.balanceKes.toLocaleString()}
                 </span>
-                <span className="text-xs text-muted-foreground font-semibold">Available</span>
+                <span className="text-xs text-muted-foreground font-semibold">Verified</span>
               </div>
+              {wallet.accountReference && (
+                <p className="text-[11px] font-mono text-muted-foreground">
+                  Wallet Ref: <span className="text-foreground font-semibold">{wallet.accountReference}</span>
+                </p>
+              )}
               <p className="text-[11px] text-muted-foreground">
-                Applicable for honey jars, hive data devices, and wholesale supplies at checkout.
+                Wallet credits are read-only and update only via settled M-Pesa C2B or Stripe transactions.
               </p>
             </div>
 
-            {/* Quick Actions Grid */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setIsTopUpOpen(true)}
-                disabled={isProcessingAction || activeCard?.status === "frozen"}
-                className="p-2.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <ArrowUpRight className="w-4 h-4 text-emerald-500" />
-                <span>Top-Up Balance</span>
-              </button>
+            {/* Buyer Account Status */}
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <User className="w-4 h-4 text-emerald-500 shrink-0" />
+                <div className="truncate">
+                  <p className="font-bold text-foreground truncate">
+                    {shopUser?.full_name || "Guest Buyer"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {shopUser?.role === "wholesale" ? "Wholesale Partner" : isShopAuthenticated ? "Retail Customer" : "Not signed in"}
+                  </p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                {cards.length} Saved Card{cards.length === 1 ? "" : "s"}
+              </span>
+            </div>
 
-              <button
-                type="button"
-                onClick={handleToggleFreeze}
-                disabled={isProcessingAction || !activeCard}
-                className={`p-2.5 rounded-xl font-bold border flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 ${
-                  activeCard?.status === "frozen"
-                    ? "bg-amber-500/10 text-amber-500 border-amber-500/20 hover:bg-amber-500/20"
-                    : "bg-muted/40 text-foreground border-border hover:bg-muted"
-                }`}
-              >
-                {activeCard?.status === "frozen" ? (
-                  <>
-                    <Unlock className="w-4 h-4 text-amber-500" />
-                    <span>Unfreeze</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-4 h-4 text-muted-foreground" />
-                    <span>Freeze Card</span>
-                  </>
-                )}
-              </button>
-
-              {!activeCard?.is_default && activeCard && (
+            {/* Card Controls (only when a saved tokenized card exists) */}
+            {activeCard && (
+              <div className="grid grid-cols-2 gap-2 text-xs">
                 <button
                   type="button"
-                  onClick={handleSetDefault}
+                  onClick={handleToggleFreeze}
                   disabled={isProcessingAction}
-                  className="col-span-2 p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className={`p-2.5 rounded-xl font-bold border flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 ${
+                    activeCard.status === "frozen"
+                      ? "bg-amber-500/10 text-amber-500 border-amber-500/20 hover:bg-amber-500/20"
+                      : "bg-muted/40 text-foreground border-border hover:bg-muted"
+                  }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Set as Default Checkout Card</span>
+                  {activeCard.status === "frozen" ? (
+                    <>
+                      <Unlock className="w-4 h-4 text-amber-500" />
+                      <span>Unfreeze</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4 text-muted-foreground" />
+                      <span>Freeze Card</span>
+                    </>
+                  )}
                 </button>
-              )}
 
-              {cards.length > 1 && activeCard && (
                 <button
                   type="button"
                   onClick={handleDeleteCard}
                   disabled={isProcessingAction}
-                  className="col-span-2 p-2 rounded-xl border border-rose-500/20 text-rose-500 hover:bg-rose-500/10 font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer text-[11px]"
+                  className="p-2.5 rounded-xl border border-rose-500/20 text-rose-500 hover:bg-rose-500/10 font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove Card from Shop Database</span>
+                  <span>Remove</span>
                 </button>
-              )}
-            </div>
 
-            {/* Quick Top-Up Popover */}
-            {isTopUpOpen && (
-              <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-card space-y-3 animate-in fade-in zoom-in-95">
-                <div className="flex items-center justify-between text-xs font-bold text-foreground">
-                  <span>Top-Up Store Card</span>
+                {!activeCard.is_default && (
                   <button
                     type="button"
-                    onClick={() => setIsTopUpOpen(false)}
-                    className="text-muted-foreground hover:text-foreground text-xs"
+                    onClick={handleSetDefault}
+                    disabled={isProcessingAction}
+                    className="col-span-2 p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    ✕
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Set as Default Checkout Card</span>
                   </button>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[1000, 2500, 5000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => handleTopUp(amt)}
-                      disabled={isProcessingAction}
-                      className="px-2 py-1.5 rounded-lg border border-border bg-background hover:bg-emerald-600 hover:text-white text-xs font-bold transition-all cursor-pointer text-center"
-                    >
-                      +KES {amt.toLocaleString()}
-                    </button>
-                  ))}
-                </div>
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
-
-      {/* MODAL: ADD NEW SHOP CARD */}
-      {isAddModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsAddModalOpen(false);
-          }}
-        >
-          <div className="bg-card border border-emerald-500/40 rounded-3xl w-full max-w-lg shadow-2xl relative my-auto max-h-[calc(100vh-2rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 text-foreground">
-            {/* Fixed Modal Header */}
-            <div className="flex items-center justify-between border-b border-border/80 px-5 sm:px-6 py-4 bg-muted/20 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0 shadow-xs">
-                  <CreditCard className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
-                    Vault New Card
-                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                      Shop DB
-                    </span>
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    Directly isolated in dedicated Shop partition
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-xl border border-border/70 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center text-sm transition-colors cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Scrollable Form Body */}
-            <form onSubmit={handleAddCardSubmit} className="flex flex-col flex-1 overflow-hidden">
-              <div className="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1 text-xs">
-                {/* Dynamic Live Card Preview */}
-                <div
-                  className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 text-white shadow-xl bg-gradient-to-tr ${newCardBrand.bg} border border-emerald-500/30 transition-all duration-300`}
-                >
-                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-                  <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none" />
-
-                  <div className="relative z-10 flex items-center justify-between pb-3 sm:pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-6 rounded-md bg-gradient-to-br from-amber-200 via-amber-400 to-yellow-600 border border-amber-300 shadow-inner flex items-center justify-center">
-                        <div className="w-6 h-4 border border-amber-800/40 rounded flex items-center justify-center">
-                          <div className="w-3 h-2 border-r border-l border-amber-800/40" />
-                        </div>
-                      </div>
-                      <Wifi className="w-3.5 h-3.5 text-white/70 rotate-90" />
-                      <span className="text-xs font-mono tracking-wide text-emerald-300 font-bold uppercase">
-                        BeeYield Vault
-                      </span>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-md bg-white/15 backdrop-blur-md border border-white/20 text-xs font-mono font-bold tracking-wider uppercase">
-                      {newCardBrand.badge}
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 space-y-3">
-                    <div className="font-mono text-base sm:text-lg font-bold tracking-wide drop-shadow text-white">
-                      {newCardData.cardNumber ? newCardData.cardNumber : "•••• •••• •••• ••••"}
-                    </div>
-
-                    <div className="flex items-end justify-between text-xs pt-1 border-t border-white/10">
-                      <div className="truncate max-w-[200px]">
-                        <span className="block text-[11px] uppercase tracking-wider text-white/60">Cardholder</span>
-                        <span className="font-semibold tracking-wide uppercase truncate block text-xs">
-                          {newCardData.cardHolder || shopUser?.full_name || "CARDHOLDER NAME"}
-                        </span>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="block text-[11px] uppercase tracking-wider text-white/60">Expires</span>
-                        <span className="font-mono font-bold tracking-wider text-xs">
-                          {newCardData.expiry || "MM/YY"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Form Fields */}
-                <div className="space-y-3.5">
-                  {/* Card Number Input */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-                        <CreditCard className="w-3.5 h-3.5 text-emerald-500" />
-                        Card Number
-                      </label>
-                      <span className={`text-xs font-mono font-bold uppercase ${newCardBrand.accent}`}>
-                        {newCardBrand.name}
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        placeholder="4242 4242 4242 4242"
-                        maxLength={19}
-                        value={newCardData.cardNumber}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "").slice(0, 16);
-                          const formatted = val.match(/.{1,4}/g)?.join(" ") || val;
-                          setNewCardData({ ...newCardData, cardNumber: formatted });
-                        }}
-                        className="w-full bg-background border border-border/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold tracking-wider text-foreground placeholder:text-muted-foreground/40 transition-all outline-none"
-                        required
-                        autoComplete="cc-number"
-                      />
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                        <span className="px-2 py-0.5 rounded-md bg-muted text-xs font-mono font-bold text-muted-foreground uppercase border border-border/60">
-                          {newCardBrand.badge}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cardholder Name Input */}
-                  <div className="space-y-1.5">
-                    <label className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-emerald-500" />
-                      Cardholder Full Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Timothy Nduva"
-                      value={newCardData.cardHolder}
-                      onChange={(e) => setNewCardData({ ...newCardData, cardHolder: e.target.value })}
-                      className="w-full bg-background border border-border/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground/40 transition-all outline-none"
-                      required
-                      autoComplete="cc-name"
-                    />
-                  </div>
-
-                  {/* Expiry & CVV Grid */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                        Expiry (MM/YY)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="MM/YY"
-                        maxLength={5}
-                        value={newCardData.expiry}
-                        onChange={(e) => {
-                          let val = e.target.value.replace(/\D/g, "").slice(0, 4);
-                          if (val.length >= 3) {
-                            val = `${val.slice(0, 2)}/${val.slice(2, 4)}`;
-                          }
-                          setNewCardData({ ...newCardData, expiry: val });
-                        }}
-                        className="w-full bg-background border border-border/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-foreground placeholder:text-muted-foreground/40 transition-all outline-none"
-                        required
-                        autoComplete="cc-exp"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="font-semibold text-foreground text-xs flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Lock className="w-3.5 h-3.5 text-emerald-500" />
-                          CVV / CVC
-                        </span>
-                        <span className="text-xs text-muted-foreground font-normal">3-4 digits</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showModalCvv ? "text" : "password"}
-                          placeholder="•••"
-                          maxLength={4}
-                          value={newCardData.cvv}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, "").slice(0, 4);
-                            setNewCardData({ ...newCardData, cvv: val });
-                          }}
-                          className="w-full bg-background border border-border/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl pl-3.5 pr-10 py-2.5 text-sm font-mono font-bold text-foreground placeholder:text-muted-foreground/40 transition-all outline-none"
-                          required
-                          autoComplete="cc-csc"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowModalCvv((prev) => !prev)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                          title={showModalCvv ? "Hide CVV" : "Show CVV"}
-                          tabIndex={-1}
-                        >
-                          {showModalCvv ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Make Default Toggle */}
-                  <label className="flex items-start gap-3 p-3 rounded-2xl border border-border/70 bg-muted/20 hover:bg-muted/40 transition-colors cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      id="makeDefaultCheckbox"
-                      checked={newCardData.isDefault}
-                      onChange={(e) => setNewCardData({ ...newCardData, isDefault: e.target.checked })}
-                      className="mt-0.5 w-4 h-4 rounded border-border text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
-                    />
-                    <div className="flex-1">
-                      <span className="font-bold text-foreground text-xs block">Set as primary default card</span>
-                      <span className="text-muted-foreground text-[11px] block mt-0.5">
-                        Selected automatically for quick checkout & recurring orders
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* Security Trust Ribbon */}
-                  <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                    <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
-                    <span className="text-[11px] font-medium leading-tight">
-                      256-bit AES Vault · PCI-DSS compliant tokenization in dedicated Shop partition
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Fixed Modal Footer */}
-              <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-border/80 bg-muted/20 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-border/80 hover:bg-muted text-foreground transition-colors font-semibold text-xs cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isProcessingAction}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {isProcessingAction ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Vaulting Card...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Save Card to Shop DB</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

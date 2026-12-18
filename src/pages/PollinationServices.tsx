@@ -1,16 +1,13 @@
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import {
     Quote, MapPin, CheckCircle2, Sparkles,
-    Check, TrendingUp, TrendingDown, ShieldAlert, AlertTriangle, Shield, BarChart3, ArrowRight,
-    Cpu, Eye, Zap, Target, Leaf, Award, Clock, Users,
-    Activity, Database, Radio, Smartphone, ChevronRight, Globe,
-    ShieldCheck, Handshake, ExternalLink, Satellite, CloudSun
+    TrendingDown, ShieldAlert, AlertTriangle, Shield, ArrowRight,
+    Cpu, Eye, Zap, Leaf, Clock,
+    ShieldCheck, Handshake, Satellite, CloudSun
 } from "lucide-react";
 import { QuickLink as Link } from "@/components/QuickLink";
 import {
@@ -129,11 +126,11 @@ const PollinationServices = () => {
                                 Stronger bees. Bigger harvests. Proof you can see. We place healthy, sensor-tracked beehives on your farm so more flowers turn into fruit—and we keep every colony alive and traceable.
                             </p>
 
-                            <div className="flex flex-col sm:flex-row gap-4 mb-12 w-full max-w-lg">
-                                <Button size="lg" className="w-full sm:w-auto max-w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 shadow-xl shadow-beeyield-green/25 text-xs sm:text-sm transition-all hover:scale-[1.02] whitespace-normal text-center" asChild>
+                            <div className="flex flex-col sm:flex-row gap-3.5 mb-12 w-full max-w-lg">
+                                <Button size="lg" className="w-full sm:w-auto shadow-lg shadow-beeyield-green/25" asChild>
                                     <Link to="/pollination-request">Get Free Consultation</Link>
                                 </Button>
-                                <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border border-neutral-200 text-neutral-900 hover:bg-neutral-50 font-bold rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
+                                <Button size="lg" variant="outline" className="w-full sm:w-auto border-neutral-200 text-neutral-900 hover:bg-neutral-50" asChild>
                                     <Link to="/pollination-solutions">See How It Works</Link>
                                 </Button>
                             </div>
@@ -442,8 +439,8 @@ const PollinationServices = () => {
                                     </li>
                                 </ul>
                                 <div className="pt-2">
-                                    <Button asChild className="bg-emerald-600 text-white font-bold hover:bg-emerald-700 w-full sm:w-auto shadow-xs">
-                                        <Link to="/precision-pollination">Explore Precision Defense Tech <ArrowRight className="w-4 h-4 ml-1.5" /></Link>
+                                    <Button asChild className="w-full sm:w-auto shadow-xs">
+                                        <Link to="/precision-pollination">Explore Precision Defense Tech <ArrowRight className="w-4 h-4" /></Link>
                                     </Button>
                                 </div>
                             </div>
@@ -924,14 +921,14 @@ const PollinationServices = () => {
                     </div>
 
                     {/* Section CTAs */}
-                    <div className="flex flex-col sm:flex-row justify-center items-center gap-4 w-full max-w-2xl mx-auto">
-                        <Button size="lg" className="w-full sm:w-auto max-w-full bg-[#1B9157] hover:bg-[#157746] text-white font-bold rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 shadow-lg text-xs sm:text-sm whitespace-normal text-center" asChild>
-                            <Link to="/media" className="flex items-center justify-center gap-2">
-                                <span>View All 105 Acres Photo Gallery & Media</span>
+                    <div className="flex flex-col sm:flex-row justify-center items-center gap-3.5 w-full max-w-2xl mx-auto">
+                        <Button size="lg" className="w-full sm:w-auto shadow-lg shadow-beeyield-green/20" asChild>
+                            <Link to="/media">
+                                <span>View All 105 Acres Photo Gallery &amp; Media</span>
                                 <ArrowRight className="w-4 h-4 shrink-0" />
                             </Link>
                         </Button>
-                        <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border-2 border-neutral-300 text-neutral-900 hover:bg-neutral-50 font-bold rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
+                        <Button size="lg" variant="outline" className="w-full sm:w-auto border-neutral-300 text-neutral-900 hover:bg-neutral-50" asChild>
                             <Link to="/contact">Request Pollination Assessment</Link>
                         </Button>
                     </div>
@@ -981,7 +978,7 @@ const PollinationServices = () => {
                                     Is BeeYield available in my region?
                                 </AccordionTrigger>
                                 <AccordionContent className="text-muted-foreground leading-relaxed font-medium text-base pb-6">
-                                    BeeYield is active across <strong className="font-bold text-foreground">East Africa</strong>, with operations in Kenya and a growing network in neighboring regions. If you're outside the region, reach out?we'll tell you what's available and what timelines look like.
+                                    BeeYield is active across <strong className="font-bold text-foreground">East Africa</strong>, with operations in Kenya and a growing network in neighboring regions. If you're outside the region, reach out—we'll tell you what's available and what timelines look like.
                                 </AccordionContent>
                             </AccordionItem>
                         </Accordion>
@@ -1037,12 +1034,10 @@ const PollinationServices = () => {
                         Join the network of high-yield growers who've stopped guessing
                         and started growing with data.
                     </p>
-                    <div className="flex flex-wrap justify-center gap-6 w-full px-4">
-                        <Link to="/contact" className="w-full sm:w-auto">
-                            <Button size="default" className="w-full sm:w-auto max-w-full bg-green-700 text-[#1A1A1A] hover:bg-green-800 text-base sm:text-xl font-bold h-auto min-h-14 sm:h-16 py-4 px-6 sm:px-8 rounded-2xl shadow-2xl whitespace-normal text-center">
-                                Get Your Custom Plan
-                            </Button>
-                        </Link>
+                    <div className="flex flex-wrap justify-center gap-4 w-full px-4">
+                        <Button size="lg" className="w-full sm:w-auto shadow-xl shadow-beeyield-green/25" asChild>
+                            <Link to="/contact">Get Your Custom Plan</Link>
+                        </Button>
                     </div>
                     <p className="text-neutral-600 text-xs font-semibold">Support • Real-time Data • Measurable Impact</p>
                 </div>

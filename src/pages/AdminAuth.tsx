@@ -122,14 +122,12 @@ const AdminAuth = () => {
                                 Authorized Personnel
                             </div>
                             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 leading-tight">
-                                {authMode === 'login' ? 'Admin Sign In' : authMode === 'register' ? 'Request Admin Access' : 'Reset Password'}
+                                {authMode === 'login' ? 'Admin Sign In' : 'Reset Password'}
                             </h1>
                             <p className="text-stone-500 font-medium text-sm max-w-sm mx-auto leading-relaxed">
                                 {authMode === 'login'
                                     ? 'Sign in to manage farmers, apiaries, harvests, batches, and shop orders.'
-                                    : authMode === 'register'
-                                        ? 'Request an administrator account. Our team will review your request.'
-                                        : 'Enter your admin email address and we will send a reset link.'}
+                                    : 'Enter your admin email address and we will send a reset link.'}
                             </p>
                         </div>
 

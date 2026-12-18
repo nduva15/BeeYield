@@ -15,6 +15,8 @@ signature/secret verification (401), and `sensors_connected: False`.
 
 from __future__ import annotations
 
+import base64
+import binascii
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -34,10 +36,13 @@ import httpx
 try:
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._beegpt import generate_beegpt_completion as _default_beegpt_completion
+    import api._ceba_agent_tools as _agent_tools_mod
     from api._ceba_agent_tools import (
         detect_and_execute_agent_turn,
         execute_agent_tool,
         list_action_logs,
+        list_agronomist_escalations,
+        update_agronomist_escalation,
     )
     from api._ceba_memory import (
         delete_memory,
@@ -47,6 +52,8 @@ try:
         upsert_memory,
     )
     from api._ceba_recipes import (
+        ALL_RECIPE_PRESETS,
+        MULTIMODAL_RECIPE_PRESETS,
         RECIPE_PRESETS,
         create_recipe,
         delete_recipe,
@@ -59,16 +66,20 @@ try:
         _is_valid_cron_or_admin as _default_is_valid_cron_or_admin,
         _verify_bearer_user as _default_verify_bearer_user,
     )
-    from api._security_guards import check_rate_limit, strict_cors_headers
+    from api._security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers
     from api._sms_alerts import parse_farmer_sms_reply
     import api._whatsapp_ceba as wa_mod
+    import api._whatsapp_media_pipeline as _media_pipe
 except ImportError:
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _beegpt import generate_beegpt_completion as _default_beegpt_completion  # type: ignore
+    import _ceba_agent_tools as _agent_tools_mod  # type: ignore
     from _ceba_agent_tools import (  # type: ignore
         detect_and_execute_agent_turn,
         execute_agent_tool,
         list_action_logs,
+        list_agronomist_escalations,
+        update_agronomist_escalation,
     )
     from _ceba_memory import (  # type: ignore
         delete_memory,
@@ -78,6 +89,8 @@ except ImportError:
         upsert_memory,
     )
     from _ceba_recipes import (  # type: ignore
+        ALL_RECIPE_PRESETS,
+        MULTIMODAL_RECIPE_PRESETS,
         RECIPE_PRESETS,
         create_recipe,
         delete_recipe,
@@ -90,15 +103,21 @@ except ImportError:
         _is_valid_cron_or_admin as _default_is_valid_cron_or_admin,
         _verify_bearer_user as _default_verify_bearer_user,
     )
-    from _security_guards import check_rate_limit, strict_cors_headers  # type: ignore
+    from _security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers  # type: ignore
     from _sms_alerts import parse_farmer_sms_reply  # type: ignore
     import _whatsapp_ceba as wa_mod  # type: ignore
+    import _whatsapp_media_pipeline as _media_pipe  # type: ignore
 
 logger = logging.getLogger("beeyield.messaging_channels")
 
 SUPPORTED_CHANNELS: Tuple[str, ...] = ("whatsapp", "sms", "telegram", "imessage")
 _VALID_CHANNELS = frozenset(SUPPORTED_CHANNELS)
-_VALID_LANGUAGES = frozenset({"en", "sw", "auto"})
+_VALID_LANGUAGES = frozenset({"en", "sw", "sheng", "auto"})
+_VALID_VOICE_REPLY_MODES = frozenset({"off", "mirror", "always"})
+_VALID_MEDIA_TYPES = frozenset(
+    {"text", "image", "audio", "voice", "video", "document", "interactive", "template", "location"}
+)
+_MAX_MEDIA_TEST_BYTES = 10 * 1024 * 1024  # 10 MB strict cap for ceba-media-test
 _VALID_MSG_CATEGORIES = frozenset(
     {
         "ceba_chat",
@@ -108,10 +127,40 @@ _VALID_MSG_CATEGORIES = frozenset(
         "hourly_report",
         "proactive_recipe",
         "agent_action",
+        "media_diagnostic",
+        "voice_note",
+        "agronomist_escalation",
+        "template_alert",
         "verification",
         "system",
     }
 )
+_TEMPLATE_UI_META: Dict[str, Tuple[str, str]] = {
+    "hive_critical_alert": (
+        "Colony Critical Health & Pest Alert",
+        "Urgent Varroa, robbing, swarm, or brood pathology alert outside the 24h window.",
+    ),
+    "daily_apiary_brief": (
+        "Daily Apiary Briefing",
+        "Scheduled morning summary of hives, active alerts, and bee flight weather.",
+    ),
+    "inspection_reminder": (
+        "Hive Inspection Reminder",
+        "Proactive reminder for due brood, queen, or super inspections.",
+    ),
+    "harvest_readiness": (
+        "Harvest Readiness Notice",
+        "Notifies the farmer when colony weight gain indicates honey harvest readiness.",
+    ),
+    "sensor_offline_warning": (
+        "IoT Sensor Offline Warning",
+        "Alerts when a linked ApiSense hardware node stops reporting telemetry.",
+    ),
+    "media_diagnostic_alert": (
+        "BeeVision / BeeSound Diagnostic Alert",
+        "Follow-up alert summarizing a comb-photo or hive-audio screening result.",
+    ),
+}
 
 _TELEGRAM_USER_RE = re.compile(r"^@[A-Za-z0-9_]{5,32}$")
 _TELEGRAM_ID_RE = re.compile(r"^-?\d{5,20}$")
@@ -168,6 +217,22 @@ async def _resolve_auth_user(request: Request) -> Optional[Dict[str, Any]]:
     return await wa_mod._verify_bearer_user(request)
 
 
+async def _require_beeyield_messaging_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    if (
+        _verify_bearer_user is not _default_verify_bearer_user
+        or wa_mod._verify_bearer_user is not wa_mod._ORIG_VERIFY_BEARER_USER
+    ):
+        user = await _resolve_auth_user(request)
+        if not user:
+            return None, JSONResponse(
+                status_code=401,
+                content={"error": "Authentication required"},
+                headers=strict_cors_headers(request),
+            )
+        return user, None
+    return await require_beeyield_user(request)
+
+
 async def _resolve_beegpt(payload: Dict[str, Any]) -> Tuple[str, str]:
     if generate_beegpt_completion is not _default_beegpt_completion:
         return await generate_beegpt_completion(payload)
@@ -176,6 +241,16 @@ async def _resolve_beegpt(payload: Dict[str, Any]) -> Tuple[str, str]:
 
 def _otp_hash(user_id: str, channel: str, code: str) -> str:
     return hashlib.sha256(f"{user_id}:{channel}:{code.strip()}".encode("utf-8")).hexdigest()
+
+
+def _verify_otp_hash(expected_hash: str, user_id: str, channel: str, code: str) -> bool:
+    """Accept BOTH channel-scoped `sha256(user_id:channel:code)` and legacy `sha256(user_id:code)`."""
+    if not expected_hash:
+        return False
+    clean_code = code.strip()
+    scoped = _otp_hash(user_id, channel, clean_code)
+    legacy = hashlib.sha256(f"{user_id}:{clean_code}".encode("utf-8")).hexdigest()
+    return hmac.compare_digest(expected_hash, scoped) or hmac.compare_digest(expected_hash, legacy)
 
 
 def normalize_channel_address(channel: str, raw: str) -> Optional[str]:
@@ -505,6 +580,9 @@ def _default_channel_binding(user_id: str, channel: str) -> Dict[str, Any]:
         "ceba_chat_enabled": True,
         "proactive_enabled": True,
         "preferred_language": "auto",
+        "voice_reply_enabled": False,
+        "voice_reply_mode": "mirror",
+        "timezone": "Africa/Nairobi",
         "quiet_hours_start": None,
         "quiet_hours_end": None,
         "metadata": {},
@@ -516,7 +594,7 @@ def _default_channel_binding(user_id: str, channel: str) -> Dict[str, Any]:
 
 
 def _public_binding(row: Dict[str, Any]) -> Dict[str, Any]:
-    clean = dict(row)
+    clean = {k: v for k, v in row.items() if not str(k).startswith("_")}
     clean.pop("verification_code_hash", None)
     clean.pop("verification_expires_at", None)
     return clean
@@ -557,6 +635,9 @@ def _binding_from_wa_settings(wa: Dict[str, Any]) -> Dict[str, Any]:
             "hourly_report_enabled": bool(wa.get("hourly_report_enabled", False)),
             "ceba_chat_enabled": bool(wa.get("ceba_chat_enabled", True)),
             "preferred_language": wa.get("preferred_language", "auto"),
+            "voice_reply_enabled": bool(wa.get("voice_reply_enabled", False)),
+            "voice_reply_mode": wa.get("voice_reply_mode", "mirror"),
+            "timezone": wa.get("timezone", "Africa/Nairobi"),
             "quiet_hours_start": wa.get("quiet_hours_start"),
             "quiet_hours_end": wa.get("quiet_hours_end"),
             "last_inbound_at": wa.get("last_inbound_at"),
@@ -611,9 +692,15 @@ async def check_address_conflict(user_id: str, channel: str, address: str) -> bo
             if any(str(r.get("user_id") or "") != user_id for r in wa_rows):
                 return True
 
-    for (uid, b_ch), row in _MEM_CHANNEL_BINDINGS.items():
+    stale_keys: List[Tuple[str, str]] = []
+    for (uid, b_ch), row in list(_MEM_CHANNEL_BINDINGS.items()):
+        if b_ch == "whatsapp" and row.get("_synced_from_wa_settings") and uid not in wa_mod._MEM_SETTINGS_BY_USER:
+            stale_keys.append((uid, b_ch))
+            continue
         if b_ch == ch and uid != user_id and row.get("address") == addr:
             return True
+    for sk in stale_keys:
+        _MEM_CHANNEL_BINDINGS.pop(sk, None)
 
     if ch == "whatsapp":
         for uid, row in wa_mod._MEM_SETTINGS_BY_USER.items():
@@ -646,20 +733,15 @@ async def upsert_channel_binding(
 
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key and merged.get("address"):
-        try:
-            db_payload = {k: v for k, v in merged.items() if k != "id"}
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/ceba_channel_bindings?on_conflict=user_id,channel",
-                    headers=_sb_headers(sb_key, prefer="resolution=merge-duplicates,return=representation"),
-                    json=db_payload,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        merged = data[0]
-        except Exception as exc:
-            logger.warning("Supabase upsert ceba_channel_bindings failed: %s", exc)
+        db_payload = {k: v for k, v in merged.items() if k != "id" and not str(k).startswith("_")}
+        sc, data = await wa_mod._sb_write_with_column_retry(
+            "ceba_channel_bindings?on_conflict=user_id,channel",
+            "POST",
+            db_payload,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        if sc and sc < 400 and isinstance(data, list) and data:
+            merged = {**merged, **data[0]}
 
     if len(_MEM_CHANNEL_BINDINGS) >= _MEM_MAX_BINDINGS:
         _MEM_CHANNEL_BINDINGS.clear()
@@ -679,6 +761,9 @@ async def upsert_channel_binding(
             "hourly_report_enabled": bool(merged.get("hourly_report_enabled", False)),
             "ceba_chat_enabled": bool(merged.get("ceba_chat_enabled", True)),
             "preferred_language": merged.get("preferred_language", "auto"),
+            "voice_reply_enabled": bool(merged.get("voice_reply_enabled", False)),
+            "voice_reply_mode": merged.get("voice_reply_mode", "mirror"),
+            "timezone": merged.get("timezone", "Africa/Nairobi"),
             "quiet_hours_start": merged.get("quiet_hours_start"),
             "quiet_hours_end": merged.get("quiet_hours_end"),
             "last_inbound_at": merged.get("last_inbound_at"),
@@ -698,6 +783,7 @@ async def sync_whatsapp_binding_from_settings(settings_row: Dict[str, Any]) -> N
     if not settings_row.get("phone_e164") and (uid, "whatsapp") not in _MEM_CHANNEL_BINDINGS:
         return
     synced = _binding_from_wa_settings(settings_row)
+    synced["_synced_from_wa_settings"] = True
     await upsert_channel_binding(uid, "whatsapp", synced, mirror_whatsapp=False)
 
 
@@ -810,6 +896,13 @@ async def insert_channel_message(
     provider_message_id: Optional[str] = None,
     ceba_provider: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
+    media_type: str = "text",
+    media_url: Optional[str] = None,
+    media_mime_type: Optional[str] = None,
+    provider_media_id: Optional[str] = None,
+    reply_audio_url: Optional[str] = None,
+    template_name: Optional[str] = None,
+    media_analysis_json: Optional[Dict[str, Any]] = None,
     mirror_whatsapp: bool = True,
 ) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -822,6 +915,10 @@ async def insert_channel_message(
         _MEM_CHANNEL_SEEN_IDS[f"{ch}:{pid}"] = datetime.now(timezone.utc).timestamp()
 
     safe_cat = category if category in _VALID_MSG_CATEGORIES else "ceba_chat"
+    safe_media_type = (media_type or "text").strip().lower()
+    if safe_media_type not in _VALID_MEDIA_TYPES:
+        safe_media_type = "text"
+
     record: Dict[str, Any] = {
         "id": str(uuid.uuid4()),
         "user_id": user_id,
@@ -834,25 +931,27 @@ async def insert_channel_message(
         "provider_message_id": pid,
         "status": status if status in ("queued", "sent", "delivered", "read", "received", "failed", "dry_run") else "dry_run",
         "ceba_provider": ceba_provider,
+        "media_type": safe_media_type,
+        "media_url": media_url,
+        "media_mime_type": media_mime_type,
+        "provider_media_id": provider_media_id,
+        "reply_audio_url": reply_audio_url,
+        "template_name": template_name,
+        "media_analysis_json": media_analysis_json if isinstance(media_analysis_json, dict) else None,
         "metadata": metadata if isinstance(metadata, dict) else {},
         "created_at": now_iso,
     }
 
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key:
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/ceba_messages",
-                    headers=_sb_headers(sb_key, prefer="return=representation"),
-                    json=record,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        record = data[0]
-        except Exception as exc:
-            logger.warning("Supabase insert ceba_messages failed: %s", exc)
+        sc, data = await wa_mod._sb_write_with_column_retry(
+            "ceba_messages",
+            "POST",
+            record,
+            prefer="return=representation",
+        )
+        if sc and sc < 400 and isinstance(data, list) and data:
+            record = {**record, **data[0]}
 
     _MEM_CHANNEL_MESSAGES.insert(0, dict(record))
     if len(_MEM_CHANNEL_MESSAGES) > _MEM_MAX_MESSAGES:
@@ -871,6 +970,13 @@ async def insert_channel_message(
             provider_message_id=pid,
             ceba_provider=ceba_provider,
             metadata={**(record["metadata"] or {}), "_skip_channel_mirror": True},
+            media_type=safe_media_type,
+            media_url=media_url,
+            media_mime_type=media_mime_type,
+            provider_media_id=provider_media_id,
+            reply_audio_url=reply_audio_url,
+            template_name=template_name,
+            media_analysis_json=record["media_analysis_json"],
         )
 
     return record
@@ -1007,7 +1113,7 @@ async def process_inbound_channel_message(
                 not_expired = exp_dt > datetime.now(timezone.utc)
             except ValueError:
                 not_expired = False
-        if expected_hash and not_expired and hmac.compare_digest(expected_hash, _otp_hash(user_id, ch, code)):
+        if expected_hash and not_expired and _verify_otp_hash(expected_hash, user_id, ch, code):
             await upsert_channel_binding(
                 user_id,
                 ch,
@@ -1179,9 +1285,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.get("/api/v1/messaging/channels/")
     async def list_messaging_channels(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         bindings = await list_user_channel_bindings(uid)
         return JSONResponse(
@@ -1197,9 +1303,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.put("/api/v1/messaging/channels/{channel}/")
     async def update_messaging_channel(channel: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         ch = channel.strip().lower()
         if ch not in _VALID_CHANNELS:
             return JSONResponse(status_code=400, content={"error": f"Unsupported channel: {ch}"}, headers=cors)
@@ -1248,9 +1354,30 @@ def register_messaging_routes(app: FastAPI) -> None:
             "hourly_report_enabled",
             "ceba_chat_enabled",
             "proactive_enabled",
+            "voice_reply_enabled",
         ):
             if bool_field in body:
                 patch[bool_field] = bool(body[bool_field])
+
+        if "voice_reply_mode" in body:
+            v_mode = str(body["voice_reply_mode"] or "mirror").strip().lower()
+            if v_mode not in _VALID_VOICE_REPLY_MODES:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "voice_reply_mode must be off, mirror, or always"},
+                    headers=cors,
+                )
+            patch["voice_reply_mode"] = v_mode
+
+        if "timezone" in body:
+            tz_val = str(body["timezone"] or "").strip()[:64]
+            if not tz_val:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "timezone must be a non-empty IANA timezone string"},
+                    headers=cors,
+                )
+            patch["timezone"] = tz_val
 
         if "daily_briefing_hour" in body:
             try:
@@ -1277,7 +1404,11 @@ def register_messaging_routes(app: FastAPI) -> None:
         if "preferred_language" in body:
             lang = str(body["preferred_language"] or "auto").strip().lower()
             if lang not in _VALID_LANGUAGES:
-                return JSONResponse(status_code=400, content={"error": "preferred_language must be en, sw, or auto"}, headers=cors)
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "preferred_language must be en, sw, sheng, or auto"},
+                    headers=cors,
+                )
             patch["preferred_language"] = lang
 
         updated = await upsert_channel_binding(uid, ch, patch)
@@ -1294,9 +1425,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/channels/{channel}/verify/request/")
     async def request_channel_verification(channel: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         ch = channel.strip().lower()
         if ch not in _VALID_CHANNELS:
             return JSONResponse(status_code=400, content={"error": f"Unsupported channel: {ch}"}, headers=cors)
@@ -1374,9 +1505,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/channels/{channel}/verify/confirm/")
     async def confirm_channel_verification(channel: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         ch = channel.strip().lower()
         if ch not in _VALID_CHANNELS:
             return JSONResponse(status_code=400, content={"error": f"Unsupported channel: {ch}"}, headers=cors)
@@ -1404,7 +1535,7 @@ def register_messaging_routes(app: FastAPI) -> None:
             except ValueError:
                 not_expired = False
 
-        if not expected_hash or not not_expired or not hmac.compare_digest(expected_hash, _otp_hash(uid, ch, code)):
+        if not expected_hash or not not_expired or not _verify_otp_hash(expected_hash, uid, ch, code):
             return JSONResponse(status_code=400, content={"error": "Invalid or expired verification code"}, headers=cors)
 
         updated = await upsert_channel_binding(
@@ -1431,9 +1562,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/send/")
     async def send_messaging_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"msg_send:{uid}", max_requests=20, window_seconds=900):
@@ -1503,9 +1634,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/ceba-test/")
     async def ceba_messaging_test_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"msg_ceba_test:{uid}", max_requests=25, window_seconds=900):
@@ -1559,7 +1690,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                 {
                     "messages": [{"role": "user", "content": prompt}],
                     "promptVariant": "whatsapp_concise",
-                    "language": lang_pref if lang_pref in ("en", "sw") else "",
+                    "language": lang_pref if lang_pref in ("en", "sw", "sheng") else "",
                     "telemetryContext": ctx,
                 }
             )
@@ -1604,9 +1735,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.get("/api/v1/messaging/messages/")
     async def get_messaging_messages(request: Request, channel: str = "", limit: int = 50):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         rows = await list_channel_messages(uid, channel=channel, limit=limit)
         return JSONResponse(
@@ -1620,13 +1751,19 @@ def register_messaging_routes(app: FastAPI) -> None:
 
     @app.get("/api/v1/messaging/recipes/presets")
     @app.get("/api/v1/messaging/recipes/presets/")
-    async def get_recipe_presets(request: Request):
+    async def get_recipe_presets(request: Request, include_multimodal: bool = False):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        presets_list = ALL_RECIPE_PRESETS if include_multimodal else RECIPE_PRESETS
         return JSONResponse(
-            content={"presets": RECIPE_PRESETS, "sensors_connected": False},
+            content={
+                "presets": presets_list,
+                "multimodal_presets": MULTIMODAL_RECIPE_PRESETS,
+                "total_presets": len(ALL_RECIPE_PRESETS),
+                "sensors_connected": False,
+            },
             headers=cors,
         )
 
@@ -1634,9 +1771,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.get("/api/v1/messaging/recipes/")
     async def list_user_recipes_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         rows = await list_recipes(uid)
         return JSONResponse(content={"recipes": rows, "count": len(rows), "sensors_connected": False}, headers=cors)
@@ -1645,9 +1782,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/recipes/")
     async def create_user_recipe_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         try:
             body = await request.json()
@@ -1665,9 +1802,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.patch("/api/v1/messaging/recipes/{recipe_id}/")
     async def update_user_recipe_endpoint(recipe_id: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         try:
             body = await request.json()
@@ -1687,9 +1824,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.delete("/api/v1/messaging/recipes/{recipe_id}/")
     async def delete_user_recipe_endpoint(recipe_id: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         deleted = await delete_recipe(uid, recipe_id)
         if not deleted:
@@ -1700,9 +1837,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.get("/api/v1/messaging/memories/")
     async def list_memories_endpoint(request: Request, limit: int = 50):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         rows = await list_memories(uid, limit=limit)
         return JSONResponse(content={"memories": rows, "count": len(rows), "sensors_connected": False}, headers=cors)
@@ -1711,9 +1848,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/memories/")
     async def upsert_memory_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         try:
             body = await request.json()
@@ -1741,9 +1878,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.delete("/api/v1/messaging/memories/{memory_id}/")
     async def delete_memory_endpoint(memory_id: str, request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         deleted = await delete_memory(uid, memory_id)
         if not deleted:
@@ -1754,9 +1891,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.get("/api/v1/messaging/actions/")
     async def list_actions_endpoint(request: Request, limit: int = 50):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         rows = await list_action_logs(uid, limit=limit)
         return JSONResponse(content={"actions": rows, "count": len(rows), "sensors_connected": False}, headers=cors)
@@ -1765,9 +1902,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/tools/execute/")
     async def execute_tool_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"msg_tool_exec:{uid}", max_requests=30, window_seconds=900):
@@ -1798,9 +1935,9 @@ def register_messaging_routes(app: FastAPI) -> None:
     @app.post("/api/v1/messaging/proactive/run/")
     async def run_proactive_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _resolve_auth_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"msg_proactive:{uid}", max_requests=15, window_seconds=900):
@@ -1837,9 +1974,11 @@ def register_messaging_routes(app: FastAPI) -> None:
         cron_secret = (os.environ.get("CRON_SECRET") or "").strip()
 
         is_cron = bool(cron_secret and token and hmac.compare_digest(token, cron_secret))
-        auth_user = None if is_cron else await _resolve_auth_user(request)
-        if not is_cron and not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        auth_user = None
+        if not is_cron:
+            auth_user, auth_err = await _require_beeyield_messaging_user(request)
+            if auth_err is not None or not auth_user:
+                return auth_err
 
         try:
             body = await request.json()
@@ -2006,3 +2145,549 @@ def register_messaging_routes(app: FastAPI) -> None:
                 provider_message_id=msg_id,
             )
         return JSONResponse(status_code=200, content={"ok": True, "processed": res})
+
+    # ------------------------------------------------------------------
+    # Multimodal CEBA Media Test, Meta Utility Templates & Escalations
+    # ------------------------------------------------------------------
+
+    @app.post("/api/v1/messaging/ceba-media-test")
+    @app.post("/api/v1/messaging/ceba-media-test/")
+    async def ceba_media_test_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_media_test:{uid}", max_requests=20, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        ch = str(body.get("channel") or "whatsapp").strip().lower()
+        if ch not in _VALID_CHANNELS:
+            ch = "whatsapp"
+
+        media_type = str(body.get("mediaType") or body.get("media_type") or "").strip().lower()
+        if media_type == "voice":
+            media_type = "audio"
+        if media_type not in ("image", "audio"):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "mediaType must be 'image' or 'audio'"},
+                headers=cors,
+            )
+
+        raw_b64 = str(body.get("mediaBase64") or body.get("media_base64") or "").strip()
+        if not raw_b64:
+            return JSONResponse(status_code=400, content={"error": "mediaBase64 is required"}, headers=cors)
+        if raw_b64.startswith("data:") and "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1].strip()
+        try:
+            media_bytes = base64.b64decode(raw_b64, validate=True)
+        except (binascii.Error, ValueError):
+            try:
+                media_bytes = base64.b64decode(raw_b64)
+            except Exception:
+                return JSONResponse(status_code=400, content={"error": "Invalid base64 media payload"}, headers=cors)
+        if not media_bytes:
+            return JSONResponse(status_code=400, content={"error": "Decoded media payload is empty"}, headers=cors)
+        if len(media_bytes) > _MAX_MEDIA_TEST_BYTES:
+            return JSONResponse(
+                status_code=413,
+                content={"error": "Media payload exceeds 10 MB limit"},
+                headers=cors,
+            )
+
+        mime_type = str(
+            body.get("mimeType")
+            or body.get("mime_type")
+            or ("image/jpeg" if media_type == "image" else "audio/ogg")
+        ).split(";")[0].strip().lower()
+        if not (mime_type.startswith("image/") or mime_type.startswith("audio/")):
+            return JSONResponse(
+                status_code=400,
+                content={"error": f"Unsupported media MIME type: {mime_type}"},
+                headers=cors,
+            )
+
+        filename = str(body.get("filename") or "").strip() or None
+        hive_id = str(body.get("hiveId") or body.get("hive_id") or "").strip() or None
+        hive_name = str(body.get("hiveName") or body.get("hive_name") or "").strip() or None
+        caption = str(body.get("caption") or "").strip()
+        deliver_to_channel = bool(
+            body.get("deliverToChannel")
+            if "deliverToChannel" in body
+            else body.get("deliver_to_channel", False)
+        )
+
+        binding = await get_channel_binding(uid, ch)
+        lang_pref = str(body.get("language") or binding.get("preferred_language") or "auto").strip().lower()
+        resolved_lang = wa_mod._resolve_lang(lang_pref, caption)
+        ctx = await wa_mod._load_user_whatsapp_context(
+            uid,
+            user_email=str(user.get("email") or ""),
+            user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+        )
+        if not hive_id and not hive_name and ctx.get("hives"):
+            first_h = ctx["hives"][0]
+            hive_id = str(first_h.get("id") or "") or None
+            hive_name = str(first_h.get("hive_code") or first_h.get("nickname") or first_h.get("name") or "") or None
+        fusion_hive_id = str(hive_id or hive_name or "default_hive")
+
+        analysis: Dict[str, Any] = {}
+        fusion: Optional[Dict[str, Any]] = None
+        transcript: Optional[str] = None
+        quick_reply_buttons: List[Dict[str, str]] = []
+        reply = ""
+        msg_category = "media_diagnostic"
+        ceba_provider = "whatsapp_media_pipeline"
+
+        if media_type == "image":
+            analysis = await _media_pipe.analyze_whatsapp_hive_image(
+                media_bytes,
+                mime_type=mime_type,
+                hive_id=hive_id,
+                hive_name=hive_name,
+                caption=caption,
+                preferred_language=lang_pref,
+            )
+            fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
+                user_id=uid,
+                hive_id=fusion_hive_id,
+                vision_diag=analysis,
+            )
+            summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
+            if isinstance(fusion, dict) and (
+                fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
+            ):
+                summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
+            reply = "\n\n".join(p for p in summary_parts if p) or "📸 Hive image scan completed."
+            quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
+            ceba_provider = f"beevision:{analysis.get('pipeline', 'edge')}"
+        else:
+            analysis = await _media_pipe.analyze_whatsapp_audio(
+                media_bytes,
+                mime_type=mime_type,
+                hive_id=hive_id,
+                hive_name=hive_name,
+                preferred_language=lang_pref,
+            )
+            audio_kind = str(analysis.get("audio_kind") or "hive_audio").strip().lower()
+            transcript = analysis.get("transcript")
+            sound_obs = analysis.get("sound_observation")
+            if audio_kind in ("hive_audio", "mixed") and isinstance(sound_obs, dict) and sound_obs.get("available"):
+                fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
+                    user_id=uid,
+                    hive_id=fusion_hive_id,
+                    sound_diag=analysis,
+                )
+            quick_reply_buttons = list(analysis.get("quick_reply_buttons") or wa_mod._IMAGE_DIAGNOSTIC_BUTTONS)
+            ceba_provider = f"beesound:{analysis.get('dsp_mode', 'edge')}"
+
+            if audio_kind in ("voice_note", "mixed") and transcript:
+                msg_category = "voice_note" if audio_kind == "voice_note" else "media_diagnostic"
+                tx_lang = wa_mod._resolve_lang(lang_pref, str(transcript))
+                scope = _media_pipe.check_meta_2026_domain_scope(str(transcript), language=lang_pref)
+                if not scope.get("in_scope"):
+                    voice_reply = str(scope.get("refusal_reply") or "I am BeeYield CEBA, your beekeeping assistant.")
+                    ceba_provider = "meta_2026_domain_guardrail"
+                else:
+                    agent_res = await detect_and_execute_agent_turn(uid, str(transcript), ch, ctx, lang=tx_lang)
+                    if agent_res and agent_res.get("handled"):
+                        voice_reply = str(agent_res.get("reply") or "")
+                        ceba_provider = "ceba_agent_tools"
+                    else:
+                        ctx["memories"] = await retrieve_relevant_memories(uid, str(transcript), limit=12)
+                        raw_voice_reply, ceba_provider = await _resolve_beegpt(
+                            {
+                                "messages": [{"role": "user", "content": str(transcript)}],
+                                "promptVariant": "whatsapp_concise",
+                                "language": tx_lang if tx_lang in ("en", "sw", "sheng") else "",
+                                "telemetryContext": ctx,
+                            }
+                        )
+                        v_chunks = format_for_channel(ch, raw_voice_reply)
+                        voice_reply = "\n\n".join(v_chunks) if v_chunks else raw_voice_reply
+                if audio_kind == "voice_note":
+                    reply = f'🎙️ _"{transcript}"_\n\n{voice_reply}'
+                else:
+                    acoustic_summary = str(analysis.get("whatsapp_summary") or "").strip()
+                    reply = f'{acoustic_summary}\n\n🎙️ _"{transcript}"_\n{voice_reply}'
+            else:
+                summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
+                if isinstance(fusion, dict) and (
+                    fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
+                ):
+                    summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
+                reply = "\n\n".join(p for p in summary_parts if p) or "🎙️ Hive audio scan completed."
+
+        escalated = False
+        escalation_id: Optional[str] = None
+        should_esc = bool(analysis.get("should_escalate")) or (
+            isinstance(fusion, dict) and str(fusion.get("severity") or "").lower() == "critical"
+        )
+        if should_esc:
+            esc_reason = str(
+                analysis.get("escalation_reason")
+                or (fusion.get("recommended_action") if isinstance(fusion, dict) else None)
+                or analysis.get("biological_interpretation")
+                or analysis.get("whatsapp_summary")
+                or f"Critical {media_type} diagnostic finding"
+            ).strip()[:1000]
+            esc_sev = str(
+                (fusion.get("severity") if isinstance(fusion, dict) and fusion.get("severity") == "critical" else None)
+                or analysis.get("severity")
+                or "high"
+            ).strip().lower()
+            esc_out = await execute_agent_tool(
+                uid,
+                "escalate_to_agronomist",
+                {
+                    "hive_id": hive_id,
+                    "hive_name": hive_name,
+                    "reason": esc_reason,
+                    "severity": esc_sev,
+                    "ai_summary": reply[:2000],
+                    "media_type": media_type,
+                    "media_analysis_json": {"analysis": analysis, "fusion": fusion},
+                },
+                channel=ch,
+                ctx=ctx,
+                lang=resolved_lang,
+            )
+            if esc_out.get("ok") and isinstance(esc_out.get("result"), dict):
+                escalated = True
+                escalation_id = str(esc_out["result"].get("id") or "") or None
+                if escalation_id:
+                    reply = f"{reply}\n\n🚨 *Auto-escalated to BeeYield Field Agronomist* (#{escalation_id[:8]})."
+
+        delivered = False
+        delivery: Optional[Dict[str, Any]] = None
+        if deliver_to_channel and binding.get("address") and binding.get("verified"):
+            if ch == "whatsapp" and quick_reply_buttons:
+                delivery = await wa_mod.send_whatsapp_interactive_buttons(
+                    str(binding["address"]),
+                    reply,
+                    quick_reply_buttons,
+                )
+            else:
+                delivery = await send_channel_message(ch, str(binding["address"]), reply)
+            delivered = bool(delivery and delivery.get("ok"))
+
+        await insert_channel_message(
+            user_id=uid,
+            channel=ch,
+            address=str(binding.get("address") or f"dashboard:{uid}"),
+            direction="outbound",
+            category=msg_category,
+            body=reply,
+            provider=str((delivery or {}).get("provider") or "dry_run"),
+            status=str((delivery or {}).get("status") or "dry_run"),
+            provider_message_id=(delivery or {}).get("provider_message_id"),
+            ceba_provider=ceba_provider,
+            media_type=media_type,
+            media_mime_type=mime_type,
+            media_analysis_json={"analysis": analysis, "fusion": fusion},
+            metadata={
+                "filename": filename,
+                "hive_id": hive_id,
+                "hive_name": hive_name,
+                "escalated": escalated,
+                "escalation_id": escalation_id,
+                "transcript": transcript,
+            },
+        )
+
+        return JSONResponse(
+            content={
+                "ok": True,
+                "media_type": media_type,
+                "analysis": analysis,
+                "fusion": fusion,
+                "reply": reply,
+                "transcript": transcript,
+                "quick_reply_buttons": quick_reply_buttons,
+                "escalated": escalated,
+                "escalation_id": escalation_id,
+                "delivered": delivered,
+                "delivery": delivery,
+                "sensors_connected": False,
+            },
+            headers=cors,
+        )
+
+    @app.get("/api/v1/messaging/templates")
+    @app.get("/api/v1/messaging/templates/")
+    async def list_messaging_templates(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+        wa_binding = await get_channel_binding(uid, "whatsapp")
+        window = _media_pipe.is_within_whatsapp_24h_window(wa_binding.get("last_inbound_at"))
+        templates_out: List[Dict[str, Any]] = []
+        for tpl in _media_pipe.META_UTILITY_TEMPLATES.values():
+            name = str(tpl.get("name") or "")
+            title, use_case = _TEMPLATE_UI_META.get(
+                name,
+                (name.replace("_", " ").title(), str(tpl.get("body_preview") or "")),
+            )
+            templates_out.append(
+                {
+                    **tpl,
+                    "title": tpl.get("title") or title,
+                    "use_case": tpl.get("use_case") or use_case,
+                }
+            )
+        return JSONResponse(
+            content={
+                "templates": templates_out,
+                "window": window,
+                "sensors_connected": False,
+            },
+            headers=cors,
+        )
+
+    @app.post("/api/v1/messaging/send-template")
+    @app.post("/api/v1/messaging/send-template/")
+    async def send_messaging_template_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"msg_send_tpl:{uid}", max_requests=20, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Rate limit exceeded"}, headers=cors)
+
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        template_name = str(body.get("templateName") or body.get("template_name") or "").strip().lower()
+        if not template_name or not re.fullmatch(r"[a-z0-9_]{2,80}", template_name):
+            return JSONResponse(status_code=400, content={"error": "Valid templateName is required"}, headers=cors)
+
+        ch = str(body.get("channel") or "whatsapp").strip().lower()
+        if ch not in _VALID_CHANNELS:
+            ch = "whatsapp"
+
+        wa_binding = await get_channel_binding(uid, "whatsapp")
+        phone = wa_binding.get("address")
+        if not phone or not wa_binding.get("verified"):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Verify your WhatsApp phone number before sending templates"},
+                headers=cors,
+            )
+
+        raw_vars = body.get("variables") if body.get("variables") is not None else body.get("body_params")
+        variables = [str(v) for v in raw_vars] if isinstance(raw_vars, list) else []
+        lang_code = str(
+            body.get("language_code")
+            or body.get("language")
+            or ("sw" if wa_binding.get("preferred_language") == "sw" else "en")
+        ).strip().lower()
+        if lang_code not in ("en", "sw"):
+            lang_code = "en"
+
+        tpl_def = _media_pipe.get_meta_utility_template(template_name)
+        quick_btns = tpl_def.get("quick_reply_buttons") if isinstance(tpl_def, dict) else None
+
+        delivery = await wa_mod.send_whatsapp_template(
+            str(phone),
+            template_name,
+            language_code=lang_code,
+            body_params=variables,
+            quick_reply_buttons=quick_btns,
+        )
+        await upsert_channel_binding(uid, "whatsapp", {"last_outbound_at": datetime.now(timezone.utc).isoformat()})
+        await insert_channel_message(
+            user_id=uid,
+            channel=ch,
+            address=str(phone),
+            direction="outbound",
+            category="template_alert",
+            body=str(delivery.get("body_preview") or f"[Template: {template_name}]"),
+            provider=str(delivery.get("provider") or "dry_run"),
+            status=str(delivery.get("status") or "dry_run"),
+            provider_message_id=delivery.get("provider_message_id"),
+            media_type="template",
+            template_name=template_name,
+            metadata={"template_name": template_name, "variables": variables, "language_code": lang_code},
+        )
+        return JSONResponse(
+            content={
+                "ok": bool(delivery.get("ok", True)),
+                "delivery": delivery,
+                "template_name": template_name,
+                "sensors_connected": False,
+            },
+            headers=cors,
+        )
+
+    @app.get("/api/v1/messaging/escalations")
+    @app.get("/api/v1/messaging/escalations/")
+    async def list_escalations_endpoint(request: Request, status: str = "", limit: int = 50):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+        status_filter = status.strip().lower()
+        if status_filter in ("in_review", "dismissed"):
+            all_rows = await list_agronomist_escalations(uid, status=None, limit=limit)
+            rows = [r for r in all_rows if str(r.get("status") or "").lower() == status_filter]
+        elif status_filter:
+            rows = await list_agronomist_escalations(uid, status=status_filter, limit=limit)
+        else:
+            rows = await list_agronomist_escalations(uid, limit=limit)
+        return JSONResponse(
+            content={
+                "escalations": rows,
+                "count": len(rows),
+                "sensors_connected": False,
+            },
+            headers=cors,
+        )
+
+    @app.post("/api/v1/messaging/escalations")
+    @app.post("/api/v1/messaging/escalations/")
+    async def create_escalation_endpoint(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        reason = str(body.get("reason") or "").strip()
+        if not reason:
+            return JSONResponse(status_code=400, content={"error": "reason is required"}, headers=cors)
+
+        ch = str(body.get("channel") or "dashboard").strip().lower()
+        args = {
+            "reason": reason,
+            "severity": body.get("severity"),
+            "hive_id": body.get("hive_id") or body.get("hiveId"),
+            "hive_name": body.get("hive_name") or body.get("hiveName"),
+            "ai_summary": body.get("ai_summary") or body.get("aiSummary"),
+            "media_type": body.get("media_type") or body.get("mediaType"),
+            "media_url": body.get("media_url") or body.get("mediaUrl"),
+            "media_analysis_json": body.get("media_analysis_json"),
+            "channel": ch,
+        }
+        ctx = await wa_mod._load_user_whatsapp_context(
+            uid,
+            user_email=str(user.get("email") or ""),
+            user_name=str((user.get("user_metadata") or {}).get("full_name") or ""),
+        )
+        res = await execute_agent_tool(uid, "escalate_to_agronomist", args, channel=ch, ctx=ctx)
+        if not res.get("ok") or not isinstance(res.get("result"), dict):
+            return JSONResponse(
+                status_code=400,
+                content={"error": res.get("error") or "Unable to create escalation"},
+                headers=cors,
+            )
+        return JSONResponse(status_code=201, content=res["result"], headers=cors)
+
+    @app.patch("/api/v1/messaging/escalations/{escalation_id}")
+    @app.patch("/api/v1/messaging/escalations/{escalation_id}/")
+    async def patch_escalation_endpoint(escalation_id: str, request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_messaging_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        db_status_map = {
+            "open": "open",
+            "in_review": "in_review",
+            "assigned": "in_review",
+            "in_progress": "in_review",
+            "resolved": "resolved",
+            "dismissed": "dismissed",
+            "closed": "dismissed",
+        }
+        patch_data: Dict[str, Any] = {}
+        normalized_status: Optional[str] = None
+        if "status" in body and body["status"] is not None:
+            raw_st = str(body["status"]).strip().lower()
+            if raw_st not in db_status_map:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "status must be open, in_review, resolved, or dismissed"},
+                    headers=cors,
+                )
+            normalized_status = db_status_map[raw_st]
+            patch_data["status"] = normalized_status
+
+        notes_val = body.get("agronomist_notes") if "agronomist_notes" in body else body.get("agronomistNotes")
+        if notes_val is not None:
+            patch_data["agronomist_notes"] = str(notes_val).strip()[:2000]
+
+        if not patch_data:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Provide status or agronomist_notes to update"},
+                headers=cors,
+            )
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        updated: Optional[Dict[str, Any]] = None
+
+        # Use W2's tool helper for statuses it accepts natively; handle DB CHECK statuses (`in_review`, `dismissed`) seamlessly too
+        if normalized_status in (None, "open", "resolved"):
+            updated = await update_agronomist_escalation(uid, escalation_id, patch_data)
+        else:
+            db_patch = dict(patch_data)
+            db_patch["updated_at"] = now_iso
+            if normalized_status in ("resolved", "dismissed"):
+                db_patch["resolved_at"] = now_iso
+            sb_url, sb_key = _sb_creds()
+            if sb_url and sb_key:
+                q_uid = quote(uid, safe="")
+                q_eid = quote(escalation_id, safe="")
+                sc, db_data = await wa_mod._sb_write_with_column_retry(
+                    f"agronomist_escalations?id=eq.{q_eid}&user_id=eq.{q_uid}",
+                    "PATCH",
+                    db_patch,
+                    prefer="return=representation",
+                )
+                if sc and sc < 400 and isinstance(db_data, list) and db_data:
+                    updated = dict(db_data[0])
+            bucket = _agent_tools_mod._MEM_ESCALATIONS.get(uid, [])
+            for idx, row in enumerate(bucket):
+                if str(row.get("id") or "") == escalation_id:
+                    merged_row = {**row, **db_patch}
+                    bucket[idx] = merged_row
+                    if updated is None:
+                        updated = dict(merged_row)
+                    break
+
+        if not updated:
+            return JSONResponse(status_code=404, content={"error": "Escalation not found"}, headers=cors)
+        return JSONResponse(content=updated, headers=cors)

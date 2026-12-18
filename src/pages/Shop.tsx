@@ -1,5 +1,6 @@
 import { useState, useTransition, useCallback, useMemo, memo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
@@ -36,7 +37,8 @@ import {
   ArrowRight,
   CheckCircle2,
   Check,
-  Sparkles,
+  AlertCircle,
+  RefreshCw,
   MapPin,
   Loader2,
   ExternalLink,
@@ -47,345 +49,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandedProductImage } from "@/components/BrandedProductImage";
-import { type Product } from "@/services/shopService";
+import { getProduct, getProducts, type Product } from "@/services/shopService";
 import { traceBatch, type TraceResponse } from "@/services/traceabilityService";
-import { getCatalogByCategory } from "@/data/catalog";
-
-const STATIC_PRODUCTS: Product[] = [
-  // --- HONEY (8 Items - BeeYield Premium Acacia and BeeYield Acacia) ---
-  {
-    id: "h1",
-    name: "BeeYield Premium Acacia",
-    description: "Harvested during peak blossom in our flagship Kibwezi woodland. Exceptional clarity, delicate sweetness, and 100% pure wild Acacia honey.",
-    category: "honey",
-    badge: "Bestseller",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.9,
-    review_count: 245,
-    is_active: true,
-    variants: [
-      { id: "vh1-1", size: "250g", price_kes: 250, stock_quantity: 120, is_available: true },
-      { id: "vh1-2", size: "500g", price_kes: 500, stock_quantity: 84, is_available: true },
-      { id: "vh1-3", size: "1kg", price_kes: 1000, stock_quantity: 36, is_available: true }
-    ]
-  },
-  {
-    id: "h2",
-    name: "BeeYield Acacia",
-    description: "Pure organic wild Acacia honey cold-extracted from our bee boxes in Kibwezi. Naturally smooth with delicate floral sweetness and active enzymes.",
-    category: "honey",
-    badge: "Classic",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 5.0,
-    review_count: 182,
-    is_active: true,
-    variants: [
-      { id: "vh2-1", size: "250g", price_kes: 250, stock_quantity: 95, is_available: true },
-      { id: "vh2-2", size: "500g", price_kes: 500, stock_quantity: 66, is_available: true },
-      { id: "vh2-3", size: "1kg", price_kes: 1000, stock_quantity: 28, is_available: true }
-    ]
-  },
-  {
-    id: "h3",
-    name: "BeeYield Premium Acacia",
-    description: "A rare monofloral extraction from hives deployed during peak flowering acacia trees in Kibwezi. Rich amber hue, warm sweetness, and full enzyme preservation.",
-    category: "honey",
-    badge: "Rare Reserve",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.8,
-    review_count: 115,
-    is_active: true,
-    variants: [
-      { id: "vh3-1", size: "250g", price_kes: 250, stock_quantity: 50, is_available: true },
-      { id: "vh3-2", size: "500g", price_kes: 500, stock_quantity: 35, is_available: true },
-      { id: "vh3-3", size: "1kg", price_kes: 1000, stock_quantity: 15, is_available: true }
-    ]
-  },
-  {
-    id: "h4",
-    name: "BeeYield Acacia",
-    description: "Small-batch seasonal harvest from protected Acacia woodlands in Kibwezi. Tested negative for foreign sugars, with distinct smooth floral notes.",
-    category: "honey",
-    badge: "Limited Edition",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.7,
-    review_count: 92,
-    is_active: true,
-    variants: [
-      { id: "vh4-1", size: "250g", price_kes: 250, stock_quantity: 150, is_available: true },
-      { id: "vh4-2", size: "500g", price_kes: 500, stock_quantity: 105, is_available: true },
-      { id: "vh4-3", size: "1kg", price_kes: 1000, stock_quantity: 45, is_available: true }
-    ]
-  },
-  {
-    id: "h5",
-    name: "BeeYield Premium Acacia",
-    description: "Produced strictly without GMOs, synthetic miticides, or artificial feed. Verifiable 50% reserve retained for colony wintering in pristine Acacia bushlands.",
-    category: "honey",
-    badge: "Naturally Grown",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.9,
-    review_count: 140,
-    is_active: true,
-    variants: [
-      { id: "vh5-1", size: "250g", price_kes: 250, stock_quantity: 40, is_available: true },
-      { id: "vh5-2", size: "500g", price_kes: 500, stock_quantity: 28, is_available: true },
-      { id: "vh5-3", size: "1kg", price_kes: 1000, stock_quantity: 12, is_available: true }
-    ]
-  },
-  {
-    id: "h6",
-    name: "BeeYield Acacia",
-    description: "Golden honey with a light floral aroma and gentle sweetness. Freshly extracted at our community collection center from managed smallholder apiary zones.",
-    category: "honey",
-    badge: "New Harvest",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 5.0,
-    review_count: 67,
-    is_active: true,
-    variants: [
-      { id: "vh6-1", size: "250g", price_kes: 250, stock_quantity: 85, is_available: true },
-      { id: "vh6-2", size: "500g", price_kes: 500, stock_quantity: 59, is_available: true },
-      { id: "vh6-3", size: "1kg", price_kes: 1000, stock_quantity: 25, is_available: true }
-    ]
-  },
-  {
-    id: "h7",
-    name: "BeeYield Premium Acacia",
-    description: "Bioactive raw acacia honey gathered from wild acacia groves in Kibwezi. Preserves natural pollen granulates and immune-supporting antioxidants.",
-    category: "honey",
-    badge: "Wellness Reserve",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.8,
-    review_count: 89,
-    is_active: true,
-    variants: [
-      { id: "vh7-1", size: "250g", price_kes: 250, stock_quantity: 60, is_available: true },
-      { id: "vh7-2", size: "500g", price_kes: 500, stock_quantity: 42, is_available: true },
-      { id: "vh7-3", size: "1kg", price_kes: 1000, stock_quantity: 18, is_available: true }
-    ]
-  },
-  {
-    id: "h8",
-    name: "BeeYield Acacia",
-    description: "Pure liquid gold extracted during the dryland blooming surge in Kibwezi. Every jar carries a unique QR code showing exact bee box origin, harvest date, and certified origin metrics.",
-    category: "honey",
-    badge: "Gold Label",
-    images: ["/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_250g.png", "/images/products/beeyield_honey_500g.png", "/images/products/beeyield_honey_1kg.png"],
-    rating: 4.9,
-    review_count: 103,
-    is_active: true,
-    variants: [
-      { id: "vh8-1", size: "250g", price_kes: 250, stock_quantity: 110, is_available: true },
-      { id: "vh8-2", size: "500g", price_kes: 500, stock_quantity: 77, is_available: true },
-      { id: "vh8-3", size: "1kg", price_kes: 1000, stock_quantity: 33, is_available: true }
-    ]
-  },
-
-  // --- SENSORS (8 Items) ---
-  {
-    id: "s1",
-    name: "BeeYield Smart Hive Monitor",
-    description: "Advanced acoustic and temperature monitoring for optimal hive health.",
-    category: "hardware",
-    badge: "Featured",
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.8,
-    review_count: 42,
-    is_active: true,
-    variants: [{ id: "vs1", size: "Standard", price_kes: 15000, stock_quantity: 50, is_available: true }]
-  },
-  {
-    id: "s2",
-    name: "Hive Heat Sensor",
-    description: "Precise brood nest temperature tracking in any climate.",
-    category: "hardware",
-    badge: null,
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.6,
-    review_count: 28,
-    is_active: true,
-    variants: [{ id: "vs2", size: "Standard", price_kes: 4500, stock_quantity: 100, is_available: true }]
-  },
-  {
-    id: "s3",
-    name: "Humidity Controller",
-    description: "Maintain optimal hive environment to prevent mold and moisture.",
-    category: "hardware",
-    badge: null,
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.7,
-    review_count: 15,
-    is_active: true,
-    variants: [{ id: "vs3", size: "Standard", price_kes: 6200, stock_quantity: 30, is_available: true }]
-  },
-  {
-    id: "s4",
-    name: "Activity Monitor",
-    description: "Track bee flight patterns and traffic in real-time.",
-    category: "hardware",
-    badge: "New",
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.9,
-    review_count: 12,
-    is_active: true,
-    variants: [{ id: "vs4", size: "Standard", price_kes: 8500, stock_quantity: 25, is_available: true }]
-  },
-  {
-    id: "s5",
-    name: "Queen Cell Sensor",
-    description: "Early detection of swarming or supersedure cells.",
-    category: "hardware",
-    badge: null,
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.5,
-    review_count: 9,
-    is_active: true,
-    variants: [{ id: "vs5", size: "Standard", price_kes: 5800, stock_quantity: 40, is_available: true }]
-  },
-  {
-    id: "s6",
-    name: "Propolis Weight Sensor",
-    description: "Monitor hive productivity by tracking weight changes.",
-    category: "hardware",
-    badge: null,
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.4,
-    review_count: 21,
-    is_active: true,
-    variants: [{ id: "vs6", size: "Standard", price_kes: 12500, stock_quantity: 15, is_available: true }]
-  },
-  {
-    id: "s7",
-    name: "Smart Hive Battery Pack",
-    description: "Extended power for remote honey production sites.",
-    category: "hardware",
-    badge: null,
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 4.7,
-    review_count: 34,
-    is_active: true,
-    variants: [{ id: "vs7", size: "Standard", price_kes: 3500, stock_quantity: 60, is_available: true }]
-  },
-  {
-    id: "s8",
-    name: "Apiary Solar Station",
-    description: "Renewable energy for all your sensors and connectivity.",
-    category: "hardware",
-    badge: "Eco",
-    images: ["/images/products/beeyield_sensor.png"],
-    rating: 5.0,
-    review_count: 7,
-    is_active: true,
-    variants: [{ id: "vs8", size: "Standard", price_kes: 22000, stock_quantity: 10, is_available: true }]
-  },
-
-
-
-  // --- LEARN (8 Items) ---
-  {
-    id: "l1",
-    name: "Introduction to Apiculture",
-    description: "Complete guide for beginners to start their first hive.",
-    category: "education",
-    badge: "Free Extract",
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.9,
-    review_count: 320,
-    is_active: true,
-    variants: [{ id: "vl1", size: "E-Book", price_kes: 1500, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l2",
-    name: "Advanced Hive Management",
-    description: "Master the art of high-yield sustainable beekeeping.",
-    category: "education",
-    badge: "Bestseller",
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 5.0,
-    review_count: 215,
-    is_active: true,
-    variants: [{ id: "vl2", size: "Video Course", price_kes: 5500, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l3",
-    name: "Pest & Disease Control",
-    description: "Keep your colonies healthy and strong throughout the year.",
-    category: "education",
-    badge: null,
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.8,
-    review_count: 142,
-    is_active: true,
-    variants: [{ id: "vl3", size: "Digital Guide", price_kes: 2200, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l4",
-    name: "Organic Honey Certification",
-    description: "Learn how to meet global organic standards for your harvest.",
-    category: "education",
-    badge: null,
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.7,
-    review_count: 88,
-    is_active: true,
-    variants: [{ id: "vl4", size: "Certification Course", price_kes: 8500, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l5",
-    name: "Wintering Success Guide",
-    description: "Ensure your bees survive the cold season with expert techniques.",
-    category: "education",
-    badge: "Seasonal",
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.9,
-    review_count: 67,
-    is_active: true,
-    variants: [{ id: "vl5", size: "E-Book", price_kes: 1800, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l6",
-    name: "Pollination Services 101",
-    description: "Turn your beekeeping hobby into a professional pollination service.",
-    category: "education",
-    badge: "Pro",
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 5.0,
-    review_count: 94,
-    is_active: true,
-    variants: [{ id: "vl6", size: "Workshop", price_kes: 12000, stock_quantity: 50, is_available: true }]
-  },
-  {
-    id: "l7",
-    name: "Queen Rearing Masterclass",
-    description: "Techniques for breeding superior queens and colony genetics.",
-    category: "education",
-    badge: "Advanced",
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.8,
-    review_count: 53,
-    is_active: true,
-    variants: [{ id: "vl7", size: "Full Course", price_kes: 9500, stock_quantity: 999, is_available: true }]
-  },
-  {
-    id: "l8",
-    name: "Urban Beekeeping Essentials",
-    description: "Thrive with hives in any city landscape or small space.",
-    category: "education",
-    badge: null,
-    images: ["/images/team/beekeeper-field-inspection.jpg"],
-    rating: 4.6,
-    review_count: 121,
-    is_active: true,
-    variants: [{ id: "vl8", size: "E-Book", price_kes: 1400, stock_quantity: 999, is_available: true }]
-  }
-];
-
-const SHOP_PRODUCTS: Product[] = [
-  ...getCatalogByCategory("honey"),
-  ...getCatalogByCategory("hardware"),
-  ...getCatalogByCategory("education"),
-];
 
 interface ProductCardProps {
   product: Product;
@@ -412,15 +77,16 @@ const ProductCard = memo(({
 }: ProductCardProps) => {
   const currentSize = selectedSize || (product.variants && product.variants.length > 0 ? product.variants[0].size : "");
 
-  const { variant, image, inStock, currentPrice } = useMemo(() => {
+  const { variant, image, inStock, stockQty, currentPrice } = useMemo(() => {
     const vIndex = product.variants ? product.variants.findIndex((v) => v.size === currentSize) : -1;
     const v = vIndex !== -1 ? product.variants[vIndex] : product.variants?.[0] || null;
     const img = (vIndex !== -1 && product.images && product.images[vIndex + 1])
       ? product.images[vIndex + 1]
       : (product.images && product.images[0]) || "/placeholder.svg";
-    const stock = !!v && v.is_available && (v.stock_quantity ?? 0) > 0;
+    const qty = v?.stock_quantity ?? 0;
+    const stock = !!v && v.is_available && qty > 0;
     const price = v?.price_kes ?? product.variants?.[0]?.price_kes ?? 0;
-    return { variant: v, variantIndex: vIndex, image: img, inStock: stock, currentPrice: price };
+    return { variant: v, image: img, inStock: stock, stockQty: qty, currentPrice: price };
   }, [product, currentSize]);
 
   return (
@@ -465,11 +131,17 @@ const ProductCard = memo(({
             className={cn(
               "backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
               inStock
-                ? "bg-emerald-50/90 text-emerald-700 border-emerald-200"
-                : "bg-amber-50/90 text-amber-800 border-amber-200"
+                ? stockQty <= 5
+                  ? "bg-amber-50/95 text-amber-800 border-amber-200"
+                  : "bg-emerald-50/90 text-emerald-700 border-emerald-200"
+                : "bg-rose-50/95 text-rose-700 border-rose-200"
             )}
           >
-            {inStock ? "In Stock" : "Out of stock"}
+            {inStock
+              ? stockQty <= 5
+                ? `Only ${stockQty} left`
+                : `In Stock (${stockQty})`
+              : "Out of stock"}
           </Badge>
         </div>
       </div>
@@ -552,11 +224,12 @@ const ProductCard = memo(({
             <div className="flex flex-col gap-2">
               <Button
                 type="button"
+                size="default"
                 className={cn(
-                  "w-full h-12 rounded-2xl font-bold text-xs transition-all duration-300 shadow-lg px-6",
+                  "w-full transition-all duration-300 shadow-md",
                   !inStock
-                    ? "bg-[#F9F7F2] text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
-                    : "bg-primary text-primary-foreground hover:scale-[1.02] active:scale-[0.98] shadow-primary/20"
+                    ? "bg-[#F9F7F2] text-slate-400 border border-slate-200 cursor-not-allowed shadow-none hover:bg-[#F9F7F2]"
+                    : "bg-beeyield-green text-white hover:bg-beeyield-green-dark shadow-beeyield-green/20"
                 )}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -565,15 +238,15 @@ const ProductCard = memo(({
                 disabled={!inStock}
               >
                 {!inStock ? (
-                  <span className="flex items-center gap-2">
-                    <ShoppingBag className="h-3.5 w-3.5 opacity-50" />
-                    Sold Out
-                  </span>
+                  <>
+                    <ShoppingBag className="h-4 w-4 opacity-50" />
+                    <span>Sold Out</span>
+                  </>
                 ) : (
-                  <span className="flex items-center gap-2">
-                    <ShoppingCart className="h-3.5 w-3.5" />
-                    Add to Cart
-                  </span>
+                  <>
+                    <ShoppingCart className="h-4 w-4" />
+                    <span>Add to Cart</span>
+                  </>
                 )}
               </Button>
             </div>
@@ -607,9 +280,22 @@ const Shop = () => {
   const [verifyingProduct, setVerifyingProduct] = useState<boolean>(false);
   const [verifiedTrace, setVerifiedTrace] = useState<TraceResponse | null>(null);
   const [verifiedCatalogOnly, setVerifiedCatalogOnly] = useState<boolean>(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const { addToCart, toggleCart, getTotalItems, getTotalPrice } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
+
+  const {
+    data: liveProducts = [],
+    isLoading: isLoadingProducts,
+    isError: isProductsError,
+    error: productsError,
+    refetch: refetchProducts,
+  } = useQuery({
+    queryKey: ["products"],
+    queryFn: () => getProducts(),
+    staleTime: 1000 * 60 * 5,
+  });
 
   const totalItems = getTotalItems();
   const totalPrice = getTotalPrice();
@@ -619,6 +305,7 @@ const Shop = () => {
     setModalQuantity(1);
     setVerifiedTrace(null);
     setVerifiedCatalogOnly(false);
+    setVerifyError(null);
     setVerifyingProduct(false);
   }, []);
 
@@ -626,54 +313,61 @@ const Shop = () => {
     setSelectedProduct(null);
     setVerifiedTrace(null);
     setVerifiedCatalogOnly(false);
+    setVerifyError(null);
     setVerifyingProduct(false);
   }, []);
 
   const handleVerifySelectedProduct = useCallback(async () => {
     if (!selectedProduct) return;
     setVerifyingProduct(true);
+    setVerifyError(null);
+    setVerifiedTrace(null);
+    setVerifiedCatalogOnly(false);
+
     try {
-      const lookupCode = selectedProduct.batch_code;
+      const activeSize =
+        selectedSizes[selectedProduct.id] ||
+        selectedProduct.variants?.[0]?.size ||
+        "";
+      const activeVar = selectedProduct.variants?.find((v) => v.size === activeSize);
+      const lookupCode = selectedProduct.batch_code || activeVar?.batch_code;
+
       if (lookupCode) {
         const result = await traceBatch(lookupCode);
-        if (result) {
+        if (result && result.verified) {
           setVerifiedTrace(result);
-          setVerifiedCatalogOnly(false);
           toast.success(`Batch ${result.batch_code} verified authentic`);
           return;
         }
+        const msg = `Batch code "${lookupCode}" could not be verified on the live traceability ledger.`;
+        setVerifyError(msg);
+        toast.error(msg);
+        return;
       }
-      setVerifiedCatalogOnly(true);
-      toast.success(`${selectedProduct.name} verified as authentic BeeYield catalog product`);
-    } catch {
-      setVerifiedCatalogOnly(true);
-      toast.success(`${selectedProduct.name} authenticity record confirmed`);
+
+      const liveRecord = await getProduct(selectedProduct.id);
+      if (liveRecord && liveRecord.is_active) {
+        setVerifiedCatalogOnly(true);
+        toast.success(`${selectedProduct.name} verified in live BeeYield catalog`);
+        return;
+      }
+
+      const msg = "Product authenticity could not be confirmed with the live catalog right now.";
+      setVerifyError(msg);
+      toast.error(msg);
+    } catch (err: any) {
+      const msg = err?.message || "Verification check failed. Please check your connection and try again.";
+      setVerifyError(msg);
+      toast.error(msg);
     } finally {
       setVerifyingProduct(false);
     }
-  }, [selectedProduct]);
+  }, [selectedProduct, selectedSizes]);
 
   const handleSizeChange = useCallback((productId: string, size: string) => {
-    // Non-blocking transition prevents event handlers on SelectTrigger from blocking UI paint
+    // Scope selection strictly per-product so one honey card never mutates another
     startTransition(() => {
-      setSelectedSizes((prev) => {
-        const product = SHOP_PRODUCTS.find((p) => p.id === productId);
-        if (!product) return prev;
-
-        if (product.category === "honey") {
-          const newSizes = { ...prev };
-          SHOP_PRODUCTS.forEach((p) => {
-            if (p.category === "honey") {
-              const hasSize = p.variants.some((v) => v.size === size);
-              if (hasSize) {
-                newSizes[p.id] = size;
-              }
-            }
-          });
-          return newSizes;
-        }
-        return { ...prev, [productId]: size };
-      });
+      setSelectedSizes((prev) => ({ ...prev, [productId]: size }));
     });
   }, []);
 
@@ -706,7 +400,6 @@ const Shop = () => {
       image: image
     });
 
-    toast.success(`Added ${quantity > 1 ? `${quantity} × ` : ""}${product.name} to cart`);
     return true;
   }, [addToCart]);
 
@@ -744,6 +437,9 @@ const Shop = () => {
   }, []);
 
   const renderStars = useCallback((rating: number, count: number) => {
+    if (!rating || rating <= 0) {
+      return null;
+    }
     return (
       <div className="flex items-center gap-1">
         <div className="flex items-center">
@@ -754,14 +450,16 @@ const Shop = () => {
             />
           ))}
         </div>
-        <span className="text-xs text-muted-foreground font-medium ml-1">{rating} ({count})</span>
+        <span className="text-xs text-muted-foreground font-medium ml-1">
+          {rating.toFixed(1)}{count > 0 ? ` (${count})` : ""}
+        </span>
       </div>
     );
   }, []);
 
   const visibleProducts = useMemo(() => {
-    return SHOP_PRODUCTS.filter((p) => p.category === activeCategory);
-  }, [activeCategory]);
+    return liveProducts.filter((p) => (p.category || "").toLowerCase() === activeCategory.toLowerCase());
+  }, [liveProducts, activeCategory]);
 
   return (
     <BeeYieldPageShell className="bg-background">
@@ -797,7 +495,8 @@ const Shop = () => {
           <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
             <Button
               variant="outline"
-              className="h-11 rounded-xl px-4 border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] transition-all font-bold text-sm gap-2 shadow-sm"
+              size="default"
+              className="border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] shadow-sm"
               asChild
             >
               <Link to="/verify">
@@ -809,8 +508,9 @@ const Shop = () => {
             <Button
               type="button"
               variant="outline"
+              size="default"
               onClick={toggleCart}
-              className="h-11 rounded-xl px-4 border-border/60 bg-card hover:bg-muted/50 transition-all font-semibold text-sm gap-2 relative"
+              className="border-border/60 bg-card hover:bg-muted/50 text-foreground relative"
               aria-label="Open shopping cart"
             >
               <ShoppingBag className="h-4 w-4 text-primary" />
@@ -823,7 +523,8 @@ const Shop = () => {
             </Button>
 
             <Button
-              className="h-11 rounded-xl px-4 bg-beeyield-green hover:bg-emerald-700 text-white transition-all font-bold text-sm gap-2 shadow-md shadow-beeyield-green/20"
+              size="default"
+              className="shadow-md shadow-beeyield-green/20"
               asChild
             >
               <Link to="/checkout">
@@ -834,7 +535,8 @@ const Shop = () => {
 
             <Button
               variant="outline"
-              className="h-11 rounded-xl px-4 border-border/50 bg-card hover:bg-muted/50 transition-all font-semibold text-sm gap-2"
+              size="default"
+              className="border-border/50 bg-card hover:bg-muted/50 text-foreground"
               asChild
             >
               <Link to="/my-account">
@@ -869,22 +571,64 @@ const Shop = () => {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              selectedSize={selectedSizes[product.id] || (product.variants && product.variants.length > 0 ? product.variants[0].size : "")}
-              onSizeChange={handleSizeChange}
-              onAddToCart={handleAddToCart}
-              onToggleWishlist={handleToggleWishlist}
-              onSelectProduct={handleOpenProduct}
-              isWishlisted={isInWishlist(product.id)}
-              formatPrice={formatPrice}
-              renderStars={renderStars}
-            />
-          ))}
-        </div>
+        {isLoadingProducts ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8" aria-label="Loading products">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <Card key={idx} className="overflow-hidden border-none rounded-2xl bg-card shadow-premium">
+                <div className="aspect-square m-2 rounded-2xl bg-muted animate-pulse" />
+                <CardContent className="p-8 pt-4 space-y-4">
+                  <div className="h-4 w-24 rounded bg-muted animate-pulse" />
+                  <div className="h-6 w-3/4 rounded bg-muted animate-pulse" />
+                  <div className="h-10 w-full rounded bg-muted animate-pulse" />
+                  <div className="h-12 w-full rounded-xl bg-muted animate-pulse" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : isProductsError ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:bg-rose-950/20 dark:border-rose-800/40 p-10 text-center max-w-xl mx-auto space-y-4">
+            <AlertCircle className="h-10 w-10 text-rose-600 mx-auto" />
+            <div className="space-y-1">
+              <h2 className="text-xl font-bold text-foreground">Unable to load products</h2>
+              <p className="text-sm text-muted-foreground">
+                {(productsError as Error)?.message || "We could not reach the store catalog. Please check your connection and try again."}
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => void refetchProducts()}
+              className="rounded-xl gap-2 font-bold"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Retry
+            </Button>
+          </div>
+        ) : visibleProducts.length === 0 ? (
+          <div className="rounded-2xl border border-border/60 bg-card p-12 text-center max-w-lg mx-auto space-y-3">
+            <ShoppingBag className="h-10 w-10 text-muted-foreground/50 mx-auto" />
+            <h2 className="text-xl font-bold text-foreground">No products in this category yet</h2>
+            <p className="text-sm text-muted-foreground">
+              Check back soon or explore another category tab above.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            {visibleProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                selectedSize={selectedSizes[product.id] || (product.variants && product.variants.length > 0 ? product.variants[0].size : "")}
+                onSizeChange={handleSizeChange}
+                onAddToCart={handleAddToCart}
+                onToggleWishlist={handleToggleWishlist}
+                onSelectProduct={handleOpenProduct}
+                isWishlisted={isInWishlist(product.id)}
+                formatPrice={formatPrice}
+                renderStars={renderStars}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Product Detail & Pre-Purchase Verification Modal */}
@@ -1238,7 +982,19 @@ const Shop = () => {
                       </div>
                     )}
 
-                    {!verifiedTrace && !verifiedCatalogOnly && verifyBatchCode && (
+                    {verifyError && (
+                      <div className="rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300/70 dark:border-rose-700/60 p-3.5 space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-300">
+                          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                          <span>Verification Unavailable</span>
+                        </div>
+                        <p className="text-[11px] text-rose-900/80 dark:text-rose-200/80 leading-relaxed">
+                          {verifyError}
+                        </p>
+                      </div>
+                    )}
+
+                    {!verifiedTrace && !verifiedCatalogOnly && !verifyError && verifyBatchCode && (
                       <div className="flex items-center justify-end">
                         <Link
                           to={`/verify?code=${encodeURIComponent(verifyBatchCode)}`}
@@ -1259,7 +1015,7 @@ const Shop = () => {
                       variant="outline"
                       disabled={!modalInStock}
                       onClick={() => handleAddToCart(selectedProduct, modalSize, modalQuantity)}
-                      className="h-12 rounded-2xl font-bold text-xs border-primary/40 hover:bg-primary/10 gap-2"
+                      className="border-primary/40 hover:bg-primary/10"
                     >
                       <ShoppingCart className="h-4 w-4" />
                       <span>{modalInStock ? "Add to Cart" : "Sold Out"}</span>
@@ -1270,7 +1026,7 @@ const Shop = () => {
                       size="lg"
                       disabled={!modalInStock}
                       onClick={() => handleBuyNow(selectedProduct, modalSize, modalQuantity)}
-                      className="h-12 rounded-2xl font-bold text-xs bg-beeyield-green hover:bg-emerald-700 text-white shadow-lg shadow-beeyield-green/25 gap-2"
+                      className="shadow-lg shadow-beeyield-green/25"
                     >
                       <CreditCard className="h-4 w-4" />
                       <span>Buy &amp; Checkout</span>
@@ -1327,22 +1083,22 @@ const Shop = () => {
             <div className="flex items-center gap-2 ml-auto">
               <Button
                 type="button"
-                size="sm"
+                size="default"
                 variant="outline"
                 onClick={toggleCart}
-                className="h-10 rounded-xl border-white/25 bg-white/10 hover:bg-white/20 text-white font-bold text-xs gap-1.5"
+                className="border-white/25 bg-white/10 hover:bg-white/20 text-white"
               >
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingBag className="h-4 w-4" />
                 <span>View Cart</span>
               </Button>
               <Button
-                size="sm"
-                className="h-10 rounded-xl bg-beeyield-green hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 px-4 shadow-lg"
+                size="default"
+                className="shadow-lg"
                 asChild
               >
                 <Link to="/checkout">
                   <span>Checkout</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
             </div>

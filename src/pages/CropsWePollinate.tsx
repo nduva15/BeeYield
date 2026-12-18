@@ -1,10 +1,10 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
-  Quote, CheckCircle2, ArrowRight, Check,
+  Quote, ArrowRight,
   Globe, Flower2, MapPin, Mail,
   Camera
 } from "lucide-react";
@@ -29,10 +29,6 @@ const CropsWePollinate = () => {
       }, 150);
     }
   }, []);
-
-  const locations = [
-    { continent: "Africa", countries: ["Kenya"], color: "bg-primary" }
-  ];
 
   // Accurate world map TopoJSON from world-atlas
   const geoUrl = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
@@ -111,11 +107,11 @@ const CropsWePollinate = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-4">
-                <Button size="lg" className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold h-14 px-8 shadow-xl shadow-beeyield-green/25" asChild>
+              <div className="flex flex-wrap gap-3.5">
+                <Button size="lg" className="shadow-xl shadow-beeyield-green/25" asChild>
                   <Link to="/contact">Get a Free Consultation</Link>
                 </Button>
-                <Button size="lg" variant="outline" className="rounded-full border-2 border-neutral-200 text-neutral-900 hover:bg-[#F9F7F2] font-bold h-14 px-8" asChild>
+                <Button size="lg" variant="outline" className="border-neutral-200 text-neutral-900 hover:bg-[#F9F7F2]" asChild>
                   <Link to="/media">Explore Crops</Link>
                 </Button>
               </div>
@@ -297,15 +293,16 @@ const CropsWePollinate = () => {
       <section id="crops" className="py-20 bg-secondary/10">
         <div className="container mx-auto px-4">
           {/* Crop Navigation Pills */}
-          <div className="flex flex-wrap justify-center gap-3 mb-12">
+          <div className="flex flex-wrap justify-center gap-2.5 mb-12">
             {pollinationCrops.map((c: PollinationCropDetail, i: number) => (
-              <Badge
+              <button
                 key={i}
-                variant="outline"
-                className="px-4 py-2 text-sm cursor-pointer hover:bg-primary hover:text-primary-foreground transition-all rounded-full border-neutral-200"
+                type="button"
+                onClick={() => document.getElementById(`crop-card-${i}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                className="inline-flex items-center min-h-[36px] px-4 py-1.5 text-sm font-semibold rounded-full border border-neutral-200 bg-white text-neutral-800 hover:bg-beeyield-green hover:text-white hover:border-beeyield-green transition-all cursor-pointer"
               >
                 {c.cropName}
-              </Badge>
+              </button>
             ))}
           </div>
 
@@ -317,7 +314,7 @@ const CropsWePollinate = () => {
               const targetHash = ["mangoes", "oranges", "citrus", "maize", "vegetables", "beans", "sunflowers", "avocados"].find(c => cropLower.includes(c)) || "latest-pollination";
 
               return (
-                <Card key={index} className="overflow-hidden border-none shadow-lg hover:shadow-2xl transition-all group bg-[#FFF9F0] flex flex-col justify-between">
+                <Card id={`crop-card-${index}`} key={index} className="scroll-mt-24 overflow-hidden border-none shadow-lg hover:shadow-2xl transition-all group bg-[#FFF9F0] flex flex-col justify-between">
                   <div className="relative h-64 overflow-hidden">
                     <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-1.5">
                       <Badge className="bg-[#1B9157] text-white backdrop-blur-md border-none px-3 py-1 font-bold">
@@ -408,9 +405,9 @@ const CropsWePollinate = () => {
           <p className="max-w-2xl mx-auto text-primary-foreground/80 mb-8">
             If your crop depends on bees, we’d like to hear from you. We can help with hive placement, timing of bee removal, and more efficient, cost-effective pollination.
           </p>
-          <Button size="lg" variant="secondary" className="rounded-full" asChild>
+          <Button size="lg" variant="secondary" asChild>
             <a href="mailto:info@beeyield.com">
-              <Mail className="mr-2 h-5 w-5" /> Email Our Customer Success Team
+              <Mail className="h-4 w-4" /> Email Our Customer Success Team
             </a>
           </Button>
         </div>

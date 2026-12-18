@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { addWishlistItem, getWishlist, removeWishlistItem } from '@/services/shopService';
 
 export interface WishlistItem {
     id: string; // This is the product ID
@@ -27,125 +28,139 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 const WISHLIST_STORAGE_KEY = 'beeyield_wishlist';
 
+const readLocalWishlist = (): WishlistItem[] => {
+    try {
+        const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
 export const WishlistProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const [items, setItems] = useState<WishlistItem[]>([]);
+    const [items, setItems] = useState<WishlistItem[]>(() => readLocalWishlist());
     const [isInitialized, setIsInitialized] = useState(false);
 
-    // Load wishlist from localStorage on mount and sync with backend
-    useEffect(() => {
-        const controller = new AbortController();
-        const signal = controller.signal;
-
-        const initWishlist = async () => {
-            try {
-                // 1. Load Local first (always available, instant)
-                const savedWishlist = localStorage.getItem(WISHLIST_STORAGE_KEY);
-                let localItems: WishlistItem[] = [];
-                if (savedWishlist) {
-                    localItems = JSON.parse(savedWishlist);
-                }
-
-                if (signal.aborted) return;
-                setItems(localItems);
-
-                // 2. Try Fetch Backend only if user is authenticated
-                if (!supabase) {
-                    if (!signal.aborted) setIsInitialized(true);
-                    return;
-                }
-
-                const { data: { session } } = await supabase.auth.getSession();
-                if (signal.aborted) return;
-
-                if (session?.access_token) {
-                    try {
-                        const { getWishlist } = await import('@/services/shopService');
-                        if (signal.aborted) return;
-
-                        const backendItems = await getWishlist(); // returns [] on error
-                        if (signal.aborted) return;
-
-                        if (backendItems && backendItems.length > 0) {
-                            // Merge logic could go here, for now we trust local + backend union
-                            // Simplified for the current implementation
-                        }
-                    } catch (e: any) {
-                        if (e.name !== 'AbortError') {
-                            console.warn('Backend wishlist sync failed, using local only');
-                        }
-                    }
-                }
-            } catch (error: any) {
-                if (error.name !== 'AbortError') {
-                    console.error('Error loading wishlist:', error);
-                }
-            } finally {
-                if (!signal.aborted) {
+    const hydrateWishlist = useCallback(async (signal?: AbortSignal) => {
+        try {
+            if (!supabase) {
+                if (!signal?.aborted) {
+                    setItems(readLocalWishlist());
                     setIsInitialized(true);
                 }
+                return;
             }
-        };
 
-        initWishlist();
-        return () => controller.abort();
+            const { data: { session } } = await supabase.auth.getSession();
+            if (signal?.aborted) return;
+
+            if (session?.access_token) {
+                const backendItems = await getWishlist();
+                if (signal?.aborted) return;
+
+                const deduped = Array.from(
+                    new Map(backendItems.map((item) => [item.id, item])).values()
+                );
+                setItems(deduped);
+            } else {
+                setItems(readLocalWishlist());
+            }
+        } catch (error: any) {
+            if (error?.name !== 'AbortError') {
+                console.warn('Backend wishlist hydration failed, falling back to local cache:', error);
+            }
+        } finally {
+            if (!signal?.aborted) {
+                setIsInitialized(true);
+            }
+        }
     }, []);
 
-    // Save wishlist to localStorage whenever items change
+    // Hydrate deterministically on mount and on auth state changes
+    useEffect(() => {
+        const controller = new AbortController();
+        void hydrateWishlist(controller.signal);
+
+        if (!supabase) {
+            return () => controller.abort();
+        }
+
+        const { data: authListener } = supabase.auth.onAuthStateChange(() => {
+            void hydrateWishlist();
+        });
+
+        return () => {
+            controller.abort();
+            authListener?.subscription?.unsubscribe();
+        };
+    }, [hydrateWishlist]);
+
+    // Save wishlist to localStorage whenever items change after initialization
     useEffect(() => {
         if (isInitialized) {
-            localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(items));
+            try {
+                localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(items));
+            } catch (error) {
+                console.warn('Failed to persist wishlist locally:', error);
+            }
         }
     }, [items, isInitialized]);
 
     const addToWishlist = async (item: WishlistItem) => {
+        const alreadyExists = items.some((i) => i.id === item.id);
+        if (alreadyExists) return;
+
+        const nextItem: WishlistItem = {
+            ...item,
+            added_at: item.added_at || new Date().toISOString(),
+        };
+
         setItems((prevItems) => {
             if (prevItems.some((i) => i.id === item.id)) {
-                return prevItems; // Already in wishlist
+                return prevItems;
             }
-            toast.success(`Added ${item.name} to wishlist!`);
-            return [...prevItems, item];
+            return [...prevItems, nextItem];
         });
+        toast.success(`Added ${item.name} to wishlist!`);
 
-        // Backend Sync (only if authenticated)
-        try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (session?.access_token) {
-                const { toggleWishlist: apiToggle } = await import('@/services/shopService');
-                await apiToggle(item.id);
-            }
-        } catch (e) {
-            // Ignore auth/network errors
-        }
-    };
-
-    const removeFromWishlist = async (id: string) => {
-        let itemName = "";
-        setItems((prevItems) => {
-            const item = prevItems.find((i) => i.id === id);
-            if (item) itemName = item.name;
-            if (item) {
-                toast.info(`Removed ${item.name} from wishlist`);
-            }
-            return prevItems.filter((i) => i.id !== id);
-        });
-
-        // Backend Sync (only if authenticated)
+        // Deterministic remote add (only if authenticated)
         try {
             if (!supabase) return;
             const { data: { session } } = await supabase.auth.getSession();
             if (session?.access_token) {
-                const { toggleWishlist: apiToggle } = await import('@/services/shopService');
-                await apiToggle(id);
+                await addWishlistItem(nextItem);
             }
         } catch (e) {
-            // Ignore auth/network errors
+            console.warn('Could not sync wishlist add to backend:', e);
+        }
+    };
+
+    const removeFromWishlist = async (id: string) => {
+        const existingItem = items.find((i) => i.id === id);
+        if (!existingItem) return;
+
+        setItems((prevItems) => prevItems.filter((i) => i.id !== id));
+        toast.info(`Removed ${existingItem.name} from wishlist`);
+
+        // Deterministic remote remove (only if authenticated)
+        try {
+            if (!supabase) return;
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.access_token) {
+                await removeWishlistItem(id);
+            }
+        } catch (e) {
+            console.warn('Could not sync wishlist remove to backend:', e);
         }
     };
 
     const clearWishlist = () => {
         setItems([]);
         toast.info('Wishlist cleared');
-        localStorage.removeItem(WISHLIST_STORAGE_KEY);
+        try {
+            localStorage.removeItem(WISHLIST_STORAGE_KEY);
+        } catch (_) {}
     };
 
     const isInWishlist = (id: string) => {
@@ -154,9 +169,9 @@ export const WishlistProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     const toggleWishlist = (item: WishlistItem) => {
         if (isInWishlist(item.id)) {
-            removeFromWishlist(item.id);
+            void removeFromWishlist(item.id);
         } else {
-            addToWishlist(item);
+            void addToWishlist(item);
         }
     };
 

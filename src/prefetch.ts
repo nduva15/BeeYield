@@ -1,7 +1,9 @@
 // Route Prefetching Logic & Registry
 // This registry allows us to trigger the lazy dynamic imports on-demand (e.g. on link hover)
 
-export const routeMap: Record<string, () => Promise<any>> = {
+export const routeMap: Record<string, () => Promise<unknown>> = {
+    '/': () => import('@/pages/PollinationServices'),
+    '/pollination-services': () => import('@/pages/PollinationServices'),
     '/honey': () => import('@/pages/HoneyLanding'),
     '/shop': () => import('@/pages/Shop'),
     '/contact': () => import('@/pages/Contact'),
@@ -30,8 +32,8 @@ export function initPrefetch() {
     if (typeof window === 'undefined') return;
 
     // Listen for custom prefetch events from QuickLink component
-    window.addEventListener('prefetch-route', (e: any) => {
-        const path = e.detail?.path;
+    window.addEventListener('prefetch-route', (e: Event) => {
+        const path = (e as CustomEvent<{ path?: string }>).detail?.path;
         if (path && routeMap[path]) {
             routeMap[path]().catch(() => { }); // Fire and forget
         }

@@ -56,31 +56,26 @@ interface ShopAuthContextType {
 }
 
 const STORAGE_KEY_SHOP_USER = "shop_local_user";
-const STORAGE_KEY_SHOP_ACCOUNTS = "shop_registered_accounts";
+const SHOP_STORAGE_KEYS = [
+  "beeyield_cart",
+  "beeyield_customer_cart_v2",
+  "beeyield_customer_orders",
+  "beeyield_saved_addresses",
+  "shop_vaulted_cards",
+  "beeyield_vaulted_cards",
+  "beeyield_support_tickets",
+  "beeyield_wishlist",
+  "shop_local_user",
+] as const;
 
-const DEMO_ACCOUNTS: Record<string, ShopCustomerProfile> = {};
-
-const getStoredShopCustomer = (): ShopCustomerProfile | null => {
+const clearShopLocalStorage = () => {
   try {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem(STORAGE_KEY_SHOP_USER);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (
-          parsed?.id?.includes("timothy_store") ||
-          parsed?.id?.includes("grace_wanjiku") ||
-          parsed?.id?.includes("kenya_organics")
-        ) {
-          localStorage.removeItem(STORAGE_KEY_SHOP_USER);
-          return null;
-        }
-        return parsed;
+      for (const k of SHOP_STORAGE_KEYS) {
+        localStorage.removeItem(k);
       }
     }
-  } catch (e) {
-    console.warn("Failed to parse stored shop customer:", e);
-  }
-  return null;
+  } catch {}
 };
 
 export const defaultShopAuthContext: ShopAuthContextType = {
@@ -92,10 +87,8 @@ export const defaultShopAuthContext: ShopAuthContextType = {
   signIn: async () => ({ success: false, error: "Shop auth provider not active" }),
   signUp: async () => ({ success: false, error: "Shop auth provider not active" }),
   signOut: async () => {
+    clearShopLocalStorage();
     try {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(STORAGE_KEY_SHOP_USER);
-      }
       if (supabaseShop) {
         await supabaseShop.auth.signOut();
       }
@@ -123,7 +116,7 @@ export const ShopAuthContext = createContext<ShopAuthContextType>(defaultShopAut
 
 export function ShopAuthProvider({ children }: { children: ReactNode }) {
   const [shopSession, setShopSession] = useState<Session | null>(null);
-  const [shopUser, setShopUser] = useState<ShopCustomerProfile | null>(() => getStoredShopCustomer());
+  const [shopUser, setShopUser] = useState<ShopCustomerProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   const buildCustomerProfileFromUser = useCallback((user: User) => {
@@ -163,19 +156,24 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     supabaseShop.auth
       .getSession()
       .then(({ data: { session } }) => {
-        if (session?.user) {
-          if (isEmailVerifiedUser(session.user)) {
-            setShopSession(session);
-            buildCustomerProfileFromUser(session.user);
-          } else {
+        if (session?.user && isEmailVerifiedUser(session.user)) {
+          setShopSession(session);
+          buildCustomerProfileFromUser(session.user);
+        } else {
+          if (session?.user) {
             void supabaseShop.auth.signOut({ scope: "local" }).catch(() => {});
-            setShopSession(null);
-            setShopUser(null);
           }
+          try {
+            localStorage.removeItem(STORAGE_KEY_SHOP_USER);
+          } catch {}
+          setShopSession(null);
+          setShopUser(null);
         }
       })
       .catch((err) => {
         console.warn("Shop Supabase getSession error:", err);
+        setShopSession(null);
+        setShopUser(null);
       })
       .finally(() => {
         setLoading(false);
@@ -184,25 +182,15 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     // 2. Listen to Shop Supabase auth state changes
     const { data: { subscription } } = supabaseShop.auth.onAuthStateChange(
       async (_event, session) => {
-        if (session?.user && !isEmailVerifiedUser(session.user)) {
-          setShopSession(null);
-          setShopUser(null);
-          setLoading(false);
-          return;
-        }
-        setShopSession(session);
-        if (session?.user) {
+        if (session?.user && isEmailVerifiedUser(session.user)) {
+          setShopSession(session);
           buildCustomerProfileFromUser(session.user);
         } else {
-          // Check if local shop user exists
           try {
-            const stored = localStorage.getItem(STORAGE_KEY_SHOP_USER);
-            if (!stored) {
-              setShopUser(null);
-            }
-          } catch {
-            setShopUser(null);
-          }
+            localStorage.removeItem(STORAGE_KEY_SHOP_USER);
+          } catch {}
+          setShopSession(null);
+          setShopUser(null);
         }
         setLoading(false);
       }
@@ -329,6 +317,8 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
             county: params.county,
             auth_backend: "shop",
             shop_active: true,
+            beeyield_active: false,
+            signup_source: "shop",
           },
         },
       });
@@ -413,9 +403,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    try {
-      localStorage.removeItem(STORAGE_KEY_SHOP_USER);
-    } catch {}
+    clearShopLocalStorage();
 
     if (supabaseShop) {
       try {
@@ -430,14 +418,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     toast.success("Signed out of BeeYield Shop Dashboard account.");
   };
 
-  const signInDemoCustomer = (type: "retail" | "wholesale" | "manager" = "retail") => {
-    const demo = DEMO_ACCOUNTS[type] || DEMO_ACCOUNTS.retail;
-    setShopUser(demo);
-    try {
-      localStorage.setItem(STORAGE_KEY_SHOP_USER, JSON.stringify(demo));
-    } catch {}
-    toast.success(`Logged in as Shop ${demo.role === "wholesale" ? "Wholesale Buyer" : "Customer"}: ${demo.full_name}`);
-  };
+  const signInDemoCustomer = () => {};
 
   const updateProfile = async (data: Partial<ShopCustomerProfile>): Promise<boolean> => {
     if (!shopUser) return false;
@@ -475,13 +456,28 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshShopUser = useCallback(async () => {
+    if (!supabaseShop) {
+      setShopSession(null);
+      setShopUser(null);
+      return;
+    }
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_SHOP_USER);
-      if (stored) {
-        setShopUser(JSON.parse(stored));
+      const { data: { session } } = await supabaseShop.auth.getSession();
+      if (session?.user && isEmailVerifiedUser(session.user)) {
+        setShopSession(session);
+        buildCustomerProfileFromUser(session.user);
+      } else {
+        try {
+          localStorage.removeItem(STORAGE_KEY_SHOP_USER);
+        } catch {}
+        setShopSession(null);
+        setShopUser(null);
       }
-    } catch {}
-  }, []);
+    } catch {
+      setShopSession(null);
+      setShopUser(null);
+    }
+  }, [buildCustomerProfileFromUser]);
 
   return (
     <ShopAuthContext.Provider
@@ -505,14 +501,5 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function useShopAuth(): ShopAuthContextType {
-  const ctx = useContext(ShopAuthContext);
-  if (!ctx || ctx === defaultShopAuthContext) {
-    const stored = getStoredShopCustomer();
-    return {
-      ...(ctx || defaultShopAuthContext),
-      shopUser: ctx?.shopUser ?? stored,
-      isShopAuthenticated: Boolean(ctx?.shopUser ?? stored),
-    };
-  }
-  return ctx;
+  return useContext(ShopAuthContext) || defaultShopAuthContext;
 }

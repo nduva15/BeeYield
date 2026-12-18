@@ -1,4 +1,3 @@
-import { Link as RouterLink } from "react-router-dom";
 import { QuickLink as Link } from "./QuickLink";
 import { MessageSquare, Phone, MapPin } from "lucide-react";
 import Logo from "@/assets/Logo.png";
@@ -35,14 +34,14 @@ const Footer = () => {
             <p className="text-xs sm:text-sm text-muted-foreground max-w-xs mx-auto sm:mx-0">
               Your partner in pollination.
             </p>
-            <div className="flex space-x-4 justify-center sm:justify-start pt-1 sm:pt-4">
+            <div className="flex items-center gap-1.5 justify-center sm:justify-start pt-1 sm:pt-3">
               <a
                 href="https://www.facebook.com/share/1LghmZd2Jb/"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Facebook"
                 aria-label="Visit BeeYield on Facebook"
-                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
               >
                 <FacebookIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -52,7 +51,7 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Instagram (@beeyield_)"
                 aria-label="Visit BeeYield on Instagram"
-                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
               >
                 <InstagramIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -62,7 +61,7 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Twitter / Threads (@beeyield_)"
                 aria-label="Visit BeeYield on Threads and Twitter"
-                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
               >
                 <TwitterIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -72,7 +71,7 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Visit BeeYield on LinkedIn"
-                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
               >
                 <LinkedinIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>

@@ -190,12 +190,18 @@ export function useAuth(): AuthCtx {
 
   const mainAuth = useContext(MainAuthContext) ?? null;
 
+  const isBeeYieldBackend = mainAuth?.activeBackend === "beeyield";
+
+  const resolvedBeeyieldUser = mainAuth
+    ? mainAuth.beeyieldUser
+    : (localCtx?.beeyieldUser || localCtx?.user || null);
+
   const activeUser = mainAuth
-    ? (mainAuth.beeyieldUser || mainAuth.user || null)
+    ? (isBeeYieldBackend ? mainAuth.beeyieldUser : mainAuth.user)
     : (localCtx?.beeyieldUser || localCtx?.user || null);
 
   const activeSession = mainAuth
-    ? (mainAuth.beeyieldSession || mainAuth.session || null)
+    ? (isBeeYieldBackend ? mainAuth.beeyieldSession : mainAuth.session)
     : (localCtx?.session || null);
 
   const derivedProfile = useMemo(() => profileFromUser(activeUser), [activeUser]);
@@ -204,14 +210,18 @@ export function useAuth(): AuthCtx {
     return {
       session: activeSession,
       user: activeUser,
-      beeyieldUser: activeUser,
+      beeyieldUser: resolvedBeeyieldUser,
       profile: derivedProfile,
-      loading: mainAuth.loading,
+      loading: mainAuth.loading || (isBeeYieldBackend && mainAuth.beeyieldAccessLoading),
       signOut: async () => {
-        await mainAuth!.signOut("all");
+        await mainAuth.signOut(mainAuth.activeBackend);
       },
       refreshProfile: async () => {
-        const client = supabaseBeeYield || supabaseShop;
+        const client = mainAuth.activeBackend === "beeyield"
+          ? supabaseBeeYield
+          : mainAuth.activeBackend === "shop"
+            ? supabaseShop
+            : (supabaseBeeYield || supabaseShop);
         if (client) {
           await client.auth.getUser();
         }

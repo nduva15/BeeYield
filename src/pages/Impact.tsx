@@ -3,7 +3,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import {
   Sprout, TreePine, Bug, Mail, ArrowRight,
-  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Users, Droplets,
+  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import beeyieldService from "@/services/beeyieldService";
@@ -101,10 +101,10 @@ const Impact = () => {
 
             <Button
               size="lg"
-              className="shadow-xl h-14 text-base px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl"
+              className="shadow-xl shadow-beeyield-green/25"
               onClick={() => setReportModalOpen(true)}
             >
-              <Mail className="mr-2 h-5 w-5" />
+              <Mail className="h-4 w-4" />
               Download 7-Page 2020–2026 Impact Report (PDF)
             </Button>
           </motion.div>
@@ -319,7 +319,7 @@ const Impact = () => {
           <p className="text-lg opacity-90 leading-relaxed mb-8">
             We plant deep-rooted native species—<em>Acacia tortilis</em>, <em>Acacia mellifera</em>, <em>Melia volkensii</em> (Mukau), and <em>Moringa oleifera</em>—cooling apiary microclimates by up to 6 °C, recharging dryland aquifers, and supplying year-round bee forage.
           </p>
-          <Button variant="secondary" asChild className="gap-2 font-bold">
+          <Button size="lg" variant="secondary" asChild>
             <Link to="/panda-miti">Explore Project Panda Miti <ArrowRight className="h-4 w-4" /></Link>
           </Button>
         </div>

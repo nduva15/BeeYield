@@ -62,6 +62,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
   const [checkoutRequestId, setCheckoutRequestId] = useState(initialCheckoutRequestId || '');
   const [timeLeft, setTimeLeft] = useState(60);
   const [isPolling, setIsPolling] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [isManualConfirming, setIsManualConfirming] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [mpesaCodeInput, setMpesaCodeInput] = useState('');
@@ -72,6 +73,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pollIntervalRef = useRef<any>(null);
+  const hasCompletedRef = useRef(false);
 
   // Sync initial phone
   useEffect(() => {
@@ -85,6 +87,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
   // Reset state when modal opens
   useEffect(() => {
     if (isOpen) {
+      hasCompletedRef.current = false;
       setTimeLeft(60);
       setIsConfirmed(false);
       setErrorMessage(null);
@@ -125,6 +128,8 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
   };
 
   const handlePaymentCompleted = (result: MpesaPaymentStatusResponse) => {
+    if (hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
     stopPolling();
     setIsConfirmed(true);
     const code = (result.mpesa_code || '').trim().toUpperCase();
@@ -155,7 +160,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
 
   // User manually triggers a status check
   const handleCheckStatusNow = async () => {
-    setIsPolling(true);
+    setIsCheckingStatus(true);
     setErrorMessage(null);
     try {
       const queryKey = checkoutRequestId || idempotencyKey || orderId;
@@ -176,7 +181,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
     } catch (err: any) {
       setErrorMessage(err.message || 'Verification check timed out. Please try entering your M-Pesa SMS code.');
     } finally {
-      setIsPolling(false);
+      setIsCheckingStatus(false);
     }
   };
 
@@ -438,10 +443,10 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
               <div className="space-y-2 pt-2">
                 <Button
                   onClick={handleCheckStatusNow}
-                  disabled={isPolling || isManualConfirming}
+                  disabled={isCheckingStatus || isManualConfirming}
                   className="w-full rounded-2xl h-12 text-base font-extrabold bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20"
                 >
-                  {isPolling ? (
+                  {isCheckingStatus ? (
                     <>
                       <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                       Checking Payment Confirmation...
@@ -532,15 +537,17 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
 
               <Button
                 onClick={() => {
+                  if (!hasCompletedRef.current) {
+                    handlePaymentCompleted({
+                      status: 'completed',
+                      paid: true,
+                      order_id: orderId,
+                      order_number: orderNumber,
+                      mpesa_code: confirmedReceipt,
+                      amount,
+                    });
+                  }
                   onClose();
-                  onPaymentSuccess({
-                    status: 'completed',
-                    paid: true,
-                    order_id: orderId,
-                    order_number: orderNumber,
-                    mpesa_code: confirmedReceipt,
-                    amount,
-                  });
                 }}
                 className="w-full rounded-2xl h-12 text-base font-extrabold bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20"
               >

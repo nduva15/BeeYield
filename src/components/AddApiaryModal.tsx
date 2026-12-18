@@ -161,8 +161,8 @@ export function AddApiaryModal({
           void syncGpsCoordinates({
             latitude: lat,
             longitude: lon,
-            apiaryId: editingApiary?.id,
-            apiaryName: formData.name || editingApiary?.name,
+            apiaryId: initialApiary?.id,
+            apiaryName: formData.name || initialApiary?.name,
             source: "add_apiary_modal",
           });
           toast.success(`GPS Coordinates synced: ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
@@ -222,7 +222,7 @@ export function AddApiaryModal({
 
     // 1. Backend REST API Sync (authenticated when session token exists)
     try {
-      const authSb = (supabaseBeeYield || supabase) as any;
+      const authSb = supabase as any;
       const sessRes = authSb ? await authSb.auth.getSession() : null;
       const accessToken = sessRes?.data?.session?.access_token;
       if (accessToken) {
@@ -259,7 +259,7 @@ export function AddApiaryModal({
 
     // 2. Supabase Integration (write real columns including size_acres; fallback to structured notes)
     try {
-      const activeSb = (supabaseBeeYield || supabase) as any;
+      const activeSb = supabase as any;
       if (user && activeSb) {
         const structuredNotes = JSON.stringify({
           location_name: newSite.location_name,
@@ -516,8 +516,9 @@ export function AddApiaryModal({
               </div>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors"
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0"
               aria-label="Close form"
             >
               <X className="w-4 h-4 text-white" />
@@ -1079,19 +1080,19 @@ export function AddApiaryModal({
           )}
 
           {/* Bottom Actions Bar matching InspectionsPage form */}
-          <div className="pt-4 border-t border-border flex items-center justify-between mt-auto">
+          <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 mt-auto">
             <div>
               {step > 1 ? (
                 <button
                   type="button"
                   onClick={() => setStep((step - 1) as 1 | 2 | 3)}
-                  className="px-4 py-2 rounded-xl text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1.5 hover:bg-card transition-colors"
+                  className="h-10 px-4 rounded-xl text-muted-foreground hover:text-foreground text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-card transition-colors"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-4 h-4" />
                   Back
                 </button>
               ) : (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Ready to deploy new apiary site
                 </span>
               )}
@@ -1101,7 +1102,7 @@ export function AddApiaryModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-card transition-colors font-semibold"
+                className="h-10 px-4 rounded-xl border border-border text-sm text-muted-foreground hover:text-foreground hover:bg-card transition-colors font-semibold inline-flex items-center justify-center"
               >
                 Cancel
               </button>
@@ -1116,7 +1117,7 @@ export function AddApiaryModal({
                     }
                     setStep((step + 1) as 1 | 2 | 3);
                   }}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all border border-emerald-500/40"
+                  className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all border border-[#1B9157]/30"
                 >
                   Next Step
                   <ChevronRight className="w-4 h-4" />
@@ -1125,7 +1126,7 @@ export function AddApiaryModal({
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-7 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all border border-emerald-500/40 disabled:opacity-50"
+                  className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all border border-[#1B9157]/30 disabled:opacity-50"
                 >
                   {isSaving ? (
                     <>

@@ -97,20 +97,21 @@ export function BeeYieldPageHeader(props: {
       {badgeNode}
       {onTabChange && (
         <button
+          type="button"
           onClick={() => onTabChange('assistant')}
-          className={cn(glass.btnPrimary, "gap-2 shadow-sm h-9 px-3.5 text-xs sm:text-sm")}
+          className={cn(glass.btnPrimary, "gap-2 shadow-sm")}
         >
           <Hexagon className="w-4 h-4 shrink-0" />
           BeeYield AI
         </button>
       )}
       {onRefresh && (
-        <Button variant="outline" size="sm" className={cn(glass.btnSecondary, "h-9")} onClick={onRefresh}>
+        <Button type="button" variant="outline" size="default" className={glass.btnSecondary} onClick={onRefresh}>
           Refresh
         </Button>
       )}
       {onBack && (
-        <Button variant="outline" size="sm" className={cn(glass.btnSecondary, "h-9")} onClick={onBack}>
+        <Button type="button" variant="outline" size="default" className={glass.btnSecondary} onClick={onBack}>
           Back
         </Button>
       )}
@@ -227,7 +228,7 @@ export function BeeYieldEmptyState({
         {description && <p className="text-sm text-muted-foreground max-w-md">{description}</p>}
       </div>
       {action && (
-        <Button className={glass.btnPrimary} onClick={action.onClick}>
+        <Button type="button" className={glass.btnPrimary} onClick={action.onClick}>
           {action.label}
         </Button>
       )}

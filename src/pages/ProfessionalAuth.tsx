@@ -4,6 +4,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
+import { isSoleAdminEmail } from '@/config/constants';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { BeeYieldPageShell as BeeYieldShell } from "@/components/beeyield/BeeYieldUI";
@@ -30,19 +31,34 @@ type AuthMode = 'login' | 'register' | 'forgot-password';
 
 const ProfessionalAuth: React.FC = () => {
     const navigate = useNavigate();
-    const { user, loading: authLoading, beeyieldUser } = useAuth();
-    const [authMode, setAuthMode] = useState<AuthMode>('login');
-
+    const { loading: authLoading, beeyieldUser, beeyieldAccess, beeyieldAccessLoading } = useAuth();
     const location = useLocation();
     const searchParams = new URLSearchParams(location.search);
+    const modeParam = searchParams.get('mode');
+    const [authMode, setAuthMode] = useState<AuthMode>(
+        modeParam === 'register' || modeParam === 'forgot-password' ? modeParam : 'login'
+    );
+
     const justVerified = searchParams.get('verified') === '1';
     const verifyRequired = searchParams.get('verify_required') === '1';
 
     useEffect(() => {
-        if (beeyieldUser && isEmailVerifiedUser(beeyieldUser) && !authLoading) {
+        if (modeParam === 'register' || modeParam === 'forgot-password' || modeParam === 'login') {
+            setAuthMode(modeParam);
+        }
+    }, [modeParam]);
+
+    useEffect(() => {
+        if (
+            beeyieldUser &&
+            isEmailVerifiedUser(beeyieldUser) &&
+            !authLoading &&
+            !beeyieldAccessLoading &&
+            (isSoleAdminEmail(beeyieldUser.email) || beeyieldAccess === true)
+        ) {
             navigate('/beeyield-dashboard');
         }
-    }, [beeyieldUser, authLoading, navigate]);
+    }, [beeyieldUser, beeyieldAccess, beeyieldAccessLoading, authLoading, navigate]);
 
     if (authLoading) {
         return (

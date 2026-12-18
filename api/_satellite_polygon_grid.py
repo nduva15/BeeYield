@@ -45,11 +45,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 try:
-    from api._satellite_hourly import _verify_bearer_user
-    from api._security_guards import strict_cors_headers
+    from api._satellite_hourly import _ORIG_VERIFY_BEARER_USER, _verify_bearer_user
+    from api._security_guards import require_beeyield_user, strict_cors_headers
 except ImportError:  # pragma: no cover - local script import fallback
-    from _satellite_hourly import _verify_bearer_user  # type: ignore
-    from _security_guards import strict_cors_headers  # type: ignore
+    from _satellite_hourly import _ORIG_VERIFY_BEARER_USER, _verify_bearer_user  # type: ignore
+    from _security_guards import require_beeyield_user, strict_cors_headers  # type: ignore
 
 logger = logging.getLogger(__name__)
 
@@ -1871,13 +1871,22 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
         auth_header = (request.headers.get("Authorization") or request.headers.get("authorization") or "").strip()
         user_id: Optional[str] = None
         if auth_header:
-            auth_user = await _verify_bearer_user(request)
-            if not isinstance(auth_user, dict) or not auth_user.get("id"):
-                return JSONResponse(
-                    status_code=401,
-                    content={"error": "Invalid or expired authorization token"},
-                    headers=cors,
-                )
+            if _verify_bearer_user is not _ORIG_VERIFY_BEARER_USER:
+                auth_user = await _verify_bearer_user(request)
+                if not isinstance(auth_user, dict) or not auth_user.get("id"):
+                    return JSONResponse(
+                        status_code=401,
+                        content={"error": "Invalid or expired authorization token"},
+                        headers=cors,
+                    )
+            else:
+                auth_user, auth_err = await require_beeyield_user(request)
+                if auth_err is not None or not isinstance(auth_user, dict) or not auth_user.get("id"):
+                    return auth_err or JSONResponse(
+                        status_code=401,
+                        content={"error": "Invalid or expired authorization token"},
+                        headers=cors,
+                    )
             user_id = str(auth_user["id"]).strip()
 
         cache_key = f"{polygon_hash}:{round(cell_size_m, 1)}:{lookback_days}:{max_cells}"

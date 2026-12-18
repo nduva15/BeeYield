@@ -57,6 +57,8 @@ export default function SupportPage({
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState({ ...EMPTY });
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
   // Edit ticket state
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
@@ -112,9 +114,14 @@ export default function SupportPage({
     });
   }, [tickets, filter, query]);
 
-  const submit = async () => {
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setSubmitError(null);
+    setSubmitSuccess(null);
     if (!draft.subject.trim() || !draft.body.trim()) {
-      toast.error("Subject and description are required");
+      const msg = "Subject and description are required";
+      setSubmitError(msg);
+      toast.error(msg);
       return;
     }
     setSaving(true);
@@ -133,13 +140,17 @@ export default function SupportPage({
       );
 
       setTickets((prev) => [data, ...prev.filter((t) => t.id !== data.id)]);
-      toast.success("Ticket registered — support notified");
+      const okMsg = `Ticket #${data.id.slice(0, 8).toUpperCase()} registered — support notified`;
+      setSubmitSuccess(okMsg);
+      toast.success(okMsg);
       setDraft({ ...EMPTY });
       setShowForm(false);
       void load();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Submit error:", err);
-      toast.error("Failed to register ticket");
+      const errMsg = err?.message || "Failed to register ticket. Please try again.";
+      setSubmitError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSaving(false);
     }
@@ -271,17 +282,22 @@ export default function SupportPage({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setShowForm((v) => !v)}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 text-sm flex items-center gap-2 hover:opacity-90"
+              type="button"
+              onClick={() => {
+                setSubmitError(null);
+                setShowForm((v) => !v);
+              }}
+              className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white font-semibold shadow-sm border border-[#1B9157]/30 text-sm inline-flex items-center gap-2 transition-colors"
             >
               {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}{" "}
               New Ticket <ChevronRight className="w-4 h-4" />
             </button>
             {!embedded && onClose && (
               <button
+                type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="p-2 rounded-lg hover:bg-muted"
+                className="h-10 w-10 rounded-xl border border-border hover:bg-muted inline-flex items-center justify-center transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -324,13 +340,14 @@ export default function SupportPage({
                 href="https://docs.lovable.dev"
                 target="_blank"
                 rel="noreferrer"
-                className="w-full px-4 py-2 rounded-lg border border-border text-sm flex items-center justify-center gap-2 hover:bg-muted"
+                className="w-full h-10 px-4 rounded-xl border border-border text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-muted transition-colors"
               >
                 <Activity className="w-4 h-4" /> Troubleshooting
               </a>
               <button
+                type="button"
                 onClick={exportServiceForm}
-                className="w-full px-4 py-2 rounded-lg border border-border text-sm flex items-center justify-center gap-2 hover:bg-muted"
+                className="w-full h-10 px-4 rounded-xl border border-border text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-muted transition-colors"
               >
                 <Printer className="w-4 h-4" /> Export Service Form
               </button>
@@ -341,15 +358,41 @@ export default function SupportPage({
           </span>
         </div>
 
+        {submitSuccess && !showForm && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 mb-4 flex items-center justify-between gap-3 text-sm text-emerald-700 dark:text-emerald-300">
+            <span className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              {submitSuccess}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSubmitSuccess(null)}
+              className="text-xs font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Create Ticket Form */}
         {showForm && (
-          <div className="rounded-xl border border-emerald-500/40 bg-card p-5 mb-6 space-y-3 shadow-lg">
+          <form
+            onSubmit={submit}
+            className="rounded-2xl border border-[#1B9157]/40 bg-card p-5 mb-6 space-y-4 shadow-lg"
+          >
             <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <Plus className="w-4 h-4 text-emerald-500" /> Raise a New Support Ticket
+              <Plus className="w-4 h-4 text-[#1B9157]" /> Raise a New Support Ticket
             </h3>
-            <div className="grid md:grid-cols-2 gap-3">
-              <Field label="Subject">
+            {submitError && (
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+            <div className="grid md:grid-cols-2 gap-3.5">
+              <Field label="Subject *">
                 <input
+                  required
                   value={draft.subject}
                   onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
                   placeholder="e.g. Scale reading drifts after rainfall"
@@ -394,6 +437,7 @@ export default function SupportPage({
               </Field>
               <Field label="Reply Email">
                 <input
+                  type="email"
                   value={draft.contact_email}
                   onChange={(e) =>
                     setDraft({ ...draft, contact_email: e.target.value })
@@ -404,6 +448,7 @@ export default function SupportPage({
               </Field>
               <Field label="Phone Number">
                 <input
+                  type="tel"
                   value={draft.contact_phone}
                   onChange={(e) =>
                     setDraft({ ...draft, contact_phone: e.target.value })
@@ -413,8 +458,9 @@ export default function SupportPage({
                 />
               </Field>
             </div>
-            <Field label="Describe the issue in detail">
+            <Field label="Describe the issue in detail *">
               <textarea
+                required
                 value={draft.body}
                 onChange={(e) => setDraft({ ...draft, body: e.target.value })}
                 rows={4}
@@ -422,18 +468,21 @@ export default function SupportPage({
                 className="input-base"
               />
             </Field>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
-                className="px-3 py-1.5 rounded-lg border border-border text-xs"
+                onClick={() => {
+                  setSubmitError(null);
+                  setShowForm(false);
+                }}
+                className="h-10 px-4 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               >
                 Cancel
               </button>
               <button
-                onClick={submit}
+                type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 text-xs flex items-center gap-2 disabled:opacity-60"
+                className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white font-semibold shadow-sm border border-[#1B9157]/30 text-sm inline-flex items-center gap-2 disabled:opacity-60 transition-colors"
               >
                 {saving ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -443,19 +492,20 @@ export default function SupportPage({
                 Submit Ticket
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {/* Filter and Search Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-1 rounded-lg border border-border p-1 bg-card">
+          <div className="flex items-center gap-1 rounded-xl border border-border p-1 bg-card">
             {FILTERS.map((f) => (
               <button
                 key={f}
+                type="button"
                 onClick={() => setFilter(f)}
-                className={`px-3 py-1.5 rounded-md text-xs uppercase tracking-wide font-bold transition-all ${
+                className={`h-9 px-3 rounded-lg text-xs uppercase tracking-wide font-semibold transition-all ${
                   filter === f
-                    ? "bg-emerald-600 text-white shadow-sm"
+                    ? "bg-[#1B9157] text-white shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -469,7 +519,7 @@ export default function SupportPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search tickets by subject, category, hive..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-card text-sm"
+              className="h-10 w-full pl-9 pr-3 rounded-xl border border-border bg-card text-sm focus:border-[#1B9157] focus:outline-none"
             />
           </div>
         </div>
@@ -488,10 +538,11 @@ export default function SupportPage({
                 All support channels are synchronized with backend and Supabase
               </p>
               <button
+                type="button"
                 onClick={() => setShowForm(true)}
-                className="mt-4 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2"
+                className="mt-4 h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors"
               >
-                <Plus className="w-3.5 h-3.5" /> Submit First Ticket
+                <Plus className="w-4 h-4" /> Submit First Ticket
               </button>
             </div>
           ) : (
@@ -531,8 +582,9 @@ export default function SupportPage({
 
                     <div className="flex items-center gap-1.5">
                       <button
+                        type="button"
                         onClick={() => advance(t)}
-                        className={`px-2.5 py-1 rounded-md border text-xs uppercase tracking-wide font-bold flex items-center gap-1 transition-all ${
+                        className={`h-9 px-3 rounded-xl border text-xs uppercase tracking-wide font-semibold inline-flex items-center gap-1 transition-all ${
                           t.status === "resolved"
                             ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                             : t.status === "in progress"
@@ -542,22 +594,24 @@ export default function SupportPage({
                         title="Click to advance status"
                       >
                         {t.status === "resolved" ? (
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                         ) : null}
                         {t.status}
                       </button>
                       <button
+                        type="button"
                         onClick={() => startEdit(t)}
                         aria-label="Edit ticket"
-                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
+                        className="h-9 w-9 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground border border-border inline-flex items-center justify-center transition-colors"
                         title="Edit ticket"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => setDeleteTicketId(t.id)}
                         aria-label="Delete ticket"
-                        className="p-1.5 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-400 border border-border transition-colors active:scale-95"
+                        className="h-9 w-9 rounded-xl hover:bg-red-500/10 text-muted-foreground hover:text-red-400 border border-border inline-flex items-center justify-center transition-colors active:scale-95"
                         title="Delete ticket"
                       >
                         <Trash2 className="w-3.5 h-3.5 pointer-events-none" />
@@ -596,8 +650,10 @@ export default function SupportPage({
                 <Pencil className="w-4 h-4 text-honey" /> Edit Support Ticket
               </h3>
               <button
+                type="button"
                 onClick={() => setEditingTicket(null)}
-                className="text-muted-foreground hover:text-foreground"
+                aria-label="Close edit dialog"
+                className="h-9 w-9 rounded-xl border border-border text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -684,7 +740,7 @@ export default function SupportPage({
               <button
                 type="button"
                 onClick={() => setEditingTicket(null)}
-                className="px-3 py-1.5 rounded-lg border border-border text-xs"
+                className="h-10 px-4 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               >
                 Cancel
               </button>
@@ -692,9 +748,9 @@ export default function SupportPage({
                 type="button"
                 onClick={handleUpdate}
                 disabled={isUpdating}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md"
+                className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
               >
-                {isUpdating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                {isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Save Changes
               </button>
             </div>
@@ -774,8 +830,8 @@ function Field({
 }) {
   return (
     <label className="block text-sm">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="mt-1 [&_.input-base]:w-full [&_.input-base]:px-3 [&_.input-base]:py-2 [&_.input-base]:rounded-lg [&_.input-base]:border [&_.input-base]:border-border [&_.input-base]:bg-background [&_.input-base]:text-sm [&_.input-base]:text-foreground">
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+      <div className="mt-1.5 [&_.input-base]:w-full [&_.input-base]:h-10 [&_textarea.input-base]:h-auto [&_textarea.input-base]:py-2.5 [&_.input-base]:px-3.5 [&_.input-base]:rounded-xl [&_.input-base]:border [&_.input-base]:border-border [&_.input-base]:bg-background [&_.input-base]:text-sm [&_.input-base]:text-foreground [&_.input-base]:focus:outline-none [&_.input-base]:focus:border-[#1B9157]">
         {children}
       </div>
     </label>

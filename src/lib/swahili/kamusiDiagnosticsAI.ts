@@ -17,6 +17,7 @@ import type { SwahiliKamusiModule } from "./types";
  * 10. AlertsPage.tsx (+ cebaNotificationPrompt.ts direct actions)
  * 11. BeeDiseasesPage.tsx
  * 12. SyncTimeline.tsx
+ * 13. WhatsAppHubView.tsx (+ messaging sub-panels & messagingUtils.tsx)
  */
 export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
   phrases: {
@@ -992,6 +993,288 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "QuickBooks re-synced": "QuickBooks imesawazishwa tena",
     "Re-sync failed": "Imeshindwa kusawazisha tena",
     "Nothing to retry": "Hakuna cha kujaribu tena",
+
+    // ── 13. WhatsAppHubView.tsx & CEBA Messaging Hub Panels ──────────────
+    "CEBA Messaging Hub": "Kituo cha Ujumbe cha CEBA",
+    "Unified CEBA Messaging, Recipes & Memory": "Ujumbe wa CEBA, Kanuni Otomatiki na Kumbukumbu",
+    "Proactive outreach, WhatsApp photo & voice note AI scanning, natural-language automations, bilingual quick commands, and persistent memory across WhatsApp, SMS, Telegram & iMessage.":
+      "Taarifa za mapema, uchambuzi wa picha na sauti kwa AI kwenye WhatsApp, kanuni otomatiki za lugha ya kawaida, amri za haraka za Kiswahili na Kiingereza, na kumbukumbu za kudumu kupitia WhatsApp, SMS, Telegram na iMessage.",
+    "Proactive outreach, natural-language automations, chat-first agentic actions, and persistent memory across WhatsApp, SMS, Telegram & iMessage.":
+      "Taarifa za mapema, kanuni otomatiki za lugha ya kawaida, hatua za AI kupitia mazungumzo, na kumbukumbu za kudumu kupitia WhatsApp, SMS, Telegram na iMessage.",
+    "Send Daily Briefing Now": "Tuma Muhtasari wa Leo Sasa",
+    "Open WhatsApp": "Fungua WhatsApp",
+    "Refresh messaging hub": "Onyesha upya kituo cha ujumbe",
+    "Paused (Reply START or toggle Master Enabled)": "Imesitishwa (Jibu ANZA / START au washa Swichi Kuu)",
+    "Briefing at": "Muhtasari saa",
+    "sensors_connected: true": "vihisi_vimeunganishwa: ndiyo",
+    "sensors_connected: false": "vihisi_vimeunganishwa: hapana",
+    "Setup & Channels": "Mipangilio na Njia",
+    "CEBA AI Chat": "Mazungumzo ya CEBA AI",
+    "Recipes & Automations": "Kanuni na Otomatiki",
+    "Memory & History": "Kumbukumbu na Historia",
+    "Loading CEBA Messaging Hub...": "Inapakia Kituo cha Ujumbe cha CEBA...",
+    "Unable to load CEBA Messaging Hub": "Imeshindwa kupakia Kituo cha Ujumbe cha CEBA",
+
+    // WhatsApp Photo & Voice Note AI Scanning + Bilingual Quick Commands
+    "WhatsApp Photo & Voice Note AI Scanning": "Uchambuzi wa Picha na Sauti kwa AI kwenye WhatsApp",
+    "Instant BeeVision & BeeSound diagnostics directly inside WhatsApp":
+      "Uchunguzi wa papo hapo wa BeeVision na BeeSound moja kwa moja ndani ya WhatsApp",
+    "No App Required": "Haihitaji Programu Nyingine",
+    "Comb & Bee Photo": "Picha ya Sega na Nyuki",
+    "Send a comb or bee photo on WhatsApp for instant Varroa mite, brood health, DWV & pest analysis.":
+      "Tuma picha ya sega au nyuki kwenye WhatsApp upate uchambuzi wa papo hapo wa kupe wa Varroa, afya ya mabuu, mabawa yaliyopinda (DWV) na wadudu.",
+    "Tip: Hold phone 15–25 cm from the comb in indirect daylight.":
+      "Dokezo: Shika simu umbali wa sm 15–25 kutoka kwenye sega kwenye mwanga mzuri wa mchana.",
+    "10–15s Hive Voice Note": "Ujumbe wa Sauti wa Sekunde 10–15",
+    "Send a 10–15s hive voice note on WhatsApp for instant queenless, swarming & colony stress detection.":
+      "Tuma ujumbe wa sauti wa sekunde 10–15 wa mzinga kwenye WhatsApp kutambua papo hapo kukosa malkia, dalili za kuhama na msongo wa nyuki.",
+    "Tip: Record 10 cm from the hive entrance in calm weather.":
+      "Dokezo: Rekodi umbali wa sm 10 kutoka mlango wa mzinga wakati hali ya hewa ni tulivu.",
+    "Replies automatically in Kiswahili or English based on your language setting.":
+      "Hujibu kiotomatiki kwa Kiswahili au Kiingereza kulingana na mpangilio wako wa lugha.",
+    "Try in CEBA AI Chat": "Jaribu Kwenye Mazungumzo ya CEBA AI",
+    "Send on WhatsApp": "Tuma Kwenye WhatsApp",
+    "Bilingual Quick Commands (Kiswahili & English)": "Amri za Haraka (Kiswahili na Kiingereza)",
+    "Text any keyword on WhatsApp, SMS, or Telegram — tap a command to copy":
+      "Tuma neno lolote kwenye WhatsApp, SMS, au Telegram — gusa amri kunakili",
+    "SW / EN Supported": "Kiswahili / Kiingereza",
+    "Live apiary, hive & flight window check":
+      "Ukaguzi wa papo hapo wa shamba, mizinga na muda wa nyuki kuruka",
+    "Instant daily colony & weather briefing":
+      "Muhtasari wa papo hapo wa afya ya nyuki na hali ya hewa ya leo",
+    "Show all commands, photo & voice scan tips":
+      "Onyesha amri zote na vidokezo vya kutuma picha na sauti",
+    "Create a hive inspection or feeding reminder":
+      "Weka ukumbusho wa kukagua mzinga au kulisha nyuki",
+    "Save a persistent apiary or hive memory":
+      "Hifadhi kumbukumbu ya kudumu ya shamba au mzinga wako",
+    "Switch CEBA replies to Kiswahili or English":
+      "Badili majibu ya CEBA kuwa Kiswahili au Kiingereza",
+    "Pause outbound alerts & daily briefings":
+      "Sitisha tahadhari na muhtasari wa kila siku",
+    "Resume outbound alerts & daily briefings":
+      "Endelea kupokea tahadhari na muhtasari wa kila siku",
+
+    // WhatsAppHubView.tsx toasts
+    "Could not send verification code": "Imeshindwa kutuma msimbo wa uthibitisho",
+    "Verification code did not match": "Msimbo wa uthibitisho haukulingana",
+    "Invalid or expired verification code": "Msimbo wa uthibitisho si sahihi au muda wake umeisha",
+    "CEBA messaging request failed": "Ombi la ujumbe wa CEBA limeshindwa",
+    "Recipe installed": "Kanuni otomatiki imewekwa",
+    "Failed to install recipe": "Imeshindwa kuweka kanuni otomatiki",
+    "Natural-language automation created": "Kanuni otomatiki ya lugha ya kawaida imeundwa",
+    "Could not compile automation rule": "Imeshindwa kuunda kanuni otomatiki",
+    "Automation paused": "Kanuni otomatiki imesitishwa",
+    "Automation resumed": "Kanuni otomatiki imeendelezwa",
+    "Failed to update automation": "Imeshindwa kusasisha kanuni otomatiki",
+    "Automation deleted": "Kanuni otomatiki imefutwa",
+    "Failed to delete automation": "Imeshindwa kufuta kanuni otomatiki",
+    "Proactive outreach check failed": "Ukaguzi wa taarifa za mapema umeshindwa",
+    "Memory saved": "Kumbukumbu imehifadhiwa",
+    "Failed to save memory": "Imeshindwa kuhifadhi kumbukumbu",
+    "Failed to update memory": "Imeshindwa kusasisha kumbukumbu",
+    "Memory deleted": "Kumbukumbu imefutwa",
+    "Failed to delete memory": "Imeshindwa kufuta kumbukumbu",
+
+    // messagingUtils.tsx & ChannelSetupPanel.tsx
+    "WhatsApp Phone Number": "Namba ya Simu ya WhatsApp",
+    "+254 7XX XXX XXX or 07XX XXX XXX": "+254 7XX XXX XXX au 07XX XXX XXX",
+    "Link your Kenyan or international WhatsApp number in E.164 format.":
+      "Unganisha namba yako ya WhatsApp ya Kenya au ya kimataifa (mfano +254...).",
+    "SMS Mobile Number": "Namba ya Simu ya SMS",
+    "Works offline in low-connectivity yards via Twilio SMS or Africa’s Talking.":
+      "Hufanya kazi hata katika mashamba yenye mtandao hafifu kupitia Twilio SMS au Africa’s Talking.",
+    "Telegram Chat ID or @username": "Namba ya Gumzo ya Telegram au @jina",
+    "@beekeeper_handle or 123456789": "@mfugaji_nyuki au 123456789",
+    "Enter your numeric Telegram chat_id (including negative group IDs) or @username.":
+      "Ingiza namba yako ya Telegram chat_id (ikiwemo za vikundi) au @jina.",
+    "iMessage Phone or Apple ID Email": "Simu ya iMessage au Barua Pepe ya Apple ID",
+    "+14155550123 or keeper@icloud.com": "+14155550123 au mfugaji@icloud.com",
+    "Link your E.164 phone number or Apple ID email for iMessage relay alerts.":
+      "Unganisha namba yako ya simu au barua pepe ya Apple ID kupokea tahadhari za iMessage.",
+    "Dry-Run Preview — Add Meta/Twilio env vars to send live":
+      "Hali ya Majaribio — Weka funguo za Meta/Twilio ili kutuma mubashara",
+    "Dry-Run Preview — Add Twilio SMS / Africa’s Talking keys to send live":
+      "Hali ya Majaribio — Weka funguo za Twilio SMS / Africa’s Talking ili kutuma mubashara",
+    "Dry-Run Preview — Add TELEGRAM_BOT_TOKEN to send live":
+      "Hali ya Majaribio — Weka TELEGRAM_BOT_TOKEN ili kutuma mubashara",
+    "Dry-Run Preview — Add IMESSAGE_RELAY_URL / Apple MFB token to send live":
+      "Hali ya Majaribio — Weka IMESSAGE_RELAY_URL / tokeni ya Apple MFB ili kutuma mubashara",
+    "Meta Cloud API Live": "Meta Cloud API (Mubashara)",
+    "Twilio WhatsApp Live": "Twilio WhatsApp (Mubashara)",
+    "Twilio SMS Live": "Twilio SMS (Mubashara)",
+    "Africa’s Talking SMS Live": "Africa’s Talking SMS (Mubashara)",
+    "Telegram Bot API Live": "Telegram Bot API (Mubashara)",
+    "iMessage Relay Live": "iMessage Relay (Mubashara)",
+    "Daily Briefing": "Muhtasari wa Siku",
+    "Weather & Flight": "Hali ya Hewa na Kuruka",
+    "Colony Alert": "Tahadhari ya Mzinga",
+    "Hourly Data": "Takwimu za Kila Saa",
+    "Proactive Recipe": "Kanuni ya Mapema",
+    "Agentic Action": "Hatua ya AI",
+    "Verification": "Uthibitisho",
+    "System Update": "Taarifa ya Mfumo",
+    "Inbound": "Ujumbe Ulioingia",
+    "Outbound": "Ujumbe Uliotumwa",
+    "Verified": "Imethibitishwa",
+    "Unlinked": "Haijaunganishwa",
+    "Not configured": "Haijasanidiwa",
+    "Live": "Mubashara",
+    "Dry-Run": "Majaribio",
+    "Save & Request Verification Code": "Hifadhi na Omba Msimbo wa Uthibitisho",
+    "Dry-Run Verification Preview": "Mwonekano wa Uthibitisho (Majaribio)",
+    "Click to autofill code": "Bonyeza kujaza msimbo kiotomatiki",
+    "Enter 6-Digit Verification Code": "Ingiza Msimbo wa Uthibitisho wa Tarakimu 6",
+    "Confirm": "Thibitisha",
+    "Language & Delivery Window": "Lugha na Muda wa Kutuma",
+    "Select language": "Chagua lugha",
+    "Auto (Match message)": "Otomatiki (Lingana na ujumbe)",
+    "English (en)": "Kiingereza (en)",
+    "Kiswahili (sw)": "Kiswahili (sw)",
+    "Daily Briefing Hour": "Saa ya Muhtasari wa Kila Siku",
+    "Select hour": "Chagua saa",
+    "Quiet Hours (Optional)": "Saa za Utulivu (Hiari)",
+    "Start (UTC)": "Mwanzo (UTC)",
+    "End (UTC)": "Mwisho (UTC)",
+    "Off": "Imezimwa",
+    "Save Schedule & Preferences": "Hifadhi Ratiba na Mapendeleo",
+    "Saving...": "Inahifadhi...",
+    "Proactive CEBA Outreach": "Taarifa za Mapema za CEBA",
+    "Allow CEBA to initiate scheduled briefings, threshold alerts, and user-defined recipes first.":
+      "Ruhusu CEBA kuanzisha muhtasari uliopangwa, tahadhari za vizingiti, na kanuni zako kwanza.",
+    "Daily Morning Briefing": "Muhtasari wa Asubuhi wa Kila Siku",
+    "Scheduled apiary weather window, colony health summary, and today’s top field priority.":
+      "Ratiba ya hali ya hewa ya shamba, muhtasari wa afya ya nyuki, na kipaumbele kikuu cha leo shambani.",
+    "Weather & Wind Flight Alerts": "Tahadhari za Hali ya Hewa na Upepo",
+    "Early alerts for high wind gusts, rain onset, heat stress, and flight window closures.":
+      "Tahadhari za mapema za upepo mkali, mvua, joto kali, na kufungwa kwa muda wa nyuki kuruka.",
+    "Hive & Colony Alerts": "Tahadhari za Mizinga na Makundi",
+    "Colony health reminders, Varroa checks, and forage dearth warnings from real apiary records.":
+      "Vikumbusho vya afya ya makundi, ukaguzi wa kupe wa Varroa, na onyo la upungufu wa malisho kutoka kumbukumbu halisi.",
+    "Hourly Data Points Summary": "Muhtasari wa Takwimu za Kila Saa",
+    "Digest of hourly microclimate, flight verdict, and NDVI forage datapoints across your apiaries.":
+      "Muhtasari wa hali ya hewa ya kila saa, uamuzi wa kuruka kwa nyuki, na data ya malisho (NDVI) katika mashamba yako.",
+    "Ask CEBA questions, log inspections, add notes, create tasks, and save memories from your thread.":
+      "Uliza CEBA maswali, rekodi ukaguzi, ongeza maelezo, tengeneza kazi, na hifadhi kumbukumbu moja kwa moja kwenye mazungumzo.",
+
+    // CebaAgenticChatPanel.tsx
+    "Real Apiary & Weather Grounding · EN / Kiswahili · Memory Enabled":
+      "Data Halisi ya Mashamba na Hali ya Hewa · EN / Kiswahili · Kumbukumbu Imewashwa",
+    "Refresh thread": "Onyesha upya mazungumzo",
+    "Grounded strictly in your verified apiaries, hives, tasks, notes & Open-Meteo weather.":
+      "Inategemea moja kwa moja mashamba yako yaliyothibitishwa, mizinga, kazi, maelezo na hali ya hewa ya Open-Meteo.",
+    "Try an agentic action chip below (create a task, save a note, build a rule, or save a memory) or ask CEBA an apiculture question.":
+      "Jaribu kitufe cha hatua hapa chini (tengeneza kazi, hifadhi maelezo, unda kanuni, au hifadhi kumbukumbu) au uliza CEBA swali la ufugaji nyuki.",
+    "Preview": "Mwonekano",
+    "Agentic Actions & Quick Prompts": "Hatua za AI na Maswali ya Haraka",
+    "Create task: Inspect hives tomorrow": "Tengeneza kazi: Kagua mizinga kesho",
+    "Add note: Acacia bloom started": "Ongeza maelezo: Miti ya migunga imeanza kuchanua",
+    "Remember I prefer Kiswahili": "Kumbuka napendelea Kiswahili",
+    "Create rule: alert if wind > 25 km/h": "Unda kanuni: nifahamishe upepo ukizidi 25 km/h",
+    "Today's hourly data points report": "Ripoti ya takwimu za kila saa za leo",
+    "Can my bees fly right now?": "Je, nyuki wangu wanaweza kuruka sasa?",
+    "Varroa & hive health checklist": "Orodha ya ukaguzi wa Varroa na afya ya mzinga",
+    "Send": "Tuma",
+    "Execute agentic tools & persistent memory": "Tekeleza zana za AI na kumbukumbu za kudumu",
+    "Chat-First Agentic Actions": "Hatua za AI Kupitia Mazungumzo",
+    "CEBA turns natural-language messages into real account mutations scoped strictly to your apiaries and hives.":
+      "CEBA hubadilisha ujumbe wa lugha ya kawaida kuwa hatua halisi kwenye akaunti yako kwa mashamba na mizinga yako pekee.",
+    "Quick Text Keywords": "Maneno ya Haraka ya Ujumbe",
+    "Confirm (1) or mark false alarm (2) on alerts": "Thibitisha (1) au weka tahadhari ya uongo (2)",
+    "Pause outbound messages on this channel": "Sitisha ujumbe unaotoka kwenye njia hii",
+    "Resume outbound alerts & briefings": "Endelea kupokea tahadhari na muhtasari",
+
+    // RecipesAutomationsPanel.tsx
+    "Proactive Outreach Engine (“Texts You First”)": "Injini ya Taarifa za Mapema (“Inakutumia Ujumbe Kwanza”)",
+    "Evaluate Triggers & Send Proactive Alerts Now": "Kagua Vichochezi na Tuma Tahadhari za Mapema Sasa",
+    "CEBA evaluates your real apiaries, weather thresholds, forage NDVI, due tasks, and installed recipes without waiting for an inbound user message.":
+      "CEBA hukagua mashamba yako halisi, vizingiti vya hali ya hewa, malisho ya NDVI, kazi zinazokaribia, na kanuni zilizowekwa bila kusubiri ujumbe wako.",
+    "Channel": "Njia",
+    "Auto (Primary)": "Otomatiki (Kuu)",
+    "Bypass quiet hours": "Ruka saa za utulivu",
+    "Run Proactive Check Now": "Fanya Ukaguzi wa Mapema Sasa",
+    "No threshold triggers matched your current apiary & weather conditions.":
+      "Hakuna vichochezi vya tahadhari vilivyolingana na hali ya sasa ya shamba na hali ya hewa.",
+    "Natural-Language Rule Builder": "Mjenzi wa Kanuni kwa Lugha ya Kawaida",
+    "Describe a condition and delivery channel in plain English or Kiswahili — CEBA compiles it into a persistent proactive automation.":
+      "Eleza sharti na njia ya kutuma kwa Kiswahili au Kiingereza cha kawaida — CEBA itaiunda kuwa kanuni otomatiki ya kudumu.",
+    'e.g. "Alert me on Telegram if wind > 25 km/h"':
+      'mfano "Nifahamishe kwenye WhatsApp upepo ukizidi 25 km/h"',
+    "Auto Channel": "Njia Otomatiki",
+    "Create Rule": "Unda Kanuni",
+    "Alert me on Telegram if wind > 25 km/h": "Nifahamishe kwenye Telegram upepo ukizidi 25 km/h",
+    "Every morning at 6am send me a Swahili briefing": "Kila asubuhi saa 12 nitumie muhtasari kwa Kiswahili",
+    "Text me when temperature drops below 12C": "Nitumie ujumbe halijoto ikishuka chini ya 12°C",
+    "Remind me about due hive tasks": "Nikumbushe kuhusu kazi za mizinga zinazokaribia",
+    "One-Tap Apiculture Recipes": "Kanuni za Haraka za Ufugaji Nyuki",
+    "Install battle-tested proactive apiculture workflows in one click.":
+      "Weka mipango ya kiotomatiki ya ufugaji nyuki iliyothibitishwa kwa kubofya mara moja.",
+    "Morning Apiary Brief": "Muhtasari wa Asubuhi wa Shamba",
+    "Daily morning weather, flight window & colony status briefing.":
+      "Muhtasari wa kila asubuhi wa hali ya hewa, muda wa nyuki kuruka na afya ya makundi.",
+    "High Wind & Heat Alert": "Tahadhari ya Upepo Mkali na Joto",
+    "Alert when wind >= 25 km/h, temp >= 36°C, temp < 12°C, or rain >= 1.5 mm.":
+      "Tahadhari upepo ukifika >= 25 km/h, joto >= 36°C, baridi < 12°C, au mvua >= 1.5 mm.",
+    "Forage Dearth Watch": "Uangalizi wa Upungufu wa Malisho",
+    "Alert when forage dearth risk is high or 1500m NDVI drops below 0.30.":
+      "Tahadhari hatari ya ukosefu wa malisho ikiwa juu au NDVI ya m 1500 ikishuka chini ya 0.30.",
+    "Due Inspection Reminder": "Ukumbusho wa Ukaguzi Unaokaribia",
+    "Proactive reminder when hive tasks or inspections are due today or overdue.":
+      "Ukumbusho wa mapema wakati kazi au ukaguzi wa mizinga unastahili leo au umechelewa.",
+    "Hourly Telemetry Digest": "Muhtasari wa Takwimu za Kila Saa",
+    "Digest of hourly microclimate, flight hours & forage datapoints.":
+      "Muhtasari wa hali ya hewa ya kila saa, saa za kuruka na data ya malisho.",
+    "Installed (Add Another)": "Imewekwa (Ongeza Nyingine)",
+    "1-Tap Install": "Weka Kwa Kubofya 1",
+    "Pause, resume, or remove automated briefings and threshold rules.":
+      "Sitisha, endeleza, au futa muhtasari otomatiki na kanuni za tahadhari.",
+    "No active automations yet. Install a preset recipe or write a natural-language rule above.":
+      "Hakuna kanuni otomatiki zinazofanya kazi bado. Weka kanuni ya haraka au andika sharti lako hapo juu.",
+    "Active": "Inafanya Kazi",
+    "Paused": "Imesitishwa",
+    "Pause": "Sitisha",
+    "Resume": "Endeleza",
+    "Delete automation": "Futa kanuni otomatiki",
+
+    // MemoryAndAuditPanel.tsx
+    "Manual Dispatch Channel": "Njia ya Kutuma Ujumbe wa Mkono",
+    "Choose which verified channel receives manual briefings and custom updates below.":
+      "Chagua njia iliyothibitishwa itakayopokea muhtasari na ujumbe maalum hapa chini.",
+    "Send today’s morning colony health, apiary flight score, and priority task list.":
+      "Tuma afya ya makundi ya leo asubuhi, alama ya kuruka kwa nyuki, na orodha ya kazi za kipaumbele.",
+    "Live Weather & Flight Update": "Taarifa ya Hali ya Hewa na Kuruka",
+    "Send live wind speed, temperature, rain probability, and bee flight status.":
+      "Tuma kasi ya upepo mubashara, halijoto, uwezekano wa mvua, na hali ya nyuki kuruka.",
+    "Send the latest hourly microclimate, flight verdict, and NDVI forage summary.":
+      "Tuma muhtasari wa hivi punde wa hali ya hewa ya kila saa, uamuzi wa kuruka, na malisho ya NDVI.",
+    "Write a custom field update, inspection note, or reminder...":
+      "Andika taarifa maalum ya shamba, maelezo ya ukaguzi, au ukumbusho...",
+    "Cross-session & user-isolated": "Inadumu kati ya vipindi na ni ya siri yako",
+    'Add memory (e.g. "My Kibwezi yard uses 10-frame Langstroth hives")':
+      'Ongeza kumbukumbu (mfano "Shamba langu la Kibwezi lina mizinga ya Langstroth yenye masega 10")',
+    "Category": "Kundi",
+    "Preference": "Upendeleo",
+    "Apiary Fact": "Taarifa ya Shamba",
+    "Hive Fact": "Taarifa ya Mzinga",
+    "Schedule": "Ratiba",
+    "Goal": "Lengo",
+    "General": "Jumla",
+    "Pinned": "Imebandikwa",
+    "Not pinned": "Haijabandikwa",
+    "Save Memory": "Hifadhi Kumbukumbu",
+    "No saved memories yet. Say “Remember that...” in chat or add a fact above.":
+      "Hakuna kumbukumbu zilizohifadhiwa bado. Sema “Kumbuka kuwa...” kwenye mazungumzo au ongeza taarifa hapo juu.",
+    "Unpin memory": "Ondoa bandiko la kumbukumbu",
+    "Pin memory": "Bandika kumbukumbu",
+    "Delete memory": "Futa kumbukumbu",
+    "Real DB writes & tool calls": "Mabadiliko halisi ya hifadhidata na zana za AI",
+    "No agentic actions logged yet. Try creating a task, note, inspection, or rule in CEBA AI Chat.":
+      "Hakuna hatua za AI zilizorekodiwa bado. Jaribu kutengeneza kazi, maelezo, ukaguzi, au kanuni kwenye Mazungumzo ya CEBA AI.",
+    "Unified Multi-Channel Delivery Log": "Kumbukumbu ya Uwasilishaji wa Njia Zote",
+    "All Channels": "Njia Zote",
+    "Proactive": "Za Mapema",
+    "Actions": "Hatua",
+    "No delivery records match these filters yet.": "Hakuna rekodi za ujumbe zinazolingana na vichujio hivi bado.",
   },
 
   patterns: [
@@ -1465,6 +1748,204 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     {
       regex: /^(\d+)\/(\d+)\s+record\(s\)\s+re-synced$/i,
       replace: (m) => `Kumbukumbu ${m[1]}/${m[2]} zimesawazishwa tena`,
+    },
+
+    // ── WhatsAppHubView.tsx & CEBA Messaging Hub dynamic patterns ─────────
+    {
+      regex: /^Verified\s*·\s*(.+)$/i,
+      replace: (m) => `Imethibitishwa · ${m[1]}`,
+    },
+    {
+      regex: /^Pending Verification\s*·\s*(.+)$/i,
+      replace: (m) => `Inasubiri Uthibitisho · ${m[1]}`,
+    },
+    {
+      regex: /^No (.+) address linked$/i,
+      replace: (m) => `Hakuna anwani ya ${m[1]} iliyounganishwa`,
+    },
+    {
+      regex: /^Copy ([A-Z0-9 /]+)$/,
+      replace: (m) => `Nakili ${m[1]}`,
+    },
+    {
+      regex: /^Copied command:\s*(.+)$/i,
+      replace: (m) => `Amri imenakiliwa: ${m[1]}`,
+    },
+    {
+      regex: /^Send "(.+)" to CEBA on WhatsApp$/i,
+      replace: (m) => `Tuma "${m[1]}" kwa CEBA kwenye WhatsApp`,
+    },
+    {
+      regex: /^Failed to save (.+) settings$/i,
+      replace: (m) => `Imeshindwa kuhifadhi mipangilio ya ${m[1]}`,
+    },
+    {
+      regex: /^Enter your (.+) first\.$/i,
+      replace: (m) => `Ingiza ${m[1]} yako kwanza.`,
+    },
+    {
+      regex: /^Dry-run verification code generated:\s*(.+)$/i,
+      replace: (m) => `Msimbo wa uthibitisho wa majaribio umetengenezwa: ${m[1]}`,
+    },
+    {
+      regex: /^6-digit verification code sent via (.+)$/i,
+      replace: (m) => `Msimbo wa uthibitisho wa tarakimu 6 umetumwa kupitia ${m[1]}`,
+    },
+    {
+      regex: /^(.+) verified!$/i,
+      replace: (m) => `${m[1]} imethibitishwa!`,
+    },
+    {
+      regex: /^(.+) logged in (.+) Dry-Run preview$/i,
+      replace: (m) => `${m[1]} imerekodiwa kwenye mwonekano wa majaribio wa ${m[2]}`,
+    },
+    {
+      regex: /^(.+) dispatched via (.+)$/i,
+      replace: (m) => `${m[1]} imetumwa kupitia ${m[2]}`,
+    },
+    {
+      regex: /^Failed to send (.+)$/i,
+      replace: (m) => `Imeshindwa kutuma ${m[1]}`,
+    },
+    {
+      regex: /^CEBA replied & logged \((.+) Dry-Run\)$/i,
+      replace: (m) => `CEBA imejibu na kurekodi (Majaribio ya ${m[1]})`,
+    },
+    {
+      regex: /^CEBA reply sent via (.+)$/i,
+      replace: (m) => `Jibu la CEBA limetumwa kupitia ${m[1]}`,
+    },
+    {
+      regex: /^CEBA executed (.+) \((.+)\)$/i,
+      replace: (m) => `CEBA imetekeleza ${m[1]} (${m[2]})`,
+    },
+    {
+      regex: /^CEBA generated a (.+) reply$/i,
+      replace: (m) => `CEBA imeandaa jibu la ${m[1]}`,
+    },
+    {
+      regex: /^Proactive check finished \((\d+) dispatched\)$/i,
+      replace: (m) => `Ukaguzi wa mapema umekamilika (${m[1]} zimetumwa)`,
+    },
+    {
+      regex: /^(.+) Address & Verification$/i,
+      replace: (m) => `Anwani na Uthibitisho wa ${m[1]}`,
+    },
+    {
+      regex: /^No live (.+) provider configured yet\. Click to autofill code:$/i,
+      replace: (m) => `Hakuna mtoa huduma mubashara wa ${m[1]} aliyesanidiwa bado. Bonyeza kujaza msimbo:`,
+    },
+    {
+      regex: /^Configure (.+) language, daily briefing hour, and quiet hours\.$/i,
+      replace: (m) => `Sanidi lugha ya ${m[1]}, saa ya muhtasari wa kila siku, na saa za utulivu.`,
+    },
+    {
+      regex: /^Alert & Proactive Channels \((.+)\)$/i,
+      replace: (m) => `Tahadhari na Njia za Mapema (${m[1]})`,
+    },
+    {
+      regex: /^Control proactive outreach, telemetry alerts, and agentic CEBA AI chat on (.+)\.$/i,
+      replace: (m) => `Dhibiti taarifa za mapema, tahadhari za vihisi, na mazungumzo ya CEBA AI kwenye ${m[1]}.`,
+    },
+    {
+      regex: /^Master Enabled \((.+)\)$/i,
+      replace: (m) => `Swichi Kuu Imewashwa (${m[1]})`,
+    },
+    {
+      regex: /^Global on\/off switch for all BeeYield alerts, briefings, and bot replies on (.+)\.$/i,
+      replace: (m) => `Swichi kuu ya kuwasha au kuzima tahadhari zote, muhtasari, na majibu ya BeeYield kwenye ${m[1]}.`,
+    },
+    {
+      regex: /^2-Way CEBA AI Chat on (.+)$/i,
+      replace: (m) => `Mazungumzo ya Pande 2 na CEBA AI kwenye ${m[1]}`,
+    },
+    {
+      regex: /^(.+) preferences saved$/i,
+      replace: (m) => `Mapendeleo ya ${m[1]} yamehifadhiwa`,
+    },
+    {
+      regex: /^CEBA Agentic Copilot\s*·\s*(.+)$/i,
+      replace: (m) => `Msaidizi wa CEBA AI · ${m[1]}`,
+    },
+    {
+      regex: /^No (.+) messages yet$/i,
+      replace: (m) => `Hakuna ujumbe wa ${m[1]} bado`,
+    },
+    {
+      regex: /^You\s*·\s*(.+)$/i,
+      replace: (m) => `Wewe · ${m[1]}`,
+    },
+    {
+      regex: /^Ask CEBA or run an action on (.+) \(e\.g\. "Remind me tomorrow to feed HIVE-01"\)\.\.\.$/i,
+      replace: (m) => `Uliza CEBA au tekeleza hatua kwenye ${m[1]} (mfano "Nikumbushe kesho kulisha HIVE-01")...`,
+    },
+    {
+      regex: /^Also deliver reply to my (.+) \(verify channel first for live dispatch\)$/i,
+      replace: (m) => `Pia tuma jibu kwenye ${m[1]} yangu (thibitisha njia kwanza kutuma mubashara)`,
+    },
+    {
+      regex: /^Also deliver reply to my (.+)$/i,
+      replace: (m) => `Pia tuma jibu kwenye ${m[1]} yangu`,
+    },
+    {
+      regex: /^Evaluated:\s*(\d+)$/i,
+      replace: (m) => `Zilizokaguliwa: ${m[1]}`,
+    },
+    {
+      regex: /^Dispatched:\s*(\d+)$/i,
+      replace: (m) => `Zilizotumwa: ${m[1]}`,
+    },
+    {
+      regex: /^Suppressed:\s*(\d+)$/i,
+      replace: (m) => `Zilizozuiliwa: ${m[1]}`,
+    },
+    {
+      regex: /^Active Automations & Recipes \((\d+)\)$/i,
+      replace: (m) => `Kanuni Otomatiki Zinazofanya Kazi (${m[1]})`,
+    },
+    {
+      regex: /^Channel:\s*(.+)$/i,
+      replace: (m) => `Njia: ${m[1]}`,
+    },
+    {
+      regex: /^Trigger:\s*(.+)$/i,
+      replace: (m) => `Kichochezi: ${m[1]}`,
+    },
+    {
+      regex: /^Hour:\s*(.+)$/i,
+      replace: (m) => `Saa: ${m[1]}`,
+    },
+    {
+      regex: /^Cooldown:\s*(\d+)m$/i,
+      replace: (m) => `Muda wa Kusubiri: dak ${m[1]}`,
+    },
+    {
+      regex: /^Send via (.+)$/i,
+      replace: (m) => `Tuma kupitia ${m[1]}`,
+    },
+    {
+      regex: /^Custom (.+) Update$/i,
+      replace: (m) => `Ujumbe Maalum wa ${m[1]}`,
+    },
+    {
+      regex: /^Compose a custom dispatch or field note to your verified (.+) address\.$/i,
+      replace: (m) => `Andika ujumbe maalum au maelezo ya shamba kwa anwani yako iliyothibitishwa ya ${m[1]}.`,
+    },
+    {
+      regex: /^Persistent CEBA Memory \((\d+)\)$/i,
+      replace: (m) => `Kumbukumbu za Kudumu za CEBA (${m[1]})`,
+    },
+    {
+      regex: /^Agentic Action Log \((\d+)\)$/i,
+      replace: (m) => `Kumbukumbu ya Hatua za AI (${m[1]})`,
+    },
+    {
+      regex: /^Inbound & outbound messages across all channels \((\d+)\)$/i,
+      replace: (m) => `Ujumbe ulioingia na uliotumwa kupitia njia zote (${m[1]})`,
+    },
+    {
+      regex: /^via (.+)$/i,
+      replace: (m) => `kupitia ${m[1]}`,
     },
   ],
 };

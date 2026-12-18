@@ -220,7 +220,7 @@ export function NotesPage({
             hive_code: h.code || h.hive_code || "KIB-001",
             apiary_id: "apiary-kibwezi",
             apiary_name: CANONICAL_APIARY_NAME,
-            notes: h.notes,
+            notes: (h as { notes?: string }).notes,
           }))
         );
       }
@@ -787,7 +787,7 @@ Provide:
     downloadReportPdf({
       title: `Hive Observation Note — ${note.hive_code}`,
       subtitle: `${note.category} | Logged on ${note.date} | ${note.apiary_name}`,
-      metadata: [
+      meta: [
         { label: "Hive Code", value: note.hive_code },
         { label: "Apiary Location", value: note.apiary_name },
         { label: "Observation Date", value: note.date },
@@ -804,9 +804,9 @@ Provide:
           body: note.content,
         },
         {
-          type: "keyValue",
+          type: "kv",
           heading: "Observation Tags",
-          data: (note.tags || []).map((t) => ({ label: "Tag", value: t })),
+          rows: (note.tags || []).map((t): [string, string] => ["Tag", t]),
         },
         ...(note.ai_insights
           ? [

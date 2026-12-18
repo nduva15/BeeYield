@@ -1,0 +1,2499 @@
+"""
+BeeYield WhatsApp CEBA Multimodal Media Pipeline, Vision/Sound Parity & Meta 2026 Compliance.
+============================================================================================
+
+Provides:
+  1. Meta 2026 Compliance & 24-Hour Customer Service Window:
+     - `META_UTILITY_TEMPLATES`: 6 Meta-approved Utility templates (Kenya rate $0.0040/msg)
+     - `is_within_whatsapp_24h_window(...)`: deterministic 24h session checker
+     - `check_meta_2026_domain_scope(...)`: EN/SW/Sheng off-domain guardrail
+  2. Meta Cloud API & Twilio Media Downloaders:
+     - `download_meta_media(...)` / `download_twilio_media(...)` with strict `max_bytes`
+       and MIME-prefix (`image/`, `audio/`) enforcement
+  3. Dashboard-Parity Hive Image Analysis:
+     - `analyze_whatsapp_hive_image(...)`: PRD-01 Optical Quality Gate -> Gemini Vision /
+       optional Roboflow Serverless -> FrameSense 8-class comb analysis (when NumPy+PIL
+       installed) -> COLOSS BEEBOOK scientific metrics (Wilson 95% CI, Varroa ILE %)
+  4. Dashboard-Parity Audio & Voice-Note Analysis:
+     - `analyze_whatsapp_audio(...)`: Gemini native `inlineData` speech/audio screening
+       & EN/SW/Sheng transcription + real EdgeSoundPipelineV5 DSP (Ferrari 500-600 Hz
+       swarm, Michelsen queen piping, ecoacoustic indices) when waveform decodable
+  5. Cross-Modal Vision + Sound Fusion:
+     - `fuse_whatsapp_hive_diagnostics(...)`: bounded 6h TTL per-(user, hive) memory +
+       `MultimodalFusionEngine` (when NumPy installed) or pure-`math` Bayesian log-odds
+       mirror (`SWARM_URGENT`, `CAST_SWARM_ALERT`, `ROBBING_CRITICAL`, `VARROA_ACTION`,
+       `QUEENLESS_ALERT`, `WATCH_LIST`, `ACTIVE_LEARNING_QUEUE` with `1/Kweli` prompt).
+
+Vercel Serverless Safety:
+  Every import of `numpy`, `PIL`, `soundfile`, `librosa`, or `ml.*` is wrapped in
+  `try / except ImportError:` so pure-stdlib Vercel bundles never fail cold starts,
+  and unavailable providers/DSP engines NEVER fabricate fake scores or acoustic numbers.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+from datetime import datetime, timedelta, timezone
+import io
+import logging
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+import wave
+
+import httpx
+
+try:
+    import api._image_edge as _image_edge  # type: ignore
+except ImportError:  # pragma: no cover
+    import _image_edge  # type: ignore
+
+try:
+    import api._beegpt as _beegpt  # type: ignore
+except ImportError:  # pragma: no cover
+    try:
+        import _beegpt  # type: ignore
+    except ImportError:
+        _beegpt = None  # type: ignore
+
+# Optional heavy ML / DSP / Imaging dependencies (never required on Vercel serverless)
+try:
+    import numpy as _np  # type: ignore
+except ImportError:  # pragma: no cover
+    _np = None  # type: ignore
+
+try:
+    from PIL import Image as _PILImage  # type: ignore
+    from PIL import ImageOps as _PILImageOps  # type: ignore
+except ImportError:  # pragma: no cover
+    _PILImage = None  # type: ignore
+    _PILImageOps = None  # type: ignore
+
+try:
+    from ml.beehealth_ai.beehealth.optical_gate import OpticalQualityGate as _OpticalQualityGate  # type: ignore
+except ImportError:  # pragma: no cover
+    _OpticalQualityGate = None  # type: ignore
+
+try:
+    from ml.beehealth_ai.beehealth.framesense import analyze_frame_sense as _analyze_frame_sense  # type: ignore
+except ImportError:  # pragma: no cover
+    _analyze_frame_sense = None  # type: ignore
+
+try:
+    from ml.beesound_ai.beesound.pipeline_v5 import (  # type: ignore
+        AcousticConfig as _AcousticConfig,
+        CircadianAcousticBaseline as _CircadianAcousticBaseline,
+        EdgeSoundPipelineV5 as _EdgeSoundPipelineV5,
+        classify_bioacoustic_state as _classify_bioacoustic_state,
+        compute_ecoacoustic_indices as _compute_ecoacoustic_indices,
+    )
+except ImportError:  # pragma: no cover
+    _AcousticConfig = None  # type: ignore
+    _CircadianAcousticBaseline = None  # type: ignore
+    _EdgeSoundPipelineV5 = None  # type: ignore
+    _classify_bioacoustic_state = None  # type: ignore
+    _compute_ecoacoustic_indices = None  # type: ignore
+
+try:
+    from ml.fusion.multimodal_fusion import (  # type: ignore
+        HivePersistenceState as _HivePersistenceState,
+        MultimodalFusionEngine as _MultimodalFusionEngine,
+        SoundObservation as _SoundObservation,
+        ThermalPhenology as _ThermalPhenology,
+        VisionObservation as _VisionObservation,
+        WeightPhenology as _WeightPhenology,
+    )
+except ImportError:  # pragma: no cover
+    _HivePersistenceState = None  # type: ignore
+    _MultimodalFusionEngine = None  # type: ignore
+    _SoundObservation = None  # type: ignore
+    _ThermalPhenology = None  # type: ignore
+    _VisionObservation = None  # type: ignore
+    _WeightPhenology = None  # type: ignore
+
+try:
+    import soundfile as _soundfile  # type: ignore
+except ImportError:  # pragma: no cover
+    _soundfile = None  # type: ignore
+
+logger = logging.getLogger("beeyield.whatsapp_media_pipeline")
+
+# Bind overridable module-level handles to _image_edge helpers so tests can patch either module
+_ORIG_EVAL_OPTICAL = _image_edge._evaluate_edge_optical_quality
+_ORIG_GEMINI_VISION = _image_edge._analyze_with_gemini_vision
+_ORIG_ROBOFLOW = _image_edge._detect_with_roboflow_serverless
+_ORIG_SCIENTIFIC_METRICS = _image_edge._compute_scientific_metrics
+
+_evaluate_edge_optical_quality = _ORIG_EVAL_OPTICAL
+_analyze_with_gemini_vision = _ORIG_GEMINI_VISION
+_detect_with_roboflow_serverless = _ORIG_ROBOFLOW
+_compute_scientific_metrics = _ORIG_SCIENTIFIC_METRICS
+
+CLINICAL_GOVERNANCE_DISCLOSURE: str = _image_edge.CLINICAL_GOVERNANCE_DISCLOSURE
+
+VALID_MEDIA_MIME_PREFIXES: Tuple[str, ...] = ("image/", "audio/")
+MAX_WHATSAPP_BUTTONS = 3
+MAX_WHATSAPP_BUTTON_TITLE_CHARS = 20
+DEFAULT_FUSION_TTL_SECONDS = 6.0 * 3600.0
+_MAX_FUSION_STATE_ENTRIES = 512
+
+# Bounded 6-hour TTL cross-modal state keyed by (user_id, hive_id)
+_WHATSAPP_FUSION_STATE: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+# ---------------------------------------------------------------------------
+# 1. Meta 2026 Compliance, Utility Templates & 24-Hour Service Window
+# ---------------------------------------------------------------------------
+
+META_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
+    "hive_critical_alert": {
+        "name": "hive_critical_alert",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "URGENT {{1}}: {{2}} detected ({{3}}). Recommended action: {{4}}."
+        ),
+        "variables": [
+            "hive_name",
+            "alert_type",
+            "evidence_summary",
+            "recommended_action",
+        ],
+        "quick_reply_buttons": [
+            {"id": "ack_alert", "title": "Inspecting Now"},
+            {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+            {"id": "ipm_steps", "title": "IPM Action Steps"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "daily_apiary_brief": {
+        "name": "daily_apiary_brief",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "Daily Apiary Brief ({{1}}): {{2}} hives monitored, {{3}} active alerts. "
+            "Weather: {{4}}."
+        ),
+        "variables": [
+            "date_label",
+            "hive_count",
+            "alert_count",
+            "weather_summary",
+        ],
+        "quick_reply_buttons": [
+            {"id": "view_hives", "title": "Hive Status"},
+            {"id": "view_alerts", "title": "Active Alerts"},
+            {"id": "forage_weather", "title": "Forage Weather"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "inspection_reminder": {
+        "name": "inspection_reminder",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "Inspection Reminder for {{1}}: {{2}} due by {{3}}. "
+            "Best East Africa window: 06:30-09:00 EAT."
+        ),
+        "variables": ["hive_name", "inspection_task", "due_date"],
+        "quick_reply_buttons": [
+            {"id": "log_done", "title": "Done Inspecting"},
+            {"id": "send_photo", "title": "Send Comb Photo"},
+            {"id": "snooze_48h", "title": "Remind in 48h"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "harvest_readiness": {
+        "name": "harvest_readiness",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "Harvest Readiness for {{1}}: {{2}} kg net gain. Confirm >=80% capped cells "
+            "and <18.5% refractometer moisture before extracting."
+        ),
+        "variables": ["hive_name", "net_gain_kg"],
+        "quick_reply_buttons": [
+            {"id": "harvest_checklist", "title": "Harvest Checklist"},
+            {"id": "log_harvest", "title": "Log Harvest"},
+            {"id": "honey_prices", "title": "Honey Prices"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "sensor_offline_warning": {
+        "name": "sensor_offline_warning",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "Sensor Offline on {{1}}: No telemetry for {{2}} hours "
+            "(last battery {{3}}%). Check solar panel & SIM signal."
+        ),
+        "variables": ["hive_name", "offline_hours", "last_battery_pct"],
+        "quick_reply_buttons": [
+            {"id": "fix_sensor", "title": "Fix Sensor"},
+            {"id": "manual_photo", "title": "Send Photo Check"},
+            {"id": "mute_24h", "title": "Mute 24h"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "media_diagnostic_alert": {
+        "name": "media_diagnostic_alert",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "BeeYield Diagnostic ({{1}}): {{2}} — {{3}}. Next step: {{4}}."
+        ),
+        "variables": [
+            "hive_name",
+            "modality_label",
+            "finding_summary",
+            "next_step",
+        ],
+        "quick_reply_buttons": [
+            {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+            {"id": "send_audio", "title": "Send Hive Audio"},
+            {"id": "coloss_wash", "title": "300-Bee Wash"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+}
+
+
+def get_meta_utility_template(template_name: str) -> Optional[Dict[str, Any]]:
+    """Return a Meta-approved Utility template definition by exact name."""
+    key = (template_name or "").strip().lower()
+    tpl = META_UTILITY_TEMPLATES.get(key)
+    return dict(tpl) if tpl is not None else None
+
+
+def validate_quick_reply_buttons(
+    buttons: Sequence[Dict[str, str]],
+) -> List[Dict[str, str]]:
+    """Enforce WhatsApp Cloud API reply-button constraints (max 3 buttons, <=20 char titles)."""
+    cleaned: List[Dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for idx, btn in enumerate(buttons):
+        if len(cleaned) >= MAX_WHATSAPP_BUTTONS:
+            break
+        if not isinstance(btn, dict):
+            continue
+        raw_id = str(btn.get("id") or f"btn_{idx + 1}").strip()[:64]
+        raw_title = str(btn.get("title") or "").strip()
+        if not raw_title:
+            continue
+        if raw_id in seen_ids:
+            raw_id = f"{raw_id[:58]}_{idx + 1}"
+        seen_ids.add(raw_id)
+        cleaned.append(
+            {
+                "id": raw_id,
+                "title": raw_title[:MAX_WHATSAPP_BUTTON_TITLE_CHARS].strip(),
+            }
+        )
+    return cleaned
+
+
+def _parse_utc_timestamp(raw: Optional[str]) -> Optional[datetime]:
+    if not raw or not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        # Support numeric Unix timestamps passed as string
+        if re.fullmatch(r"\d+(\.\d+)?", text):
+            return datetime.fromtimestamp(float(text), tz=timezone.utc)
+        normalized = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def is_within_whatsapp_24h_window(
+    last_inbound_at: Optional[str],
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Evaluate Meta's 24-hour WhatsApp customer service window.
+
+    Free-form replies are allowed while `open=True`; once expired (`open=False`),
+    outbound messages MUST use an approved `UTILITY` template (`requires_template=True`).
+    """
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+
+    parsed = _parse_utc_timestamp(last_inbound_at)
+    if parsed is None:
+        return {
+            "open": False,
+            "hours_remaining": 0.0,
+            "requires_template": True,
+            "last_inbound_at": last_inbound_at,
+        }
+
+    elapsed = now - parsed
+    window = timedelta(hours=24)
+    # Allow up to 5 min clock skew if inbound timestamp is slightly ahead of local clock
+    if elapsed.total_seconds() < -300.0:
+        return {
+            "open": False,
+            "hours_remaining": 0.0,
+            "requires_template": True,
+            "last_inbound_at": last_inbound_at,
+        }
+
+    if elapsed < window:
+        remaining_s = max(0.0, min(86400.0, (window - max(elapsed, timedelta(0))).total_seconds()))
+        return {
+            "open": True,
+            "hours_remaining": round(remaining_s / 3600.0, 2),
+            "requires_template": False,
+            "last_inbound_at": last_inbound_at,
+        }
+
+    return {
+        "open": False,
+        "hours_remaining": 0.0,
+        "requires_template": True,
+        "last_inbound_at": last_inbound_at,
+    }
+
+
+_SHENG_MARKERS = re.compile(
+    r"\b(sasa|niaje|mambo|maze|wasee|mbogi|fiti|poa|buda|msee|rada|manze|shughuli|"
+    r"mzito|cheki|niko|ako|wako|uko|hizi|hizo|kiasi|form\s+ni|nipe\s+form|basi\s+bro)\b",
+    re.IGNORECASE,
+)
+
+_SWAHILI_MARKERS = re.compile(
+    r"\b(habari|jambo|shikamoo|asante|tafadhali|msaada|vipi|je|nyuki|mzinga|mizinga|"
+    r"asali|malkia|sega|kupe|siafu|mavuno|shamba|mvua|joto|hali\s+ya\s+hewa|maua|"
+    r"uchavushaji|bei|agiza|kilo|lipa|nisaidie|niambie|andika|tafuta|kwa|yangu|"
+    r"wangu|zangu|hii|hayo|kweli|hapana|ndiyo|sawa|mfugaji|ufugaji|mkulima)\b",
+    re.IGNORECASE,
+)
+
+_IN_SCOPE_PATTERN = re.compile(
+    r"\b("
+    # Beekeeping, apiculture, BeeYield & hardware
+    r"bee|bees|beehive|beekeeping|beekeeper|apiary|apiaries|apiculture|hive|hives|"
+    r"beeyield|beegpt|beevision|beesound|apisense|beetrack|framesense|plip|ceba|"
+    r"varroa|mite|mites|dwv|afb|efb|nosema|chalkbrood|wax\s+moth|shb|small\s+hive\s+beetle|"
+    r"swarm|swarming|abscond|absconding|robbing|queen|queenless|queen\s+cell|brood|comb|"
+    r"honey|honeycomb|propolis|beeswax|wax|pollen|nectar|forager|foraging|harvest|"
+    r"ktbh|langstroth|top[\s-]?bar|scutellata|mellifera|coloss|oxalic|formic|thymol|"
+    r"piping|tooting|quacking|roaring|bearding|wash|inspection|inspect|super|frame|frames|"
+    r"ant|ants|wasp|wasps|hornet|hornets|predator|badger|"
+    # Pollination, crops, forage, weather & satellite
+    r"pollination|pollinator|pollinate|avocado|macadamia|coffee|sunflower|acacia|mango|"
+    r"eucalyptus|grevillea|croton|clover|crop|crops|orchard|farm|farmer|farming|"
+    r"weather|rain|rainfall|temperature|humidity|wind|drought|dearth|bloom|flower|flowers|"
+    r"ndvi|satellite|forage|water\s+float|shade|"
+    # IoT telemetry & M-Pesa / honey commerce
+    r"sensor|battery|solar|scale|weight|telemetry|offline|alert|alerts|status|brief|"
+    r"summary|mpesa|m[\s-]?pesa|stk|till|paybill|order|orders|buy\s+honey|sell\s+honey|"
+    r"jar|jars|delivery|invoice|receipt|"
+    # Swahili / Sheng apiculture & commerce
+    r"nyuki|mzinga|mizinga|asali|malkia|sega|kupe|siafu|mavuno|shamba|hali\s+ya\s+hewa|"
+    r"mvua|joto|maua|uchavushaji|bei\s+ya\s+asali|agiza\s+asali|kilo\s+ya\s+asali|"
+    r"ufugaji|mfugaji|mkulima|lipa\s+na\s+mpesa"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_GREETING_OR_COMMAND_PATTERN = re.compile(
+    r"^\s*("
+    r"/?(start|help|menu|status|alerts|hives|weather|brief|summary|stop|ping)|"
+    r"[123]|kweli|hapana|ndiyo|yes|no|ok|okay|sawa|asante|thanks|thank\s+you|"
+    r"hi|hello|hey|good\s+(morning|afternoon|evening)|"
+    r"habari(\s+yako|\s+za\s+\w+)?|jambo|mambo|sasa|niaje|poa|fiti|shikamoo"
+    r")[\s!.,?]*$",
+    re.IGNORECASE,
+)
+
+_OFF_DOMAIN_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
+    (
+        "software_coding",
+        re.compile(
+            r"\b("
+            r"python|javascript|typescript|react\.?js|next\.?js|node\.?js|html|css|"
+            r"sql\s+query|docker|kubernetes|leetcode|algorithm|binary\s+search|"
+            r"fibonacci|sorting\s+algorithm|debug\s+my\s+code|write\s+(a\s+)?(python|js|java|c\+\+|rust|go)?\s*(code|script|function|program)|"
+            r"andika\s+code|andika\s+program|c\+\+|golang|git\s+merge|regex\s+for|refactor\s+this"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "crypto_finance",
+        re.compile(
+            r"\b("
+            r"bitcoin|btc|ethereum|crypto|cryptocurrency|blockchain|solana|dogecoin|nft|"
+            r"forex|stock\s+market|nasdaq|s&p\s*500|tesla\s+stock|nvidia\s+stock|nvda|"
+            r"sportpesa|odibets|aviator|jackpot|betting\s+odds|memecoin|altcoin"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "politics",
+        re.compile(
+            r"\b("
+            r"president|parliament|senate|election|elections|vote\s+for|political\s+party|"
+            r"democrat|republican|manifesto|impeachment|campaign\s+rally|siasa|uchaguzi|"
+            r"bunge|rais|serikali\s+ya|governor\s+race|mp\s+election"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "sports",
+        re.compile(
+            r"\b("
+            r"premier\s+league|champions\s+league|arsenal|manchester\s+united|man\s+utd|"
+            r"chelsea\s+fc|liverpool\s+fc|barcelona|real\s+madrid|nba|nfl|fifa|world\s+cup|"
+            r"match\s+score|who\s+won\s+the\s+(match|game)|gor\s+mahia|afc\s+leopards|"
+            r"harambee\s+stars|formula\s+1|f1\s+race|mpira\s+wa\s+miguu"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "homework_essays",
+        re.compile(
+            r"\b("
+            r"write\s+(me\s+)?(an?\s+)?(\d+[\s-]?word\s+)?essay|homework|school\s+assignment|"
+            r"shakespeare|world\s+war\s+(i|ii|1|2)|french\s+revolution|quadratic\s+equation|"
+            r"solve\s+this\s+calculus|chemistry\s+homework|physics\s+homework|insha\s+ya\s+shule"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "celebrity_gossip",
+        re.compile(
+            r"\b("
+            r"kardashian|taylor\s+swift|beyonce|drake\s+beef|celebrity\s+gossip|"
+            r"movie\s+review|netflix\s+series|tiktok\s+drama|oscars|grammys"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+_META_REFUSAL_REPLIES: Dict[str, str] = {
+    "en": (
+        "I am *BeeYield CEBA*, your beekeeping and apiary assistant. "
+        "Under WhatsApp Business policy I can only help with *hive health, bee photos/audio, "
+        "pollination, crops, apiary weather, IoT sensors, and M-Pesa honey orders*. "
+        "Send a hive question, comb photo, or hive sound clip to get started."
+    ),
+    "sw": (
+        "Mimi ni *BeeYield CEBA*, msaidizi wako wa ufugaji nyuki na mizinga. "
+        "Kwa mujibu wa sera ya WhatsApp Business, naweza kusaidia tu kuhusu *afya ya nyuki, "
+        "picha/sauti za mzinga, uchavushaji, mazao, hali ya hewa, sensa, na maagizo ya asali kwa M-Pesa*. "
+        "Tuma swali la mzinga, picha ya sega, au sauti ya nyuki ili tuanze."
+    ),
+    "sheng": (
+        "Sasa! Mimi ni *BeeYield CEBA*, msee wako wa ufugaji nyuki na mizinga. "
+        "Kwa policy ya WhatsApp Business naweza kusaidia tu story za *afya ya nyuki, "
+        "picha/sauti za mzinga, pollination, weather ya shamba, sensors, na orders za asali kwa M-Pesa*. "
+        "Tuma swali la hive, picha ya comb, ama audio ya nyuki tuicheki!"
+    ),
+}
+
+
+def detect_whatsapp_language(text: str, preferred_language: str = "auto") -> str:
+    """Deterministically detect `'en'`, `'sw'`, or `'sheng'` from user text or preference."""
+    pref = (preferred_language or "auto").strip().lower()
+    if pref in ("en", "english"):
+        return "en"
+    if pref in ("sw", "swahili", "kiswahili"):
+        return "sw"
+    if pref in ("sheng",):
+        return "sheng"
+
+    sample = (text or "").strip()
+    if not sample:
+        return "en"
+    sheng_hits = len(_SHENG_MARKERS.findall(sample))
+    sw_hits = len(_SWAHILI_MARKERS.findall(sample))
+    if sheng_hits >= 1 and (sheng_hits >= sw_hits or re.search(r"\b(niaje|wasee|mbogi|buda|msee|manze|rada)\b", sample, re.IGNORECASE)):
+        return "sheng"
+    if sw_hits >= 1:
+        return "sw"
+    return "en"
+
+
+def check_meta_2026_domain_scope(
+    text: str,
+    language: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Deterministic Meta 2026 WhatsApp Business AI domain guardrail.
+
+    Allows beekeeping, apiculture, hive diagnostics, pollination, crops, weather,
+    BeeYield telemetry, M-Pesa honey orders, greetings, and bot commands.
+    Politely declines clearly off-domain requests (general coding, crypto/stocks,
+    politics, sports scores, homework essays, celebrity gossip) in EN / SW / Sheng.
+    """
+    cleaned = (text or "").strip()
+    lang = detect_whatsapp_language(cleaned, preferred_language=language)
+
+    if not cleaned:
+        return {
+            "in_scope": True,
+            "reason": "empty_or_media_only",
+            "refusal_reply": None,
+            "detected_language": lang,
+        }
+
+    if _GREETING_OR_COMMAND_PATTERN.match(cleaned):
+        return {
+            "in_scope": True,
+            "reason": "greeting_or_command",
+            "refusal_reply": None,
+            "detected_language": lang,
+        }
+
+    if _IN_SCOPE_PATTERN.search(cleaned):
+        return {
+            "in_scope": True,
+            "reason": "apiculture_domain_match",
+            "refusal_reply": None,
+            "detected_language": lang,
+        }
+
+    for category, pattern in _OFF_DOMAIN_PATTERNS:
+        if pattern.search(cleaned):
+            return {
+                "in_scope": False,
+                "reason": f"off_domain:{category}",
+                "refusal_reply": _META_REFUSAL_REPLIES.get(lang, _META_REFUSAL_REPLIES["en"]),
+                "detected_language": lang,
+            }
+
+    return {
+        "in_scope": True,
+        "reason": "allowed_general_farmer_context",
+        "refusal_reply": None,
+        "detected_language": lang,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. Meta Cloud API & Twilio Media Downloaders
+# ---------------------------------------------------------------------------
+
+
+def _normalize_mime_type(raw_mime: Optional[str]) -> Optional[str]:
+    if not raw_mime or not isinstance(raw_mime, str):
+        return None
+    base = raw_mime.split(";", 1)[0].strip().lower()
+    return base or None
+
+
+def _is_valid_media_mime(mime_type: Optional[str]) -> bool:
+    norm = _normalize_mime_type(mime_type)
+    return bool(norm and norm.startswith(VALID_MEDIA_MIME_PREFIXES))
+
+
+async def download_meta_media(
+    media_id: str,
+    access_token: Optional[str] = None,
+    api_version: str = "v21.0",
+    max_bytes: int = 10 * 1024 * 1024,
+    client: Optional[httpx.AsyncClient] = None,
+) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
+    """
+    Download a WhatsApp Cloud API media object safely:
+      1. `GET https://graph.facebook.com/{api_version}/{media_id}`
+      2. Validate MIME prefix (`image/`, `audio/`) & optional `file_size <= max_bytes`
+      3. Download binary `url` with Bearer token, enforcing `max_bytes` & MIME prefix.
+
+    Returns `(media_bytes, mime_type, error_message)`.
+    """
+    clean_id = (media_id or "").strip()
+    if not clean_id:
+        return None, None, "Missing Meta media_id"
+
+    token = (
+        access_token
+        or os.environ.get("WHATSAPP_ACCESS_TOKEN")
+        or os.environ.get("META_WHATSAPP_TOKEN")
+        or ""
+    ).strip()
+    if not token:
+        return None, None, "Missing Meta WhatsApp access token"
+
+    if max_bytes <= 0:
+        return None, None, "Invalid max_bytes limit"
+
+    headers = {"Authorization": f"Bearer {token}"}
+    meta_url = f"https://graph.facebook.com/{api_version.strip('/')}/{clean_id}"
+
+    owns_client = client is None
+    active_client = client if client is not None else httpx.AsyncClient(timeout=20.0)
+    try:
+        meta_resp = await active_client.get(meta_url, headers=headers)
+        if meta_resp.status_code != 200:
+            return None, None, f"Meta media metadata HTTP {meta_resp.status_code}"
+
+        meta_json = meta_resp.json()
+        if not isinstance(meta_json, dict):
+            return None, None, "Meta media metadata response was not a JSON object"
+
+        download_url = str(meta_json.get("url") or "").strip()
+        meta_mime = _normalize_mime_type(meta_json.get("mime_type"))
+        if not download_url:
+            return None, meta_mime, "Meta media metadata missing download url"
+
+        if meta_mime and not _is_valid_media_mime(meta_mime):
+            return None, meta_mime, f"Unsupported media MIME type: {meta_mime}"
+
+        raw_file_size = meta_json.get("file_size")
+        if raw_file_size is not None:
+            try:
+                if int(raw_file_size) > max_bytes:
+                    return (
+                        None,
+                        meta_mime,
+                        f"Media file_size ({raw_file_size} bytes) exceeds max_bytes ({max_bytes})",
+                    )
+            except (TypeError, ValueError):
+                pass
+
+        bin_resp = await active_client.get(download_url, headers=headers)
+        if bin_resp.status_code != 200:
+            return None, meta_mime, f"Meta media binary download HTTP {bin_resp.status_code}"
+
+        header_mime = _normalize_mime_type(bin_resp.headers.get("content-type"))
+        final_mime = meta_mime or header_mime
+        if header_mime and _is_valid_media_mime(header_mime):
+            final_mime = header_mime
+        elif not _is_valid_media_mime(final_mime):
+            return None, header_mime or meta_mime, f"Unsupported media MIME type: {header_mime or meta_mime}"
+
+        content_len_hdr = bin_resp.headers.get("content-length")
+        if content_len_hdr:
+            try:
+                if int(content_len_hdr) > max_bytes:
+                    return (
+                        None,
+                        final_mime,
+                        f"Media Content-Length ({content_len_hdr}) exceeds max_bytes ({max_bytes})",
+                    )
+            except (TypeError, ValueError):
+                pass
+
+        payload = bin_resp.content
+        if not payload:
+            return None, final_mime, "Downloaded Meta media payload is empty"
+        if len(payload) > max_bytes:
+            return (
+                None,
+                final_mime,
+                f"Downloaded media ({len(payload)} bytes) exceeds max_bytes ({max_bytes})",
+            )
+
+        return payload, final_mime, None
+    except Exception as exc:
+        logger.warning("download_meta_media(%s) failed: %s", clean_id, exc)
+        return None, None, f"Meta media download error: {exc}"
+    finally:
+        if owns_client:
+            await active_client.aclose()
+
+
+async def download_twilio_media(
+    media_url: str,
+    account_sid: Optional[str] = None,
+    auth_token: Optional[str] = None,
+    max_bytes: int = 10 * 1024 * 1024,
+    client: Optional[httpx.AsyncClient] = None,
+) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
+    """Download a Twilio WhatsApp media URL with HTTP Basic Auth, size limit, and MIME validation."""
+    url = (media_url or "").strip()
+    if not url.startswith(("https://", "http://")):
+        return None, None, "Invalid Twilio media URL"
+    sid = (account_sid or os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
+    tok = (auth_token or os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+    if not sid or not tok:
+        return None, None, "Missing Twilio credentials"
+
+    auth_b64 = base64.b64encode(f"{sid}:{tok}".encode("utf-8")).decode("ascii")
+    headers = {"Authorization": f"Basic {auth_b64}"}
+
+    owns_client = client is None
+    active_client = client if client is not None else httpx.AsyncClient(timeout=20.0, follow_redirects=True)
+    try:
+        resp = await active_client.get(url, headers=headers)
+        if resp.status_code != 200:
+            return None, None, f"Twilio media HTTP {resp.status_code}"
+        mime = _normalize_mime_type(resp.headers.get("content-type"))
+        if not _is_valid_media_mime(mime):
+            return None, mime, f"Unsupported media MIME type: {mime}"
+        payload = resp.content
+        if not payload:
+            return None, mime, "Downloaded Twilio media payload is empty"
+        if len(payload) > max_bytes:
+            return None, mime, f"Downloaded media ({len(payload)} bytes) exceeds max_bytes ({max_bytes})"
+        return payload, mime, None
+    except Exception as exc:
+        logger.warning("download_twilio_media failed: %s", exc)
+        return None, None, f"Twilio media download error: {exc}"
+    finally:
+        if owns_client:
+            await active_client.aclose()
+
+
+# ---------------------------------------------------------------------------
+# 3. Dashboard-Parity Hive Image Analysis
+# ---------------------------------------------------------------------------
+
+
+def _decode_image_rgb_array(image_bytes: bytes) -> Optional[Any]:
+    if _np is None or _PILImage is None or _PILImageOps is None or not image_bytes:
+        return None
+    try:
+        with _PILImage.open(io.BytesIO(image_bytes)) as im:
+            rgb_im = _PILImageOps.exif_transpose(im).convert("RGB")
+            return _np.asarray(rgb_im, dtype=_np.uint8)
+    except Exception:
+        return None
+
+
+def _run_optical_quality_gate(image_bytes: bytes) -> Dict[str, Any]:
+    """
+    Run PRD-01 Optical Quality Gate with full parity:
+    - Respects monkeypatching of `_evaluate_edge_optical_quality` on either module.
+    - When unpatched and `OpticalQualityGate` + NumPy + PIL are installed, runs the
+      canonical `ml.beehealth_ai.beehealth.optical_gate.OpticalQualityGate`.
+    - Otherwise delegates to `api._image_edge._evaluate_edge_optical_quality`.
+    """
+    patched_local = _evaluate_edge_optical_quality is not _ORIG_EVAL_OPTICAL
+    patched_edge = _image_edge._evaluate_edge_optical_quality is not _ORIG_EVAL_OPTICAL
+
+    if patched_local:
+        return _evaluate_edge_optical_quality(image_bytes)
+    if patched_edge:
+        return _image_edge._evaluate_edge_optical_quality(image_bytes)
+
+    if _OpticalQualityGate is not None and _np is not None and _PILImage is not None:
+        rgb = _decode_image_rgb_array(image_bytes)
+        if rgb is not None:
+            try:
+                gate = _OpticalQualityGate()
+                rep = gate.evaluate(rgb)
+                tier_val = getattr(getattr(rep, "tier", None), "value", str(getattr(rep, "tier", "")))
+                cause_val = getattr(getattr(rep, "cause_code", None), "value", str(getattr(rep, "cause_code", "")))
+                gate_passed = bool(
+                    getattr(
+                        rep,
+                        "gate_passed",
+                        getattr(rep, "passed", tier_val != "rejected"),
+                    )
+                )
+                sharpness = float(
+                    getattr(
+                        rep,
+                        "sharpness_tenengrad",
+                        getattr(rep, "tenengrad_score", 0.0),
+                    )
+                )
+                coaching_en = str(getattr(rep, "coaching_en", ""))
+                coaching_sw = str(getattr(rep, "coaching_sw", ""))
+                warnings: List[str] = []
+                if tier_val == "rejected":
+                    warnings.append(f"PRD-01 optical gate rejected frame ({cause_val}).")
+                elif tier_val == "fair":
+                    warnings.append("PRD-01 fair optical quality — advisory screening only.")
+                return {
+                    "gate_evaluated": True,
+                    "gate_passed": gate_passed,
+                    "alert_eligible": bool(getattr(rep, "alert_eligible", False)),
+                    "tier": tier_val,
+                    "cause_code": cause_val,
+                    "sharpness_tenengrad": round(sharpness, 2),
+                    "glare_pct": round(float(getattr(rep, "glare_pct", 0.0)), 2),
+                    "shadow_pct": round(float(getattr(rep, "shadow_pct", 0.0)), 2),
+                    "clipped_pct": round(float(getattr(rep, "clipped_pct", 0.0)), 2),
+                    "mean_luminance": round(float(getattr(rep, "mean_luminance", 0.0)), 2),
+                    "median_michelson_contrast": round(
+                        float(getattr(rep, "median_michelson_contrast", 0.0)), 3
+                    ),
+                    "partial_shade_spread": round(float(getattr(rep, "partial_shade_spread", 0.0)), 3),
+                    "harsh_partial_shade": bool(getattr(rep, "harsh_partial_shade", False)),
+                    "ood_bee_comb_prob": round(float(getattr(rep, "ood_bee_comb_prob", 0.0)), 4),
+                    "ood_source": str(getattr(rep, "ood_source", "")),
+                    "quality_score": round(float(getattr(rep, "quality_score", 0.0)), 3),
+                    "coaching_en": coaching_en,
+                    "coaching_sw": coaching_sw,
+                    "coaching": {"en": coaching_en, "sw": coaching_sw},
+                    "warnings": warnings,
+                }
+            except Exception as exc:
+                logger.warning("OpticalQualityGate fallback to edge evaluator: %s", exc)
+
+    return _image_edge._evaluate_edge_optical_quality(image_bytes)
+
+
+async def _call_gemini_vision(
+    image_bytes: bytes,
+    mime_type: str,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    if _analyze_with_gemini_vision is not _ORIG_GEMINI_VISION:
+        return await _analyze_with_gemini_vision(image_bytes, mime_type)
+    return await _image_edge._analyze_with_gemini_vision(image_bytes, mime_type)
+
+
+async def _call_roboflow(
+    image_bytes: bytes,
+    image_size: Optional[Tuple[int, int]] = None,
+) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str], Optional[str]]:
+    if _detect_with_roboflow_serverless is not _ORIG_ROBOFLOW:
+        return await _detect_with_roboflow_serverless(image_bytes, image_size=image_size)
+    return await _image_edge._detect_with_roboflow_serverless(image_bytes, image_size=image_size)
+
+
+def _call_scientific_metrics(
+    detections: List[Dict[str, Any]],
+    bee_count: int,
+    probs: Dict[str, float],
+    optical_quality: Dict[str, Any],
+) -> Dict[str, Any]:
+    if _compute_scientific_metrics is not _ORIG_SCIENTIFIC_METRICS:
+        return _compute_scientific_metrics(detections, bee_count, probs, optical_quality)
+    return _image_edge._compute_scientific_metrics(detections, bee_count, probs, optical_quality)
+
+
+def _is_queen_cell_detection(det: Dict[str, Any]) -> bool:
+    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    return ("queen cell" in text or "queen_cell" in text) and "cup" not in text
+
+
+def _is_queen_bee_detection(det: Dict[str, Any]) -> bool:
+    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    return ("queen" in text) and ("cell" not in text) and ("cup" not in text) and ("missing" not in text)
+
+
+def _format_image_whatsapp_summary(
+    *,
+    lang: str,
+    hive_label: str,
+    health_status: str,
+    health_score: Optional[int],
+    bee_count: Optional[int],
+    varroa_count: Optional[int],
+    varroa_ile_pct: Optional[float],
+    coloss_tier: Optional[str],
+    brood_area_pct: Optional[float],
+    reserves_area_pct: Optional[float],
+    queen_cells_count: Optional[int],
+    top_action: str,
+) -> str:
+    comb_bits: List[str] = []
+    if brood_area_pct is not None:
+        comb_bits.append(f"Brood {brood_area_pct:.0f}%")
+    if reserves_area_pct is not None:
+        comb_bits.append(f"Reserves {reserves_area_pct:.0f}%")
+    if queen_cells_count:
+        comb_bits.append(f"Queen cells: {queen_cells_count}")
+    comb_line = f" | {', '.join(comb_bits)}" if comb_bits else ""
+
+    if lang == "sw":
+        score_str = f"{health_score}/100" if health_score is not None else "N/A"
+        varroa_str = (
+            f"{varroa_count} kupe ({varroa_ile_pct:.1f}% ILE — {coloss_tier})"
+            if varroa_count is not None and varroa_ile_pct is not None
+            else "Hakuna kipimo cha Varroa"
+        )
+        return (
+            f"*BeeVision ({hive_label})*: Hali *{health_status}* (Alama {score_str})\n"
+            f"*Hesabu*: Nyuki {bee_count if bee_count is not None else 'N/A'} | {varroa_str}{comb_line}\n"
+            f"*Hatua*: {top_action}\n"
+            "_Ushauri wa awali tu — thibitisha Varroa kwa kipimo cha nyuki 300 (COLOSS)._"
+        )
+
+    if lang == "sheng":
+        score_str = f"{health_score}/100" if health_score is not None else "N/A"
+        varroa_str = (
+            f"{varroa_count} mites ({varroa_ile_pct:.1f}% ILE)"
+            if varroa_count is not None and varroa_ile_pct is not None
+            else "Varroa N/A"
+        )
+        return (
+            f"*BeeVision ({hive_label})*: Status *{health_status}* ({score_str})\n"
+            f"*Check*: Nyuki {bee_count if bee_count is not None else 'N/A'} | {varroa_str}{comb_line}\n"
+            f"*Next move*: {top_action}\n"
+            "_Screening tu — confirm Varroa na 300-bee wash (COLOSS)._"
+        )
+
+    score_str = f"{health_score}/100" if health_score is not None else "N/A"
+    varroa_str = (
+        f"{varroa_count} Varroa ({varroa_ile_pct:.1f}% ILE — {coloss_tier})"
+        if varroa_count is not None and varroa_ile_pct is not None
+        else "Varroa screening unavailable"
+    )
+    return (
+        f"*BeeVision ({hive_label})*: *{health_status}* (Score {score_str})\n"
+        f"*Findings*: {bee_count if bee_count is not None else 'N/A'} bees | {varroa_str}{comb_line}\n"
+        f"*Action*: {top_action}\n"
+        "_Screening advisory only — confirm Varroa with a COLOSS 300-bee alcohol/soap wash._"
+    )
+
+
+async def analyze_whatsapp_hive_image(
+    image_bytes: bytes,
+    mime_type: str = "image/jpeg",
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    caption: str = "",
+    preferred_language: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Dashboard-parity BeeVision pipeline for WhatsApp hive / brood-comb photos.
+
+    Steps:
+      1. PRD-01 Optical Quality Gate (rejects blurry/glared/dark/OOD frames with
+         honest EN/SW reshoot coaching — never fabricates pathology).
+      2. Gemini Vision + optional Roboflow Serverless ensemble (`api._image_edge`).
+      3. FrameSense 8-class comb segmentation (when NumPy + PIL are installed).
+      4. COLOSS BEEBOOK scientific metrics (Wilson 95% CI, Varroa ILE %, Tier 1/2/3).
+
+    Strict Zero-Fabrication: if no vision provider/key is available, returns
+    `status="vision_provider_unavailable"`, `health_score=None`, `varroa_ile_pct=None`.
+    """
+    lang = detect_whatsapp_language(caption, preferred_language=preferred_language)
+    hive_label = (hive_name or hive_id or "Hive").strip()
+
+    if not image_bytes:
+        coaching = _image_edge._PRD01_EDGE_COACHING["invalid_frame"]
+        return {
+            "status": "invalid_image",
+            "media_type": "image",
+            "pipeline": "prd01_invalid_input",
+            "hive_id": hive_id,
+            "hive_name": hive_name,
+            "optical_quality": {"gate_evaluated": False, "gate_passed": False, "tier": "rejected", "cause_code": "invalid_frame"},
+            "predicted_health_class": None,
+            "health_status": "Unknown",
+            "health_score": None,
+            "confidence": None,
+            "bee_count": None,
+            "varroa_count": None,
+            "varroa_ile_pct": None,
+            "coloss_tier": None,
+            "brood_area_pct": None,
+            "reserves_area_pct": None,
+            "queen_cells_count": None,
+            "recommendations": [coaching["en"], coaching["sw"]],
+            "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+            "severity": "low",
+            "should_escalate": False,
+            "escalation_reason": None,
+            "vision_observation": {"available": False, "quality_score": 0.0},
+            "whatsapp_summary": f"*BeeVision ({hive_label})*: Photo could not be read.\n*EN*: {coaching['en']}\n*SW*: {coaching['sw']}",
+            "quick_reply_buttons": validate_quick_reply_buttons(
+                [
+                    {"id": "photo_tips", "title": "Photo Guide"},
+                    {"id": "send_audio", "title": "Send Hive Audio"},
+                ]
+            ),
+        }
+
+    # Step 1: PRD-01 Optical Quality Gate
+    optical_quality = _run_optical_quality_gate(image_bytes)
+    if optical_quality.get("tier") == "rejected":
+        coaching_en = str(optical_quality.get("coaching_en") or _image_edge._PRD01_EDGE_COACHING["blur"]["en"])
+        coaching_sw = str(optical_quality.get("coaching_sw") or _image_edge._PRD01_EDGE_COACHING["blur"]["sw"])
+        cause = str(optical_quality.get("cause_code") or "optical_rejected")
+        if lang == "sw":
+            wa_summary = (
+                f"*BeeVision ({hive_label}) — Picha Haikupita Ukaguzi ({cause})*\n"
+                f"*SW*: {coaching_sw}\n"
+                f"*EN*: {coaching_en}"
+            )
+        elif lang == "sheng":
+            wa_summary = (
+                f"*BeeVision ({hive_label}) — Picha haiko clear ({cause})*\n"
+                f"*Tip*: {coaching_sw}\n"
+                f"*EN*: {coaching_en}"
+            )
+        else:
+            wa_summary = (
+                f"*BeeVision ({hive_label}) — Photo Quality Retake ({cause})*\n"
+                f"*EN*: {coaching_en}\n"
+                f"*SW*: {coaching_sw}"
+            )
+        return {
+            "status": "optical_quality_rejected",
+            "media_type": "image",
+            "pipeline": "prd01_optical_gate_rejected",
+            "hive_id": hive_id,
+            "hive_name": hive_name,
+            "optical_quality": optical_quality,
+            "predicted_health_class": None,
+            "health_status": "Retake Required",
+            "health_score": None,
+            "confidence": None,
+            "bee_count": None,
+            "varroa_count": None,
+            "varroa_ile_pct": None,
+            "coloss_tier": None,
+            "brood_area_pct": None,
+            "reserves_area_pct": None,
+            "queen_cells_count": None,
+            "recommendations": [coaching_en, coaching_sw],
+            "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+            "severity": "low",
+            "should_escalate": False,
+            "escalation_reason": None,
+            "vision_observation": {
+                "available": False,
+                "quality_score": float(optical_quality.get("quality_score") or 0.0),
+            },
+            "whatsapp_summary": wa_summary,
+            "quick_reply_buttons": validate_quick_reply_buttons(
+                [
+                    {"id": "photo_tips", "title": "Macro Photo Tips"},
+                    {"id": "send_audio", "title": "Send Hive Audio"},
+                    {"id": "manual_check", "title": "Manual Checklist"},
+                ]
+            ),
+        }
+
+    image_size = _image_edge._get_image_dimensions(image_bytes)
+
+    # Step 2: Gemini Vision + optional Roboflow Serverless
+    has_roboflow = bool((os.environ.get("ROBOFLOW_API_KEY") or "").strip()) and (
+        "REPLACE" not in (os.environ.get("ROBOFLOW_API_KEY") or "").upper()
+    )
+    if has_roboflow or (_detect_with_roboflow_serverless is not _ORIG_ROBOFLOW):
+        (gemini_parsed, used_model, gemini_err), (rf_detections, rf_source, _rf_url, rf_err) = await asyncio.gather(
+            _call_gemini_vision(image_bytes, mime_type),
+            _call_roboflow(image_bytes, image_size=image_size),
+        )
+    else:
+        gemini_parsed, used_model, gemini_err = await _call_gemini_vision(image_bytes, mime_type)
+        rf_detections, rf_source, rf_err = [], None, None
+
+    # Step 3: Optional FrameSense 8-class comb analysis (when NumPy + PIL installed)
+    brood_area_pct: Optional[float] = None
+    reserves_area_pct: Optional[float] = None
+    brood_solidity_pct: Optional[float] = None
+    fs_queen_cells: Optional[int] = None
+    framesense_ran = False
+    if _analyze_frame_sense is not None and _np is not None and _PILImage is not None:
+        rgb = _decode_image_rgb_array(image_bytes)
+        if rgb is not None:
+            try:
+                fs_res = _analyze_frame_sense(rgb)
+                framesense_ran = True
+                if fs_res.comb_found:
+                    brood_area_pct = round(float(fs_res.brood_area_pct), 1)
+                    reserves_area_pct = round(float(fs_res.reserves_area_pct), 1)
+                    brood_solidity_pct = (
+                        round(float(fs_res.brood_solidity_pct), 1)
+                        if fs_res.brood_solidity_pct is not None
+                        else None
+                    )
+                    fs_queen_cells = int(fs_res.queen_cell_count)
+            except Exception as exc:
+                logger.warning("FrameSense comb analysis skipped: %s", exc)
+
+    # Honest unavailable fallback — ZERO fabricated health scores or Varroa ILE
+    if not isinstance(gemini_parsed, dict) and not rf_detections:
+        err_note = "; ".join(e for e in (gemini_err, rf_err) if e) or "No vision inference provider configured."
+        if lang == "sw":
+            wa_summary = (
+                f"*BeeVision ({hive_label})*: Huduma ya uchambuzi wa picha haipatikani kwa sasa.\n"
+                "*Hatua*: Jaribu tena baadaye au fanya ukaguzi wa kawaida wa fremu na kipimo cha nyuki 300 (COLOSS).\n"
+                "_Hakuna alama za kubuni zilizotolewa._"
+            )
+        elif lang == "sheng":
+            wa_summary = (
+                f"*BeeVision ({hive_label})*: Vision AI haiko online saa hii.\n"
+                "*Next*: Jaribu tena kiasi ama fanya manual frame check na 300-bee Varroa wash.\n"
+                "_Hatufabricate scores._"
+            )
+        else:
+            wa_summary = (
+                f"*BeeVision ({hive_label})*: Cloud vision screening is temporarily unavailable.\n"
+                "*Action*: Please retry shortly or run a manual brood inspection & COLOSS 300-bee wash.\n"
+                "_No synthetic health scores were generated._"
+            )
+        return {
+            "status": "vision_provider_unavailable",
+            "media_type": "image",
+            "pipeline": "vision_provider_unavailable",
+            "hive_id": hive_id,
+            "hive_name": hive_name,
+            "error": err_note,
+            "optical_quality": optical_quality,
+            "predicted_health_class": None,
+            "health_status": "Unavailable",
+            "health_score": None,
+            "confidence": None,
+            "bee_count": None,
+            "varroa_count": None,
+            "varroa_ile_pct": None,
+            "coloss_tier": None,
+            "brood_area_pct": brood_area_pct,
+            "reserves_area_pct": reserves_area_pct,
+            "queen_cells_count": fs_queen_cells,
+            "recommendations": [
+                "Cloud vision provider unavailable; perform physical brood inspection and COLOSS 300-bee alcohol/soap wash.",
+            ],
+            "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+            "severity": "low",
+            "should_escalate": False,
+            "escalation_reason": None,
+            "vision_observation": {"available": False, "quality_score": float(optical_quality.get("quality_score") or 0.0)},
+            "whatsapp_summary": wa_summary,
+            "quick_reply_buttons": validate_quick_reply_buttons(
+                [
+                    {"id": "retry_photo", "title": "Retry Photo"},
+                    {"id": "coloss_wash", "title": "300-Bee Wash"},
+                    {"id": "send_audio", "title": "Send Hive Audio"},
+                ]
+            ),
+        }
+
+    # Combine Gemini Vision & Roboflow outputs
+    parsed: Dict[str, Any] = dict(gemini_parsed) if isinstance(gemini_parsed, dict) else {}
+    raw_gemini_dets = parsed.get("detections") if isinstance(parsed.get("detections"), list) else []
+    merged_detections: List[Dict[str, Any]] = []
+    if rf_detections:
+        merged_detections.extend(rf_detections)
+    for item in raw_gemini_dets:
+        if isinstance(item, dict):
+            merged_detections.append(item)
+
+    bee_dets = [d for d in merged_detections if _image_edge._is_bee_detection(d)]
+    varroa_dets = [d for d in merged_detections if _image_edge._is_varroa_detection(d)]
+    queen_cell_dets = [d for d in merged_detections if _is_queen_cell_detection(d)]
+    queen_bee_dets = [d for d in merged_detections if _is_queen_bee_detection(d)]
+
+    raw_bee_count = 0
+    try:
+        raw_bee_count = max(0, int(parsed.get("bee_count") or 0))
+    except (TypeError, ValueError):
+        raw_bee_count = 0
+    bee_count = max(raw_bee_count, len(bee_dets))
+    varroa_count = len(varroa_dets)
+    queen_cells_count = max(len(queen_cell_dets), fs_queen_cells or 0)
+
+    raw_probs = parsed.get("health_probabilities") if isinstance(parsed.get("health_probabilities"), dict) else {}
+    probs: Dict[str, float] = {}
+    for k, v in raw_probs.items():
+        try:
+            probs[str(k)] = max(0.0, min(1.0, float(v)))
+        except (TypeError, ValueError):
+            continue
+
+    # Step 4: Scientific metrics (Wilson 95% CI, Varroa ILE %, COLOSS Tier 1/2/3)
+    sci = _call_scientific_metrics(
+        detections=merged_detections,
+        bee_count=bee_count,
+        probs=probs,
+        optical_quality=optical_quality,
+    )
+    varroa_ile_pct = float(sci["varroa_ile_pct"])
+    coloss_tier = str(sci["coloss_tier"])
+
+    # Derive Roboflow-only classification when Gemini was absent
+    if not parsed and rf_detections:
+        is_high_varroa = varroa_count > 0 and (varroa_ile_pct > 3.0 or varroa_count >= 3)
+        predicted_health_class = (
+            "varroa_small_hive_beetles"
+            if is_high_varroa
+            else ("few_varroa_hive_beetles" if varroa_count > 0 else "healthy")
+        )
+        health_status = "Critical" if is_high_varroa else ("Warning" if varroa_count > 0 else "Healthy")
+        health_score: Optional[int] = max(25, 88 - varroa_count * 12) if varroa_count > 0 else 88
+        confidence: Optional[float] = round(
+            sum(float(d.get("confidence") or 0.7) for d in rf_detections) / len(rf_detections),
+            3,
+        )
+        recommendations = [
+            f"[Visual Findings]: Localized {bee_count} bees and {varroa_count} Varroa mite(s) ({varroa_ile_pct:.2f}% ILE).",
+            f"[Varroa & IPM Protocol]: {sci['coloss_protocol']}",
+        ]
+    else:
+        predicted_health_class = str(parsed.get("predicted_health_class") or "healthy").strip().lower()
+        health_status = str(parsed.get("health_status") or "Healthy").strip()
+        try:
+            health_score = max(0, min(100, int(round(float(parsed["health_score"]))))) if parsed.get("health_score") is not None else None
+        except (TypeError, ValueError):
+            health_score = None
+        try:
+            confidence = round(max(0.0, min(1.0, float(parsed["confidence"]))), 3) if parsed.get("confidence") is not None else None
+        except (TypeError, ValueError):
+            confidence = None
+        raw_recs = parsed.get("recommendations")
+        recommendations = [str(r).strip() for r in raw_recs if str(r).strip()] if isinstance(raw_recs, list) else []
+        if not recommendations:
+            recommendations = [str(sci["coloss_protocol"])]
+
+    # Override health_status upward if COLOSS Tier 3 (>3% ILE) confirmed on detections
+    if varroa_ile_pct > 3.0 and health_status.lower() in ("healthy", "warning"):
+        health_status = "Critical"
+    elif varroa_ile_pct >= 2.0 and health_status.lower() == "healthy":
+        health_status = "Warning"
+
+    # Severity & Escalation Logic
+    conf_val = confidence if confidence is not None else 0.75
+    should_escalate = False
+    escalation_reason: Optional[str] = None
+    severity = "low"
+
+    if varroa_ile_pct > 3.0:
+        severity = "critical"
+        should_escalate = True
+        escalation_reason = f"COLOSS Tier 3 Varroa ILE ({varroa_ile_pct:.2f}% > 3.0%, n={sci['sample_size_n']} bees)."
+    elif predicted_health_class == "hive_being_robbed" and conf_val >= 0.60:
+        severity = "critical"
+        should_escalate = True
+        escalation_reason = "Active hive robbing detected visually; reduce entrance immediately."
+    elif health_status.lower() == "critical":
+        severity = "critical"
+        should_escalate = True
+        escalation_reason = f"Critical visual pathology ({predicted_health_class})."
+    elif varroa_ile_pct >= 2.0:
+        severity = "high"
+        should_escalate = True
+        escalation_reason = f"COLOSS Tier 2 Varroa caution ({varroa_ile_pct:.2f}% ILE); 300-bee wash due within 7 days."
+    elif queen_cells_count >= 2:
+        severity = "high"
+        should_escalate = True
+        escalation_reason = f"{queen_cells_count} queen cells spotted on comb — swarm preparation alert."
+    elif predicted_health_class in ("varroa_small_hive_beetles", "missing_queen", "ant_problems") and conf_val >= 0.65:
+        severity = "high"
+        should_escalate = True
+        escalation_reason = f"High-priority visual alert: {predicted_health_class}."
+    elif health_status.lower() == "warning" or predicted_health_class == "few_varroa_hive_beetles" or queen_cells_count == 1:
+        severity = "medium"
+        should_escalate = False
+
+    # Build MultimodalFusionEngine-ready VisionObservation dict
+    opt_q = optical_quality.get("quality_score")
+    vision_quality = float(opt_q) if isinstance(opt_q, (int, float)) else 0.78
+
+    varroa_prob = max(
+        float(probs.get("varroa_small_hive_beetles", 0.0)),
+        float(probs.get("few_varroa_hive_beetles", 0.0)),
+        max((float(d.get("confidence") or 0.0) for d in varroa_dets), default=0.0),
+    )
+    if varroa_ile_pct > 3.0:
+        varroa_prob = max(varroa_prob, 0.90)
+    elif varroa_ile_pct >= 2.0:
+        varroa_prob = max(varroa_prob, 0.85)
+
+    dwv_prob = max(
+        (
+            float(d.get("confidence") or 0.0)
+            for d in merged_detections
+            if "deformed wing" in str(d.get("label") or "").lower()
+            or "dwv" in str(d.get("label") or "").lower()
+        ),
+        default=0.0,
+    )
+    ant_prob = max(
+        float(probs.get("ant_problems", 0.0)),
+        max((float(d.get("confidence") or 0.0) for d in merged_detections if "ant" in str(d.get("label") or "").lower()), default=0.0),
+    )
+    shb_prob = max(
+        (
+            float(d.get("confidence") or 0.0)
+            for d in merged_detections
+            if "beetle" in str(d.get("label") or "").lower() or "shb" in str(d.get("label") or "").lower()
+        ),
+        default=0.0,
+    )
+    robbing_prob = float(probs.get("hive_being_robbed", 0.0))
+    if predicted_health_class == "hive_being_robbed":
+        robbing_prob = max(robbing_prob, conf_val)
+
+    queen_confirmed_prob: Optional[float] = None
+    if queen_bee_dets:
+        queen_status = "queen_confirmed_visual"
+        queen_confirmed_prob = max(float(d.get("confidence") or 0.85) for d in queen_bee_dets)
+    elif queen_cells_count > 0:
+        queen_status = "queen_cells_spotted"
+    else:
+        queen_status = "not_visible_in_frame"
+
+    vision_observation: Dict[str, Any] = {
+        "available": True,
+        "quality_score": round(max(0.0, min(1.0, vision_quality)), 3),
+        "varroa_prob": round(max(0.0, min(1.0, varroa_prob)), 3),
+        "dwv_prob": round(max(0.0, min(1.0, dwv_prob)), 3),
+        "mites_per_100_bees_ile": varroa_ile_pct,
+        "varroa_confirmed_bursts": 3 if (varroa_ile_pct >= 2.0 and varroa_count >= 1) else (1 if varroa_count > 0 else 0),
+        "ant_intrusion_prob": round(max(0.0, min(1.0, ant_prob)), 3),
+        "shb_prob": round(max(0.0, min(1.0, shb_prob)), 3),
+        "predator_wasp_prob": 0.0,
+        "robbing_fighting_prob": round(max(0.0, min(1.0, robbing_prob)), 3),
+        "bearding_turbulence_prob": 0.0,
+        "brood_solidity_pct": brood_solidity_pct,
+        "queen_status": queen_status,
+        "queen_confirmed_prob": round(queen_confirmed_prob, 3) if queen_confirmed_prob is not None else None,
+        "queen_cell_count": int(queen_cells_count),
+        "missing_queen_prob": round(float(probs.get("missing_queen", 0.0)), 3),
+    }
+
+    pipeline_parts: List[str] = []
+    if used_model:
+        pipeline_parts.append(used_model)
+    if rf_source:
+        pipeline_parts.append(rf_source)
+    if framesense_ran:
+        pipeline_parts.append("framesense_v1")
+    pipeline_tag = "+".join(pipeline_parts) if pipeline_parts else "beevision_edge_v3"
+
+    top_action = recommendations[0] if recommendations else str(sci["coloss_protocol"])
+    if len(top_action) > 160:
+        top_action = top_action[:157].rstrip() + "..."
+
+    whatsapp_summary = _format_image_whatsapp_summary(
+        lang=lang,
+        hive_label=hive_label,
+        health_status=health_status,
+        health_score=health_score,
+        bee_count=bee_count,
+        varroa_count=varroa_count,
+        varroa_ile_pct=varroa_ile_pct,
+        coloss_tier=coloss_tier,
+        brood_area_pct=brood_area_pct,
+        reserves_area_pct=reserves_area_pct,
+        queen_cells_count=queen_cells_count,
+        top_action=top_action,
+    )
+
+    if should_escalate:
+        buttons = validate_quick_reply_buttons(
+            [
+                {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "coloss_wash", "title": "300-Bee Wash"},
+            ]
+        )
+    else:
+        buttons = validate_quick_reply_buttons(
+            [
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "log_inspection", "title": "Log Inspection"},
+                {"id": "hive_summary", "title": "Hive Status"},
+            ]
+        )
+
+    return {
+        "status": "completed",
+        "media_type": "image",
+        "pipeline": pipeline_tag,
+        "hive_id": hive_id,
+        "hive_name": hive_name,
+        "optical_quality": optical_quality,
+        "predicted_health_class": predicted_health_class,
+        "health_status": health_status,
+        "health_score": health_score,
+        "confidence": confidence,
+        "bee_count": bee_count,
+        "varroa_count": varroa_count,
+        "varroa_ile_pct": varroa_ile_pct,
+        "varroa_ci_95_pct": sci["varroa_ci_95_pct"],
+        "coloss_tier": coloss_tier,
+        "coloss_protocol": sci["coloss_protocol"],
+        "brood_area_pct": brood_area_pct,
+        "reserves_area_pct": reserves_area_pct,
+        "brood_solidity_pct": brood_solidity_pct,
+        "queen_cells_count": queen_cells_count,
+        "recommendations": recommendations,
+        "clinical_disclosure": sci["clinical_disclosure"],
+        "severity": severity,
+        "should_escalate": should_escalate,
+        "escalation_reason": escalation_reason,
+        "vision_observation": vision_observation,
+        "whatsapp_summary": whatsapp_summary,
+        "quick_reply_buttons": buttons,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Dashboard-Parity Audio & Voice-Note Analysis
+# ---------------------------------------------------------------------------
+
+
+def _decode_audio_to_16k_mono(
+    audio_bytes: bytes,
+    mime_type: str = "audio/ogg",
+) -> Tuple[Optional[Any], Optional[int], str]:
+    """
+    Decode audio bytes to a 16 kHz mono float32 NumPy waveform in [-1.0, 1.0].
+
+    Supports:
+      - WAV (`RIFF` / `WAVE`) via Python stdlib `wave` (zero external binaries!)
+      - OGG/Opus/MP3/M4A/FLAC via optional `soundfile` or local `ffmpeg`
+    Returns `(waveform_or_none, sample_rate_or_none, source_tag)`.
+    """
+    if not audio_bytes:
+        return None, None, "empty_audio"
+    if _np is None:
+        return None, None, "numpy_unavailable"
+
+    # Fast stdlib WAV decoder
+    if len(audio_bytes) >= 12 and audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
+        try:
+            with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+                n_channels = wf.getnchannels()
+                sampwidth = wf.getsampwidth()
+                sr = wf.getframerate()
+                n_frames = wf.getnframes()
+                raw_pcm = wf.readframes(n_frames)
+            if not raw_pcm or sr <= 0:
+                return None, None, "empty_wav"
+            if sampwidth == 1:
+                arr = (_np.frombuffer(raw_pcm, dtype=_np.uint8).astype(_np.float32) - 128.0) / 128.0
+            elif sampwidth == 2:
+                arr = _np.frombuffer(raw_pcm, dtype=_np.int16).astype(_np.float32) / 32768.0
+            elif sampwidth == 4:
+                arr = _np.frombuffer(raw_pcm, dtype=_np.int32).astype(_np.float32) / 2147483648.0
+            else:
+                return None, None, f"unsupported_wav_sampwidth_{sampwidth}"
+
+            if n_channels > 1:
+                usable = (arr.size // n_channels) * n_channels
+                arr = arr[:usable].reshape(-1, n_channels).mean(axis=1)
+
+            if sr != 16000 and arr.size > 1:
+                target_len = max(1, int(round(arr.size * 16000.0 / float(sr))))
+                x_old = _np.linspace(0.0, 1.0, num=arr.size, endpoint=False)
+                x_new = _np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+                arr = _np.interp(x_new, x_old, arr).astype(_np.float32)
+                sr = 16000
+            return arr.astype(_np.float32), sr, "stdlib_wave"
+        except Exception as exc:
+            logger.warning("WAV decode failed: %s", exc)
+            return None, None, "wav_decode_error"
+
+    # Optional soundfile decoder (OGG/FLAC/WAV)
+    if _soundfile is not None:
+        try:
+            arr, sr = _soundfile.read(io.BytesIO(audio_bytes), dtype="float32", always_2d=False)
+            if arr.ndim > 1:
+                arr = arr.mean(axis=1)
+            if sr != 16000 and arr.size > 1:
+                target_len = max(1, int(round(arr.size * 16000.0 / float(sr))))
+                x_old = _np.linspace(0.0, 1.0, num=arr.size, endpoint=False)
+                x_new = _np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+                arr = _np.interp(x_new, x_old, arr).astype(_np.float32)
+                sr = 16000
+            return arr.astype(_np.float32), int(sr), "soundfile"
+        except Exception as exc:
+            logger.debug("soundfile decode skipped for %s: %s", mime_type, exc)
+
+    # Optional local ffmpeg decoder (OGG/Opus/MP3/M4A/WebM)
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        try:
+            proc = subprocess.run(
+                [
+                    ffmpeg_bin,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    "pipe:0",
+                    "-f",
+                    "s16le",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "16000",
+                    "pipe:1",
+                ],
+                input=audio_bytes,
+                capture_output=True,
+                timeout=8,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                arr = _np.frombuffer(proc.stdout, dtype=_np.int16).astype(_np.float32) / 32768.0
+                if arr.size > 0:
+                    return arr, 16000, "ffmpeg_pcm16k"
+        except Exception as exc:
+            logger.debug("ffmpeg decode failed: %s", exc)
+
+    return None, None, "decoder_unavailable"
+
+
+async def _screen_audio_with_gemini(
+    audio_bytes: bytes,
+    mime_type: str,
+    preferred_language: str = "auto",
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """
+    Use Gemini native `inlineData` audio understanding to classify whether the clip is
+    a human `voice_note`, `hive_audio`, or `mixed`, and transcribe EN/SW/Sheng speech.
+    """
+    gemini_keys = _image_edge._get_gemini_keys()
+    if not gemini_keys:
+        return None, None, None
+
+    safe_mime = _normalize_mime_type(mime_type) or "audio/ogg"
+    audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+    system_prompt = (
+        "You are BeeYield CEBA Audio Screener for Kenyan beekeepers (English, Kiswahili, Sheng). "
+        "Listen carefully to the attached audio and return ONLY valid JSON with these exact keys:\n"
+        "{\n"
+        '  "audio_kind": <"voice_note" | "hive_audio" | "mixed">,\n'
+        '  "transcript": <verbatim human speech transcript in EN/SW/Sheng, or null if pure hive/bee sound with no speech>,\n'
+        '  "detected_language": <"en" | "sw" | "sheng" | "unknown">,\n'
+        '  "acoustic_state_hint": <"normal_colony_hum" | "prime_swarm_excitation" | "queen_piping" | "queenless_roaring" | "robbing_agitation" | "external_noise" | "voice_note_speech">,\n'
+        '  "confidence": <float 0.0..1.0>,\n'
+        '  "biological_interpretation": <1 concise honest sentence grounded in what is heard>\n'
+        "}\n"
+        "NEVER fabricate numeric Hz, dB, ACI, or ADI measurements. "
+        f"Farmer language preference hint: {preferred_language}."
+    )
+    user_messages = [
+        {
+            "role": "user",
+            "content": "Classify this WhatsApp audio clip and transcribe any farmer speech accurately as JSON.",
+        }
+    ]
+
+    models = (
+        _beegpt._get_gemini_model_candidates()
+        if _beegpt is not None and hasattr(_beegpt, "_get_gemini_model_candidates")
+        else ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"]
+    )
+    errors: List[str] = []
+
+    for api_key in gemini_keys:
+        for model in models[:3]:
+            try:
+                raw_text: Optional[str] = None
+                if _beegpt is not None and hasattr(_beegpt, "_call_gemini_native"):
+                    raw_text = await _beegpt._call_gemini_native(
+                        api_key=api_key,
+                        model=model,
+                        system_prompt=system_prompt,
+                        messages=user_messages,
+                        audio_base64=audio_b64,
+                        audio_type=safe_mime,
+                    )
+                else:
+                    async with httpx.AsyncClient(timeout=18.0) as client:
+                        resp = await client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                            params={"key": api_key},
+                            headers={"Content-Type": "application/json"},
+                            json={
+                                "systemInstruction": {"parts": [{"text": system_prompt}]},
+                                "contents": [
+                                    {
+                                        "role": "user",
+                                        "parts": [
+                                            {"inlineData": {"mimeType": safe_mime, "data": audio_b64}},
+                                            {"text": user_messages[0]["content"]},
+                                        ],
+                                    }
+                                ],
+                                "generationConfig": {"temperature": 0.15, "maxOutputTokens": 1024},
+                            },
+                        )
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            cands = data.get("candidates") or []
+                            if cands:
+                                c_parts = cands[0].get("content", {}).get("parts") or []
+                                raw_text = "".join(
+                                    p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
+                                ).strip()
+                        else:
+                            errors.append(f"Gemini Audio ({model}) HTTP {resp.status_code}")
+
+                if raw_text:
+                    parsed = _image_edge._extract_json_object(raw_text)
+                    if isinstance(parsed, dict):
+                        return parsed, model, None
+                    errors.append(f"Gemini Audio ({model}) unparseable JSON")
+            except Exception as exc:
+                errors.append(f"Gemini Audio ({model}) error: {exc}")
+                logger.warning("Gemini audio screening error (%s): %s", model, exc)
+
+    return None, None, "; ".join(errors[:3]) if errors else None
+
+
+def _format_audio_whatsapp_summary(
+    *,
+    lang: str,
+    hive_label: str,
+    audio_kind: str,
+    transcript: Optional[str],
+    acoustic_state: str,
+    interpretation: str,
+    dsp_mode: str,
+) -> str:
+    if audio_kind == "voice_note" and transcript:
+        snippet = transcript[:180] + ("..." if len(transcript) > 180 else "")
+        if lang == "sw":
+            return f"*Ujumbe wa Sauti ({hive_label})*: \"{snippet}\"\n_Imesomwa na CEBA — inaendelea kujibu._"
+        if lang == "sheng":
+            return f"*Voice Note ({hive_label})*: \"{snippet}\"\n_CEBA imeskia — inakujibu sasa hivi._"
+        return f"*Voice Note ({hive_label})*: \"{snippet}\"\n_Transcribed by BeeYield CEBA._"
+
+    mode_label = "EdgeSound DSP v5" if dsp_mode == "edgesound_dsp_v5" else "Cloud Audio Screening"
+    if lang == "sw":
+        return (
+            f"*BeeSound ({hive_label})*: Hali *{acoustic_state}* ({mode_label})\n"
+            f"*Tafsiri*: {interpretation}\n"
+            "_Ushauri wa sauti tu — thibitisha kwa ukaguzi wa mzinga._"
+        )
+    if lang == "sheng":
+        return (
+            f"*BeeSound ({hive_label})*: State *{acoustic_state}* ({mode_label})\n"
+            f"*Check*: {interpretation}\n"
+            "_Screening tu — confirm kwa hive inspection._"
+        )
+    return (
+        f"*BeeSound ({hive_label})*: *{acoustic_state}* ({mode_label})\n"
+        f"*Interpretation*: {interpretation}\n"
+        "_Acoustic screening advisory — corroborate with physical frame inspection._"
+    )
+
+
+async def analyze_whatsapp_audio(
+    audio_bytes: bytes,
+    mime_type: str = "audio/ogg",
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    preferred_language: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Dashboard-parity BeeSound / Voice-Note pipeline for WhatsApp audio clips.
+
+    Steps:
+      1. Screen audio via Gemini native `inlineData` (`voice_note` | `hive_audio` | `mixed`)
+         and transcribe EN/SW/Sheng speech when `GEMINI_API_KEY` is configured.
+      2. When waveform is decodable (stdlib `wave` for WAV, or optional `soundfile`/`ffmpeg`
+         for OGG/MP3) + `numpy` + `ml.beesound_ai.beesound.pipeline_v5` are available, run
+         real 16 kHz DSP (`classify_bioacoustic_state`, `compute_ecoacoustic_indices`,
+         `EdgeSoundPipelineV5.process_window`).
+      3. On serverless without `numpy`/`ffmpeg`, sets `dsp_mode="cloud_audio_screening"`
+         and leaves all numeric DSP indices as `None` (ZERO fabricated Hz/dB/ACI).
+    """
+    hive_label = (hive_name or hive_id or "Hive").strip()
+    norm_mime = _normalize_mime_type(mime_type) or "audio/ogg"
+
+    if not audio_bytes:
+        return {
+            "status": "invalid_audio",
+            "media_type": "audio",
+            "hive_id": hive_id,
+            "hive_name": hive_name,
+            "audio_kind": "unknown",
+            "transcript": None,
+            "detected_language": detect_whatsapp_language("", preferred_language),
+            "dsp_mode": "unavailable",
+            "acoustic_state": "invalid_audio",
+            "confidence": None,
+            "ecoacoustic_indices": None,
+            "biological_interpretation": "Empty audio payload received; please record a 10-15 second clip.",
+            "severity": "low",
+            "should_escalate": False,
+            "sound_observation": {"available": False, "quality_score": 0.0},
+            "whatsapp_summary": f"*BeeSound ({hive_label})*: Audio clip was empty. Please record 10-15 seconds near the hive entrance.",
+            "quick_reply_buttons": validate_quick_reply_buttons(
+                [{"id": "audio_tips", "title": "Recording Tips"}, {"id": "send_photo", "title": "Send Comb Photo"}]
+            ),
+        }
+
+    # Step 1: Gemini native audio classification & transcription (if configured)
+    gemini_audio, _gemini_model, gemini_err = await _screen_audio_with_gemini(
+        audio_bytes,
+        norm_mime,
+        preferred_language=preferred_language,
+    )
+
+    # Step 2: Local 16 kHz waveform decode (stdlib `wave` for WAV; optional soundfile/ffmpeg for OGG/MP3)
+    waveform, sr, decode_source = _decode_audio_to_16k_mono(audio_bytes, norm_mime)
+
+    transcript: Optional[str] = None
+    audio_kind = "hive_audio"
+    detected_language = detect_whatsapp_language("", preferred_language)
+
+    if isinstance(gemini_audio, dict):
+        raw_kind = str(gemini_audio.get("audio_kind") or "").strip().lower()
+        if raw_kind in ("voice_note", "hive_audio", "mixed"):
+            audio_kind = raw_kind
+        raw_tx = gemini_audio.get("transcript")
+        if isinstance(raw_tx, str) and raw_tx.strip():
+            transcript = raw_tx.strip()
+        raw_lang = str(gemini_audio.get("detected_language") or "").strip().lower()
+        if raw_lang in ("en", "sw", "sheng"):
+            detected_language = raw_lang
+        elif transcript:
+            detected_language = detect_whatsapp_language(transcript, preferred_language)
+    else:
+        # Heuristic fallback when Gemini unavailable
+        if waveform is not None:
+            audio_kind = "hive_audio"
+        elif norm_mime in ("audio/ogg", "audio/opus", "audio/mp4", "audio/m4a", "audio/mpeg"):
+            audio_kind = "voice_note"
+        else:
+            audio_kind = "hive_audio"
+
+    # Step 3: Run EdgeSoundPipelineV5 DSP whenever waveform + pipeline_v5 available and clip has hive audio
+    dsp_ran = False
+    dsp_mode = "cloud_audio_screening"
+    ecoacoustic_indices: Optional[Dict[str, float]] = None
+    acoustic_state = "unclassified"
+    biological_interpretation = ""
+    confidence: Optional[float] = None
+    sound_observation: Dict[str, Any] = {"available": False, "quality_score": 0.0}
+    severity = "low"
+    should_escalate = False
+
+    if (
+        waveform is not None
+        and sr == 16000
+        and audio_kind in ("hive_audio", "mixed")
+        and _classify_bioacoustic_state is not None
+        and _compute_ecoacoustic_indices is not None
+        and _EdgeSoundPipelineV5 is not None
+        and _AcousticConfig is not None
+        and _CircadianAcousticBaseline is not None
+    ):
+        try:
+            cfg = _AcousticConfig(sample_rate=16000)
+            raw_indices = _compute_ecoacoustic_indices(waveform, sr=16000, config=cfg)
+            ecoacoustic_indices = {k: round(float(v), 4) for k, v in raw_indices.items()}
+
+            bio_cls = _classify_bioacoustic_state(waveform, sr=16000, config=cfg)
+            pipeline = _EdgeSoundPipelineV5(config=cfg)
+            baseline = _CircadianAcousticBaseline()
+            now_dt = datetime.now(timezone.utc)
+            proc = pipeline.process_window(
+                hive_id=hive_id or "whatsapp_hive",
+                waveform=waveform,
+                timestamp_s=now_dt.timestamp(),
+                local_hour=float(now_dt.hour),
+                ambient_temp_c=24.0,
+                baseline=baseline,
+            )
+
+            dsp_ran = True
+            dsp_mode = "edgesound_dsp_v5"
+            acoustic_state = str(bio_cls.get("state") or "normal_colony_hum")
+            biological_interpretation = str(bio_cls.get("biological_interpretation") or "")
+
+            prime_swarm_prob = float(proc.prime_swarm_500_600hz_prob)
+            toot_prob = float(proc.queen_tooting_prob)
+            quack_prob = float(proc.queen_quacking_prob)
+            roar_prob = float(proc.queenless_roaring_prob)
+            robbing_prob = float(proc.robbing_agitation_600_2000hz_prob)
+            abscond_prob = float(proc.absconding_agitation_prob)
+
+            # Align single-clip DSP state detection with calibrated probabilities
+            if acoustic_state == "prime_swarm_excitation":
+                prime_swarm_prob = max(prime_swarm_prob, 0.88)
+                confidence = round(prime_swarm_prob, 3)
+                severity = "critical"
+                should_escalate = True
+            elif acoustic_state == "queen_tooting_quacking":
+                toot_prob = max(toot_prob, 0.86)
+                quack_prob = max(quack_prob, 0.84)
+                confidence = round(max(toot_prob, quack_prob), 3)
+                severity = "high"
+                should_escalate = True
+            elif acoustic_state == "queen_tooting":
+                toot_prob = max(toot_prob, 0.82)
+                confidence = round(toot_prob, 3)
+                severity = "high"
+                should_escalate = True
+            elif acoustic_state == "hornet_predator_hover":
+                confidence = round(max(float(proc.hornet_predator_hover_100hz_prob), 0.78), 3)
+                severity = "high"
+                should_escalate = True
+            elif acoustic_state == "deadout_empty":
+                confidence = 0.85
+                severity = "critical"
+                should_escalate = True
+            elif acoustic_state == "external_noise":
+                confidence = round(float(proc.quality.quality_score), 3)
+                severity = "low"
+                should_escalate = False
+            else:
+                # Check if roaring / robbing probabilities fired strongly
+                if roar_prob >= 0.78:
+                    acoustic_state = "queenless_roaring"
+                    biological_interpretation = (
+                        "Elevated 250-450 Hz sustained roaring signature; check central frames for day-old eggs."
+                    )
+                    confidence = round(roar_prob, 3)
+                    severity = "high"
+                    should_escalate = True
+                elif robbing_prob >= 0.78:
+                    acoustic_state = "robbing_agitation"
+                    biological_interpretation = (
+                        "High-frequency 600-2000 Hz agitation consistent with robbing or disturbance."
+                    )
+                    confidence = round(robbing_prob, 3)
+                    severity = "high"
+                    should_escalate = True
+                else:
+                    confidence = round(max(0.65, float(proc.quality.quality_score)), 3)
+                    severity = "low"
+                    should_escalate = False
+
+            quality_score = float(proc.quality.quality_score)
+            if acoustic_state in ("prime_swarm_excitation", "queen_tooting_quacking", "queen_tooting") and proc.quality.passed:
+                quality_score = max(quality_score, 0.75)
+
+            sound_observation = {
+                "available": acoustic_state != "external_noise",
+                "quality_score": round(max(0.0, min(1.0, quality_score)), 3),
+                "prime_swarm_500_600hz_prob": round(max(0.0, min(1.0, prime_swarm_prob)), 3),
+                "queen_tooting_prob": round(max(0.0, min(1.0, toot_prob)), 3),
+                "queen_quacking_prob": round(max(0.0, min(1.0, quack_prob)), 3),
+                "queenless_roaring_prob": round(max(0.0, min(1.0, roar_prob)), 3),
+                "robbing_agitation_600_2000hz_prob": round(max(0.0, min(1.0, robbing_prob)), 3),
+                "robbing_z_score": round(float(proc.drift.robbing_z), 3),
+                "absconding_agitation_prob": round(max(0.0, min(1.0, abscond_prob)), 3),
+                "is_daytime": 6 <= now_dt.hour <= 19,
+            }
+        except Exception as exc:
+            logger.warning("EdgeSoundPipelineV5 DSP failed: %s", exc)
+            dsp_ran = False
+
+    # Pure voice-note branch (or serverless cloud screening without DSP)
+    if not dsp_ran:
+        ecoacoustic_indices = None  # STRICT ZERO FABRICATION: never fake Hz/dB/ACI
+        if audio_kind == "voice_note" and transcript:
+            dsp_mode = "voice_transcription_only"
+            acoustic_state = "voice_note_speech"
+            try:
+                confidence = (
+                    round(max(0.0, min(1.0, float(gemini_audio.get("confidence")))), 3)
+                    if isinstance(gemini_audio, dict) and gemini_audio.get("confidence") is not None
+                    else 0.85
+                )
+            except (TypeError, ValueError):
+                confidence = 0.85
+            biological_interpretation = (
+                str(gemini_audio.get("biological_interpretation") or "Farmer voice note transcribed.")
+                if isinstance(gemini_audio, dict)
+                else "Farmer voice note transcribed."
+            )
+            sound_observation = {"available": False, "quality_score": 0.0}
+        elif isinstance(gemini_audio, dict):
+            dsp_mode = "cloud_audio_screening"
+            acoustic_state = str(gemini_audio.get("acoustic_state_hint") or "cloud_screened")
+            biological_interpretation = str(
+                gemini_audio.get("biological_interpretation")
+                or "Cloud audio screening completed (spectral DSP unavailable in serverless runtime)."
+            )
+            try:
+                confidence = (
+                    round(max(0.0, min(1.0, float(gemini_audio.get("confidence")))), 3)
+                    if gemini_audio.get("confidence") is not None
+                    else None
+                )
+            except (TypeError, ValueError):
+                confidence = None
+            is_urgent_hint = acoustic_state in ("prime_swarm_excitation", "queen_piping", "robbing_agitation")
+            severity = "high" if is_urgent_hint else "low"
+            should_escalate = is_urgent_hint
+            sound_observation = {
+                "available": acoustic_state not in ("external_noise", "voice_note_speech"),
+                "quality_score": 0.65 if confidence is None else round(max(0.35, min(0.85, confidence)), 3),
+                "prime_swarm_500_600hz_prob": (confidence or 0.75) if acoustic_state == "prime_swarm_excitation" else 0.05,
+                "queen_tooting_prob": (confidence or 0.72) if acoustic_state == "queen_piping" else 0.05,
+                "queen_quacking_prob": 0.05,
+                "queenless_roaring_prob": (confidence or 0.72) if acoustic_state == "queenless_roaring" else 0.05,
+                "robbing_agitation_600_2000hz_prob": (confidence or 0.72) if acoustic_state == "robbing_agitation" else 0.05,
+                "robbing_z_score": 0.0,
+                "absconding_agitation_prob": 0.05,
+                "is_daytime": True,
+            }
+        else:
+            dsp_mode = "cloud_audio_screening"
+            acoustic_state = "audio_provider_unavailable"
+            biological_interpretation = (
+                f"Audio DSP ({decode_source}) and cloud audio transcription are unavailable; "
+                "please send a 16 kHz WAV clip or text description."
+            )
+            confidence = None
+            sound_observation = {"available": False, "quality_score": 0.0}
+
+    whatsapp_summary = _format_audio_whatsapp_summary(
+        lang=detected_language,
+        hive_label=hive_label,
+        audio_kind=audio_kind,
+        transcript=transcript,
+        acoustic_state=acoustic_state,
+        interpretation=biological_interpretation,
+        dsp_mode=dsp_mode,
+    )
+
+    if audio_kind == "voice_note" and transcript:
+        buttons = validate_quick_reply_buttons(
+            [
+                {"id": "send_photo", "title": "Send Comb Photo"},
+                {"id": "hive_status", "title": "Hive Status"},
+            ]
+        )
+    elif should_escalate:
+        buttons = validate_quick_reply_buttons(
+            [
+                {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+                {"id": "send_photo", "title": "Add Comb Photo"},
+                {"id": "swarm_guide", "title": "Swarm Checklist"},
+            ]
+        )
+    else:
+        buttons = validate_quick_reply_buttons(
+            [
+                {"id": "send_photo", "title": "Add Comb Photo"},
+                {"id": "hive_status", "title": "Hive Status"},
+                {"id": "audio_tips", "title": "Recording Tips"},
+            ]
+        )
+
+    status = "completed"
+    if acoustic_state == "audio_provider_unavailable":
+        status = "audio_provider_unavailable"
+
+    return {
+        "status": status,
+        "media_type": "audio",
+        "hive_id": hive_id,
+        "hive_name": hive_name,
+        "audio_kind": audio_kind,
+        "transcript": transcript,
+        "detected_language": detected_language,
+        "dsp_mode": dsp_mode,
+        "decode_source": decode_source,
+        "acoustic_state": acoustic_state,
+        "confidence": confidence,
+        "ecoacoustic_indices": ecoacoustic_indices,
+        "biological_interpretation": biological_interpretation,
+        "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+        "severity": severity,
+        "should_escalate": should_escalate,
+        "sound_observation": sound_observation,
+        "whatsapp_summary": whatsapp_summary,
+        "quick_reply_buttons": buttons,
+        **({"error": gemini_err} if gemini_err and not dsp_ran and not gemini_audio else {}),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 5. Cross-Modal Vision + Sound Fusion (6h TTL + Pure-Math Fallback Mirror)
+# ---------------------------------------------------------------------------
+
+
+def _extract_vision_obs_dict(vision_diag: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not isinstance(vision_diag, dict):
+        return None
+    inner = vision_diag.get("vision_observation")
+    if isinstance(inner, dict):
+        return dict(inner)
+    if "available" in vision_diag or "queen_cell_count" in vision_diag or "varroa_prob" in vision_diag:
+        return dict(vision_diag)
+    return None
+
+
+def _extract_sound_obs_dict(sound_diag: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not isinstance(sound_diag, dict):
+        return None
+    inner = sound_diag.get("sound_observation")
+    if isinstance(inner, dict):
+        return dict(inner)
+    if "available" in sound_diag or "prime_swarm_500_600hz_prob" in sound_diag or "queen_tooting_prob" in sound_diag:
+        return dict(sound_diag)
+    return None
+
+
+def _prune_fusion_state(now_s: float, ttl_seconds: float) -> None:
+    expired_keys = [
+        key
+        for key, entry in _WHATSAPP_FUSION_STATE.items()
+        if (now_s - float(entry.get("updated_at", 0.0))) > ttl_seconds
+    ]
+    for key in expired_keys:
+        _WHATSAPP_FUSION_STATE.pop(key, None)
+
+    if len(_WHATSAPP_FUSION_STATE) > _MAX_FUSION_STATE_ENTRIES:
+        ordered = sorted(
+            _WHATSAPP_FUSION_STATE.items(),
+            key=lambda kv: float(kv[1].get("updated_at", 0.0)),
+        )
+        for key, _ in ordered[: len(_WHATSAPP_FUSION_STATE) - _MAX_FUSION_STATE_ENTRIES]:
+            _WHATSAPP_FUSION_STATE.pop(key, None)
+
+
+def _logit(p: float) -> float:
+    clipped = max(1e-5, min(1.0 - 1e-5, float(p)))
+    return math.log(clipped / (1.0 - clipped))
+
+
+def _sigmoid(x: float) -> float:
+    if x >= 0.0:
+        z = math.exp(-min(x, 60.0))
+        return 1.0 / (1.0 + z)
+    z = math.exp(max(x, -60.0))
+    return z / (1.0 + z)
+
+
+def _pure_math_log_odds_pool(
+    prior: float,
+    evidences: Sequence[Tuple[str, float, float, float]],
+) -> Tuple[float, Tuple[str, ...], float]:
+    """
+    Pure-`math` Bayesian log-odds pooling mirror of `MultimodalFusionEngine` (zero NumPy).
+    `evidences`: sequence of `(name, probability, quality, weight)`.
+    """
+    prior_logit = _logit(prior)
+    total_logit = prior_logit
+    active_names: List[str] = []
+    active_probs: List[float] = []
+
+    for name, prob, quality, weight in evidences:
+        q = max(0.0, min(1.0, float(quality)))
+        if q < 0.35:
+            continue
+        p = max(1e-5, min(1.0 - 1e-5, float(prob)))
+        total_logit += float(weight) * q * (_logit(p) - prior_logit)
+        active_names.append(name)
+        active_probs.append(p)
+
+    fused_prob = _sigmoid(total_logit)
+    disagreement = (max(active_probs) - min(active_probs)) if len(active_probs) >= 2 else 0.0
+    return round(fused_prob, 4), tuple(active_names), round(disagreement, 4)
+
+
+def _pure_math_bayesian_fuse(
+    hive_id: str,
+    timestamp_s: float,
+    vision: Dict[str, Any],
+    sound: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Serverless-safe pure-`math` mirror of `MultimodalFusionEngine` decision policies."""
+    v_avail = bool(vision.get("available"))
+    s_avail = bool(sound.get("available"))
+    v_q = float(vision.get("quality_score") or 0.0) if v_avail else 0.0
+    s_q = float(sound.get("quality_score") or 0.0) if s_avail else 0.0
+
+    queen_cells = int(vision.get("queen_cell_count") or 0) if v_avail else 0
+    queen_confirmed = (
+        v_avail
+        and vision.get("queen_status") == "queen_confirmed_visual"
+        and v_q >= 0.65
+        and float(vision.get("queen_confirmed_prob") or 0.0) >= 0.78
+    )
+
+    # 1. ROBBING_CRITICAL
+    rob_s = float(sound.get("robbing_agitation_600_2000hz_prob") or 0.0)
+    rob_v = float(vision.get("robbing_fighting_prob") or 0.0)
+    rob_prob, rob_mods, rob_dis = _pure_math_log_odds_pool(
+        0.05,
+        [("sound", rob_s, s_q, 1.0), ("vision", rob_v, v_q, 1.0)],
+    )
+    if s_avail and v_avail and rob_s >= 0.75 and rob_v >= 0.75:
+        return {
+            "status": "ROBBING_CRITICAL",
+            "severity": "critical",
+            "fused_probability": max(rob_prob, 0.88),
+            "active_modalities": list(rob_mods),
+            "disagreement_score": rob_dis,
+            "corroborated": True,
+            "route_to_active_learning": False,
+            "recommended_action": "Immediate action: reduce hive entrance to 2-3 cm, remove exposed syrup, and inspect ant guards.",
+            "evidence": {"robbing_sound_prob": rob_s, "robbing_vision_prob": rob_v},
+        }
+
+    # 2. SWARM_URGENT (Ferrari 500-600 Hz corroborated by queen cells or bearding)
+    swarm_s = float(sound.get("prime_swarm_500_600hz_prob") or 0.0)
+    bearding_v = float(vision.get("bearding_turbulence_prob") or 0.0)
+    qc_prob = 0.94 if queen_cells >= 4 else (0.86 if queen_cells >= 2 else (0.72 if queen_cells == 1 else 0.08))
+    qc_weight = 1.15 if queen_cells >= 4 else (0.95 if queen_cells >= 2 else 0.75)
+    swarm_evs: List[Tuple[str, float, float, float]] = [
+        ("sound", swarm_s, s_q, 1.1),
+        ("vision", bearding_v, v_q, 0.8),
+    ]
+    if queen_cells > 0:
+        swarm_evs.append(("vision_queen_cells", qc_prob, max(v_q, 0.65), qc_weight))
+    swarm_prob, swarm_mods, swarm_dis = _pure_math_log_odds_pool(0.06, swarm_evs)
+
+    if s_avail and swarm_s >= 0.75 and (queen_cells >= 1 or (v_avail and bearding_v >= 0.75)):
+        return {
+            "status": "SWARM_URGENT",
+            "severity": "critical",
+            "fused_probability": max(swarm_prob, 0.88),
+            "active_modalities": list(swarm_mods),
+            "disagreement_score": swarm_dis,
+            "corroborated": True,
+            "route_to_active_learning": False,
+            "recommended_action": (
+                f"Prime swarm imminent ({queen_cells} queen cell(s) + 500-600 Hz Ferrari swarm surge): "
+                "split colony or add honey super immediately."
+            ),
+            "evidence": {"sound_500_600hz_prob": swarm_s, "active_queen_cells": queen_cells, "bearding_prob": bearding_v},
+        }
+
+    # 3. CAST_SWARM_ALERT (Michelsen piping + queen cells)
+    piping_s = max(float(sound.get("queen_tooting_prob") or 0.0), float(sound.get("queen_quacking_prob") or 0.0))
+    cast_evs: List[Tuple[str, float, float, float]] = [("sound", piping_s, s_q, 1.15)]
+    if queen_cells > 0:
+        cast_evs.append(("vision_queen_cells", qc_prob, max(v_q, 0.65), qc_weight))
+    cast_prob, cast_mods, cast_dis = _pure_math_log_odds_pool(0.05, cast_evs)
+    if s_avail and piping_s >= 0.78 and (queen_cells >= 1 or piping_s >= 0.85):
+        return {
+            "status": "CAST_SWARM_ALERT",
+            "severity": "high",
+            "fused_probability": max(cast_prob, piping_s),
+            "active_modalities": list(cast_mods),
+            "disagreement_score": cast_dis,
+            "corroborated": queen_cells >= 1,
+            "route_to_active_learning": False,
+            "recommended_action": "Virgin queen piping detected: inspect and cull surplus queen cells within 24-48h to prevent cast swarms.",
+            "evidence": {"piping_prob": piping_s, "active_queen_cells": queen_cells},
+        }
+
+    # 4. VARROA_ACTION
+    varroa_score = max(float(vision.get("varroa_prob") or 0.0), float(vision.get("dwv_prob") or 0.0))
+    ile = float(vision.get("mites_per_100_bees_ile") or 0.0)
+    if v_avail and v_q >= 0.60 and varroa_score >= 0.80 and ile >= 2.0:
+        return {
+            "status": "VARROA_ACTION",
+            "severity": "critical" if ile > 3.0 else "high",
+            "fused_probability": round(varroa_score, 4),
+            "active_modalities": ["vision"],
+            "disagreement_score": 0.0,
+            "corroborated": True,
+            "route_to_active_learning": False,
+            "recommended_action": (
+                f"Elevated Varroa screening ({ile:.2f}% ILE): perform confirmatory COLOSS 300-bee alcohol/soap wash "
+                "and apply honey-flow-safe organic IPM if confirmed >=3%."
+            ),
+            "evidence": {"varroa_prob": varroa_score, "mites_per_100_bees_ile": ile},
+        }
+
+    # 5. QUEENLESS_ALERT (suppressed if queen visually confirmed)
+    roar_s = float(sound.get("queenless_roaring_prob") or 0.0)
+    missing_q_v = float(vision.get("missing_queen_prob") or 0.0)
+    low_brood = (
+        vision.get("brood_solidity_pct") is not None and float(vision["brood_solidity_pct"]) < 70.0
+    )
+    if not queen_confirmed and s_avail and roar_s >= 0.78 and (missing_q_v >= 0.65 or low_brood):
+        q_prob, q_mods, q_dis = _pure_math_log_odds_pool(
+            0.05,
+            [("sound", roar_s, s_q, 1.0), ("vision", max(missing_q_v, 0.80 if low_brood else 0.10), v_q, 0.9)],
+        )
+        return {
+            "status": "QUEENLESS_ALERT",
+            "severity": "high",
+            "fused_probability": max(q_prob, 0.82),
+            "active_modalities": list(q_mods),
+            "disagreement_score": q_dis,
+            "corroborated": True,
+            "route_to_active_learning": False,
+            "recommended_action": "Queenless roaring corroborated visually: inspect central frames for day-old eggs and requeen if broodless.",
+            "evidence": {"queenless_roaring_prob": roar_s, "missing_queen_prob": missing_q_v},
+        }
+
+    # 6. ACTIVE_LEARNING_QUEUE (cross-modal disagreement >= 0.45)
+    max_dis = max(rob_dis, swarm_dis)
+    if v_avail and s_avail and max_dis >= 0.45:
+        return {
+            "status": "ACTIVE_LEARNING_QUEUE",
+            "severity": "medium",
+            "fused_probability": round(max(swarm_prob, rob_prob), 4),
+            "active_modalities": ["vision", "sound"],
+            "disagreement_score": round(max_dis, 4),
+            "corroborated": False,
+            "route_to_active_learning": True,
+            "recommended_action": (
+                "Vision and Sound sensors disagree — please inspect the hive and reply *1/Kweli* if the issue is confirmed "
+                "or *2/Hapana* if the colony is calm."
+            ),
+            "evidence": {"disagreement_score": max_dis, "swarm_prob": swarm_prob, "robbing_prob": rob_prob},
+        }
+
+    # 7. WATCH_LIST (single elevated modality awaiting corroboration)
+    if (s_avail and swarm_s >= 0.75) or queen_cells >= 2 or (s_avail and roar_s >= 0.78):
+        return {
+            "status": "WATCH_LIST",
+            "severity": "medium",
+            "fused_probability": round(max(swarm_s, qc_prob if queen_cells >= 2 else 0.0, roar_s), 4),
+            "active_modalities": [m for m, ok in (("vision", v_avail), ("sound", s_avail)) if ok],
+            "disagreement_score": round(max_dis, 4),
+            "corroborated": False,
+            "route_to_active_learning": True,
+            "recommended_action": (
+                "Single-modality anomaly logged to watch list; send a complementary comb photo or 15s hive audio clip "
+                "and reply *1/Kweli* to confirm field findings."
+            ),
+            "evidence": {"sound_500_600hz_prob": swarm_s, "active_queen_cells": queen_cells, "roar_prob": roar_s},
+        }
+
+    active_mods = [m for m, ok in (("vision", v_avail), ("sound", s_avail)) if ok]
+    return {
+        "status": "HEALTHY",
+        "severity": "low",
+        "fused_probability": 0.12,
+        "active_modalities": active_mods,
+        "disagreement_score": round(max_dis, 4),
+        "corroborated": len(active_mods) >= 2,
+        "route_to_active_learning": False,
+        "recommended_action": "Colony telemetry nominal across available modalities; continue routine 14-day inspections.",
+        "evidence": {"active_modalities": active_mods},
+    }
+
+
+def fuse_whatsapp_hive_diagnostics(
+    user_id: str,
+    hive_id: str,
+    vision_diag: Optional[Dict[str, Any]] = None,
+    sound_diag: Optional[Dict[str, Any]] = None,
+    *,
+    now_epoch_s: Optional[float] = None,
+    ttl_seconds: float = DEFAULT_FUSION_TTL_SECONDS,
+) -> Dict[str, Any]:
+    """
+    Corroborate recent WhatsApp Vision + Sound diagnostics for `(user_id, hive_id)`.
+
+    Stores observations in bounded 6-hour TTL `_WHATSAPP_FUSION_STATE`.
+    Invokes `ml.fusion.multimodal_fusion.MultimodalFusionEngine` when NumPy/ML is
+    available, or falls back to the pure-`math` Bayesian log-odds corroboration mirror.
+    """
+    now_s = float(now_epoch_s) if now_epoch_s is not None else time.time()
+    _prune_fusion_state(now_s, ttl_seconds)
+
+    key = (str(user_id or "anonymous"), str(hive_id or "default_hive"))
+    entry = _WHATSAPP_FUSION_STATE.get(key)
+    if entry is None:
+        entry = {
+            "vision": None,
+            "vision_ts": 0.0,
+            "sound": None,
+            "sound_ts": 0.0,
+            "updated_at": now_s,
+            "persistence_state": None,
+        }
+        _WHATSAPP_FUSION_STATE[key] = entry
+
+    # Expire stale single-modality entries beyond TTL
+    if entry["vision"] is not None and (now_s - float(entry["vision_ts"])) > ttl_seconds:
+        entry["vision"] = None
+    if entry["sound"] is not None and (now_s - float(entry["sound_ts"])) > ttl_seconds:
+        entry["sound"] = None
+
+    new_v = _extract_vision_obs_dict(vision_diag)
+    new_s = _extract_sound_obs_dict(sound_diag)
+    if new_v is not None:
+        entry["vision"] = new_v
+        entry["vision_ts"] = now_s
+    if new_s is not None:
+        entry["sound"] = new_s
+        entry["sound_ts"] = now_s
+    entry["updated_at"] = now_s
+
+    v_dict: Dict[str, Any] = entry["vision"] or {"available": False, "quality_score": 0.0}
+    s_dict: Dict[str, Any] = entry["sound"] or {"available": False, "quality_score": 0.0}
+
+    fusion_engine_tag = "pure_math_bayesian_v3.1"
+    fused_core: Optional[Dict[str, Any]] = None
+
+    if (
+        _MultimodalFusionEngine is not None
+        and _VisionObservation is not None
+        and _SoundObservation is not None
+        and _ThermalPhenology is not None
+        and _WeightPhenology is not None
+        and _HivePersistenceState is not None
+    ):
+        try:
+            engine = _MultimodalFusionEngine()
+            p_state = entry.get("persistence_state")
+            if not isinstance(p_state, _HivePersistenceState):
+                p_state = _HivePersistenceState()
+                entry["persistence_state"] = p_state
+
+            v_obs = _VisionObservation(
+                available=bool(v_dict.get("available")),
+                quality_score=float(v_dict.get("quality_score") or 0.0),
+                varroa_prob=float(v_dict.get("varroa_prob") or 0.0),
+                dwv_prob=float(v_dict.get("dwv_prob") or 0.0),
+                mites_per_100_bees_ile=float(v_dict.get("mites_per_100_bees_ile") or 0.0),
+                varroa_confirmed_bursts=int(v_dict.get("varroa_confirmed_bursts") or 0),
+                ant_intrusion_prob=float(v_dict.get("ant_intrusion_prob") or 0.0),
+                shb_prob=float(v_dict.get("shb_prob") or 0.0),
+                predator_wasp_prob=float(v_dict.get("predator_wasp_prob") or 0.0),
+                robbing_fighting_prob=float(v_dict.get("robbing_fighting_prob") or 0.0),
+                bearding_turbulence_prob=float(v_dict.get("bearding_turbulence_prob") or 0.0),
+                pollen_return_ratio=v_dict.get("pollen_return_ratio"),
+                forager_flux_ratio=v_dict.get("forager_flux_ratio"),
+                brood_solidity_pct=v_dict.get("brood_solidity_pct"),
+                queen_status=v_dict.get("queen_status"),
+                queen_confirmed_prob=v_dict.get("queen_confirmed_prob"),
+                queen_cell_count=int(v_dict.get("queen_cell_count") or 0),
+            )
+            s_obs = _SoundObservation(
+                available=bool(s_dict.get("available")),
+                quality_score=float(s_dict.get("quality_score") or 0.0),
+                prime_swarm_500_600hz_prob=float(s_dict.get("prime_swarm_500_600hz_prob") or 0.0),
+                queen_tooting_prob=float(s_dict.get("queen_tooting_prob") or 0.0),
+                queen_quacking_prob=float(s_dict.get("queen_quacking_prob") or 0.0),
+                queenless_roaring_prob=float(s_dict.get("queenless_roaring_prob") or 0.0),
+                robbing_agitation_600_2000hz_prob=float(s_dict.get("robbing_agitation_600_2000hz_prob") or 0.0),
+                robbing_z_score=float(s_dict.get("robbing_z_score") or 0.0),
+                absconding_agitation_prob=float(s_dict.get("absconding_agitation_prob") or 0.0),
+                is_daytime=bool(s_dict.get("is_daytime", True)),
+            )
+            thermal_unavail = _ThermalPhenology(
+                available=False,
+                quality_score=0.0,
+                current_brood_temp_c=0.0,
+                mean_brood_temp_24h_c=0.0,
+                ta_internal_c=0.0,
+                ta_external_c=0.0,
+                thermoregulation_index=None,
+                brood_mass_proxy=0.0,
+                ferrari_swarm_temp_drop_c=0.0,
+                ferrari_swarm_signature=False,
+                heat_stress_active=False,
+            )
+            weight_unavail = _WeightPhenology(
+                available=False,
+                quality_score=0.0,
+                current_weight_kg=0.0,
+                running_avg_25h_kg=0.0,
+                wcraw_g_per_day=0.0,
+                wcraw_kg_per_week=0.0,
+                negative_wcraw_days=0,
+                wa_amplitude_kg=0.0,
+                wa_r2=0.0,
+                delta_60m_kg=0.0,
+                sudden_exodus_detected=False,
+                robbing_weight_rate_g_per_hr=0.0,
+            )
+
+            decision = engine.evaluate(
+                hive_id=str(hive_id),
+                timestamp_s=now_s,
+                vision=v_obs,
+                sound=s_obs,
+                thermal=thermal_unavail,
+                weight=weight_unavail,
+                state=p_state,
+            )
+            status_code = decision.status.value.upper()
+            sev_map = {
+                "critical_sms": "critical",
+                "urgent_sms": "critical" if status_code in ("SWARM_URGENT", "ROBBING_CRITICAL") else "high",
+                "advisory": "high",
+                "active_learning_queue": "medium",
+                "watch_list": "medium",
+                "none": "low",
+            }
+            fused_core = {
+                "status": status_code,
+                "severity": sev_map.get(decision.severity.value, "low"),
+                "fused_probability": round(float(decision.fused_probability), 4),
+                "active_modalities": list(decision.active_modalities),
+                "disagreement_score": round(float(decision.disagreement_score), 4),
+                "corroborated": bool(decision.corroborated),
+                "route_to_active_learning": bool(decision.route_to_active_learning),
+                "recommended_action": decision.recommended_action,
+                "evidence": dict(decision.evidence),
+            }
+            fusion_engine_tag = "multimodal_fusion_v3.1"
+        except Exception as exc:
+            logger.warning("MultimodalFusionEngine fallback to pure-math mirror: %s", exc)
+            fused_core = None
+
+    if fused_core is None:
+        fused_core = _pure_math_bayesian_fuse(str(hive_id), now_s, v_dict, s_dict)
+
+    active_learning_prompt: Optional[str] = None
+    if fused_core["route_to_active_learning"] or fused_core["status"] == "ACTIVE_LEARNING_QUEUE":
+        active_learning_prompt = (
+            "Reply *1/Kweli* if you confirm this hive condition during inspection, "
+            "or *2/Hapana* if the colony is calm — your feedback trains BeeYield Kenya AI."
+        )
+
+    status_label = fused_core["status"]
+    wa_lines = [
+        f"*BeeYield Cross-Modal Fusion ({hive_id})*: *{status_label}* (Prob {fused_core['fused_probability'] * 100:.0f}%)",
+        f"*Modalities*: {', '.join(fused_core['active_modalities']) or 'none'} | Corroborated: {'Yes' if fused_core['corroborated'] else 'No'}",
+        f"*Action*: {fused_core['recommended_action']}",
+    ]
+    if active_learning_prompt:
+        wa_lines.append(active_learning_prompt)
+
+    buttons = validate_quick_reply_buttons(
+        [
+            {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+            {"id": "deny_hapana", "title": "2/Hapana Calm"},
+            {"id": "hive_details", "title": "Hive Details"},
+        ]
+        if status_label != "HEALTHY"
+        else [
+            {"id": "hive_details", "title": "Hive Details"},
+            {"id": "log_inspection", "title": "Log Inspection"},
+        ]
+    )
+
+    return {
+        "user_id": str(user_id),
+        "hive_id": str(hive_id),
+        "timestamp_s": now_s,
+        "fusion_engine": fusion_engine_tag,
+        "status": status_label,
+        "severity": fused_core["severity"],
+        "fused_probability": fused_core["fused_probability"],
+        "active_modalities": fused_core["active_modalities"],
+        "disagreement_score": fused_core["disagreement_score"],
+        "corroborated": fused_core["corroborated"],
+        "route_to_active_learning": fused_core["route_to_active_learning"],
+        "active_learning_prompt": active_learning_prompt,
+        "recommended_action": fused_core["recommended_action"],
+        "evidence": fused_core["evidence"],
+        "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+        "whatsapp_summary": "\n".join(wa_lines),
+        "quick_reply_buttons": buttons,
+    }
+
+
+__all__ = [
+    "CLINICAL_GOVERNANCE_DISCLOSURE",
+    "DEFAULT_FUSION_TTL_SECONDS",
+    "META_UTILITY_TEMPLATES",
+    "VALID_MEDIA_MIME_PREFIXES",
+    "_WHATSAPP_FUSION_STATE",
+    "analyze_whatsapp_audio",
+    "analyze_whatsapp_hive_image",
+    "check_meta_2026_domain_scope",
+    "detect_whatsapp_language",
+    "download_meta_media",
+    "download_twilio_media",
+    "fuse_whatsapp_hive_diagnostics",
+    "get_meta_utility_template",
+    "is_within_whatsapp_24h_window",
+    "validate_quick_reply_buttons",
+]

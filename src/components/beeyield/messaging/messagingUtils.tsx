@@ -8,12 +8,8 @@ import type {
   UnifiedMessage,
 } from '@/services/cebaMessagingService';
 
-export const MESSAGING_CHANNELS: MessagingChannel[] = [
-  'whatsapp',
-  'sms',
-  'telegram',
-  'imessage',
-];
+// CEBA messaging is strictly WhatsApp-only across BeeYield.
+export const MESSAGING_CHANNELS: MessagingChannel[] = ['whatsapp'];
 
 export interface ChannelMeta {
   id: MessagingChannel;

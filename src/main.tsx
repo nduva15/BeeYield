@@ -159,6 +159,7 @@ const IntegrationCallback = lazy(() => retryLazyImport(() => import('@/pages/Int
 const SharedRun = lazy(() => retryLazyImport(() => import('@/pages/SharedRun')))
 const OAuthConsent = lazy(() => retryLazyImport(() => import('@/pages/OAuthConsent')))
 const Auth = lazy(() => retryLazyImport(() => import('@/pages/Auth')))
+const WhatsAppOnboarding = lazy(() => retryLazyImport(() => import('@/pages/WhatsAppOnboarding')))
 
 import { PageLoader } from './components/PageLoader'
 
@@ -181,6 +182,7 @@ const ROUTE_TITLES: Record<string, string> = {
     '/my-account': 'My Account | BeeYield',
     '/shop-dashboard': 'My Account | BeeYield',
     '/buyer-dashboard': 'My Account | BeeYield',
+    '/whatsapp': 'CEBA AI on WhatsApp | BeeYield',
 };
 
 const AnalyticsTracker = () => {
@@ -263,6 +265,7 @@ root.render(
                                                         <Route path="/pollination-request" element={<PollinationRequest />} />
                                                         <Route path="/diseases" element={<Diseases />} />
                                                         <Route path="/media" element={<Media />} />
+                                                        <Route path="/whatsapp" element={<WhatsAppOnboarding />} />
                                                         <Route path="/shared-run/:id" element={<SharedRun />} />
                                                         <Route path="/shared/:id" element={<SharedRun />} />
                                                         <Route path="/oauth/consent" element={<OAuthConsent />} />
@@ -287,12 +290,11 @@ root.render(
                                                         <Route path="/buyer-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
                                                         <Route path="/shop-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
                                                         <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
-                                                        <Route path="/update-password" element={<ProtectedRoute><UpdatePassword /></ProtectedRoute>} />
+                                                        <Route path="/update-password" element={<UpdatePassword />} />
                                                         <Route path="/login" element={<ShopAuth />} />
                                                         <Route path="/signup" element={<ShopAuth />} />
                                                         <Route path="/beeyield-login" element={<ProfessionalAuth />} />
                                                         <Route path="/integrations/callback/:platform" element={<IntegrationCallback />} />
-                                                        <Route path="/auth" element={<Auth />} />
                                                         <Route path="/auth/callback" element={<AuthCallback />} />
                                                         <Route path="/auth/verify-email" element={<VerifyEmail />} />
                                                         <Route path="/verify-email" element={<VerifyEmail />} />

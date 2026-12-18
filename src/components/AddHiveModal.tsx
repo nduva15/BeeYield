@@ -33,7 +33,7 @@ import {
   resolveDeviceReadings,
   extractCleanSerial,
   persistScannedDeviceTelemetry,
-  type ScannedDeviceReadings,
+  type DeviceTelemetryReading,
 } from "@/services/deviceReadingService";
 import { CANONICAL_TIMOTHY_APIARY, isTimothyUser } from "@/lib/user-hives";
 import { normalizeApiaryName, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
@@ -176,7 +176,7 @@ export function AddHiveModal({
   );
   const [sensorSerial, setSensorSerial] = useState(scannedSerial || "");
   const [showScanner, setShowScanner] = useState(false);
-  const [scannedTelemetry, setScannedTelemetry] = useState<ScannedDeviceReadings | null>(null);
+  const [scannedTelemetry, setScannedTelemetry] = useState<DeviceTelemetryReading | null>(null);
 
   // Load backend apiaries
   useEffect(() => {
@@ -286,18 +286,23 @@ export function AddHiveModal({
   // Auto-resolve device readings when sensorSerial changes
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     const clean = extractCleanSerial(sensorSerial || "");
     if (clean) {
-      const readings = resolveDeviceReadings(
-        clean,
-        apiary?.name || CANONICAL_APIARY_NAME,
-        code.trim() || "HIVE-NEW",
-      );
-      setScannedTelemetry(readings);
+      void resolveDeviceReadings(clean, code.trim() || "HIVE-NEW")
+        .then((readings) => {
+          if (!cancelled) setScannedTelemetry(readings);
+        })
+        .catch(() => {
+          if (!cancelled) setScannedTelemetry(null);
+        });
     } else {
       setScannedTelemetry(null);
     }
-  }, [sensorSerial, isOpen, apiary?.name, code]);
+    return () => {
+      cancelled = true;
+    };
+  }, [sensorSerial, isOpen, code]);
 
   if (!isOpen) return null;
 
@@ -430,8 +435,8 @@ export function AddHiveModal({
 
           const telemetryToSave =
             scannedTelemetry ||
-            resolveDeviceReadings(sensorSerial.trim(), targetApiaryName, formattedHiveCode);
-          await persistScannedDeviceTelemetry(telemetryToSave, user.id);
+            (await resolveDeviceReadings(sensorSerial.trim(), formattedHiveCode));
+          await persistScannedDeviceTelemetry(telemetryToSave, formattedHiveCode, user.id);
         }
       }
     } catch (e) {
@@ -555,8 +560,9 @@ export function AddHiveModal({
               </div>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/25 text-white transition-colors"
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0"
               aria-label="Close form"
             >
               <X className="w-4 h-4 text-white" />
@@ -1085,12 +1091,12 @@ export function AddHiveModal({
                           value={sensorSerial}
                           onChange={(e) => setSensorSerial(e.target.value)}
                           placeholder="e.g. VS-PRO-84920 or scan barcode..."
-                          className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs font-mono font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                          className="h-10 w-full bg-card border border-border rounded-xl px-3 text-xs font-mono font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                         />
                         <button
                           type="button"
                           onClick={() => setShowScanner(!showScanner)}
-                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shrink-0"
+                          className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-sm shrink-0"
                           title="Open live camera QR scanner"
                         >
                           <ScanLine className="w-4 h-4" />
@@ -1106,16 +1112,13 @@ export function AddHiveModal({
                           onScanSuccess={(rawCode) => {
                             const clean = extractCleanSerial(rawCode);
                             setSensorSerial(clean);
-                            const readings = resolveDeviceReadings(
-                              clean,
-                              targetApiaryName,
-                              formattedHiveCode,
-                            );
-                            setScannedTelemetry(readings);
                             setShowScanner(false);
                             toast.success(`Scanned hardware code: ${clean}`);
+                            void resolveDeviceReadings(clean, formattedHiveCode).then((readings) => {
+                              setScannedTelemetry(readings);
+                            });
                           }}
-                          onClose={() => setShowScanner(false)}
+                          onCancel={() => setShowScanner(false)}
                           title="Scan Hive Sensor QR / Barcode"
                         />
                       </div>
@@ -1125,7 +1128,8 @@ export function AddHiveModal({
                     {scannedTelemetry && (
                       <div className="pt-2">
                         <RecentDeviceReadingsView
-                          readings={scannedTelemetry}
+                          reading={scannedTelemetry}
+                          targetHiveName={formattedHiveCode}
                           onRescan={() => setShowScanner(true)}
                         />
                       </div>
@@ -1137,19 +1141,19 @@ export function AddHiveModal({
           )}
 
           {/* Bottom Actions Bar matching InspectionsPage form */}
-          <div className="pt-4 border-t border-border flex items-center justify-between mt-auto">
+          <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 mt-auto">
             <div>
               {step > 1 ? (
                 <button
                   type="button"
                   onClick={() => setStep((step - 1) as 1 | 2 | 3)}
-                  className="px-4 py-2 rounded-xl text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1.5 hover:bg-card transition-colors"
+                  className="h-10 px-4 rounded-xl text-muted-foreground hover:text-foreground text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-card transition-colors"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-4 h-4" />
                   Back
                 </button>
               ) : (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Ready to register hive stand in {targetApiaryName}
                 </span>
               )}
@@ -1159,7 +1163,7 @@ export function AddHiveModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-card transition-colors font-semibold"
+                className="h-10 px-4 rounded-xl border border-border text-sm text-muted-foreground hover:text-foreground hover:bg-card transition-colors font-semibold inline-flex items-center justify-center"
               >
                 Cancel
               </button>
@@ -1174,7 +1178,7 @@ export function AddHiveModal({
                     }
                     setStep((step + 1) as 1 | 2 | 3);
                   }}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all border border-emerald-500/40"
+                  className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all border border-[#1B9157]/30"
                 >
                   Next Step
                   <ChevronRight className="w-4 h-4" />
@@ -1183,7 +1187,7 @@ export function AddHiveModal({
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-7 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all border border-emerald-500/40 disabled:opacity-50"
+                  className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all border border-[#1B9157]/30 disabled:opacity-50"
                 >
                   {isSaving ? (
                     <>

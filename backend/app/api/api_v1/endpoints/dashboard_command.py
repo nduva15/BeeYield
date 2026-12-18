@@ -16,6 +16,15 @@ from typing import Any, Dict, Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+try:
+    from api._security_guards import require_beeyield_user  # type: ignore
+except ImportError:
+    try:
+        from _security_guards import require_beeyield_user  # type: ignore
+    except ImportError:
+        require_beeyield_user = None  # type: ignore
 
 from app.core.config import settings
 from app.services.image_analysis_service import BEEHEALTH_CLASSES, BEEHEALTH_LIMITATIONS_DISCLOSURE
@@ -130,14 +139,47 @@ async def _fetch_supabase_user(request: Request) -> tuple[Dict[str, Any], str]:
         return user_data, token
 
 
+async def _verify_beeyield_dashboard_user(request: Request) -> tuple[Optional[Dict[str, Any]], Optional[str], Optional[JSONResponse]]:
+    if require_beeyield_user is not None:
+        user_data, err = await require_beeyield_user(request)
+        if err is not None or not user_data:
+            return None, None, err
+        auth_header = request.headers.get("Authorization") or ""
+        token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+        return user_data, token, None
+
+    user_data, token = await _fetch_supabase_user(request)
+    # Fail closed if standalone security guard module unavailable
+    base, _ = _supabase_auth_base()
+    srv_key = (getattr(settings, "SUPABASE_SERVICE_ROLE_KEY", "") or "").strip()
+    uid = str(user_data.get("id") or "").strip()
+    if base and srv_key and uid:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            prof = await client.get(
+                f"{base}/rest/v1/profiles?id=eq.{uid}&select=beeyield_access,role&limit=1",
+                headers={"apikey": srv_key, "Authorization": f"Bearer {srv_key}"},
+            )
+            rows = prof.json() if prof.status_code == 200 else []
+        row = rows[0] if isinstance(rows, list) and rows else {}
+        role = str(row.get("role") or "").strip().lower()
+        if row.get("beeyield_access") is True or role in {"admin", "super_admin", "superadmin"}:
+            return user_data, token, None
+    return None, None, JSONResponse(
+        status_code=403,
+        content={"error": "BeeYield dashboard account required", "code": "BEEYIELD_ACCESS_REQUIRED"},
+    )
+
+
 @router.get("/system-status")
 async def get_dashboard_system_status() -> Dict[str, Any]:
     return _inspect_deployed_artifacts()
 
 
 @router.get("/workspace-prefs")
-async def get_dashboard_workspace_prefs(request: Request) -> Dict[str, Any]:
-    user_data, _ = await _fetch_supabase_user(request)
+async def get_dashboard_workspace_prefs(request: Request) -> Any:
+    user_data, _, err = await _verify_beeyield_dashboard_user(request)
+    if err is not None or not user_data:
+        return err
     meta = user_data.get("user_metadata") or {}
     prefs = meta.get("beeyield_workspace") if isinstance(meta, dict) else {}
     if not isinstance(prefs, dict):
@@ -151,8 +193,10 @@ async def get_dashboard_workspace_prefs(request: Request) -> Dict[str, Any]:
 
 
 @router.put("/workspace-prefs")
-async def update_dashboard_workspace_prefs(request: Request) -> Dict[str, Any]:
-    user_data, token = await _fetch_supabase_user(request)
+async def update_dashboard_workspace_prefs(request: Request) -> Any:
+    user_data, token, err = await _verify_beeyield_dashboard_user(request)
+    if err is not None or not user_data or not token:
+        return err
     try:
         body = await request.json()
         if not isinstance(body, dict):

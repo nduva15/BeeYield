@@ -5,7 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { Loader2, Mail, Lock as LockIcon, LogIn } from "lucide-react";
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Loader2, Mail, Lock as LockIcon, LogIn, AlertCircle, ShoppingBag } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeLoginFlow, getBackendStorageKey } from '@/services/backendAuth';
 import { UnverifiedEmailBanner } from '@/components/auth/EmailVerificationNotice';
@@ -22,6 +23,10 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
     onSwitchToRegister
 }) => {
     const { signInWithGoogle, verifyMFAChallenge } = useAuth();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const isShopOnlyQueryError = new URLSearchParams(location.search).get('error') === 'shop_account_only';
+    const [shopOnlyAccountEmail, setShopOnlyAccountEmail] = useState<string | null>(null);
     const [email, setEmail] = useState(() => {
         try {
             return localStorage.getItem(getBackendStorageKey('beeyield', 'savedEmail')) || '';
@@ -54,6 +59,7 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
 
         // Fast synchronous visual update in next animation frame to prevent INP blocking
         setUnverifiedEmail(null);
+        setShopOnlyAccountEmail(null);
         setLoading(true);
 
         requestAnimationFrame(() => {
@@ -68,6 +74,11 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
                         } else if (result.emailNotConfirmed) {
                             setUnverifiedEmail(result.email || trimmedEmail);
                             toast.error('Email verification required', {
+                                description: result.error,
+                            });
+                        } else if (result.code === 'SHOP_ONLY_ACCOUNT') {
+                            setShopOnlyAccountEmail(result.email || trimmedEmail);
+                            toast.error('Shop account detected', {
                                 description: result.error,
                             });
                         } else {
@@ -205,6 +216,55 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
+            {(shopOnlyAccountEmail || isShopOnlyQueryError) && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                            <p className="font-bold text-amber-950">BeeYield Shop Account Detected</p>
+                            <p className="text-amber-900 leading-relaxed">
+                                {shopOnlyAccountEmail ? (
+                                    <>
+                                        <strong>{shopOnlyAccountEmail}</strong> is registered as a BeeYield Shop customer
+                                        account and does not have BeeYield workspace access yet.
+                                    </>
+                                ) : (
+                                    <>
+                                        This email is registered as a BeeYield Shop customer account and does not have
+                                        BeeYield workspace access yet.
+                                    </>
+                                )}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate('/login')}
+                            className="h-8 text-xs font-bold border-amber-300 bg-white hover:bg-amber-100 text-amber-950 gap-1.5"
+                        >
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            Go to Shop Login
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                                if (onSwitchToRegister) {
+                                    onSwitchToRegister();
+                                } else {
+                                    navigate('/beeyield-login?mode=register');
+                                }
+                            }}
+                            className="h-8 text-xs font-bold bg-beeyield-green hover:bg-beeyield-green/90 text-white"
+                        >
+                            Create BeeYield Account
+                        </Button>
+                    </div>
+                </div>
+            )}
             {unverifiedEmail && (
                 <UnverifiedEmailBanner
                     email={unverifiedEmail}

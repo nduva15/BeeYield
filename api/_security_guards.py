@@ -20,7 +20,13 @@ import httpx
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from api._admin_beeyield import _auth_project_candidates, _beeyield_service_key, _beeyield_url, _is_email_verified
+from api._admin_beeyield import (
+    _auth_project_candidates,
+    _beeyield_service_key,
+    _beeyield_url,
+    _is_admin_user_payload,
+    _is_email_verified,
+)
 
 logger = logging.getLogger("beeyield.security")
 
@@ -34,6 +40,9 @@ _DEFAULT_ALLOWED_ORIGINS = {
 
 _SENSITIVE_KEYS = frozenset({"password", "password_hash", "token", "access_token", "refresh_token", "cookie", "authorization", "secret"})
 _RATE_LIMIT_BUCKETS: Dict[str, List[float]] = {}
+_BEEYIELD_ACCESS_CACHE: Dict[str, Tuple[bool, float]] = {}
+_BEEYIELD_ACCESS_CACHE_TTL_S = 60.0
+_SOLE_ADMIN_EMAIL = "timothynduva349@gmail.com"
 
 
 def allowed_cors_origins() -> set[str]:
@@ -187,3 +196,99 @@ async def require_shop_access(
         return None, None, JSONResponse(status_code=403, content={"error": "Shop access denied"}, headers=cors)
 
     return user, membership, None
+
+
+def clear_beeyield_access_cache(user_id: Optional[str] = None) -> None:
+    """Clear cached BeeYield entitlement decisions (all users or a specific `user_id`)."""
+    if user_id is None:
+        _BEEYIELD_ACCESS_CACHE.clear()
+        return
+    _BEEYIELD_ACCESS_CACHE.pop(str(user_id).strip(), None)
+
+
+async def user_has_beeyield_access(user: Dict[str, Any]) -> bool:
+    """
+    Check whether a verified user holds BeeYield dashboard entitlement.
+    Allows verified admins immediately; otherwise checks `public.profiles`
+    (`beeyield_access`, `role`) with a 60s TTL in-memory cache.
+    """
+    if not isinstance(user, dict):
+        return False
+
+    email = str(user.get("email") or "").strip().lower()
+    if _is_admin_user_payload(user) or (email == _SOLE_ADMIN_EMAIL and _is_email_verified(user)):
+        return True
+
+    uid = str(user.get("id") or user.get("sub") or "").strip()
+    if not uid:
+        return False
+
+    now = time.monotonic()
+    cached = _BEEYIELD_ACCESS_CACHE.get(uid)
+    if cached is not None:
+        allowed, cached_at = cached
+        if (now - cached_at) < _BEEYIELD_ACCESS_CACHE_TTL_S:
+            return allowed
+        _BEEYIELD_ACCESS_CACHE.pop(uid, None)
+
+    sb_url = _beeyield_url()
+    sb_key = _beeyield_service_key()
+    if not sb_url or not sb_key:
+        return False
+
+    url = f"{sb_url}/rest/v1/profiles?id=eq.{quote(uid, safe='')}&select=beeyield_access,role&limit=1"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(
+                url,
+                headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}", "Accept": "application/json"},
+            )
+        if resp.status_code != 200:
+            return False
+        rows = resp.json()
+    except Exception:
+        return False
+
+    has_access = False
+    if isinstance(rows, list) and rows:
+        row = rows[0] if isinstance(rows[0], dict) else {}
+        role = str(row.get("role") or "").strip().lower()
+        has_access = (row.get("beeyield_access") is True) or (role in {"admin", "super_admin", "superadmin"})
+
+    if len(_BEEYIELD_ACCESS_CACHE) >= 5000:
+        _BEEYIELD_ACCESS_CACHE.clear()
+    _BEEYIELD_ACCESS_CACHE[uid] = (has_access, now)
+    return has_access
+
+
+async def require_beeyield_user(
+    request: Request,
+    *,
+    _verify_fn: Optional[Any] = None,
+) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    """
+    Enforce authenticated verified user AND BeeYield dashboard entitlement
+    (`public.profiles.beeyield_access = true` or admin role).
+    """
+    verifier = _verify_fn if _verify_fn is not None else require_verified_user
+    user, err = await verifier(request)
+    if err is not None or not user:
+        return None, err
+
+    if await user_has_beeyield_access(user):
+        return user, None
+
+    uid = str(user.get("id") or user.get("sub") or "").strip() or None
+    client_obj = getattr(request, "client", None)
+    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+        client_obj.host if client_obj else ""
+    ) or "unknown"
+    log_security_audit_event("beeyield_access_denied", user_id=uid, ip=ip)
+    return None, JSONResponse(
+        status_code=403,
+        content={
+            "error": "BeeYield dashboard account required",
+            "code": "BEEYIELD_ACCESS_REQUIRED",
+        },
+        headers=strict_cors_headers(request),
+    )

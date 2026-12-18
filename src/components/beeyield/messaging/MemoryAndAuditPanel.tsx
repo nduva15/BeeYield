@@ -146,35 +146,17 @@ export const MemoryAndAuditPanel: React.FC<MemoryAndAuditPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Channel Dispatch Target Selector & Quick-Dispatch Cards */}
+      {/* WhatsApp Dispatch & Quick-Dispatch Cards */}
       <div className="rounded-xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-foreground">Manual Dispatch Channel</h3>
+          <h3 className="text-sm font-bold text-foreground">Manual WhatsApp Dispatch</h3>
           <p className="text-xs text-muted-foreground">
-            Choose which verified channel receives manual briefings and custom updates below.
+            Send on-demand briefings, weather updates, or custom field notes directly to your verified WhatsApp number.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {MESSAGING_CHANNELS.map((ch) => {
-            const chMeta = CHANNEL_META[ch];
-            const active = selectedChannel === ch;
-            return (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => onSelectChannel(ch)}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer',
-                  active
-                    ? 'bg-stone-900 text-white border-stone-900 dark:bg-emerald-600 dark:border-emerald-600'
-                    : 'bg-background border-border text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {chMeta.label}
-              </button>
-            );
-          })}
-        </div>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 w-fit">
+          WhatsApp Only
+        </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -485,43 +467,17 @@ export const MemoryAndAuditPanel: React.FC<MemoryAndAuditPanelProps> = ({
         </div>
       </div>
 
-      {/* Unified Multi-Channel Delivery Log */}
+      {/* WhatsApp Delivery Log */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="p-4 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-foreground">Unified Multi-Channel Delivery Log</h3>
+            <h3 className="text-sm font-bold text-foreground">WhatsApp Delivery Log</h3>
             <p className="text-xs text-muted-foreground">
-              Inbound &amp; outbound messages across all channels ({filteredHistoryMessages.length})
+              Inbound &amp; outbound WhatsApp messages ({filteredHistoryMessages.length})
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Channel filter */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-900 border border-border w-fit">
-              {(
-                [
-                  { id: 'all', label: 'All Channels' },
-                  { id: 'whatsapp', label: 'WhatsApp' },
-                  { id: 'sms', label: 'SMS' },
-                  { id: 'telegram', label: 'Telegram' },
-                  { id: 'imessage', label: 'iMessage' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setChannelFilter(f.id)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
-                    channelFilter === f.id
-                      ? 'bg-white dark:bg-stone-800 text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
 
             {/* Category filter */}
             <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-900 border border-border w-fit">

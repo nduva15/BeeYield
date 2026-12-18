@@ -70,7 +70,7 @@ function generateScientificPollinationPlan({
   const anomalyBlock =
     siteSnapshot && siteSnapshot.anomalies.length > 0
       ? `\n\n#### Active Site Microclimate & Topographic Anomalies\n${siteSnapshot.anomalies
-          .map((a) => `* **[${a.severity.toUpperCase()}] ${a.title}**: ${a.detail} → *Action:* ${a.mitigation}`)
+          .map((a) => `* **[${a.severity.toUpperCase()}] ${a.title} (${a.metric})**: ${a.impact} → *Action:* ${a.mitigation}`)
           .join("\n")}`
       : "";
   const entranceAdvice = siteSnapshot

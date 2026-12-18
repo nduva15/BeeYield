@@ -482,7 +482,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                         fontSize: '12px',
                                         color: 'hsl(var(--foreground))',
                                     }}
-                                    formatter={(val: any, name: string) => [
+                                    formatter={(val: any, name: any) => [
                                         formatKES(Number(val) || 0),
                                         name === 'realized' ? 'Realized Revenue' : 'Pending / Processing',
                                     ]}

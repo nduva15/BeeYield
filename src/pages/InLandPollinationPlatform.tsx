@@ -4,11 +4,10 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
     Mic, Map, LayoutDashboard, ArrowRight, Cpu,
-    Quote, Activity, Mail, ChevronRight,
-    BarChart3, Signal, Play, Globe, Wifi,
-    CheckCircle, Shield, MapPin, Search,
-    Sparkles, Layers, Volume2, Zap, BookOpen,
-    Calculator, Thermometer, TrendingUp, Flower2, Sprout, CheckCircle2, Scale
+    Quote, Activity, ChevronRight,
+    BarChart3, Signal, Play,
+    CheckCircle, Shield, MapPin,
+    Zap, Calculator, Thermometer
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +25,6 @@ const BEEHUB_APIARY_HERO = "/images/beehub/apiary-lavender.jpg";
 const BEEHUB_QUEEN_DETAIL = "/images/beehub/queen-product-detail.png";
 const BEEHUB_SENSE_UNIT = "/images/beehub/sense-unit.png";
 const BEEHUB_DEPLOYED = "/images/beehub/deployed-hive-bees.jpg";
-const BEEYIELD_DASHBOARD = "/images/beehub/beeyield-dashboard.png";
 
 import { SHOWCASE_SLIDES, FEATURE_BADGES } from "@/data/pollinationContent";
 
@@ -137,6 +135,7 @@ const FeatureShowcaseSection = () => {
                             {SHOWCASE_SLIDES.map((slide, i) => (
                                 <button
                                     key={i}
+                                    type="button"
                                     onClick={() => setActiveSlide(i)}
                                     className={`flex items-center gap-4 w-full text-left px-5 py-3 rounded-2xl transition-all ${i === activeSlide
                                             ? "bg-beeyield-green/10 border border-beeyield-green/20"
@@ -334,18 +333,18 @@ const InLandPollination = () => {
                         >
                             <Button
                                 size="lg"
-                                className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-beeyield-green-dark transition-all shadow-xl shadow-beeyield-green/25"
+                                className="shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('in-land-form')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Book Pollination Service <ArrowRight className="ml-2 h-4 w-4" />
+                                Book Pollination Service <ArrowRight className="h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
                                 variant="outline"
-                                className="h-14 px-10 border-neutral-200 text-neutral-900 font-bold text-xs rounded-2xl hover:bg-neutral-50 transition-all shadow-sm"
+                                className="border-neutral-200 text-neutral-900 hover:bg-neutral-50 shadow-sm"
                                 asChild
                             >
-                                <Link to="/precision-pollination"><Play className="h-4 w-4 mr-2" /> View Hive Sensors</Link>
+                                <Link to="/precision-pollination"><Play className="h-4 w-4" /> View Hive Sensors</Link>
                             </Button>
                         </motion.div>
                     </div>
@@ -589,8 +588,9 @@ const InLandPollination = () => {
                         {INLAND_DASHBOARD_SCREENS.map((screen, idx) => (
                             <button
                                 key={screen.id}
+                                type="button"
                                 onClick={() => setActiveInlandScreenIdx(idx)}
-                                className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${activeInlandScreenIdx === idx
+                                className={`min-h-[36px] px-4 py-2 rounded-full text-xs font-bold transition-all ${activeInlandScreenIdx === idx
                                         ? "bg-beeyield-green text-white shadow-md shadow-beeyield-green/20"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                     }`}
@@ -806,11 +806,11 @@ const InLandPollination = () => {
                         Start getting actionable data on your pollination efficacy today. Fill in some basic information and we'll be in touch shortly.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                        <Button size="lg" className="h-16 px-12 bg-beeyield-green text-neutral-900 font-bold text-sm rounded-2xl hover:bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95" asChild>
-                            <Link to="/contact">Contact Us Today <ArrowRight className="ml-2 h-5 w-5" /></Link>
+                        <Button size="lg" className="shadow-xl shadow-beeyield-green/25" asChild>
+                            <Link to="/contact">Contact Us Today <ArrowRight className="h-4 w-4" /></Link>
                         </Button>
-                        <Button size="lg" variant="outline" className="h-16 px-12 border-white/20 text-neutral-900 font-bold text-sm rounded-2xl hover:bg-white/10 transition-all" asChild>
-                            <Link to="/precision-pollination">Explore In-Hive Solution <ChevronRight className="ml-2 h-5 w-5" /></Link>
+                        <Button size="lg" variant="outline" className="border-beeyield-green/30 bg-white/85 text-neutral-900 hover:bg-white hover:border-beeyield-green" asChild>
+                            <Link to="/precision-pollination">Explore In-Hive Solution <ChevronRight className="h-4 w-4" /></Link>
                         </Button>
                     </div>
                 </div>

@@ -26,7 +26,6 @@ import type {
 } from '@/services/cebaMessagingService';
 import {
   CHANNEL_META,
-  MESSAGING_CHANNELS,
   formatHourLabel,
   getProviderBadgeMeta,
 } from '@/components/beeyield/messaging/messagingUtils';
@@ -52,7 +51,6 @@ export interface ChannelSetupPanelProps {
 
 export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
   selectedChannel,
-  onSelectChannel,
   bindingsByChannel,
   providersByChannel,
   savingSettings,
@@ -113,6 +111,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
       selectedChannel,
       {
         preferred_language: binding.preferred_language,
+        voice_reply_enabled: Boolean(binding.voice_reply_enabled),
         enabled: binding.enabled,
         proactive_enabled: binding.proactive_enabled,
         daily_briefing_enabled: binding.daily_briefing_enabled,
@@ -138,6 +137,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
       | 'hive_alerts_enabled'
       | 'hourly_report_enabled'
       | 'ceba_chat_enabled'
+      | 'voice_reply_enabled'
     >;
     title: string;
     description: string;
@@ -179,68 +179,16 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
       title: `2-Way CEBA AI Chat on ${meta.shortLabel}`,
       description: 'Ask CEBA questions, log inspections, add notes, create tasks, and save memories from your thread.',
     },
+    {
+      key: 'voice_reply_enabled',
+      title: 'Voice-Note Replies',
+      description: 'Reply with WhatsApp voice notes for hands-free field listening',
+    },
   ];
 
   return (
     <div className="space-y-5">
-      {/* Multi-Channel Selector Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {MESSAGING_CHANNELS.map((ch) => {
-          const chMeta = CHANNEL_META[ch];
-          const ChIcon = chMeta.icon;
-          const chBinding = bindingsByChannel[ch];
-          const chProvider = providersByChannel[ch];
-          const chLive = Boolean(chProvider?.configured && chProvider.provider !== 'dry_run');
-          const active = selectedChannel === ch;
-
-          return (
-            <button
-              key={ch}
-              type="button"
-              onClick={() => onSelectChannel(ch)}
-              className={cn(
-                'text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2.5',
-                active
-                  ? 'border-emerald-500/60 bg-emerald-50/40 dark:bg-emerald-950/25 ring-2 ring-emerald-500/20'
-                  : 'border-border bg-card hover:bg-muted/40'
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
-                  <ChIcon className={cn('w-4 h-4', chMeta.accentText)} />
-                  <span>{chMeta.label}</span>
-                </span>
-                <span
-                  className={cn(
-                    'px-2 py-0.5 rounded-full text-[10px] font-semibold border',
-                    chBinding.verified
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/60'
-                      : chBinding.address
-                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700/60'
-                        : 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-200 dark:border-stone-700'
-                  )}
-                >
-                  {chBinding.verified ? 'Verified' : chBinding.address ? 'Pending' : 'Unlinked'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                <span className="truncate font-mono">
-                  {chBinding.address || 'Not configured'}
-                </span>
-                <span className="inline-flex items-center gap-1 shrink-0">
-                  <Radio
-                    className={cn('w-3 h-3', chLive ? 'text-emerald-500' : 'text-amber-500')}
-                  />
-                  <span>{chLive ? 'Live' : 'Dry-Run'}</span>
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Selected Channel Configuration Grid */}
+      {/* Selected WhatsApp Channel Configuration Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Column: Address Linking, Verification & Schedule */}
         <div className="lg:col-span-5 space-y-5">
@@ -270,6 +218,19 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
                 )}
               />
               <span>{providerMeta.label}</span>
+            </div>
+
+            {/* Compact Meta 2026 Compliance Badge */}
+            <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/25 px-3 py-2 flex items-start gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 leading-tight">
+                  Meta 2026 Business AI Compliant
+                </p>
+                <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90 leading-snug">
+                  Apiculture-scoped AI · Zero training on WhatsApp chats · Agronomist handoff enabled
+                </p>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -389,6 +350,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
                     <SelectItem value="auto">Auto (Match message)</SelectItem>
                     <SelectItem value="en">English (en)</SelectItem>
                     <SelectItem value="sw">Kiswahili (sw)</SelectItem>
+                    <SelectItem value="sheng">Sheng (sheng)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

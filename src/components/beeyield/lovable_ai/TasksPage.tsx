@@ -584,26 +584,32 @@ Provide concise, bulleted steps:
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="p-2 rounded-xl border border-border hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
+            className="h-10 w-10 rounded-xl border border-border hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors shrink-0"
             title="Refresh Tasks"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-honey" : ""}`} />
           </button>
           <button
+            type="button"
             onClick={() => {
               setEditingId(null);
               setDraft({ ...EMPTY_DRAFT });
               setAiText("");
               setShowForm((s) => !s);
             }}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all border border-emerald-500/40"
+            className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all border border-[#1B9157]/30"
             title="Add Task"
           >
             <Plus className="w-4 h-4 text-white stroke-[2.5]" />
             <span className="text-white">Add Task</span>
           </button>
           {!embedded && onClose && (
-            <button onClick={onClose} aria-label="Close" className="p-2 rounded-lg border border-border hover:bg-card">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="h-10 w-10 rounded-xl border border-border hover:bg-card inline-flex items-center justify-center transition-colors shrink-0"
+            >
               <X className="w-4 h-4" />
             </button>
           )}
@@ -627,13 +633,14 @@ Provide concise, bulleted steps:
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               setEditingId(null);
               setDraft({ ...EMPTY_DRAFT });
               setAiText("");
               setShowForm(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all border border-emerald-400/50 whitespace-nowrap shrink-0"
+            className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all border border-[#1B9157]/30 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 text-white stroke-[2.5]" />
             <span className="text-white">Add Task</span>
@@ -663,13 +670,13 @@ Provide concise, bulleted steps:
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search tasks by title, category, apiary, or notes..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground focus:border-honey focus:outline-none"
+              className="h-10 w-full pl-9 pr-3 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:border-honey focus:outline-none"
             />
           </div>
 
@@ -677,10 +684,11 @@ Provide concise, bulleted steps:
             {["all", "pending", "in_progress", "completed"].map((st) => (
               <button
                 key={st}
+                type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize whitespace-nowrap transition-colors border ${
+                className={`h-9 px-3 rounded-xl text-xs font-semibold capitalize whitespace-nowrap transition-colors border ${
                   statusFilter === st
-                    ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey font-semibold"
+                    ? "bg-[#1B9157] hover:bg-[#157a48] text-white shadow-sm border-[#1B9157]/30"
                     : "border-border text-muted-foreground hover:text-foreground hover:bg-card"
                 }`}
               >
@@ -698,8 +706,9 @@ Provide concise, bulleted steps:
           {["all", "high", "medium", "low"].map((p) => (
             <button
               key={p}
+              type="button"
               onClick={() => setPriorityFilter(p)}
-              className={`px-2 py-0.5 rounded-md text-xs capitalize border transition-colors ${
+              className={`h-9 px-3 rounded-xl text-xs capitalize border transition-colors ${
                 priorityFilter === p
                   ? "bg-honey/20 border-honey text-honey font-bold"
                   : "bg-card border-border text-muted-foreground hover:border-honey/40"
@@ -715,7 +724,7 @@ Provide concise, bulleted steps:
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-2 py-1 rounded-md text-xs bg-card border border-border text-foreground focus:border-honey focus:outline-none"
+            className="h-9 px-3 rounded-xl text-xs bg-card border border-border text-foreground focus:border-honey focus:outline-none"
           >
             <option value="all">All Categories</option>
             {CATEGORIES.map((c) => (
@@ -889,7 +898,7 @@ Provide concise, bulleted steps:
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
             <button
               type="button"
               onClick={() => {
@@ -897,16 +906,16 @@ Provide concise, bulleted steps:
                 setEditingId(null);
                 setDraft({ ...EMPTY_DRAFT });
               }}
-              className="px-3.5 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted"
+              className="h-10 px-4 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md border border-emerald-500/40"
+              className="h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#12663c] text-white font-semibold text-sm inline-flex items-center gap-1.5 shadow-sm border border-[#1B9157]/30 disabled:opacity-60 transition-colors"
             >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               {editingId ? "Update Task" : "Save Task"}
             </button>
           </div>
@@ -926,13 +935,14 @@ Provide concise, bulleted steps:
               : "Keep your apiary operations organized. Add inspections, syrup feeding, treatments, or queen checks to your schedule."}
           </p>
           <button
+            type="button"
             onClick={() => {
               setEditingId(null);
               setDraft({ ...EMPTY_DRAFT });
               setAiText("");
               setShowForm(true);
             }}
-            className="mt-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2 shadow-md border border-emerald-500/40"
+            className="mt-2 h-10 px-5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm border border-[#1B9157]/30 transition-colors"
           >
             <Plus className="w-4 h-4" /> Add Task
           </button>
@@ -1032,9 +1042,9 @@ Provide concise, bulleted steps:
                       <button
                         type="button"
                         onClick={() => setExpandedAiTaskId((prev) => (prev === t.id ? null : t.id))}
-                        className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-colors ${
+                        className={`h-9 px-2.5 rounded-xl border text-xs inline-flex items-center gap-1 transition-colors ${
                           expandedAiTaskId === t.id
-                            ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey font-bold"
+                            ? "bg-[#1B9157] hover:bg-[#157a48] text-white font-bold shadow-sm border-[#1B9157]/30"
                             : "border-border text-honey hover:bg-honey/10"
                         }`}
                         title="View AI Instructions"
@@ -1047,7 +1057,7 @@ Provide concise, bulleted steps:
                     <button
                       type="button"
                       onClick={() => startEdit(t)}
-                      className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                      className="h-9 w-9 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center justify-center transition-colors"
                       title="Edit Task"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -1056,7 +1066,7 @@ Provide concise, bulleted steps:
                     <button
                       type="button"
                       onClick={() => setDeleteTaskId(t.id)}
-                      className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="h-9 w-9 rounded-xl border border-border text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 inline-flex items-center justify-center transition-colors"
                       title="Delete Task"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

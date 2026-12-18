@@ -27,10 +27,18 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { submitContactForm } from "@/services/contactService";
+import {
+  FORM_CARD_CLASS,
+  FORM_INPUT_CLASS,
+  FORM_LABEL_CLASS,
+  FORM_SUBMIT_BUTTON_CLASS,
+  FormSuccessState,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 export const richFloraData = [
   {
@@ -890,7 +898,7 @@ export default function PandaMitiPage() {
         className="scroll-mt-20 py-16 md:py-20 bg-[#FAFAF8]"
       >
         <div className="container mx-auto px-4 max-w-4xl">
-          <div className="rounded-3xl bg-white border border-neutral-200 p-6 md:p-12 shadow-sm">
+          <div className={`${FORM_CARD_CLASS} p-6 md:p-10`}>
             <div className="text-center max-w-2xl mx-auto space-y-3 mb-8">
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green">
                 <Leaf className="w-6 h-6" />
@@ -909,31 +917,17 @@ export default function PandaMitiPage() {
             </div>
 
             {pledgeSubmitted ? (
-              <div className="max-w-md mx-auto p-6 rounded-2xl bg-[#FAFAF8] border border-beeyield-green/30 text-center space-y-3">
-                <CheckCircle2 className="w-10 h-10 text-beeyield-green mx-auto" />
-                <h3 className="text-lg font-bold text-neutral-900">
-                  Pledge Received
-                </h3>
-                <p className="text-sm text-neutral-600 font-normal leading-relaxed">
-                  Thank you for supporting Project Panda Miti. Our Kibwezi field
-                  team will reach out with planting-corridor details and nursery
-                  updates.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setPledgeSubmitted(false);
-                    setDonorName("");
-                    setDonorEmail("");
-                    setOrganization("");
-                  }}
-                  className="rounded-xl border-neutral-300 font-bold"
-                >
-                  Submit Another Pledge
-                </Button>
-              </div>
+              <FormSuccessState
+                title="Pledge Received"
+                description="Thank you for supporting Project Panda Miti. Our Kibwezi field team will reach out with planting-corridor details and nursery updates."
+                actionLabel="Submit Another Pledge"
+                onReset={() => {
+                  setPledgeSubmitted(false);
+                  setDonorName("");
+                  setDonorEmail("");
+                  setOrganization("");
+                }}
+              />
             ) : (
               <form
                 onSubmit={handlePledgeSubmit}
@@ -983,36 +977,54 @@ export default function PandaMitiPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    placeholder="Full Name *"
-                    value={donorName}
-                    onChange={(e) => setDonorName(e.target.value)}
-                    required
-                    className="rounded-xl bg-white border-neutral-300"
-                  />
-                  <Input
-                    type="email"
-                    placeholder="Email Address *"
-                    value={donorEmail}
-                    onChange={(e) => setDonorEmail(e.target.value)}
-                    required
-                    className="rounded-xl bg-white border-neutral-300"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="panda-donor-name" className={FORM_LABEL_CLASS}>
+                      Full Name *
+                    </Label>
+                    <Input
+                      id="panda-donor-name"
+                      placeholder="Amina Mwangi"
+                      value={donorName}
+                      onChange={(e) => setDonorName(e.target.value)}
+                      required
+                      className={FORM_INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="panda-donor-email" className={FORM_LABEL_CLASS}>
+                      Email Address *
+                    </Label>
+                    <Input
+                      id="panda-donor-email"
+                      type="email"
+                      placeholder="amina@example.com"
+                      value={donorEmail}
+                      onChange={(e) => setDonorEmail(e.target.value)}
+                      required
+                      className={FORM_INPUT_CLASS}
+                    />
+                  </div>
                 </div>
 
-                <Input
-                  placeholder="Organization / Company (optional)"
-                  value={organization}
-                  onChange={(e) => setOrganization(e.target.value)}
-                  className="rounded-xl bg-white border-neutral-300"
-                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="panda-organization" className={FORM_LABEL_CLASS}>
+                    Organization / Company (optional)
+                  </Label>
+                  <Input
+                    id="panda-organization"
+                    placeholder="Organization or Individual"
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    className={FORM_INPUT_CLASS}
+                  />
+                </div>
 
                 <Button
                   type="submit"
                   size="lg"
                   disabled={submitting}
-                  className="w-full rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold h-12"
+                  className={FORM_SUBMIT_BUTTON_CLASS}
                 >
                   {submitting
                     ? "Submitting Pledge..."

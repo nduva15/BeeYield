@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   X, Plug, ShoppingBag, Receipt, Calculator, Loader2, RefreshCw, Save,
   CheckCircle2, AlertCircle, Unplug, ExternalLink, KeyRound, ListChecks, ShieldCheck,
+  MessageCircle, ArrowRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -269,6 +271,42 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
             <X className="w-4 h-4" />
           </button>
         )}
+      </div>
+
+      {/* Featured CEBA AI on WhatsApp Integration Card */}
+      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-gradient-to-r from-emerald-50/80 via-card to-card dark:from-emerald-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-[#25D366]/15 border border-[#25D366]/40 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
+            <MessageCircle className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-foreground">CEBA AI on WhatsApp</h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                WhatsApp Only · Poke-Style
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground max-w-xl">
+              Connect farmers directly on WhatsApp via QR code, downloadable contact card (.vcf), or 1-tap connect links for proactive apiary, pollination &amp; weather alerts.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to="/whatsapp"
+            className="h-9 px-3.5 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <span>Public Setup Page</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            to="/beeyield-dashboard?tab=whatsapp"
+            className="h-9 px-3.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <span>Configure WhatsApp</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       {/* Provider cards */}

@@ -14,12 +14,14 @@ interface ShopLoginFormProps {
     onSuccess?: () => void;
     onForgotPassword?: () => void;
     onSwitchToRegister?: () => void;
+    returnTo?: string;
 }
 
 const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
     onSuccess,
     onForgotPassword,
-    onSwitchToRegister
+    onSwitchToRegister,
+    returnTo = '/shop-dashboard',
 }) => {
     const { signInWithGoogle, verifyMFAChallenge } = useAuth();
     const [email, setEmail] = useState(() => localStorage.getItem(getBackendStorageKey('shop', 'savedEmail')) || '');
@@ -96,8 +98,8 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
     const handleGoogleSignIn = async () => {
         setGoogleLoading(true);
         try {
-            const redirectTo = buildAuthCallbackUrl({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'login' });
-            persistAuthRedirectState({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'login' });
+            const redirectTo = buildAuthCallbackUrl({ backend: 'shop', returnTo, intent: 'login' });
+            persistAuthRedirectState({ backend: 'shop', returnTo, intent: 'login' });
 
             const { error } = await signInWithGoogle(undefined, 'shop', { redirectTo });
             if (error) {
@@ -110,7 +112,7 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
         }
     };
 
-    if (showMFAInput || false) {
+    if (showMFAInput) {
         return (
             <form onSubmit={handleMFAVerify} className="space-y-6">
                 <div className="text-center space-y-2">
@@ -167,7 +169,7 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
                 <UnverifiedEmailBanner
                     email={unverifiedEmail}
                     backend="shop"
-                    returnTo="/shop-dashboard"
+                    returnTo={returnTo}
                 />
             )}
             <Button

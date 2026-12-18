@@ -4,30 +4,82 @@ import type { PaymentMethod } from "./shopService";
 export interface ShopCard {
   id: string;
   user_id?: string;
-  type: "card" | "shop_honey_card" | "mpesa";
-  provider: string; // "Visa" | "Mastercard" | "BeeYield Honey Card" | "M-Pesa"
+  type: "card" | "mpesa";
+  provider: string; // "Visa" | "Mastercard" | "M-Pesa"
   brand: string;
   last4: string;
   cardNumberMasked?: string;
-  cardNumberFull?: string;
   card_holder_name: string;
   expiry: string;
   expiry_month?: number;
   expiry_year?: number;
-  cvvMasked?: string;
+  stripe_payment_method_id?: string;
   is_default: boolean;
   status: "active" | "frozen";
-  balance_kes?: number;
-  spending_limit_kes?: number;
-  tier?: "Gold Member" | "Wholesale Partner" | "Standard Forager";
   created_at?: string;
   backend_source?: "supabase_shop" | "api_shop_backend" | "local_vault";
 }
 
 const STORAGE_KEY_SHOP_CARDS = "shop_vaulted_cards";
-const STORAGE_KEY_SHOP_BALANCE = "shop_card_balance_kes";
 
-const DEFAULT_SHOP_CARDS: ShopCard[] = [];
+function formatExpiryFromParts(month?: unknown, year?: unknown): string {
+  const m = Number(month);
+  const y = Number(year);
+  if (!Number.isFinite(m) || m < 1 || m > 12 || !Number.isFinite(y) || y <= 0) {
+    return "";
+  }
+  const yy = String(y).slice(-2).padStart(2, "0");
+  return `${String(m).padStart(2, "0")}/${yy}`;
+}
+
+/**
+ * Strip any legacy PCI-sensitive fields (raw PAN, CVV) or synthetic demo records
+ * before reading or persisting tokenized card metadata.
+ */
+function sanitizeShopCard(raw: any): ShopCard | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (
+    String(raw.id || "").includes("honey_gold_01") ||
+    String(raw.id || "").includes("visa_retail_02") ||
+    raw.card_holder_name === "Grace Wanjiku"
+  ) {
+    return null;
+  }
+
+  const last4 = String(raw.last4 || "").replace(/\D/g, "").slice(-4);
+  if (last4.length !== 4) {
+    return null;
+  }
+
+  const expiry =
+    typeof raw.expiry === "string" && raw.expiry.trim()
+      ? raw.expiry.trim()
+      : formatExpiryFromParts(raw.expiry_month, raw.expiry_year);
+
+  const brand = String(raw.brand || raw.provider || "Card").trim() || "Card";
+  const type: "card" | "mpesa" = raw.type === "mpesa" ? "mpesa" : "card";
+
+  return {
+    id: String(raw.id || raw.stripe_payment_method_id || `pm_${last4}`),
+    user_id: raw.user_id ? String(raw.user_id) : undefined,
+    type,
+    provider: String(raw.provider || brand),
+    brand,
+    last4,
+    cardNumberMasked: `•••• •••• •••• ${last4}`,
+    card_holder_name: typeof raw.card_holder_name === "string" ? raw.card_holder_name.trim() : "",
+    expiry,
+    expiry_month: raw.expiry_month ? Number(raw.expiry_month) : undefined,
+    expiry_year: raw.expiry_year ? Number(raw.expiry_year) : undefined,
+    stripe_payment_method_id: raw.stripe_payment_method_id
+      ? String(raw.stripe_payment_method_id)
+      : undefined,
+    is_default: Boolean(raw.is_default),
+    status: raw.status === "frozen" ? "frozen" : "active",
+    created_at: raw.created_at ? String(raw.created_at) : undefined,
+    backend_source: raw.backend_source,
+  };
+}
 
 export function getLocalShopCards(): ShopCard[] {
   if (typeof window === "undefined") return [];
@@ -35,15 +87,23 @@ export function getLocalShopCards(): ShopCard[] {
     const raw = localStorage.getItem(STORAGE_KEY_SHOP_CARDS);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    const cleaned = Array.isArray(parsed)
-      ? parsed.filter(
-          (c: any) =>
-            !c?.id?.includes("honey_gold_01") &&
-            !c?.id?.includes("visa_retail_02") &&
-            c?.card_holder_name !== "Grace Wanjiku"
-        )
-      : [];
-    if (cleaned.length !== (parsed?.length || 0)) {
+    if (!Array.isArray(parsed)) {
+      localStorage.removeItem(STORAGE_KEY_SHOP_CARDS);
+      return [];
+    }
+
+    const hadUnsafeFields = parsed.some(
+      (c: any) =>
+        c &&
+        typeof c === "object" &&
+        ("cardNumberFull" in c || "cvvMasked" in c || "cvv" in c || "cvc" in c || "balance_kes" in c)
+    );
+
+    const cleaned = parsed
+      .map(sanitizeShopCard)
+      .filter((c): c is ShopCard => c !== null);
+
+    if (hadUnsafeFields || cleaned.length !== parsed.length) {
       localStorage.setItem(STORAGE_KEY_SHOP_CARDS, JSON.stringify(cleaned));
     }
     return cleaned;
@@ -55,14 +115,17 @@ export function getLocalShopCards(): ShopCard[] {
 export function saveLocalShopCards(cards: ShopCard[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY_SHOP_CARDS, JSON.stringify(cards));
+    const sanitized = cards
+      .map(sanitizeShopCard)
+      .filter((c): c is ShopCard => c !== null);
+    localStorage.setItem(STORAGE_KEY_SHOP_CARDS, JSON.stringify(sanitized));
   } catch (e) {
-    console.warn("Failed to persist shop cards to local storage:", e);
+    console.warn("Failed to persist tokenized shop cards to local storage:", e);
   }
 }
 
 /**
- * Fetch cards for the current shop user using the dedicated Shop Backend and Supabase Shop Database
+ * Fetch tokenized payment cards for the current shop user from the Shop Backend and Supabase.
  */
 export async function getShopCards(shopUserId?: string): Promise<ShopCard[]> {
   const localCards = getLocalShopCards();
@@ -80,9 +143,10 @@ export async function getShopCards(shopUserId?: string): Promise<ShopCard[]> {
     });
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data.cards) && data.cards.length > 0) {
-        data.cards.forEach((card: ShopCard) => {
-          cardMap.set(card.id, { ...card, backend_source: "api_shop_backend" });
+      if (Array.isArray(data.cards)) {
+        data.cards.forEach((rawCard: any) => {
+          const sanitized = sanitizeShopCard({ ...rawCard, backend_source: "api_shop_backend" });
+          if (sanitized) cardMap.set(sanitized.id, sanitized);
         });
       }
     }
@@ -90,49 +154,55 @@ export async function getShopCards(shopUserId?: string): Promise<ShopCard[]> {
     // Backend API fetch failed; proceed to direct Supabase database
   }
 
-  // 2. Query Dedicated Supabase Shop Database
-  try {
-    // A. Query Supabase Shop `shop_cards` or `payment_methods` table
-    const { data: dbCards, error: dbErr } = await (supabaseShop as any)
-      .from("shop_cards")
-      .select("*")
-      .order("is_default", { ascending: false });
+  // 2. Query Dedicated Supabase Shop Database (tokenized payment_methods & shop_cards)
+  if (supabaseShop) {
+    try {
+      const { data: pmRows, error: pmErr } = await (supabaseShop as any)
+        .from("payment_methods")
+        .select("id, user_id, type, provider, brand, last4, expiry, expiry_month, expiry_year, card_holder_name, stripe_payment_method_id, is_default, status, created_at")
+        .eq("type", "card")
+        .order("is_default", { ascending: false });
 
-    if (!dbErr && Array.isArray(dbCards) && dbCards.length > 0) {
-      dbCards.forEach((row: any) => {
-        cardMap.set(row.id, {
-          id: row.id,
-          user_id: row.user_id,
-          type: row.type || "card",
-          provider: row.provider || row.brand || "Card",
-          brand: row.brand || row.provider || "Visa",
-          last4: row.last4 || "4242",
-          cardNumberMasked: `•••• •••• •••• ${row.last4 || "4242"}`,
-          card_holder_name: row.card_holder_name || "Shop Customer",
-          expiry: row.expiry || "12/28",
-          expiry_month: row.expiry_month,
-          expiry_year: row.expiry_year,
-          is_default: Boolean(row.is_default),
-          status: row.status === "frozen" ? "frozen" : "active",
-          balance_kes: Number(row.balance_kes) || 0,
-          spending_limit_kes: Number(row.spending_limit_kes) || 100000,
-          tier: row.tier || "Gold Member",
-          created_at: row.created_at,
-          backend_source: "supabase_shop",
+      if (!pmErr && Array.isArray(pmRows)) {
+        pmRows.forEach((row: any) => {
+          const sanitized = sanitizeShopCard({ ...row, backend_source: "supabase_shop" });
+          if (sanitized) cardMap.set(sanitized.id, sanitized);
         });
-      });
-    }
-
-    // B. Check Supabase Shop auth metadata
-    const { data: authData } = await supabaseShop.auth.getUser();
-    if (authData?.user?.user_metadata?.shop_cards) {
-      const metaCards = authData.user.user_metadata.shop_cards;
-      if (Array.isArray(metaCards)) {
-        metaCards.forEach((c: ShopCard) => cardMap.set(c.id, c));
       }
+
+      const { data: dbCards, error: dbErr } = await (supabaseShop as any)
+        .from("shop_cards")
+        .select("id, user_id, type, provider, brand, last4, expiry, expiry_month, expiry_year, card_holder_name, stripe_payment_method_id, is_default, status, created_at")
+        .order("is_default", { ascending: false });
+
+      if (!dbErr && Array.isArray(dbCards)) {
+        dbCards.forEach((row: any) => {
+          const sanitized = sanitizeShopCard({ ...row, backend_source: "supabase_shop" });
+          if (sanitized) cardMap.set(sanitized.id, sanitized);
+        });
+      }
+
+      const { data: authData } = await supabaseShop.auth.getUser();
+      const metaMethods = authData?.user?.user_metadata?.payment_methods;
+      if (Array.isArray(metaMethods)) {
+        metaMethods.forEach((c: any) => {
+          if (c?.type === "card" || c?.last4) {
+            const sanitized = sanitizeShopCard({ ...c, backend_source: "supabase_shop" });
+            if (sanitized) cardMap.set(sanitized.id, sanitized);
+          }
+        });
+      }
+
+      const metaCards = authData?.user?.user_metadata?.shop_cards;
+      if (Array.isArray(metaCards)) {
+        metaCards.forEach((c: any) => {
+          const sanitized = sanitizeShopCard({ ...c, backend_source: "supabase_shop" });
+          if (sanitized) cardMap.set(sanitized.id, sanitized);
+        });
+      }
+    } catch (err) {
+      console.warn("Direct Supabase Shop DB query error:", err);
     }
-  } catch (err) {
-    console.warn("Direct Supabase Shop DB query error:", err);
   }
 
   const result = Array.from(cardMap.values()).sort((a, b) => {
@@ -146,45 +216,40 @@ export async function getShopCards(shopUserId?: string): Promise<ShopCard[]> {
 }
 
 /**
- * Add a new card into the Shop Database & Backend
+ * Save a tokenized card reference (brand, last4, expiry, stripe_payment_method_id) to the Shop Database.
+ * Raw PANs and CVVs are strictly rejected.
  */
 export async function addShopCard(cardInput: Partial<ShopCard>): Promise<ShopCard> {
-  const rawNumber = (cardInput.cardNumberFull || cardInput.cardNumberMasked || "").replace(/\s+/g, "");
-  const last4 = rawNumber.length >= 4 ? rawNumber.slice(-4) : cardInput.last4 || "4242";
-
-  let brand = cardInput.brand || cardInput.provider;
-  if (rawNumber) {
-    if (/^4/.test(rawNumber)) brand = "Visa";
-    else if (/^(5[1-5]|2[2-7])/.test(rawNumber)) brand = "Mastercard";
-    else if (/^3[47]/.test(rawNumber)) brand = "American Express";
-    else if (/^6(011|5)/.test(rawNumber)) brand = "Discover";
+  const last4 = String(cardInput.last4 || "").replace(/\D/g, "").slice(-4);
+  if (last4.length !== 4) {
+    throw new Error("Only tokenized card references with a valid 4-digit last4 can be stored.");
   }
-  if (!brand) brand = cardInput.type === "shop_honey_card" ? "BeeYield Pay" : "Visa";
+
+  const brand = String(cardInput.brand || cardInput.provider || "Card").trim() || "Card";
+  const expiry =
+    typeof cardInput.expiry === "string" && cardInput.expiry.trim()
+      ? cardInput.expiry.trim()
+      : formatExpiryFromParts(cardInput.expiry_month, cardInput.expiry_year);
 
   const newCard: ShopCard = {
-    id: cardInput.id || `card_shop_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    id: cardInput.id || cardInput.stripe_payment_method_id || `pm_shop_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     user_id: cardInput.user_id,
-    type: cardInput.type || (brand === "BeeYield Pay" ? "shop_honey_card" : "card"),
-    provider: brand === "BeeYield Pay" ? "BeeYield Honey Card" : brand,
+    type: cardInput.type === "mpesa" ? "mpesa" : "card",
+    provider: cardInput.provider || brand,
     brand,
     last4,
     cardNumberMasked: `•••• •••• •••• ${last4}`,
-    cardNumberFull: rawNumber || `4242 0000 0000 ${last4}`,
-    card_holder_name: cardInput.card_holder_name || "Valued Shop Customer",
-    expiry: cardInput.expiry || "12/28",
-    expiry_month: cardInput.expiry_month || 12,
-    expiry_year: cardInput.expiry_year || 2028,
-    cvvMasked: "•••",
+    card_holder_name: (cardInput.card_holder_name || "").trim(),
+    expiry,
+    expiry_month: cardInput.expiry_month,
+    expiry_year: cardInput.expiry_year,
+    stripe_payment_method_id: cardInput.stripe_payment_method_id,
     is_default: Boolean(cardInput.is_default),
     status: "active",
-    balance_kes: cardInput.balance_kes ?? 10000,
-    spending_limit_kes: cardInput.spending_limit_kes ?? 100000,
-    tier: cardInput.tier || "Gold Member",
     created_at: new Date().toISOString(),
     backend_source: isDedicatedShopBackendConfigured ? "supabase_shop" : "local_vault",
   };
 
-  // 1. Send to Shop Backend API
   try {
     await fetch("/api/shop/cards", {
       method: "POST",
@@ -195,42 +260,45 @@ export async function addShopCard(cardInput: Partial<ShopCard>): Promise<ShopCar
     // API endpoint might be offline; continue to database
   }
 
-  // 2. Persist directly into Supabase Shop Database
-  try {
-    await (supabaseShop as any).from("shop_cards").insert([
-      {
-        id: newCard.id,
-        user_id: newCard.user_id,
-        type: newCard.type,
-        provider: newCard.provider,
-        brand: newCard.brand,
-        last4: newCard.last4,
-        card_holder_name: newCard.card_holder_name,
-        expiry: newCard.expiry,
-        is_default: newCard.is_default,
-        status: newCard.status,
-        balance_kes: newCard.balance_kes,
-        spending_limit_kes: newCard.spending_limit_kes,
-        tier: newCard.tier,
-      },
-    ]);
-  } catch (_) {
-    // Table may not exist yet in cloud Postgres; metadata fallback below handles it
+  if (supabaseShop) {
+    try {
+      await (supabaseShop as any).from("shop_cards").insert([
+        {
+          id: newCard.id,
+          user_id: newCard.user_id,
+          type: newCard.type,
+          provider: newCard.provider,
+          brand: newCard.brand,
+          last4: newCard.last4,
+          card_holder_name: newCard.card_holder_name,
+          expiry: newCard.expiry,
+          expiry_month: newCard.expiry_month,
+          expiry_year: newCard.expiry_year,
+          stripe_payment_method_id: newCard.stripe_payment_method_id,
+          is_default: newCard.is_default,
+          status: newCard.status,
+        },
+      ]);
+    } catch {
+      // Table may not exist in all environments
+    }
+
+    try {
+      const { data: authData } = await supabaseShop.auth.getUser();
+      if (authData?.user) {
+        const existing = Array.isArray(authData.user.user_metadata?.shop_cards)
+          ? authData.user.user_metadata.shop_cards.map(sanitizeShopCard).filter(Boolean)
+          : [];
+        const updated = [newCard, ...existing.filter((c: any) => c.id !== newCard.id)];
+        await supabaseShop.auth.updateUser({
+          data: { shop_cards: updated },
+        });
+      }
+    } catch {
+      // non-blocking
+    }
   }
 
-  // 3. Persist to Supabase Shop User Metadata
-  try {
-    const { data: authData } = await supabaseShop.auth.getUser();
-    if (authData?.user) {
-      const existing = authData.user.user_metadata?.shop_cards || [];
-      const updated = [newCard, ...existing.filter((c: any) => c.id !== newCard.id)];
-      await supabaseShop.auth.updateUser({
-        data: { shop_cards: updated },
-      });
-    }
-  } catch (_) {}
-
-  // 4. Update isolated local storage
   const current = getLocalShopCards();
   const adjusted = newCard.is_default ? current.map((c) => ({ ...c, is_default: false })) : current;
   const nextList = [newCard, ...adjusted.filter((c) => c.id !== newCard.id)];
@@ -240,45 +308,7 @@ export async function addShopCard(cardInput: Partial<ShopCard>): Promise<ShopCar
 }
 
 /**
- * Top up / deposit funds into the shop card balance in the database
- */
-export async function topUpShopCardBalance(cardId: string, amountKes: number): Promise<ShopCard | null> {
-  const cards = getLocalShopCards();
-  const target = cards.find((c) => c.id === cardId);
-  if (!target) return null;
-
-  const newBalance = (target.balance_kes || 0) + amountKes;
-  const updatedCard: ShopCard = {
-    ...target,
-    balance_kes: newBalance,
-  };
-
-  // 1. Backend API
-  try {
-    await fetch("/api/shop/cards", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cardId, action: "top_up", amountKes, balance_kes: newBalance }),
-    });
-  } catch (_) {}
-
-  // 2. Supabase Shop Database
-  try {
-    await (supabaseShop as any)
-      .from("shop_cards")
-      .update({ balance_kes: newBalance })
-      .eq("id", cardId);
-  } catch (_) {}
-
-  // 3. Local state
-  const updatedList = cards.map((c) => (c.id === cardId ? updatedCard : c));
-  saveLocalShopCards(updatedList);
-
-  return updatedCard;
-}
-
-/**
- * Toggle freeze / active status on the card in the database
+ * Toggle freeze / active status on a tokenized card in the database
  */
 export async function toggleFreezeShopCard(cardId: string): Promise<ShopCard | null> {
   const cards = getLocalShopCards();
@@ -288,24 +318,27 @@ export async function toggleFreezeShopCard(cardId: string): Promise<ShopCard | n
   const nextStatus: "active" | "frozen" = target.status === "frozen" ? "active" : "frozen";
   const updatedCard: ShopCard = { ...target, status: nextStatus };
 
-  // 1. Backend API
   try {
     await fetch("/api/shop/cards", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cardId, action: "toggle_status", status: nextStatus }),
     });
-  } catch (_) {}
+  } catch {
+    // ignore
+  }
 
-  // 2. Supabase Shop Database
-  try {
-    await (supabaseShop as any)
-      .from("shop_cards")
-      .update({ status: nextStatus })
-      .eq("id", cardId);
-  } catch (_) {}
+  if (supabaseShop) {
+    try {
+      await (supabaseShop as any)
+        .from("shop_cards")
+        .update({ status: nextStatus })
+        .eq("id", cardId);
+    } catch {
+      // ignore
+    }
+  }
 
-  // 3. Local state
   const updatedList = cards.map((c) => (c.id === cardId ? updatedCard : c));
   saveLocalShopCards(updatedList);
 
@@ -313,7 +346,7 @@ export async function toggleFreezeShopCard(cardId: string): Promise<ShopCard | n
 }
 
 /**
- * Set a card as default in the Shop Database
+ * Set a tokenized card as default in the Shop Database
  */
 export async function setDefaultShopCard(cardId: string): Promise<ShopCard[]> {
   const cards = getLocalShopCards();
@@ -328,51 +361,63 @@ export async function setDefaultShopCard(cardId: string): Promise<ShopCard[]> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cardId, action: "set_default" }),
     });
-  } catch (_) {}
+  } catch {
+    // ignore
+  }
 
-  try {
-    await (supabaseShop as any)
-      .from("shop_cards")
-      .update({ is_default: false })
-      .neq("id", cardId);
-    await (supabaseShop as any)
-      .from("shop_cards")
-      .update({ is_default: true })
-      .eq("id", cardId);
-  } catch (_) {}
+  if (supabaseShop) {
+    try {
+      await (supabaseShop as any)
+        .from("shop_cards")
+        .update({ is_default: false })
+        .neq("id", cardId);
+      await (supabaseShop as any)
+        .from("shop_cards")
+        .update({ is_default: true })
+        .eq("id", cardId);
+    } catch {
+      // ignore
+    }
+  }
 
   saveLocalShopCards(updatedList);
   return updatedList;
 }
 
 /**
- * Delete a card from the Shop Database & Backend
+ * Delete a tokenized card from the Shop Database & Backend
  */
 export async function deleteShopCard(cardId: string): Promise<boolean> {
-  // 1. Backend API
   try {
     await fetch(`/api/shop/cards?id=${encodeURIComponent(cardId)}`, {
       method: "DELETE",
     });
-  } catch (_) {}
+  } catch {
+    // ignore
+  }
 
-  // 2. Supabase Shop Database
-  try {
-    await (supabaseShop as any).from("shop_cards").delete().eq("id", cardId);
-  } catch (_) {}
-
-  // 3. User metadata
-  try {
-    const { data: authData } = await supabaseShop.auth.getUser();
-    if (authData?.user?.user_metadata?.shop_cards) {
-      const remaining = authData.user.user_metadata.shop_cards.filter((c: any) => c.id !== cardId);
-      await supabaseShop.auth.updateUser({
-        data: { shop_cards: remaining },
-      });
+  if (supabaseShop) {
+    try {
+      await (supabaseShop as any).from("shop_cards").delete().eq("id", cardId);
+    } catch {
+      // ignore
     }
-  } catch (_) {}
 
-  // 4. Local storage
+    try {
+      const { data: authData } = await supabaseShop.auth.getUser();
+      if (authData?.user?.user_metadata?.shop_cards) {
+        const remaining = authData.user.user_metadata.shop_cards
+          .map(sanitizeShopCard)
+          .filter((c: ShopCard | null): c is ShopCard => c !== null && c.id !== cardId);
+        await supabaseShop.auth.updateUser({
+          data: { shop_cards: remaining },
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   const cards = getLocalShopCards();
   const filtered = cards.filter((c) => c.id !== cardId);
   saveLocalShopCards(filtered);
@@ -394,6 +439,7 @@ export function toPaymentMethod(card: ShopCard): PaymentMethod {
     expiry_month: card.expiry_month,
     expiry_year: card.expiry_year,
     card_holder_name: card.card_holder_name,
+    stripe_payment_method_id: card.stripe_payment_method_id,
     is_default: card.is_default,
     status: card.status,
     created_at: card.created_at,

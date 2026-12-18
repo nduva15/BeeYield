@@ -604,15 +604,30 @@ export function buildExpertPollinationReport(
       ? ctx.precisePlacement.fieldPolygon
       : DEMO_MAKUENI_ORCHARD_POLYGON;
 
-  const spatialPlacement = optimizeForagePatternPlacement({
-    fieldPolygon: activePolygon,
-    cropName: crop.name,
-    framesPerHive: ctx.framesPerHive,
-    ambientTempC: ctx.ambientTempC,
-    windKmh: ctx.windKmh,
-    windFromDeg: ctx.windFromDeg,
-    competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
-  });
+  const rawSpatialPlacement =
+    optimizeForagePatternPlacement({
+      fieldPolygon: activePolygon,
+      cropName: crop.name,
+      framesPerHive: ctx.framesPerHive,
+      ambientTempC: ctx.ambientTempC,
+      windKmh: ctx.windKmh,
+      windFromDeg: ctx.windFromDeg,
+      competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
+    }) ??
+    optimizeForagePatternPlacement({
+      fieldPolygon: DEMO_MAKUENI_ORCHARD_POLYGON,
+      cropName: crop.name,
+      framesPerHive: ctx.framesPerHive,
+      ambientTempC: ctx.ambientTempC,
+      windKmh: ctx.windKmh,
+      windFromDeg: ctx.windFromDeg,
+      competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
+    });
+
+  if (!rawSpatialPlacement) {
+    throw new Error("Unable to compute spatial hive placement for pollination report.");
+  }
+  const spatialPlacement: ForageOptimizationResult = rawSpatialPlacement;
 
   const spatialCoverageFactor =
     ctx.placementMeanSatPct != null

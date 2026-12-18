@@ -60,6 +60,18 @@ export interface LabelDesign {
     certifications: string[];
 }
 
+interface QRCodeModule {
+    toDataURL: (
+        text: string,
+        options?: {
+            errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H';
+            margin?: number;
+            width?: number;
+            color?: { dark?: string; light?: string };
+        }
+    ) => Promise<string>;
+}
+
 interface LabelRecord {
     id?: string;
     name?: string;
@@ -406,8 +418,11 @@ export const labelService = {
             // Prominent QR Code with Traceability Batch for Verification
             if (design.showQRCode !== false) {
                 try {
-                    // @ts-ignore
-                    const QRCode = (await import('qrcode')).default;
+                    const qrModule = (await import('qrcode')) as { default?: QRCodeModule } & Partial<QRCodeModule>;
+                    const QRCode = qrModule.default ?? qrModule;
+                    if (!QRCode.toDataURL) {
+                        throw new Error('QRCode module missing toDataURL');
+                    }
                     const batch = (design.batchNumber || 'BEE-20260105-001').trim();
                     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.beeyield.com';
                     const traceUrl = design.traceUrl?.trim()?.startsWith('http')

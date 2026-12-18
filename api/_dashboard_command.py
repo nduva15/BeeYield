@@ -46,9 +46,9 @@ DASHBOARD_CORS_HEADERS: Dict[str, str] = {
 }
 
 try:
-    from api._security_guards import strict_cors_headers as _strict_dash_cors  # type: ignore
+    from api._security_guards import require_beeyield_user, strict_cors_headers as _strict_dash_cors  # type: ignore
 except ImportError:
-    from _security_guards import strict_cors_headers as _strict_dash_cors  # type: ignore
+    from _security_guards import require_beeyield_user, strict_cors_headers as _strict_dash_cors  # type: ignore
 
 
 def build_dashboard_system_status() -> Dict[str, Any]:
@@ -96,42 +96,12 @@ def build_dashboard_system_status() -> Dict[str, Any]:
 
 
 async def _verify_bearer_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
-    cors = _strict_dash_cors(request)
+    user_data, err = await require_beeyield_user(request)
+    if err is not None or not user_data:
+        return None, err
     auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
-    if not token:
-        return None, JSONResponse(
-            status_code=401,
-            content={"detail": "Authentication required"},
-            headers=cors,
-        )
-
-    sb_url, sb_anon, sb_service = _beeyield_supabase_creds()
-    if not sb_url or not (sb_anon or sb_service):
-        return None, JSONResponse(
-            status_code=503,
-            content={"detail": "Supabase auth backend not configured"},
-            headers=cors,
-        )
-
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                f"{sb_url}/auth/v1/user",
-                headers={"apikey": sb_anon or sb_service, "Authorization": f"Bearer {token}"},
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                if isinstance(data, dict) and data.get("id"):
-                    return {"user": data, "token": token}, None
-    except Exception as exc:
-        logger.warning("Workspace prefs auth verification failed: %s", exc)
-
-    return None, JSONResponse(
-        status_code=401,
-        content={"detail": "Invalid or expired user session"},
-        headers=cors,
-    )
+    return {"user": user_data, "token": token}, None
 
 
 def register_dashboard_command_routes(app: FastAPI) -> None:

@@ -7,9 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
-  QrCode, MapPin, Calendar, Leaf, Info, Heart, Shield, Droplets, Home, Users, Award, ClipboardList,
-  CheckCircle2, Box, Activity, Thermometer, Waves, Loader2, X, Search, Globe, ShieldCheck, Zap, Lock as LockIcon, FileDown, Wheat, TreePine, Scale, Cpu,
-  Link2, Check, ArrowRight, Building2, Store, Truck, Layers, FileCheck, Sparkles, AlertTriangle, ShieldAlert, FileText, CheckCircle, Eye, Clock, Microscope, Download, ExternalLink, HelpCircle, ChevronRight, ArrowLeftRight, ChevronDown, CheckCircle as CheckIcon
+  QrCode, MapPin, Calendar, Leaf, Shield, Droplets, Home, Users, Award, ClipboardList,
+  Box, Activity, Thermometer, Loader2, X, Search, Globe, ShieldCheck, Zap, Lock as LockIcon, FileDown, Scale, Cpu,
+  Check, Truck, Layers, AlertTriangle, ShieldAlert, Eye, Clock, HelpCircle, ArrowLeftRight, ChevronDown
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Html5QrcodeScanner } from "html5-qrcode";
@@ -22,19 +22,16 @@ import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import LOGO from '@/assets/Logo.png';
 import PLACEHOLDER_SVG from '@/assets/placeholder.svg';
 import TIMOTHY_PHOTO from '@/assets/timothy-nduva.png';
-import { getPublicTraceabilityBatches, traceBatch, TraceResponse, TraceJourneyStep } from "@/services/traceabilityService";
+import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/services/traceabilityService";
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { beeyieldService, ApiaryWeatherSummary } from "@/services/beeyieldService";
-import { getCompanyStory, getCompanyStats, CompanyStory, CompanyStat } from "@/services/companyService";
+import { getCompanyStory, CompanyStory } from "@/services/companyService";
 import { getESGMetrics, ESGMetric } from "@/services/servicesService";
 import {
   buildConservationFacts,
@@ -78,7 +75,6 @@ const Traceability = () => {
   const [dashboardData, setDashboardData] = useState<BatchDashboardData | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [companyStory, setCompanyStory] = useState<CompanyStory | null>(null);
-  const [companyStats, setCompanyStats] = useState<CompanyStat[]>([]);
   const [esgMetrics, setEsgMetrics] = useState<ESGMetric[]>([]);
   const [selectedStakeholder, setSelectedStakeholder] = useState<"all" | "beekeepers" | "exporters" | "importers" | "packers">("all");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -259,15 +255,13 @@ const Traceability = () => {
     let active = true;
 
     const loadContext = async () => {
-      const [story, stats, metrics] = await Promise.all([
+      const [story, metrics] = await Promise.all([
         getCompanyStory(),
-        getCompanyStats(),
         getESGMetrics(),
       ]);
 
       if (!active) return;
       setCompanyStory(story);
-      setCompanyStats(stats);
       setEsgMetrics(metrics);
     };
 
@@ -452,9 +446,6 @@ const Traceability = () => {
   ];
 
   const growthMilestone = companyStory?.milestones?.find((milestone) => /hives/i.test(milestone.title) || /hives/i.test(milestone.description));
-  const treeMetric = companyStats.find((stat) => /tree/i.test(stat.stat_key) || /tree/i.test(stat.stat_label));
-  const carbonMetric = companyStats.find((stat) => /carbon|co2|climate/i.test(stat.stat_key) || /carbon|co2|climate/i.test(stat.stat_label));
-  const communityMetric = companyStats.find((stat) => /farmer|beekeeper|community/i.test(stat.stat_key) || /farmer|beekeeper|community/i.test(stat.stat_label));
   const esgHighlights = esgMetrics.slice(0, 3);
   const traceStoryParagraphs = buildDeepTraceabilityStory(traceData);
   const harvestFacts = buildHarvestFacts(traceData, dashboardData);
@@ -621,29 +612,31 @@ const Traceability = () => {
                             value={qrCode}
                             onChange={(e) => setQrCode(e.target.value)}
                             placeholder={`e.g. ${exampleCodes[0] ?? DEFAULT_EXAMPLE_CODES[0]}`}
-                            className="h-16 pl-12 pr-4 rounded-2xl border-2 border-slate-100 focus:border-amber-500 focus:ring-amber-500 transition-all text-lg font-bold"
+                            className="h-12 pl-12 pr-4 rounded-xl border-2 border-slate-200 focus:border-amber-500 focus:ring-amber-500 transition-all text-base font-bold"
                             disabled={loading}
                           />
-                          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-[#F4D03F] transition-colors" />
+                          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-amber-600 transition-colors" />
                         </div>
                         <Button
                           type="submit"
+                          size="lg"
                           disabled={loading || !qrCode.trim()}
-                          className="w-full h-16 bg-amber-600 hover:bg-amber-700 text-white text-lg font-bold rounded-2xl shadow-xl hover:shadow-amber-500/20 transition-all"
+                          className="w-full bg-amber-600 hover:bg-amber-700 text-white shadow-lg shadow-amber-500/20"
                         >
-                          {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : "Verify Batch"}
+                          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Verify Batch"}
                         </Button>
                       </form>
 
-                                            <div className="mt-6 pt-6 border-t border-slate-100">
+                      <div className="mt-6 pt-6 border-t border-slate-100">
                         <p className="text-xs font-semibold text-slate-500 mb-3">Try a sample 2026 batch:</p>
                         <div className="flex flex-wrap gap-2">
                           {exampleCodes.slice(0, 3).map(code => (
                             <Button
                               key={code}
+                              type="button"
                               variant="ghost"
                               size="sm"
-                              className="text-[11px] font-mono font-bold bg-[#F9F7F2] hover:bg-amber-100 hover:text-amber-900 rounded-full h-8 px-3.5"
+                              className="font-mono bg-[#F9F7F2] text-neutral-700 hover:bg-amber-100 hover:text-amber-900 rounded-full"
                               onClick={() => {
                                 setQrCode(code);
                                 handleTrace(code);
@@ -658,18 +651,20 @@ const Traceability = () => {
 
                     <div className="p-10 bg-gradient-to-br from-slate-50 to-white flex flex-col items-center justify-center text-center">
                       <div className="mb-6 w-20 h-20 bg-amber-100 rounded-3xl flex items-center justify-center">
-                        <QrCode className="h-10 w-10 text-[#F4D03F]" />
+                        <QrCode className="h-10 w-10 text-amber-600" />
                       </div>
                       <h3 className="text-2xl font-bold tracking-tight mb-4 text-[#1A1A1A]">Quick Scan</h3>
                       <p className="text-muted-foreground mb-8 text-sm">
                         Use your smartphone camera to instantly verify your honey's authenticity and see its full origin story.
                       </p>
                       <Button
+                        type="button"
                         variant="outline"
-                        className="w-full h-16 border-2 border-amber-500/20 hover:border-amber-500 text-[#F4D03F] font-bold rounded-2xl transition-all"
+                        size="lg"
+                        className="w-full border-amber-400 text-amber-800 hover:bg-amber-50 hover:border-amber-500"
                         onClick={() => setShowScanner(true)}
                       >
-                        <Zap className="mr-2 h-5 w-5 fill-amber-500" />
+                        <Zap className="h-4 w-4 fill-amber-500 text-amber-600" />
                         Open Scanner
                       </Button>
                     </div>
@@ -737,8 +732,8 @@ const Traceability = () => {
                     </div>
 
                     <div className="space-y-4">
-                      <h3 className="text-3xl font-bold tracking-tight text-[#1A1A1A] italic">Verifying</h3>
-                      <p className="text-neutral-500 font-bold text-xs">
+                      <h3 className="text-3xl font-bold tracking-tight text-white italic">Verifying</h3>
+                      <p className="text-neutral-300 font-bold text-xs">
                         Checking this batch
                       </p>
 
@@ -812,7 +807,7 @@ const Traceability = () => {
                       </div>
                     </div>
 
-                    <Badge className="bg-green-100 text-[#1B9157] border-green-200 text-xs px-4 py-2 hover:bg-[#1B9157] transition-colors inline-flex items-center font-bold mb-4">
+                    <Badge className="bg-green-100 text-[#1B9157] border-green-200 text-xs px-4 py-2 hover:bg-green-200/80 transition-colors inline-flex items-center font-bold mb-4">
                       <ShieldCheck className="mr-1.5 h-4 w-4" /> {textOrMissing(traceData?.verification_status, "Verification pending")}
                     </Badge>
 
@@ -833,9 +828,9 @@ const Traceability = () => {
                         >
                           {({ loading: pdfLoading }) => (
                             <Button
-                              size="sm"
+                              size="default"
                               disabled={pdfLoading || dashboardLoading}
-                              className="bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-full px-6 h-10 shadow-md inline-flex items-center gap-2"
+                              className="rounded-full shadow-md"
                             >
                               {pdfLoading || dashboardLoading ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -910,7 +905,7 @@ const Traceability = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-3 pt-6 border-t border-slate-200 mt-6 md:mt-8">
-                      <Badge className="bg-amber-100 text-[#F4D03F] border-amber-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 2: Zero Hunger</Badge>
+                      <Badge className="bg-amber-100 text-amber-900 border-amber-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 2: Zero Hunger</Badge>
                       <Badge className="bg-green-100 text-[#1B9157] border-green-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 13: Climate Action</Badge>
                       <Badge className="bg-emerald-100 text-[#1B9157] border-emerald-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 15: Life on Land</Badge>
                     </div>
@@ -1683,7 +1678,7 @@ const Traceability = () => {
                   </div>
 
                   {/* Action Footer */}
-                  <div className="pt-6 flex flex-col sm:flex-row gap-4">
+                  <div className="pt-6 flex flex-col sm:flex-row gap-3.5">
                     {traceData && (
                       <PDFDownloadLink
                         key={`pdf-modal-${traceData.batch_code}-${dashboardData?.loadedAt ?? "init"}`}
@@ -1692,14 +1687,14 @@ const Traceability = () => {
                         className="w-full sm:flex-1"
                       >
                         {({ loading }) => (
-                          <Button className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold h-14 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
-                            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileDown className="h-5 w-5" />}
+                          <Button size="lg" className="w-full bg-amber-600 hover:bg-amber-700 text-white shadow-lg">
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
                             Download Certificate
                           </Button>
                         )}
                       </PDFDownloadLink>
                     )}
-                    <Button variant="outline" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto h-14 rounded-2xl font-bold px-8">
+                    <Button type="button" variant="outline" size="lg" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto">
                       Close
                     </Button>
                   </div>
@@ -2317,24 +2312,26 @@ const Traceability = () => {
             <p className="text-lg text-neutral-600 leading-relaxed mb-12 max-w-2xl mx-auto">
               Enjoy honest honey with verified farm records, wild flower origins, and total transparency from hive to table.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3.5 justify-center">
               <Button
+                type="button"
                 size="lg"
                 onClick={() => {
                   const traceSection = document.getElementById("qrCode");
                   traceSection?.scrollIntoView({ behavior: "smooth" });
                   traceSection?.focus();
                 }}
-                className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-emerald-400 transition-all shadow-xl shadow-emerald-500/20"
+                className="shadow-xl shadow-beeyield-green/25"
               >
-                <Search className="mr-2 h-4 w-4" />
+                <Search className="h-4 w-4" />
                 Trace a Batch Now
               </Button>
               <Button
+                type="button"
                 size="lg"
                 variant="outline"
                 onClick={() => navigate("/beeyield-dashboard")}
-                className="h-14 px-10 border-neutral-200 text-neutral-900 font-bold text-xs rounded-2xl hover:bg-neutral-50 transition-all backdrop-blur-sm"
+                className="border-beeyield-green/30 bg-white/85 text-neutral-900 hover:bg-white hover:border-beeyield-green"
               >
                 Explore BeeYield Dashboard
               </Button>

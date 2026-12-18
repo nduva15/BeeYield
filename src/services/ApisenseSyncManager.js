@@ -338,13 +338,10 @@ class ApisenseSyncManager {
         "0000180a-0000-1000-8000-00805f9b34fb"
       ];
 
-      console.log(`[ApisenseSyncManager] Requesting BLE device matching "${targetSerial}"...`);
       const device = await navigator.bluetooth.requestDevice({
         filters,
         optionalServices
       });
-
-      console.log(`[ApisenseSyncManager] Device selected: ${device.name || device.id}`);
 
       // Handle disconnection
       device.addEventListener("gattserverdisconnected", () => {
@@ -374,8 +371,8 @@ class ApisenseSyncManager {
             }
           }, { signal: abortController.signal });
           await device.watchAdvertisements({ signal: abortController.signal });
-        } catch (e) {
-          console.log("[ApisenseSyncManager] watchAdvertisements notice:", e.message);
+        } catch {
+          // watchAdvertisements is optional in Web Bluetooth
         }
       }
 
@@ -607,7 +604,6 @@ class ApisenseSyncManager {
     this.devices.set(serialNumber, newDevice);
     this.notify();
 
-    console.log(`[ApisenseSyncManager] Successfully registered and initialized ${serialNumber} -> ${hiveCode}`);
     return newDevice;
   }
 

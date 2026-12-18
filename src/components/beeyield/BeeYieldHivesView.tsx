@@ -1874,48 +1874,54 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-border/50">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
                         <button
+                          type="button"
                           onClick={() =>
                             hivePdf(
                               h,
                               apiaryName,
                               harvest,
                               user?.user_metadata?.full_name || user?.email,
-                              outsideTemp
+                              outsideTemp ?? undefined
                             )
                           }
-                          className="px-3 py-1.5 rounded-lg border border-honey/50 text-honey flex items-center gap-1.5 hover:bg-honey/10 transition-colors"
+                          className="h-9 px-3 rounded-xl border border-honey/50 text-honey inline-flex items-center gap-1.5 hover:bg-honey/10 transition-colors text-xs font-medium"
                         >
                           <FileDown className="w-3.5 h-3.5" /> Download PDF report
                         </button>
                         <button
+                          type="button"
                           onClick={() => setSelectedHiveId(h.id)}
-                          className="px-3 py-1.5 rounded-lg border border-border bg-card text-foreground flex items-center gap-1.5 hover:bg-honey/10 hover:text-honey transition-colors"
+                          className="h-9 px-3 rounded-xl border border-border bg-card text-foreground inline-flex items-center gap-1.5 hover:bg-honey/10 hover:text-honey transition-colors text-xs font-medium"
                         >
                           <Eye className="w-3.5 h-3.5" /> Deep placement card
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleOpenFrameSense(h.id)}
-                          className="px-3 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200 flex items-center gap-1.5 hover:bg-amber-500/20 transition-all font-medium active:scale-95 select-none"
+                          className="h-9 px-3 rounded-xl border border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200 inline-flex items-center gap-1.5 hover:bg-amber-500/20 transition-all text-xs font-medium active:scale-95 select-none"
                         >
                           <Layers className="w-3.5 h-3.5 text-amber-600 pointer-events-none select-none" /> <span className="pointer-events-none select-none">FrameSense AI Scan</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleOpenSyrup(h.id)}
-                          className="px-3 py-1.5 rounded-lg border border-blue-500/50 bg-blue-500/10 text-blue-900 dark:text-blue-200 flex items-center gap-1.5 hover:bg-blue-500/20 transition-all font-medium active:scale-95 select-none"
+                          className="h-9 px-3 rounded-xl border border-blue-500/50 bg-blue-500/10 text-blue-900 dark:text-blue-200 inline-flex items-center gap-1.5 hover:bg-blue-500/20 transition-all text-xs font-medium active:scale-95 select-none"
                         >
                           <Droplets className="w-3.5 h-3.5 text-blue-600 pointer-events-none select-none" /> <span className="pointer-events-none select-none">Syrup Nutrition</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleStartEdit(h)}
-                          className="px-3 py-1.5 rounded-lg border border-honey/40 bg-honey/10 text-honey flex items-center gap-1.5 hover:bg-honey/20 transition-colors font-medium"
+                          className="h-9 px-3 rounded-xl border border-honey/40 bg-honey/10 text-honey inline-flex items-center gap-1.5 hover:bg-honey/20 transition-colors text-xs font-medium"
                         >
                           <Pencil className="w-3.5 h-3.5" /> Edit colony
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(h.id, h.hive_code)}
-                          className="text-red-400 flex items-center gap-1 hover:underline ml-auto"
+                          className="h-9 px-3 rounded-xl text-red-400 inline-flex items-center gap-1.5 hover:bg-red-500/10 transition-colors text-xs font-medium ml-auto"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> Delete record
                         </button>
@@ -1956,7 +1962,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("open-measurement-tools"));
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                className="h-9 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ Pair Data Device</span>
@@ -1971,7 +1977,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                     setDevices([]);
                     toast.success("All connected sensors have been completely removed across phone, laptop, and tablet.");
                   }}
-                  className="px-3.5 py-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                  className="h-9 px-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs inline-flex items-center gap-1.5 transition-all shadow-xs"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Remove All Sensors</span>

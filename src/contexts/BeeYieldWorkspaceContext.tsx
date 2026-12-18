@@ -118,8 +118,7 @@ export const BeeYieldWorkspaceProvider: React.FC<BeeYieldWorkspaceProviderProps>
           latitude: targetApiary.latitude,
           longitude: targetApiary.longitude,
           apiaryId: targetApiary.id,
-          apiaryName: targetApiary.name,
-          locationName: targetApiary.location_name || targetApiary.name,
+          apiaryName: targetApiary.name || targetApiary.location_name,
           source: 'apiary-select',
         });
       }

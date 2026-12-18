@@ -861,27 +861,31 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
           <div className="flex items-center gap-2 self-end sm:self-center">
             <button
+              type="button"
               onClick={() => void loadData()}
               disabled={isRefreshing}
-              className="h-8 px-3 rounded-lg border border-border bg-white hover:bg-muted text-xs font-medium flex items-center gap-1.5 transition-all text-foreground shadow-sm disabled:opacity-50"
+              className="h-9 px-3.5 rounded-xl border border-border bg-white hover:bg-muted text-xs font-semibold inline-flex items-center gap-1.5 transition-all text-foreground shadow-sm disabled:opacity-50"
             >
               <RotateCw className={`w-3.5 h-3.5 text-muted-foreground ${isRefreshing ? "animate-spin" : ""}`} />
               Refresh
             </button>
             <Button
+              type="button"
               onClick={() => {
                 setRecordHive(selectedHive === "all" ? (hivesList[0]?.name || "") : selectedHive);
                 setNewRecordOpen(true);
               }}
               size="sm"
-              className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+              className="h-9 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" /> Log Assessment
             </Button>
             {!embedded && (
               <button
+                type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-lg border border-border bg-white hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-all shadow-sm"
+                aria-label="Close"
+                className="w-9 h-9 rounded-xl border border-border bg-white hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-all shadow-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -916,9 +920,10 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
             <div className="flex items-center gap-2 flex-wrap text-xs">
               <button
+                type="button"
                 onClick={handleUseLocation}
                 disabled={isLocating}
-                className={`h-8 px-2.5 rounded-lg border flex items-center gap-1.5 transition-all font-mono text-xs ${
+                className={`h-9 px-3 rounded-xl border flex items-center gap-1.5 transition-all font-mono text-xs ${
                   gpsSyncedLive
                     ? "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold"
                     : "border-border bg-stone-50 hover:bg-stone-100 text-muted-foreground hover:text-foreground"
@@ -1678,7 +1683,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                       key={t.id}
                       type="button"
                       onClick={() => setRecordType(t.id as any)}
-                      className={`h-8 px-1.5 rounded-lg border text-xs font-bold capitalize transition-all ${
+                      className={`h-9 px-2 rounded-xl border text-xs font-bold capitalize transition-all ${
                         recordType === t.id
                           ? "bg-amber-500 border-amber-600 text-white shadow-xs"
                           : "bg-background border-border text-muted-foreground hover:bg-muted"

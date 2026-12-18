@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Menu, X, ChevronDown, Shield } from "lucide-react";
+import { Menu, X, ChevronDown, Shield, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getProducts } from "@/services/shopService";
+import { useCart } from "@/contexts/CartContext";
+import { useAuth } from "@/hooks/useAuth";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,12 +38,12 @@ const TILE_STYLES: Record<TileTone, { idle: string; active: string }> = {
 };
 
 const tileClass = (tone: TileTone, active: boolean) =>
-  `text-sm xl:text-[15px] font-semibold whitespace-nowrap transition-all px-3.5 py-1.5 rounded-full border outline-none ${active ? TILE_STYLES[tone].active : TILE_STYLES[tone].idle
+  `inline-flex items-center min-h-[36px] text-sm xl:text-[15px] font-semibold whitespace-nowrap transition-all px-3.5 py-1.5 rounded-full border outline-none ${active ? TILE_STYLES[tone].active : TILE_STYLES[tone].idle
   }`;
 
 /* Light dropdown / panel item */
 const menuItemClass = (active: boolean, size = "text-sm px-3 py-2.5") =>
-  `w-full cursor-pointer ${size} font-medium rounded-xl transition-colors ${active
+  `flex items-center min-h-[36px] w-full cursor-pointer ${size} font-medium rounded-xl transition-colors ${active
     ? "bg-beeyield-green/10 text-beeyield-green-dark"
     : "text-neutral-700 hover:text-neutral-900 hover:bg-neutral-900/5"
   }`;
@@ -53,6 +55,10 @@ const Header = () => {
   const closeTimerRef = useRef<number | null>(null);
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { getTotalItems, openCart } = useCart();
+  const { shopUser, beeyieldUser, cebaUser } = useAuth();
+  const totalCartItems = getTotalItems();
+  const isShopOnlyUser = Boolean(shopUser && !beeyieldUser && !cebaUser);
 
   const openPollination = () => {
     if (closeTimerRef.current !== null) {
@@ -114,7 +120,7 @@ const Header = () => {
   const dropdownPanel =
     "bg-white/95 backdrop-blur-xl border border-neutral-200/80 rounded-2xl shadow-[0_20px_50px_rgba(23,33,13,0.12)] z-[100] text-neutral-900";
   const sectionLabel = "text-xs font-bold text-neutral-400 uppercase tracking-wide";
-  const iconBtn = "p-2 hover:bg-neutral-900/5 rounded-full transition-all active:scale-95 group";
+  const iconBtn = "h-9 w-9 sm:h-10 sm:w-10 inline-flex items-center justify-center hover:bg-neutral-900/5 rounded-full transition-all active:scale-95 group";
 
   return (
     <header className="sticky top-0 z-50 w-full px-2.5 sm:px-5 md:px-6 lg:px-8 pt-2 sm:pt-3 pb-1.5 sm:pb-2 pointer-events-none">
@@ -215,15 +221,41 @@ const Header = () => {
           </Link>
         </div>
 
-        {/* Right side - Dashboard & Menu (all devices) */}
+        {/* Right side - Cart, Portal & Menu (all devices) */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5">
-          <Link
-            to="/beeyield-dashboard"
-            className={`${iconBtn} flex items-center justify-center`}
-            title="BeeYield Dashboard"
+          <button
+            type="button"
+            onClick={openCart}
+            aria-label="Open shopping cart"
+            title="Shopping Cart"
+            className={`${iconBtn} relative flex items-center justify-center text-neutral-700`}
           >
-            <Shield className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
-          </Link>
+            <ShoppingCart className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
+            {totalCartItems > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-beeyield-orange text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-sm">
+                {totalCartItems > 99 ? "99+" : totalCartItems}
+              </span>
+            )}
+          </button>
+
+          {isShopOnlyUser ? (
+            <Link
+              to="/shop-dashboard"
+              className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 hover:bg-beeyield-green/20 text-beeyield-green-dark border border-beeyield-green/25 px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all active:scale-95"
+              title="My Shop Account"
+            >
+              <ShoppingBag className="h-4 w-4 text-beeyield-green" />
+              <span className="hidden sm:inline">My Shop</span>
+            </Link>
+          ) : (
+            <Link
+              to="/beeyield-dashboard"
+              className={`${iconBtn} flex items-center justify-center`}
+              title="BeeYield Dashboard"
+            >
+              <Shield className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
+            </Link>
+          )}
 
           {/* Navigation Directory Dropdown (Desktop / Laptop) */}
           <div className="hidden lg:block relative z-[200]">
@@ -268,7 +300,7 @@ const Header = () => {
                 <div className="flex flex-col gap-0.5">
                   {[
                     { label: 'Our Story', to: '/about' },
-                                    { label: 'Blogs', to: '/blogs' },
+                    { label: 'Blogs', to: '/blogs' },
                     { label: 'Careers', to: '/careers' },
                     { label: 'Contact', to: '/contact' },
                     { label: 'ESG & Commitment', to: '/esg' },
@@ -289,8 +321,10 @@ const Header = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
+            aria-expanded={isMenuOpen}
             className={`${iconBtn} lg:hidden text-neutral-800`}
           >
             {isMenuOpen ? (
@@ -319,7 +353,7 @@ const Header = () => {
               <Link
                 to="/crops-we-pollinate"
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("green", isActive("/crops-we-pollinate"))} rounded-xl py-2.5`}
+                className={`${tileClass("green", isActive("/crops-we-pollinate"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Pollination Intelligence
               </Link>
@@ -351,21 +385,21 @@ const Header = () => {
               <Link
                 to="/diseases"
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("gold", isActive("/diseases"))} rounded-xl py-2.5`}
+                className={`${tileClass("gold", isActive("/diseases"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Colony Health
               </Link>
               <Link
                 to="/partners"
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))} rounded-xl py-2.5`}
+                className={`${tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Partners
               </Link>
               <Link
                 to="/honey"
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("gold", isActive("/honey"))} rounded-xl py-2.5`}
+                className={`${tileClass("gold", isActive("/honey"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Honey
               </Link>
@@ -373,23 +407,34 @@ const Header = () => {
                 to="/shop"
                 onPrefetch={prefetchShop}
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("orange", isActive("/shop"))} rounded-xl py-2.5`}
+                className={`${tileClass("orange", isActive("/shop"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Shop
               </Link>
             </div>
 
-            {/* Dashboard Link */}
+            {/* Dashboard / Shop Account Link */}
             <div className="flex flex-col space-y-1 py-4 border-b border-neutral-200">
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Portal</span>
-              <Link
-                to="/beeyield-dashboard"
-                onClick={() => setIsMenuOpen(false)}
-                className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
-              >
-                Dashboard
-                <Shield className="h-4 w-4 text-beeyield-green" />
-              </Link>
+              {isShopOnlyUser ? (
+                <Link
+                  to="/shop-dashboard"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/shop-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
+                >
+                  My Shop
+                  <ShoppingBag className="h-4 w-4 text-beeyield-green" />
+                </Link>
+              ) : (
+                <Link
+                  to="/beeyield-dashboard"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
+                >
+                  Dashboard
+                  <Shield className="h-4 w-4 text-beeyield-green" />
+                </Link>
+              )}
             </div>
 
             {/* Company Directory */}
@@ -397,7 +442,7 @@ const Header = () => {
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Company</span>
               {[
                 { label: 'Our Story', to: '/about' },
-                            { label: 'Impact', to: '/impact' },
+                { label: 'Impact', to: '/impact' },
                 { label: 'ESG & Commitment', to: '/esg' },
                 { label: 'Team', to: '/team' },
                 { label: 'Panda Miti', to: '/panda-miti' },

@@ -70,6 +70,16 @@ export interface Product {
     purity_guarantee?: string;
 }
 
+export interface CheckoutOrderItem {
+    product_id: string;
+    variant_id: string;
+    quantity: number;
+    unit_price?: number;
+    product_name?: string;
+    variant_size?: string;
+    product_image?: string;
+}
+
 export interface CheckoutOrder {
     shipping_address: {
         first_name: string;
@@ -85,11 +95,7 @@ export interface CheckoutOrder {
     payment_method_id?: string;
     mpesa_phone?: string;
     delivery_method?: "delivery" | "pickup";
-    items: {
-        product_id: string;
-        variant_id: string;
-        quantity: number;
-    }[];
+    items: CheckoutOrderItem[];
     total_kes: number;
     coupon_code?: string;
     notes?: string;
@@ -253,11 +259,24 @@ const normalizeVariant = (variant: any): ProductVariant => ({
     is_available: Boolean(
         variant?.is_available ?? (toNumber(variant?.stock_quantity) > 0)
     ),
+    batch_code: variant?.batch_code ? toString(variant.batch_code) : undefined,
 });
 
+const sanitizeProductImagePath = (src: string, productName?: string): string => {
+    if (src === "/images/products/beehub_v2.png") {
+        return productName?.toLowerCase().includes("scale")
+            ? "/images/products/beehub_hive_scale.png"
+            : "/images/products/beeyield_sensor.png";
+    }
+    return src;
+};
+
 const normalizeProduct = (product: any): Product => {
-    let images = toArray<string>(product?.images).filter(Boolean);
-    
+    const productName = toString(product?.name, "BeeYield Product");
+    let images = toArray<string>(product?.images)
+        .filter(Boolean)
+        .map((img) => sanitizeProductImagePath(img, productName));
+
     // Add default images for honey products if they are missing (Supabase fallback)
     if (images.length === 0 && toString(product?.category) === 'honey') {
         images = [
@@ -267,12 +286,12 @@ const normalizeProduct = (product: any): Product => {
             "/images/products/beeyield_honey_1kg.png"
         ];
     }
-    
+
     const variants = toArray<any>(product?.variants || product?.product_variants).map(normalizeVariant);
 
     return {
         id: toString(product?.id),
-        name: toString(product?.name, "BeeYield Product"),
+        name: productName,
         description: toString(product?.description),
         category: toString(product?.category, "honey"),
         badge: product?.badge ? toString(product.badge) : null,
@@ -281,6 +300,14 @@ const normalizeProduct = (product: any): Product => {
         review_count: toNumber(product?.review_count),
         is_active: Boolean(product?.is_active ?? true),
         variants,
+        floral_source: product?.floral_source ? toString(product.floral_source) : undefined,
+        origin_region: product?.origin_region ? toString(product.origin_region) : undefined,
+        batch_code: product?.batch_code ? toString(product.batch_code) : undefined,
+        hive_code: product?.hive_code ? toString(product.hive_code) : undefined,
+        traceability_features: Array.isArray(product?.traceability_features)
+            ? product.traceability_features.map((f: unknown) => toString(f)).filter(Boolean)
+            : undefined,
+        purity_guarantee: product?.purity_guarantee ? toString(product.purity_guarantee) : undefined,
     };
 };
 
@@ -346,37 +373,39 @@ const normalizePaymentMethod = (method: any): PaymentMethod => {
 };
 
 const buildPaymentMethodPayload = (method: any) => {
-    const rawNumber = toString(method?.cardNumber || method?.card_number).replace(/\s+/g, "");
-    let last4 = toString(method?.last4);
-    if (rawNumber && rawNumber.length >= 4) {
-        last4 = rawNumber.slice(-4);
-    }
-    if (!last4) {
-        last4 = method?.type === "mpesa" ? toString(method?.phone).slice(-4) || "5678" : "4242";
-    }
+    const type = toString(method?.type, "card").toLowerCase() === "mpesa" ? ("mpesa" as const) : ("card" as const);
+    const rawLast4 = toString(method?.last4).replace(/\D/g, "");
+    const last4 = rawLast4.length >= 4
+        ? rawLast4.slice(-4)
+        : type === "mpesa"
+            ? toString(method?.phone).replace(/\D/g, "").slice(-4) || undefined
+            : undefined;
 
-    let brand = toString(method?.brand || method?.provider);
-    if (rawNumber) {
-        if (/^4/.test(rawNumber)) brand = "Visa";
-        else if (/^(5[1-5]|2[2-7])/.test(rawNumber)) brand = "Mastercard";
-        else if (/^3[47]/.test(rawNumber)) brand = "American Express";
-        else if (/^6(011|5)/.test(rawNumber)) brand = "Discover";
-        else if (!brand) brand = "Visa";
-    }
-    if (!brand) brand = method?.type === "mpesa" ? "M-Pesa" : "Visa";
+    const brand = toString(method?.brand || method?.provider) || (type === "mpesa" ? "M-Pesa" : undefined);
 
     const expiry = toString(method?.expiry);
     const [expiryMonthRaw, expiryYearRaw] = expiry.includes("/") ? expiry.split("/") : [undefined, undefined];
+    const parsedMonth = method?.expiry_month
+        ? toNumber(method.expiry_month)
+        : expiryMonthRaw
+            ? toNumber(expiryMonthRaw)
+            : undefined;
+    const parsedYear = method?.expiry_year
+        ? toNumber(method.expiry_year)
+        : expiryYearRaw
+            ? toNumber(expiryYearRaw)
+            : undefined;
 
     return {
-        id: method?.id || `pm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-        type: toString(method?.type, "card").toLowerCase() === "mpesa" ? ("mpesa" as const) : ("card" as const),
+        id: method?.id || method?.stripe_payment_method_id || undefined,
+        stripe_payment_method_id: method?.stripe_payment_method_id ? toString(method.stripe_payment_method_id) : undefined,
+        type,
         provider: brand,
         brand,
         last4,
-        expiry: expiry || (method?.expiry_month && method?.expiry_year ? `${method.expiry_month}/${method.expiry_year}` : "12/28"),
-        expiry_month: method?.expiry_month ? toNumber(method.expiry_month) : toNumber(expiryMonthRaw, 12),
-        expiry_year: method?.expiry_year ? toNumber(method.expiry_year) : toNumber(expiryYearRaw, 2028),
+        expiry: expiry || (parsedMonth && parsedYear ? `${parsedMonth}/${parsedYear}` : undefined),
+        expiry_month: parsedMonth && parsedMonth >= 1 && parsedMonth <= 12 ? parsedMonth : undefined,
+        expiry_year: parsedYear && parsedYear >= 2000 ? parsedYear : undefined,
         card_holder_name: method?.card_holder_name ? toString(method.card_holder_name) : "",
         is_default: Boolean(method?.is_default ?? method?.isDefault),
         status: "active",
@@ -506,373 +535,98 @@ const normalizeWishlistItem = (item: any): WishlistItem => {
 
 export const add_to_cart = async (item: any) => apiPost<any>("/shop/cart/add", item);
 
-export const DEFAULT_PRODUCTS: Product[] = [
-    // --- HONEY (8 Items - BeeYield Premium Acacia and BeeYield Acacia) ---
-    {
-        id: "h1",
-        name: "BeeYield Premium Acacia",
-        description: "Harvested during peak blossom in our flagship Kibwezi woodland. Exceptional clarity, delicate sweetness, and 100% pure wild Acacia honey.",
-        category: "honey",
-        badge: "Bestseller",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.9,
-        review_count: 245,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom",
-        origin_region: "Kibwezi Forest Apiary, Makueni",
-        batch_code: "BEE-2026-01-0420",
-        hive_code: "KIB-001 (Langstroth 10)",
-        purity_guarantee: "100% Raw Unadulterated • 0% Added Sugars • <17% Moisture",
-        traceability_features: ["Direct From Hive", "Wild Acacia Honey", "Half Left For Bees", "Cold Spun", "100% Pure Honey"],
-        variants: [
-            { id: "vh1-1", size: "250g", price_kes: 250, stock_quantity: 120, is_available: true, batch_code: "KIB-ACAC-211-250G" },
-            { id: "vh1-2", size: "500g", price_kes: 500, stock_quantity: 84, is_available: true, batch_code: "KIB-ACAC-212-500G" },
-            { id: "vh1-3", size: "1kg", price_kes: 1000, stock_quantity: 36, is_available: true, batch_code: "KIB-ACAC-213-1KG" },
-        ],
-    },
-    {
-        id: "h2",
-        name: "BeeYield Acacia",
-        description: "Pure organic wild Acacia honey cold-extracted from our bee boxes in Kibwezi. Naturally smooth with delicate floral sweetness and active enzymes.",
-        category: "honey",
-        badge: "Classic",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 5.0,
-        review_count: 182,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom",
-        origin_region: "Kibwezi Apiary, Makueni",
-        batch_code: "BEE-2026-01-0419",
-        hive_code: "KIB-014 (Langstroth 10)",
-        purity_guarantee: "100% Pure Raw Honey • Wild Acacia Monofloral Certified",
-        traceability_features: ["Wild Acacia Honey", "Check Your Jar", "Cold Spun Without Heat", "Half Left For Bees"],
-        variants: [
-            { id: "vh2-1", size: "250g", price_kes: 250, stock_quantity: 95, is_available: true, batch_code: "KIB-ACAC-221-250G" },
-            { id: "vh2-2", size: "500g", price_kes: 500, stock_quantity: 66, is_available: true, batch_code: "KIB-ACAC-222-500G" },
-            { id: "vh2-3", size: "1kg", price_kes: 1000, stock_quantity: 28, is_available: true, batch_code: "KIB-ACAC-223-1KG" },
-        ],
-    },
-    {
-        id: "h3",
-        name: "BeeYield Premium Acacia",
-        description: "A rare monofloral extraction from hives deployed during peak flowering acacia trees in Kibwezi. Rich amber hue, warm sweetness, and full enzyme preservation.",
-        category: "honey",
-        badge: "Rare Reserve",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.8,
-        review_count: 115,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom (Acacia mellifera)",
-        origin_region: "Kibarani Dryland Apiary, Makueni",
-        batch_code: "BEE-2026-01-0418",
-        hive_code: "KIB-022 (Langstroth 10)",
-        purity_guarantee: "Naturally Filtered • Zero Syrups • 100% Pure Honey",
-        traceability_features: ["Local Wild Apiary", "Clean Glass Jars", "Grade A Pure Honey", "Verified Farm Origin"],
-        variants: [
-            { id: "vh3-1", size: "250g", price_kes: 250, stock_quantity: 50, is_available: true, batch_code: "KIB-ACAC-231-250G" },
-            { id: "vh3-2", size: "500g", price_kes: 500, stock_quantity: 35, is_available: true, batch_code: "KIB-ACAC-232-500G" },
-            { id: "vh3-3", size: "1kg", price_kes: 1000, stock_quantity: 15, is_available: true, batch_code: "KIB-ACAC-233-1KG" },
-        ],
-    },
-    {
-        id: "h4",
-        name: "BeeYield Acacia",
-        description: "Small-batch seasonal harvest from protected Acacia woodlands in Kibwezi. Tested negative for foreign sugars, with distinct smooth floral notes.",
-        category: "honey",
-        badge: "Limited Edition",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.7,
-        review_count: 92,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom (Acacia tortilis)",
-        origin_region: "Makueni Acacia Woodland Reserve",
-        batch_code: "BEE-2026-01-0422",
-        hive_code: "KIB-045 (Langstroth 10)",
-        purity_guarantee: "Bioactive Antioxidant Density • Zero Added Sugar Guarantee",
-        traceability_features: ["Protected Woodlands", "Tested 100% Pure", "Cold Extraction Center", "Food Safety Certified"],
-        variants: [
-            { id: "vh4-1", size: "250g", price_kes: 250, stock_quantity: 150, is_available: true, batch_code: "KIB-ACAC-241-250G" },
-            { id: "vh4-2", size: "500g", price_kes: 500, stock_quantity: 105, is_available: true, batch_code: "KIB-ACAC-242-500G" },
-            { id: "vh4-3", size: "1kg", price_kes: 1000, stock_quantity: 45, is_available: true, batch_code: "KIB-ACAC-243-1KG" },
-        ],
-    },
-    {
-        id: "h5",
-        name: "BeeYield Premium Acacia",
-        description: "Produced strictly without GMOs, synthetic miticides, or artificial feed. Verifiable 50% reserve retained for colony wintering in pristine Acacia bushlands.",
-        category: "honey",
-        badge: "Naturally Grown",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.9,
-        review_count: 140,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom (Naturally Grown)",
-        origin_region: "Kibwezi Forest Apiary, Makueni",
-        batch_code: "BEE-2026-01-0421",
-        hive_code: "KIB-007 (Langstroth 10)",
-        purity_guarantee: "Chemical-Free Hives • Half Left for Bees • 100% Natural",
-        traceability_features: ["Naturally Grown", "Healthy Bees Promise", "Hive Records", "Forest Friendly"],
-        variants: [
-            { id: "vh5-1", size: "250g", price_kes: 250, stock_quantity: 40, is_available: true, batch_code: "KIB-ACAC-251-250G" },
-            { id: "vh5-2", size: "500g", price_kes: 500, stock_quantity: 28, is_available: true, batch_code: "KIB-ACAC-252-500G" },
-            { id: "vh5-3", size: "1kg", price_kes: 1000, stock_quantity: 12, is_available: true, batch_code: "KIB-ACAC-253-1KG" },
-        ],
-    },
-    {
-        id: "h6",
-        name: "BeeYield Acacia",
-        description: "Golden honey with a light floral aroma and gentle sweetness. Freshly extracted at our community collection center from managed smallholder apiary zones.",
-        category: "honey",
-        badge: "New Harvest",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 5.0,
-        review_count: 67,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom",
-        origin_region: "Mbuinzau Valley, Makueni",
-        batch_code: "BEE-2026-01-0423",
-        hive_code: "KIB-063 (Langstroth 10)",
-        purity_guarantee: "Direct Smallholder Fair Pay • 100% Unblended Monofloral Acacia",
-        traceability_features: ["Fair Pay Beekeepers", "Direct Farmer Records", "Kibwezi Center", "Fair Pay To Farmers"],
-        variants: [
-            { id: "vh6-1", size: "250g", price_kes: 250, stock_quantity: 85, is_available: true, batch_code: "KIB-ACAC-261-250G" },
-            { id: "vh6-2", size: "500g", price_kes: 500, stock_quantity: 59, is_available: true, batch_code: "KIB-ACAC-262-500G" },
-            { id: "vh6-3", size: "1kg", price_kes: 1000, stock_quantity: 25, is_available: true, batch_code: "KIB-ACAC-263-1KG" },
-        ],
-    },
-    {
-        id: "h7",
-        name: "BeeYield Premium Acacia",
-        description: "Bioactive raw acacia honey gathered from wild acacia groves in Kibwezi. Preserves natural pollen granulates and immune-supporting antioxidants.",
-        category: "honey",
-        badge: "Wellness Reserve",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.8,
-        review_count: 89,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom & Savannah Flora",
-        origin_region: "Kavita Sanctuary, Kibwezi",
-        batch_code: "BEE-2026-01-0424",
-        hive_code: "KIB-081 (Langstroth 10)",
-        purity_guarantee: "Never Heated (<35°C) • Naturally Strained • Pure Bee Pollen",
-        traceability_features: ["Forest Restoration", "Zero Added Sugars", "2,500 Trees Planted", "Pure Honey Standards"],
-        variants: [
-            { id: "vh7-1", size: "250g", price_kes: 250, stock_quantity: 60, is_available: true, batch_code: "KIB-ACAC-271-250G" },
-            { id: "vh7-2", size: "500g", price_kes: 500, stock_quantity: 42, is_available: true, batch_code: "KIB-ACAC-272-500G" },
-            { id: "vh7-3", size: "1kg", price_kes: 1000, stock_quantity: 18, is_available: true, batch_code: "KIB-ACAC-273-1KG" },
-        ],
-    },
-    {
-        id: "h8",
-        name: "BeeYield Acacia",
-        description: "Pure liquid gold extracted during the dryland blooming surge in Kibwezi. Every jar carries a unique QR code showing exact bee box origin, harvest date, and certified origin metrics.",
-        category: "honey",
-        badge: "Gold Label",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_250g.png",
-            "/images/products/beeyield_honey_500g.png",
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.9,
-        review_count: 103,
-        is_active: true,
-        floral_source: "Wild Acacia Blossom (Acacia senegal)",
-        origin_region: "Kibwezi Valley, Makueni",
-        batch_code: "BEE-2026-01-0425",
-        hive_code: "KIB-099 (Langstroth 10)",
-        purity_guarantee: "100% Pure Honey • Moisture Below 17% • Never Diluted",
-        traceability_features: ["Jar QR Code", "Cold Spun", "Zero Added Sugar", "Tested 100% Pure"],
-        variants: [
-            { id: "vh8-1", size: "250g", price_kes: 250, stock_quantity: 110, is_available: true, batch_code: "KIB-ACAC-281-250G" },
-            { id: "vh8-2", size: "500g", price_kes: 500, stock_quantity: 77, is_available: true, batch_code: "KIB-ACAC-282-500G" },
-            { id: "vh8-3", size: "1kg", price_kes: 1000, stock_quantity: 33, is_available: true, batch_code: "KIB-ACAC-283-1KG" },
-        ],
-    },
-    {
-        id: "prod_beehub_v2",
-        name: "BeeHUB v2 Smart IoT Hive IoT Device",
-        description: "Industrial-grade edge computing monitor with acoustic microphone for queen piping detection, dual internal temperature & humidity sensors, and solar battery module.",
-        category: "hardware",
-        badge: "IoT Data",
-        images: [
-            "/images/products/beehub_v2.png",
-        ],
-        rating: 4.95,
-        review_count: 67,
-        is_active: true,
-        variants: [
-            { id: "var_beehub_lora", size: "LoRaWAN Long-Range", price_kes: 9800, stock_quantity: 35, is_available: true },
-            { id: "var_beehub_cellular", size: "NB-IoT / 4G Cellular", price_kes: 12500, stock_quantity: 25, is_available: true },
-        ],
-    },
-    {
-        id: "prod_hive_scale",
-        name: "Precision IoT Smart Hive Scale",
-        description: "IP67 weatherproof hive platform scale with 4-point load cells up to 150kg. Live daily nectar flow tracking and automatic swarming weight drop alerts.",
-        category: "hardware",
-        badge: "Smart Scale",
-        images: [
-            "/images/products/beehub_v2.png",
-        ],
-        rating: 4.9,
-        review_count: 38,
-        is_active: true,
-        variants: [
-            { id: "var_scale_single", size: "Single Hive Platform (150kg)", price_kes: 14500, stock_quantity: 18, is_available: true },
-            { id: "var_scale_dual", size: "Dual Hive Setup (300kg)", price_kes: 26000, stock_quantity: 10, is_available: true },
-        ],
-    },
-    {
-        id: "prod_beekeeping_suit",
-        name: "Professional Ventilated Beekeeping Suit",
-        description: "Ultra-breathable 3-layer sting-proof mesh suit with detachable fencing veil, reinforced knee pads, and heavy-duty YKK brass zippers.",
-        category: "merch",
-        badge: "Sting-Proof",
-        images: [
-            "/images/products/beeyield_honey_1kg.png",
-        ],
-        rating: 4.85,
-        review_count: 53,
-        is_active: true,
-        variants: [
-            { id: "var_suit_m", size: "Medium (M)", price_kes: 4200, stock_quantity: 30, is_available: true },
-            { id: "var_suit_l", size: "Large (L)", price_kes: 4200, stock_quantity: 45, is_available: true },
-            { id: "var_suit_xl", size: "Extra Large (XL)", price_kes: 4500, stock_quantity: 25, is_available: true },
-        ],
-    },
-    {
-        id: "prod_bee_smoker",
-        name: "Heavy-Duty Stainless Steel Bee Smoker",
-        description: "Commercial apiary smoker with heat protective wire cage shield, genuine leather bellows, and mounting hook for hive inspection safety.",
-        category: "hardware",
-        badge: "Apiary Essential",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-        ],
-        rating: 4.75,
-        review_count: 61,
-        is_active: true,
-        variants: [
-            { id: "var_smoker_std", size: "Standard 28cm Chamber", price_kes: 1850, stock_quantity: 50, is_available: true },
-            { id: "var_smoker_pro", size: "Large 32cm Pro Chamber", price_kes: 2400, stock_quantity: 35, is_available: true },
-        ],
-    },
-    {
-        id: "prod_starter_course",
-        name: "Modern Apiculture Masterclass & Manual",
-        description: "Comprehensive practical field guide to precision beekeeping in East Africa. Covers disease diagnostics, swarm management, and honey extraction best practices.",
-        category: "education",
-        badge: "Certification",
-        images: [
-            "/images/products/beeyield_honey_500g.png",
-        ],
-        rating: 4.95,
-        review_count: 112,
-        is_active: true,
-        variants: [
-            { id: "var_course_digital", size: "Digital Access + PDF Handbook", price_kes: 1500, stock_quantity: 999, is_available: true },
-            { id: "var_course_physical", size: "Full Kit + Kibwezi Field Practicum", price_kes: 8500, stock_quantity: 15, is_available: true },
-        ],
-    },
-];
+// Kept empty for type/export compatibility; live catalog is always fetched from API or Supabase.
+export const DEFAULT_PRODUCTS: Product[] = [];
+
+const isUuid = (val?: string | null): boolean =>
+    Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val));
 
 export const getProducts = async (category_name?: string): Promise<Product[]> => {
-    let results: Product[] = [];
+    let apiError: unknown = null;
 
-    // 1. Try API
+    // 1. Try REST API
     try {
-        const data = await apiGet<any[]>("/shop/products", category_name ? { category: category_name } : undefined);
-        const list = toArray<any>(data).map(normalizeProduct);
-        if (list.length > 0) results = list;
-    } catch (_) {}
-
-    // 2. Try Supabase
-    if (results.length === 0) {
-        try {
-            let query = getShopClient()
-                .from("products")
-                .select("*, variants:product_variants(*)")
-                .eq("is_active", true);
-
-            if (category_name && category_name !== "all") {
-                query = query.eq("category", category_name);
-            }
-
-            const { data, error: sbError } = await query;
-            if (!sbError && data && data.length > 0) {
-                results = toArray<any>(data).map(normalizeProduct);
-            }
-        } catch (_) {}
+        const data = await apiGet<any[]>(
+            "/shop/products",
+            category_name && category_name !== "all" ? { category: category_name } : undefined
+        );
+        if (Array.isArray(data)) {
+            return data.map(normalizeProduct);
+        }
+    } catch (err) {
+        apiError = err;
     }
 
-    // 3. Fallback to rich curated default catalog so the storefront is never empty
-    if (results.length === 0) {
-        results = category_name && category_name !== "all"
-            ? DEFAULT_PRODUCTS.filter(p => p.category.toLowerCase() === category_name.toLowerCase())
-            : DEFAULT_PRODUCTS;
-    }
+    // 2. Fallback to direct Supabase products + product_variants select
+    try {
+        let query = getShopClient()
+            .from("products")
+            .select("*, variants:product_variants(*)")
+            .eq("is_active", true);
 
-    return results;
+        if (category_name && category_name !== "all") {
+            query = query.eq("category", category_name);
+        }
+
+        const { data, error: sbError } = await query;
+        if (sbError) {
+            throw new Error(sbError.message || "Failed to query products from Supabase");
+        }
+        return toArray<any>(data).map(normalizeProduct);
+    } catch (sbErr: any) {
+        if (apiError || sbErr) {
+            throw new Error(
+                sbErr?.message || (apiError as Error)?.message || "Unable to load store products. Please try again.",
+                { cause: sbErr }
+            );
+        }
+        return [];
+    }
 };
 
 export const getProduct = async (productId: string): Promise<Product | null> => {
+    let apiError: unknown = null;
+
     try {
-        const data = await apiGet<any>(`/shop/products/${productId}`);
-        if (data) return normalizeProduct(data);
-    } catch (_) {}
+        const data = await apiGet<any>(`/shop/products/${encodeURIComponent(productId)}`);
+        if (data && data.id) return normalizeProduct(data);
+    } catch (err) {
+        apiError = err;
+    }
 
     try {
         const { data, error: sbError } = await getShopClient()
             .from("products")
             .select("*, variants:product_variants(*)")
             .eq("id", productId)
-            .single();
+            .maybeSingle();
 
-        if (!sbError && data) return normalizeProduct(data);
-    } catch (_) {}
-
-    const found = DEFAULT_PRODUCTS.find(p => p.id === productId || (productId === "prod_honey_acacia" && p.id === "h1") || (productId === "prod_honey_acacia_classic" && p.id === "h2"));
-    return found || null;
+        if (sbError) {
+            throw new Error(sbError.message || "Failed to fetch product");
+        }
+        return data ? normalizeProduct(data) : null;
+    } catch (sbErr: any) {
+        if (apiError && (apiError as any)?.status !== 404) {
+            throw new Error(
+                sbErr?.message || (apiError as Error)?.message || "Unable to load product details.",
+                { cause: sbErr }
+            );
+        }
+        return null;
+    }
 };
 
 export const validateCoupon = async (code: string, amount: number): Promise<CouponValidationResult> => {
     const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+        return {
+            valid: false,
+            code: "",
+            discount_percent: 0,
+            discount_amount: 0,
+            message: "Please enter a coupon code.",
+        };
+    }
 
     // 1. Attempt API validation
     try {
@@ -883,46 +637,91 @@ export const validateCoupon = async (code: string, amount: number): Promise<Coup
                 code: toString(response.code || trimmed).toUpperCase(),
                 discount_percent: toNumber(response.discount_percent),
                 discount_amount: toNumber(response.discount_amount),
-                message: toString(response.message, response.valid ? "Coupon applied." : "Invalid coupon."),
+                message: toString(response.message, response.valid ? "Coupon applied." : "Invalid or expired coupon."),
             };
         }
-    } catch (_) {}
+    } catch (_) {
+        // Fallback to direct Supabase public.coupons query
+    }
 
-    // 2. Resilient instant validation for official apiculture promo vouchers
-    const PROMO_CODES: Record<string, number> = {
-        HONEY20: 20,
-        BEE10: 10,
-        KIBWEZI15: 15,
-        WELCOME: 10,
-        POLLEN25: 25,
-        HARVEST5: 5,
-    };
+    // 2. Direct Supabase public.coupons query
+    try {
+        const { data: coupon, error } = await getShopClient()
+            .from("coupons")
+            .select("*")
+            .eq("code", trimmed)
+            .eq("is_active", true)
+            .maybeSingle();
 
-    if (PROMO_CODES[trimmed]) {
-        const percent = PROMO_CODES[trimmed];
-        const discountAmount = Math.round((amount * percent) / 100);
+        if (error) {
+            return {
+                valid: false,
+                code: trimmed,
+                discount_percent: 0,
+                discount_amount: 0,
+                message: "Unable to validate coupon code right now.",
+            };
+        }
+
+        if (!coupon) {
+            return {
+                valid: false,
+                code: trimmed,
+                discount_percent: 0,
+                discount_amount: 0,
+                message: "Invalid or expired coupon code.",
+            };
+        }
+
+        if (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now()) {
+            return {
+                valid: false,
+                code: trimmed,
+                discount_percent: 0,
+                discount_amount: 0,
+                message: "This coupon code has expired.",
+            };
+        }
+
+        const minAmount = toNumber(coupon.min_amount ?? coupon.minimum_amount, 0);
+        if (amount < minAmount) {
+            return {
+                valid: false,
+                code: trimmed,
+                discount_percent: 0,
+                discount_amount: 0,
+                message: `Minimum order of KES ${minAmount.toLocaleString()} required for this coupon.`,
+            };
+        }
+
+        const discountPercent = toNumber(coupon.discount_percent, 0);
+        const discountAmount = discountPercent > 0
+            ? Math.round((amount * discountPercent) / 100)
+            : toNumber(coupon.discount_amount, 0);
+
         return {
             valid: true,
             code: trimmed,
-            discount_percent: percent,
+            discount_percent: discountPercent,
             discount_amount: discountAmount,
-            message: `Coupon ${trimmed} applied! ${percent}% discount on your apiary order.`,
+            message: toString(coupon.description, `Coupon ${trimmed} applied!`),
+        };
+    } catch {
+        return {
+            valid: false,
+            code: trimmed,
+            discount_percent: 0,
+            discount_amount: 0,
+            message: "Unable to validate coupon code right now.",
         };
     }
-
-    return {
-        valid: false,
-        code: trimmed,
-        discount_percent: 0,
-        discount_amount: 0,
-        message: "Invalid or expired promo code. Try HONEY20, BEE10, or KIBWEZI15.",
-    };
 };
 
 export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?: string): Promise<CheckoutResponse> => {
+    const deliveryMethod = orderData.delivery_method || "delivery";
     const payload = {
         ...orderData,
-        delivery_method: orderData.delivery_method || "delivery",
+        delivery_method: deliveryMethod,
     };
 
     const client = getShopClient();
@@ -932,59 +731,102 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
         authUser = authData?.user;
     } catch (_) {}
 
-    let generatedId = `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    let generatedNum = `BY-${generatedId.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()}`;
+    let generatedId = "";
+    let generatedNum = `BY-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     let paymentInfo: any = null;
+    let batches: string[] | undefined = undefined;
+    let persistedViaApi = false;
+    let apiError: any = null;
 
     // 1. Try API Checkout
     try {
         const response = await apiPost<any>("/shop/checkout/init", payload);
+        if (response?.status === "error") {
+            throw new Error(response?.message || "Checkout rejected by server.");
+        }
         if (response?.order_id) {
             generatedId = toString(response.order_id);
-            generatedNum = toString(response.order_number || `BY-${generatedId.slice(0, 8).toUpperCase()}`);
+            generatedNum = toString(response.order_number || generatedNum);
             paymentInfo = response.payment_info;
+            batches = Array.isArray(response.batches) ? response.batches : undefined;
+            persistedViaApi = true;
         }
-    } catch (apiErr) {
-        console.warn("API checkout unavailable, falling back to direct Supabase PostgreSQL settlement:", apiErr);
+    } catch (err: any) {
+        apiError = err;
+        // If server explicitly returned a 4xx business validation error, surface it immediately
+        if (err?.status && err.status >= 400 && err.status < 500) {
+            throw new Error(err.message || "Checkout validation failed.", { cause: err });
+        }
+        console.warn("API checkout unavailable, falling back to direct Supabase settlement:", err);
     }
 
-    // 2. Try inserting into Supabase orders table
-    try {
+    // 2. Direct Supabase fallback ONLY if API did not already persist the order
+    if (!persistedViaApi) {
+        if (!authUser?.id) {
+            throw new Error(apiError?.message || "Please sign in to complete your order.");
+        }
+
+        // Look up variant prices from Supabase if not provided on items
+        const variantIds = orderData.items.map((i) => i.variant_id).filter(isUuid);
+        const variantPriceMap = new Map<string, number>();
+        if (variantIds.length > 0) {
+            const { data: variants } = await (client as any)
+                .from("product_variants")
+                .select("id, price_kes")
+                .in("id", variantIds);
+            toArray<any>(variants).forEach((v) => {
+                variantPriceMap.set(v.id, toNumber(v.price_kes));
+            });
+        }
+
+        const shippingPayload = {
+            ...orderData.shipping_address,
+            delivery_method: deliveryMethod,
+        };
+
         const { data: sbOrder, error: orderError } = await (client as any)
             .from("orders")
             .insert({
-                user_id: authUser?.id || null,
+                user_id: authUser.id,
+                order_number: generatedNum,
                 total_kes: orderData.total_kes,
                 status: "pending",
                 payment_status: "pending",
-                shipping_address: orderData.shipping_address,
+                shipping_address: shippingPayload,
                 payment_method: orderData.payment_method,
-                delivery_method: orderData.delivery_method || "delivery",
-                notes: orderData.notes,
-                idempotency_key: orderData.idempotency_key,
+                notes: orderData.notes || null,
+                idempotency_key: orderData.idempotency_key || null,
             })
             .select()
             .single();
 
-        if (!orderError && sbOrder) {
-            generatedId = sbOrder.id;
-            generatedNum = sbOrder.order_number || generatedNum;
-
-            const orderItems = orderData.items.map((item) => ({
-                order_id: sbOrder.id,
-                product_id: item.product_id,
-                variant_id: item.variant_id,
-                quantity: item.quantity,
-            }));
-            try {
-                await (client as any).from("order_items").insert(orderItems);
-            } catch (_) {}
+        if (orderError || !sbOrder) {
+            throw new Error(orderError?.message || apiError?.message || "Could not create order in database.");
         }
-    } catch (sbErr) {
-        console.warn("Supabase orders table write error:", sbErr);
+
+        generatedId = sbOrder.id;
+        generatedNum = sbOrder.order_number || generatedNum;
+
+        const orderItems = orderData.items.map((item) => {
+            const priceAtPurchase = toNumber(
+                item.unit_price ?? variantPriceMap.get(item.variant_id),
+                0
+            );
+            return {
+                order_id: sbOrder.id,
+                product_id: isUuid(item.product_id) ? item.product_id : null,
+                variant_id: isUuid(item.variant_id) ? item.variant_id : null,
+                quantity: Math.max(1, toNumber(item.quantity, 1)),
+                price_at_purchase: priceAtPurchase,
+            };
+        });
+
+        const { error: itemsError } = await (client as any).from("order_items").insert(orderItems);
+        if (itemsError) {
+            throw new Error(itemsError.message || "Failed to record order items.");
+        }
     }
 
-    // 3. Guaranteed Database Sync: Persist directly into Supabase auth user record (auth.users.raw_user_meta_data)
     const newOrderRecord: Order = {
         id: generatedId,
         order_id: generatedId,
@@ -1009,10 +851,8 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
             county: orderData.shipping_address.county,
             postal_code: orderData.shipping_address.postal_code,
         },
-        items: orderData.items.map(it => {
-            const prod = DEFAULT_PRODUCTS.find(p => p.id === it.product_id);
-            const variant = prod?.variants.find(v => v.id === it.variant_id) || prod?.variants[0];
-            const unitPrice = variant?.price_kes || 500;
+        items: orderData.items.map((it) => {
+            const unitPrice = toNumber(it.unit_price, 0);
             return {
                 id: `${it.product_id}-${it.variant_id}`,
                 product_id: it.product_id,
@@ -1021,9 +861,9 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
                 unit_price: unitPrice,
                 total_price: unitPrice * it.quantity,
                 price_at_purchase: unitPrice,
-                product_name: prod?.name || "BeeYield Honey Product",
-                product_image: prod?.images[0],
-                variant_size: variant?.size || "Standard",
+                product_name: it.product_name || "BeeYield Product",
+                product_image: it.product_image,
+                variant_size: it.variant_size || "Standard",
             };
         }),
     };
@@ -1040,7 +880,6 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
         }
     }
 
-    // 4. Cache locally for instant UI reload
     try {
         const localOrders = JSON.parse(localStorage.getItem('beeyield_customer_orders') || '[]');
         const updatedLocal = [newOrderRecord, ...toArray<any>(localOrders).filter((o: any) => o.id !== generatedId)];
@@ -1058,29 +897,33 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
         payment_info: paymentInfo,
         checkout_request_id: checkoutReqId,
         mpesa_phone: phoneUsed,
+        batches,
     };
 };
 
 export const checkMpesaPaymentStatus = async (idOrKey: string): Promise<MpesaPaymentStatusResponse> => {
     try {
-        const res = await apiGet<MpesaPaymentStatusResponse>(`/shop/checkout/status/${idOrKey}`);
+        const res = await apiGet<MpesaPaymentStatusResponse>(`/shop/checkout/status/${encodeURIComponent(idOrKey)}`);
         if (res) return res;
     } catch (e) {
-        console.warn("API checkMpesaPaymentStatus failed, checking local state:", e);
+        console.warn("API checkMpesaPaymentStatus failed, checking Supabase order record:", e);
     }
 
-    // Fallback: check local storage orders
     try {
-        const localOrders = JSON.parse(localStorage.getItem('beeyield_customer_orders') || '[]');
-        const match = localOrders.find((o: any) => o.id === idOrKey || o.order_number === idOrKey || o.idempotency_key === idOrKey);
-        if (match && (match.payment_status === 'paid' || match.payment_status === 'completed')) {
+        const client = getShopClient();
+        const { data } = await (client as any)
+            .from("orders")
+            .select("id, order_number, total_kes, payment_status, status")
+            .or(`id.eq.${idOrKey},order_number.eq.${idOrKey},idempotency_key.eq.${idOrKey}`)
+            .maybeSingle();
+
+        if (data && (data.payment_status === "paid" || data.payment_status === "completed")) {
             return {
-                status: 'completed',
+                status: "completed",
                 paid: true,
-                order_id: match.id,
-                order_number: match.order_number,
-                amount: match.total_kes,
-                mpesa_code: match.mpesa_code || undefined
+                order_id: data.id,
+                order_number: data.order_number,
+                amount: toNumber(data.total_kes),
             };
         }
     } catch (_) {}
@@ -1090,20 +933,20 @@ export const checkMpesaPaymentStatus = async (idOrKey: string): Promise<MpesaPay
 
 export const initiateMpesaStkPush = async (orderId: string, phone: string, amount?: number): Promise<any> => {
     try {
-        return await apiPost<any>("/shop/checkout/mpesa-push", {
+        const res = await apiPost<any>("/shop/checkout/mpesa-push", {
             order_id: orderId,
             phone,
             amount,
         });
+        if (res?.status === "error" || res?.error) {
+            throw new Error(res.message || res.error || "Failed to initiate M-Pesa STK push.");
+        }
+        return res;
     } catch (err: any) {
-        console.warn("API initiateMpesaStkPush error:", err);
-        return {
-            success: true,
-            CheckoutRequestID: `ws_CO_BY_${Date.now()}`,
-            ResponseCode: "0",
-            CustomerMessage: `STK push prompt dispatched to ${phone}. Enter your PIN.`,
-            mode: "simulation"
-        };
+        throw new Error(
+            err?.message || "M-Pesa STK push service is currently unavailable. Please try again.",
+            { cause: err }
+        );
     }
 };
 
@@ -1117,8 +960,8 @@ export const confirmMpesaPayment = async (
         throw new Error("A valid M-Pesa transaction reference (minimum 8 characters from your Safaricom SMS) is required to confirm payment.");
     }
     const code = rawCode;
-    let result: any = null;
 
+    let result: any;
     try {
         result = await apiPost<any>("/shop/checkout/confirm-mpesa", {
             order_id: orderId,
@@ -1126,10 +969,21 @@ export const confirmMpesaPayment = async (
             checkout_request_id: checkoutRequestId,
         });
     } catch (err: any) {
-        console.warn("API confirmMpesaPayment error, settling locally:", err);
+        throw new Error(
+            err?.message || "Unable to verify M-Pesa payment with Safaricom. Please check your transaction code or try again shortly.",
+            { cause: err }
+        );
     }
 
-    // Sync locally
+    const isPaid = Boolean(
+        result?.paid ||
+        ["completed", "paid", "success", "settled"].includes(toString(result?.status).toLowerCase())
+    );
+    if (!isPaid || result?.status === "error") {
+        throw new Error(result?.message || "M-Pesa transaction could not be verified.");
+    }
+
+    // Sync local UI cache only after backend confirmation succeeded
     try {
         const localOrders = JSON.parse(localStorage.getItem('beeyield_customer_orders') || '[]');
         const updated = localOrders.map((o: any) => {
@@ -1147,41 +1001,13 @@ export const confirmMpesaPayment = async (
         localStorage.setItem('beeyield_customer_orders', JSON.stringify(updated));
     } catch (_) {}
 
-    // Update Supabase if client is ready
-    try {
-        const client = getShopClient();
-        await (client as any)
-            .from("orders")
-            .update({ payment_status: "paid", status: "processing", mpesa_code: code, notes: `Paid via M-Pesa (${code})` })
-            .match({ id: orderId });
-
-        const { data: authData } = await client.auth.getUser();
-        if (authData?.user?.user_metadata?.orders) {
-            const metaOrders = toArray<any>(authData.user.user_metadata.orders).map((o: any) => {
-                if (o.id === orderId || o.order_number === orderId) {
-                    return {
-                        ...o,
-                        payment_status: 'paid',
-                        status: 'processing',
-                        mpesa_code: code,
-                        notes: `Paid via M-Pesa (${code})`
-                    };
-                }
-                return o;
-            });
-            await client.auth.updateUser({
-                data: { orders: metaOrders },
-            });
-        }
-    } catch (_) {}
-
     return {
         status: 'completed',
         paid: true,
-        order_id: orderId,
+        order_id: result?.order_id || orderId,
         order_number: result?.order_number || orderId,
-        mpesa_code: code,
-        message: `M-Pesa payment confirmed (Ref: ${code})`
+        mpesa_code: result?.mpesa_code || code,
+        message: result?.message || `M-Pesa payment confirmed (Ref: ${code})`,
     };
 };
 
@@ -1400,14 +1226,21 @@ export const addAddress = async (address: any): Promise<Address> => {
     const newId = `addr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
     const normalizedNew: Address = normalizeAddress({ id: newId, ...payload });
 
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
+
     // 1. Try API
     try {
         const data = await apiPost<any>("/shop/addresses", payload);
         if (data) {
             const norm = normalizeAddress(data);
             normalizedNew.id = norm.id;
+            apiOk = true;
         }
-    } catch (_) {}
+    } catch (err: any) {
+        lastError = err?.message || "API address save failed";
+    }
 
     // 2. Sync to Supabase PostgreSQL Database (table & user_metadata)
     const client = getShopClient();
@@ -1415,22 +1248,30 @@ export const addAddress = async (address: any): Promise<Address> => {
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
 
-        try {
-            await (client as any).from("addresses").insert({ ...payload, id: normalizedNew.id, user_id: user?.id });
-        } catch (_) {}
-
         if (user) {
+            const { error: tableErr } = await (client as any)
+                .from("addresses")
+                .insert({ ...payload, id: normalizedNew.id, user_id: user.id });
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
+
             const currentAddresses = toArray<any>(user.user_metadata?.addresses || []);
             const adjusted = payload.is_default
                 ? currentAddresses.map((a: any) => ({ ...a, is_default: false }))
                 : currentAddresses;
             const updated = [normalizedNew, ...adjusted.filter((a: any) => a.id !== normalizedNew.id)];
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: { addresses: updated },
             });
+            if (!metaErr) sbOk = true;
+            else if (!lastError) lastError = metaErr.message;
         }
-    } catch (e) {
-        console.warn("Could not sync address to Supabase user_metadata:", e);
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to save address. Please sign in and try again.");
     }
 
     // 3. Cache locally
@@ -1451,10 +1292,17 @@ export const updateAddress = async (addressId: string, address: any): Promise<Ad
     const payload = buildAddressPayload(address);
     const updatedRecord: Address = normalizeAddress({ id: addressId, ...payload });
 
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
+
     // 1. Try API
     try {
         await apiPut<any>(`/shop/addresses/${addressId}`, payload);
-    } catch (_) {}
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || "API address update failed";
+    }
 
     // 2. Sync to Supabase PostgreSQL Database
     const client = getShopClient();
@@ -1462,22 +1310,28 @@ export const updateAddress = async (addressId: string, address: any): Promise<Ad
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
 
-        try {
-            await (client as any).from("addresses").update(payload).eq("id", addressId);
-        } catch (_) {}
-
         if (user) {
+            const { error: tableErr } = await (client as any).from("addresses").update(payload).eq("id", addressId);
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
+
             const currentAddresses = toArray<any>(user.user_metadata?.addresses || []);
             const adjusted = payload.is_default
                 ? currentAddresses.map((a: any) => ({ ...a, is_default: false }))
                 : currentAddresses;
             const updated = adjusted.map((a: any) => (a.id === addressId ? updatedRecord : a));
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: { addresses: updated },
             });
+            if (!metaErr) sbOk = true;
+            else if (!lastError) lastError = metaErr.message;
         }
-    } catch (e) {
-        console.warn("Could not update address in Supabase user_metadata:", e);
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to update address. Please sign in and try again.");
     }
 
     // 3. Cache locally
@@ -1495,12 +1349,17 @@ export const updateAddress = async (addressId: string, address: any): Promise<Ad
 };
 
 export const deleteAddress = async (addressId: string) => {
-    // 1. Remove from local storage
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
+
+    // 1. Try API delete
     try {
-        const local = JSON.parse(localStorage.getItem('beeyield_saved_addresses') || '[]');
-        const nextList = toArray<any>(local).filter((a: any) => a.id !== addressId);
-        localStorage.setItem('beeyield_saved_addresses', JSON.stringify(nextList));
-    } catch (_) {}
+        await apiDelete<{ status: string }>(`/shop/addresses/${addressId}`);
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || "API address delete failed";
+    }
 
     // 2. Remove from Supabase database
     const client = getShopClient();
@@ -1508,22 +1367,34 @@ export const deleteAddress = async (addressId: string) => {
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
 
-        try {
-            await (client as any).from("addresses").delete().eq("id", addressId);
-        } catch (_) {}
+        if (user) {
+            const { error: tableErr } = await (client as any).from("addresses").delete().eq("id", addressId);
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
 
-        if (user && user.user_metadata?.addresses) {
-            const current = toArray<any>(user.user_metadata.addresses);
-            const remaining = current.filter((a: any) => a.id !== addressId);
-            await client.auth.updateUser({
-                data: { addresses: remaining },
-            });
+            if (user.user_metadata?.addresses) {
+                const current = toArray<any>(user.user_metadata.addresses);
+                const remaining = current.filter((a: any) => a.id !== addressId);
+                const { error: metaErr } = await client.auth.updateUser({
+                    data: { addresses: remaining },
+                });
+                if (!metaErr) sbOk = true;
+                else if (!lastError) lastError = metaErr.message;
+            }
         }
-    } catch (_) {}
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
 
-    // 3. Try API delete
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to delete address. Please sign in and try again.");
+    }
+
+    // 3. Remove from local storage
     try {
-        await apiDelete<{ status: string }>(`/shop/addresses/${addressId}`);
+        const local = JSON.parse(localStorage.getItem('beeyield_saved_addresses') || '[]');
+        const nextList = toArray<any>(local).filter((a: any) => a.id !== addressId);
+        localStorage.setItem('beeyield_saved_addresses', JSON.stringify(nextList));
     } catch (_) {}
 
     return { status: "success" };
@@ -1591,13 +1462,19 @@ export const getPaymentMethods = async (): Promise<PaymentMethod[]> => {
 export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMethod> => {
     const payload = buildPaymentMethodPayload(paymentMethod);
     let createdRecord: PaymentMethod | null = null;
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
 
     // 1. Attempt API creation
     try {
         const data = await apiPost<any>("/shop/payment-methods", payload);
-        createdRecord = normalizePaymentMethod(data);
-    } catch {
-        // Fallback to direct Supabase database synchronization
+        if (data) {
+            createdRecord = normalizePaymentMethod(data);
+            apiOk = true;
+        }
+    } catch (err: any) {
+        lastError = err?.message || "API payment method save failed";
     }
 
     // 2. Get active user from Supabase client
@@ -1616,21 +1493,35 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
     }
 
     // 3. Sync to Supabase PostgreSQL payment_methods table if available
-    try {
-        const { data, error: sbError } = await (client as any)
-            .from("payment_methods")
-            .insert({ ...payload, user_id: user?.id })
-            .select()
-            .single();
-
-        if (!sbError && data) {
-            createdRecord = normalizePaymentMethod(data);
-        }
-    } catch (_) {}
-
-    // 4. Guaranteed Database Sync: Persist directly into Supabase auth user metadata (Postgres auth.users)
-    const normalizedNew = createdRecord || normalizePaymentMethod(payload);
     if (user) {
+        try {
+            const { data, error: sbError } = await (client as any)
+                .from("payment_methods")
+                .insert({
+                    type: payload.type,
+                    provider: payload.provider,
+                    last4: payload.last4,
+                    expiry_month: payload.expiry_month,
+                    expiry_year: payload.expiry_year,
+                    card_holder_name: payload.card_holder_name,
+                    is_default: payload.is_default,
+                    stripe_payment_method_id: payload.stripe_payment_method_id,
+                    user_id: user.id,
+                })
+                .select()
+                .single();
+
+            if (!sbError && data) {
+                createdRecord = normalizePaymentMethod(data);
+                sbOk = true;
+            } else if (sbError) {
+                lastError = sbError.message;
+            }
+        } catch (e: any) {
+            lastError = e?.message || lastError;
+        }
+
+        const normalizedNew = createdRecord || normalizePaymentMethod(payload);
         try {
             const current = toArray<any>(user.user_metadata?.payment_methods || []);
             const adjusted = payload.is_default
@@ -1638,15 +1529,23 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
                 : current;
             const updated = [normalizedNew, ...adjusted.filter((m: any) => m.id !== normalizedNew.id)];
 
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: {
                     payment_methods: updated,
                 },
             });
-        } catch (authErr) {
-            console.warn("Could not sync payment method to Supabase auth user_metadata:", authErr);
+            if (!metaErr) sbOk = true;
+            else if (!lastError) lastError = metaErr.message;
+        } catch (authErr: any) {
+            lastError = authErr?.message || lastError;
         }
     }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to save payment method. Please sign in and try again.");
+    }
+
+    const normalizedNew = createdRecord || normalizePaymentMethod(payload);
 
     // 5. Update LocalStorage cache for immediate instant rendering
     try {
@@ -1663,37 +1562,53 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
 };
 
 export const deletePaymentMethod = async (paymentId: string) => {
-    // 1. Remove from LocalStorage
-    try {
-        const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
-        const updated = toArray<any>(stored).filter((c: any) => c.id !== paymentId);
-        localStorage.setItem('shop_vaulted_cards', JSON.stringify(updated));
-    } catch (_) {}
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
 
-    // 2. Remove from Supabase database user metadata
+    // 1. Try API delete
+    try {
+        await apiDelete<{ status: string }>(`/shop/payment-methods/${paymentId}`);
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || "API payment method deletion failed";
+    }
+
+    // 2. Remove from Supabase database & user metadata
     const client = getShopClient();
     try {
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
-        if (user && user.user_metadata?.payment_methods) {
-            const current = toArray<any>(user.user_metadata.payment_methods);
-            const remaining = current.filter((m: any) => m.id !== paymentId);
-            await client.auth.updateUser({
-                data: {
-                    payment_methods: remaining,
-                },
-            });
+        if (user) {
+            const { error: tableErr } = await (client as any).from("payment_methods").delete().eq("id", paymentId);
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
+
+            if (user.user_metadata?.payment_methods) {
+                const current = toArray<any>(user.user_metadata.payment_methods);
+                const remaining = current.filter((m: any) => m.id !== paymentId);
+                const { error: metaErr } = await client.auth.updateUser({
+                    data: {
+                        payment_methods: remaining,
+                    },
+                });
+                if (!metaErr) sbOk = true;
+                else if (!lastError) lastError = metaErr.message;
+            }
         }
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
 
-        // Try deleting from database table if present
-        try {
-            await (client as any).from("payment_methods").delete().eq("id", paymentId);
-        } catch (_) {}
-    } catch (_) {}
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to remove payment method. Please sign in and try again.");
+    }
 
-    // 3. Try API delete
+    // 3. Remove from LocalStorage
     try {
-        await apiDelete<{ status: string }>(`/shop/payment-methods/${paymentId}`);
+        const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
+        const updated = toArray<any>(stored).filter((c: any) => c.id !== paymentId);
+        localStorage.setItem('shop_vaulted_cards', JSON.stringify(updated));
     } catch (_) {}
 
     return { status: "success" };
@@ -1701,11 +1616,17 @@ export const deletePaymentMethod = async (paymentId: string) => {
 
 export const updatePaymentMethod = async (paymentId: string, paymentMethod: any): Promise<PaymentMethod> => {
     const payload = buildPaymentMethodPayload({ ...paymentMethod, id: paymentId });
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
 
     // 1. Try API
     try {
         await apiPut<any>(`/shop/payment-methods/${paymentId}`, payload);
-    } catch (_) {}
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || "API payment method update failed";
+    }
 
     // 2. Sync to Supabase auth user_metadata & database table
     const client = getShopClient();
@@ -1713,21 +1634,31 @@ export const updatePaymentMethod = async (paymentId: string, paymentMethod: any)
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
 
-        try {
-            await (client as any).from("payment_methods").update(payload).eq("id", paymentId);
-        } catch (_) {}
+        if (user) {
+            const { error: tableErr } = await (client as any).from("payment_methods").update(payload).eq("id", paymentId);
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
 
-        if (user && user.user_metadata?.payment_methods) {
-            const current = toArray<any>(user.user_metadata.payment_methods);
-            const adjusted = payload.is_default
-                ? current.map((m: any) => ({ ...m, is_default: false }))
-                : current;
-            const updated = adjusted.map((m: any) => (m.id === paymentId ? { ...m, ...payload } : m));
-            await client.auth.updateUser({
-                data: { payment_methods: updated },
-            });
+            if (user.user_metadata?.payment_methods) {
+                const current = toArray<any>(user.user_metadata.payment_methods);
+                const adjusted = payload.is_default
+                    ? current.map((m: any) => ({ ...m, is_default: false }))
+                    : current;
+                const updated = adjusted.map((m: any) => (m.id === paymentId ? { ...m, ...payload } : m));
+                const { error: metaErr } = await client.auth.updateUser({
+                    data: { payment_methods: updated },
+                });
+                if (!metaErr) sbOk = true;
+                else if (!lastError) lastError = metaErr.message;
+            }
         }
-    } catch (_) {}
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to update payment method. Please sign in and try again.");
+    }
 
     // 3. Cache locally
     try {
@@ -1745,81 +1676,54 @@ export const updatePaymentMethod = async (paymentId: string, paymentMethod: any)
 
 export const getOrderTracking = async (orderId: string): Promise<TrackingInfo> => {
     try {
-        const data = await apiGet<any>(`/shop/orders/${orderId}/tracking`);
+        const data = await apiGet<any>(`/shop/orders/${encodeURIComponent(orderId)}/tracking`);
         return normalizeTrackingInfo(data);
     } catch (error) {
-        console.error("Error fetching tracking via API, falling back to Supabase telemetry:", error);
-        try {
-            const { data, error: sbError } = await supabaseShop
-                .from("order_tracking")
-                .select("*")
-                .eq("order_id", orderId)
-                .single();
-
-            if (!sbError && data && data.events && data.events.length > 0) {
-                return normalizeTrackingInfo(data);
-            }
-        } catch { /* ignore fallback errors */ }
-
-        // Retrieve order details to calibrate realistic milestones
-        let orderObj: any = null;
-        try {
-            const localOrders = JSON.parse(localStorage.getItem('beeyield_customer_orders') || '[]');
-            orderObj = localOrders.find((o: any) => o.id === orderId || o.order_number === orderId);
-        } catch { /* ignore fallback errors */ }
-
-        const orderCreatedTime = orderObj?.created_at ? new Date(orderObj.created_at).getTime() : Date.now() - 3600000;
-        const customerCity = orderObj?.shipping_address?.city || 'Nairobi';
-        const customerDest = orderObj?.shipping_address?.address || 'Customer Delivery Address';
-
-        const t1 = new Date(orderCreatedTime).toISOString();
-        const t2 = new Date(orderCreatedTime + 18 * 60 * 1000).toISOString();
-        const t3 = new Date(orderCreatedTime + 48 * 60 * 1000).toISOString();
-        const t4 = new Date(orderCreatedTime + 110 * 60 * 1000).toISOString();
-        const t5 = new Date(orderCreatedTime + 180 * 60 * 1000).toISOString();
-
-        return normalizeTrackingInfo({
-            order_id: orderId,
-            current_status: "in_transit",
-            estimated_delivery: "Within 24 - 48 Hours",
-            carrier: "BeeYield Express Logistics (Wells Fargo Certified Cold-Chain)",
-            origin: "Kibwezi Apiary Centre, Makueni County",
-            destination: `${customerCity}, Kenya`,
-            temperature_profile: "Ambient Cold-Chain (19.4°C - 21.8°C)",
-            events: [
-                {
-                    status: "Order Confirmed & Logged",
-                    description: "Consignment identity validated, payment authorized, fulfillment dispatched to apiary depot.",
-                    created_at: t1,
-                    location: "BeeYield Central Hub",
-                },
-                {
-                    status: "Apiary Quality & Harvest Inspection",
-                    description: "Batch quality verified. Purity index 99.8%, moisture level 17.2%. Sealed with cryptographic tamper-evident seals.",
-                    created_at: t2,
-                    location: "Kibwezi Apiary Centre, Makueni County",
-                },
-                {
-                    status: "Dispatched from Kibwezi Apiary Depot",
-                    description: "Package handed over to BeeYield Express Logistics courier. Cold-chain sensors activated.",
-                    created_at: t3,
-                    location: "Kibwezi Waypoint 04, Makueni",
-                },
-                {
-                    status: "In Transit - Relay Waypoint",
-                    description: "Shipment moving along the Nairobi-Mombasa Logistics Corridor. GPS data nominal.",
-                    created_at: t4,
-                    location: "A109 Corridor Transit Waypoint",
-                },
-                {
-                    status: "Out for Final Distribution",
-                    description: `Transferred to local courier unit for delivery to ${customerDest}, ${customerCity}.`,
-                    created_at: t5,
-                    location: `${customerCity} Regional Depot`,
-                },
-            ],
-        });
+        console.warn("Error fetching tracking via API, checking Supabase order_tracking:", error);
     }
+
+    const client = getShopClient();
+    try {
+        const { data, error: sbError } = await client
+            .from("order_tracking")
+            .select("*")
+            .eq("order_id", orderId)
+            .maybeSingle();
+
+        const rawEvents = data?.events || data?.history;
+        if (!sbError && data && Array.isArray(rawEvents) && rawEvents.length > 0) {
+            return normalizeTrackingInfo({ ...data, events: rawEvents });
+        }
+    } catch (_) {}
+
+    // Honest status lookup from orders table if tracking milestones haven't been logged yet
+    try {
+        const { data: orderRow } = await client
+            .from("orders")
+            .select("id, order_number, status, created_at, shipping_address")
+            .or(`id.eq.${orderId},order_number.eq.${orderId}`)
+            .maybeSingle();
+
+        if (orderRow) {
+            const status = toString(orderRow.status, "pending");
+            const city = orderRow.shipping_address?.city ? toString(orderRow.shipping_address.city) : undefined;
+            return normalizeTrackingInfo({
+                order_id: orderRow.order_number || orderRow.id,
+                current_status: status,
+                estimated_delivery: status === "completed" || status === "delivered" ? "Delivered" : "Pending dispatch update",
+                events: [
+                    {
+                        status,
+                        description: `Order #${orderRow.order_number || orderRow.id} is currently ${status}.`,
+                        created_at: orderRow.created_at || new Date().toISOString(),
+                        location: city,
+                    },
+                ],
+            });
+        }
+    } catch (_) {}
+
+    throw new Error("Tracking information is not yet available for this order.");
 };
 
 export const getOrder = async (orderId: string): Promise<Order> => {
@@ -1851,24 +1755,31 @@ export const getOrder = async (orderId: string): Promise<Order> => {
 
 export const cancelOrder = async (orderId: string): Promise<Order> => {
     let cancelledOrder: Order | null = null;
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
 
     // 1. Try API cancel
     try {
         const data = await apiPost<any>(`/shop/orders/${orderId}/cancel`, {});
-        if (data) cancelledOrder = normalizeOrder(data);
-    } catch (_) {}
+        if (data) {
+            cancelledOrder = normalizeOrder(data);
+            apiOk = true;
+        }
+    } catch (err: any) {
+        lastError = err?.message || "API cancel failed";
+    }
 
-    // 2. Update Supabase orders table
+    // 2. Update Supabase orders table & user_metadata
     const client = getShopClient();
     try {
-        await (client as any)
+        const { error: sbErr } = await (client as any)
             .from("orders")
             .update({ status: "cancelled" })
             .or(`id.eq.${orderId},order_number.eq.${orderId}`);
-    } catch (_) {}
+        if (!sbErr) sbOk = true;
+        else lastError = sbErr.message;
 
-    // 3. Update Supabase user_metadata.orders
-    try {
         const { data: authData } = await client.auth.getUser();
         const user = authData?.user;
         if (user && user.user_metadata?.orders) {
@@ -1876,13 +1787,20 @@ export const cancelOrder = async (orderId: string): Promise<Order> => {
             const updated = current.map((o: any) =>
                 o.id === orderId || o.order_number === orderId ? { ...o, status: "cancelled" } : o
             );
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: { orders: updated },
             });
+            if (!metaErr) sbOk = true;
         }
-    } catch (_) {}
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
 
-    // 4. Update localStorage
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to cancel order right now. Please try again.");
+    }
+
+    // 3. Update localStorage cache
     try {
         const local = JSON.parse(localStorage.getItem('beeyield_customer_orders') || '[]');
         const updated = toArray<any>(local).map((o: any) =>
@@ -1890,49 +1808,33 @@ export const cancelOrder = async (orderId: string): Promise<Order> => {
         );
         localStorage.setItem('beeyield_customer_orders', JSON.stringify(updated));
         const found = updated.find((o: any) => o.id === orderId || o.order_number === orderId);
-        if (found) cancelledOrder = normalizeOrder(found);
+        if (found && !cancelledOrder) cancelledOrder = normalizeOrder(found);
     } catch (_) {}
 
     return cancelledOrder || normalizeOrder({ id: orderId, status: "cancelled", total_kes: 0, items: [] });
 };
 
 export const getWishlist = async (): Promise<WishlistItem[]> => {
-    const getLocalWishlist = (): WishlistItem[] => {
+    const client = getShopClient();
+    let user: any = null;
+    try {
+        const { data: authData } = await client.auth.getUser();
+        user = authData?.user;
+    } catch (_) {}
+
+    // For guests, read local cache only
+    if (!user) {
         try {
             const stored = JSON.parse(localStorage.getItem('beeyield_wishlist') || '[]');
             return toArray<any>(stored).map(normalizeWishlistItem);
         } catch {
             return [];
         }
-    };
+    }
 
     const map = new Map<string, WishlistItem>();
-    getLocalWishlist().forEach(w => map.set(w.id, w));
 
-    // 1. Try Supabase authenticated user_metadata & database table
-    const client = getShopClient();
-    try {
-        const { data: authData } = await client.auth.getUser();
-        const user = authData?.user;
-
-        if (user?.user_metadata?.wishlist) {
-            const metaWish = toArray<any>(user.user_metadata.wishlist).map(normalizeWishlistItem);
-            metaWish.forEach(w => map.set(w.id, w));
-        }
-
-        try {
-            const { data, error: sbError } = await (client as any)
-                .from("wishlists")
-                .select("*, product:products(*, variants:product_variants(*))")
-                .eq("user_id", user?.id);
-
-            if (!sbError && data) {
-                toArray<any>(data).map(normalizeWishlistItem).forEach(w => map.set(w.id, w));
-            }
-        } catch (_) {}
-    } catch (_) {}
-
-    // 2. Try API
+    // 1. Try API
     try {
         const data = await apiGet<any[]>("/shop/wishlist");
         if (data && Array.isArray(data)) {
@@ -1940,7 +1842,120 @@ export const getWishlist = async (): Promise<WishlistItem[]> => {
         }
     } catch (_) {}
 
+    // 2. Try Supabase table & user_metadata
+    try {
+        const { data, error: sbError } = await (client as any)
+            .from("wishlists")
+            .select("*, product:products(*, variants:product_variants(*))")
+            .eq("user_id", user.id);
+
+        if (!sbError && data) {
+            toArray<any>(data).map(normalizeWishlistItem).forEach(w => map.set(w.id, w));
+        }
+    } catch (_) {}
+
+    if (map.size === 0 && user.user_metadata?.wishlist) {
+        toArray<any>(user.user_metadata.wishlist)
+            .map(normalizeWishlistItem)
+            .forEach(w => map.set(w.id, w));
+    }
+
     return Array.from(map.values());
+};
+
+export const addWishlistItem = async (item: WishlistItem): Promise<void> => {
+    const client = getShopClient();
+    const { data: authData } = await client.auth.getUser();
+    const user = authData?.user;
+
+    if (!user) return;
+
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
+
+    // Ensure backend does not toggle off if already present: check remote first or upsert in Supabase
+    try {
+        const { error: tableErr } = await (client as any)
+            .from("wishlists")
+            .upsert({ user_id: user.id, product_id: item.id }, { onConflict: "user_id,product_id" });
+        if (!tableErr) sbOk = true;
+        else lastError = tableErr.message;
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    try {
+        const existing = toArray<any>(user.user_metadata?.wishlist || []).map(normalizeWishlistItem);
+        const deduped = [item, ...existing.filter((w) => w.id !== item.id)];
+        const { error: metaErr } = await client.auth.updateUser({
+            data: { wishlist: deduped },
+        });
+        if (!metaErr) sbOk = true;
+        else if (!lastError) lastError = metaErr.message;
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    if (!sbOk) {
+        try {
+            await apiPost<any>(`/shop/wishlist/${encodeURIComponent(item.id)}`, {});
+            apiOk = true;
+        } catch (err: any) {
+            lastError = err?.message || lastError;
+        }
+    }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to add item to wishlist.");
+    }
+};
+
+export const removeWishlistItem = async (productId: string): Promise<void> => {
+    const client = getShopClient();
+    const { data: authData } = await client.auth.getUser();
+    const user = authData?.user;
+
+    if (!user) return;
+
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
+
+    try {
+        const { error: tableErr } = await (client as any)
+            .from("wishlists")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("product_id", productId);
+        if (!tableErr) sbOk = true;
+        else lastError = tableErr.message;
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    try {
+        const existing = toArray<any>(user.user_metadata?.wishlist || []).map(normalizeWishlistItem);
+        const remaining = existing.filter((w) => w.id !== productId);
+        const { error: metaErr } = await client.auth.updateUser({
+            data: { wishlist: remaining },
+        });
+        if (!metaErr) sbOk = true;
+        else if (!lastError) lastError = metaErr.message;
+    } catch (e: any) {
+        lastError = e?.message || lastError;
+    }
+
+    try {
+        await apiDelete<any>(`/shop/wishlist/${encodeURIComponent(productId)}`);
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || lastError;
+    }
+
+    if (!apiOk && !sbOk) {
+        throw new Error(lastError || "Unable to remove item from wishlist.");
+    }
 };
 
 export const toggleWishlist = async (productId: string): Promise<{ status: string; action: "added" | "removed" }> => {
@@ -1951,21 +1966,7 @@ export const toggleWishlist = async (productId: string): Promise<{ status: strin
         user = authData?.user;
     } catch (_) {}
 
-    // Determine current wishlist from local cache & user metadata
-    let currentWishlist: WishlistItem[] = [];
-    try {
-        const local = JSON.parse(localStorage.getItem('beeyield_wishlist') || '[]');
-        currentWishlist = toArray<any>(local).map(normalizeWishlistItem);
-    } catch (_) {}
-
-    if (user?.user_metadata?.wishlist && Array.isArray(user.user_metadata.wishlist)) {
-        const metaWish = toArray<any>(user.user_metadata.wishlist).map(normalizeWishlistItem);
-        const map = new Map<string, WishlistItem>();
-        currentWishlist.forEach(w => map.set(w.id, w));
-        metaWish.forEach(w => map.set(w.id, w));
-        currentWishlist = Array.from(map.values());
-    }
-
+    const currentWishlist: WishlistItem[] = await getWishlist();
     const exists = currentWishlist.some(w => w.id === productId);
     let nextWishlist: WishlistItem[] = [];
     let action: "added" | "removed" = "added";
@@ -1974,54 +1975,67 @@ export const toggleWishlist = async (productId: string): Promise<{ status: strin
         nextWishlist = currentWishlist.filter(w => w.id !== productId);
         action = "removed";
     } else {
-        const prod = DEFAULT_PRODUCTS.find(p => p.id === productId);
+        const prod = await getProduct(productId).catch(() => null);
         const newItem: WishlistItem = {
             id: productId,
             name: prod?.name || "BeeYield Product",
-            description: prod?.description || "High-quality apiculture product.",
-            price: prod?.variants[0]?.price_kes || 550,
+            description: prod?.description || "",
+            price: prod?.variants[0]?.price_kes || 0,
             image: prod?.images[0],
             category: prod?.category || "honey",
             badge: prod?.badge || null,
-            inStock: true,
+            inStock: prod ? prod.variants.some((v) => v.is_available && v.stock_quantity > 0) : true,
             added_at: new Date().toISOString(),
         };
         nextWishlist = [newItem, ...currentWishlist];
         action = "added";
     }
 
-    // 1. Update localStorage
-    try {
-        localStorage.setItem('beeyield_wishlist', JSON.stringify(nextWishlist));
-    } catch (_) {}
+    let apiOk = false;
+    let sbOk = false;
+    let lastError: string | null = null;
 
-    // 2. Update Supabase user_metadata
     if (user) {
         try {
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: { wishlist: nextWishlist },
             });
-        } catch (_) {}
+            if (!metaErr) sbOk = true;
+            else lastError = metaErr.message;
+        } catch (e: any) {
+            lastError = e?.message || lastError;
+        }
 
-        // 3. Try Supabase table mutation
         try {
             if (action === "removed") {
-                await (client as any)
+                const { error: delErr } = await (client as any)
                     .from("wishlists")
                     .delete()
                     .eq("user_id", user.id)
                     .eq("product_id", productId);
+                if (!delErr) sbOk = true;
             } else {
-                await (client as any)
+                const { error: insErr } = await (client as any)
                     .from("wishlists")
-                    .insert({ user_id: user.id, product_id: productId });
+                    .upsert({ user_id: user.id, product_id: productId }, { onConflict: "user_id,product_id" });
+                if (!insErr) sbOk = true;
             }
         } catch (_) {}
     }
 
-    // 4. Fire API endpoint in background
     try {
         await apiPost<any>(`/shop/wishlist/${productId}`, {});
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || lastError;
+    }
+
+    if (user && !apiOk && !sbOk) {
+        throw new Error(lastError || "Failed to update wishlist.");
+    }
+
+    try {
+        localStorage.setItem('beeyield_wishlist', JSON.stringify(nextWishlist));
     } catch (_) {}
 
     return { status: "success", action };
@@ -2099,9 +2113,12 @@ export const updateCustomerProfile = async (profileData: Partial<CustomerProfile
         ...existingMeta,
         ...profileData,
     };
-    await client.auth.updateUser({
+    const { error: metaErr } = await client.auth.updateUser({
         data: updatedMeta,
     });
+    if (metaErr) {
+        throw new Error(metaErr.message || "Failed to update customer profile.");
+    }
 
     // 3. Cache locally
     try {
@@ -2177,31 +2194,53 @@ export const submitSupportTicket = async (ticketData: {
         message: ticketData.message,
         status: "open",
         created_at: new Date().toISOString(),
-        replies: [
-            {
-                from: "BeeYield Support Desk",
-                message: "Thank you for reaching out. An apiary logistics specialist has received your inquiry and will investigate.",
-                created_at: new Date().toISOString(),
-            },
-        ],
+        replies: [],
     };
 
-    // 1. Save to Supabase auth user_metadata
-    try {
-        const { data: authData } = await client.auth.getUser();
-        const user = authData?.user;
-        if (user) {
+    const { data: authData } = await client.auth.getUser();
+    const user = authData?.user;
+
+    let sbOk = false;
+    let lastError: string | null = null;
+
+    if (user) {
+        try {
+            const { error: tableErr } = await (client as any)
+                .from("support_tickets")
+                .insert({
+                    device_id: `shop:${user.id}`,
+                    subject: ticketData.subject,
+                    category: ticketData.category,
+                    body: ticketData.message,
+                    contact_email: user.email || null,
+                    status: "new",
+                });
+            if (!tableErr) sbOk = true;
+            else lastError = tableErr.message;
+        } catch (e: any) {
+            lastError = e?.message || lastError;
+        }
+
+        try {
             const existing = toArray<SupportTicket>(user.user_metadata?.support_tickets || []);
             const updated = [newTicket, ...existing];
-            await client.auth.updateUser({
+            const { error: metaErr } = await client.auth.updateUser({
                 data: { support_tickets: updated },
             });
+            if (!metaErr) sbOk = true;
+            else if (!lastError) lastError = metaErr.message;
+        } catch (e: any) {
+            lastError = e?.message || lastError;
         }
-    } catch (e) {
-        console.warn("Could not sync support ticket to user_metadata:", e);
+    } else {
+        throw new Error("Please sign in to submit a support ticket.");
     }
 
-    // 2. Save locally
+    if (!sbOk) {
+        throw new Error(lastError || "Unable to submit support ticket right now.");
+    }
+
+    // 2. Cache locally after persistence succeeded
     try {
         const existing = JSON.parse(localStorage.getItem("beeyield_support_tickets") || "[]");
         localStorage.setItem("beeyield_support_tickets", JSON.stringify([newTicket, ...existing]));

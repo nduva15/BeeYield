@@ -75,18 +75,18 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
     return (
         <form onSubmit={handleSubmit} className={`space-y-2 sm:space-y-3 ${className}`}>
             <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:mb-1">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                <span className="text-[11px] sm:text-xs font-semibold text-amber-600 uppercase tracking-wider">BeeYield Weekly</span>
+                <Sparkles className="h-3.5 w-3.5 text-beeyield-green" />
+                <span className="text-[11px] sm:text-xs font-semibold text-beeyield-green uppercase tracking-wider">BeeYield Weekly</span>
             </div>
             <div className="flex flex-row sm:flex-col gap-2 sm:gap-3">
                 <div className="relative group flex-1 min-w-0">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 group-focus-within:text-beeyield-green transition-colors" />
                     <Input
                         id="newsletter-email"
                         name="email"
                         type="email"
                         placeholder="your@email.com"
-                        className="h-9 sm:h-10 pl-9 text-sm bg-background/60 backdrop-blur-sm border-border/60 focus-visible:ring-primary/50 focus-visible:border-primary transition-all"
+                        className="h-10 pl-9 text-sm rounded-xl bg-white/90 border-neutral-200 focus:bg-white focus:border-beeyield-green focus:ring-2 focus:ring-beeyield-green/15 transition-all"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -95,7 +95,7 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
                 </div>
                 <Button
                     type="submit"
-                    className="h-9 sm:h-10 shrink-0 sm:w-full px-3 sm:px-4 text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg shadow-amber-500/20 hover:shadow-amber-500/30 transition-all duration-300"
+                    className="h-10 shrink-0 sm:w-full px-4 rounded-xl text-xs sm:text-sm font-semibold bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md shadow-beeyield-green/20 transition-all"
                     disabled={status === "loading"}
                 >
                     {status === "loading" ? (

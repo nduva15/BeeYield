@@ -20,7 +20,8 @@ export type ImportDatasetKind =
   | "hives"
   | "honey"
   | "bees"
-  | "diseases";
+  | "diseases"
+  | "florage";
 
 export interface StoredDatasetImport {
   id: string;
@@ -123,6 +124,7 @@ export function parseImportFileText(
           honey: ["harvests", "batches", "honey_batches", "records", "items", "data"],
           bees: ["hives", "bees", "activity_logs", "records", "items", "data"],
           diseases: ["diseases", "bee_diseases", "records", "items", "data"],
+          florage: ["florage", "forage", "flora", "plants", "records", "items", "data"],
         };
         for (const k of keyMap[kind]) {
           if (Array.isArray(parsed[k])) return parsed[k];

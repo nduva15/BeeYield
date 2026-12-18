@@ -1,7 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { Link, LinkProps } from 'react-router-dom';
 
-interface QuickLinkProps extends LinkProps {
+interface QuickLinkProps extends Omit<LinkProps, 'prefetch'> {
     prefetch?: boolean;
     onPrefetch?: () => void;
 }

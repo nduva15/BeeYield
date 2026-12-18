@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,9 +48,19 @@ def _resolve_source_ip(request: Request) -> str:
     return client_host
 
 
+def _is_production_env() -> bool:
+    env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or os.getenv("VERCEL_ENV") or "development").strip().lower()
+    return env_name in {"production", "prod"}
+
+
 def _require_allowed_source_ip(request: Request) -> str:
     source_ip = _resolve_source_ip(request)
     allowlist = {ip.strip() for ip in settings.MPESA_SAFARICOM_IP_ALLOWLIST if ip.strip()}
+    if not allowlist and _is_production_env():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="mpesa_ip_allowlist_not_configured",
+        )
     if allowlist and source_ip not in allowlist:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -58,16 +69,37 @@ def _require_allowed_source_ip(request: Request) -> str:
     return source_ip
 
 
-async def _insert_audit(payload: dict[str, Any], *, source_ip: str, disposition: str, failure_reason: str | None = None) -> str | None:
-    audit_payload = {
+def _parse_amount(raw: Any) -> float | None:
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+async def _insert_audit(
+    payload: dict[str, Any],
+    *,
+    request_type: str,
+    source_ip: str,
+    immediate_ip: str,
+    disposition: str,
+    failure_reason: str | None = None,
+) -> str | None:
+    audit_payload: dict[str, Any] = {
+        "request_type": request_type,
         "trans_id": payload.get("TransID"),
         "bill_ref_number": payload.get("BillRefNumber"),
-        "business_shortcode": payload.get("BusinessShortCode"),
-        "msisdn": normalize_kenyan_phone(payload.get("MSISDN")),
+        "normalized_msisdn": normalize_kenyan_phone(payload.get("MSISDN")),
+        "amount": _parse_amount(payload.get("TransAmount")),
+        "shortcode": payload.get("BusinessShortCode"),
+        "transaction_type": payload.get("TransactionType"),
         "source_ip": source_ip,
+        "immediate_ip": immediate_ip,
         "disposition": disposition,
         "failure_reason": failure_reason,
-        "payload": payload,
+        "raw_payload": payload,
     }
     result = await db_insert(_AUDIT_TABLE, audit_payload, token=settings.SUPABASE_SERVICE_ROLE_KEY)
     if result.get("success") and result.get("data"):
@@ -81,8 +113,13 @@ async def _update_audit(audit_id: str | None, *, disposition: str, failure_reaso
     update_payload: dict[str, Any] = {"disposition": disposition}
     if failure_reason is not None:
         update_payload["failure_reason"] = failure_reason
-    if rpc_result is not None:
-        update_payload["rpc_result"] = rpc_result
+    if isinstance(rpc_result, dict):
+        if rpc_result.get("ledger_id"):
+            update_payload["ledger_id"] = rpc_result.get("ledger_id")
+        if rpc_result.get("routing_target_type"):
+            update_payload["matched_entity_type"] = rpc_result.get("routing_target_type")
+        if rpc_result.get("routing_target_id"):
+            update_payload["matched_entity_id"] = rpc_result.get("routing_target_id")
     await db_update(_AUDIT_TABLE, update_payload, {"id": audit_id}, token=settings.SUPABASE_SERVICE_ROLE_KEY)
 
 
@@ -93,6 +130,8 @@ def _validation_response(result_code: int = 0, description: str = "Accepted") ->
 def _assert_known_shortcode(payload: dict[str, Any]) -> None:
     allowed = _allowed_shortcodes()
     shortcode = str(payload.get("BusinessShortCode") or "").strip()
+    if not allowed and _is_production_env():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="business_shortcode_not_configured")
     if allowed and shortcode not in allowed:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="business_shortcode_not_allowed")
 
@@ -173,45 +212,74 @@ async def _resolve_routing_target(payload: dict[str, Any]) -> RoutingTarget:
 
 async def validate_c2b(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     _assert_known_shortcode(payload)
+    immediate_ip = _client_host(request)
 
     try:
         source_ip = _require_allowed_source_ip(request)
     except HTTPException as exc:
         source_ip = _resolve_source_ip(request)
-        await _insert_audit(payload, source_ip=source_ip, disposition="rejected", failure_reason=str(exc.detail))
+        await _insert_audit(
+            payload,
+            request_type="validation",
+            source_ip=source_ip,
+            immediate_ip=immediate_ip,
+            disposition="rejected",
+            failure_reason=str(exc.detail),
+        )
         raise
 
-    await _insert_audit(payload, source_ip=source_ip, disposition="received")
+    await _insert_audit(
+        payload,
+        request_type="validation",
+        source_ip=source_ip,
+        immediate_ip=immediate_ip,
+        disposition="received",
+    )
     return _validation_response()
 
 
 async def confirm_c2b(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     _assert_known_shortcode(payload)
+    immediate_ip = _client_host(request)
 
     try:
         source_ip = _require_allowed_source_ip(request)
     except HTTPException as exc:
         source_ip = _resolve_source_ip(request)
-        await _insert_audit(payload, source_ip=source_ip, disposition="rejected", failure_reason=str(exc.detail))
+        await _insert_audit(
+            payload,
+            request_type="confirmation",
+            source_ip=source_ip,
+            immediate_ip=immediate_ip,
+            disposition="rejected",
+            failure_reason=str(exc.detail),
+        )
         raise
 
-    audit_id = await _insert_audit(payload, source_ip=source_ip, disposition="received")
+    audit_id = await _insert_audit(
+        payload,
+        request_type="confirmation",
+        source_ip=source_ip,
+        immediate_ip=immediate_ip,
+        disposition="received",
+    )
     routing = await _resolve_routing_target(payload)
 
-    rpc_params = {
+    raw_msisdn = str(payload.get("MSISDN") or "").strip() or None
+    rpc_params: dict[str, Any] = {
         "p_trans_id": payload.get("TransID"),
-        "p_trans_time": payload.get("TransTime"),
-        "p_trans_amount": payload.get("TransAmount"),
-        "p_msisdn": normalize_kenyan_phone(payload.get("MSISDN")),
+        "p_amount": _parse_amount(payload.get("TransAmount")) or 0,
+        "p_currency": str(payload.get("Currency") or "KES").strip() or "KES",
         "p_bill_ref_number": payload.get("BillRefNumber"),
+        "p_msisdn_normalized": normalize_kenyan_phone(raw_msisdn),
+        "p_msisdn_raw": raw_msisdn,
         "p_business_shortcode": payload.get("BusinessShortCode"),
-        "p_first_name": payload.get("FirstName"),
-        "p_middle_name": payload.get("MiddleName"),
-        "p_last_name": payload.get("LastName"),
-        "p_org_account_balance": payload.get("OrgAccountBalance"),
+        "p_transaction_type": payload.get("TransactionType"),
+        "p_trans_time": payload.get("TransTime"),
+        "p_raw_payload": payload,
         "p_routing_target_type": routing.routing_type,
         "p_routing_target_id": routing.routing_id,
-        "p_user_id": routing.user_id,
+        "p_routing_user_id": routing.user_id,
     }
     if routing.failure_reason:
         rpc_params["p_failure_reason"] = routing.failure_reason

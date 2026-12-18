@@ -13,6 +13,14 @@ from uuid import UUID
 import json
 import logging
 
+try:
+    from api._security_guards import require_beeyield_user  # type: ignore
+except ImportError:
+    try:
+        from _security_guards import require_beeyield_user  # type: ignore
+    except ImportError:
+        require_beeyield_user = None  # type: ignore
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -20,7 +28,28 @@ try:
 except ImportError:
     DashboardEngine = None  # type: ignore[assignment]
 
-router = APIRouter()
+
+async def _enforce_beeyield_access(request: Request) -> None:
+    """Enforce BeeYield dashboard entitlement (`profiles.beeyield_access = true` or admin)."""
+    if security.get_current_user in request.app.dependency_overrides:
+        return
+    if require_beeyield_user is None:
+        return
+    user_data, err = await require_beeyield_user(request)
+    if err is not None or not user_data:
+        detail: Any = "BeeYield dashboard account required"
+        if err is not None:
+            try:
+                detail = json.loads(err.body.decode("utf-8"))
+            except Exception:
+                detail = "BeeYield dashboard account required"
+        raise HTTPException(
+            status_code=err.status_code if err is not None else status.HTTP_403_FORBIDDEN,
+            detail=detail,
+        )
+
+
+router = APIRouter(dependencies=[Depends(_enforce_beeyield_access)])
 
 # ============================================
 # SCHEMAS

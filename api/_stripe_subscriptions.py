@@ -142,25 +142,26 @@ def _map_stripe_status(raw_status: str) -> str:
 
 def resolve_plan(plan_or_price: str) -> Optional[Dict[str, Any]]:
     raw = (plan_or_price or "").strip()
+    if not raw:
+        return None
     low = raw.lower()
+    env_price_map = {
+        "pro": os.environ.get("STRIPE_PRICE_SUB_PRO", "").strip(),
+        "enterprise": os.environ.get("STRIPE_PRICE_SUB_ENTERPRISE", "").strip(),
+    }
     if low in SUBSCRIPTION_PLANS:
-        return SUBSCRIPTION_PLANS[low]
-    for plan in SUBSCRIPTION_PLANS.values():
+        plan = dict(SUBSCRIPTION_PLANS[low])
+        if env_price_map.get(low):
+            plan["stripe_price_id"] = env_price_map[low]
+        return plan
+    for key, base_plan in SUBSCRIPTION_PLANS.items():
+        plan = dict(base_plan)
+        if env_price_map.get(key):
+            plan["stripe_price_id"] = env_price_map[key]
         if plan["stripe_price_id"] and raw == plan["stripe_price_id"]:
             return plan
         if low in (plan["tier"].lower(), plan["name"].lower()):
             return plan
-    # Also allow explicit env-configured Stripe price IDs directly (price_...)
-    if raw.startswith("price_") and len(raw) >= 10:
-        return {
-            "tier": "Pro",
-            "name": "Custom Plan",
-            "price_kes": 0,
-            "currency": "kes",
-            "interval": "month",
-            "trial_period_days": 14,
-            "stripe_price_id": raw,
-        }
     return None
 
 
@@ -654,13 +655,13 @@ async def sync_subscription_from_stripe_event(event: Dict[str, Any]) -> bool:
 def register_stripe_subscription_routes(app: FastAPI) -> None:
     @app.get("/api/v1/subscriptions/plans")
     @app.get("/api/subscriptions/plans")
-    async def get_subscription_plans() -> JSONResponse:
+    async def get_subscription_plans(request: Request) -> JSONResponse:
         return JSONResponse(
             content={
                 "stripeConfigured": bool(_get_stripe_key()),
                 "plans": list(SUBSCRIPTION_PLANS.values()),
             },
-            headers=SUB_CORS_HEADERS,
+            headers=_strict_sub_cors(request),
         )
 
     @app.get("/api/v1/subscriptions/me")

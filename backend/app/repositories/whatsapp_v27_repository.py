@@ -1,0 +1,1289 @@
+"""
+WhatsApp Cloud API v27.0 Repository
+===================================
+Provides async persistence for:
+  1. `wa_farmer_sessions` (verified `wa_id` <-> `farmer_id`/`user_id` & 24h window)
+  2. `wa_message_dedup` (atomic `wamid` idempotency claims)
+  3. `wa_alert_cooldowns` (4h/12h cooldowns & quiet-hours digest deferral)
+
+Supports three execution backends cleanly:
+  - SQLAlchemy 2.0 `AsyncSession` / `async_sessionmaker` (CloudNativePG / Postgres)
+  - Supabase PostgREST (`service_role` key)
+  - `asyncio.Lock`-guarded in-memory store (unit tests & zero-config local dev)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+from datetime import datetime, timedelta, timezone
+import json
+import logging
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional, Tuple
+import uuid
+
+import httpx
+from sqlalchemy import text
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+_ALLOWED_LANGUAGES = frozenset({"en", "sw", "sheng", "auto"})
+_ALLOWED_MESSAGE_TYPES = frozenset(
+    {"text", "audio", "image", "interactive", "button", "location", "unknown"}
+)
+_ALLOWED_SEVERITIES = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW", "ADVISORY"})
+_SEVERITY_RANK: Dict[str, int] = {
+    "LOW": 1,
+    "MEDIUM": 2,
+    "ADVISORY": 3,
+    "HIGH": 4,
+    "CRITICAL": 5,
+}
+_WA_ID_CLEAN_RE = re.compile(r"[\s\-()]+")
+
+
+def normalize_wa_id(wa_id: str) -> str:
+    """Normalize a WhatsApp ID / E.164 phone number to canonical digits."""
+    cleaned = _WA_ID_CLEAN_RE.sub("", str(wa_id or "").strip())
+    return cleaned.removeprefix("+")
+
+
+def _ensure_utc(dt: Optional[datetime] = None) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _parse_dt(value: Any) -> Optional[datetime]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return _ensure_utc(value)
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        return _ensure_utc(datetime.fromisoformat(raw))
+    return None
+
+
+def _coerce_pg_uuid(raw: str) -> str:
+    try:
+        return str(uuid.UUID(str(raw)))
+    except ValueError:
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, str(raw)))
+
+
+def _normalize_language(lang: Optional[str]) -> str:
+    candidate = (lang or "en").strip().lower()
+    return candidate if candidate in _ALLOWED_LANGUAGES else "en"
+
+
+def _normalize_message_type(message_type: Optional[str]) -> str:
+    candidate = (message_type or "unknown").strip().lower()
+    if candidate == "voice":
+        return "audio"
+    return candidate if candidate in _ALLOWED_MESSAGE_TYPES else "unknown"
+
+
+def _normalize_severity(severity: Optional[str]) -> str:
+    candidate = (severity or "ADVISORY").strip().upper()
+    return candidate if candidate in _ALLOWED_SEVERITIES else "ADVISORY"
+
+
+def _pick_higher_severity(*candidates: Optional[str]) -> str:
+    best = "LOW"
+    best_rank = 0
+    for cand in candidates:
+        if not cand:
+            continue
+        norm = _normalize_severity(cand)
+        rank = _SEVERITY_RANK.get(norm, 0)
+        if rank > best_rank:
+            best = norm
+            best_rank = rank
+    return best
+
+
+def _merge_deferred_payload(
+    *,
+    existing_payload: Optional[Dict[str, Any]],
+    existing_severity: Optional[str],
+    new_payload: Dict[str, Any],
+    new_severity: str,
+    already_deferred: bool,
+) -> Tuple[Dict[str, Any], str]:
+    payload_copy = copy.deepcopy(dict(new_payload or {}))
+    if not already_deferred:
+        highest = _pick_higher_severity(new_severity)
+        occ = int(payload_copy.get("occurrence_count") or 1)
+        merged = {
+            **payload_copy,
+            "occurrence_count": occ,
+            "highest_severity": highest,
+            "latest_event": copy.deepcopy(payload_copy),
+        }
+        return merged, highest
+
+    prev = copy.deepcopy(dict(existing_payload or {}))
+    occ = int(prev.get("occurrence_count") or 1) + 1
+    highest = _pick_higher_severity(
+        existing_severity,
+        prev.get("highest_severity"),
+        new_severity,
+    )
+    merged = {
+        **prev,
+        **payload_copy,
+        "occurrence_count": occ,
+        "highest_severity": highest,
+        "latest_event": copy.deepcopy(payload_copy),
+    }
+    return merged, highest
+
+
+def _row_mapping_to_dict(mapping: Any) -> Dict[str, Any]:
+    out = dict(mapping)
+    for uuid_key in ("id", "farmer_id", "user_id"):
+        if uuid_key in out and out[uuid_key] is not None:
+            out[uuid_key] = str(out[uuid_key])
+    return out
+
+
+class WhatsAppV27Repository:
+    """Async repository for WhatsApp v27.0 sessions, wamid dedup, and alert cooldowns."""
+
+    def __init__(
+        self,
+        session_factory: Optional[Callable[[], Any]] = None,
+        *,
+        in_memory: Optional[bool] = None,
+        supabase_url: Optional[str] = None,
+        supabase_service_role_key: Optional[str] = None,
+        http_client: Optional[httpx.AsyncClient] = None,
+        max_dedup_entries: int = 50000,
+    ) -> None:
+        self._session_factory = session_factory
+        self._http_client = http_client
+        self._max_dedup_entries = max(1, int(max_dedup_entries))
+
+        self._supabase_url = (
+            supabase_url if supabase_url is not None else settings.SUPABASE_URL
+        ).rstrip("/")
+        self._supabase_key = (
+            supabase_service_role_key
+            if supabase_service_role_key is not None
+            else settings.SUPABASE_SERVICE_ROLE_KEY
+        )
+
+        self._lock = asyncio.Lock()
+        self._mem_sessions: Dict[str, Dict[str, Any]] = {}
+        self._mem_dedup: Dict[str, Dict[str, Any]] = {}
+        self._mem_cooldowns: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+
+        if session_factory is not None:
+            self._mode = "sql"
+        elif in_memory is True:
+            self._mode = "memory"
+        elif in_memory is False:
+            if self._supabase_url and self._supabase_key:
+                self._mode = "supabase"
+            else:
+                self._mode = "memory"
+        else:
+            is_testing = os.getenv("BEEYIELD_TESTING") == "1"
+            if not is_testing and self._supabase_url and self._supabase_key:
+                self._mode = "supabase"
+            else:
+                self._mode = "memory"
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    async def _run_sql(self, fn: Callable[[Any], Any]) -> Any:
+        assert self._session_factory is not None
+        if hasattr(self._session_factory, "execute"):
+            return await fn(self._session_factory)
+        async with self._session_factory() as session:
+            async with session.begin():
+                return await fn(session)
+
+    async def _supabase_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Optional[Dict[str, str]] = None,
+        json_body: Optional[Any] = None,
+        prefer: Optional[str] = None,
+    ) -> httpx.Response:
+        url = f"{self._supabase_url}/rest/v1/{path}"
+        headers = {
+            "apikey": self._supabase_key or "",
+            "Authorization": f"Bearer {self._supabase_key or ''}",
+            "Content-Type": "application/json",
+        }
+        if prefer:
+            headers["Prefer"] = prefer
+
+        if self._http_client is not None:
+            return await self._http_client.request(
+                method, url, params=params, json=json_body, headers=headers
+            )
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            return await client.request(
+                method, url, params=params, json=json_body, headers=headers
+            )
+
+    @staticmethod
+    def _normalize_session_record(row: Dict[str, Any]) -> Dict[str, Any]:
+        out = copy.deepcopy(row)
+        for dt_key in (
+            "last_inbound_at",
+            "window_expires_at",
+            "last_outbound_at",
+            "created_at",
+            "updated_at",
+        ):
+            if dt_key in out and out[dt_key] is not None:
+                out[dt_key] = _parse_dt(out[dt_key])
+        if out.get("farmer_id") is not None:
+            out["farmer_id"] = str(out["farmer_id"])
+        if out.get("user_id") is not None:
+            out["user_id"] = str(out["user_id"])
+        if out.get("id") is not None:
+            out["id"] = str(out["id"])
+        return out
+
+    @staticmethod
+    def _normalize_cooldown_record(row: Dict[str, Any]) -> Dict[str, Any]:
+        out = copy.deepcopy(row)
+        for dt_key in (
+            "last_sent_at",
+            "cooldown_until",
+            "deferred_until",
+            "created_at",
+            "updated_at",
+        ):
+            if dt_key in out and out[dt_key] is not None:
+                out[dt_key] = _parse_dt(out[dt_key])
+        for id_key in ("id", "farmer_id", "user_id"):
+            if out.get(id_key) is not None:
+                out[id_key] = str(out[id_key])
+        return out
+
+    # ------------------------------------------------------------------
+    # 1. wa_farmer_sessions
+    # ------------------------------------------------------------------
+
+    async def get_session_by_wa_id(self, wa_id: str) -> Optional[Dict[str, Any]]:
+        norm_wa = normalize_wa_id(wa_id)
+        if not norm_wa:
+            return None
+
+        if self._mode == "memory":
+            async with self._lock:
+                row = self._mem_sessions.get(norm_wa)
+                return copy.deepcopy(row) if row is not None else None
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                       verified, last_inbound_at, window_expires_at, last_outbound_at,
+                       session_state, created_at, updated_at
+                FROM public.wa_farmer_sessions
+                WHERE wa_id = :wa_id
+                LIMIT 1
+                """
+            )
+
+            async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                res = await session.execute(stmt, {"wa_id": norm_wa})
+                mapping = res.mappings().first()
+                return (
+                    self._normalize_session_record(_row_mapping_to_dict(mapping))
+                    if mapping
+                    else None
+                )
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "GET",
+            "wa_farmer_sessions",
+            params={"select": "*", "wa_id": f"eq.{norm_wa}", "limit": "1"},
+        )
+        if resp.status_code >= 400:
+            logger.warning("Supabase get_session_by_wa_id error: %s", resp.status_code)
+            return None
+        rows = resp.json()
+        return self._normalize_session_record(rows[0]) if rows else None
+
+    async def get_verified_session_by_user_id(
+        self, user_id: str
+    ) -> Optional[Dict[str, Any]]:
+        if not user_id:
+            return None
+        uid_str = str(user_id)
+
+        if self._mode == "memory":
+            async with self._lock:
+                matches = [
+                    r
+                    for r in self._mem_sessions.values()
+                    if r.get("verified") is True and str(r.get("user_id") or "") == uid_str
+                ]
+                if not matches:
+                    return None
+                matches.sort(
+                    key=lambda r: (
+                        r.get("updated_at") or datetime.min.replace(tzinfo=timezone.utc)
+                    ),
+                    reverse=True,
+                )
+                return copy.deepcopy(matches[0])
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                       verified, last_inbound_at, window_expires_at, last_outbound_at,
+                       session_state, created_at, updated_at
+                FROM public.wa_farmer_sessions
+                WHERE user_id = CAST(:user_id AS uuid)
+                  AND verified IS TRUE
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """
+            )
+
+            async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                res = await session.execute(stmt, {"user_id": _coerce_pg_uuid(uid_str)})
+                mapping = res.mappings().first()
+                return (
+                    self._normalize_session_record(_row_mapping_to_dict(mapping))
+                    if mapping
+                    else None
+                )
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "GET",
+            "wa_farmer_sessions",
+            params={
+                "select": "*",
+                "user_id": f"eq.{uid_str}",
+                "verified": "is.true",
+                "order": "updated_at.desc",
+                "limit": "1",
+            },
+        )
+        if resp.status_code >= 400:
+            logger.warning(
+                "Supabase get_verified_session_by_user_id error: %s", resp.status_code
+            )
+            return None
+        rows = resp.json()
+        return self._normalize_session_record(rows[0]) if rows else None
+
+    async def get_verified_session_by_farmer_id(
+        self, farmer_id: str
+    ) -> Optional[Dict[str, Any]]:
+        if not farmer_id:
+            return None
+        fid_str = str(farmer_id)
+
+        if self._mode == "memory":
+            async with self._lock:
+                matches = [
+                    r
+                    for r in self._mem_sessions.values()
+                    if r.get("verified") is True
+                    and str(r.get("farmer_id") or "") == fid_str
+                ]
+                if not matches:
+                    return None
+                matches.sort(
+                    key=lambda r: (
+                        r.get("updated_at") or datetime.min.replace(tzinfo=timezone.utc)
+                    ),
+                    reverse=True,
+                )
+                return copy.deepcopy(matches[0])
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                       verified, last_inbound_at, window_expires_at, last_outbound_at,
+                       session_state, created_at, updated_at
+                FROM public.wa_farmer_sessions
+                WHERE farmer_id = CAST(:farmer_id AS uuid)
+                  AND verified IS TRUE
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """
+            )
+
+            async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                res = await session.execute(
+                    stmt, {"farmer_id": _coerce_pg_uuid(fid_str)}
+                )
+                mapping = res.mappings().first()
+                return (
+                    self._normalize_session_record(_row_mapping_to_dict(mapping))
+                    if mapping
+                    else None
+                )
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "GET",
+            "wa_farmer_sessions",
+            params={
+                "select": "*",
+                "farmer_id": f"eq.{fid_str}",
+                "verified": "is.true",
+                "order": "updated_at.desc",
+                "limit": "1",
+            },
+        )
+        if resp.status_code >= 400:
+            logger.warning(
+                "Supabase get_verified_session_by_farmer_id error: %s",
+                resp.status_code,
+            )
+            return None
+        rows = resp.json()
+        return self._normalize_session_record(rows[0]) if rows else None
+
+    async def upsert_session(
+        self,
+        *,
+        wa_id: str,
+        farmer_id: str,
+        user_id: Optional[str] = None,
+        phone_e164: Optional[str] = None,
+        preferred_language: str = "en",
+        verified: bool = True,
+        last_inbound_at: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        norm_wa = normalize_wa_id(wa_id)
+        if not norm_wa:
+            raise ValueError("wa_id must be non-empty")
+        if not farmer_id:
+            raise ValueError("farmer_id must be non-empty")
+
+        norm_lang = _normalize_language(preferred_language)
+        e164 = phone_e164 or f"+{norm_wa}"
+        inbound_dt = _ensure_utc(last_inbound_at) if last_inbound_at is not None else None
+        window_exp = (
+            inbound_dt + timedelta(hours=24) if inbound_dt is not None else None
+        )
+        now = _ensure_utc()
+
+        if self._mode == "memory":
+            async with self._lock:
+                existing = self._mem_sessions.get(norm_wa)
+                row_id = existing["id"] if existing else str(uuid.uuid4())
+                created_at = existing["created_at"] if existing else now
+                eff_inbound = (
+                    inbound_dt
+                    if inbound_dt is not None
+                    else (existing.get("last_inbound_at") if existing else None)
+                )
+                eff_window = (
+                    window_exp
+                    if window_exp is not None
+                    else (existing.get("window_expires_at") if existing else None)
+                )
+                record: Dict[str, Any] = {
+                    "id": row_id,
+                    "wa_id": norm_wa,
+                    "farmer_id": str(farmer_id),
+                    "user_id": str(user_id) if user_id is not None else None,
+                    "phone_e164": e164,
+                    "preferred_language": norm_lang,
+                    "verified": bool(verified),
+                    "last_inbound_at": eff_inbound,
+                    "window_expires_at": eff_window,
+                    "last_outbound_at": (
+                        existing.get("last_outbound_at") if existing else None
+                    ),
+                    "session_state": (
+                        copy.deepcopy(existing.get("session_state", {}))
+                        if existing
+                        else {}
+                    ),
+                    "created_at": created_at,
+                    "updated_at": now,
+                }
+                self._mem_sessions[norm_wa] = record
+                return copy.deepcopy(record)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.wa_farmer_sessions (
+                    wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                    verified, last_inbound_at, window_expires_at
+                ) VALUES (
+                    :wa_id, CAST(:farmer_id AS uuid), CAST(:user_id AS uuid),
+                    :phone_e164, :preferred_language, :verified,
+                    :last_inbound_at, :window_expires_at
+                )
+                ON CONFLICT (wa_id) DO UPDATE SET
+                    farmer_id = EXCLUDED.farmer_id,
+                    user_id = EXCLUDED.user_id,
+                    phone_e164 = EXCLUDED.phone_e164,
+                    preferred_language = EXCLUDED.preferred_language,
+                    verified = EXCLUDED.verified,
+                    last_inbound_at = COALESCE(
+                        EXCLUDED.last_inbound_at,
+                        public.wa_farmer_sessions.last_inbound_at
+                    ),
+                    window_expires_at = COALESCE(
+                        EXCLUDED.window_expires_at,
+                        public.wa_farmer_sessions.window_expires_at
+                    ),
+                    updated_at = now()
+                RETURNING id, wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                          verified, last_inbound_at, window_expires_at, last_outbound_at,
+                          session_state, created_at, updated_at
+                """
+            )
+
+            async def _op(session: Any) -> Dict[str, Any]:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "wa_id": norm_wa,
+                        "farmer_id": _coerce_pg_uuid(str(farmer_id)),
+                        "user_id": _coerce_pg_uuid(str(user_id)) if user_id else None,
+                        "phone_e164": e164,
+                        "preferred_language": norm_lang,
+                        "verified": bool(verified),
+                        "last_inbound_at": inbound_dt,
+                        "window_expires_at": window_exp,
+                    },
+                )
+                mapping = res.mappings().one()
+                return self._normalize_session_record(_row_mapping_to_dict(mapping))
+
+            return await self._run_sql(_op)
+
+        payload: Dict[str, Any] = {
+            "wa_id": norm_wa,
+            "farmer_id": str(farmer_id),
+            "user_id": str(user_id) if user_id is not None else None,
+            "phone_e164": e164,
+            "preferred_language": norm_lang,
+            "verified": bool(verified),
+        }
+        if inbound_dt is not None:
+            payload["last_inbound_at"] = inbound_dt.isoformat()
+            payload["window_expires_at"] = window_exp.isoformat()  # type: ignore[union-attr]
+
+        resp = await self._supabase_request(
+            "POST",
+            "wa_farmer_sessions",
+            params={"on_conflict": "wa_id"},
+            json_body=payload,
+            prefer="return=representation,resolution=merge-duplicates",
+        )
+        resp.raise_for_status()
+        rows = resp.json()
+        return self._normalize_session_record(rows[0])
+
+    async def touch_inbound_window(
+        self, wa_id: str, *, now_utc: Optional[datetime] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Update `last_inbound_at` and `window_expires_at` ONLY if a session row exists."""
+        norm_wa = normalize_wa_id(wa_id)
+        if not norm_wa:
+            return None
+
+        ts = _ensure_utc(now_utc)
+        expires = ts + timedelta(hours=24)
+
+        if self._mode == "memory":
+            async with self._lock:
+                existing = self._mem_sessions.get(norm_wa)
+                if existing is None:
+                    return None
+                existing["last_inbound_at"] = ts
+                existing["window_expires_at"] = expires
+                existing["updated_at"] = ts
+                return copy.deepcopy(existing)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                UPDATE public.wa_farmer_sessions
+                SET last_inbound_at = :now_utc,
+                    window_expires_at = :window_expires_at,
+                    updated_at = :now_utc
+                WHERE wa_id = :wa_id
+                RETURNING id, wa_id, farmer_id, user_id, phone_e164, preferred_language,
+                          verified, last_inbound_at, window_expires_at, last_outbound_at,
+                          session_state, created_at, updated_at
+                """
+            )
+
+            async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "wa_id": norm_wa,
+                        "now_utc": ts,
+                        "window_expires_at": expires,
+                    },
+                )
+                mapping = res.mappings().first()
+                return (
+                    self._normalize_session_record(_row_mapping_to_dict(mapping))
+                    if mapping
+                    else None
+                )
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "PATCH",
+            "wa_farmer_sessions",
+            params={"wa_id": f"eq.{norm_wa}"},
+            json_body={
+                "last_inbound_at": ts.isoformat(),
+                "window_expires_at": expires.isoformat(),
+                "updated_at": ts.isoformat(),
+            },
+            prefer="return=representation",
+        )
+        if resp.status_code >= 400:
+            logger.warning("Supabase touch_inbound_window error: %s", resp.status_code)
+            return None
+        rows = resp.json()
+        return self._normalize_session_record(rows[0]) if rows else None
+
+    async def resolve_farmer_id_from_wa_id(
+        self, wa_id: str
+    ) -> Optional[Tuple[str, Optional[str]]]:
+        """Return `(farmer_id, user_id)` strictly if a verified session exists."""
+        session = await self.get_session_by_wa_id(wa_id)
+        if not session or session.get("verified") is not True:
+            return None
+        farmer_id = session.get("farmer_id")
+        if not farmer_id:
+            return None
+        user_id = session.get("user_id")
+        return (str(farmer_id), str(user_id) if user_id is not None else None)
+
+    # ------------------------------------------------------------------
+    # 2. wa_message_dedup
+    # ------------------------------------------------------------------
+
+    async def claim_wamid(
+        self,
+        *,
+        wamid: str,
+        wa_id: str,
+        message_type: str,
+        payload_hash: Optional[str] = None,
+    ) -> bool:
+        """Atomically claim `wamid`. Returns True iff newly claimed, False if duplicate."""
+        clean_wamid = str(wamid or "").strip()
+        if not clean_wamid:
+            raise ValueError("wamid must be non-empty")
+
+        norm_wa = normalize_wa_id(wa_id) or str(wa_id or "").strip()
+        norm_type = _normalize_message_type(message_type)
+        now = _ensure_utc()
+
+        if self._mode == "memory":
+            async with self._lock:
+                if clean_wamid in self._mem_dedup:
+                    return False
+                if len(self._mem_dedup) >= self._max_dedup_entries:
+                    expired_keys = [
+                        k
+                        for k, v in self._mem_dedup.items()
+                        if v.get("expires_at") is not None and v["expires_at"] <= now
+                    ]
+                    for k in expired_keys:
+                        self._mem_dedup.pop(k, None)
+                    while len(self._mem_dedup) >= self._max_dedup_entries:
+                        self._mem_dedup.pop(next(iter(self._mem_dedup)))
+                self._mem_dedup[clean_wamid] = {
+                    "wamid": clean_wamid,
+                    "wa_id": norm_wa,
+                    "message_type": norm_type,
+                    "status": "accepted",
+                    "payload_hash": payload_hash,
+                    "received_at": now,
+                    "processed_at": None,
+                    "expires_at": now + timedelta(days=7),
+                }
+                return True
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.wa_message_dedup (
+                    wamid, wa_id, message_type, status, payload_hash, received_at
+                ) VALUES (
+                    :wamid, :wa_id, :message_type, 'accepted', :payload_hash, :received_at
+                )
+                ON CONFLICT (wamid) DO NOTHING
+                RETURNING wamid
+                """
+            )
+
+            async def _op(session: Any) -> bool:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "wamid": clean_wamid,
+                        "wa_id": norm_wa,
+                        "message_type": norm_type,
+                        "payload_hash": payload_hash,
+                        "received_at": now,
+                    },
+                )
+                return res.first() is not None
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "POST",
+            "wa_message_dedup",
+            params={"on_conflict": "wamid"},
+            json_body={
+                "wamid": clean_wamid,
+                "wa_id": norm_wa,
+                "message_type": norm_type,
+                "status": "accepted",
+                "payload_hash": payload_hash,
+                "received_at": now.isoformat(),
+                "expires_at": (now + timedelta(days=7)).isoformat(),
+            },
+            prefer="return=representation,resolution=ignore-duplicates",
+        )
+        resp.raise_for_status()
+        rows = resp.json()
+        return len(rows) > 0
+
+    # ------------------------------------------------------------------
+    # 3. wa_alert_cooldowns
+    # ------------------------------------------------------------------
+
+    async def is_in_cooldown(
+        self,
+        *,
+        farmer_id: str,
+        hive_id: str,
+        alert_type: str,
+        now_utc: Optional[datetime] = None,
+    ) -> bool:
+        ts = _ensure_utc(now_utc)
+        fid_str = str(farmer_id)
+        hid_str = str(hive_id)
+        atype_str = str(alert_type)
+
+        if self._mode == "memory":
+            async with self._lock:
+                row = self._mem_cooldowns.get((fid_str, hid_str, atype_str))
+                if not row:
+                    return False
+                cd_until = row.get("cooldown_until")
+                return bool(cd_until is not None and ts < _parse_dt(cd_until))
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT cooldown_until
+                FROM public.wa_alert_cooldowns
+                WHERE farmer_id = CAST(:farmer_id AS uuid)
+                  AND hive_id = :hive_id
+                  AND alert_type = :alert_type
+                LIMIT 1
+                """
+            )
+
+            async def _op(session: Any) -> bool:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "farmer_id": _coerce_pg_uuid(fid_str),
+                        "hive_id": hid_str,
+                        "alert_type": atype_str,
+                    },
+                )
+                row = res.first()
+                if not row or row[0] is None:
+                    return False
+                return ts < _ensure_utc(row[0])
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "GET",
+            "wa_alert_cooldowns",
+            params={
+                "select": "cooldown_until",
+                "farmer_id": f"eq.{fid_str}",
+                "hive_id": f"eq.{hid_str}",
+                "alert_type": f"eq.{atype_str}",
+                "limit": "1",
+            },
+        )
+        if resp.status_code >= 400:
+            return False
+        rows = resp.json()
+        if not rows:
+            return False
+        cd_until = _parse_dt(rows[0].get("cooldown_until"))
+        return bool(cd_until is not None and ts < cd_until)
+
+    async def record_alert_sent(
+        self,
+        *,
+        farmer_id: str,
+        user_id: Optional[str],
+        wa_id: str,
+        hive_id: str,
+        alert_type: str,
+        severity: str,
+        cooldown_seconds: int,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        ts = _ensure_utc(now_utc)
+        cd_until = ts + timedelta(seconds=max(0, int(cooldown_seconds)))
+        norm_wa = normalize_wa_id(wa_id) or str(wa_id or "").strip()
+        norm_sev = _normalize_severity(severity)
+        fid_str = str(farmer_id)
+        hid_str = str(hive_id)
+        atype_str = str(alert_type)
+
+        if self._mode == "memory":
+            async with self._lock:
+                key = (fid_str, hid_str, atype_str)
+                existing = self._mem_cooldowns.get(key)
+                row: Dict[str, Any] = {
+                    "id": existing["id"] if existing else str(uuid.uuid4()),
+                    "user_id": (
+                        str(user_id)
+                        if user_id is not None
+                        else (existing.get("user_id") if existing else None)
+                    ),
+                    "farmer_id": fid_str,
+                    "wa_id": norm_wa,
+                    "hive_id": hid_str,
+                    "alert_type": atype_str,
+                    "severity": norm_sev,
+                    "last_sent_at": ts,
+                    "cooldown_until": cd_until,
+                    "deferred_until": None,
+                    "deferred_payload": None,
+                    "created_at": existing["created_at"] if existing else ts,
+                    "updated_at": ts,
+                }
+                self._mem_cooldowns[key] = row
+                return copy.deepcopy(row)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.wa_alert_cooldowns (
+                    user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                    last_sent_at, cooldown_until, deferred_until, deferred_payload,
+                    created_at, updated_at
+                ) VALUES (
+                    CAST(:user_id AS uuid), CAST(:farmer_id AS uuid), :wa_id,
+                    :hive_id, :alert_type, :severity, :last_sent_at, :cooldown_until,
+                    NULL, NULL, :now_utc, :now_utc
+                )
+                ON CONFLICT (farmer_id, hive_id, alert_type) DO UPDATE SET
+                    user_id = COALESCE(EXCLUDED.user_id, public.wa_alert_cooldowns.user_id),
+                    wa_id = EXCLUDED.wa_id,
+                    severity = EXCLUDED.severity,
+                    last_sent_at = EXCLUDED.last_sent_at,
+                    cooldown_until = EXCLUDED.cooldown_until,
+                    deferred_until = NULL,
+                    deferred_payload = NULL,
+                    updated_at = EXCLUDED.updated_at
+                RETURNING id, user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                          last_sent_at, cooldown_until, deferred_until, deferred_payload,
+                          created_at, updated_at
+                """
+            )
+
+            async def _op(session: Any) -> Dict[str, Any]:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "user_id": _coerce_pg_uuid(str(user_id)) if user_id else None,
+                        "farmer_id": _coerce_pg_uuid(fid_str),
+                        "wa_id": norm_wa,
+                        "hive_id": hid_str,
+                        "alert_type": atype_str,
+                        "severity": norm_sev,
+                        "last_sent_at": ts,
+                        "cooldown_until": cd_until,
+                        "now_utc": ts,
+                    },
+                )
+                mapping = res.mappings().one()
+                return self._normalize_cooldown_record(_row_mapping_to_dict(mapping))
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "POST",
+            "wa_alert_cooldowns",
+            params={"on_conflict": "farmer_id,hive_id,alert_type"},
+            json_body={
+                "user_id": str(user_id) if user_id is not None else None,
+                "farmer_id": fid_str,
+                "wa_id": norm_wa,
+                "hive_id": hid_str,
+                "alert_type": atype_str,
+                "severity": norm_sev,
+                "last_sent_at": ts.isoformat(),
+                "cooldown_until": cd_until.isoformat(),
+                "deferred_until": None,
+                "deferred_payload": None,
+                "updated_at": ts.isoformat(),
+            },
+            prefer="return=representation,resolution=merge-duplicates",
+        )
+        resp.raise_for_status()
+        return self._normalize_cooldown_record(resp.json()[0])
+
+    async def enqueue_deferred_alert(
+        self,
+        *,
+        farmer_id: str,
+        user_id: Optional[str],
+        wa_id: str,
+        hive_id: str,
+        alert_type: str,
+        severity: str,
+        deferred_until: datetime,
+        payload: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Defer an alert for digest dispatch. Preserves earlier `deferred_until` if
+        already deferred and merges `deferred_payload` (incrementing `occurrence_count`,
+        retaining highest severity, and updating `latest_event`).
+        """
+        new_def_until = _ensure_utc(deferred_until)
+        norm_wa = normalize_wa_id(wa_id) or str(wa_id or "").strip()
+        norm_sev = _normalize_severity(severity)
+        fid_str = str(farmer_id)
+        hid_str = str(hive_id)
+        atype_str = str(alert_type)
+        now = _ensure_utc()
+
+        if self._mode == "memory":
+            async with self._lock:
+                key = (fid_str, hid_str, atype_str)
+                existing = self._mem_cooldowns.get(key)
+                existing_def_until = (
+                    _parse_dt(existing.get("deferred_until")) if existing else None
+                )
+                already_deferred = existing_def_until is not None
+                target_def_until = (
+                    min(existing_def_until, new_def_until)
+                    if existing_def_until is not None
+                    else new_def_until
+                )
+                merged_payload, highest_sev = _merge_deferred_payload(
+                    existing_payload=(
+                        existing.get("deferred_payload") if existing else None
+                    ),
+                    existing_severity=(existing.get("severity") if existing else None),
+                    new_payload=payload,
+                    new_severity=norm_sev,
+                    already_deferred=already_deferred,
+                )
+                row: Dict[str, Any] = {
+                    "id": existing["id"] if existing else str(uuid.uuid4()),
+                    "user_id": (
+                        str(user_id)
+                        if user_id is not None
+                        else (existing.get("user_id") if existing else None)
+                    ),
+                    "farmer_id": fid_str,
+                    "wa_id": norm_wa,
+                    "hive_id": hid_str,
+                    "alert_type": atype_str,
+                    "severity": highest_sev,
+                    "last_sent_at": existing.get("last_sent_at") if existing else None,
+                    "cooldown_until": (
+                        existing.get("cooldown_until") if existing else None
+                    ),
+                    "deferred_until": target_def_until,
+                    "deferred_payload": merged_payload,
+                    "created_at": existing["created_at"] if existing else now,
+                    "updated_at": now,
+                }
+                self._mem_cooldowns[key] = row
+                return copy.deepcopy(row)
+
+        if self._mode == "sql":
+            pg_fid = _coerce_pg_uuid(fid_str)
+            pg_uid = _coerce_pg_uuid(str(user_id)) if user_id else None
+
+            async def _op(session: Any) -> Dict[str, Any]:
+                sel = text(
+                    """
+                    SELECT id, user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                           last_sent_at, cooldown_until, deferred_until, deferred_payload,
+                           created_at, updated_at
+                    FROM public.wa_alert_cooldowns
+                    WHERE farmer_id = CAST(:farmer_id AS uuid)
+                      AND hive_id = :hive_id
+                      AND alert_type = :alert_type
+                    FOR UPDATE
+                    """
+                )
+                res = await session.execute(
+                    sel,
+                    {
+                        "farmer_id": pg_fid,
+                        "hive_id": hid_str,
+                        "alert_type": atype_str,
+                    },
+                )
+                existing_row = res.mappings().first()
+                existing_def_until = (
+                    _ensure_utc(existing_row["deferred_until"])
+                    if existing_row and existing_row["deferred_until"] is not None
+                    else None
+                )
+                already_deferred = existing_def_until is not None
+                target_def_until = (
+                    min(existing_def_until, new_def_until)
+                    if existing_def_until is not None
+                    else new_def_until
+                )
+                merged_payload, highest_sev = _merge_deferred_payload(
+                    existing_payload=(
+                        existing_row["deferred_payload"] if existing_row else None
+                    ),
+                    existing_severity=(
+                        existing_row["severity"] if existing_row else None
+                    ),
+                    new_payload=payload,
+                    new_severity=norm_sev,
+                    already_deferred=already_deferred,
+                )
+
+                upsert = text(
+                    """
+                    INSERT INTO public.wa_alert_cooldowns (
+                        user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                        deferred_until, deferred_payload, created_at, updated_at
+                    ) VALUES (
+                        CAST(:user_id AS uuid), CAST(:farmer_id AS uuid), :wa_id,
+                        :hive_id, :alert_type, :severity,
+                        :deferred_until, CAST(:deferred_payload AS jsonb), :now_utc, :now_utc
+                    )
+                    ON CONFLICT (farmer_id, hive_id, alert_type) DO UPDATE SET
+                        user_id = COALESCE(EXCLUDED.user_id, public.wa_alert_cooldowns.user_id),
+                        wa_id = EXCLUDED.wa_id,
+                        severity = EXCLUDED.severity,
+                        deferred_until = EXCLUDED.deferred_until,
+                        deferred_payload = EXCLUDED.deferred_payload,
+                        updated_at = EXCLUDED.updated_at
+                    RETURNING id, user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                              last_sent_at, cooldown_until, deferred_until, deferred_payload,
+                              created_at, updated_at
+                    """
+                )
+                ures = await session.execute(
+                    upsert,
+                    {
+                        "user_id": pg_uid,
+                        "farmer_id": pg_fid,
+                        "wa_id": norm_wa,
+                        "hive_id": hid_str,
+                        "alert_type": atype_str,
+                        "severity": highest_sev,
+                        "deferred_until": target_def_until,
+                        "deferred_payload": json.dumps(merged_payload),
+                        "now_utc": now,
+                    },
+                )
+                mapping = ures.mappings().one()
+                return self._normalize_cooldown_record(_row_mapping_to_dict(mapping))
+
+            return await self._run_sql(_op)
+
+        # Supabase PostgREST mode
+        get_resp = await self._supabase_request(
+            "GET",
+            "wa_alert_cooldowns",
+            params={
+                "select": "*",
+                "farmer_id": f"eq.{fid_str}",
+                "hive_id": f"eq.{hid_str}",
+                "alert_type": f"eq.{atype_str}",
+                "limit": "1",
+            },
+        )
+        existing_sb: Optional[Dict[str, Any]] = None
+        if get_resp.status_code < 400 and get_resp.json():
+            existing_sb = get_resp.json()[0]
+
+        existing_def_until = (
+            _parse_dt(existing_sb.get("deferred_until")) if existing_sb else None
+        )
+        already_deferred = existing_def_until is not None
+        target_def_until = (
+            min(existing_def_until, new_def_until)
+            if existing_def_until is not None
+            else new_def_until
+        )
+        merged_payload, highest_sev = _merge_deferred_payload(
+            existing_payload=(
+                existing_sb.get("deferred_payload") if existing_sb else None
+            ),
+            existing_severity=(existing_sb.get("severity") if existing_sb else None),
+            new_payload=payload,
+            new_severity=norm_sev,
+            already_deferred=already_deferred,
+        )
+        post_resp = await self._supabase_request(
+            "POST",
+            "wa_alert_cooldowns",
+            params={"on_conflict": "farmer_id,hive_id,alert_type"},
+            json_body={
+                "user_id": str(user_id)
+                if user_id is not None
+                else (existing_sb.get("user_id") if existing_sb else None),
+                "farmer_id": fid_str,
+                "wa_id": norm_wa,
+                "hive_id": hid_str,
+                "alert_type": atype_str,
+                "severity": highest_sev,
+                "deferred_until": target_def_until.isoformat(),
+                "deferred_payload": merged_payload,
+                "updated_at": now.isoformat(),
+            },
+            prefer="return=representation,resolution=merge-duplicates",
+        )
+        post_resp.raise_for_status()
+        return self._normalize_cooldown_record(post_resp.json()[0])
+
+    async def pop_due_digest_alerts(
+        self, *, now_utc: Optional[datetime] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Atomically select and clear (`deferred_until = NULL, deferred_payload = NULL`)
+        all deferred alerts whose `deferred_until <= now_utc`.
+        """
+        ts = _ensure_utc(now_utc)
+
+        if self._mode == "memory":
+            async with self._lock:
+                due: List[Dict[str, Any]] = []
+                for row in self._mem_cooldowns.values():
+                    def_until = _parse_dt(row.get("deferred_until"))
+                    if def_until is not None and def_until <= ts:
+                        due.append(copy.deepcopy(row))
+                        row["deferred_until"] = None
+                        row["deferred_payload"] = None
+                        row["updated_at"] = ts
+                due.sort(
+                    key=lambda r: (
+                        _parse_dt(r.get("deferred_until"))
+                        or datetime.min.replace(tzinfo=timezone.utc),
+                        r.get("farmer_id", ""),
+                        r.get("hive_id", ""),
+                        r.get("alert_type", ""),
+                    )
+                )
+                return due
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                WITH due AS (
+                    SELECT id, user_id, farmer_id, wa_id, hive_id, alert_type, severity,
+                           last_sent_at, cooldown_until, deferred_until, deferred_payload,
+                           created_at, updated_at
+                    FROM public.wa_alert_cooldowns
+                    WHERE deferred_until IS NOT NULL
+                      AND deferred_until <= :now_utc
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE public.wa_alert_cooldowns AS t
+                SET deferred_until = NULL,
+                    deferred_payload = NULL,
+                    updated_at = :now_utc
+                FROM due
+                WHERE t.id = due.id
+                RETURNING due.id, due.user_id, due.farmer_id, due.wa_id, due.hive_id,
+                          due.alert_type, due.severity, due.last_sent_at,
+                          due.cooldown_until, due.deferred_until, due.deferred_payload,
+                          due.created_at, due.updated_at
+                """
+            )
+
+            async def _op(session: Any) -> List[Dict[str, Any]]:
+                res = await session.execute(stmt, {"now_utc": ts})
+                return [
+                    self._normalize_cooldown_record(_row_mapping_to_dict(m))
+                    for m in res.mappings().all()
+                ]
+
+            return await self._run_sql(_op)
+
+        # Supabase PostgREST mode: fetch candidates then CAS-clear each row
+        resp = await self._supabase_request(
+            "GET",
+            "wa_alert_cooldowns",
+            params={
+                "select": "*",
+                "deferred_until": f"lte.{ts.isoformat()}",
+                "order": "deferred_until.asc",
+            },
+        )
+        if resp.status_code >= 400:
+            logger.warning("Supabase pop_due_digest_alerts error: %s", resp.status_code)
+            return []
+
+        popped: List[Dict[str, Any]] = []
+        for candidate in resp.json():
+            def_val = candidate.get("deferred_until")
+            row_id = candidate.get("id")
+            if not def_val or not row_id:
+                continue
+            patch_resp = await self._supabase_request(
+                "PATCH",
+                "wa_alert_cooldowns",
+                params={"id": f"eq.{row_id}", "deferred_until": f"eq.{def_val}"},
+                json_body={
+                    "deferred_until": None,
+                    "deferred_payload": None,
+                    "updated_at": ts.isoformat(),
+                },
+                prefer="return=representation",
+            )
+            if patch_resp.status_code < 400 and patch_resp.json():
+                popped.append(self._normalize_cooldown_record(candidate))
+        return popped

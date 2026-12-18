@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { SUPER_ADMIN_EMAIL, isSoleAdminEmail } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { GoogleDataConsentModal } from '@/components/auth/GoogleDataConsentModal';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
@@ -27,7 +27,7 @@ interface PendingGoogleConsent {
         backend: 'shop' | 'beeyield' | 'ceba';
         returnTo?: string;
         intent?: 'login' | 'signup';
-        requireMetadata?: Record<string, any>;
+        requireMetadata?: Record<string, any> | null;
     };
     profileExists: boolean;
     isNewAccount: boolean;
@@ -126,6 +126,28 @@ const AuthCallback = () => {
                     }
                 } catch (metaErr) {
                     console.warn('Non-fatal metadata sync warning:', metaErr);
+                }
+            }
+
+            if (
+                storedBackend === 'beeyield'
+                && (callbackState.intent === 'signup' || acceptedGoogleConsent)
+                && session?.access_token
+            ) {
+                try {
+                    const activateRes = await fetch('/api/v1/auth/activate-beeyield', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${session.access_token}`,
+                        },
+                    });
+                    if (!activateRes.ok) {
+                        const errBody = await activateRes.json().catch(() => ({}));
+                        console.warn('BeeYield workspace activation warning:', activateRes.status, errBody);
+                    }
+                } catch (activateErr) {
+                    console.warn('BeeYield workspace activation call failed:', activateErr);
                 }
             }
 
@@ -361,6 +383,24 @@ const AuthCallback = () => {
                     let isNewAccount = false;
 
                     if (user) {
+                        if (storedBackend === 'beeyield' && callbackState.intent === 'login' && !isSoleAdminEmail(user.email)) {
+                            const { data: profileAccessRow, error: profileAccessError } = await (activeClient as any)
+                                .from('profiles')
+                                .select('beeyield_access')
+                                .eq('id', user.id)
+                                .maybeSingle();
+
+                            if (profileAccessError || profileAccessRow?.beeyield_access !== true) {
+                                await activeClient.auth.signOut().catch(() => {});
+                                clearAuthRedirectState();
+                                toast.error('Shop account detected', {
+                                    description: 'This email is registered for the BeeYield Shop. Sign in at the Shop or activate a BeeYield workspace.',
+                                });
+                                navigate('/beeyield-login?error=shop_account_only', { replace: true });
+                                return;
+                            }
+                        }
+
                         const profileStatus = await hasProfileForUser(activeClient, storedBackend, user.id);
                         isNewAccount = !profileStatus.exists;
 

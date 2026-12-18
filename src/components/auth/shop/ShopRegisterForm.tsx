@@ -12,11 +12,13 @@ import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice
 interface ShopRegisterFormProps {
     onSuccess?: () => void;
     onSwitchToLogin?: () => void;
+    returnTo?: string;
 }
 
 const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
     onSuccess,
-    onSwitchToLogin
+    onSwitchToLogin,
+    returnTo = '/shop-dashboard',
 }) => {
     const { signInWithGoogle } = useAuth();
     const [firstName, setFirstName] = useState('');
@@ -76,10 +78,10 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
     const handleGoogleSignUp = async () => {
         setGoogleLoading(true);
         try {
-            localStorage.setItem(getBackendStorageKey('shop', 'authReturnTo'), '/shop-dashboard');
+            localStorage.setItem(getBackendStorageKey('shop', 'authReturnTo'), returnTo);
             localStorage.setItem(getBackendStorageKey('shop', 'authBackend'), 'shop');
-            persistAuthRedirectState({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'signup' });
-            const redirectTo = buildAuthCallbackUrl({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'signup' });
+            persistAuthRedirectState({ backend: 'shop', returnTo, intent: 'signup' });
+            const redirectTo = buildAuthCallbackUrl({ backend: 'shop', returnTo, intent: 'signup' });
             const { error } = await signInWithGoogle({ intent: 'signup' }, 'shop', { redirectTo });
             if (error) {
                 toast.error("Google signup failed", { description: error.message });
@@ -97,7 +99,7 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
                 email={pendingVerificationEmail}
                 backend="shop"
                 accent="honey"
-                returnTo="/shop-dashboard"
+                returnTo={returnTo}
                 onBackToLogin={onSwitchToLogin}
             />
         );

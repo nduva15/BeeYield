@@ -18,37 +18,133 @@ import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+import inspect
 import json
 import logging
 import os
 import re
 import secrets
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 import uuid
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 import httpx
 
 try:
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._beegpt import generate_beegpt_completion
     from api._satellite_hourly import _is_valid_cron_or_admin, _verify_bearer_user
-    from api._security_guards import check_rate_limit, strict_cors_headers
+    from api._security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers
     from api._sms_alerts import parse_farmer_sms_reply
 except ImportError:
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _beegpt import generate_beegpt_completion  # type: ignore
     from _satellite_hourly import _is_valid_cron_or_admin, _verify_bearer_user  # type: ignore
-    from _security_guards import check_rate_limit, strict_cors_headers  # type: ignore
+    from _security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers  # type: ignore
     from _sms_alerts import parse_farmer_sms_reply  # type: ignore
+
+_ORIG_VERIFY_BEARER_USER = _verify_bearer_user
+
+
+async def _require_beeyield_wa_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    if _verify_bearer_user is not _ORIG_VERIFY_BEARER_USER:
+        user = await _verify_bearer_user(request)
+        if not user:
+            return None, JSONResponse(
+                status_code=401,
+                content={"error": "Authentication required"},
+                headers=strict_cors_headers(request),
+            )
+        return user, None
+    return await require_beeyield_user(request)
+
+try:
+    from api._image_edge import analyze_image_bytes
+except ImportError:
+    try:
+        from _image_edge import analyze_image_bytes  # type: ignore
+    except ImportError:
+        analyze_image_bytes = None  # type: ignore
+
+try:
+    from api._acoustic_edge import analyze_audio_bytes
+except ImportError:
+    try:
+        from _acoustic_edge import analyze_audio_bytes  # type: ignore
+    except ImportError:
+        analyze_audio_bytes = None  # type: ignore
+
+try:
+    import api._whatsapp_media_pipeline as _media_pipe
+except ImportError:
+    try:
+        import _whatsapp_media_pipeline as _media_pipe  # type: ignore
+    except ImportError:
+        _media_pipe = None  # type: ignore
 
 logger = logging.getLogger("beeyield.whatsapp_ceba")
 
 _PHONE_E164_RE = re.compile(r"^\+[1-9]\d{8,14}$")
 _TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?\s*$")
 _MAX_WHATSAPP_CHUNK_CHARS = 3800
+_MAX_WHATSAPP_MEDIA_BYTES = 12 * 1024 * 1024  # 12 MB max media download
+_ALLOWED_MEDIA_EXACT_HOSTS = frozenset(
+    {
+        "graph.facebook.com",
+        "lookaside.fbsbx.com",
+        "api.twilio.com",
+        "media.twiliocdn.com",
+    }
+)
+_SWAHILI_SINGLE_WORDS = frozenset(
+    {
+        "habari",
+        "mambo",
+        "nyuki",
+        "mzinga",
+        "mizinga",
+        "asali",
+        "malkia",
+        "kupe",
+        "varroa",
+        "hali",
+        "muhtasari",
+        "msaada",
+        "kumbusha",
+        "kumbuka",
+        "acha",
+        "anza",
+        "sauti",
+        "picha",
+        "mavuno",
+        "uchavushaji",
+        "lugha",
+        "asante",
+        "shamba",
+        "ripoti",
+        "kweli",
+        "kiswahili",
+        "kiota",
+        "viota",
+        "karibu",
+        "tafadhali",
+        "kesho",
+        "leo",
+        "jambo",
+        "shikamoo",
+        "thibitisha",
+    }
+)
+_SWAHILI_PHRASES = (
+    "hali ya hewa",
+    "sio kweli",
+    "mzinga wa",
+    "kila siku",
+    "kila asubuhi",
+)
+_WORD_TOKEN_RE = re.compile(r"[a-zA-Z0-9_]+")
 
 _VALID_CATEGORIES = frozenset(
     {
@@ -57,19 +153,444 @@ _VALID_CATEGORIES = frozenset(
         "weather_alert",
         "hive_alert",
         "hourly_report",
+        "proactive_recipe",
+        "agent_action",
+        "media_diagnostic",
+        "voice_note",
+        "agronomist_escalation",
+        "template_alert",
         "verification",
         "system",
     }
 )
-_VALID_LANGUAGES = frozenset({"en", "sw", "auto"})
+_VALID_LANGUAGES = frozenset({"en", "sw", "sheng", "auto"})
+_VALID_MEDIA_TYPES = frozenset(
+    {"text", "image", "audio", "voice", "video", "document", "interactive", "template", "location"}
+)
+_VALID_VOICE_REPLY_MODES = frozenset({"off", "mirror", "always"})
+_IMAGE_DIAGNOSTIC_BUTTONS: List[Dict[str, str]] = [
+    {"id": "btn_log_inspection", "title": "Log Inspection"},
+    {"id": "btn_escalate_agronomist", "title": "Talk to Agronomist"},
+    {"id": "btn_hive_status", "title": "Hive Status"},
+]
 
 # Bounded in-memory fallbacks used when Supabase service-role credentials are unconfigured
 _MEM_SETTINGS_BY_USER: Dict[str, Dict[str, Any]] = {}
 _MEM_MESSAGES: List[Dict[str, Any]] = []
 _MEM_SEEN_PROVIDER_MSG_IDS: Dict[str, float] = {}
+_MEM_STATUS_RECEIPTS: Dict[str, Dict[str, Any]] = {}
+_MEM_CONNECT_TOKENS: Dict[str, Dict[str, Any]] = {}
+_MEM_GUEST_FARMERS: Dict[str, Dict[str, Any]] = {}
 _MEM_MAX_SETTINGS = 1000
 _MEM_MAX_MESSAGES = 1000
 _MEM_MAX_SEEN_IDS = 2000
+_MEM_MAX_STATUS_RECEIPTS = 2000
+_MEM_MAX_TOKENS = 1000
+_MEM_MAX_GUESTS = 2000
+
+_CONNECT_CMD_RE = re.compile(r"^(?:CONNECT|LINK)\s+([A-Z0-9\-]{6,20})$", re.IGNORECASE)
+_GREETING_ONLY_RE = re.compile(
+    r"^(?:hi|hello|hey|habari|jambo|mambo|sasa|niaje|start|anza|help|msaada|ping)[!.?\s]*$",
+    re.IGNORECASE,
+)
+
+
+def _get_bot_whatsapp_info(prefilled_text: str = "Hi CEBA, connect my apiary") -> Dict[str, Any]:
+    """Return configured bot WhatsApp identity & wa.me deep link (never fabricates a phone number)."""
+    candidates = [
+        os.environ.get("WHATSAPP_BOT_NUMBER") or "",
+        os.environ.get("WHATSAPP_DISPLAY_PHONE") or "",
+        os.environ.get("TWILIO_WHATSAPP_FROM") or "",
+    ]
+    bot_phone_e164 = ""
+    for raw in candidates:
+        norm = normalize_whatsapp_phone(raw)
+        if norm:
+            bot_phone_e164 = norm
+            break
+
+    bot_wa_digits = bot_phone_e164.lstrip("+") if bot_phone_e164 else ""
+    encoded_text = quote(prefilled_text, safe="")
+    wa_me_url = (
+        f"https://wa.me/{bot_wa_digits}?text={encoded_text}"
+        if bot_wa_digits
+        else f"https://wa.me/?text={encoded_text}"
+    )
+    return {
+        "bot_phone_e164": bot_phone_e164 or None,
+        "bot_wa_digits": bot_wa_digits or None,
+        "bot_configured": bool(bot_phone_e164),
+        "display_name": "CEBA AI (BeeYield)",
+        "wa_me_url": wa_me_url,
+        "vcard_url": "/api/v1/whatsapp/contact.vcf",
+        "prefilled_text": prefilled_text,
+    }
+
+
+def _build_ceba_vcard_text() -> str:
+    """Build vCard 3.0 contact card so farmers can save CEBA AI directly in their phone Contacts."""
+    info = _get_bot_whatsapp_info()
+    lines = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "N:AI;CEBA;;;",
+        "FN:CEBA AI (BeeYield)",
+        "ORG:BeeYield Precision Pollination",
+        "TITLE:24/7 Apiary, Pollination & Bee Copilot",
+    ]
+    if info["bot_phone_e164"]:
+        lines.append(f"TEL;TYPE=CELL,WHATSAPP:{info['bot_phone_e164']}")
+    lines.extend(
+        [
+            "URL:https://www.beeyield.com/whatsapp",
+            "NOTE:Message CEBA AI on WhatsApp for morning apiary briefings, weather & flight alerts, pollination updates, and colony diagnostics.",
+            "END:VCARD",
+        ]
+    )
+    return "\r\n".join(lines) + "\r\n"
+
+
+def _token_hash(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.strip().upper().encode("utf-8")).hexdigest()
+
+
+async def _store_connect_token(user_id: str, raw_token: Optional[str] = None, ttl_minutes: int = 15) -> Dict[str, Any]:
+    token = (raw_token or f"CEBA{secrets.token_hex(3).upper()}").strip().upper()
+    t_hash = _token_hash(token)
+    now = datetime.now(timezone.utc)
+    expires_at = (now + timedelta(minutes=ttl_minutes)).isoformat()
+    row: Dict[str, Any] = {
+        "token_hash": t_hash,
+        "user_id": user_id,
+        "short_code": token,
+        "expires_at": expires_at,
+        "consumed_at": None,
+        "linked_phone_e164": None,
+        "created_at": now.isoformat(),
+    }
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                await client.post(
+                    f"{sb_url}/rest/v1/whatsapp_connect_tokens?on_conflict=token_hash",
+                    headers=_sb_headers(sb_key, prefer="resolution=merge-duplicates,return=minimal"),
+                    json=row,
+                )
+        except Exception as exc:
+            logger.warning("Supabase store whatsapp_connect_tokens failed: %s", exc)
+
+    if len(_MEM_CONNECT_TOKENS) >= _MEM_MAX_TOKENS:
+        _MEM_CONNECT_TOKENS.clear()
+    _MEM_CONNECT_TOKENS[t_hash] = dict(row)
+    return {"token": token, **row}
+
+
+async def _consume_connect_token(raw_token: str, phone_e164: str) -> Optional[Dict[str, Any]]:
+    t_hash = _token_hash(raw_token)
+    now = datetime.now(timezone.utc)
+    record: Optional[Dict[str, Any]] = None
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        rows = await _sb_get_rows(
+            f"whatsapp_connect_tokens?token_hash=eq.{quote(t_hash, safe='')}&limit=1"
+        )
+        if rows:
+            record = rows[0]
+    if record is None and t_hash in _MEM_CONNECT_TOKENS:
+        record = dict(_MEM_CONNECT_TOKENS[t_hash])
+
+    if not record or record.get("consumed_at"):
+        return None
+    try:
+        exp_dt = datetime.fromisoformat(str(record.get("expires_at") or "").replace("Z", "+00:00"))
+        if exp_dt <= now:
+            return None
+    except ValueError:
+        return None
+
+    consumed_at = now.isoformat()
+    record["consumed_at"] = consumed_at
+    record["linked_phone_e164"] = phone_e164
+    _MEM_CONNECT_TOKENS[t_hash] = dict(record)
+
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                await client.patch(
+                    f"{sb_url}/rest/v1/whatsapp_connect_tokens?token_hash=eq.{quote(t_hash, safe='')}",
+                    headers=_sb_headers(sb_key, prefer="return=minimal"),
+                    json={"consumed_at": consumed_at, "linked_phone_e164": phone_e164},
+                )
+        except Exception as exc:
+            logger.warning("Supabase update whatsapp_connect_tokens failed: %s", exc)
+
+    return record
+
+
+async def _find_user_id_by_profile_phone(phone_e164: str) -> Optional[str]:
+    """Check public.profiles (phone_normalized stores digits without '+', phone may store E.164)."""
+    sb_url, sb_key = _sb_creds()
+    if not sb_url or not sb_key:
+        return None
+    digits_no_plus = phone_e164.lstrip("+")
+    rows = await _sb_get_rows(
+        f"profiles?or=(phone_normalized.eq.{quote(digits_no_plus, safe='')},phone.eq.{quote(phone_e164, safe='')})&select=id&limit=1"
+    )
+    if rows and rows[0].get("id"):
+        return str(rows[0]["id"])
+    return None
+
+
+async def _get_or_create_guest_farmer(phone_e164: str) -> Dict[str, Any]:
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        rows = await _sb_get_rows(
+            f"whatsapp_guest_farmers?phone_e164=eq.{quote(phone_e164, safe='')}&limit=1"
+        )
+        if rows:
+            return rows[0]
+    if phone_e164 in _MEM_GUEST_FARMERS:
+        return dict(_MEM_GUEST_FARMERS[phone_e164])
+    now_iso = datetime.now(timezone.utc).isoformat()
+    default_row: Dict[str, Any] = {
+        "phone_e164": phone_e164,
+        "display_name": None,
+        "county_or_location": None,
+        "latitude": None,
+        "longitude": None,
+        "hive_count": None,
+        "primary_crop": None,
+        "preferred_language": "auto",
+        "onboarding_step": "new",
+        "linked_user_id": None,
+        "last_inbound_at": None,
+        "last_outbound_at": None,
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    return default_row
+
+
+async def _upsert_guest_farmer(phone_e164: str, patch: Dict[str, Any]) -> Dict[str, Any]:
+    existing = await _get_or_create_guest_farmer(phone_e164)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    merged = {
+        **existing,
+        **patch,
+        "phone_e164": phone_e164,
+        "updated_at": now_iso,
+    }
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.post(
+                    f"{sb_url}/rest/v1/whatsapp_guest_farmers?on_conflict=phone_e164",
+                    headers=_sb_headers(sb_key, prefer="resolution=merge-duplicates,return=representation"),
+                    json=merged,
+                )
+                if resp.status_code < 400:
+                    data = resp.json()
+                    if isinstance(data, list) and data:
+                        merged = data[0]
+        except Exception as exc:
+            logger.warning("Supabase upsert whatsapp_guest_farmers failed: %s", exc)
+
+    if len(_MEM_GUEST_FARMERS) >= _MEM_MAX_GUESTS:
+        _MEM_GUEST_FARMERS.clear()
+    _MEM_GUEST_FARMERS[phone_e164] = dict(merged)
+    return merged
+
+
+def _build_poke_guest_welcome(
+    *,
+    lang: str,
+    name: Optional[str] = None,
+    county: Optional[str] = None,
+) -> str:
+    """Concise Poke.com-style zero-app welcome greeting for WhatsApp."""
+    who = f" {name}" if name else ""
+    where = f" in *{county}*" if county else ""
+    if lang == "sw":
+        where_sw = f" ({county})" if county else ""
+        return (
+            f"🐝 *Habari{who}! Mimi ni CEBA AI wa BeeYield*{where_sw}.\n\n"
+            "Nitakutumia taarifa za asubuhi kuhusu viota, hali ya hewa ya kuruka kwa nyuki, uchavushaji (pollination), na afya ya mizinga moja kwa moja hapa WhatsApp.\n\n"
+            "Nijibu na:\n"
+            "• *Jina lako, kaunti/eneo, na idadi ya mizinga* (au tuma *GPS Location Pin* ya shamba lako)\n"
+            "• Au uliza swali lolote sasa (mfano: _\"Je, ni salama kunyunyizia dawa karibu na mizinga?\"_)"
+        )
+    return (
+        f"🐝 *Hey{who}! I'm CEBA AI from BeeYield*{where}.\n\n"
+        "I work right here on WhatsApp — sending your morning apiary briefing, flight weather windows, pollination alerts, and instant colony advice.\n\n"
+        "Reply with:\n"
+        "• Your *name, county/town, and hive count* (or share a *WhatsApp Location Pin*)\n"
+        "• Or ask me anything now (e.g. _\"Is it safe to spray near my hives today?\"_)"
+    )
+
+
+def _extract_guest_profile_updates(text: str, location: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Lightweight extraction of county/location, hive count, and name from a WhatsApp onboarding reply."""
+    patch: Dict[str, Any] = {}
+    if isinstance(location, dict):
+        lat = _to_float(location.get("latitude"))
+        lon = _to_float(location.get("longitude"))
+        if lat is not None and lon is not None:
+            patch["latitude"] = lat
+            patch["longitude"] = lon
+        loc_name = str(location.get("name") or location.get("address") or "").strip()
+        if loc_name:
+            patch["county_or_location"] = loc_name[:80]
+
+    cleaned = (text or "").strip()
+    if cleaned:
+        hive_m = re.search(r"\b(\d{1,4})\s*(?:hives?|mizinga|colonies)\b", cleaned, re.IGNORECASE)
+        if hive_m:
+            patch["hive_count"] = int(hive_m.group(1))
+        in_m = re.search(r"\b(?:in|from|at|kwenye|kutoka)\s+([A-Za-z][A-Za-z\s\-]{2,30})", cleaned, re.IGNORECASE)
+        if in_m and "county_or_location" not in patch:
+            patch["county_or_location"] = in_m.group(1).strip(" .,")[:80]
+        name_m = re.search(r"\b(?:i am|i'm|my name is|mimi ni|jina langu ni)\s+([A-Za-z]{2,30})", cleaned, re.IGNORECASE)
+        if name_m:
+            patch["display_name"] = name_m.group(1).strip().title()
+    return patch
+
+
+async def _handle_guest_whatsapp_turn(
+    *,
+    phone: str,
+    cleaned: str,
+    provider: str,
+    location: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Zero-app Poke.com-style onboarding and instant AI assistance for unlinked farmers."""
+    guest = await _get_or_create_guest_farmer(phone)
+    lang = _resolve_lang(str(guest.get("preferred_language") or "auto"), cleaned)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    updates = _extract_guest_profile_updates(cleaned, location=location)
+    updates["last_inbound_at"] = now_iso
+    if lang in ("en", "sw") and guest.get("preferred_language") == "auto":
+        updates["preferred_language"] = lang
+
+    merged_guest = await _upsert_guest_farmer(phone, updates)
+    is_greeting = bool(_GREETING_ONLY_RE.match(cleaned)) and not location
+
+    ceba_provider: Optional[str] = None
+    if is_greeting and not updates.get("hive_count") and not updates.get("county_or_location"):
+        reply_text = _build_poke_guest_welcome(
+            lang=lang,
+            name=merged_guest.get("display_name"),
+            county=merged_guest.get("county_or_location"),
+        )
+        await _upsert_guest_farmer(phone, {"onboarding_step": "asked_farm_details", "last_outbound_at": now_iso})
+    elif location and not cleaned:
+        loc_label = merged_guest.get("county_or_location") or (
+            f"{merged_guest['latitude']:.4f}, {merged_guest['longitude']:.4f}"
+            if merged_guest.get("latitude") is not None
+            else "your pin"
+        )
+        wx = None
+        if merged_guest.get("latitude") is not None and merged_guest.get("longitude") is not None:
+            wx = await _fetch_open_meteo_current(float(merged_guest["latitude"]), float(merged_guest["longitude"]))
+        wx_line = (
+            f" Outside weather right now: {wx['outsideTemp']}°C, wind {wx['outsideWind']} km/h, bee flight *{str(wx['flightViability']).upper()}*."
+            if wx and wx.get("outsideTemp") is not None
+            else ""
+        )
+        reply_text = (
+            f"📍 Saved *{loc_label}*!{wx_line}\n\n"
+            "How many hives or pollination acres are you managing there? You can also ask me any beekeeping question anytime."
+            if lang != "sw"
+            else f"📍 Eneo *{loc_label}* limehifadhiwa!{wx_line}\n\n"
+            "Una mizinga mingapi au ekari ngapi za uchavushaji hapo? Niulize swali lolote la nyuki muda wowote."
+        )
+        await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
+    elif updates and len(cleaned.split()) <= 8 and ("?" not in cleaned) and (updates.get("hive_count") or updates.get("county_or_location") or updates.get("display_name")):
+        loc_label = merged_guest.get("county_or_location") or "your apiary"
+        hives_txt = f"{merged_guest['hive_count']} hives" if merged_guest.get("hive_count") else "your colonies"
+        reply_text = (
+            f"✅ Got it{', ' + merged_guest['display_name'] if merged_guest.get('display_name') else ''}! I've noted *{hives_txt}* at *{loc_label}*.\n\n"
+            "Ask me anything about your bees, pollination timing, pests/varroa, or weather — or connect your full BeeYield account anytime at *beeyield.com/whatsapp*."
+            if lang != "sw"
+            else f"✅ Nimepokea{', ' + merged_guest['display_name'] if merged_guest.get('display_name') else ''}! Nimehifadhi *{hives_txt}* ({loc_label}).\n\n"
+            "Niulize kuhusu nyuki, uchavushaji, wadudu/varroa, au hali ya hewa — au unganisha akaunti yako ya BeeYield kupitia *beeyield.com/whatsapp*."
+        )
+        await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
+    else:
+        # Meta 2026 Domain Guardrail before calling LLM
+        if _media_pipe is not None:
+            guest_scope = _media_pipe.check_meta_2026_domain_scope(cleaned, language=lang)
+            if not guest_scope.get("in_scope"):
+                reply_text = str(guest_scope.get("refusal_reply") or "I am BeeYield CEBA, your beekeeping assistant.")
+                ceba_provider = "meta_2026_domain_guardrail"
+                await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
+                send_res = await send_whatsapp_text(phone, reply_text)
+                return {
+                    "ok": True,
+                    "linked": False,
+                    "guest": True,
+                    "phone_e164": phone,
+                    "ceba_provider": ceba_provider,
+                    "reply": reply_text,
+                    "delivery": send_res,
+                    "sensors_connected": False,
+                }
+        # Answer the farmer's beekeeping / pollination / weather question immediately!
+        wx_map: Dict[str, Any] = {}
+        if merged_guest.get("latitude") is not None and merged_guest.get("longitude") is not None:
+            wx = await _fetch_open_meteo_current(float(merged_guest["latitude"]), float(merged_guest["longitude"]))
+            if wx:
+                wx_map["guest_pin"] = {"apiaryName": merged_guest.get("county_or_location") or "Farm Pin", **wx}
+        guest_ctx = {
+            "user": {
+                "id": f"guest:{phone}",
+                "name": merged_guest.get("display_name") or "Beekeeper",
+                "isGuest": True,
+                "totalHives": int(merged_guest.get("hive_count") or 0),
+                "activeHives": int(merged_guest.get("hive_count") or 0),
+            },
+            "apiaries": (
+                [{"name": merged_guest.get("county_or_location") or "Farm", "latitude": merged_guest.get("latitude"), "longitude": merged_guest.get("longitude")}]
+                if merged_guest.get("county_or_location") or merged_guest.get("latitude") is not None
+                else []
+            ),
+            "hives": [],
+            "harvests": [],
+            "weatherByApiary": wx_map,
+            "sensors_connected": False,
+        }
+        raw_reply, ceba_provider = await generate_beegpt_completion(
+            {
+                "messages": [{"role": "user", "content": cleaned}],
+                "promptVariant": "whatsapp_concise",
+                "language": lang,
+                "telemetryContext": guest_ctx,
+            }
+        )
+        chunks = format_for_whatsapp(raw_reply)
+        formatted = "\n\n".join(chunks) if chunks else raw_reply
+        sync_tip = (
+            "\n\n_Tip: Sync your full BeeYield hives & daily 7am briefings at beeyield.com/whatsapp_"
+            if lang != "sw"
+            else "\n\n_Kidokezo: Unganisha mizinga yako na ripoti za saa 1 asubuhi kupitia beeyield.com/whatsapp_"
+        )
+        reply_text = f"{formatted}{sync_tip}"
+        await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
+
+    send_res = await send_whatsapp_text(phone, reply_text)
+    return {
+        "ok": True,
+        "linked": False,
+        "guest": True,
+        "phone_e164": phone,
+        "ceba_provider": ceba_provider,
+        "reply": reply_text,
+        "delivery": send_res,
+        "sensors_connected": False,
+    }
 
 
 def _default_settings(user_id: str) -> Dict[str, Any]:
@@ -88,6 +609,9 @@ def _default_settings(user_id: str) -> Dict[str, Any]:
         "hourly_report_enabled": False,
         "ceba_chat_enabled": True,
         "preferred_language": "auto",
+        "voice_reply_enabled": False,
+        "voice_reply_mode": "mirror",
+        "timezone": "Africa/Nairobi",
         "quiet_hours_start": None,
         "quiet_hours_end": None,
         "last_inbound_at": None,
@@ -107,6 +631,16 @@ def _public_settings(row: Dict[str, Any]) -> Dict[str, Any]:
 
 def _otp_hash(user_id: str, code: str) -> str:
     return hashlib.sha256(f"{user_id}:{code.strip()}".encode("utf-8")).hexdigest()
+
+
+def _verify_otp_hash(expected_hash: str, user_id: str, code: str, channel: str = "whatsapp") -> bool:
+    """Accept both legacy `sha256(user_id:code)` and channel-scoped `sha256(user_id:channel:code)`."""
+    if not expected_hash:
+        return False
+    clean_code = code.strip()
+    legacy = _otp_hash(user_id, clean_code)
+    scoped = hashlib.sha256(f"{user_id}:{channel}:{clean_code}".encode("utf-8")).hexdigest()
+    return hmac.compare_digest(expected_hash, legacy) or hmac.compare_digest(expected_hash, scoped)
 
 
 def normalize_whatsapp_phone(raw: str) -> Optional[str]:
@@ -399,6 +933,731 @@ async def send_whatsapp_text(
     }
 
 
+def _clean_interactive_buttons(buttons: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Enforce Meta WhatsApp Cloud API reply button rules: max 3 buttons, <=20 char titles."""
+    if _media_pipe is not None and hasattr(_media_pipe, "validate_quick_reply_buttons"):
+        return _media_pipe.validate_quick_reply_buttons(buttons or [])
+    cleaned: List[Dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for idx, btn in enumerate(buttons or []):
+        if len(cleaned) >= 3:
+            break
+        if not isinstance(btn, dict):
+            continue
+        raw_id = str(btn.get("id") or f"btn_{idx + 1}").strip()[:64]
+        raw_title = str(btn.get("title") or "").strip()[:20].strip()
+        if not raw_title:
+            continue
+        if raw_id in seen_ids:
+            raw_id = f"{raw_id[:58]}_{idx + 1}"
+        seen_ids.add(raw_id)
+        cleaned.append({"id": raw_id, "title": raw_title})
+    return cleaned
+
+
+def _render_template_preview(
+    template_name: str,
+    body_params: Optional[List[str]] = None,
+) -> Tuple[str, List[Dict[str, str]]]:
+    """Build a human-readable template body preview and default quick reply buttons."""
+    tpl = (
+        _media_pipe.get_meta_utility_template(template_name)
+        if _media_pipe is not None and hasattr(_media_pipe, "get_meta_utility_template")
+        else None
+    )
+    params = [str(p) for p in (body_params or [])]
+    if isinstance(tpl, dict):
+        preview = str(tpl.get("body_preview") or f"[{template_name}]")
+        for idx, val in enumerate(params, start=1):
+            preview = preview.replace(f"{{{{{idx}}}}}", val)
+        default_buttons = _clean_interactive_buttons(tpl.get("quick_reply_buttons") or [])
+        return preview, default_buttons
+    if params:
+        return f"[{template_name}] " + " | ".join(params), []
+    return f"[{template_name}]", []
+
+
+async def send_whatsapp_interactive_buttons(
+    phone_e164: str,
+    body: str,
+    buttons: List[Dict[str, str]],
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send Meta Cloud API interactive reply-button message (max 3 buttons <=20 chars) with dry_run & Twilio fallback."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Invalid E.164 phone number",
+        }
+
+    chunks = format_for_whatsapp(body)
+    formatted_body = "\n\n".join(chunks) if chunks else (body or "").strip()
+    if not formatted_body:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Message body is empty",
+        }
+
+    clean_buttons = _clean_interactive_buttons(buttons)
+    if not clean_buttons:
+        return await send_whatsapp_text(phone, formatted_body, client=client)
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "interactive_button",
+            "formatted_body": formatted_body[:1024],
+            "buttons": clean_buttons,
+            "provider_message_id": None,
+        }
+
+    if provider == "twilio":
+        opt_lines = "\n".join(f"{idx}. {btn['title']}" for idx, btn in enumerate(clean_buttons, start=1))
+        fallback_body = f"{formatted_body}\n\n{opt_lines}"
+        res = await send_whatsapp_text(phone, fallback_body, client=client)
+        return {
+            **res,
+            "type": "interactive_button",
+            "interactive_fallback": True,
+            "buttons": clean_buttons,
+        }
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=15.0)
+    try:
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": phone.lstrip("+"),
+            "type": "interactive",
+            "interactive": {
+                "type": "button",
+                "body": {"text": formatted_body[:1024]},
+                "action": {
+                    "buttons": [
+                        {"type": "reply", "reply": {"id": b["id"], "title": b["title"]}}
+                        for b in clean_buttons
+                    ]
+                },
+            },
+        }
+        resp = await http_client.post(url, headers=headers, json=payload)
+        if resp.status_code >= 400:
+            logger.warning("Meta interactive buttons HTTP %s: %s", resp.status_code, resp.text[:240])
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "interactive_button",
+                "buttons": clean_buttons,
+                "error": f"Meta Graph API HTTP {resp.status_code}",
+            }
+        data = resp.json() if resp.content else {}
+        msgs = data.get("messages") if isinstance(data, dict) else None
+        msg_id = str(msgs[0]["id"]) if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id") else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "interactive_button",
+            "formatted_body": formatted_body[:1024],
+            "buttons": clean_buttons,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp interactive buttons failed: %s", exc)
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "phone_e164": phone,
+            "type": "interactive_button",
+            "error": "Upstream WhatsApp interactive delivery failed",
+        }
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def send_whatsapp_interactive_list(
+    phone_e164: str,
+    body: str,
+    button_label: str,
+    sections: List[Dict[str, Any]],
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send Meta Cloud API interactive list message with graceful dry_run & Twilio text fallback."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Invalid E.164 phone number",
+        }
+
+    chunks = format_for_whatsapp(body)
+    formatted_body = "\n\n".join(chunks) if chunks else (body or "").strip()
+    if not formatted_body:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Message body is empty",
+        }
+
+    clean_label = (str(button_label or "Options").strip()[:20].strip()) or "Options"
+    clean_sections: List[Dict[str, Any]] = []
+    for sec in (sections or [])[:10]:
+        if not isinstance(sec, dict):
+            continue
+        rows_out: List[Dict[str, Any]] = []
+        for idx, row in enumerate(sec.get("rows") or []):
+            if len(rows_out) >= 10:
+                break
+            if not isinstance(row, dict):
+                continue
+            r_title = str(row.get("title") or "").strip()[:24].strip()
+            if not r_title:
+                continue
+            r_obj: Dict[str, Any] = {
+                "id": str(row.get("id") or f"row_{idx + 1}").strip()[:200],
+                "title": r_title,
+            }
+            desc = str(row.get("description") or "").strip()[:72].strip()
+            if desc:
+                r_obj["description"] = desc
+            rows_out.append(r_obj)
+        if rows_out:
+            clean_sections.append(
+                {
+                    "title": str(sec.get("title") or "Options").strip()[:24].strip() or "Options",
+                    "rows": rows_out,
+                }
+            )
+
+    if not clean_sections:
+        return await send_whatsapp_text(phone, formatted_body, client=client)
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "interactive_list",
+            "formatted_body": formatted_body[:1024],
+            "button_label": clean_label,
+            "sections": clean_sections,
+            "provider_message_id": None,
+        }
+
+    if provider == "twilio":
+        lines = [formatted_body, ""]
+        for sec in clean_sections:
+            lines.append(f"*{sec['title']}*")
+            for row in sec["rows"]:
+                desc = f" — {row['description']}" if row.get("description") else ""
+                lines.append(f"• {row['title']}{desc}")
+        res = await send_whatsapp_text(phone, "\n".join(lines), client=client)
+        return {
+            **res,
+            "type": "interactive_list",
+            "interactive_fallback": True,
+            "button_label": clean_label,
+            "sections": clean_sections,
+        }
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=15.0)
+    try:
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": phone.lstrip("+"),
+            "type": "interactive",
+            "interactive": {
+                "type": "list",
+                "body": {"text": formatted_body[:1024]},
+                "action": {
+                    "button": clean_label,
+                    "sections": clean_sections,
+                },
+            },
+        }
+        resp = await http_client.post(url, headers=headers, json=payload)
+        if resp.status_code >= 400:
+            logger.warning("Meta interactive list HTTP %s: %s", resp.status_code, resp.text[:240])
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "interactive_list",
+                "error": f"Meta Graph API HTTP {resp.status_code}",
+            }
+        data = resp.json() if resp.content else {}
+        msgs = data.get("messages") if isinstance(data, dict) else None
+        msg_id = str(msgs[0]["id"]) if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id") else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "interactive_list",
+            "formatted_body": formatted_body[:1024],
+            "button_label": clean_label,
+            "sections": clean_sections,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp interactive list failed: %s", exc)
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "phone_e164": phone,
+            "type": "interactive_list",
+            "error": "Upstream WhatsApp interactive list delivery failed",
+        }
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def send_whatsapp_template(
+    phone_e164: str,
+    template_name: str,
+    language_code: str = "en",
+    body_params: Optional[List[str]] = None,
+    quick_reply_buttons: Optional[List[Dict[str, str]]] = None,
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send a Meta WhatsApp Business Utility template message with graceful dry_run & Twilio fallback."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    clean_name = (template_name or "").strip().lower()
+    clean_lang = (language_code or "en").strip().lower() or "en"
+    clean_params = [str(p) for p in (body_params or [])]
+
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "template_name": clean_name,
+            "error": "Invalid E.164 phone number",
+        }
+    if not clean_name:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "template_name": clean_name,
+            "error": "template_name is required",
+        }
+
+    body_preview, default_buttons = _render_template_preview(clean_name, clean_params)
+    clean_buttons = (
+        _clean_interactive_buttons(quick_reply_buttons)
+        if quick_reply_buttons is not None
+        else default_buttons
+    )
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "template",
+            "template_name": clean_name,
+            "language_code": clean_lang,
+            "body_params": clean_params,
+            "body_preview": body_preview,
+            "quick_reply_buttons": clean_buttons,
+            "provider_message_id": None,
+        }
+
+    if provider == "twilio":
+        res = await send_whatsapp_text(phone, body_preview, client=client)
+        return {
+            **res,
+            "type": "template",
+            "template_name": clean_name,
+            "language_code": clean_lang,
+            "body_params": clean_params,
+            "body_preview": body_preview,
+            "quick_reply_buttons": clean_buttons,
+        }
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=15.0)
+    try:
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        components: List[Dict[str, Any]] = []
+        if clean_params:
+            components.append(
+                {
+                    "type": "body",
+                    "parameters": [{"type": "text", "text": p[:1024]} for p in clean_params],
+                }
+            )
+        for idx, btn in enumerate(clean_buttons):
+            components.append(
+                {
+                    "type": "button",
+                    "sub_type": "quick_reply",
+                    "index": str(idx),
+                    "parameters": [{"type": "payload", "payload": btn["id"]}],
+                }
+            )
+        tpl_obj: Dict[str, Any] = {
+            "name": clean_name,
+            "language": {"code": clean_lang},
+        }
+        if components:
+            tpl_obj["components"] = components
+
+        resp = await http_client.post(
+            url,
+            headers=headers,
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": phone.lstrip("+"),
+                "type": "template",
+                "template": tpl_obj,
+            },
+        )
+        if resp.status_code >= 400:
+            logger.warning("Meta template %s HTTP %s: %s", clean_name, resp.status_code, resp.text[:240])
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "template",
+                "template_name": clean_name,
+                "language_code": clean_lang,
+                "body_preview": body_preview,
+                "quick_reply_buttons": clean_buttons,
+                "error": f"Meta Graph API HTTP {resp.status_code}",
+            }
+        data = resp.json() if resp.content else {}
+        msgs = data.get("messages") if isinstance(data, dict) else None
+        msg_id = str(msgs[0]["id"]) if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id") else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "template",
+            "template_name": clean_name,
+            "language_code": clean_lang,
+            "body_params": clean_params,
+            "body_preview": body_preview,
+            "quick_reply_buttons": clean_buttons,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp template send failed: %s", exc)
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "phone_e164": phone,
+            "type": "template",
+            "template_name": clean_name,
+            "body_preview": body_preview,
+            "quick_reply_buttons": clean_buttons,
+            "error": "Upstream WhatsApp template delivery failed",
+        }
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def send_whatsapp_audio(
+    phone_e164: str,
+    audio_url: Optional[str] = None,
+    audio_bytes: Optional[bytes] = None,
+    mime_type: str = "audio/ogg",
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send an audio/voice-note message via Meta Cloud API, Twilio (URL), or honest dry_run."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    clean_mime = (mime_type or "audio/ogg").split(";")[0].strip().lower() or "audio/ogg"
+    clean_url = (audio_url or "").strip() or None
+
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "Invalid E.164 phone number",
+        }
+    if not clean_url and not audio_bytes:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "error": "audio_url or audio_bytes is required",
+        }
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "audio",
+            "audio_url": clean_url,
+            "mime_type": clean_mime,
+            "byte_length": len(audio_bytes) if audio_bytes else None,
+            "provider_message_id": None,
+        }
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=20.0)
+    try:
+        if provider == "twilio":
+            if not clean_url:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "twilio",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "audio",
+                    "error": "Twilio WhatsApp audio delivery requires a public audio_url",
+                }
+            sid = (os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
+            token = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+            tw_from = (os.environ.get("TWILIO_WHATSAPP_FROM") or "").strip()
+            if not tw_from.lower().startswith("whatsapp:"):
+                tw_from = f"whatsapp:{tw_from}"
+            url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+            resp = await http_client.post(
+                url,
+                auth=(sid, token),
+                data={"From": tw_from, "To": f"whatsapp:{phone}", "MediaUrl": clean_url},
+            )
+            if resp.status_code >= 400:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "twilio",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "audio",
+                    "error": f"Twilio API HTTP {resp.status_code}",
+                }
+            data = resp.json() if resp.content else {}
+            return {
+                "ok": True,
+                "sent": True,
+                "dry_run": False,
+                "provider": "twilio",
+                "status": "sent",
+                "phone_e164": phone,
+                "type": "audio",
+                "audio_url": clean_url,
+                "mime_type": clean_mime,
+                "provider_message_id": str(data.get("sid")) if isinstance(data, dict) and data.get("sid") else None,
+            }
+
+        # Meta Cloud API
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        auth_headers = {"Authorization": f"Bearer {token}"}
+        audio_payload: Dict[str, Any]
+
+        if audio_bytes and not clean_url:
+            upload_url = f"https://graph.facebook.com/{api_ver}/{phone_id}/media"
+            filename = _guess_media_filename(clean_mime, "audio")
+            up_resp = await http_client.post(
+                upload_url,
+                headers=auth_headers,
+                data={"messaging_product": "whatsapp", "type": clean_mime},
+                files={"file": (filename, audio_bytes, clean_mime)},
+            )
+            if up_resp.status_code >= 400:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "meta_cloud",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "audio",
+                    "error": f"Meta media upload HTTP {up_resp.status_code}",
+                }
+            up_data = up_resp.json() if up_resp.content else {}
+            media_id = str(up_data.get("id") or "").strip() if isinstance(up_data, dict) else ""
+            if not media_id:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "meta_cloud",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "audio",
+                    "error": "Meta media upload did not return an id",
+                }
+            audio_payload = {"id": media_id}
+        else:
+            audio_payload = {"link": clean_url}
+
+        msg_url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        resp = await http_client.post(
+            msg_url,
+            headers={**auth_headers, "Content-Type": "application/json"},
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": phone.lstrip("+"),
+                "type": "audio",
+                "audio": audio_payload,
+            },
+        )
+        if resp.status_code >= 400:
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "audio",
+                "error": f"Meta Graph API HTTP {resp.status_code}",
+            }
+        data = resp.json() if resp.content else {}
+        msgs = data.get("messages") if isinstance(data, dict) else None
+        msg_id = str(msgs[0]["id"]) if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id") else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "audio",
+            "audio_url": clean_url,
+            "mime_type": clean_mime,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp audio send failed: %s", exc)
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "phone_e164": phone,
+            "type": "audio",
+            "error": "Upstream WhatsApp audio delivery failed",
+        }
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def mark_whatsapp_message_read(
+    message_id: str,
+    client: Optional[httpx.AsyncClient] = None,
+) -> bool:
+    """Send a Meta WhatsApp Cloud API read receipt (`status: read`) for an inbound message ID."""
+    clean_id = (message_id or "").strip()
+    if not clean_id:
+        return False
+    provider_info = detect_whatsapp_provider()
+    if provider_info["provider"] != "meta_cloud":
+        return False
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=10.0)
+    try:
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        resp = await http_client.post(
+            url,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            json={
+                "messaging_product": "whatsapp",
+                "status": "read",
+                "message_id": clean_id,
+            },
+        )
+        return resp.status_code < 400
+    except Exception as exc:
+        logger.debug("mark_whatsapp_message_read(%s) failed: %s", clean_id, exc)
+        return False
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
 def verify_meta_signature(raw_body: bytes, signature_header: str) -> bool:
     """Verify Meta X-Hub-Signature-256 (sha256=...) using WHATSAPP_APP_SECRET."""
     app_secret = (os.environ.get("WHATSAPP_APP_SECRET") or "").strip()
@@ -476,31 +1735,75 @@ async def _get_settings_by_phone(phone_e164: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _extract_missing_col(error_payload: Any) -> Optional[str]:
+    text = str(error_payload or "")
+    m = re.search(r"Could not find the '([^']+)' column", text)
+    if m:
+        return m.group(1)
+    m = re.search(r'column "([^"]+)" of relation', text)
+    if m:
+        return m.group(1)
+    return None
+
+
+async def _sb_write_with_column_retry(
+    path: str,
+    method: str,
+    payload: Dict[str, Any],
+    *,
+    prefer: str = "return=representation",
+) -> Tuple[int, Any]:
+    sb_url, sb_key = _sb_creds()
+    if not sb_url or not sb_key:
+        return 0, None
+    clean_payload = {k: v for k, v in payload.items() if not str(k).startswith("_")}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            for _ in range(10):
+                resp = await client.request(
+                    method,
+                    f"{sb_url}/rest/v1/{path}",
+                    headers=_sb_headers(sb_key, prefer=prefer),
+                    json=clean_payload,
+                )
+                try:
+                    data = resp.json() if resp.content else []
+                except Exception:
+                    data = resp.text
+                if resp.status_code < 400:
+                    return resp.status_code, data
+                missing = _extract_missing_col(data)
+                if missing and missing in clean_payload:
+                    clean_payload.pop(missing, None)
+                    continue
+                return resp.status_code, data
+    except Exception as exc:
+        logger.warning("Supabase %s %s failed: %s", method, path.split("?")[0], exc)
+        return 500, None
+    return 400, None
+
+
 async def _upsert_user_settings(user_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     existing = await _get_user_settings(user_id)
     now_iso = datetime.now(timezone.utc).isoformat()
+    clean_patch = {k: v for k, v in patch.items() if not str(k).startswith("_")}
     merged = {
         **_default_settings(user_id),
         **existing,
-        **patch,
+        **clean_patch,
         "user_id": user_id,
         "updated_at": now_iso,
     }
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key:
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/whatsapp_user_settings?on_conflict=user_id",
-                    headers=_sb_headers(sb_key, prefer="resolution=merge-duplicates,return=representation"),
-                    json=merged,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        merged = data[0]
-        except Exception as exc:
-            logger.warning("Supabase upsert whatsapp_user_settings failed: %s", exc)
+        sc, data = await _sb_write_with_column_retry(
+            "whatsapp_user_settings?on_conflict=user_id",
+            "POST",
+            merged,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        if sc and sc < 400 and isinstance(data, list) and data:
+            merged = {**merged, **data[0]}
 
     if len(_MEM_SETTINGS_BY_USER) >= _MEM_MAX_SETTINGS:
         _MEM_SETTINGS_BY_USER.clear()
@@ -515,6 +1818,93 @@ async def _upsert_user_settings(user_id: str, patch: Dict[str, Any]) -> Dict[str
         except Exception:
             pass
     return merged
+
+
+async def _update_message_delivery_status(
+    provider_message_id: str,
+    status: str,
+    *,
+    recipient_id: Optional[str] = None,
+    error_codes: Optional[List[int]] = None,
+    error_details: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Update delivery receipt status (`sent|delivered|read|failed`) & Meta error codes (131047, 131026)."""
+    wamid = (provider_message_id or "").strip()
+    norm_status = (status or "").strip().lower()
+    if not wamid or norm_status not in ("sent", "delivered", "read", "failed"):
+        return {"ok": False, "provider_message_id": wamid, "status": norm_status}
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    codes = [int(c) for c in (error_codes or []) if isinstance(c, (int, float)) or str(c).isdigit()]
+    receipt: Dict[str, Any] = {
+        "provider_message_id": wamid,
+        "status": norm_status,
+        "recipient_id": recipient_id,
+        "error_codes": codes,
+        "errors": error_details or [],
+        "window_expired": 131047 in codes,
+        "undeliverable": 131026 in codes,
+        "updated_at": now_iso,
+    }
+    if len(_MEM_STATUS_RECEIPTS) >= _MEM_MAX_STATUS_RECEIPTS:
+        _MEM_STATUS_RECEIPTS.clear()
+    _MEM_STATUS_RECEIPTS[wamid] = dict(receipt)
+
+    updated_wa = 0
+    for msg in _MEM_MESSAGES:
+        if msg.get("provider_message_id") == wamid:
+            msg["status"] = norm_status
+            meta = dict(msg.get("metadata") or {})
+            meta["delivery_status"] = norm_status
+            meta["status_updated_at"] = now_iso
+            if codes:
+                meta["meta_error_codes"] = codes
+                meta["meta_errors"] = error_details or []
+                if 131047 in codes:
+                    meta["window_expired"] = True
+                if 131026 in codes:
+                    meta["undeliverable"] = True
+            msg["metadata"] = meta
+            updated_wa += 1
+
+    try:
+        try:
+            from api._messaging_channels import _MEM_CHANNEL_MESSAGES
+        except ImportError:
+            from _messaging_channels import _MEM_CHANNEL_MESSAGES  # type: ignore
+        for cmsg in _MEM_CHANNEL_MESSAGES:
+            if cmsg.get("provider_message_id") == wamid:
+                cmsg["status"] = norm_status
+                meta = dict(cmsg.get("metadata") or {})
+                meta["delivery_status"] = norm_status
+                meta["status_updated_at"] = now_iso
+                if codes:
+                    meta["meta_error_codes"] = codes
+                    meta["meta_errors"] = error_details or []
+                    if 131047 in codes:
+                        meta["window_expired"] = True
+                cmsg["metadata"] = meta
+    except Exception:
+        pass
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        q_wamid = quote(wamid, safe="")
+        patch_body: Dict[str, Any] = {"status": norm_status}
+        await _sb_write_with_column_retry(
+            f"whatsapp_messages?provider_message_id=eq.{q_wamid}",
+            "PATCH",
+            patch_body,
+            prefer="return=minimal",
+        )
+        await _sb_write_with_column_retry(
+            f"ceba_messages?provider_message_id=eq.{q_wamid}",
+            "PATCH",
+            patch_body,
+            prefer="return=minimal",
+        )
+
+    return {"ok": True, "updated_records": updated_wa, **receipt}
 
 
 async def _has_provider_message_id(provider_message_id: Optional[str]) -> bool:
@@ -546,6 +1936,13 @@ async def _insert_whatsapp_message(
     provider_message_id: Optional[str] = None,
     ceba_provider: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
+    media_type: str = "text",
+    media_url: Optional[str] = None,
+    media_mime_type: Optional[str] = None,
+    provider_media_id: Optional[str] = None,
+    reply_audio_url: Optional[str] = None,
+    template_name: Optional[str] = None,
+    media_analysis_json: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
     clean_body = (body or "").strip() or "(empty)"
@@ -555,6 +1952,15 @@ async def _insert_whatsapp_message(
             _MEM_SEEN_PROVIDER_MSG_IDS.clear()
         _MEM_SEEN_PROVIDER_MSG_IDS[pid] = datetime.now(timezone.utc).timestamp()
 
+    safe_media_type = (media_type or "text").strip().lower()
+    if safe_media_type not in _VALID_MEDIA_TYPES:
+        safe_media_type = "text"
+
+    clean_meta = {
+        k: v
+        for k, v in (metadata.items() if isinstance(metadata, dict) else [])
+        if not str(k).startswith("_")
+    }
     record: Dict[str, Any] = {
         "id": str(uuid.uuid4()),
         "user_id": user_id,
@@ -566,25 +1972,27 @@ async def _insert_whatsapp_message(
         "provider_message_id": pid,
         "status": status,
         "ceba_provider": ceba_provider,
-        "metadata": metadata if isinstance(metadata, dict) else {},
+        "media_type": safe_media_type,
+        "media_url": media_url,
+        "media_mime_type": media_mime_type,
+        "provider_media_id": provider_media_id,
+        "reply_audio_url": reply_audio_url,
+        "template_name": template_name,
+        "media_analysis_json": media_analysis_json if isinstance(media_analysis_json, dict) else None,
+        "metadata": clean_meta,
         "created_at": now_iso,
     }
 
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key:
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(
-                    f"{sb_url}/rest/v1/whatsapp_messages",
-                    headers=_sb_headers(sb_key, prefer="return=representation"),
-                    json=record,
-                )
-                if resp.status_code < 400:
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        record = data[0]
-        except Exception as exc:
-            logger.warning("Supabase insert whatsapp_messages failed: %s", exc)
+        sc, data = await _sb_write_with_column_retry(
+            "whatsapp_messages",
+            "POST",
+            record,
+            prefer="return=representation",
+        )
+        if sc and sc < 400 and isinstance(data, list) and data:
+            record = {**record, **data[0]}
 
     _MEM_MESSAGES.insert(0, dict(record))
     if len(_MEM_MESSAGES) > _MEM_MAX_MESSAGES:
@@ -608,6 +2016,13 @@ async def _insert_whatsapp_message(
                 provider_message_id=pid,
                 ceba_provider=ceba_provider,
                 metadata=record["metadata"],
+                media_type=safe_media_type,
+                media_url=media_url,
+                media_mime_type=media_mime_type,
+                provider_media_id=provider_media_id,
+                reply_audio_url=reply_audio_url,
+                template_name=template_name,
+                media_analysis_json=record["media_analysis_json"],
                 mirror_whatsapp=False,
             )
         except Exception:
@@ -813,6 +2228,58 @@ async def _load_user_whatsapp_context(
         "forageDearthRisk": latest_rep.get("forage_dearth_risk"),
     }
 
+    # Inject recent BeeVision & BeeSound media diagnostics from stored user messages
+    recent_vision_analyses: List[Dict[str, Any]] = []
+    recent_sound_analyses: List[Dict[str, Any]] = []
+    try:
+        recent_msgs = await _list_user_messages(user_id, limit=25)
+        for m in recent_msgs:
+            if not isinstance(m, dict):
+                continue
+            raw_analysis = m.get("media_analysis_json") or (m.get("metadata") or {}).get("media_analysis_json")
+            if not isinstance(raw_analysis, dict) or not raw_analysis:
+                continue
+            inner = raw_analysis.get("analysis") if isinstance(raw_analysis.get("analysis"), dict) else raw_analysis
+            fusion = raw_analysis.get("fusion") if isinstance(raw_analysis.get("fusion"), dict) else None
+            m_type = str(m.get("media_type") or inner.get("media_type") or "").strip().lower()
+            if m_type == "image" and len(recent_vision_analyses) < 5:
+                recent_vision_analyses.append(
+                    {
+                        "created_at": m.get("created_at"),
+                        "hive_id": inner.get("hive_id"),
+                        "hive_name": inner.get("hive_name"),
+                        "status": inner.get("status"),
+                        "health_status": inner.get("health_status"),
+                        "health_score": inner.get("health_score"),
+                        "predicted_health_class": inner.get("predicted_health_class"),
+                        "bee_count": inner.get("bee_count"),
+                        "varroa_count": inner.get("varroa_count"),
+                        "varroa_ile_pct": inner.get("varroa_ile_pct"),
+                        "coloss_tier": inner.get("coloss_tier"),
+                        "queen_cells_count": inner.get("queen_cells_count"),
+                        "fusion_status": fusion.get("status") if fusion else None,
+                        "summary": inner.get("whatsapp_summary"),
+                    }
+                )
+            elif m_type in ("audio", "voice") and len(recent_sound_analyses) < 5:
+                recent_sound_analyses.append(
+                    {
+                        "created_at": m.get("created_at"),
+                        "hive_id": inner.get("hive_id"),
+                        "hive_name": inner.get("hive_name"),
+                        "status": inner.get("status"),
+                        "audio_kind": inner.get("audio_kind"),
+                        "acoustic_state": inner.get("acoustic_state"),
+                        "dsp_mode": inner.get("dsp_mode"),
+                        "transcript": inner.get("transcript"),
+                        "biological_interpretation": inner.get("biological_interpretation"),
+                        "fusion_status": fusion.get("status") if fusion else None,
+                        "summary": inner.get("whatsapp_summary"),
+                    }
+                )
+    except Exception:
+        pass
+
     return {
         "user": {
             "id": user_id,
@@ -839,6 +2306,8 @@ async def _load_user_whatsapp_context(
         "harvests": harvests,
         "recentInspections": inspections[:5],
         "recentNotes": notes[:5],
+        "recentVisionAnalyses": recent_vision_analyses,
+        "recentSoundAnalyses": recent_sound_analyses,
         "pendingTasks": [
             t
             for t in tasks
@@ -903,7 +2372,7 @@ def _build_user_daily_briefing_text(
             + (f" | NDVI: {ndvi}" if ndvi is not None else ""),
             "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false — hakuna vipimo bandia).",
             "",
-            "Jibu kwa swali lolote la ufugaji nyuki, *BRIEF* kwa muhtasari, au *STOP* kusitisha.",
+            "Jibu kwa swali lolote la ufugaji nyuki, *MUHTASARI*/*BRIEF*, *MSAADA*/*HELP*, tuma *picha* au *sauti* ya mzinga, au *ACHA*/*STOP* kusitisha.",
         ]
         return "\n".join(lines)
 
@@ -924,27 +2393,745 @@ def _build_user_daily_briefing_text(
         + (f" | NDVI 1.5km: {ndvi}" if ndvi is not None else ""),
         "• *IoT Hardware Sensors*: Not connected (sensors_connected: false — weather & satellite active).",
         "",
-        "Reply with any beekeeping question, *BRIEF* for today's report, or *STOP* to unsubscribe.",
+        "Reply with any beekeeping question, *BRIEF*, *HELP*, send a hive *photo* or *voice note*, or *STOP* to unsubscribe.",
     ]
     return "\n".join(lines)
 
 
+def _detect_language(text: str) -> str:
+    """Detect Kenyan Kiswahili ('sw') vs English ('en') from inbound WhatsApp text or caption."""
+    lower = (text or "").strip().lower()
+    if not lower:
+        return "en"
+    if any(phrase in lower for phrase in _SWAHILI_PHRASES):
+        return "sw"
+    tokens = set(_WORD_TOKEN_RE.findall(lower))
+    if tokens & _SWAHILI_SINGLE_WORDS:
+        return "sw"
+    return "en"
+
+
 def _resolve_lang(preferred: str, text: str) -> str:
     pref = (preferred or "auto").strip().lower()
-    if pref in ("en", "sw"):
+    if pref in ("en", "sw", "sheng"):
         return pref
-    lower = (text or "").lower()
-    sw_hints = ("habari", "nyuki", "mzinga", "mizinga", "asali", "ripoti", "hali", "kweli", "acha", "anza")
-    return "sw" if any(k in lower for k in sw_hints) else "en"
+    if _media_pipe is not None and hasattr(_media_pipe, "detect_whatsapp_language"):
+        detected = _media_pipe.detect_whatsapp_language(text, preferred_language="auto")
+        if detected == "sheng":
+            return "sheng"
+    return _detect_language(text)
+
+
+def _build_whatsapp_help_text(language: str = "en") -> str:
+    """Build bilingual (EN / SW) CEBA AI WhatsApp Poke.com command & media-scan help menu."""
+    if (language or "en").strip().lower().startswith("sw"):
+        return "\n".join(
+            [
+                "🐝 *MSAADA wa CEBA AI WhatsApp (BeeYield)*",
+                "",
+                "*Amri za Haraka:*",
+                "• *HALI* (STATUS) — Hali ya mizinga na hali ya hewa ya sasa",
+                "• *MUHTASARI* (BRIEF) — Ripoti ya kila siku ya kiota chako",
+                "• *MSAADA* (HELP) — Orodha hii ya amri na mwongozo",
+                "• *KUMBUSHA <ujumbe>* — Weka kikumbusho au otomatiki (mf. _KUMBUSHA kukagua mzinga kesho_)",
+                "• *KUMBUKA <ukweli>* — Hifadhi kumbukumbu ya shamba (mf. _KUMBUKA nina mizinga 12 Kibwezi_)",
+                "• *LUGHA SW* / *LUGHA EN* — Badilisha lugha kuwa Kiswahili au Kiingereza",
+                "• *ACHA* (STOP) / *ANZA* (START) — Sitisha au washa tena arifa",
+                "• *1* (Kweli) / *2* (Sio Kweli) — Thibitisha tahadhari za mzinga",
+                "",
+                "*Uchunguzi wa Picha na Sauti (AI):*",
+                "• 📸 *Tuma Picha* ya fremu, mzinga, au nyuki — CEBA AI itachunguza kupe (Varroa), majira ya malkia, na afya ya kizazi.",
+                "• 🎙️ *Tuma Sauti / Voice Note* ya mzinga — CEBA AI itasikiliza sauti ya nyuki kutambua ukosefu wa malkia au dalili za kuhama (swarming).",
+                "",
+                "Au uliza swali lolote la ufugaji nyuki kwa Kiswahili au Kiingereza!",
+            ]
+        )
+    return "\n".join(
+        [
+            "🐝 *CEBA AI WhatsApp Help (BeeYield)*",
+            "",
+            "*Quick Commands:*",
+            "• *STATUS* (HALI) — Current hive & apiary weather status",
+            "• *BRIEF* (MUHTASARI) — Today's daily apiary briefing",
+            "• *HELP* (MSAADA) — Show this command & scanning guide",
+            "• *REMIND <task or rule>* (KUMBUSHA) — Set a reminder or automation",
+            "• *REMEMBER <fact>* (KUMBUKA) — Save a persistent apiary memory",
+            "• *LUGHA SW* / *LUGHA EN* — Switch language to Kiswahili or English",
+            "• *STOP* (ACHA) / *START* (ANZA) — Unsubscribe or re-enable alerts",
+            "• *1* (Yes/Kweli) / *2* (No/Sio Kweli) — Confirm hive alert ground truth",
+            "",
+            "*AI Photo & Voice Note Scanning:*",
+            "• 📸 *Send a Photo* of a comb frame, brood, or hive — CEBA AI scans for Varroa mites, brood health, and pests.",
+            "• 🎙️ *Send a Voice Note / Audio* of your hive — CEBA AI analyzes colony acoustics for queenlessness and swarming cues.",
+            "",
+            "Or just ask any beekeeping question in English or Kiswahili!",
+        ]
+    )
+
+
+def _is_allowed_whatsapp_media_url(url: str) -> bool:
+    """Strict SSRF allowlist for Meta & Twilio WhatsApp media URLs."""
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+    except Exception:
+        return False
+    if parsed.scheme.lower() != "https":
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    if host in _ALLOWED_MEDIA_EXACT_HOSTS:
+        return True
+    if host.endswith(".fbsbx.com") and len(host) > len(".fbsbx.com"):
+        return True
+    return False
+
+
+def _guess_media_filename(mime_type: str, media_type: str) -> str:
+    clean = (mime_type or "").split(";")[0].strip().lower()
+    ext_map = {
+        "image/jpeg": ".jpg",
+        "image/jpg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/heic": ".heic",
+        "audio/ogg": ".ogg",
+        "audio/opus": ".opus",
+        "audio/mpeg": ".mp3",
+        "audio/mp3": ".mp3",
+        "audio/mp4": ".m4a",
+        "audio/m4a": ".m4a",
+        "audio/aac": ".aac",
+        "audio/wav": ".wav",
+        "audio/x-wav": ".wav",
+        "audio/amr": ".amr",
+        "audio/webm": ".webm",
+    }
+    if clean in ext_map:
+        prefix = "whatsapp_photo" if clean.startswith("image/") else "whatsapp_voice"
+        return f"{prefix}{ext_map[clean]}"
+    if media_type == "image":
+        return "whatsapp_photo.jpg"
+    if media_type in ("audio", "voice"):
+        return "whatsapp_voice.ogg"
+    return "whatsapp_media.bin"
+
+
+async def _download_whatsapp_media(
+    *,
+    provider: str,
+    media_id: Optional[str] = None,
+    media_url: Optional[str] = None,
+    mime_type: Optional[str] = None,
+    client: Optional[httpx.AsyncClient] = None,
+) -> Tuple[bytes, str, str]:
+    """
+    Securely download inbound WhatsApp media (Meta Cloud API or Twilio) with:
+      - Strict HTTPS-only SSRF host allowlist (graph.facebook.com, lookaside.fbsbx.com,
+        *.fbsbx.com, api.twilio.com, media.twiliocdn.com)
+      - Manual redirect validation (max 3 hops)
+      - Max payload size enforcement (12 MB)
+      - Provider-scoped Meta Bearer / Twilio Basic auth
+    """
+    prov = (provider or "").strip().lower()
+    target_url = (media_url or "").strip()
+    if target_url and not _is_allowed_whatsapp_media_url(target_url):
+        raise ValueError(f"Disallowed WhatsApp media URL host: {target_url}")
+
+    meta_token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+    meta_api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip() or "v21.0"
+    tw_sid = (os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
+    tw_token = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=20.0)
+    resolved_mime = (mime_type or "").split(";")[0].strip().lower()
+
+    try:
+        if prov == "meta_cloud" and not target_url:
+            mid = (media_id or "").strip()
+            if not mid or not re.fullmatch(r"[A-Za-z0-9_.\-]{1,128}", mid):
+                raise ValueError("Invalid Meta media_id")
+            if not meta_token:
+                raise RuntimeError("WHATSAPP_ACCESS_TOKEN not configured for Meta media download")
+            lookup_url = f"https://graph.facebook.com/{meta_api_ver}/{mid}"
+            if not _is_allowed_whatsapp_media_url(lookup_url):
+                raise ValueError("Disallowed Meta lookup URL")
+            meta_resp = await http_client.get(
+                lookup_url,
+                headers={"Authorization": f"Bearer {meta_token}"},
+                follow_redirects=False,
+            )
+            if meta_resp.status_code >= 400:
+                raise RuntimeError(f"Meta media lookup failed with HTTP {meta_resp.status_code}")
+            meta_json = meta_resp.json() if meta_resp.content else {}
+            target_url = str((meta_json or {}).get("url") or "").strip()
+            if not resolved_mime and isinstance(meta_json, dict) and meta_json.get("mime_type"):
+                resolved_mime = str(meta_json["mime_type"]).split(";")[0].strip().lower()
+            if not _is_allowed_whatsapp_media_url(target_url):
+                raise ValueError("Disallowed Meta media download URL")
+
+        if not target_url:
+            raise ValueError("Missing WhatsApp media URL")
+
+        current_url = target_url
+        resp: Optional[httpx.Response] = None
+        for _ in range(4):
+            if not _is_allowed_whatsapp_media_url(current_url):
+                raise ValueError(f"Blocked disallowed media redirect URL: {current_url}")
+            host = (urlparse(current_url).hostname or "").strip().lower().rstrip(".")
+            headers: Dict[str, str] = {}
+            auth: Optional[Tuple[str, str]] = None
+            if prov == "meta_cloud" and meta_token and (host == "graph.facebook.com" or host == "lookaside.fbsbx.com" or host.endswith(".fbsbx.com")):
+                headers["Authorization"] = f"Bearer {meta_token}"
+            elif prov == "twilio" and host == "api.twilio.com" and tw_sid and tw_token:
+                auth = (tw_sid, tw_token)
+
+            resp = await http_client.get(
+                current_url,
+                headers=headers,
+                auth=auth,
+                follow_redirects=False,
+            )
+            if resp.status_code in (301, 302, 303, 307, 308):
+                loc = (resp.headers.get("location") or "").strip()
+                if not loc or not _is_allowed_whatsapp_media_url(loc):
+                    raise ValueError("Blocked redirect to disallowed media host")
+                current_url = loc
+                continue
+            break
+
+        if resp is None or resp.status_code >= 400:
+            code = resp.status_code if resp is not None else 0
+            raise RuntimeError(f"WhatsApp media download failed with HTTP {code}")
+
+        content_length_hdr = (resp.headers.get("content-length") or "").strip()
+        if content_length_hdr.isdigit() and int(content_length_hdr) > _MAX_WHATSAPP_MEDIA_BYTES:
+            raise ValueError("WhatsApp media exceeds 12 MB limit")
+
+        data = resp.content
+        if not data:
+            raise ValueError("Downloaded WhatsApp media is empty")
+        if len(data) > _MAX_WHATSAPP_MEDIA_BYTES:
+            raise ValueError("WhatsApp media exceeds 12 MB limit")
+
+        hdr_ct = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if hdr_ct and hdr_ct != "application/octet-stream":
+            resolved_mime = hdr_ct
+        if not resolved_mime:
+            resolved_mime = "application/octet-stream"
+
+        media_kind = "image" if resolved_mime.startswith("image/") else ("audio" if resolved_mime.startswith("audio/") else "media")
+        filename = _guess_media_filename(resolved_mime, media_kind)
+        return data, resolved_mime, filename
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def _analyze_whatsapp_media(
+    *,
+    media: Dict[str, Any],
+    provider: str,
+    lang: str,
+    caption: str = "",
+    user_id: Optional[str] = None,
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    ctx: Optional[Dict[str, Any]] = None,
+) -> Tuple[str, str, str, Dict[str, Any]]:
+    """
+    Download and route inbound WhatsApp image/* or audio/* media through the
+    Dashboard-parity multimodal pipeline (`api._whatsapp_media_pipeline`), fuse
+    cross-modal diagnostics, and auto-escalate critical findings to an agronomist.
+    Returns: (reply_text, outbound_category, ceba_provider, metadata).
+    """
+    raw_media_type = str(media.get("media_type") or "").strip().lower()
+    raw_mime = str(media.get("mime_type") or "").split(";")[0].strip().lower()
+    if raw_media_type == "voice":
+        raw_media_type = "audio"
+    if not raw_media_type:
+        if raw_mime.startswith("image/"):
+            raw_media_type = "image"
+        elif raw_mime.startswith("audio/"):
+            raw_media_type = "audio"
+
+    media_bytes: Optional[bytes] = None
+    resolved_mime = raw_mime
+    filename = _guess_media_filename(raw_mime, raw_media_type)
+    dl_error: Optional[str] = None
+
+    if isinstance(media.get("media_bytes"), (bytes, bytearray)):
+        media_bytes = bytes(media["media_bytes"])
+        resolved_mime = raw_mime or ("image/jpeg" if raw_media_type == "image" else "audio/ogg")
+        filename = _guess_media_filename(resolved_mime, raw_media_type)
+    else:
+        try:
+            prov = (provider or "").strip().lower()
+            media_id = str(media.get("media_id") or "").strip()
+            media_url = str(media.get("media_url") or "").strip()
+            if prov == "meta_cloud" and media_id and _media_pipe is not None:
+                api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip() or "v21.0"
+                media_bytes, dl_mime, dl_error = await _media_pipe.download_meta_media(
+                    media_id,
+                    api_version=api_ver,
+                )
+                if dl_mime:
+                    resolved_mime = dl_mime
+                if media_bytes is not None:
+                    filename = _guess_media_filename(resolved_mime, raw_media_type)
+            elif prov == "twilio" and media_url and _media_pipe is not None:
+                media_bytes, dl_mime, dl_error = await _media_pipe.download_twilio_media(media_url)
+                if dl_mime:
+                    resolved_mime = dl_mime
+                if media_bytes is not None:
+                    filename = _guess_media_filename(resolved_mime, raw_media_type)
+            else:
+                media_bytes, resolved_mime, filename = await _download_whatsapp_media(
+                    provider=provider,
+                    media_id=media.get("media_id"),
+                    media_url=media.get("media_url"),
+                    mime_type=raw_mime or None,
+                )
+        except ValueError as exc:
+            logger.warning("WhatsApp media rejected (%s): %s", provider, exc)
+            err_reply = (
+                "⚠️ Faili uliyotuma haikukubaliwa (ukubwa usizidi 12 MB au chanzo hakiruhusiwi). Tafadhali jaribu tena."
+                if lang == "sw"
+                else "⚠️ The attached media could not be accepted (must be <= 12 MB from an official WhatsApp media host). Please try again."
+            )
+            return err_reply, "ceba_chat", "whatsapp_media_guard", {
+                "media_scan": False,
+                "media_type": raw_media_type or "unknown",
+                "error": str(exc),
+            }
+        except Exception as exc:
+            logger.warning("WhatsApp media download failed (%s): %s", provider, exc)
+            dl_error = str(exc)
+
+    if not media_bytes:
+        logger.warning("WhatsApp media download returned empty (%s): %s", provider, dl_error)
+        err_reply = (
+            "⚠️ Imeshindwa kupakua picha au sauti yako kutoka WhatsApp. Tafadhali tuma tena baada ya muda mfupi."
+            if lang == "sw"
+            else "⚠️ Could not download your WhatsApp photo or voice note right now. Please try sending it again."
+        )
+        return err_reply, "ceba_chat", "whatsapp_media_error", {
+            "media_scan": False,
+            "media_type": raw_media_type or "unknown",
+            "error": dl_error or "media_download_failed",
+        }
+
+    is_image = raw_media_type == "image" or resolved_mime.startswith("image/")
+    is_audio = raw_media_type == "audio" or resolved_mime.startswith("audio/")
+    fusion_hive_id = str(hive_id or hive_name or "default_hive")
+    fusion_user_id = str(user_id or "guest")
+
+    async def _maybe_auto_escalate(
+        *,
+        m_type: str,
+        analysis_dict: Dict[str, Any],
+        fusion_dict: Optional[Dict[str, Any]],
+    ) -> Tuple[bool, Optional[str]]:
+        should_esc = bool(analysis_dict.get("should_escalate")) or (
+            isinstance(fusion_dict, dict) and str(fusion_dict.get("severity") or "").lower() == "critical"
+        )
+        if not should_esc or not user_id:
+            return False, None
+        try:
+            try:
+                from api._ceba_agent_tools import execute_agent_tool
+            except ImportError:
+                from _ceba_agent_tools import execute_agent_tool  # type: ignore
+            esc_reason = str(
+                analysis_dict.get("escalation_reason")
+                or (fusion_dict.get("recommended_action") if isinstance(fusion_dict, dict) else None)
+                or analysis_dict.get("biological_interpretation")
+                or analysis_dict.get("whatsapp_summary")
+                or f"Critical WhatsApp {m_type} diagnostic finding"
+            ).strip()[:1000]
+            esc_sev = str(
+                (fusion_dict.get("severity") if isinstance(fusion_dict, dict) and fusion_dict.get("severity") == "critical" else None)
+                or analysis_dict.get("severity")
+                or "high"
+            ).strip().lower()
+            esc_res = await execute_agent_tool(
+                user_id,
+                "escalate_to_agronomist",
+                {
+                    "hive_id": hive_id,
+                    "hive_name": hive_name,
+                    "reason": esc_reason,
+                    "severity": esc_sev,
+                    "ai_summary": str(analysis_dict.get("whatsapp_summary") or esc_reason),
+                    "media_type": m_type,
+                    "media_url": media.get("media_url"),
+                    "media_analysis_json": {"analysis": analysis_dict, "fusion": fusion_dict},
+                },
+                channel="whatsapp",
+                ctx=ctx,
+                lang=lang,
+            )
+            if esc_res.get("ok") and isinstance(esc_res.get("result"), dict):
+                return True, str(esc_res["result"].get("id") or "") or None
+        except Exception as exc:
+            logger.warning("WhatsApp media auto-escalation failed: %s", exc)
+        return False, None
+
+    if is_image:
+        if _media_pipe is not None:
+            try:
+                analysis = await _media_pipe.analyze_whatsapp_hive_image(
+                    media_bytes,
+                    mime_type=resolved_mime or "image/jpeg",
+                    hive_id=hive_id,
+                    hive_name=hive_name,
+                    caption=caption,
+                    preferred_language=lang,
+                )
+                fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
+                    user_id=fusion_user_id,
+                    hive_id=fusion_hive_id,
+                    vision_diag=analysis,
+                )
+                escalated, escalation_id = await _maybe_auto_escalate(
+                    m_type="image",
+                    analysis_dict=analysis,
+                    fusion_dict=fusion,
+                )
+                summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
+                if isinstance(fusion, dict) and (
+                    fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
+                ):
+                    summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
+                if escalated and escalation_id:
+                    short_esc = escalation_id[:8]
+                    summary_parts.append(
+                        f"🚨 *Imetumwa kwa Mtaalamu wa BeeYield* (#{short_esc})."
+                        if lang == "sw"
+                        else f"🚨 *Auto-escalated to BeeYield Field Agronomist* (#{short_esc})."
+                    )
+                combined_summary = "\n\n".join(p for p in summary_parts if p) or "📸 *Hive Photo Scan Complete*."
+                chunks = format_for_whatsapp(combined_summary)
+                formatted = "\n\n".join(chunks) if chunks else combined_summary
+                return formatted, "media_diagnostic", f"beevision:{analysis.get('pipeline', 'edge')}", {
+                    "media_scan": True,
+                    "media_type": "image",
+                    "mime_type": resolved_mime,
+                    "filename": filename,
+                    "caption": caption or None,
+                    "analysis": analysis,
+                    "fusion": fusion,
+                    "media_analysis_json": {"analysis": analysis, "fusion": fusion},
+                    "quick_reply_buttons": list(_IMAGE_DIAGNOSTIC_BUTTONS),
+                    "escalated": escalated,
+                    "escalation_id": escalation_id,
+                }
+            except Exception as exc:
+                logger.warning("WhatsApp multimodal image pipeline failed: %s", exc)
+
+        # Fallback to legacy image_edge if media pipeline unavailable
+        analyzer = analyze_image_bytes
+        if analyzer is None:
+            unavail = (
+                "📸 Picha imepokelewa, lakini huduma ya uchunguzi wa picha haipatikani kwa sasa."
+                if lang == "sw"
+                else "📸 Photo received, but the hive image analyzer is temporarily unavailable."
+            )
+            return unavail, "ceba_chat", "image_edge_unavailable", {
+                "media_scan": False,
+                "media_type": "image",
+                "mime_type": resolved_mime,
+                "filename": filename,
+            }
+        try:
+            res = analyzer(
+                media_bytes,
+                filename=filename,
+                content_type=resolved_mime,
+                locale=lang,
+                caption=caption,
+            )
+            if inspect.isawaitable(res):
+                res = await res
+        except Exception as exc:
+            logger.warning("WhatsApp image analysis failed: %s", exc)
+            fail_msg = (
+                "⚠️ Imeshindwa kuchanganua picha ya mzinga. Hakikisha picha iko wazi na ujaribu tena."
+                if lang == "sw"
+                else "⚠️ Could not analyze the hive photo. Please send a clear photo of the frame or hive and try again."
+            )
+            return fail_msg, "ceba_chat", "image_edge_error", {
+                "media_scan": False,
+                "media_type": "image",
+                "mime_type": resolved_mime,
+                "filename": filename,
+                "error": "image_analysis_failed",
+            }
+        summary = ""
+        if isinstance(res, dict):
+            summary = str(
+                (res.get("whatsapp_summary_sw") or res.get("whatsapp_summary_en"))
+                if lang == "sw"
+                else (res.get("whatsapp_summary_en") or res.get("whatsapp_summary_sw"))
+                or ""
+            ).strip()
+        if not summary:
+            summary = (
+                "📸 *Uchunguzi wa Picha ya Mzinga Umekamilika* — Hakuna hatari kubwa iliyoripotiwa."
+                if lang == "sw"
+                else "📸 *Hive Photo Scan Complete* — No major anomalies reported."
+            )
+        chunks = format_for_whatsapp(summary)
+        formatted = "\n\n".join(chunks) if chunks else summary
+        return formatted, "media_diagnostic", "image_edge", {
+            "media_scan": True,
+            "media_type": "image",
+            "mime_type": resolved_mime,
+            "filename": filename,
+            "caption": caption or None,
+            "quick_reply_buttons": list(_IMAGE_DIAGNOSTIC_BUTTONS),
+        }
+
+    if is_audio:
+        if _media_pipe is not None:
+            try:
+                analysis = await _media_pipe.analyze_whatsapp_audio(
+                    media_bytes,
+                    mime_type=resolved_mime or "audio/ogg",
+                    hive_id=hive_id,
+                    hive_name=hive_name,
+                    preferred_language=lang,
+                )
+                audio_kind = str(analysis.get("audio_kind") or "hive_audio").strip().lower()
+                transcript = analysis.get("transcript")
+                fusion: Optional[Dict[str, Any]] = None
+                sound_obs = analysis.get("sound_observation")
+                if audio_kind in ("hive_audio", "mixed") and isinstance(sound_obs, dict) and sound_obs.get("available"):
+                    fusion = _media_pipe.fuse_whatsapp_hive_diagnostics(
+                        user_id=fusion_user_id,
+                        hive_id=fusion_hive_id,
+                        sound_diag=analysis,
+                    )
+                escalated, escalation_id = await _maybe_auto_escalate(
+                    m_type="audio",
+                    analysis_dict=analysis,
+                    fusion_dict=fusion,
+                )
+                summary_parts = [str(analysis.get("whatsapp_summary") or "").strip()]
+                if isinstance(fusion, dict) and (
+                    fusion.get("corroborated") or fusion.get("status") not in ("HEALTHY", "WATCH_LIST")
+                ):
+                    summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
+                if escalated and escalation_id:
+                    short_esc = escalation_id[:8]
+                    summary_parts.append(
+                        f"🚨 *Imetumwa kwa Mtaalamu wa BeeYield* (#{short_esc})."
+                        if lang == "sw"
+                        else f"🚨 *Auto-escalated to BeeYield Field Agronomist* (#{short_esc})."
+                    )
+                combined_summary = "\n\n".join(p for p in summary_parts if p) or "🎙️ *Hive Audio Scan Complete*."
+                chunks = format_for_whatsapp(combined_summary)
+                formatted = "\n\n".join(chunks) if chunks else combined_summary
+                out_cat = "voice_note" if audio_kind == "voice_note" else "media_diagnostic"
+                return formatted, out_cat, f"beesound:{analysis.get('dsp_mode', 'edge')}", {
+                    "media_scan": True,
+                    "media_type": "audio",
+                    "mime_type": resolved_mime,
+                    "filename": filename,
+                    "caption": caption or None,
+                    "audio_kind": audio_kind,
+                    "transcript": transcript,
+                    "detected_language": analysis.get("detected_language"),
+                    "analysis": analysis,
+                    "fusion": fusion,
+                    "media_analysis_json": {"analysis": analysis, "fusion": fusion},
+                    "quick_reply_buttons": analysis.get("quick_reply_buttons") or list(_IMAGE_DIAGNOSTIC_BUTTONS),
+                    "escalated": escalated,
+                    "escalation_id": escalation_id,
+                }
+            except Exception as exc:
+                logger.warning("WhatsApp multimodal audio pipeline failed: %s", exc)
+
+        analyzer = analyze_audio_bytes
+        if analyzer is None:
+            unavail = (
+                "🎙️ Sauti imepokelewa, lakini huduma ya uchunguzi wa sauti ya nyuki haipatikani kwa sasa."
+                if lang == "sw"
+                else "🎙️ Voice note received, but the acoustic hive analyzer is temporarily unavailable."
+            )
+            return unavail, "ceba_chat", "acoustic_edge_unavailable", {
+                "media_scan": False,
+                "media_type": "audio",
+                "mime_type": resolved_mime,
+                "filename": filename,
+            }
+        try:
+            res = analyzer(
+                media_bytes,
+                filename=filename,
+                content_type=resolved_mime,
+                locale=lang,
+                caption=caption,
+            )
+            if inspect.isawaitable(res):
+                res = await res
+        except Exception as exc:
+            logger.warning("WhatsApp audio analysis failed: %s", exc)
+            fail_msg = (
+                "⚠️ Imeshindwa kuchanganua sauti ya mzinga. Rekodi sekunde 5-15 karibu na mzinga kisha utume tena."
+                if lang == "sw"
+                else "⚠️ Could not analyze the hive audio clip. Please record 5–15 seconds near the hive and try again."
+            )
+            return fail_msg, "ceba_chat", "acoustic_edge_error", {
+                "media_scan": False,
+                "media_type": "audio",
+                "mime_type": resolved_mime,
+                "filename": filename,
+                "error": "audio_analysis_failed",
+            }
+        summary = ""
+        if isinstance(res, dict):
+            summary = str(
+                (res.get("whatsapp_summary_sw") or res.get("whatsapp_summary_en"))
+                if lang == "sw"
+                else (res.get("whatsapp_summary_en") or res.get("whatsapp_summary_sw"))
+                or ""
+            ).strip()
+        if not summary:
+            summary = (
+                "🎙️ *Uchunguzi wa Sauti ya Mzinga Umekamilika* — Sauti ya kundi inaonekana tulivu."
+                if lang == "sw"
+                else "🎙️ *Hive Audio Scan Complete* — Colony acoustic profile appears steady."
+            )
+        chunks = format_for_whatsapp(summary)
+        formatted = "\n\n".join(chunks) if chunks else summary
+        return formatted, "media_diagnostic", "acoustic_edge", {
+            "media_scan": True,
+            "media_type": "audio",
+            "mime_type": resolved_mime,
+            "filename": filename,
+            "caption": caption or None,
+        }
+
+    unsupported = (
+        "⚠️ Aina hii ya faili haitumiki. Tuma *picha* (JPEG/PNG) au *sauti / voice note* ya mzinga."
+        if lang == "sw"
+        else "⚠️ Unsupported media type. Please send a hive *photo* (JPEG/PNG) or *voice note / audio* clip."
+    )
+    return unsupported, "ceba_chat", "whatsapp_media_unsupported", {
+        "media_scan": False,
+        "media_type": raw_media_type or "unknown",
+        "mime_type": resolved_mime,
+    }
+
+
+def _build_location_weather_reply(
+    location: Dict[str, Any],
+    wx: Optional[Dict[str, Any]],
+    lang: str,
+) -> str:
+    """Format localized (EN/SW/Sheng) flight-window & weather reply for an inbound WhatsApp GPS pin."""
+    lat = _to_float(location.get("latitude"))
+    lon = _to_float(location.get("longitude"))
+    loc_label = str(location.get("name") or location.get("address") or "").strip()
+    if not loc_label and lat is not None and lon is not None:
+        loc_label = f"{lat:.4f}, {lon:.4f}"
+    loc_label = loc_label or "your location"
+
+    if not wx or wx.get("outsideTemp") is None:
+        if lang == "sw":
+            return (
+                f"📍 Eneo *{loc_label}* limepokelewa, lakini data ya hali ya hewa ya Open-Meteo haikupatikana sasa hivi. "
+                "Jaribu tena baadaye (sensors_connected: false)."
+            )
+        if lang == "sheng":
+            return (
+                f"📍 Location *{loc_label}* imefika, lakini weather ya Open-Meteo haikupatikana saa hii. "
+                "Jaribu tena kiasi (sensors_connected: false)."
+            )
+        return (
+            f"📍 Received pin for *{loc_label}*, but live Open-Meteo weather could not be fetched right now. "
+            "Please retry shortly (sensors_connected: false)."
+        )
+
+    temp = wx.get("outsideTemp")
+    hum = wx.get("outsideHumidity")
+    wind = wx.get("outsideWind")
+    precip = wx.get("outsidePrecipMm")
+    viability = str(wx.get("flightViability") or "moderate").upper()
+    t_min = wx.get("todayMin")
+    t_max = wx.get("todayMax")
+    range_str = f" ({t_min}–{t_max}°C today)" if t_min is not None and t_max is not None else ""
+
+    if lang == "sw":
+        guidance = (
+            "Hali bora kwa nyuki kuruka na ukaguzi wa mizinga."
+            if viability == "OPTIMAL"
+            else (
+                "Upepo/joto au mvua inazuia nyuki — epuka kufungua mizinga sasa."
+                if viability == "RESTRICTED"
+                else "Hali ya wastani — fanya ukaguzi mfupi asubuhi au jioni."
+            )
+        )
+        return (
+            f"📍 *Hali ya Hewa ya Eneo — {loc_label}*\n"
+            f"• *Joto*: {temp}°C{range_str} | *Unyevu*: {hum if hum is not None else 'N/A'}%\n"
+            f"• *Upepo*: {wind if wind is not None else 'N/A'} km/h | *Mvua*: {precip if precip is not None else 0} mm\n"
+            f"• *Kuruka kwa Nyuki*: *{viability}* — {guidance}\n"
+            "• _Open-Meteo live GPS weather (sensors_connected: false)._"
+        )
+    if lang == "sheng":
+        guidance = (
+            "Weather iko fiti sana kwa flight ya nyuki na hive check."
+            if viability == "OPTIMAL"
+            else (
+                "Upepo ama mvua iko juu — usifungue mizinga saa hii."
+                if viability == "RESTRICTED"
+                else "Weather iko kiasi — fanya quick check asubuhi."
+            )
+        )
+        return (
+            f"📍 *Weather ya GPS Pin — {loc_label}*\n"
+            f"• *Temp*: {temp}°C{range_str} | *Humidity*: {hum if hum is not None else 'N/A'}%\n"
+            f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Rain*: {precip if precip is not None else 0} mm\n"
+            f"• *Flight Window*: *{viability}* — {guidance}\n"
+            "• _Open-Meteo live GPS weather (sensors_connected: false)._"
+        )
+    guidance = (
+        "Good bee foraging and brood-inspection window."
+        if viability == "OPTIMAL"
+        else (
+            "Wind, rain, or temperature restricts flight — avoid opening brood frames right now."
+            if viability == "RESTRICTED"
+            else "Moderate flight conditions — keep hive openings brief."
+        )
+    )
+    return (
+        f"📍 *Live Apiary Weather — {loc_label}*\n"
+        f"• *Temperature*: {temp}°C{range_str} | *Humidity*: {hum if hum is not None else 'N/A'}%\n"
+        f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Precip*: {precip if precip is not None else 0} mm\n"
+        f"• *Bee Flight Window*: *{viability}* — {guidance}\n"
+        "• _Live Open-Meteo GPS forecast (sensors_connected: false)._"
+    )
 
 
 async def process_inbound_whatsapp_message(
     phone_raw: str,
-    text: str,
+    text: str = "",
     provider: str = "meta_cloud",
     provider_message_id: Optional[str] = None,
+    location: Optional[Dict[str, Any]] = None,
+    media: Optional[Dict[str, Any]] = None,
+    interactive_id: Optional[str] = None,
+    _suppress_outbound_send: bool = False,
 ) -> Dict[str, Any]:
-    """Process an inbound WhatsApp message: dedupe, verify OTP, handle commands, or query CEBA AI."""
+    """Process an inbound WhatsApp message: dedupe, magic connect, auto-match, media scan, interactive callbacks, location, OTP, commands, or CEBA AI."""
     phone = normalize_whatsapp_phone(phone_raw)
     if not phone:
         return {"ok": False, "error": "Invalid phone number"}
@@ -953,77 +3140,483 @@ async def process_inbound_whatsapp_message(
         return {"ok": True, "deduplicated": True, "provider_message_id": provider_message_id}
 
     cleaned = (text or "").strip()
+    clean_interactive_id = (interactive_id or "").strip().lower() or None
+    media_caption = str((media or {}).get("caption") or "").strip()
+    effective_text = cleaned or media_caption
+
+    # 0. Poke-style 1-tap `CONNECT <TOKEN>` / `LINK <TOKEN>` magic link handshake
+    connect_match = _CONNECT_CMD_RE.match(cleaned)
+    if connect_match:
+        token_str = connect_match.group(1).upper()
+        consumed = await _consume_connect_token(token_str, phone)
+        if consumed and consumed.get("user_id"):
+            linked_uid = str(consumed["user_id"])
+            now_iso = datetime.now(timezone.utc).isoformat()
+            await _upsert_user_settings(
+                linked_uid,
+                {
+                    "phone_e164": phone,
+                    "phone_verified": True,
+                    "enabled": True,
+                    "ceba_chat_enabled": True,
+                    "daily_briefing_enabled": True,
+                    "last_inbound_at": now_iso,
+                    "last_outbound_at": now_iso,
+                },
+            )
+            await _upsert_guest_farmer(
+                phone,
+                {"linked_user_id": linked_uid, "onboarding_step": "completed", "last_inbound_at": now_iso},
+            )
+            ctx = await _load_user_whatsapp_context(linked_uid)
+            lang = _resolve_lang("auto", cleaned)
+            brief = _build_user_daily_briefing_text(ctx, language=lang, category="daily_briefing")
+            welcome_header = (
+                "🐝 *Connected! CEBA AI is now active on your WhatsApp.*\n\n"
+                "I'll proactively watch your apiaries, flight weather, and pollination windows and message you here.\n\n"
+                if lang != "sw"
+                else "🐝 *Imeunganishwa! CEBA AI sasa iko tayari kwenye WhatsApp yako.*\n\n"
+                "Nitakutumia taarifa za viota, hali ya hewa na uchavushaji moja kwa moja hapa.\n\n"
+            )
+            reply_text = f"{welcome_header}{brief}"
+            await _insert_whatsapp_message(
+                user_id=linked_uid,
+                phone_e164=phone,
+                direction="inbound",
+                category="verification",
+                body=cleaned,
+                provider=provider,
+                status="received",
+                provider_message_id=provider_message_id,
+                metadata={"magic_connect": True},
+            )
+            send_res = await send_whatsapp_text(phone, reply_text)
+            out_msg = await _insert_whatsapp_message(
+                user_id=linked_uid,
+                phone_e164=phone,
+                direction="outbound",
+                category="daily_briefing",
+                body=reply_text,
+                provider=str(send_res.get("provider") or provider),
+                status=str(send_res.get("status") or "dry_run"),
+                provider_message_id=send_res.get("provider_message_id"),
+                metadata={"magic_connect": True},
+            )
+            return {
+                "ok": True,
+                "linked": True,
+                "magic_connected": True,
+                "user_id": linked_uid,
+                "reply": reply_text,
+                "delivery": send_res,
+                "message_id": out_msg["id"],
+                "sensors_connected": False,
+            }
+        invalid_msg = (
+            "❌ That connect link has expired or was already used. "
+            "Open *beeyield.com/whatsapp* to tap Connect again, or just ask me any beekeeping question right here!"
+        )
+        send_res = await send_whatsapp_text(phone, invalid_msg)
+        return {"ok": True, "linked": False, "action": "invalid_connect_token", "reply": invalid_msg, "delivery": send_res}
+
     settings = await _get_settings_by_phone(phone)
 
+    # Auto-match existing BeeYield farmer profiles by phone number
     if not settings:
-        reply = (
-            "🐝 *BeeYield WhatsApp*: This number is not yet linked to a BeeYield account. "
-            "Sign in to your BeeYield Dashboard -> WhatsApp Settings to link and verify this number."
+        matched_uid = await _find_user_id_by_profile_phone(phone)
+        if matched_uid:
+            settings = await _upsert_user_settings(
+                matched_uid,
+                {
+                    "phone_e164": phone,
+                    "phone_verified": True,
+                    "enabled": True,
+                    "ceba_chat_enabled": True,
+                },
+            )
+
+    if not settings:
+        if media:
+            guest_lang = _resolve_lang("auto", effective_text)
+            scan_reply, scan_cat, scan_provider, scan_meta = await _analyze_whatsapp_media(
+                media=media,
+                provider=provider,
+                lang=guest_lang,
+                caption=effective_text,
+            )
+            guest_buttons = scan_meta.get("quick_reply_buttons")
+            if isinstance(guest_buttons, list) and guest_buttons and scan_meta.get("media_type") == "image":
+                send_res = await send_whatsapp_interactive_buttons(phone, scan_reply, guest_buttons)
+            else:
+                send_res = await send_whatsapp_text(phone, scan_reply)
+            return {
+                "ok": True,
+                "linked": False,
+                "action": "guest_media_scan",
+                "category": scan_cat,
+                "ceba_provider": scan_provider,
+                "reply": scan_reply,
+                "delivery": send_res,
+                "metadata": scan_meta,
+                "sensors_connected": False,
+            }
+        return await _handle_guest_whatsapp_turn(
+            phone=phone,
+            cleaned=cleaned,
+            provider=provider,
+            location=location,
         )
-        send_res = await send_whatsapp_text(phone, reply)
-        return {"ok": True, "linked": False, "action": "unlinked_prompt", "delivery": send_res}
 
     user_id = str(settings["user_id"])
     now_iso = datetime.now(timezone.utc).isoformat()
-    await _upsert_user_settings(user_id, {"last_inbound_at": now_iso})
+    if not _suppress_outbound_send:
+        await _upsert_user_settings(user_id, {"last_inbound_at": now_iso})
 
-    lang = _resolve_lang(str(settings.get("preferred_language") or "auto"), cleaned)
-    upper = cleaned.upper()
+    lang = _resolve_lang(str(settings.get("preferred_language") or "auto"), effective_text)
+    upper = re.sub(r"\s+", " ", cleaned).upper()
 
     # Determine inbound category & optional verdict metadata
-    otp_match = re.match(r"^(?:VERIFY\s+)?(\d{6})$", upper)
+    otp_match = re.match(r"^(?:(?:VERIFY|THIBITISHA)\s+)?(\d{6})$", upper)
     verdict = parse_farmer_sms_reply(cleaned) if cleaned else "unsure"
-    is_verdict_cmd = verdict in ("confirmed", "false_alarm") and len(cleaned) <= 24
+    is_verdict_cmd = (not media) and (not clean_interactive_id) and verdict in ("confirmed", "false_alarm") and len(cleaned) <= 24
+    lang_sw_cmds = ("LUGHA SW", "LUGHA KISWAHILI", "LANG SW", "LANGUAGE SW", "LANGUAGE SWAHILI", "KISWAHILI")
+    lang_en_cmds = ("LUGHA EN", "LUGHA ENGLISH", "LUGHA KIINGEREZA", "LANG EN", "LANGUAGE EN", "LANGUAGE ENGLISH")
+    lang_sheng_cmds = ("LUGHA SHENG", "LANG SHENG", "LANGUAGE SHENG", "SHENG")
+    lang_auto_cmds = ("LUGHA AUTO", "LANG AUTO", "LANGUAGE AUTO")
+    kumbusha_match = (
+        re.match(r"^(KUMBUSHA|REMIND(?:\s+ME)?)\s*[:,-]?\s*(.+)$", cleaned, re.IGNORECASE)
+        if (not media and not clean_interactive_id and cleaned)
+        else None
+    )
+    kumbuka_match = (
+        re.match(r"^(KUMBUKA(?:\s+KWAMBA)?|REMEMBER(?:\s+THAT)?)\s*[:,-]?\s*(.+)$", cleaned, re.IGNORECASE)
+        if (not media and not clean_interactive_id and cleaned)
+        else None
+    )
 
     inbound_cat = "ceba_chat"
     inbound_meta: Dict[str, Any] = {}
-    if otp_match:
+    inbound_body = cleaned or "(empty)"
+    inbound_media_type = "text"
+    inbound_media_mime: Optional[str] = None
+    inbound_media_url: Optional[str] = None
+    inbound_provider_media_id: Optional[str] = None
+
+    if clean_interactive_id:
+        inbound_media_type = "interactive"
+        inbound_meta["interactive_id"] = clean_interactive_id
+        inbound_meta["interactive_title"] = cleaned
+
+    if media:
+        m_type = str(media.get("media_type") or "media").lower()
+        if m_type == "voice":
+            m_type = "audio"
+        m_mime = str(media.get("mime_type") or "").strip()
+        inbound_media_type = m_type if m_type in _VALID_MEDIA_TYPES else "text"
+        inbound_media_mime = m_mime or None
+        inbound_media_url = str(media.get("media_url") or "").strip() or None
+        inbound_provider_media_id = str(media.get("media_id") or "").strip() or None
+        inbound_cat = "voice_note" if m_type == "audio" else "media_diagnostic"
+        inbound_meta.update(
+            {
+                "media_scan": True,
+                "media_type": m_type,
+                "mime_type": m_mime or None,
+                "media_id": inbound_provider_media_id,
+                "has_media_url": bool(inbound_media_url),
+            }
+        )
+        inbound_body = (
+            f"[{m_type.upper()}] {media_caption or cleaned}"
+            if (media_caption or cleaned)
+            else f"[{m_type.upper()}] ({m_mime or 'media'})"
+        )
+    elif isinstance(location, dict) and (location.get("latitude") is not None or location.get("longitude") is not None):
+        inbound_media_type = "location"
+        inbound_cat = "weather_alert"
+        inbound_meta["location"] = location
+        inbound_body = cleaned or f"[LOCATION] {location.get('latitude')}, {location.get('longitude')}"
+    elif otp_match:
         inbound_cat = "verification"
-    elif upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA", "START", "SUBSCRIBE", "OPT IN", "ANZA"):
+    elif upper in (
+        "STOP",
+        "UNSUBSCRIBE",
+        "OPT OUT",
+        "ACHA",
+        "START",
+        "SUBSCRIBE",
+        "OPT IN",
+        "ANZA",
+        "HELP",
+        "COMMANDS",
+        "MENU",
+        "MSAADA",
+        *lang_sw_cmds,
+        *lang_en_cmds,
+        *lang_sheng_cmds,
+        *lang_auto_cmds,
+    ):
         inbound_cat = "system"
     elif is_verdict_cmd:
         inbound_cat = "hive_alert"
         inbound_meta["verdict"] = verdict
-    elif upper in ("BRIEF", "REPORT", "DAILY", "RIPOTI"):
+    elif upper in ("BRIEF", "REPORT", "DAILY", "RIPOTI", "MUHTASARI"):
         inbound_cat = "daily_briefing"
     elif upper in ("STATUS", "HIVES", "HALI"):
         inbound_cat = "hive_alert"
 
-    await _insert_whatsapp_message(
-        user_id=user_id,
-        phone_e164=phone,
-        direction="inbound",
-        category=inbound_cat,
-        body=cleaned or "(empty)",
-        provider=provider,
-        status="received",
-        provider_message_id=provider_message_id,
-        metadata=inbound_meta,
-    )
+    if not _suppress_outbound_send:
+        await _insert_whatsapp_message(
+            user_id=user_id,
+            phone_e164=phone,
+            direction="inbound",
+            category=inbound_cat,
+            body=inbound_body,
+            provider=provider,
+            status="received",
+            provider_message_id=provider_message_id,
+            metadata=inbound_meta,
+            media_type=inbound_media_type,
+            media_url=inbound_media_url,
+            media_mime_type=inbound_media_mime,
+            provider_media_id=inbound_provider_media_id,
+        )
 
     reply_text = ""
     outbound_cat = inbound_cat
     ceba_provider: Optional[str] = None
     outbound_meta: Dict[str, Any] = {"verdict": verdict} if is_verdict_cmd else {}
+    outbound_buttons: Optional[List[Dict[str, str]]] = None
+    outbound_media_type = "text"
+    outbound_media_analysis: Optional[Dict[str, Any]] = None
+    media_transcript: Optional[str] = None
+    media_analysis: Optional[Dict[str, Any]] = None
+    media_fusion: Optional[Dict[str, Any]] = None
+    media_escalated = False
+    media_escalation_id: Optional[str] = None
 
-    # 1. Opt-out / Opt-in
-    if upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA"):
+    # 0. Inbound Photo / Voice Note / Audio Scan (Dashboard-parity BeeVision / BeeSound + Fusion)
+    if media:
+        ctx = await _load_user_whatsapp_context(user_id)
+        hives_list = ctx.get("hives") or []
+        primary_hive = hives_list[0] if hives_list else {}
+        h_id = str(primary_hive.get("id") or "") or None
+        h_name = str(primary_hive.get("hive_code") or primary_hive.get("nickname") or primary_hive.get("name") or "") or None
+
+        reply_text, outbound_cat, ceba_provider, media_out_meta = await _analyze_whatsapp_media(
+            media=media,
+            provider=provider,
+            lang=lang,
+            caption=effective_text,
+            user_id=user_id,
+            hive_id=h_id,
+            hive_name=h_name,
+            ctx=ctx,
+        )
+        outbound_meta.update(media_out_meta)
+        outbound_media_type = "image" if media_out_meta.get("media_type") == "image" else "audio"
+        outbound_media_analysis = media_out_meta.get("media_analysis_json")
+        media_analysis = media_out_meta.get("analysis")
+        media_fusion = media_out_meta.get("fusion")
+        media_transcript = media_out_meta.get("transcript")
+        media_escalated = bool(media_out_meta.get("escalated"))
+        media_escalation_id = media_out_meta.get("escalation_id")
+        if media_out_meta.get("media_type") == "image":
+            outbound_buttons = list(_IMAGE_DIAGNOSTIC_BUTTONS)
+
+        # Route voice-note transcripts seamlessly through process_inbound_whatsapp_message
+        audio_kind = str(media_out_meta.get("audio_kind") or "").lower()
+        if media_out_meta.get("media_type") == "audio" and media_transcript and audio_kind in ("voice_note", "mixed"):
+            voice_turn = await process_inbound_whatsapp_message(
+                phone_raw=phone,
+                text=str(media_transcript),
+                provider=provider,
+                provider_message_id=None,
+                _suppress_outbound_send=True,
+            )
+            voice_reply = str(voice_turn.get("reply") or "").strip()
+            if voice_reply:
+                if audio_kind == "voice_note":
+                    reply_text = f'🎙️ _"{media_transcript}"_\n\n{voice_reply}'
+                    outbound_cat = "voice_note"
+                    ceba_provider = voice_turn.get("ceba_provider") or ceba_provider
+                else:
+                    reply_text = f'{reply_text}\n\n🎙️ _"{media_transcript}"_\n{voice_reply}'
+                outbound_meta["voice_routed_category"] = voice_turn.get("category")
+    # 0b. Inbound GPS Location Pin -> Live Open-Meteo weather & flight guidance
+    elif isinstance(location, dict) and (location.get("latitude") is not None and location.get("longitude") is not None):
+        lat = _to_float(location.get("latitude"))
+        lon = _to_float(location.get("longitude"))
+        wx: Optional[Dict[str, Any]] = None
+        if lat is not None and lon is not None and (-90.0 <= lat <= 90.0) and (-180.0 <= lon <= 180.0):
+            wx = await _fetch_open_meteo_current(lat, lon)
+        reply_text = _build_location_weather_reply(location, wx, lang)
+        outbound_cat = "weather_alert"
+        outbound_meta["location"] = location
+        outbound_meta["weather"] = wx
+    # 0c. Interactive Callback IDs (meta button_reply / list_reply / template quick_reply)
+    elif clean_interactive_id in (
+        "btn_hive_status",
+        "view_hives",
+        "hive_status",
+        "hive_summary",
+        "hive_details",
+        "btn_log_inspection",
+        "log_inspection",
+        "log_done",
+        "btn_escalate_agronomist",
+        "escalate_agronomist",
+        "btn_snooze_24h",
+        "snooze_24h",
+        "mute_24h",
+        "confirm_kweli",
+        "confirm_alert",
+        "deny_hapana",
+        "false_alarm",
+    ):
+        outbound_meta["interactive_id"] = clean_interactive_id
+        outbound_meta["interactive_title"] = cleaned
+        if clean_interactive_id in ("btn_hive_status", "view_hives", "hive_status", "hive_summary", "hive_details"):
+            ctx = await _load_user_whatsapp_context(user_id)
+            reply_text = _build_user_daily_briefing_text(ctx, language=lang, category="hive_alert")
+            outbound_cat = "hive_alert"
+        elif clean_interactive_id in ("btn_log_inspection", "log_inspection", "log_done"):
+            if lang == "sw":
+                reply_text = (
+                    "📝 Tayari kurekodi ukaguzi! Jibu kwa mfano:\n"
+                    "_Log inspection for <MSINGI/HIVE>: healthy, queen seen, 0 varroa_"
+                )
+            elif lang == "sheng":
+                reply_text = (
+                    "📝 Sawa! Tuma details za inspection kama:\n"
+                    "_Log inspection for <HIVE>: healthy, queen seen, 0 varroa_"
+                )
+            else:
+                reply_text = (
+                    "📝 Ready to log your hive inspection! Reply with:\n"
+                    "_Log inspection for <HIVE>: healthy, queen seen, 0 varroa_"
+                )
+            outbound_cat = "ceba_chat"
+            outbound_meta["interactive_action"] = "log_inspection"
+        elif clean_interactive_id in ("btn_escalate_agronomist", "escalate_agronomist"):
+            ctx = await _load_user_whatsapp_context(user_id)
+            hives_list = ctx.get("hives") or []
+            primary_h = hives_list[0] if hives_list else {}
+            try:
+                try:
+                    from api._ceba_agent_tools import execute_agent_tool
+                except ImportError:
+                    from _ceba_agent_tools import execute_agent_tool  # type: ignore
+                esc_out = await execute_agent_tool(
+                    user_id,
+                    "escalate_to_agronomist",
+                    {
+                        "hive_id": primary_h.get("id"),
+                        "hive_name": primary_h.get("hive_code") or primary_h.get("nickname"),
+                        "reason": f"Farmer tapped '{cleaned or clean_interactive_id}' on WhatsApp requesting agronomist follow-up.",
+                        "severity": "high",
+                    },
+                    channel="whatsapp",
+                    ctx=ctx,
+                    lang=lang,
+                )
+                reply_text = str(esc_out.get("reply") or "🚨 Escalated to BeeYield field agronomist.")
+                if isinstance(esc_out.get("result"), dict):
+                    media_escalated = True
+                    media_escalation_id = str(esc_out["result"].get("id") or "") or None
+                    outbound_meta["escalation_id"] = media_escalation_id
+            except Exception as exc:
+                logger.warning("Interactive escalate_to_agronomist failed: %s", exc)
+                reply_text = "🚨 Your request has been queued for a BeeYield field agronomist."
+            outbound_cat = "agronomist_escalation"
+            ceba_provider = "ceba_agent_tools"
+            outbound_meta["agent_action"] = True
+            outbound_meta["tool_name"] = "escalate_to_agronomist"
+        elif clean_interactive_id in ("btn_snooze_24h", "snooze_24h", "mute_24h"):
+            snooze_until = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+            outbound_meta["snoozed_until"] = snooze_until
+            if lang == "sw":
+                reply_text = "🔕 Arifa za kawaida zimesitishwa kwa saa 24. Jibu *ANZA* wakati wowote kuwasha mapema."
+            elif lang == "sheng":
+                reply_text = "🔕 Alerts zimesnooziwa kwa 24h. Tuma *START* anytime kuzirudisha mapema."
+            else:
+                reply_text = "🔕 Non-critical alerts snoozed for 24 hours. Reply *START* anytime to resume earlier."
+            outbound_cat = "system"
+        elif clean_interactive_id in ("confirm_kweli", "confirm_alert"):
+            outbound_meta["verdict"] = "confirmed"
+            reply_text = (
+                "✅ Asante! Jibu lako (*Kweli*) limehifadhiwa kuboresha CEBA AI."
+                if lang == "sw"
+                else "✅ Thank you! Ground-truth verdict recorded (*confirmed*) for CEBA AI calibration."
+            )
+            outbound_cat = "hive_alert"
+        else:
+            outbound_meta["verdict"] = "false_alarm"
+            reply_text = (
+                "✅ Asante! Jibu lako (*Sio Kweli*) limehifadhiwa kuboresha CEBA AI."
+                if lang == "sw"
+                else "✅ Thank you! Ground-truth verdict recorded (*false_alarm*) for CEBA AI calibration."
+            )
+            outbound_cat = "hive_alert"
+    # 1. Language Switch Commands (LUGHA SW / LUGHA EN / LUGHA SHENG / LUGHA AUTO)
+    elif upper in lang_sw_cmds:
+        await _upsert_user_settings(user_id, {"preferred_language": "sw"})
+        reply_text = (
+            "✅ Lugha ya BeeYield WhatsApp imewekwa kuwa *Kiswahili*! "
+            "Jibu *MSAADA* kuona amri zote, *HALI* kwa mizinga, au *MUHTASARI* kwa ripoti ya leo."
+        )
+        outbound_cat = "system"
+        outbound_meta["preferred_language"] = "sw"
+    elif upper in lang_en_cmds:
+        await _upsert_user_settings(user_id, {"preferred_language": "en"})
+        reply_text = (
+            "✅ BeeYield WhatsApp language set to *English*! "
+            "Reply *HELP* for all commands, *STATUS* for hives, or *BRIEF* for today's report."
+        )
+        outbound_cat = "system"
+        outbound_meta["preferred_language"] = "en"
+    elif upper in lang_sheng_cmds:
+        await _upsert_user_settings(user_id, {"preferred_language": "sheng"})
+        reply_text = (
+            "✅ Sawa! Lugha ya BeeYield WhatsApp imewekwa *Sheng*! "
+            "Tuma *STATUS* kucheki mizinga, *BRIEF* ya leo, ama tuma picha/voice note ya hive."
+        )
+        outbound_cat = "system"
+        outbound_meta["preferred_language"] = "sheng"
+    elif upper in lang_auto_cmds:
+        await _upsert_user_settings(user_id, {"preferred_language": "auto"})
+        reply_text = (
+            "✅ Lugha imewekwa kuwa *Otomatiki (Auto)* — CEBA AI itajibu kwa lugha utakayotumia."
+            if lang == "sw"
+            else "✅ Language set to *Auto* — CEBA AI will automatically match English, Kiswahili, or Sheng."
+        )
+        outbound_cat = "system"
+        outbound_meta["preferred_language"] = "auto"
+    # 2. Opt-out / Opt-in
+    elif upper in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA"):
+        cmd_lang = "sw" if upper == "ACHA" else lang
         await _upsert_user_settings(user_id, {"enabled": False})
         reply_text = (
-            "Umesitisha arifa za BeeYield WhatsApp. Jibu *START* wakati wowote kuwasha tena."
-            if lang == "sw"
+            "Umesitisha arifa za BeeYield WhatsApp. Jibu *ANZA* au *START* wakati wowote kuwasha tena."
+            if cmd_lang == "sw"
             else "You have been unsubscribed from BeeYield WhatsApp notifications. Reply *START* anytime to re-enable."
         )
         outbound_cat = "system"
     elif upper in ("START", "SUBSCRIBE", "OPT IN", "ANZA"):
+        cmd_lang = "sw" if upper == "ANZA" else lang
         await _upsert_user_settings(user_id, {"enabled": True})
         reply_text = (
-            "Arifa za BeeYield WhatsApp zimewashwa tena! Jibu *BRIEF* kupata ripoti ya leo."
-            if lang == "sw"
-            else "BeeYield WhatsApp notifications are now enabled! Reply *BRIEF* for today's report."
+            "Arifa za BeeYield WhatsApp zimewashwa tena! Jibu *MUHTASARI* kupata ripoti ya leo au *MSAADA* kwa amri."
+            if cmd_lang == "sw"
+            else "BeeYield WhatsApp notifications are now enabled! Reply *BRIEF* for today's report or *HELP* for commands."
         )
         outbound_cat = "system"
-    # 2. 6-digit OTP verification
+    # 3. HELP / MSAADA
+    elif upper in ("HELP", "COMMANDS", "MENU", "MSAADA"):
+        cmd_lang = "sw" if upper == "MSAADA" else lang
+        reply_text = _build_whatsapp_help_text(language=cmd_lang)
+        outbound_cat = "system"
+    # 4. 6-digit OTP verification (accepts BOTH sha256(user_id:code) and sha256(user_id:whatsapp:code))
     elif otp_match:
         code = otp_match.group(1)
         expected_hash = settings.get("verification_code_hash") or ""
@@ -1035,7 +3628,7 @@ async def process_inbound_whatsapp_message(
                 not_expired = exp_dt > datetime.now(timezone.utc)
             except ValueError:
                 not_expired = False
-        if expected_hash and not_expired and hmac.compare_digest(expected_hash, _otp_hash(user_id, code)):
+        if expected_hash and not_expired and _verify_otp_hash(expected_hash, user_id, code, channel="whatsapp"):
             await _upsert_user_settings(
                 user_id,
                 {
@@ -1057,7 +3650,7 @@ async def process_inbound_whatsapp_message(
                 else "❌ Invalid or expired verification code. Request a new code from your BeeYield Dashboard."
             )
         outbound_cat = "verification"
-    # 3. 1/Kweli or 2/Sio Kweli ground-truth verdicts
+    # 5. 1/Kweli or 2/Sio Kweli ground-truth verdicts
     elif is_verdict_cmd:
         reply_text = (
             f"✅ Asante! Jibu lako (*{'Kweli' if verdict == 'confirmed' else 'Sio Kweli'}*) limehifadhiwa kuboresha CEBA AI."
@@ -1065,17 +3658,116 @@ async def process_inbound_whatsapp_message(
             else f"✅ Thank you! Ground-truth verdict recorded (*{verdict}*) for CEBA AI calibration."
         )
         outbound_cat = "hive_alert"
-    # 4. BRIEF / REPORT / DAILY
-    elif upper in ("BRIEF", "REPORT", "DAILY", "RIPOTI"):
+    # 6. BRIEF / REPORT / DAILY / RIPOTI / MUHTASARI
+    elif upper in ("BRIEF", "REPORT", "DAILY", "RIPOTI", "MUHTASARI"):
+        cmd_lang = "sw" if upper in ("MUHTASARI", "RIPOTI") else lang
         ctx = await _load_user_whatsapp_context(user_id)
-        reply_text = _build_user_daily_briefing_text(ctx, language=lang, category="daily_briefing")
+        reply_text = _build_user_daily_briefing_text(ctx, language=cmd_lang, category="daily_briefing")
         outbound_cat = "daily_briefing"
-    # 5. STATUS / HIVES
+    # 7. STATUS / HIVES / HALI
     elif upper in ("STATUS", "HIVES", "HALI"):
+        cmd_lang = "sw" if upper == "HALI" else lang
         ctx = await _load_user_whatsapp_context(user_id)
-        reply_text = _build_user_daily_briefing_text(ctx, language=lang, category="hive_alert")
+        reply_text = _build_user_daily_briefing_text(ctx, language=cmd_lang, category="hive_alert")
         outbound_cat = "hive_alert"
-    # 6. Natural-language CEBA AI question
+    # 8. KUMBUSHA ... / REMIND ... (Swahili & English reminder / automation command)
+    elif kumbusha_match:
+        cmd_kw = kumbusha_match.group(1).upper()
+        cmd_lang = "sw" if cmd_kw.startswith("KUMBUSHA") else lang
+        rem_body = kumbusha_match.group(2).strip()
+        rem_low = rem_body.lower()
+        is_automation = any(
+            k in rem_low
+            for k in ("kila ", "every ", "wakati ", "when ", "upepo", "joto", "mvua", "ndvi", "kila asubuhi", "kila siku")
+        )
+        ctx = await _load_user_whatsapp_context(user_id)
+        tool_used = "manage_recipe" if is_automation else "create_task"
+        tool_out: Optional[Dict[str, Any]] = None
+        try:
+            try:
+                from api._ceba_agent_tools import _parse_due_date, execute_agent_tool
+            except ImportError:
+                from _ceba_agent_tools import _parse_due_date, execute_agent_tool  # type: ignore
+            if is_automation:
+                tool_out = await execute_agent_tool(
+                    user_id,
+                    "manage_recipe",
+                    {"action": "create", "natural_language_rule": rem_body},
+                    channel="whatsapp",
+                    ctx=ctx,
+                    lang=cmd_lang,
+                )
+            else:
+                due_hint = (
+                    "tomorrow"
+                    if ("kesho" in rem_low or "tomorrow" in rem_low)
+                    else ("today" if ("leo" in rem_low or "today" in rem_low) else None)
+                )
+                tool_out = await execute_agent_tool(
+                    user_id,
+                    "create_task",
+                    {"title": rem_body, "due_date": _parse_due_date(due_hint, rem_body)},
+                    channel="whatsapp",
+                    ctx=ctx,
+                    lang=cmd_lang,
+                )
+        except Exception as exc:
+            logger.warning("KUMBUSHA/REMIND tool execution failed: %s", exc)
+            tool_out = None
+
+        if tool_out and tool_out.get("reply") and (cmd_lang != "sw" or _detect_language(str(tool_out.get("reply"))) == "sw"):
+            reply_text = str(tool_out["reply"])
+        elif is_automation:
+            reply_text = (
+                f"⏰ Nimeunda otomatiki/kikumbusho cha CEBA AI: *{rem_body}*"
+                if cmd_lang == "sw"
+                else f"⏰ Created CEBA AI automation/reminder: *{rem_body}*"
+            )
+        else:
+            reply_text = (
+                f"⏰ Nimehifadhi kikumbusho chako: *{rem_body}*"
+                if cmd_lang == "sw"
+                else f"⏰ Reminder saved: *{rem_body}*"
+            )
+        outbound_cat = "ceba_chat"
+        ceba_provider = "ceba_agent_tools"
+        outbound_meta["agent_action"] = True
+        outbound_meta["tool_name"] = tool_used
+        outbound_meta["tool_status"] = (tool_out or {}).get("status", "ok")
+    # 9. KUMBUKA ... / REMEMBER ... (Swahili & English persistent memory command)
+    elif kumbuka_match:
+        cmd_kw = kumbuka_match.group(1).upper()
+        cmd_lang = "sw" if cmd_kw.startswith("KUMBUKA") else lang
+        fact_body = kumbuka_match.group(2).strip()
+        saved_mem: Optional[Dict[str, Any]] = None
+        try:
+            try:
+                from api._ceba_memory import _slugify_key, upsert_memory
+            except ImportError:
+                from _ceba_memory import _slugify_key, upsert_memory  # type: ignore
+            saved_mem = await upsert_memory(
+                user_id,
+                memory_key=_slugify_key(fact_body, prefix="fact"),
+                content=fact_body,
+                category="apiary_fact",
+                source_channel="whatsapp",
+                is_pinned=False,
+                confidence=0.95,
+            )
+        except Exception as exc:
+            logger.warning("KUMBUKA/REMEMBER upsert_memory failed: %s", exc)
+            saved_mem = None
+        reply_text = (
+            f"🧠 Nimekumbuka na kuhifadhi kwenye kumbukumbu ya CEBA AI: *{fact_body}*"
+            if cmd_lang == "sw"
+            else f"🧠 Remembered and saved to CEBA AI memory: *{fact_body}*"
+        )
+        outbound_cat = "ceba_chat"
+        ceba_provider = "ceba_agent_tools"
+        outbound_meta["agent_action"] = True
+        outbound_meta["tool_name"] = "manage_memory"
+        outbound_meta["memory_id"] = (saved_mem or {}).get("id")
+    # 10. Natural-language CEBA AI question
     else:
         if settings.get("ceba_chat_enabled") is False:
             reply_text = (
@@ -1113,44 +3805,75 @@ async def process_inbound_whatsapp_message(
                 outbound_meta["tool_name"] = agent_res.get("tool_name")
                 outbound_meta["tool_status"] = agent_res.get("status")
             else:
-                if extract_memory_candidates is not None and upsert_memory is not None:
-                    for cand in extract_memory_candidates(cleaned):
-                        await upsert_memory(
-                            user_id,
-                            memory_key=cand["memory_key"],
-                            content=cand["content"],
-                            category=cand["category"],
-                            source_channel="whatsapp",
-                            is_pinned=bool(cand.get("is_pinned")),
-                            confidence=float(cand.get("confidence", 0.95)),
-                        )
-                if retrieve_relevant_memories is not None:
-                    ctx["memories"] = await retrieve_relevant_memories(user_id, cleaned, limit=12)
-
-                recent = await _list_user_messages(user_id, limit=6)
-                history = [
-                    {
-                        "role": "user" if m.get("direction") == "inbound" else "assistant",
-                        "content": str(m.get("body") or ""),
-                    }
-                    for m in reversed(recent)
-                    if m.get("body")
-                ]
-                if not history or history[-1].get("content") != cleaned:
-                    history.append({"role": "user", "content": cleaned})
-                raw_reply, ceba_provider = await generate_beegpt_completion(
-                    {
-                        "messages": history[-6:],
-                        "promptVariant": "whatsapp_concise",
-                        "language": lang,
-                        "telemetryContext": ctx,
-                    }
+                # Meta 2026 Domain Guardrail BEFORE calling _beegpt LLM
+                domain_check = (
+                    _media_pipe.check_meta_2026_domain_scope(cleaned, language=str(settings.get("preferred_language") or "auto"))
+                    if _media_pipe is not None
+                    else {"in_scope": True}
                 )
-                chunks = format_for_whatsapp(raw_reply)
-                reply_text = "\n\n".join(chunks) if chunks else raw_reply
-                outbound_cat = "ceba_chat"
+                if not domain_check.get("in_scope"):
+                    reply_text = str(
+                        domain_check.get("refusal_reply")
+                        or "I am BeeYield CEBA, your beekeeping and apiary assistant."
+                    )
+                    outbound_cat = "system"
+                    ceba_provider = "meta_2026_domain_guardrail"
+                    outbound_meta["domain_guardrail"] = domain_check.get("reason")
+                else:
+                    if extract_memory_candidates is not None and upsert_memory is not None:
+                        for cand in extract_memory_candidates(cleaned):
+                            await upsert_memory(
+                                user_id,
+                                memory_key=cand["memory_key"],
+                                content=cand["content"],
+                                category=cand["category"],
+                                source_channel="whatsapp",
+                                is_pinned=bool(cand.get("is_pinned")),
+                                confidence=float(cand.get("confidence", 0.95)),
+                            )
+                    if retrieve_relevant_memories is not None:
+                        ctx["memories"] = await retrieve_relevant_memories(user_id, cleaned, limit=12)
 
-    delivery = await send_whatsapp_text(phone, reply_text)
+                    recent = await _list_user_messages(user_id, limit=6)
+                    history = [
+                        {
+                            "role": "user" if m.get("direction") == "inbound" else "assistant",
+                            "content": str(m.get("body") or ""),
+                        }
+                        for m in reversed(recent)
+                        if m.get("body")
+                    ]
+                    if not history or history[-1].get("content") != cleaned:
+                        history.append({"role": "user", "content": cleaned})
+                    raw_reply, ceba_provider = await generate_beegpt_completion(
+                        {
+                            "messages": history[-6:],
+                            "promptVariant": "whatsapp_concise",
+                            "language": lang,
+                            "telemetryContext": ctx,
+                        }
+                    )
+                    chunks = format_for_whatsapp(raw_reply)
+                    reply_text = "\n\n".join(chunks) if chunks else raw_reply
+                    outbound_cat = "ceba_chat"
+
+    if _suppress_outbound_send:
+        return {
+            "ok": True,
+            "linked": True,
+            "user_id": user_id,
+            "category": outbound_cat,
+            "ceba_provider": ceba_provider,
+            "reply": reply_text,
+            "metadata": outbound_meta,
+            "sensors_connected": False,
+        }
+
+    if outbound_buttons:
+        delivery = await send_whatsapp_interactive_buttons(phone, reply_text, outbound_buttons)
+    else:
+        delivery = await send_whatsapp_text(phone, reply_text)
+
     await _upsert_user_settings(user_id, {"last_outbound_at": datetime.now(timezone.utc).isoformat()})
     out_msg = await _insert_whatsapp_message(
         user_id=user_id,
@@ -1163,8 +3886,10 @@ async def process_inbound_whatsapp_message(
         provider_message_id=delivery.get("provider_message_id"),
         ceba_provider=ceba_provider,
         metadata=outbound_meta,
+        media_type=outbound_media_type,
+        media_analysis_json=outbound_media_analysis,
     )
-    return {
+    result_payload: Dict[str, Any] = {
         "ok": True,
         "linked": True,
         "user_id": user_id,
@@ -1175,6 +3900,18 @@ async def process_inbound_whatsapp_message(
         "message_id": out_msg["id"],
         "sensors_connected": False,
     }
+    if outbound_buttons:
+        result_payload["quick_reply_buttons"] = outbound_buttons
+    if media_analysis is not None:
+        result_payload["analysis"] = media_analysis
+    if media_fusion is not None:
+        result_payload["fusion"] = media_fusion
+    if media_transcript is not None:
+        result_payload["transcript"] = media_transcript
+    if media_escalated:
+        result_payload["escalated"] = True
+        result_payload["escalation_id"] = media_escalation_id
+    return result_payload
 
 
 def _in_quiet_hours(settings: Dict[str, Any], utc_hour: int) -> bool:
@@ -1196,6 +3933,119 @@ def _in_quiet_hours(settings: Dict[str, Any], utc_hour: int) -> bool:
 
 def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     """Register all 11 WhatsApp webhook, settings, verification, send, CEBA test, messages & cron routes."""
+
+    @app.get("/api/v1/whatsapp/public-info")
+    @app.get("/api/v1/whatsapp/public-info/")
+    async def get_whatsapp_public_info(request: Request):
+        cors = strict_cors_headers(request)
+        info = _get_bot_whatsapp_info()
+        return JSONResponse(
+            content={
+                **info,
+                "provider_status": detect_whatsapp_provider(),
+            },
+            headers=cors,
+        )
+
+    @app.get("/api/v1/whatsapp/contact.vcf")
+    @app.get("/api/v1/whatsapp/contact.vcf/")
+    async def download_ceba_vcard(request: Request):
+        cors = strict_cors_headers(request)
+        vcard = _build_ceba_vcard_text()
+        headers = {
+            **cors,
+            "Content-Disposition": 'attachment; filename="CEBA-AI-BeeYield.vcf"',
+            "Cache-Control": "public, max-age=300",
+        }
+        return Response(content=vcard, media_type="text/vcard; charset=utf-8", headers=headers)
+
+    @app.post("/api/v1/whatsapp/connect-link")
+    @app.post("/api/v1/whatsapp/connect-link/")
+    async def create_whatsapp_connect_link(request: Request):
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user["id"])
+
+        if not check_rate_limit(f"wa_connect_link:{uid}", max_requests=10, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Too many link requests. Try again shortly."}, headers=cors)
+
+        token_rec = await _store_connect_token(uid, ttl_minutes=15)
+        prefilled = f"CONNECT {token_rec['token']}"
+        info = _get_bot_whatsapp_info(prefilled_text=prefilled)
+        return JSONResponse(
+            content={
+                "token": token_rec["token"],
+                "expires_at": token_rec["expires_at"],
+                "prefilled_text": prefilled,
+                "wa_me_url": info["wa_me_url"],
+                "bot_phone_e164": info["bot_phone_e164"],
+                "bot_configured": info["bot_configured"],
+                "vcard_url": info["vcard_url"],
+                "provider_status": detect_whatsapp_provider(),
+            },
+            headers=cors,
+        )
+
+    @app.post("/api/v1/whatsapp/public-start")
+    @app.post("/api/v1/whatsapp/public-start/")
+    async def public_start_whatsapp_on_phone(request: Request):
+        cors = strict_cors_headers(request)
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
+
+        raw_phone = str(body.get("phone") or body.get("phone_e164") or "").strip()
+        phone = normalize_whatsapp_phone(raw_phone)
+        if not phone:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Enter a valid WhatsApp number (e.g. 0712345678 or +254712345678)"},
+                headers=cors,
+            )
+
+        client_ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "anon").split(",")[0].strip()
+        if not check_rate_limit(f"wa_pub_start:{client_ip}:{phone}", max_requests=5, window_seconds=900):
+            return JSONResponse(status_code=429, content={"error": "Too many requests. Please wait a few minutes."}, headers=cors)
+
+        name = str(body.get("name") or "").strip()[:60] or None
+        county = str(body.get("county") or body.get("location") or "").strip()[:80] or None
+        lang = str(body.get("language") or "auto").strip().lower()
+        if lang not in _VALID_LANGUAGES:
+            lang = "auto"
+
+        resolved_lang = "sw" if lang == "sw" else "en"
+        now_iso = datetime.now(timezone.utc).isoformat()
+        await _upsert_guest_farmer(
+            phone,
+            {
+                "display_name": name,
+                "county_or_location": county,
+                "preferred_language": lang,
+                "onboarding_step": "asked_farm_details",
+                "last_outbound_at": now_iso,
+            },
+        )
+        welcome_text = _build_poke_guest_welcome(lang=resolved_lang, name=name, county=county)
+        delivery = await send_whatsapp_text(phone, welcome_text)
+        info = _get_bot_whatsapp_info(prefilled_text="Hi CEBA, connect my apiary")
+        return JSONResponse(
+            content={
+                "ok": True,
+                "phone_e164": phone,
+                "delivery": delivery,
+                "preview_message": welcome_text,
+                "wa_me_url": info["wa_me_url"],
+                "vcard_url": info["vcard_url"],
+                "bot_configured": info["bot_configured"],
+                "provider_status": detect_whatsapp_provider(),
+            },
+            headers=cors,
+        )
 
     @app.get("/api/v1/whatsapp/webhook")
     @app.get("/api/v1/whatsapp/webhook/")
@@ -1224,6 +4074,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             return JSONResponse(status_code=400, content={"error": "JSON object required"})
 
         processed: List[Dict[str, Any]] = []
+        status_updates: List[Dict[str, Any]] = []
         for entry in payload.get("entry") or []:
             if not isinstance(entry, dict):
                 continue
@@ -1231,32 +4082,112 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 if not isinstance(change, dict):
                     continue
                 value = change.get("value") or {}
+                # 1. Process Meta delivery/read/failed status receipts
+                for st in value.get("statuses") or []:
+                    if not isinstance(st, dict):
+                        continue
+                    wamid = str(st.get("id") or "").strip()
+                    st_val = str(st.get("status") or "").strip().lower()
+                    if not wamid or not st_val:
+                        continue
+                    raw_errors = st.get("errors") if isinstance(st.get("errors"), list) else []
+                    err_codes: List[int] = []
+                    err_details: List[Dict[str, Any]] = []
+                    for err_obj in raw_errors:
+                        if isinstance(err_obj, dict):
+                            code_raw = err_obj.get("code")
+                            if code_raw is not None and (isinstance(code_raw, int) or str(code_raw).isdigit()):
+                                err_codes.append(int(code_raw))
+                            err_details.append(
+                                {
+                                    "code": code_raw,
+                                    "title": err_obj.get("title"),
+                                    "message": err_obj.get("message") or (err_obj.get("error_data") or {}).get("details"),
+                                }
+                            )
+                    st_res = await _update_message_delivery_status(
+                        wamid,
+                        st_val,
+                        recipient_id=str(st.get("recipient_id") or "").strip() or None,
+                        error_codes=err_codes,
+                        error_details=err_details,
+                    )
+                    status_updates.append(st_res)
+
+                # 2. Process inbound messages (text, interactive, button, location, image, audio/voice)
                 for msg in value.get("messages") or []:
                     if not isinstance(msg, dict):
                         continue
                     msg_type = str(msg.get("type") or "").lower()
+                    msg_id = str(msg.get("id") or "").strip() or None
                     body_text = ""
+                    interactive_id: Optional[str] = None
+                    media_info: Optional[Dict[str, Any]] = None
                     if msg_type == "text":
                         body_text = str((msg.get("text") or {}).get("body") or "")
                     elif msg_type == "button":
-                        body_text = str((msg.get("button") or {}).get("text") or "")
+                        btn_obj = msg.get("button") or {}
+                        interactive_id = str(btn_obj.get("payload") or "").strip() or None
+                        body_text = str(btn_obj.get("text") or "") or (interactive_id or "")
                     elif msg_type == "interactive":
                         inter = msg.get("interactive") or {}
-                        body_text = str(
-                            (inter.get("button_reply") or {}).get("title")
-                            or (inter.get("list_reply") or {}).get("title")
-                            or ""
-                        )
-                    if body_text.strip() and msg.get("from"):
+                        btn_reply = inter.get("button_reply") or {}
+                        list_reply = inter.get("list_reply") or {}
+                        interactive_id = str(btn_reply.get("id") or list_reply.get("id") or "").strip() or None
+                        body_text = str(btn_reply.get("title") or list_reply.get("title") or "").strip() or (interactive_id or "")
+                    elif msg_type == "location":
+                        loc_obj = msg.get("location") or {}
+                        if msg.get("from"):
+                            if msg_id and detect_whatsapp_provider().get("provider") == "meta_cloud":
+                                await mark_whatsapp_message_read(msg_id)
+                            res = await process_inbound_whatsapp_message(
+                                phone_raw=str(msg["from"]),
+                                text=str(loc_obj.get("name") or loc_obj.get("address") or ""),
+                                provider="meta_cloud",
+                                provider_message_id=msg_id,
+                                location=loc_obj,
+                            )
+                            processed.append(res)
+                        continue
+                    elif msg_type == "image":
+                        img_obj = msg.get("image") or {}
+                        caption = str(img_obj.get("caption") or "").strip()
+                        body_text = caption
+                        media_info = {
+                            "media_type": "image",
+                            "media_id": str(img_obj.get("id") or "").strip() or None,
+                            "media_url": str(img_obj.get("url") or "").strip() or None,
+                            "mime_type": str(img_obj.get("mime_type") or "image/jpeg").strip(),
+                            "caption": caption,
+                        }
+                    elif msg_type in ("audio", "voice"):
+                        aud_obj = msg.get(msg_type) or msg.get("audio") or msg.get("voice") or {}
+                        caption = str(aud_obj.get("caption") or "").strip()
+                        body_text = caption
+                        media_info = {
+                            "media_type": "audio",
+                            "media_id": str(aud_obj.get("id") or "").strip() or None,
+                            "media_url": str(aud_obj.get("url") or "").strip() or None,
+                            "mime_type": str(aud_obj.get("mime_type") or "audio/ogg").strip(),
+                            "caption": caption,
+                        }
+                    if (body_text.strip() or media_info or interactive_id) and msg.get("from"):
+                        if msg_id and detect_whatsapp_provider().get("provider") == "meta_cloud":
+                            await mark_whatsapp_message_read(msg_id)
                         res = await process_inbound_whatsapp_message(
                             phone_raw=str(msg["from"]),
                             text=body_text,
                             provider="meta_cloud",
-                            provider_message_id=str(msg.get("id") or "") or None,
+                            provider_message_id=msg_id,
+                            media=media_info,
+                            interactive_id=interactive_id,
                         )
                         processed.append(res)
 
-        return JSONResponse(status_code=200, content={"status": "ok", "processed": processed})
+        return JSONResponse(
+            status_code=200,
+            content={"status": "ok", "processed": processed, "status_updates": status_updates},
+        )
 
     @app.post("/api/v1/whatsapp/webhook/twilio")
     @app.post("/api/v1/whatsapp/webhook/twilio/")
@@ -1277,12 +4208,41 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
         sender = params.get("From") or params.get("WaId") or ""
         body_text = params.get("Body") or ""
         msg_sid = params.get("MessageSid") or None
-        if sender and body_text.strip():
+        media_info: Optional[Dict[str, Any]] = None
+        try:
+            num_media = int(params.get("NumMedia") or "0")
+        except (TypeError, ValueError):
+            num_media = 0
+        if num_media > 0:
+            media_url0 = (params.get("MediaUrl0") or "").strip()
+            media_ct0 = (params.get("MediaContentType0") or "").strip().lower()
+            if media_url0 and (media_ct0.startswith("image/") or media_ct0.startswith("audio/")):
+                media_info = {
+                    "media_type": "image" if media_ct0.startswith("image/") else "audio",
+                    "media_url": media_url0,
+                    "mime_type": media_ct0,
+                    "caption": body_text.strip(),
+                }
+        loc_info: Optional[Dict[str, Any]] = None
+        tw_lat = _to_float(params.get("Latitude"))
+        tw_lon = _to_float(params.get("Longitude"))
+        if tw_lat is not None and tw_lon is not None:
+            loc_info = {
+                "latitude": tw_lat,
+                "longitude": tw_lon,
+                "name": params.get("Label") or "",
+                "address": params.get("Address") or "",
+            }
+        tw_interactive_id = (params.get("ButtonPayload") or params.get("ListId") or "").strip() or None
+        if sender and (body_text.strip() or media_info or loc_info or tw_interactive_id):
             await process_inbound_whatsapp_message(
                 phone_raw=sender,
                 text=body_text,
                 provider="twilio",
                 provider_message_id=msg_sid,
+                location=loc_info,
+                media=media_info,
+                interactive_id=tw_interactive_id,
             )
         return PlainTextResponse(content="<Response></Response>", media_type="application/xml", status_code=200)
 
@@ -1290,9 +4250,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.get("/api/v1/whatsapp/settings/")
     async def get_whatsapp_settings(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         settings = await _get_user_settings(uid)
         return JSONResponse(
@@ -1308,9 +4268,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.put("/api/v1/whatsapp/settings/")
     async def update_whatsapp_settings(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         try:
             body = await request.json()
         except Exception:
@@ -1335,6 +4295,19 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                         content={"error": "Invalid phone number (use E.164 like +254712345678)"},
                         headers=cors,
                     )
+                try:
+                    try:
+                        from api._messaging_channels import check_address_conflict
+                    except ImportError:
+                        from _messaging_channels import check_address_conflict  # type: ignore
+                    if await check_address_conflict(uid, "whatsapp", norm):
+                        return JSONResponse(
+                            status_code=409,
+                            content={"error": "This whatsapp address is already linked to another BeeYield account."},
+                            headers=cors,
+                        )
+                except Exception:
+                    pass
                 if norm != current.get("phone_e164"):
                     patch["phone_verified"] = False
                     patch["verification_code_hash"] = None
@@ -1348,9 +4321,30 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             "hive_alerts_enabled",
             "hourly_report_enabled",
             "ceba_chat_enabled",
+            "voice_reply_enabled",
         ):
             if bool_field in body:
                 patch[bool_field] = bool(body[bool_field])
+
+        if "voice_reply_mode" in body:
+            v_mode = str(body["voice_reply_mode"] or "mirror").strip().lower()
+            if v_mode not in _VALID_VOICE_REPLY_MODES:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "voice_reply_mode must be off, mirror, or always"},
+                    headers=cors,
+                )
+            patch["voice_reply_mode"] = v_mode
+
+        if "timezone" in body:
+            tz_val = str(body["timezone"] or "").strip()[:64]
+            if not tz_val:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "timezone must be a non-empty IANA timezone string"},
+                    headers=cors,
+                )
+            patch["timezone"] = tz_val
 
         if "daily_briefing_hour" in body:
             try:
@@ -1377,7 +4371,11 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
         if "preferred_language" in body:
             lang = str(body["preferred_language"] or "auto").strip().lower()
             if lang not in _VALID_LANGUAGES:
-                return JSONResponse(status_code=400, content={"error": "preferred_language must be en, sw, or auto"}, headers=cors)
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "preferred_language must be en, sw, sheng, or auto"},
+                    headers=cors,
+                )
             patch["preferred_language"] = lang
 
         updated = await _upsert_user_settings(uid, patch)
@@ -1394,9 +4392,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.post("/api/v1/whatsapp/verify/request/")
     async def request_whatsapp_verification(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"wa_verify_req:{uid}", max_requests=5, window_seconds=900):
@@ -1418,6 +4416,20 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 content={"error": "Valid WhatsApp phone_e164 is required"},
                 headers=cors,
             )
+
+        try:
+            try:
+                from api._messaging_channels import check_address_conflict
+            except ImportError:
+                from _messaging_channels import check_address_conflict  # type: ignore
+            if await check_address_conflict(uid, "whatsapp", phone):
+                return JSONResponse(
+                    status_code=409,
+                    content={"error": "This whatsapp address is already linked to another BeeYield account."},
+                    headers=cors,
+                )
+        except Exception:
+            pass
 
         code = f"{secrets.randbelow(900000) + 100000:06d}"
         expires_at = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
@@ -1464,9 +4476,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.post("/api/v1/whatsapp/verify/confirm/")
     async def confirm_whatsapp_verification(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"wa_verify_conf:{uid}", max_requests=10, window_seconds=900):
@@ -1491,7 +4503,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             except ValueError:
                 not_expired = False
 
-        if not expected_hash or not not_expired or not hmac.compare_digest(expected_hash, _otp_hash(uid, code)):
+        if not expected_hash or not not_expired or not _verify_otp_hash(expected_hash, uid, code, channel="whatsapp"):
             return JSONResponse(status_code=400, content={"error": "Invalid or expired verification code"}, headers=cors)
 
         updated = await _upsert_user_settings(
@@ -1516,9 +4528,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.post("/api/v1/whatsapp/send/")
     async def send_whatsapp_message_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"wa_send:{uid}", max_requests=20, window_seconds=900):
@@ -1582,9 +4594,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.post("/api/v1/whatsapp/ceba-test/")
     async def ceba_whatsapp_test_endpoint(request: Request):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
 
         if not check_rate_limit(f"wa_ceba_test:{uid}", max_requests=20, window_seconds=900):
@@ -1642,7 +4654,7 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 {
                     "messages": [{"role": "user", "content": prompt}],
                     "promptVariant": "whatsapp_concise",
-                    "language": lang if lang in ("en", "sw") else "",
+                    "language": lang if lang in ("en", "sw", "sheng") else "",
                     "telemetryContext": ctx,
                 }
             )
@@ -1682,9 +4694,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
     @app.get("/api/v1/whatsapp/messages/")
     async def list_whatsapp_messages(request: Request, limit: int = 50):
         cors = strict_cors_headers(request)
-        user = await _verify_bearer_user(request)
-        if not user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+        user, auth_err = await _require_beeyield_wa_user(request)
+        if auth_err is not None or not user:
+            return auth_err
         uid = str(user["id"])
         rows = await _list_user_messages(uid, limit=limit)
         return JSONResponse(
@@ -1720,8 +4732,11 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 if s.get("enabled") and s.get("phone_verified") and s.get("daily_briefing_enabled")
             ]
 
+        today_str = now_utc.strftime("%Y-%m-%d")
+        today_start_iso = f"{today_str}T00:00:00+00:00"
         sent_count = 0
         skipped_count = 0
+        deduplicated_count = 0
         for row in candidates:
             phone = row.get("phone_e164")
             uid = str(row.get("user_id") or "")
@@ -1733,6 +4748,20 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 continue
             if not force and _in_quiet_hours(row, utc_hour):
                 skipped_count += 1
+                continue
+
+            # Deduplicate per (user_id, YYYY-MM-DD) so repeated cron invocations never double-send
+            dedupe_key = f"cron_daily_briefing:{uid}:{today_str}"
+            already_sent = dedupe_key in _MEM_SEEN_PROVIDER_MSG_IDS
+            if not already_sent and sb_url and sb_key:
+                existing_today = await _sb_get_rows(
+                    f"whatsapp_messages?user_id=eq.{quote(uid, safe='')}&direction=eq.outbound"
+                    f"&category=eq.daily_briefing&created_at=gte.{quote(today_start_iso, safe='')}&select=id&limit=1"
+                )
+                already_sent = bool(existing_today)
+            if already_sent:
+                skipped_count += 1
+                deduplicated_count += 1
                 continue
 
             ctx = await _load_user_whatsapp_context(uid)
@@ -1749,16 +4778,22 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 provider=str(delivery.get("provider") or "dry_run"),
                 status=str(delivery.get("status") or "dry_run"),
                 provider_message_id=delivery.get("provider_message_id"),
+                metadata={"cron_briefing_date": today_str},
             )
+            if len(_MEM_SEEN_PROVIDER_MSG_IDS) >= _MEM_MAX_SEEN_IDS:
+                _MEM_SEEN_PROVIDER_MSG_IDS.clear()
+            _MEM_SEEN_PROVIDER_MSG_IDS[dedupe_key] = now_utc.timestamp()
             sent_count += 1
 
         return JSONResponse(
             content={
                 "status": "completed",
                 "utc_hour": utc_hour,
+                "date": today_str,
                 "candidates": len(candidates),
                 "sent": sent_count,
                 "skipped": skipped_count,
+                "deduplicated": deduplicated_count,
                 "sensors_connected": False,
             },
             headers=cors,

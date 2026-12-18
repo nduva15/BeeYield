@@ -57,38 +57,43 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const generateId = () => `cart_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
     const addToCart = (item: Omit<CartItem, 'id'>) => {
+        const existingItem = items.find(
+            (i) => i.productId === item.productId && i.size === item.size
+        );
+
         setItems((prevItems) => {
-            // Check if item with same productId and size already exists
             const existingIndex = prevItems.findIndex(
                 (i) => i.productId === item.productId && i.size === item.size
             );
 
             if (existingIndex >= 0) {
-                // Update quantity of existing item
-                const updatedItems = [...prevItems];
-                updatedItems[existingIndex].quantity += item.quantity;
-                toast.success(`Updated ${item.name} quantity in cart!`, {
-                    description: `${item.size} - Now ${updatedItems[existingIndex].quantity} items`,
-                });
-                return updatedItems;
-            } else {
-                // Add new item
-                toast.success(`Added ${item.name} to cart!`, {
-                    description: `${item.size} - KES ${item.price.toLocaleString()}`,
-                });
-                return [...prevItems, { ...item, id: generateId() }];
+                return prevItems.map((prevItem, index) =>
+                    index === existingIndex
+                        ? { ...prevItem, quantity: prevItem.quantity + item.quantity }
+                        : prevItem
+                );
             }
+
+            return [...prevItems, { ...item, id: generateId() }];
         });
+
+        if (existingItem) {
+            toast.success(`Updated ${item.name} quantity in cart!`, {
+                description: `${item.size} - Now ${existingItem.quantity + item.quantity} items`,
+            });
+        } else {
+            toast.success(`Added ${item.name} to cart!`, {
+                description: `${item.size} - KES ${item.price.toLocaleString()}`,
+            });
+        }
     };
 
     const removeFromCart = (id: string) => {
-        setItems((prevItems) => {
-            const item = prevItems.find((i) => i.id === id);
-            if (item) {
-                toast.info(`Removed ${item.name} from cart`);
-            }
-            return prevItems.filter((i) => i.id !== id);
-        });
+        const targetItem = items.find((i) => i.id === id);
+        setItems((prevItems) => prevItems.filter((i) => i.id !== id));
+        if (targetItem) {
+            toast.info(`Removed ${targetItem.name} from cart`);
+        }
     };
 
     const updateQuantity = (id: string, quantity: number) => {

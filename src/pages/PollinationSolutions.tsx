@@ -19,6 +19,14 @@ import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
+import {
+  FORM_CARD_CLASS,
+  FORM_INPUT_CLASS,
+  FORM_LABEL_CLASS,
+  FORM_SUBMIT_BUTTON_CLASS,
+  FORM_TEXTAREA_CLASS,
+  FormSuccessState,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 const PARTNER_TYPES = [
   "Technology & Hardware",
@@ -485,38 +493,27 @@ const PollinationSolutions = () => {
 
             {/* Right Interactive Partnership Form */}
             <div className="lg:col-span-7">
-              <Card className="rounded-[2.25rem] border border-neutral-200/80 shadow-[0_24px_60px_rgba(0,0,0,0.06)] bg-white">
+              <Card className={FORM_CARD_CLASS}>
                 <CardContent className="p-8 sm:p-10">
                   {partnerSubmitted ? (
-                    <div className="text-center py-10 space-y-5">
-                      <div className="h-16 w-16 rounded-2xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center mx-auto">
-                        <Check className="h-8 w-8" />
-                      </div>
-                      <h3 className="text-2xl font-bold text-neutral-900">Partnership Inquiry Sent</h3>
-                      <p className="text-muted-foreground max-w-md mx-auto">
-                        Thank you for reaching out to partner with BeeYield. Our team will review your details and get back to you promptly.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl font-bold"
-                        onClick={() => setPartnerSubmitted(false)}
-                      >
-                        Submit Another Inquiry
-                      </Button>
-                    </div>
+                    <FormSuccessState
+                      title="Partnership Inquiry Sent"
+                      description="Thank you for reaching out to partner with BeeYield. Our team will review your details and get back to you promptly."
+                      actionLabel="Submit Another Inquiry"
+                      onReset={() => setPartnerSubmitted(false)}
+                    />
                   ) : (
-                    <form onSubmit={handlePartnerSubmit} className="space-y-6">
+                    <form onSubmit={handlePartnerSubmit} className="space-y-5">
                       <div>
                         <h3 className="text-2xl font-bold text-neutral-900 mb-1">Apply to Be a Partner</h3>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-neutral-600">
                           Tell us about your organization or farm and how you&apos;d like to collaborate.
                         </p>
                       </div>
 
                       {/* Partner Type Selector */}
-                      <div className="space-y-2.5">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                      <div className="space-y-2">
+                        <Label className={FORM_LABEL_CLASS}>
                           Partnership Track *
                         </Label>
                         <div className="grid grid-cols-2 gap-2.5">
@@ -529,8 +526,8 @@ const PollinationSolutions = () => {
                                 onClick={() => setPartnerForm((prev) => ({ ...prev, partnerType: type }))}
                                 className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border text-left transition-all ${
                                   selected
-                                    ? "bg-[#1B9157] text-white border-[#1B9157] shadow-sm"
-                                    : "bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-[#1B9157]/50"
+                                    ? "bg-beeyield-green text-white border-beeyield-green shadow-sm"
+                                    : "bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-beeyield-green/50"
                                 }`}
                               >
                                 {type}
@@ -541,58 +538,58 @@ const PollinationSolutions = () => {
                       </div>
 
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerFirstName">First Name *</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerFirstName" className={FORM_LABEL_CLASS}>First Name *</Label>
                           <Input
                             id="partnerFirstName"
                             placeholder="Jane"
                             value={partnerForm.firstName}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, firstName: e.target.value }))}
                             required
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerLastName">Last Name *</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerLastName" className={FORM_LABEL_CLASS}>Last Name *</Label>
                           <Input
                             id="partnerLastName"
                             placeholder="Wanjiku"
                             value={partnerForm.lastName}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, lastName: e.target.value }))}
                             required
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
                       </div>
 
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerOrg">Organization / Farm Name *</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerOrg" className={FORM_LABEL_CLASS}>Organization / Farm Name *</Label>
                           <Input
                             id="partnerOrg"
                             placeholder="Company, Orchard, or Institution"
                             value={partnerForm.organization}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, organization: e.target.value }))}
                             required
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerCountry">Country / Region *</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerCountry" className={FORM_LABEL_CLASS}>Country / Region *</Label>
                           <Input
                             id="partnerCountry"
                             placeholder="Kenya"
                             value={partnerForm.country}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, country: e.target.value }))}
                             required
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
                       </div>
 
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerEmail">Email *</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerEmail" className={FORM_LABEL_CLASS}>Email *</Label>
                           <Input
                             id="partnerEmail"
                             type="email"
@@ -600,31 +597,31 @@ const PollinationSolutions = () => {
                             value={partnerForm.email}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, email: e.target.value }))}
                             required
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="partnerPhone">Phone (optional)</Label>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="partnerPhone" className={FORM_LABEL_CLASS}>Phone (optional)</Label>
                           <Input
                             id="partnerPhone"
                             type="tel"
                             placeholder="+254 700 000 000"
                             value={partnerForm.phone}
                             onChange={(e) => setPartnerForm((prev) => ({ ...prev, phone: e.target.value }))}
-                            className="h-12 rounded-xl"
+                            className={FORM_INPUT_CLASS}
                           />
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <Label htmlFor="partnerMessage">How would you like to partner? *</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="partnerMessage" className={FORM_LABEL_CLASS}>How would you like to partner? *</Label>
                         <Textarea
                           id="partnerMessage"
                           placeholder="Share your hardware, acreage, research goals, or collaboration idea..."
                           value={partnerForm.message}
                           onChange={(e) => setPartnerForm((prev) => ({ ...prev, message: e.target.value }))}
                           required
-                          className="min-h-[120px] rounded-xl"
+                          className={FORM_TEXTAREA_CLASS}
                         />
                       </div>
 
@@ -632,7 +629,7 @@ const PollinationSolutions = () => {
                         type="submit"
                         size="lg"
                         disabled={partnerSubmitting}
-                        className="w-full h-14 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
+                        className={FORM_SUBMIT_BUTTON_CLASS}
                       >
                         <Mail className="h-4 w-4 mr-2" />
                         {partnerSubmitting ? "Submitting..." : "Submit Partnership Request"}
@@ -855,7 +852,7 @@ const PollinationSolutions = () => {
           </p>
           <Button
             size="lg"
-            className="h-13 px-10 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
+            className="h-11 px-10 rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-semibold shadow-md shadow-beeyield-green/20"
             onClick={() => document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" })}
           >
             <Handshake className="h-4 w-4 mr-2" /> Be a Partner <ArrowRight className="ml-2 h-4 w-4" />

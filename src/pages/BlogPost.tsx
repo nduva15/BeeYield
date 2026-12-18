@@ -6,16 +6,18 @@ import SEO from "@/components/SEO";
 import { buildBlogPostSchema } from "@/lib/blogSchema";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Loader2, ArrowLeft, Calendar, User, Clock, Share2, Tag } from "lucide-react";
+import { Loader2, ArrowLeft, Calendar, User, Clock, Share2, Tag, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { toast } from "sonner";
 
 const BlogPost = () => {
     const { slug } = useParams<{ slug: string }>();
     const navigate = useNavigate();
     const [post, setPost] = useState<BlogPostType | null>(null);
     const [loading, setLoading] = useState(true);
+    const [copied, setCopied] = useState(false);
 
     useEffect(() => {
         const fetchPost = async () => {
@@ -99,7 +101,7 @@ const BlogPost = () => {
                     </Button>
 
                     <div className="space-y-3 sm:space-y-4 max-w-4xl">
-                        <Badge className="bg-primary hover:bg-primary/90 text-[#1A1A1A] border-none text-xs sm:text-sm py-1 px-3.5 font-bold">
+                        <Badge className="bg-beeyield-green hover:bg-beeyield-green-dark text-white border-none text-xs sm:text-sm py-1 px-3.5 font-bold">
                             {post.category}
                         </Badge>
                         <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight text-white">
@@ -172,22 +174,16 @@ const BlogPost = () => {
                                     Pollination is too critical to leave to chance. Discover how BeeYield's precision IoT monitoring helps growers protect hives, maximize crop potential, and build highly resilient operations across Kenya.
                                 </p>
                                 
-                                <div className="flex flex-wrap gap-4 pt-4">
-                                    <Link to="/contact">
-                                        <Button className="bg-beeyield-gold hover:bg-beeyield-gold/90 text-neutral-900 font-extrabold px-8 py-6 rounded-2xl shadow-xl shadow-beeyield-gold/20 hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 text-base">
-                                            Contact Our Team
-                                        </Button>
-                                    </Link>
-                                    <Link to="/pollination-request">
-                                        <Button variant="outline" className="border-white/25 hover:bg-white/15 text-white font-bold px-8 py-6 rounded-2xl hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 text-base bg-white/5 backdrop-blur-md">
-                                            Request Pollination
-                                        </Button>
-                                    </Link>
-                                    <Link to="/careers">
-                                        <Button variant="ghost" className="text-white/90 hover:text-white hover:bg-white/5 font-extrabold px-6 py-6 rounded-2xl transition-all duration-300 text-base">
-                                            Join Our Team →
-                                        </Button>
-                                    </Link>
+                                <div className="flex flex-wrap gap-3.5 pt-4">
+                                    <Button size="lg" className="bg-beeyield-gold hover:bg-beeyield-gold/90 text-neutral-900 font-bold shadow-xl shadow-beeyield-gold/20" asChild>
+                                        <Link to="/contact">Contact Our Team</Link>
+                                    </Button>
+                                    <Button size="lg" variant="outline" className="border-white/30 hover:bg-white/15 hover:text-white text-white bg-white/10 backdrop-blur-md" asChild>
+                                        <Link to="/pollination-request">Request Pollination</Link>
+                                    </Button>
+                                    <Button size="lg" variant="ghost" className="text-white/90 hover:text-white hover:bg-white/10" asChild>
+                                        <Link to="/careers">Join Our Team →</Link>
+                                    </Button>
                                 </div>
                             </div>
                         </div>
@@ -244,10 +240,24 @@ const BlogPost = () => {
                         <div className="bg-muted/30 rounded-2xl p-6 border shadow-sm">
                             <h3 className="font-bold text-lg mb-4">Share this article</h3>
                             <div className="flex gap-2">
-                                <Button variant="outline" className="w-full flex items-center gap-2" onClick={() => {
-                                    navigator.clipboard.writeText(window.location.href);
-                                }}>
-                                    <Share2 className="h-4 w-4" /> Copy Link
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full"
+                                    onClick={() => {
+                                        if (navigator.clipboard) {
+                                            navigator.clipboard.writeText(window.location.href).then(() => {
+                                                setCopied(true);
+                                                toast.success("Article link copied to clipboard!");
+                                                window.setTimeout(() => setCopied(false), 2000);
+                                            }).catch(() => {
+                                                toast.info(window.location.href);
+                                            });
+                                        }
+                                    }}
+                                >
+                                    {copied ? <Check className="h-4 w-4 text-beeyield-green" /> : <Share2 className="h-4 w-4" />}
+                                    {copied ? "Link Copied!" : "Copy Link"}
                                 </Button>
                             </div>
                         </div>

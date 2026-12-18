@@ -5,8 +5,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  Bot,
-  Camera,
   CheckCircle2,
   Cpu,
   MapPin,
@@ -20,6 +18,7 @@ import {
   Wind,
 } from "lucide-react";
 import { QuickLink as Link } from "@/components/QuickLink";
+import { Button } from "@/components/ui/button";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 
@@ -176,20 +175,27 @@ const Tools = () => {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link
-                  to="/pollination-request"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#12261E] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-beeyield-green transition-colors"
+                <Button
+                  size="lg"
+                  className="bg-[#12261E] hover:bg-beeyield-green text-white shadow-sm"
+                  asChild
                 >
-                  Request a quote
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
-                <a
-                  href="#loop"
-                  className="inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-white px-6 py-3.5 text-sm font-semibold text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
+                  <Link to="/pollination-request">
+                    Request a quote
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="border-neutral-300 bg-white text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green"
+                  asChild
                 >
-                  See how it works
-                  <ArrowDown className="h-4 w-4" />
-                </a>
+                  <a href="#loop">
+                    See how it works
+                    <ArrowDown className="h-4 w-4" />
+                  </a>
+                </Button>
               </div>
             </div>
 
@@ -379,20 +385,23 @@ const Tools = () => {
                 throughout the season.
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
-                <Link
-                  to="/precision-pollination"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green px-5 py-3 text-sm font-semibold text-white hover:bg-beeyield-green-dark transition-colors"
+                <Button size="default" asChild>
+                  <Link to="/precision-pollination">
+                    See the pollination dashboard
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  size="default"
+                  variant="outline"
+                  className="border-neutral-300 bg-white text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green"
+                  asChild
                 >
-                  See the pollination dashboard
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  to="/crops-we-pollinate"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
-                >
-                  Crops we pollinate
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                  <Link to="/crops-we-pollinate">
+                    Crops we pollinate
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
             </div>
 
@@ -571,13 +580,16 @@ const Tools = () => {
                 </li>
               </ul>
               <div className="pt-2">
-                <Link
-                  to="/partners"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#12261E] px-5 py-3 text-sm font-semibold text-white hover:bg-beeyield-green transition-colors"
+                <Button
+                  size="default"
+                  className="bg-[#12261E] hover:bg-beeyield-green text-white"
+                  asChild
                 >
-                  Explore partner programmes
-                  <ArrowUpRight className="h-4 w-4" />
-                </Link>
+                  <Link to="/partners">
+                    Explore partner programmes
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>
@@ -1101,20 +1113,27 @@ const Tools = () => {
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-6 py-3.5 text-sm font-bold text-[#12261E] hover:bg-amber-400 transition-colors"
+              <Button
+                size="lg"
+                className="bg-amber-500 text-[#12261E] hover:bg-amber-400 font-bold"
+                asChild
               >
-                Request a tech demo
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/beeyield-dashboard"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+                <Link to="/contact">
+                  Request a tech demo
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                asChild
               >
-                <Wind className="h-4 w-4" />
-                Live Dashboard
-              </Link>
+                <Link to="/beeyield-dashboard">
+                  <Wind className="h-4 w-4" />
+                  Live Dashboard
+                </Link>
+              </Button>
             </div>
           </div>
         </div>

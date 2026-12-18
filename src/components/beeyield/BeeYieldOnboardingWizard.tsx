@@ -772,7 +772,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                 setIsScannerOpen(false);
                 toast.success(`Scanned serial: ${clean}`);
               }}
-              onClose={() => setIsScannerOpen(false)}
+              onCancel={() => setIsScannerOpen(false)}
             />
           </div>
         </div>

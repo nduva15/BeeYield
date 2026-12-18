@@ -79,12 +79,12 @@ async def initialize_checkout(
     }
 
 @router.post("/checkout/callback/mpesa")
-async def mpesa_callback(payload: dict):
+async def mpesa_callback(request: Request, payload: dict):
     """
     Public webhook for Safaricom Daraja API.
-    Delegates validation to the Rust ShopEngine.
+    Verifies webhook secret or Safaricom IP allowlist before processing.
     """
-    return await shop_service.process_mpesa_callback(payload)
+    return await shop_service.process_mpesa_callback(payload, request=request)
 
 
 @router.post("/checkout/c2b/validation")
@@ -99,11 +99,54 @@ async def mpesa_c2b_confirmation(request: Request, payload: dict):
     return await mpesa_c2b.confirm_c2b(request, payload)
 
 @router.get("/checkout/status/{idempotency_key}")
-async def get_checkout_status(idempotency_key: str, token: Optional[str] = Depends(get_token)):
+async def get_checkout_status(
+    idempotency_key: str,
+    phone: Optional[str] = None,
+    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """
     Poll point for frontend to check if M-Pesa callback or payment landed.
+    Requires authenticated order owner or matching guest order phone verification.
     """
-    return await shop_service.get_payment_status(idempotency_key, token=token)
+    from app.core.config import settings
+    from app.db.supabase_db import db_select
+
+    svc_token = settings.SUPABASE_SERVICE_ROLE_KEY or token
+    order = None
+    for col in ("id", "order_number", "idempotency_key"):
+        rows = await db_select("orders", filters={col: idempotency_key}, limit=1, token=svc_token)
+        if rows:
+            order = rows[0]
+            break
+
+    if order:
+        _authorize_mpesa_order(order, current_user, phone=phone, require_phone_for_guest=True)
+        return await shop_service.get_payment_status(idempotency_key, token=svc_token)
+
+    ledger = await db_select("billing_ledger", filters={"idempotency_key": idempotency_key}, limit=1, token=svc_token)
+    if not ledger:
+        ledger = await db_select("billing_ledger", filters={"checkout_request_id": idempotency_key}, limit=1, token=svc_token)
+
+    if ledger:
+        tx = ledger[0]
+        meta = tx.get("metadata") if isinstance(tx.get("metadata"), dict) else {}
+        tx_uid = tx.get("user_id") or meta.get("user_id")
+        if tx_uid:
+            if not current_user:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            if str(current_user.get("sub")) != str(tx_uid):
+                raise HTTPException(status_code=403, detail="Access denied")
+        else:
+            tx_phone = _phone_tail(meta.get("phone") or tx.get("msisdn_normalized"))
+            req_phone = _phone_tail(phone)
+            if not current_user and (not tx_phone or not req_phone or tx_phone != req_phone):
+                raise HTTPException(status_code=403, detail="Access denied")
+        return await shop_service.get_payment_status(idempotency_key, token=svc_token)
+
+    if not current_user and not _phone_tail(phone):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return {"status": "pending", "paid": False}
 
 
 def _phone_tail(phone_value: Optional[str]) -> str:
@@ -184,7 +227,7 @@ async def confirm_mpesa_checkout(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    _authorize_mpesa_order(order, current_user, require_phone_for_guest=False)
+    _authorize_mpesa_order(order, current_user, phone=confirm_in.phone, require_phone_for_guest=True)
 
     verified_order_id = str(order.get("id") or confirm_in.order_id)
     result = await shop_service.confirm_mpesa_payment(
@@ -269,13 +312,15 @@ async def get_transactions(current_user: dict = Depends(security.get_current_use
 
 @router.post("/wallet/topup")
 async def top_up_wallet(
-    amount: float, 
+    amount: float,
     reference: str = "Self-Topup",
     current_user: dict = Depends(security.get_current_user),
-    token: Optional[str] = Depends(get_token)
+    token: Optional[str] = Depends(get_token),
 ):
-    user_id = get_user_id(current_user)
-    return await shop_service.top_up_wallet(user_id, amount, reference, token=token)
+    raise HTTPException(
+        status_code=403,
+        detail="Direct wallet self-topup is disabled. Complete a verified M-Pesa C2B or Stripe payment settlement.",
+    )
 
 # --- Wishlist ---
 @router.get("/wishlist", response_model=list[schemas.WishlistItem])
@@ -476,12 +521,13 @@ async def download_invoice(
              raise HTTPException(status_code=403, detail="Access denied")
           
     try:
-        pdf_buffer = await shop_service.generate_invoice_pdf(order_id, token=token)
+        invoice_buffer = await shop_service.generate_invoice_pdf(order_id, token=token)
+        order_ref = order.get("order_number") or order_id
         return StreamingResponse(
-            pdf_buffer, 
-            media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename=Invoice-{order_id}.pdf"}
+            invoice_buffer,
+            media_type="text/html; charset=utf-8",
+            headers={"Content-Disposition": f'inline; filename="Invoice-{order_ref}.html"'},
         )
     except Exception as e:
-        print(f"Invoice Error: {e}")
+        logger.error(f"Invoice Error: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate invoice")

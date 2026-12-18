@@ -6,15 +6,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, MapPin, Sprout } from "lucide-react";
+import { Calendar, Loader2, MapPin, Send, Sprout } from "lucide-react";
 
 import { submitPollinationRequest, PollinationRequest as IPollinationRequest } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import {
+  FORM_CARD_CLASS,
+  FORM_INPUT_CLASS,
+  FORM_LABEL_CLASS,
+  FORM_SUBMIT_BUTTON_CLASS,
+  FORM_TEXTAREA_CLASS,
+  FormSuccessState,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 const PollinationRequest = () => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -29,6 +38,26 @@ const PollinationRequest = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!formData.cropType) {
+      toast({
+        title: "Crop Type Required",
+        description: "Please select the crop type you would like pollinated.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const parsedAcres = Number(formData.acres);
+    if (!Number.isFinite(parsedAcres) || parsedAcres <= 0) {
+      toast({
+        title: "Valid Acreage Required",
+        description: "Please enter a positive number of acres to pollinate.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -39,7 +68,7 @@ const PollinationRequest = () => {
         farm_name: formData.farmName,
         farm_location: formData.location,
         crop_type: formData.cropType,
-        acres: Number(formData.acres),
+        acres: parsedAcres,
         preferred_start_date: formData.pollinationDate,
         additional_info: formData.additionalInfo
       };
@@ -50,6 +79,8 @@ const PollinationRequest = () => {
         title: "Request Submitted!",
         description: "Our team will contact you within 24 hours to discuss your pollination needs.",
       });
+
+      setSubmitted(true);
 
       // Reset form
       setFormData({
@@ -106,91 +137,106 @@ const PollinationRequest = () => {
             </p>
           </div>
 
-          <Card className="border-none shadow-elegant">
-            <CardHeader>
-              <CardTitle className="text-2xl">Service Request Form</CardTitle>
+          <Card className={FORM_CARD_CLASS}>
+            <CardHeader className="px-8 pt-8 pb-2">
+              <CardTitle className="text-2xl font-bold text-neutral-900">Service Request Form</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-8 pt-4">
+              {submitted ? (
+                <FormSuccessState
+                  title="Pollination Request Submitted!"
+                  description="Thank you for booking precision pollination with BeeYield. Our field team will review your crop plan and contact you within 24 hours."
+                  actionLabel="Submit Another Request"
+                  onReset={() => setSubmitted(false)}
+                />
+              ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Contact Information */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-lg font-semibold">
-                    <MapPin className="mr-2 h-5 w-5 text-primary" />
+                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                    <MapPin className="mr-2 h-4 w-4 text-beeyield-green" />
                     Contact Information
                   </h3>
 
                   <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="name">Full Name *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="name" className={FORM_LABEL_CLASS}>Full Name *</Label>
                       <Input
                         id="name"
                         value={formData.name}
                         onChange={(e) => handleChange("name", e.target.value)}
-                        placeholder="John Doe"
+                        placeholder="Amina Mwangi"
+                        className={FORM_INPUT_CLASS}
                         required
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="email" className={FORM_LABEL_CLASS}>Email *</Label>
                       <Input
                         id="email"
                         type="email"
                         value={formData.email}
                         onChange={(e) => handleChange("email", e.target.value)}
-                        placeholder="info@beeyield.com"
+                        placeholder="amina@farmkenya.co.ke"
+                        className={FORM_INPUT_CLASS}
                         required
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="phone" className={FORM_LABEL_CLASS}>Phone Number *</Label>
                     <Input
                       id="phone"
                       type="tel"
                       value={formData.phone}
                       onChange={(e) => handleChange("phone", e.target.value)}
-                      placeholder="+1 (555) 123-4567"
+                      placeholder="+254 700 000 000"
+                      className={FORM_INPUT_CLASS}
                       required
                     />
                   </div>
                 </div>
 
+                <div className="h-px bg-neutral-200/70" />
+
                 {/* Farm Information */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-lg font-semibold">
-                    <Sprout className="mr-2 h-5 w-5 text-primary" />
+                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                    <Sprout className="mr-2 h-4 w-4 text-beeyield-green" />
                     Farm Information
                   </h3>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="farmName">Farm Name *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="farmName" className={FORM_LABEL_CLASS}>Farm Name *</Label>
                     <Input
                       id="farmName"
                       value={formData.farmName}
                       onChange={(e) => handleChange("farmName", e.target.value)}
-                      placeholder="Green Valley Farm"
+                      placeholder="Kibwezi Valley Orchard"
+                      className={FORM_INPUT_CLASS}
                       required
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="location">Farm Location *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="location" className={FORM_LABEL_CLASS}>Farm Location *</Label>
                     <Input
                       id="location"
                       value={formData.location}
                       onChange={(e) => handleChange("location", e.target.value)}
-                      placeholder="City, State/Province"
+                      placeholder="Kibwezi, Makueni County"
+                      className={FORM_INPUT_CLASS}
                       required
                     />
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="cropType">Crop Type *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cropType" className={FORM_LABEL_CLASS}>Crop Type *</Label>
                       <Select value={formData.cropType} onValueChange={(value) => handleChange("cropType", value)}>
-                        <SelectTrigger id="cropType">
+                        <SelectTrigger id="cropType" className={FORM_INPUT_CLASS}>
                           <SelectValue placeholder="Select crop type" />
                         </SelectTrigger>
                         <SelectContent>
@@ -206,59 +252,76 @@ const PollinationRequest = () => {
                       </Select>
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="acres">Acres to Pollinate *</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="acres" className={FORM_LABEL_CLASS}>Acres to Pollinate *</Label>
                       <Input
                         id="acres"
                         type="number"
                         step="any"
+                        min="0.5"
                         value={formData.acres}
                         onChange={(e) => handleChange("acres", e.target.value)}
-                        placeholder="100"
+                        placeholder="50"
+                        className={FORM_INPUT_CLASS}
                         required
                       />
                     </div>
                   </div>
                 </div>
 
+                <div className="h-px bg-neutral-200/70" />
+
                 {/* Service Details */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-lg font-semibold">
-                    <Calendar className="mr-2 h-5 w-5 text-primary" />
+                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                    <Calendar className="mr-2 h-4 w-4 text-beeyield-green" />
                     Service Details
                   </h3>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="pollinationDate">Preferred Pollination Start Date *</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pollinationDate" className={FORM_LABEL_CLASS}>Preferred Pollination Start Date *</Label>
                     <Input
                       id="pollinationDate"
                       type="date"
                       value={formData.pollinationDate}
                       onChange={(e) => handleChange("pollinationDate", e.target.value)}
+                      className={FORM_INPUT_CLASS}
                       required
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="additionalInfo">Additional Information</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="additionalInfo" className={FORM_LABEL_CLASS}>Additional Information</Label>
                     <Textarea
                       id="additionalInfo"
                       value={formData.additionalInfo}
                       onChange={(e) => handleChange("additionalInfo", e.target.value)}
                       placeholder="Tell us about any specific requirements, concerns, or questions you have..."
+                      className={FORM_TEXTAREA_CLASS}
                       rows={5}
                     />
                   </div>
                 </div>
 
-                <Button type="submit" size="lg" className="w-full" disabled={loading}>
-                  {loading ? "Submitting..." : "Submit Pollination Request"}
+                <Button type="submit" size="lg" className={FORM_SUBMIT_BUTTON_CLASS} disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="mr-2 h-4 w-4" />
+                      Submit Pollination Request
+                    </>
+                  )}
                 </Button>
 
-                <p className="text-center text-sm text-muted-foreground">
+                <p className="text-center text-xs text-neutral-500">
                   Our team typically responds within 24 hours. For urgent requests, please call us directly.
                 </p>
               </form>
+              )}
             </CardContent>
           </Card>
         </div>

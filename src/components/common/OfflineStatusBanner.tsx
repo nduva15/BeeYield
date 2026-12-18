@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { WifiOff, Wifi, RefreshCw, CheckCircle2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { WifiOff, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { offlineTelemetry } from '@/services/offlineTelemetryCache';
 
 export const OfflineStatusBanner: React.FC = () => {
@@ -9,6 +8,8 @@ export const OfflineStatusBanner: React.FC = () => {
     const [queuedCount, setQueuedCount] = useState<number>(0);
 
     useEffect(() => {
+        let restoredTimer: ReturnType<typeof setTimeout> | null = null;
+
         const updateQueue = () => {
             setQueuedCount(offlineTelemetry.getQueuedActions().length);
         };
@@ -16,6 +17,10 @@ export const OfflineStatusBanner: React.FC = () => {
         updateQueue();
 
         const handleOffline = () => {
+            if (restoredTimer) {
+                clearTimeout(restoredTimer);
+                restoredTimer = null;
+            }
             setIsOnline(false);
             setShowRestoredNotice(false);
             updateQueue();
@@ -25,8 +30,11 @@ export const OfflineStatusBanner: React.FC = () => {
             setIsOnline(true);
             setShowRestoredNotice(true);
             updateQueue();
-            const timer = setTimeout(() => setShowRestoredNotice(false), 4500);
-            return () => clearTimeout(timer);
+            if (restoredTimer) clearTimeout(restoredTimer);
+            restoredTimer = setTimeout(() => {
+                setShowRestoredNotice(false);
+                restoredTimer = null;
+            }, 4500);
         };
 
         window.addEventListener('offline', handleOffline);
@@ -34,6 +42,7 @@ export const OfflineStatusBanner: React.FC = () => {
         window.addEventListener('beeyield:offline-action-queued', updateQueue);
 
         return () => {
+            if (restoredTimer) clearTimeout(restoredTimer);
             window.removeEventListener('offline', handleOffline);
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('beeyield:offline-action-queued', updateQueue);

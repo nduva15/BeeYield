@@ -828,7 +828,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             loadedApiaries.length > 0 ? (
                                 <div className="min-w-[130px]">
                                     <Select value={selectedApiaryId} onValueChange={handleSelectApiary}>
-                                        <SelectTrigger className="h-8 rounded-full border border-border bg-background text-xs font-semibold text-foreground px-3">
+                                        <SelectTrigger className="h-9 rounded-xl border border-border bg-background text-xs font-semibold text-foreground px-3">
                                             <SelectValue placeholder="Select apiary" />
                                         </SelectTrigger>
                                         <SelectContent className={glass.selectContent}>
@@ -1187,7 +1187,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <button
                             type="button"
                             onClick={() => onTabChange('places')}
-                            className="h-8 px-3 rounded-lg border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
                         >
                             View
                         </button>
@@ -1341,7 +1341,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <button
                             type="button"
                             onClick={() => onTabChange('beeyield')}
-                            className="h-8 px-3 rounded-lg border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
                         >
                             Open
                         </button>
@@ -1406,7 +1406,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <button
                             type="button"
                             onClick={() => onTabChange('harvests')}
-                            className="h-8 px-3 rounded-lg border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
                         >
                             Open
                         </button>

@@ -998,128 +998,10 @@ async function fetchFromOpenMeteo(
     let metNoVerified = false;
     let stationVerified = false;
 
-    // 1. MET Norway (Yr.no) runs PRIMARY current weather (temp, humidity, wind, pressure, cloud, rain, sky)
-    // while Open-Meteo supplies rich agronomy/soil/VPD/ET₀/UV/sunrise/sunset/AQI & fallback curves.
-    let metNoTempC: number | undefined;
-    let metNoHumidity: number | undefined;
-    let metNoWindKph: number | undefined;
-    let metNoWindDeg: number | undefined;
-    let metNoPressureHpa: number | undefined;
-    let metNoCloudPct: number | undefined;
-    let metNoHourly: HourlyWeatherItem[] | undefined;
-    let metNoDaily: DailyWeatherItem[] | undefined;
-
-    if (metNoCurrent) {
-      metNoVerified = true;
-      if (typeof metNoCurrent.temperature_c === "number") metNoTempC = Math.round(metNoCurrent.temperature_c);
-      if (typeof metNoCurrent.humidity_pct === "number") metNoHumidity = Math.round(metNoCurrent.humidity_pct);
-      if (typeof metNoCurrent.wind_kph === "number") metNoWindKph = Number(metNoCurrent.wind_kph.toFixed(1));
-      if (typeof metNoCurrent.wind_from_direction === "number") metNoWindDeg = metNoCurrent.wind_from_direction;
-      if (typeof metNoCurrent.pressure_msl_hpa === "number") metNoPressureHpa = Number(metNoCurrent.pressure_msl_hpa.toFixed(1));
-      if (typeof metNoCurrent.cloud_pct === "number") metNoCloudPct = Math.round(metNoCurrent.cloud_pct);
-
-      const metMapped = metNoSymbolToWmo(metNoCurrent.symbol_code);
-      const metPrecip = Number(metNoCurrent.precipitation_1h_mm ?? 0);
-      if (metMapped) {
-        currentCode = metMapped.code;
-        conditionTextOverride = metMapped.text;
-      }
-      if (metPrecip >= 0.05) {
-        reconciledPrecipMm = Number(metPrecip.toFixed(2));
-        if (currentCode < 51) {
-          currentCode = metPrecip >= 0.5 ? 61 : 51;
-          conditionTextOverride = getWeatherMeta(currentCode).text;
-        }
-      }
-
-      // Format MET Norway hourly timestamps into the apiary's local timezone offset
-      // AND merge Open-Meteo's full hourly soil, VPD, solar, UV, gusts, 80m wind, cloud layers & ET0!
-      const utcOffsetSec = typeof data.utc_offset_seconds === "number" ? data.utc_offset_seconds : 0;
-      const omByHour = new Map<string, HourlyWeatherItem>();
-      for (const omSlot of hourlyItems) {
-        omByHour.set(omSlot.time, omSlot);
-      }
-      if (Array.isArray(metNoCurrent.hourly) && metNoCurrent.hourly.length > 0) {
-        metNoHourly = metNoCurrent.hourly.slice(0, 24).map((mh: any, hIdx: number) => {
-          const parsedMs = Date.parse(mh.time);
-          const localDate = Number.isFinite(parsedMs) ? new Date(parsedMs + utcOffsetSec * 1000) : null;
-          const hh = localDate ? String(localDate.getUTCHours()).padStart(2, "0") : "00";
-          const mm = localDate ? String(localDate.getUTCMinutes()).padStart(2, "0") : "00";
-          const timeKey = `${hh}:${mm}`;
-          const localHour = localDate ? localDate.getUTCHours() : 12;
-          const sym = metNoSymbolToWmo(mh.symbol_code);
-          const omSlot = omByHour.get(timeKey) || hourlyItems[hIdx];
-          return {
-            ...(omSlot || {}),
-            time: timeKey,
-            temp: typeof mh.temperature_c === "number" ? Math.round(mh.temperature_c) : (omSlot?.temp ?? Math.round(current.temperature_2m)),
-            code: sym?.code ?? omSlot?.code ?? currentCode,
-            conditionText: sym?.text ?? omSlot?.conditionText,
-            windKph: typeof mh.wind_kph === "number" ? Number(mh.wind_kph.toFixed(1)) : omSlot?.windKph,
-            windDir: windDegreeToCardinal(mh.wind_from_direction) ?? omSlot?.windDir,
-            humidity: typeof mh.humidity_pct === "number" ? Math.round(mh.humidity_pct) : omSlot?.humidity,
-            pressureMslHpa: typeof mh.pressure_msl_hpa === "number" ? Number(mh.pressure_msl_hpa.toFixed(1)) : omSlot?.pressureMslHpa,
-            cloudPct: typeof mh.cloud_pct === "number" ? Math.round(mh.cloud_pct) : omSlot?.cloudPct,
-            precipMm: typeof mh.precipitation_mm === "number" ? Number(mh.precipitation_mm.toFixed(2)) : omSlot?.precipMm,
-            isDay: omSlot?.isDay ?? (localHour >= 6 && localHour <= 18),
-          };
-        });
-      }
-
-      if (Array.isArray(metNoCurrent.daily) && metNoCurrent.daily.length > 0) {
-        metNoDaily = metNoCurrent.daily.slice(0, 7).map((md: any, dIdx: number) => {
-          const dateObj = parseDateSafe(md.date);
-          const dayLabel = dIdx === 0 ? "Today" : dIdx === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
-          const sym = metNoSymbolToWmo(md.symbol_code);
-          const omDay = dailyItems[dIdx];
-          return {
-            day: dayLabel,
-            date: md.date,
-            min: Math.round(md.min_c),
-            max: Math.round(md.max_c),
-            apparentMin: omDay?.apparentMin,
-            apparentMax: omDay?.apparentMax,
-            code: sym?.code ?? omDay?.code ?? currentCode,
-            conditionText: sym?.text ?? omDay?.conditionText,
-            rainMm: typeof md.rain_mm === "number" ? Number(md.rain_mm.toFixed(1)) : omDay?.rainMm,
-            precipitationHours: omDay?.precipitationHours,
-            maxWindKph: typeof md.max_wind_kph === "number" ? Number(md.max_wind_kph.toFixed(1)) : omDay?.maxWindKph,
-            maxGustKph: omDay?.maxGustKph,
-            dominantWindDir: omDay?.dominantWindDir,
-            chanceOfRain: omDay?.chanceOfRain,
-            uv: omDay?.uv,
-            sunrise: omDay?.sunrise,
-            sunset: omDay?.sunset,
-            daylightHours: omDay?.daylightHours,
-            sunshineHours: omDay?.sunshineHours,
-            shortwaveRadiationMj: omDay?.shortwaveRadiationMj,
-            gdd: omDay?.gdd,
-            et0Mm: omDay?.et0Mm,
-            waterBalanceMm: omDay?.waterBalanceMm,
-          };
-        });
-      }
-    }
-
-    // 2. Cross-check with WeatherAPI ground-station (METAR)
-    if (stationCurrent) {
-      const stationWmo = weatherApiCodeToWmo(stationCurrent.condition?.code);
-      const stationPrecip = Number(stationCurrent.precip_mm ?? 0);
-      if (currentCode < 51 && (stationWmo >= 51 || stationPrecip >= 0.05)) {
-        currentCode = stationWmo >= 51 ? stationWmo : 51;
-        conditionTextOverride = stationCurrent.condition?.text || undefined;
-        reconciledPrecipMm = Math.max(reconciledPrecipMm ?? 0, Number(stationPrecip.toFixed(2)));
-        stationVerified = true;
-      }
-    }
-
-    const meta = getWeatherMeta(currentCode);
-
-    const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
-    const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? current.temperature_2m);
-
     // Use Open-Meteo's apiary-local current time string (e.g. "2026-12-17T08:00")
     // so hourly slicing always matches the apiary's timezone.
+    // Built before MET Norway reconciliation so MET Norway can safely merge Open-Meteo's
+    // soil, VPD, solar, UV, gusts, 80m wind, cloud layers & ET0 curves.
     const apiaryNowStr = typeof current.time === "string" ? current.time : "";
     const currentHourPrefix = apiaryNowStr.length >= 13 ? `${apiaryNowStr.slice(0, 13)}:00` : "";
 
@@ -1255,6 +1137,126 @@ async function fetchFromOpenMeteo(
         });
       }
     }
+
+    // 1. MET Norway (Yr.no) runs PRIMARY current weather (temp, humidity, wind, pressure, cloud, rain, sky)
+    // while Open-Meteo supplies rich agronomy/soil/VPD/ET₀/UV/sunrise/sunset/AQI & fallback curves.
+    let metNoTempC: number | undefined;
+    let metNoHumidity: number | undefined;
+    let metNoWindKph: number | undefined;
+    let metNoWindDeg: number | undefined;
+    let metNoPressureHpa: number | undefined;
+    let metNoCloudPct: number | undefined;
+    let metNoHourly: HourlyWeatherItem[] | undefined;
+    let metNoDaily: DailyWeatherItem[] | undefined;
+
+    if (metNoCurrent) {
+      metNoVerified = true;
+      if (typeof metNoCurrent.temperature_c === "number") metNoTempC = Math.round(metNoCurrent.temperature_c);
+      if (typeof metNoCurrent.humidity_pct === "number") metNoHumidity = Math.round(metNoCurrent.humidity_pct);
+      if (typeof metNoCurrent.wind_kph === "number") metNoWindKph = Number(metNoCurrent.wind_kph.toFixed(1));
+      if (typeof metNoCurrent.wind_from_direction === "number") metNoWindDeg = metNoCurrent.wind_from_direction;
+      if (typeof metNoCurrent.pressure_msl_hpa === "number") metNoPressureHpa = Number(metNoCurrent.pressure_msl_hpa.toFixed(1));
+      if (typeof metNoCurrent.cloud_pct === "number") metNoCloudPct = Math.round(metNoCurrent.cloud_pct);
+
+      const metMapped = metNoSymbolToWmo(metNoCurrent.symbol_code);
+      const metPrecip = Number(metNoCurrent.precipitation_1h_mm ?? 0);
+      if (metMapped) {
+        currentCode = metMapped.code;
+        conditionTextOverride = metMapped.text;
+      }
+      if (metPrecip >= 0.05) {
+        reconciledPrecipMm = Number(metPrecip.toFixed(2));
+        if (currentCode < 51) {
+          currentCode = metPrecip >= 0.5 ? 61 : 51;
+          conditionTextOverride = getWeatherMeta(currentCode).text;
+        }
+      }
+
+      // Format MET Norway hourly timestamps into the apiary's local timezone offset
+      // AND merge Open-Meteo's full hourly soil, VPD, solar, UV, gusts, 80m wind, cloud layers & ET0!
+      const utcOffsetSec = typeof data.utc_offset_seconds === "number" ? data.utc_offset_seconds : 0;
+      const omByHour = new Map<string, HourlyWeatherItem>();
+      for (const omSlot of hourlyItems) {
+        omByHour.set(omSlot.time, omSlot);
+      }
+      if (Array.isArray(metNoCurrent.hourly) && metNoCurrent.hourly.length > 0) {
+        metNoHourly = metNoCurrent.hourly.slice(0, 24).map((mh: any, hIdx: number) => {
+          const parsedMs = Date.parse(mh.time);
+          const localDate = Number.isFinite(parsedMs) ? new Date(parsedMs + utcOffsetSec * 1000) : null;
+          const hh = localDate ? String(localDate.getUTCHours()).padStart(2, "0") : "00";
+          const mm = localDate ? String(localDate.getUTCMinutes()).padStart(2, "0") : "00";
+          const timeKey = `${hh}:${mm}`;
+          const localHour = localDate ? localDate.getUTCHours() : 12;
+          const sym = metNoSymbolToWmo(mh.symbol_code);
+          const omSlot = omByHour.get(timeKey) || hourlyItems[hIdx];
+          return {
+            ...(omSlot || {}),
+            time: timeKey,
+            temp: typeof mh.temperature_c === "number" ? Math.round(mh.temperature_c) : (omSlot?.temp ?? Math.round(current.temperature_2m)),
+            code: sym?.code ?? omSlot?.code ?? currentCode,
+            conditionText: sym?.text ?? omSlot?.conditionText,
+            windKph: typeof mh.wind_kph === "number" ? Number(mh.wind_kph.toFixed(1)) : omSlot?.windKph,
+            windDir: windDegreeToCardinal(mh.wind_from_direction) ?? omSlot?.windDir,
+            humidity: typeof mh.humidity_pct === "number" ? Math.round(mh.humidity_pct) : omSlot?.humidity,
+            pressureMslHpa: typeof mh.pressure_msl_hpa === "number" ? Number(mh.pressure_msl_hpa.toFixed(1)) : omSlot?.pressureMslHpa,
+            cloudPct: typeof mh.cloud_pct === "number" ? Math.round(mh.cloud_pct) : omSlot?.cloudPct,
+            precipMm: typeof mh.precipitation_mm === "number" ? Number(mh.precipitation_mm.toFixed(2)) : omSlot?.precipMm,
+            isDay: omSlot?.isDay ?? (localHour >= 6 && localHour <= 18),
+          };
+        });
+      }
+
+      if (Array.isArray(metNoCurrent.daily) && metNoCurrent.daily.length > 0) {
+        metNoDaily = metNoCurrent.daily.slice(0, 7).map((md: any, dIdx: number) => {
+          const dateObj = parseDateSafe(md.date);
+          const dayLabel = dIdx === 0 ? "Today" : dIdx === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
+          const sym = metNoSymbolToWmo(md.symbol_code);
+          const omDay = dailyItems[dIdx];
+          return {
+            day: dayLabel,
+            date: md.date,
+            min: Math.round(md.min_c),
+            max: Math.round(md.max_c),
+            apparentMin: omDay?.apparentMin,
+            apparentMax: omDay?.apparentMax,
+            code: sym?.code ?? omDay?.code ?? currentCode,
+            conditionText: sym?.text ?? omDay?.conditionText,
+            rainMm: typeof md.rain_mm === "number" ? Number(md.rain_mm.toFixed(1)) : omDay?.rainMm,
+            precipitationHours: omDay?.precipitationHours,
+            maxWindKph: typeof md.max_wind_kph === "number" ? Number(md.max_wind_kph.toFixed(1)) : omDay?.maxWindKph,
+            maxGustKph: omDay?.maxGustKph,
+            dominantWindDir: omDay?.dominantWindDir,
+            chanceOfRain: omDay?.chanceOfRain,
+            uv: omDay?.uv,
+            sunrise: omDay?.sunrise,
+            sunset: omDay?.sunset,
+            daylightHours: omDay?.daylightHours,
+            sunshineHours: omDay?.sunshineHours,
+            shortwaveRadiationMj: omDay?.shortwaveRadiationMj,
+            gdd: omDay?.gdd,
+            et0Mm: omDay?.et0Mm,
+            waterBalanceMm: omDay?.waterBalanceMm,
+          };
+        });
+      }
+    }
+
+    // 2. Cross-check with WeatherAPI ground-station (METAR)
+    if (stationCurrent) {
+      const stationWmo = weatherApiCodeToWmo(stationCurrent.condition?.code);
+      const stationPrecip = Number(stationCurrent.precip_mm ?? 0);
+      if (currentCode < 51 && (stationWmo >= 51 || stationPrecip >= 0.05)) {
+        currentCode = stationWmo >= 51 ? stationWmo : 51;
+        conditionTextOverride = stationCurrent.condition?.text || undefined;
+        reconciledPrecipMm = Math.max(reconciledPrecipMm ?? 0, Number(stationPrecip.toFixed(2)));
+        stationVerified = true;
+      }
+    }
+
+    const meta = getWeatherMeta(currentCode);
+
+    const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
+    const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? current.temperature_2m);
 
     const currentPressureHpa =
       typeof current.pressure_msl === "number" ? Number(current.pressure_msl.toFixed(1)) : undefined;

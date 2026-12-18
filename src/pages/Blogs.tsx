@@ -4,20 +4,12 @@ import {
   BookOpen,
   Calendar,
   Clock,
-  User,
   ArrowRight,
   ArrowLeft,
   Search,
-  Tag,
   Share2,
-  Sparkles,
   Leaf,
-  Activity,
-  CheckCircle2,
   Cpu,
-  ChevronRight,
-  Eye,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +17,6 @@ import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import beeyieldLogo from "@/assets/beeyield-logo.png";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { BLOG_POSTS, type BlogPost } from "@/data/blogPosts";
 import SEO from "@/components/SEO";
@@ -155,16 +146,18 @@ export default function BlogsPage() {
           {/* Breadcrumb and Back button */}
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <button
+              type="button"
               onClick={handleBackToList}
-              className="inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground bg-muted/60 hover:bg-muted px-4 py-2 rounded-xl transition-all border border-border/50"
+              className="inline-flex items-center min-h-[36px] gap-2 text-xs font-bold text-muted-foreground hover:text-foreground bg-muted/60 hover:bg-muted px-4 py-2 rounded-xl transition-all border border-border/50"
             >
               <ArrowLeft className="w-4 h-4" /> Back to All Articles ({BLOG_POSTS.length})
             </button>
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => copyShareLink(activePost)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
+                className="inline-flex items-center min-h-[36px] gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
                 title="Share article"
               >
                 <Share2 className="w-3.5 h-3.5" /> Share
@@ -412,10 +405,11 @@ export default function BlogsPage() {
               {allTags.map((tag) => (
                 <button
                   key={tag}
+                  type="button"
                   onClick={() => setSelectedTag(tag)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                  className={`inline-flex items-center min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                     selectedTag === tag
-                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20"
+                      ? "bg-beeyield-green text-white shadow-md shadow-beeyield-green/20"
                       : "bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                   }`}
                 >
@@ -582,10 +576,10 @@ export default function BlogsPage() {
                 Whether you grow mango, oranges, citrus, maize, vegetables, beans or sunflower in Makueni, our intelligent hive precision pollination teams deliver verified yield improvements.
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-3.5">
               <Button
                 size="lg"
-                className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 px-8 shadow-xl shadow-emerald-900/20"
+                className="shadow-xl shadow-beeyield-green/20"
                 asChild
               >
                 <a href="mailto:info@beeyield.com">Book an Orchard Consultation</a>
@@ -593,7 +587,7 @@ export default function BlogsPage() {
               <Button
                 size="lg"
                 variant="outline"
-                className="rounded-full border-border hover:bg-muted font-bold h-12 px-8"
+                className="border-border hover:bg-muted text-foreground"
                 asChild
               >
                 <Link to="/about">Read Our Story (Dec 2020–2026)</Link>

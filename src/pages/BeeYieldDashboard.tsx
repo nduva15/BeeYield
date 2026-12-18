@@ -27,7 +27,8 @@ import { NavItem } from '@/components/beeyield/DashboardSidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { useSettings } from '@/contexts/SettingsContext';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { SUPER_ADMIN_EMAIL, isSoleAdminEmail } from '@/config/constants';
+import { ShopAccountBeeYieldNotice } from '@/components/auth/ProtectedRoute';
 import {
     clearBeeYieldPendingOnboarding,
     getBeeYieldOnboardingProfile,
@@ -99,14 +100,24 @@ const WhatsAppHubView = lazyWithRetry(() => import('@/components/beeyield/WhatsA
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
 const BeeYieldDashboard: React.FC = () => {
-    const { user, loading: authLoading, signOut, beeyieldUser } = useAuth();
+    const {
+        loading: authLoading,
+        signOut,
+        beeyieldUser,
+        beeyieldSession,
+        shopUser,
+        shopSession,
+        beeyieldAccess,
+        beeyieldAccessLoading,
+        refreshBeeYieldAccess,
+    } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const { t } = useLanguage();
     const { moduleFlags } = useSettings();
-    const effectiveUser = beeyieldUser || user;
-    const effectiveEmail = beeyieldUser?.email || user?.email;
+    const effectiveUser = beeyieldUser;
+    const effectiveEmail = beeyieldUser?.email;
 
     const isDirectAiRoute = location.pathname === '/beeyield-ai' || location.pathname === '/assistant';
     const [activeTab, setActiveTab] = React.useState(() => {
@@ -210,7 +221,7 @@ const BeeYieldDashboard: React.FC = () => {
     }, [setSearchParams]);
 
     const handleLogout = async () => {
-        await signOut();
+        await signOut('beeyield');
         navigate('/shop');
         toast.success(t('disconnected_success'));
     };
@@ -427,11 +438,24 @@ const BeeYieldDashboard: React.FC = () => {
         }
     };
 
-    if (authLoading) return <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center gap-4 p-0 md:p-0 -m-4 md:-m-6"><img src="/logo.png" alt="Loading..." className="h-16 w-auto animate-pulse" /></BeeYieldPageShell>;
+    if (authLoading || beeyieldAccessLoading) return <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center gap-4 p-0 md:p-0 -m-4 md:-m-6"><img src="/logo.png" alt="Loading..." className="h-16 w-auto animate-pulse" /></BeeYieldPageShell>;
 
-    const isBeeYieldActive = Boolean(effectiveUser) || !!user?.user_metadata?.beeyield_active || (Boolean(effectiveEmail) && effectiveEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) || !!beeyieldUser;
+    const isBeeYieldActive = Boolean(beeyieldUser) && (isSoleAdminEmail(beeyieldUser?.email) || beeyieldAccess === true);
 
-    if (!effectiveUser || !isBeeYieldActive) {
+    if (!isBeeYieldActive) {
+        if (beeyieldUser || shopUser) {
+            return (
+                <ShopAccountBeeYieldNotice
+                    email={beeyieldUser?.email || shopUser?.email}
+                    accessToken={beeyieldSession?.access_token || shopSession?.access_token}
+                    hasBeeYieldSession={Boolean(beeyieldUser)}
+                    onActivated={async () => {
+                        await refreshBeeYieldAccess();
+                    }}
+                />
+            );
+        }
+
         return (
             <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center p-8 font-sans text-foreground antialiased">
                 <div className="max-w-lg w-full text-center space-y-8">

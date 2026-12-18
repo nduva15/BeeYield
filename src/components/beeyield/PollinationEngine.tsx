@@ -499,7 +499,7 @@ const PollinationEngine: React.FC<PollinationEngineProps> = ({
   }, [cropRequirements, selectedCrop]);
 
   const targetFpa = React.useMemo(
-    () => resolveTargetFpa(selectedCrop || activeApiary?.forage_type, cropRequirements),
+    () => resolveTargetFpa(selectedCrop || activeApiary?.forage_type, cropRequirements) ?? 8,
     [activeApiary?.forage_type, cropRequirements, selectedCrop],
   );
 
@@ -1278,7 +1278,7 @@ Required sections:
               <p className="text-xs text-muted-foreground">Florage-weighted precision model · scenario comparison · AI deployment plan</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center">
+          <button type="button" onClick={onClose} className="w-9 h-9 rounded-xl border border-border hover:border-primary/50 flex items-center justify-center">
             <X className="w-4 h-4" />
           </button>
         </div>

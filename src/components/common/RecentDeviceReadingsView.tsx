@@ -10,12 +10,10 @@ import {
   BatteryCharging,
   Wifi,
   Activity,
-  ShieldCheck,
   CheckCircle2,
   Copy,
   Check,
   Radio,
-  Sparkles,
   Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,10 +39,16 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
 
   const handleCopySerial = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(reading.serial);
-      setCopied(true);
-      toast.success(`Copied serial ${reading.serial}`);
-      setTimeout(() => setCopied(false), 2000);
+      navigator.clipboard
+        .writeText(reading.serial)
+        .then(() => {
+          setCopied(true);
+          toast.success(`Copied serial ${reading.serial}`);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => {
+          toast.error("Could not copy serial number to clipboard");
+        });
     }
   };
 

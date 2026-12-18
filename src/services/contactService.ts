@@ -1,5 +1,5 @@
 import { supabase, supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
-import { apiPost, apiGet, apiPatch } from "./api";
+import { API_V1_URL, apiPost, apiGet, apiPatch } from "./api";
 
 /** Helper to get a working supabase client */
 const getSupabase = () => {
@@ -14,7 +14,7 @@ export interface ContactSubmission {
     city: string;
     state: string;
     country: string;
-    inquiry_type: "grower" | "beekeeper" | "general" | "diseases" | "In-Land Technology" | "In-Hive Technology";
+    inquiry_type: "grower" | "beekeeper" | "general" | "diseases" | "partner" | "panda-miti" | "careers" | "In-Land Technology" | "In-Hive Technology";
     company?: string;
     farm_name?: string;
     apiary_name?: string;
@@ -67,6 +67,17 @@ export interface ContactMessage {
     message: string;
 }
 
+export interface CareerApplicationInput {
+    job_id?: string;
+    job_title?: string;
+    full_name: string;
+    email: string;
+    phone?: string;
+    linkedin_url?: string;
+    cover_letter?: string;
+    resume?: File | null;
+}
+
 /** Contact message row returned from DB */
 export interface ContactMessageRow {
     id: string;
@@ -96,6 +107,7 @@ const TABLE_TO_ENDPOINT: Record<string, string> = {
     pollination_requests: "/contact/pollination",
     newsletter_subscribers: "/contact/newsletter",
     contact_messages: "/contact/message",
+    job_applications: "/careers/apply",
 };
 
 type QueuedContactSubmission = {
@@ -438,5 +450,159 @@ export const updateContactMessageStatus = async (messageId: string, status: "new
     } catch (error) {
         console.error("Error updating message status:", error);
         throw error;
+    }
+};
+
+/** Submit a career / job application (supports FormData with PDF resume or JSON, with Supabase fallback). */
+export const submitCareerApplication = async (
+    input: CareerApplicationInput | FormData,
+): Promise<ContactServiceResponse> => {
+    const url = `${API_V1_URL}/careers/apply`;
+
+    const extractFallbackFields = () => {
+        if (typeof FormData !== "undefined" && input instanceof FormData) {
+            const resumeVal = input.get("resume");
+            const resumeFile = typeof File !== "undefined" && resumeVal instanceof File ? resumeVal : null;
+            return {
+                job_id: String(input.get("job_id") || "").trim() || undefined,
+                job_title: String(input.get("job_title") || "").trim() || "General Application",
+                full_name: String(input.get("full_name") || "").trim(),
+                email: String(input.get("email") || "").trim(),
+                phone: String(input.get("phone") || "").trim() || "N/A",
+                linkedin_url: String(input.get("linkedin_url") || "").trim() || undefined,
+                cover_letter: String(input.get("cover_letter") || "").trim() || undefined,
+                resume_filename: resumeFile?.name,
+                resume_content_type: resumeFile?.type,
+                resume_size_bytes: resumeFile?.size,
+            };
+        }
+
+        const data = input as CareerApplicationInput;
+        return {
+            job_id: data.job_id,
+            job_title: data.job_title || "General Application",
+            full_name: data.full_name.trim(),
+            email: data.email.trim(),
+            phone: data.phone?.trim() || "N/A",
+            linkedin_url: data.linkedin_url?.trim() || undefined,
+            cover_letter: data.cover_letter?.trim() || undefined,
+            resume_filename: data.resume?.name,
+            resume_content_type: data.resume?.type,
+            resume_size_bytes: data.resume?.size,
+        };
+    };
+
+    try {
+        let body: BodyInit;
+        const headers: Record<string, string> = {};
+
+        if (typeof FormData !== "undefined" && input instanceof FormData) {
+            body = input;
+        } else {
+            const data = input as CareerApplicationInput;
+            if (data.resume) {
+                const fd = new FormData();
+                if (data.job_id) fd.append("job_id", data.job_id);
+                if (data.job_title) fd.append("job_title", data.job_title);
+                fd.append("full_name", data.full_name);
+                fd.append("email", data.email);
+                if (data.phone) fd.append("phone", data.phone);
+                if (data.linkedin_url) fd.append("linkedin_url", data.linkedin_url);
+                if (data.cover_letter) fd.append("cover_letter", data.cover_letter);
+                fd.append("resume", data.resume);
+                body = fd;
+            } else {
+                headers["Content-Type"] = "application/json";
+                body = JSON.stringify({
+                    job_id: data.job_id,
+                    job_title: data.job_title,
+                    full_name: data.full_name,
+                    email: data.email,
+                    phone: data.phone,
+                    linkedin_url: data.linkedin_url,
+                    cover_letter: data.cover_letter,
+                });
+            }
+        }
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers,
+            body,
+            signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+            const err = new Error(errorData.detail || errorData.message || `API Error: ${response.status}`) as FallbackError;
+            err.status = response.status;
+            err.responseBody = errorData;
+            throw err;
+        }
+
+        return (await response.json()) as ContactServiceResponse;
+    } catch (apiError) {
+        if (shouldUseSupabaseFallback(apiError)) {
+            console.info("[ContactService] Backend API unavailable, using Supabase fallback for career application.");
+            const fields = extractFallbackFields();
+            const parts = fields.full_name.split(/\s+/);
+            const firstName = parts[0] || fields.full_name || "Applicant";
+            const lastName = parts.slice(1).join(" ") || "Applicant";
+
+            const client = getSupabase();
+            let inserted = false;
+            if (client) {
+                try {
+                    const { error } = await (client as any).from("job_applications").insert({
+                        job_id: fields.job_id,
+                        job_title: fields.job_title,
+                        full_name: fields.full_name,
+                        email: fields.email,
+                        phone: fields.phone,
+                        linkedin_url: fields.linkedin_url,
+                        cover_letter: fields.cover_letter,
+                        resume_filename: fields.resume_filename,
+                        status: "new",
+                    });
+                    if (!error) inserted = true;
+                } catch {
+                    inserted = false;
+                }
+            }
+
+            if (!inserted) {
+                await insertFallbackRow("contact_submissions", {
+                    first_name: firstName,
+                    last_name: lastName,
+                    name: fields.full_name,
+                    email: fields.email,
+                    phone: fields.phone,
+                    city: "Nairobi",
+                    state: "Nairobi",
+                    country: "Kenya",
+                    inquiry_type: "careers",
+                    topic: `Career Application — ${fields.job_title}`,
+                    subject: `CAREERS: ${fields.job_title}`,
+                    message: [
+                        `Role: ${fields.job_title}`,
+                        fields.job_id ? `Job ID: ${fields.job_id}` : null,
+                        fields.linkedin_url ? `LinkedIn: ${fields.linkedin_url}` : null,
+                        fields.resume_filename ? `Resume: ${fields.resume_filename}` : null,
+                        fields.cover_letter || null,
+                    ]
+                        .filter(Boolean)
+                        .join("\n"),
+                    status: "new",
+                });
+            }
+
+            return {
+                status: "success",
+                message: "Application received! We will review your details and contact you shortly.",
+            };
+        }
+
+        console.error("Error submitting career application:", apiError);
+        throw apiError;
     }
 };

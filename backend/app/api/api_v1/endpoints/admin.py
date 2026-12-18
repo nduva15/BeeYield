@@ -1,4 +1,5 @@
 import logging
+import os
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 
 logger = logging.getLogger(__name__)
@@ -9,6 +10,7 @@ from app.services.account_relink_service import relink_beeyield_account
 from app.services import traceability_service
 from app.services.traceability_batch_service import get_all_batch_views, sync_public_batch_from_harvest
 from app.core import security
+from app.core.config import settings
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -51,21 +53,64 @@ async def _resolve_admin_hive_context(hive_id: str, token: Optional[str]) -> dic
 
 # --- Security Helpers ---
 
-def check_admin_role(current_user: dict = Depends(security.get_current_user)):
+_ADMIN_ROLES = frozenset({"admin", "superadmin", "super_admin"})
+
+
+async def check_admin_role(current_user: dict = Depends(security.get_current_user)):
     """
-    Ensure the current user has admin or superadmin role.
+    Ensure the current user has server-verified admin privileges.
+    Never trusts client-writable `user_metadata.role`; checks `app_metadata.role`,
+    verified sole admin email, `public.profiles.role`, or `public.admin_users`.
     """
-    user_metadata = current_user.get("user_metadata", {})
-    app_metadata = current_user.get("app_metadata", {})
-    
-    role = user_metadata.get("role") or app_metadata.get("role")
-    
-    if role not in ["admin", "superadmin", "super_admin"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have administrative privileges."
+    app_metadata = current_user.get("app_metadata") if isinstance(current_user.get("app_metadata"), dict) else {}
+    user_metadata = current_user.get("user_metadata") if isinstance(current_user.get("user_metadata"), dict) else {}
+
+    app_role = str(app_metadata.get("role") or "").strip().lower()
+    if app_role in _ADMIN_ROLES:
+        return current_user
+
+    email = str(current_user.get("email") or "").strip().lower()
+    sole_admin = (
+        os.getenv("ADMIN_EMAIL")
+        or os.getenv("SUPER_ADMIN_EMAIL")
+        or getattr(settings, "ADMIN_EMAIL", "timothynduva349@gmail.com")
+        or "timothynduva349@gmail.com"
+    ).strip().lower()
+    email_verified = bool(
+        current_user.get("email_confirmed_at")
+        or current_user.get("confirmed_at")
+        or app_metadata.get("email_verified") is True
+        or user_metadata.get("email_verified") is True
+    )
+    if email and email == sole_admin and email_verified:
+        return current_user
+
+    uid = str(current_user.get("sub") or current_user.get("id") or "").strip()
+    if uid and getattr(settings, "SUPABASE_SERVICE_ROLE_KEY", None):
+        prof_rows = await db_select(
+            "profiles",
+            columns="role",
+            filters={"id": uid},
+            limit=1,
+            token=settings.SUPABASE_SERVICE_ROLE_KEY,
         )
-    return current_user
+        if prof_rows and str(prof_rows[0].get("role") or "").strip().lower() in _ADMIN_ROLES:
+            return current_user
+
+        admin_rows = await db_select(
+            "admin_users",
+            columns="user_id",
+            filters={"user_id": uid},
+            limit=1,
+            token=settings.SUPABASE_SERVICE_ROLE_KEY,
+        )
+        if admin_rows:
+            return current_user
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have administrative privileges."
+    )
 
 def get_token(request: Request) -> Optional[str]:
     """Extract raw token from Authorization header"""
@@ -76,6 +121,7 @@ def get_token(request: Request) -> Optional[str]:
 
 # --- Schemas ---
 class VariantCreate(BaseModel):
+    id: Optional[str] = None
     size: str
     price_kes: float
     stock_quantity: int
@@ -264,19 +310,75 @@ async def create_product(
 
 @router.put("/products/{product_id}", response_model=dict[str, Any])
 async def update_product(
-    product_id: str, 
+    product_id: str,
     product_in: ProductUpdate,
     current_admin: dict = Depends(check_admin_role),
     token: Optional[str] = Depends(get_token)
 ):
     """
-    Update a product. Requires admin.
+    Update a product and its variants (pricing/stock). Requires admin.
     """
     data = product_in.dict(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
-        
-    result = await db_update("products", data, {"id": product_id}, token=token)
+
+    svc_token = token or settings.SUPABASE_SERVICE_ROLE_KEY
+    variants_data = data.pop("variants", None)
+    price_kes = data.pop("price_kes", None)
+    stock_quantity = data.pop("stock_quantity", None)
+
+    result: dict[str, Any] = {"success": True, "data": []}
+    if data:
+        result = await db_update("products", data, {"id": product_id}, token=svc_token)
+
+    existing_variants = await db_select(
+        "product_variants",
+        filters={"product_id": product_id},
+        token=svc_token,
+    )
+
+    if variants_data is not None:
+        by_id = {str(v.get("id")): v for v in existing_variants if v.get("id")}
+        by_size = {str(v.get("size") or "").strip().lower(): v for v in existing_variants}
+        for v in variants_data:
+            v_id = str(v.get("id") or "").strip()
+            v_size = str(v.get("size") or "Standard").strip()
+            target_variant = by_id.get(v_id) or by_size.get(v_size.lower())
+            variant_fields = {
+                "size": v_size,
+                "price_kes": float(v.get("price_kes") or 0),
+                "stock_quantity": int(v.get("stock_quantity") or 0),
+                "is_available": bool(v.get("is_available", True)),
+            }
+            if target_variant and target_variant.get("id"):
+                await db_update("product_variants", variant_fields, {"id": target_variant["id"]}, token=svc_token)
+            else:
+                await db_insert("product_variants", {"product_id": product_id, **variant_fields}, token=svc_token)
+    elif price_kes is not None or stock_quantity is not None:
+        patch: dict[str, Any] = {}
+        if price_kes is not None:
+            patch["price_kes"] = float(price_kes)
+        if stock_quantity is not None:
+            patch["stock_quantity"] = int(stock_quantity)
+            patch["is_available"] = int(stock_quantity) > 0
+        if existing_variants:
+            await db_update("product_variants", patch, {"id": existing_variants[0]["id"]}, token=svc_token)
+        else:
+            await db_insert(
+                "product_variants",
+                {
+                    "product_id": product_id,
+                    "size": "Standard",
+                    "price_kes": float(price_kes or 0),
+                    "stock_quantity": int(stock_quantity or 0),
+                    "is_available": True,
+                },
+                token=svc_token,
+            )
+
+    updated_variants = await db_select("product_variants", filters={"product_id": product_id}, token=svc_token)
+    if isinstance(result, dict):
+        result["variants"] = updated_variants
     return result
 
 @router.delete("/products/{product_id}")
@@ -626,7 +728,7 @@ async def get_admin_stats(current_admin: dict = Depends(check_admin_role), token
             from app.blockchain.honey_chain import honey_blockchain
             hives = [b["data"] for b in honey_blockchain.search_by_type(honey_blockchain.BlockType.HIVE_REGISTRATION)]
 
-        total_revenue = sum(float(o.get("total_amount", 0)) for o in orders if o.get("status") != "cancelled")
+        total_revenue = sum(float(o.get("total_kes") or 0) for o in orders if o.get("status") != "cancelled")
         total_honey_kg = sum(
             float(
                 b.get("quantity_kg", 0)
@@ -1055,8 +1157,9 @@ async def delete_harvest_admin(
 @router.delete("/danger/clear-traceability")
 async def clear_all_traceability(current_admin: dict = Depends(check_admin_role), token: Optional[str] = Depends(get_token)):
     """Wipe all traceability data from DB. Use with caution!"""
-    email = current_admin.get('email', '').lower()
-    is_super = current_admin.get('role') == 'super_admin' or email in ['timothy.mathuva@strathmore.edu', 'timothynduva349@gmail.com']
+    app_metadata = current_admin.get("app_metadata") if isinstance(current_admin.get("app_metadata"), dict) else {}
+    email = str(current_admin.get('email') or '').strip().lower()
+    is_super = str(app_metadata.get('role') or '').strip().lower() == 'super_admin' or email in ['timothy.mathuva@strathmore.edu', 'timothynduva349@gmail.com']
     
     if not is_super:
         raise HTTPException(status_code=403, detail="Super-admin privileges required for this action.")

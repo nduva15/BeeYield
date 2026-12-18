@@ -568,11 +568,11 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
 
       {/* Multi-Frame Inspection Aggregator (Quick: 1 frame vs Complete: 3 frames) */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={inspectionMode}
             onChange={(e) => setInspectionMode(e.target.value as "quick" | "complete")}
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-800"
+            className="h-9 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-800"
           >
             <option value="quick">
               {isSw ? "Ukaguzi wa Haraka (Fremu 1)" : "Quick Inspection (1 Central Frame)"}
@@ -584,7 +584,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
           <button
             type="button"
             onClick={() => setSessionFrames((prev) => [...prev, analysis])}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-stone-800"
+            className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3 text-xs font-semibold text-white hover:bg-stone-800"
           >
             <Plus className="h-3.5 w-3.5" />
             {isSw ? "Ongeza kwenye Ukaguzi" : "Add Side to Inspection"}
@@ -593,7 +593,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
             type="button"
             onClick={() => void handleSaveToTimeline()}
             disabled={isSavingTimeline}
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+            className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" />
             {isSw ? "Hifadhi Historia" : "Save to Hive Timeline"}
@@ -601,7 +601,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
           <button
             type="button"
             onClick={handlePrintCertificate}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+            className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100"
           >
             <Award className="h-3.5 w-3.5" />
             {isSw ? "Cheti cha Uchavushaji (PDF)" : "Pollination Certificate (PDF)"}
@@ -610,7 +610,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
             <button
               type="button"
               onClick={() => setSessionFrames([])}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs text-stone-600 hover:bg-stone-100"
+              className="h-9 inline-flex items-center gap-1 rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-stone-600 hover:bg-stone-100"
             >
               <Trash2 className="h-3 w-3" />
               Clear ({sessionFrames.length})

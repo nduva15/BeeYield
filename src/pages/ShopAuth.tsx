@@ -4,7 +4,6 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCart } from '@/contexts/CartContext';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import {
@@ -32,7 +31,6 @@ const ShopAuth: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, loading: authLoading } = useAuth();
-    const { items } = useCart();
     const authMode = React.useMemo<AuthMode>(() => {
         const params = new URLSearchParams(location.search);
         const mode = params.get('mode') as AuthMode | null;
@@ -51,20 +49,23 @@ const ShopAuth: React.FC = () => {
     const justVerified = pageParams.get('verified') === '1';
     const verifyRequired = pageParams.get('verify_required') === '1';
 
+    const resolvedReturnTo = React.useMemo(() => {
+        const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+        const fromPath =
+            fromState?.pathname && fromState.pathname.startsWith('/') && !fromState.pathname.startsWith('//')
+                ? `${fromState.pathname}${fromState.search || ''}`
+                : null;
+        if (fromPath) return fromPath;
+        const redirect = new URLSearchParams(location.search).get('redirect');
+        if (redirect === 'checkout') return '/checkout';
+        return '/shop-dashboard';
+    }, [location.state, location.search]);
+
     useEffect(() => {
         if (user && isEmailVerifiedUser(user) && !authLoading) {
-            const params = new URLSearchParams(location.search);
-            const redirect = params.get('redirect');
-
-            if (redirect === 'checkout') {
-                navigate('/shop-dashboard?tab=checkout');
-            } else if (items.length > 0) {
-                navigate('/shop-dashboard?tab=checkout');
-            } else {
-                navigate('/shop-dashboard');
-            }
+            navigate(resolvedReturnTo, { replace: true });
         }
-    }, [user, authLoading, items, navigate, location.search]);
+    }, [user, authLoading, navigate, resolvedReturnTo]);
 
     if (authLoading) {
         return (
@@ -148,6 +149,7 @@ const ShopAuth: React.FC = () => {
                                                 onSuccess={() => {}} // Hook handles redirection
                                                 onSwitchToRegister={() => setAuthMode('register')}
                                                 onForgotPassword={() => setAuthMode('forgot-password')}
+                                                returnTo={resolvedReturnTo}
                                             />
                                         </motion.div>
                                     )}
@@ -157,6 +159,7 @@ const ShopAuth: React.FC = () => {
                                             <ShopRegisterForm
                                                 onSuccess={() => setAuthMode('login')}
                                                 onSwitchToLogin={() => setAuthMode('login')}
+                                                returnTo={resolvedReturnTo}
                                             />
                                         </motion.div>
                                     )}

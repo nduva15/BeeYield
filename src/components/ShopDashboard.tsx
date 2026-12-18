@@ -9,20 +9,26 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, startTransition } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   X, ShoppingBag, Plus, Search, Trash2, CreditCard, Package, Truck,
   Loader2, Save, MapPin, RefreshCw,
   CheckCircle2, Clock, ChevronRight, ChevronDown, Layers, FileDown,
   ExternalLink, User, Heart, HelpCircle, Tag,
-  Eye, ArrowRight, Lock, ShieldCheck, MessageSquare, Send, Edit3,
+  Eye, ArrowRight, ArrowLeft, Home, Lock, ShieldCheck, MessageSquare, Send, Edit3,
   SlidersHorizontal, Sparkles, Check, AlertCircle,
   LogIn, LogOut, Database, UserCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useShopAuth, ShopAuthProvider, ShopAuthContext, defaultShopAuthContext } from "@/hooks/use-shop-auth";
+import { useCart } from "@/contexts/CartContext";
+import { useWishlist, type WishlistItem } from "@/contexts/WishlistContext";
 import ShopAuthModal from "@/components/ShopAuthModal";
 import ShopCardWidget from "@/components/ShopCardWidget";
+import { StripeCardForm } from "@/components/payments/StripeCardForm";
+import { StripeEmbeddedCheckoutForm } from "@/components/payments/StripeEmbeddedCheckoutForm";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -46,22 +52,19 @@ import {
   addPaymentMethod,
   updatePaymentMethod,
   deletePaymentMethod,
-  getWishlist,
-  toggleWishlist,
   initializeCheckout,
   cancelOrder,
   validateCoupon,
+  getOrder,
   getOrderTracking,
   getCustomerProfile,
   updateCustomerProfile,
   getSupportTickets,
   submitSupportTicket,
-  DEFAULT_PRODUCTS,
   type Product,
   type Order,
   type Address,
   type PaymentMethod,
-  type WishlistItem,
   type CheckoutOrder,
   type CustomerProfileData,
   type SupportTicket,
@@ -89,12 +92,45 @@ type TabType =
   | "profile"
   | "support";
 
+const VALID_TABS = new Set<TabType>([
+  "overview",
+  "orders",
+  "products",
+  "checkout",
+  "addresses",
+  "payments",
+  "wishlist",
+  "profile",
+  "support",
+]);
+
+function formatSafeEstimatedDelivery(value?: string): string {
+  if (!value || !value.trim()) return "Pending dispatch";
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toLocaleDateString();
+    }
+  }
+  return trimmed;
+}
+
+function formatSafeDate(value?: string): string {
+  if (!value) return "—";
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) return value;
+  return new Date(parsed).toLocaleDateString();
+}
+
 function ShopDashboardInner({
   isOpen = true,
   onClose,
   embedded = false,
   initialTab = "overview",
 }: ShopDashboardProps) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user: beeyieldUser, profile: beeyieldProfile } = useAuth();
   const {
     shopUser,
@@ -102,6 +138,23 @@ function ShopDashboardInner({
     signOut: shopSignOut,
     isDedicatedBackend,
   } = useShopAuth();
+  const {
+    items: cart,
+    addToCart: cartAddToCart,
+    removeFromCart: cartRemoveFromCart,
+    updateQuantity: cartUpdateQuantity,
+    clearCart: cartClearCart,
+    getTotalPrice,
+  } = useCart();
+  const {
+    items: wishlist,
+    toggleWishlist: contextToggleWishlist,
+    isInWishlist,
+  } = useWishlist();
+
+  const hasStripePublishableKey = Boolean(
+    (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "").trim().startsWith("pk_")
+  );
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">("signin");
@@ -175,7 +228,14 @@ function ShopDashboardInner({
       : beeyieldProfile;
   }, [shopUser, beeyieldProfile]);
 
-  const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
+  const urlTabParam = searchParams.get("tab") as TabType | null;
+  const urlTrackParam = searchParams.get("track");
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    if (urlTrackParam) return "orders";
+    if (urlTabParam && VALID_TABS.has(urlTabParam)) return urlTabParam;
+    if (VALID_TABS.has(initialTab as TabType)) return initialTab as TabType;
+    return "overview";
+  });
   const [isViewDropdownOpen, setIsViewDropdownOpen] = useState(false);
 
   // Data State
@@ -184,7 +244,6 @@ function ShopDashboardInner({
   const [orders, setOrders] = useState<Order[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
 
   // Customer Profile Backend State
   const [customerProfile, setCustomerProfile] = useState<CustomerProfileData | null>(null);
@@ -252,35 +311,9 @@ function ShopDashboardInner({
   // Expanded Order & Tracking Accordion
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [quickTrackQuery, setQuickTrackQuery] = useState("");
+  const [quickTrackError, setQuickTrackError] = useState<string | null>(null);
   const [trackingResult, setTrackingResult] = useState<Order | null>(null);
-
-  // Cart State (stored locally and synced with checkout)
-  const [cart, setCart] = useState<
-    {
-      productId: string;
-      variantId: string;
-      productName: string;
-      variantSize: string;
-      priceKes: number;
-      quantity: number;
-      image?: string;
-    }[]
-  >(() => {
-    try {
-      const stored = localStorage.getItem("beeyield_customer_cart_v2");
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("beeyield_customer_cart_v2", JSON.stringify(cart));
-    } catch {
-      // non-blocking
-    }
-  }, [cart]);
+  const handledUrlTrackRef = useRef<string | null>(null);
 
   // Checkout State
   const [showCheckoutForm, setShowCheckoutForm] = useState(false);
@@ -301,6 +334,13 @@ function ShopDashboardInner({
     checkoutRequestId?: string;
     idempotencyKey?: string;
   } | null>(null);
+  const [stripeCheckoutOrder, setStripeCheckoutOrder] = useState<{
+    orderId: string;
+    orderNumber: string;
+    amount: number;
+    email?: string;
+    items: { name: string; unit_amount: number; quantity: number }[];
+  } | null>(null);
 
   // Custom Address draft for checkout or Address tab
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
@@ -318,19 +358,10 @@ function ShopDashboardInner({
   });
   const [showAddressForm, setShowAddressForm] = useState(false);
 
-  // Payment Method draft & card vaulting state
+  // Payment Method draft state
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>("");
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentFormType, setPaymentFormType] = useState<"card" | "mpesa">("card");
-  const [cardDraft, setCardDraft] = useState({
-    cardNumber: "",
-    card_holder_name: profile?.full_name || "",
-    expiry: "",
-    cvv: "",
-    brand: "Visa",
-    is_default: true,
-  });
-  const [isSavingCard, setIsSavingCard] = useState(false);
   const [paymentDraft, setPaymentDraft] = useState({
     type: "mpesa" as "mpesa" | "card",
     phone: profile?.phone || "",
@@ -340,91 +371,6 @@ function ShopDashboardInner({
     expiry: "",
     is_default: true,
   });
-
-  const formatCardNumber = (value: string) => {
-    const raw = value.replace(/\D/g, "").slice(0, 16);
-    const parts = raw.match(/.{1,4}/g);
-    return parts ? parts.join(" ") : raw;
-  };
-
-  const detectBrand = (cardNumber: string) => {
-    const raw = cardNumber.replace(/\D/g, "");
-    if (/^4/.test(raw)) return "Visa";
-    if (/^(5[1-5]|2[2-7])/.test(raw)) return "Mastercard";
-    if (/^3[47]/.test(raw)) return "American Express";
-    if (/^6(011|5)/.test(raw)) return "Discover";
-    return "Visa";
-  };
-
-  const formatExpiry = (value: string) => {
-    const raw = value.replace(/\D/g, "").slice(0, 4);
-    if (raw.length > 2) {
-      return `${raw.slice(0, 2)}/${raw.slice(2)}`;
-    }
-    return raw;
-  };
-
-  const handleSaveCard = async () => {
-    const rawNumber = cardDraft.cardNumber.replace(/\s+/g, "");
-    if (rawNumber.length < 15 || rawNumber.length > 19) {
-      toast.error("Please enter a valid 16-digit card number");
-      return;
-    }
-    if (!cardDraft.expiry || !cardDraft.expiry.includes("/")) {
-      toast.error("Please enter card expiry in MM/YY format (e.g. 12/28)");
-      return;
-    }
-    const [mStr, yStr] = cardDraft.expiry.split("/");
-    const m = parseInt(mStr, 10);
-    const y = parseInt(yStr, 10);
-    if (isNaN(m) || m < 1 || m > 12) {
-      toast.error("Expiry month must be between 01 and 12");
-      return;
-    }
-    if (isNaN(y)) {
-      toast.error("Please enter a valid 2-digit expiry year");
-      return;
-    }
-    if (!cardDraft.cvv || cardDraft.cvv.length < 3) {
-      toast.error("Please enter a valid 3 or 4-digit CVV code");
-      return;
-    }
-    if (!cardDraft.card_holder_name.trim()) {
-      toast.error("Please enter the name on the card");
-      return;
-    }
-
-    setIsSavingCard(true);
-    try {
-      const added = await addPaymentMethod({
-        type: "card",
-        cardNumber: rawNumber,
-        card_holder_name: cardDraft.card_holder_name.trim(),
-        expiry: cardDraft.expiry,
-        expiry_month: m,
-        expiry_year: y < 100 ? 2000 + y : y,
-        brand: cardDraft.brand,
-        is_default: cardDraft.is_default,
-      });
-
-      toast.success("Card securely vaulted and saved! 💳");
-      setShowPaymentForm(false);
-      setCardDraft({
-        cardNumber: "",
-        card_holder_name: profile?.full_name || "",
-        expiry: "",
-        cvv: "",
-        brand: "Visa",
-        is_default: false,
-      });
-      setSelectedPaymentMethodId(added.id);
-      await loadAllData();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to save card");
-    } finally {
-      setIsSavingCard(false);
-    }
-  };
 
   // Delete Alert Dialog State
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -437,12 +383,11 @@ function ShopDashboardInner({
   const loadAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [prodsData, ordersData, addrData, payData, wishData, profData, ticketsData] = await Promise.all([
+      const [prodsData, ordersData, addrData, payData, profData, ticketsData] = await Promise.all([
         getProducts().catch(() => []),
         getUserOrders(user?.email || undefined).catch(() => []),
         getAddresses().catch(() => []),
         getPaymentMethods().catch(() => []),
-        getWishlist().catch(() => []),
         getCustomerProfile().catch(() => null),
         getSupportTickets().catch(() => []),
       ]);
@@ -451,7 +396,6 @@ function ShopDashboardInner({
       setOrders(ordersData || []);
       setAddresses(addrData || []);
       setPaymentMethods(payData || []);
-      setWishlist(wishData || []);
       if (profData) {
         setCustomerProfile(profData);
         setProfileDraft(profData);
@@ -478,6 +422,45 @@ function ShopDashboardInner({
     void loadAllData();
   }, [loadAllData]);
 
+  // Sync URL ?tab= and ?track= parameters
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as TabType | null;
+    const trackParam = searchParams.get("track");
+
+    if (trackParam) {
+      setActiveTab("orders");
+      setQuickTrackQuery(trackParam);
+      if (!loading && handledUrlTrackRef.current !== trackParam) {
+        handledUrlTrackRef.current = trackParam;
+        const q = trackParam.trim().toLowerCase();
+        const found = orders.find(
+          (o) =>
+            o.id.toLowerCase() === q ||
+            (o.order_number && o.order_number.toLowerCase() === q)
+        );
+        if (found) {
+          setQuickTrackError(null);
+          setTrackingResult(found);
+          setExpandedOrderId(found.id);
+        } else {
+          void getOrder(trackParam.trim())
+            .then((fetched) => {
+              setQuickTrackError(null);
+              setTrackingResult(fetched);
+              setExpandedOrderId(fetched.id);
+              setOrders((prev) => (prev.some((o) => o.id === fetched.id) ? prev : [fetched, ...prev]));
+            })
+            .catch(() => {
+              setQuickTrackError(`Order "${trackParam.trim()}" not found.`);
+              toast.error(`Order "${trackParam.trim()}" not found.`);
+            });
+        }
+      }
+    } else if (tabParam && VALID_TABS.has(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams, orders, loading]);
+
   // Derived Stats — Strictly based on confirmed paid orders
   const paidOrders = useMemo(() => {
     return orders.filter(isOrderPaid);
@@ -493,10 +476,8 @@ function ShopDashboardInner({
     return paidOrders.reduce((sum, o) => sum + (o.total_kes || o.total_amount || 0), 0);
   }, [paidOrders]);
 
-  // Cart Calculations
-  const cartSubtotal = useMemo(() => {
-    return cart.reduce((sum, item) => sum + item.priceKes * item.quantity, 0);
-  }, [cart]);
+  // Cart Calculations (aligned with /checkout)
+  const cartSubtotal = getTotalPrice();
 
   const discountAmount = useMemo(() => {
     if (!couponDiscount) return 0;
@@ -509,65 +490,44 @@ function ShopDashboardInner({
     return cart.length > 0 ? 350 : 0;
   }, [cartSubtotal, deliveryMethod, cart.length]);
 
-  const cartTotal = useMemo(() => {
-    return Math.max(0, cartSubtotal - discountAmount + shippingCost);
-  }, [cartSubtotal, discountAmount, shippingCost]);
+  const serviceFee = useMemo(() => Math.round(cartSubtotal * 0.025), [cartSubtotal]);
+  const taxAmount = useMemo(() => Math.round(cartSubtotal * 0.16), [cartSubtotal]);
 
-  // Cart Actions
+  const cartTotal = useMemo(() => {
+    return Math.max(0, cartSubtotal + shippingCost + serviceFee + taxAmount - discountAmount);
+  }, [cartSubtotal, shippingCost, serviceFee, taxAmount, discountAmount]);
+
+  // Cart Actions (delegating to canonical CartContext)
   const addToCart = (product: Product, variantIndex = 0) => {
     const variant = product.variants?.[variantIndex] || {
       id: "std",
       size: "500g",
       price_kes: 500,
     };
-    setCart((prev) => {
-      const existing = prev.find(
-        (i) => i.productId === product.id && i.variantId === variant.id
-      );
-      if (existing) {
-        return prev.map((i) =>
-          i.productId === product.id && i.variantId === variant.id
-            ? { ...i, quantity: i.quantity + 1 }
-            : i
-        );
-      }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          variantId: variant.id,
-          productName: product.name,
-          variantSize: variant.size,
-          priceKes: variant.price_kes,
-          quantity: 1,
-          image: product.images?.[0],
-        },
-      ];
+    cartAddToCart({
+      productId: product.id,
+      variantId: variant.id,
+      name: product.name,
+      description: product.description || "",
+      size: variant.size,
+      price: variant.price_kes,
+      quantity: 1,
+      image: product.images?.[0],
+      badge: product.badge ?? null,
+      category: product.category,
     });
-    toast.success(`Added ${product.name} (${variant.size}) to cart`);
   };
 
-  const updateCartQuantity = (productId: string, variantId: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((i) => {
-          if (i.productId === productId && i.variantId === variantId) {
-            const nextQty = i.quantity + delta;
-            return nextQty > 0 ? { ...i, quantity: nextQty } : null;
-          }
-          return i;
-        })
-        .filter(Boolean) as typeof cart
-    );
+  const updateCartQuantity = (cartItemId: string, currentQty: number, delta: number) => {
+    cartUpdateQuantity(cartItemId, currentQty + delta);
   };
 
-  const removeFromCart = (productId: string, variantId: string) => {
-    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
-    toast.info("Item removed from cart");
+  const removeFromCart = (cartItemId: string) => {
+    cartRemoveFromCart(cartItemId);
   };
 
   const clearCart = () => {
-    setCart([]);
+    cartClearCart();
   };
 
   // Coupon handling
@@ -602,16 +562,6 @@ function ShopDashboardInner({
       };
       const chosenAddr = addresses.find((a) => a.id === selectedAddressId) || fallbackAddr;
 
-      if (paymentMethodType === "card") {
-        const cardMethods = paymentMethods.filter((p) => p.type === "card");
-        if (cardMethods.length === 0) {
-          toast.error("Please add a credit or debit card to complete checkout");
-          setPaymentFormType("card");
-          setShowPaymentForm(true);
-          return;
-        }
-      }
-
       const payload: CheckoutOrder = {
         shipping_address: {
           first_name: chosenAddr.name ? chosenAddr.name.split(" ")[0] : "",
@@ -624,7 +574,7 @@ function ShopDashboardInner({
           postal_code: chosenAddr.postal_code || "",
         },
         payment_method: paymentMethodType,
-        payment_method_id: paymentMethodType === "card" ? selectedPaymentMethodId : undefined,
+        payment_method_id: paymentMethodType === "card" ? selectedPaymentMethodId || undefined : undefined,
         delivery_method: deliveryMethod,
         items: cart.map((c) => ({
           product_id: c.productId,
@@ -633,7 +583,7 @@ function ShopDashboardInner({
         })),
         total_kes: cartTotal,
         coupon_code: couponDiscount?.code,
-        notes: "Direct verified order via BeeYield Shop Dashboard",
+        notes: "Direct order via BeeYield Shop Dashboard",
         idempotency_key: `chk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       };
 
@@ -653,24 +603,35 @@ function ShopDashboardInner({
         return;
       }
 
-      // Auto-sync with Shopify if connected (for card/other)
-      void autoSyncRecord({
-        deviceId: "shop-client",
-        kind: "shop_order" as any,
-        recordId: res.order_id || res.order_number,
-        hiveLabel: "Kibwezi Apiary Stand",
-        title: `Shop Order #${res.order_number}`,
-        summary: `Direct shop order for ${cart.length} item(s) totaling KES ${cartTotal}`,
-        status: "completed",
-        occurredAt: new Date().toISOString(),
-        metrics: {
-          total: cartTotal,
-          items_count: cart.length,
-        },
-      });
+      // Card flow: NEVER mark paid or toast "Order confirmed!" without real Stripe settlement
+      if (hasStripePublishableKey) {
+        const lineItems = couponDiscount
+          ? []
+          : [
+              ...cart.map((item) => ({
+                name: `${item.name} (${item.size})`,
+                unit_amount: Math.max(50, Math.round(item.price * 100)),
+                quantity: item.quantity,
+              })),
+              ...(shippingCost > 0 ? [{ name: "Shipping", unit_amount: Math.round(shippingCost * 100), quantity: 1 }] : []),
+              ...(serviceFee > 0 ? [{ name: "Service Fee (2.5%)", unit_amount: Math.round(serviceFee * 100), quantity: 1 }] : []),
+              ...(taxAmount > 0 ? [{ name: "VAT (16%)", unit_amount: Math.round(taxAmount * 100), quantity: 1 }] : []),
+            ];
 
-      toast.success(`⚡ Order #${res.order_number} confirmed!`);
-      clearCart();
+        setStripeCheckoutOrder({
+          orderId: res.order_id,
+          orderNumber: res.order_number,
+          amount: cartTotal,
+          email: user?.email || undefined,
+          items: lineItems,
+        });
+        setShowCheckoutForm(false);
+        return;
+      }
+
+      toast.info(
+        `Order #${res.order_number} saved as Payment Pending. Complete card payment at Checkout or pay via M-Pesa.`
+      );
       setShowCheckoutForm(false);
       void loadAllData();
       setActiveTab("orders");
@@ -704,25 +665,37 @@ function ShopDashboardInner({
     setActiveTab("orders");
   };
 
-  // Download PDF Invoice / Receipt
+  // Download PDF Invoice / Receipt (strictly from real order data)
   const handleDownloadInvoice = (order: Order) => {
     try {
       const itemsList = (order.items && order.items.length > 0)
         ? order.items.map((i) => `${i.quantity}x ${i.product_name} (${i.variant_size || "Standard"}) — KES ${(i.total_price || i.unit_price * i.quantity).toLocaleString()}`)
         : ["No item details available"];
 
+      const recipientName =
+        order.shipping_address?.name ||
+        [order.shipping_address?.first_name, order.shipping_address?.last_name].filter(Boolean).join(" ") ||
+        user?.email ||
+        "Customer";
+
+      const deliveryAddressParts = [
+        order.shipping_address?.address || order.shipping_address?.street,
+        order.shipping_address?.city,
+        order.shipping_address?.county,
+      ].filter(Boolean);
+
       downloadReportPdf({
         title: `BeeYield Invoice #${order.order_number || order.id.slice(-8).toUpperCase()}`,
-        subtitle: "Official Apiary Honey & IoT Hardware Sales Receipt",
-        badge: `Status: ${(order.status || "Completed").toUpperCase()}`,
+        subtitle: "BeeYield Shop Sales Receipt",
+        badge: `Status: ${(order.status || "Pending").toUpperCase()}`,
         fileName: `BeeYield-Invoice-${order.order_number || order.id}.pdf`,
         meta: [
           { label: "Order Number", value: order.order_number || order.id },
-          { label: "Date Placed", value: order.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10) },
-          { label: "Customer", value: order.shipping_address?.name || user?.email || "Customer" },
+          { label: "Date Placed", value: order.created_at?.slice(0, 10) || "—" },
+          { label: "Customer", value: recipientName },
           { label: "Payment Method", value: (order.payment_method || "M-Pesa").toUpperCase() },
+          { label: "Payment Status", value: isOrderPaid(order) ? "PAID" : "PENDING" },
           { label: "Total Amount", value: `KES ${(order.total_kes || order.total_amount).toLocaleString()}` },
-          { label: "Apiary Origin", value: "Kibwezi Forest Apiary, Makueni County" },
         ],
         sections: [
           {
@@ -732,22 +705,21 @@ function ShopDashboardInner({
           },
           {
             type: "kv",
-            heading: "Quality & Origin Guarantee",
+            heading: "Payment & Fulfillment Summary",
             rows: [
-              ["Origin", "Kibwezi Dryland Apiaries, Makueni County"],
-              ["Florage Composition", "Acacia, Neem, Maize, Mango & Forest Multifloral"],
-              ["Purity Standard", "100% Raw Unpasteurized Organic Honey"],
-              ["Moisture Level", "16.8% (Target < 18.5% Compliant)"],
-              ["Origin Coordinates", "-2.4167° S, 37.9667° E"],
+              ["Order Reference", order.order_number || order.id],
+              ["Payment Status", isOrderPaid(order) ? "Settled" : "Awaiting Payment"],
+              ...(order.mpesa_code ? [["M-Pesa Reference", order.mpesa_code] as [string, string]] : []),
+              ["Order Status", (order.status || "pending").toUpperCase()],
             ],
           },
           {
             type: "text",
-            heading: "Delivery & Fulfillment Terms",
-            body: `Dispatched to: ${order.shipping_address?.address || "Kibwezi Apiary Road"}, ${order.shipping_address?.city || "Kibwezi"}, ${order.shipping_address?.county || "Makueni"}. Contact: ${order.shipping_address?.phone || "254712345678"}. Backed by the BeeYield Genuine Quality Guarantee.`,
+            heading: "Delivery Details",
+            body: `Destination: ${deliveryAddressParts.length > 0 ? deliveryAddressParts.join(", ") : "Not specified"}. Contact: ${order.shipping_address?.phone || "—"}.`,
           },
         ],
-        footer: "BeeYield AI · Sustainable Apiculture & Precision IoT Honey Verification",
+        footer: "BeeYield Shop · Official Order Receipt",
       });
       toast.success("Downloaded official PDF receipt");
     } catch {
@@ -758,23 +730,31 @@ function ShopDashboardInner({
   // Live Telemetry Modal Handler
   const handleOpenTrackingModal = async (order: Order) => {
     setLiveTrackingModalOrder(order);
+    setLiveTrackingInfo(null);
     setIsLoadingTracking(true);
     try {
       const info = await getOrderTracking(order.order_number || order.id);
       setLiveTrackingInfo(info);
     } catch {
-      // non-blocking fallback
+      setLiveTrackingInfo(null);
     } finally {
       setIsLoadingTracking(false);
     }
   };
 
-  // Tracking Quick Search with Live Consignment Telemetry
+  // Tracking Quick Search (no fake placeholder orders on miss)
   const handleQuickTrack = async () => {
-    if (!quickTrackQuery.trim()) return;
-    const q = quickTrackQuery.trim().toLowerCase();
+    const trimmed = quickTrackQuery.trim();
+    if (!trimmed) {
+      setQuickTrackError("Please enter an order number or order ID.");
+      return;
+    }
+    setQuickTrackError(null);
+    const q = trimmed.toLowerCase();
     const found = orders.find(
       (o) =>
+        o.id.toLowerCase() === q ||
+        (o.order_number && o.order_number.toLowerCase() === q) ||
         o.id.toLowerCase().includes(q) ||
         (o.order_number && o.order_number.toLowerCase().includes(q))
     );
@@ -784,80 +764,61 @@ function ShopDashboardInner({
       setActiveTab("orders");
       await handleOpenTrackingModal(found);
       toast.success(`Found order #${found.order_number || found.id}`);
-    } else {
-      setIsLoadingTracking(true);
-      try {
-        const info = await getOrderTracking(quickTrackQuery.trim());
-        const trackedOrder: Order = {
-          id: info.order_id,
-          order_number: info.order_id,
-          status: info.current_status,
-          total_kes: 0,
-          total_amount: 0,
-          payment_method: "mpesa",
-          created_at: new Date().toISOString(),
-          shipping_address: { city: "Nairobi", address: "Consignment Waypoint" },
-          items: [],
-        };
-        setLiveTrackingModalOrder(trackedOrder);
-        setLiveTrackingInfo(info);
-        toast.success(`Live tracking retrieved for consignment #${info.order_id}`);
-      } catch {
-        toast.error("No consignment found matching that tracking ID.");
-      } finally {
-        setIsLoadingTracking(false);
-      }
+      return;
+    }
+
+    setIsLoadingTracking(true);
+    try {
+      const fetchedOrder = await getOrder(trimmed);
+      setOrders((prev) => (prev.some((o) => o.id === fetchedOrder.id) ? prev : [fetchedOrder, ...prev]));
+      setTrackingResult(fetchedOrder);
+      setExpandedOrderId(fetchedOrder.id);
+      setActiveTab("orders");
+      await handleOpenTrackingModal(fetchedOrder);
+      toast.success(`Found order #${fetchedOrder.order_number || fetchedOrder.id}`);
+    } catch {
+      setTrackingResult(null);
+      setQuickTrackError(`Order not found matching "${trimmed}".`);
+      toast.error("Order not found matching that order number or ID.");
+    } finally {
+      setIsLoadingTracking(false);
     }
   };
 
-  // Wishlist Database Sync Handlers
-  const handleToggleWishlist = async (productId: string) => {
-    try {
-      const res = await toggleWishlist(productId);
-      if (res.action === "added") {
-        const prod = products.find((p) => p.id === productId) || DEFAULT_PRODUCTS.find((p) => p.id === productId);
-        if (prod) {
-          const newItem: WishlistItem = {
-            id: prod.id,
-            name: prod.name,
-            description: prod.description,
-            price: prod.variants[0]?.price_kes || 550,
-            image: prod.images[0],
-            category: prod.category,
-            badge: prod.badge,
-            inStock: true,
-            added_at: new Date().toISOString(),
-          };
-          setWishlist((prev) => [newItem, ...prev.filter((w) => w.id !== productId)]);
-        }
-        toast.success("Saved to Wishlist! ❤️");
-      } else {
-        setWishlist((prev) => prev.filter((w) => w.id !== productId));
-        toast.info("Removed from Wishlist");
-      }
-    } catch {
-      toast.error("Failed to update wishlist in database");
-    }
+  // Wishlist Sync Handlers (delegating to canonical WishlistContext)
+  const handleToggleWishlist = (productId: string) => {
+    const prod = products.find((p) => p.id === productId);
+    const existing = wishlist.find((w) => w.id === productId);
+    contextToggleWishlist({
+      id: productId,
+      name: prod?.name || existing?.name || "BeeYield Product",
+      description: prod?.description || existing?.description || "",
+      price: prod?.variants?.[0]?.price_kes ?? existing?.price ?? 0,
+      image: prod?.images?.[0] || existing?.image,
+      category: prod?.category || existing?.category || "honey",
+      badge: prod?.badge ?? existing?.badge ?? null,
+      inStock: prod ? prod.is_active : true,
+      added_at: existing?.added_at || new Date().toISOString(),
+    });
   };
 
   const handleMoveWishlistToCart = (item: WishlistItem) => {
-    const prod = products.find((p) => p.id === item.id) || DEFAULT_PRODUCTS.find((p) => p.id === item.id);
+    const prod = products.find((p) => p.id === item.id);
     if (prod) {
       addToCart(prod, 0);
     } else {
-      setCart((prev) => [
-        ...prev,
-        {
-          productId: item.id,
-          variantId: "default",
-          productName: item.name,
-          variantSize: "Standard",
-          priceKes: item.price,
-          quantity: 1,
-          image: item.image,
-        },
-      ]);
-      toast.success(`Added ${item.name} to cart`);
+      cartAddToCart({
+        productId: item.id,
+        variantId: "default",
+        name: item.name,
+        description: item.description || "",
+        size: "Standard",
+        price: item.price,
+        quantity: 1,
+        image: item.image,
+        badge: item.badge ?? null,
+        category: item.category || "honey",
+      });
     }
   };
 
@@ -1184,6 +1145,22 @@ function ShopDashboardInner({
 
         {/* Right Action Controls */}
         <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/shop"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold shadow-xs transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-honey" />
+            <span>Back to Shop</span>
+          </Link>
+          <Link
+            to="/"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold shadow-xs transition-colors"
+            title="Home"
+          >
+            <Home className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+
           {/* Cart Shortcut Button with Badge */}
           <button
             type="button"
@@ -1386,9 +1363,12 @@ function ShopDashboardInner({
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   value={quickTrackQuery}
-                  onChange={(e) => setQuickTrackQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuickTrackQuery(e.target.value);
+                    if (quickTrackError) setQuickTrackError(null);
+                  }}
                   onKeyDown={(e) => e.key === "Enter" && handleQuickTrack()}
-                  placeholder="Enter order number (e.g. BY-KIBWEZI-101) or order ID..."
+                  placeholder="Enter order number or order ID..."
                   className="w-full bg-background border border-border rounded-lg pl-9 pr-3 py-2 text-xs font-mono"
                 />
               </div>
@@ -1400,12 +1380,23 @@ function ShopDashboardInner({
                 Track Now
               </button>
             </div>
+            {quickTrackError && (
+              <p className="text-xs text-rose-500 font-medium flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{quickTrackError}</span>
+              </p>
+            )}
           </div>
 
-          {/* Customer Digital Card & Wallet (Dedicated Backend & Database) */}
+          {/* Buyer Account & Wallet Overview */}
           <ShopCardWidget
             onCardSelect={(card) => {
               setSelectedPaymentMethodId(card.id);
+            }}
+            onAddCardClick={() => {
+              setActiveTab("payments");
+              setPaymentFormType("card");
+              setShowPaymentForm(true);
             }}
           />
 
@@ -1513,7 +1504,7 @@ function ShopDashboardInner({
                         {o.created_at?.slice(0, 10)}
                       </span>
                       <span className="text-muted-foreground font-medium">
-                        {o.shipping_address?.city || "Kibwezi"}
+                        {o.shipping_address?.city || o.shipping_address?.address || "—"}
                       </span>
                     </div>
 
@@ -1632,7 +1623,7 @@ function ShopDashboardInner({
                           {o.created_at?.slice(0, 10)}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {o.shipping_address?.city ? `Ship to: ${o.shipping_address.city}` : "Kibwezi Apiary"}
+                          {o.shipping_address?.city ? `Ship to: ${o.shipping_address.city}` : o.shipping_address?.address || "—"}
                         </span>
                         <span className="text-xs text-honey font-bold">
                           KES {(o.total_kes || o.total_amount).toLocaleString()}
@@ -1663,35 +1654,74 @@ function ShopDashboardInner({
                     </div>
 
                     {/* Expanded Order Details */}
-                    {isExpanded && (
+                    {isExpanded && (() => {
+                      const orderStatus = (o.status || "pending").toLowerCase();
+                      const paid = isOrderPaid(o);
+                      const isCancelled = orderStatus === "cancelled";
+                      const isPacked = !isCancelled && ["processing", "shipped", "in_transit", "dispatched", "delivered", "completed"].includes(orderStatus);
+                      const isInTransit = !isCancelled && ["shipped", "in_transit", "dispatched", "delivered", "completed"].includes(orderStatus);
+                      const isDelivered = !isCancelled && ["delivered", "completed"].includes(orderStatus);
+
+                      return (
                       <div className="border-t border-border p-4 space-y-4 text-xs bg-background/50">
                         {/* Tracking Timeline */}
                         <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-3">
                           <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                            <Truck className="w-3.5 h-3.5 text-emerald-500" /> Carrier Tracking Timeline
+                            <Truck className="w-3.5 h-3.5 text-emerald-500" /> Order Fulfillment Timeline
                           </h4>
+                          {isCancelled ? (
+                            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" />
+                              <span>This order was cancelled on {o.created_at?.slice(0, 10) || "—"}.</span>
+                            </div>
+                          ) : (
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px]">
                             <div className="p-2 rounded-lg bg-card border border-border">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
-                              <p className="font-bold">Order Confirmed</p>
-                              <p className="text-[11px] text-muted-foreground">{o.created_at?.slice(0, 10)}</p>
+                              {paid ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                              ) : (
+                                <Clock className="w-4 h-4 text-amber-500 mx-auto mb-1" />
+                              )}
+                              <p className="font-bold">{paid ? "Payment Confirmed" : "Order Placed"}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {paid ? (o.created_at?.slice(0, 10) || "Settled") : "Awaiting payment"}
+                              </p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                              {isPacked ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                              ) : (
+                                <Clock className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
+                              )}
                               <p className="font-bold">Order Packed</p>
-                              <p className="text-[11px] text-muted-foreground">Kibwezi Depot</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {isPacked ? "Prepared for dispatch" : "Pending"}
+                              </p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
-                              <Clock className={`w-4 h-4 mx-auto mb-1 ${["shipped", "delivered"].includes(o.status) ? "text-emerald-500" : "text-amber-500"}`} />
+                              {isInTransit ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                              ) : (
+                                <Clock className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
+                              )}
                               <p className="font-bold">In Transit</p>
-                              <p className="text-[11px] text-muted-foreground">Makueni Express</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {isInTransit ? "With carrier" : "Awaiting dispatch"}
+                              </p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
-                              <Package className={`w-4 h-4 mx-auto mb-1 ${o.status === "delivered" ? "text-emerald-500" : "text-muted-foreground"}`} />
+                              {isDelivered ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                              ) : (
+                                <Package className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
+                              )}
                               <p className="font-bold">Delivered</p>
-                              <p className="text-[11px] text-muted-foreground">{o.status === "delivered" ? "Completed" : "Pending"}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {isDelivered ? "Completed" : "Pending"}
+                              </p>
                             </div>
                           </div>
+                          )}
                         </div>
 
                         {/* Order Line Items */}
@@ -1801,7 +1831,8 @@ function ShopDashboardInner({
                           )}
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1965,7 +1996,7 @@ function ShopDashboardInner({
                 <div className="space-y-2">
                   {cart.map((item) => (
                     <div
-                      key={`${item.productId}-${item.variantId}`}
+                      key={item.id}
                       className="p-3.5 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3">
@@ -1973,9 +2004,9 @@ function ShopDashboardInner({
                           🍯
                         </div>
                         <div>
-                          <p className="font-bold text-sm text-foreground">{item.productName}</p>
+                          <p className="font-bold text-sm text-foreground">{item.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {item.variantSize} · KES {item.priceKes.toLocaleString()} each
+                            {item.size} · KES {item.price.toLocaleString()} each
                           </p>
                         </div>
                       </div>
@@ -1985,7 +2016,7 @@ function ShopDashboardInner({
                         <div className="flex items-center border border-border rounded-lg bg-background overflow-hidden">
                           <button
                             type="button"
-                            onClick={() => updateCartQuantity(item.productId, item.variantId, -1)}
+                            onClick={() => updateCartQuantity(item.id, item.quantity, -1)}
                             className="px-2.5 py-1 text-xs hover:bg-card text-muted-foreground"
                           >
                             -
@@ -1995,7 +2026,7 @@ function ShopDashboardInner({
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateCartQuantity(item.productId, item.variantId, 1)}
+                            onClick={() => updateCartQuantity(item.id, item.quantity, 1)}
                             className="px-2.5 py-1 text-xs hover:bg-card text-muted-foreground"
                           >
                             +
@@ -2003,12 +2034,12 @@ function ShopDashboardInner({
                         </div>
 
                         <span className="font-display font-bold text-sm text-foreground w-20 text-right">
-                          KES {(item.priceKes * item.quantity).toLocaleString()}
+                          KES {(item.price * item.quantity).toLocaleString()}
                         </span>
 
                         <button
                           type="button"
-                          onClick={() => removeFromCart(item.productId, item.variantId)}
+                          onClick={() => removeFromCart(item.id)}
                           className="p-1.5 text-muted-foreground hover:text-rose-500 rounded-md"
                           title="Remove"
                         >
@@ -2202,6 +2233,7 @@ function ShopDashboardInner({
                             <button
                               type="button"
                               onClick={() => {
+                                setActiveTab("payments");
                                 setPaymentFormType("card");
                                 setShowPaymentForm(true);
                               }}
@@ -2240,7 +2272,8 @@ function ShopDashboardInner({
                                           {card.brand || "Card"} •••• {card.last4}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                          {card.card_holder_name || "Cardholder"} · Exp {card.expiry || "12/28"}
+                                          {card.card_holder_name || "Cardholder"}
+                                          {card.expiry ? ` · Exp ${card.expiry}` : ""}
                                         </p>
                                       </div>
                                     </div>
@@ -2260,6 +2293,7 @@ function ShopDashboardInner({
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setActiveTab("payments");
                                   setPaymentFormType("card");
                                   setShowPaymentForm(true);
                                 }}
@@ -2330,6 +2364,16 @@ function ShopDashboardInner({
                     <span className="font-mono text-foreground">
                       {shippingCost === 0 ? "FREE" : `KES ${shippingCost.toLocaleString()}`}
                     </span>
+                  </div>
+
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Service Fee (2.5%):</span>
+                    <span className="font-mono text-foreground">KES {serviceFee.toLocaleString()}</span>
+                  </div>
+
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>VAT (16%):</span>
+                    <span className="font-mono text-foreground">KES {taxAmount.toLocaleString()}</span>
                   </div>
 
                   <div className="flex justify-between font-display text-base font-bold text-foreground border-t border-border pt-3">
@@ -2529,8 +2573,15 @@ function ShopDashboardInner({
       {/* ========== TAB: PAYMENT METHODS ========== */}
       {activeTab === "payments" && (
         <div className="space-y-4">
-          {/* Hero Digital Card Widget with Dedicated Backend & Database */}
-          <ShopCardWidget className="mb-2" />
+          {/* Hero Buyer Account & Wallet Widget */}
+          <ShopCardWidget
+            className="mb-2"
+            onCardSelect={(card) => setSelectedPaymentMethodId(card.id)}
+            onAddCardClick={() => {
+              setPaymentFormType("card");
+              setShowPaymentForm(true);
+            }}
+          />
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -2608,136 +2659,31 @@ function ShopDashboardInner({
               </div>
 
               {paymentFormType === "card" ? (
-                <div className="grid lg:grid-cols-12 gap-5 items-start">
-                  {/* Interactive Card Mockup Preview */}
-                  <div className="lg:col-span-5">
-                    <div className="relative overflow-hidden rounded-2xl p-5 text-white shadow-xl bg-gradient-to-tr from-slate-900 via-emerald-950 to-slate-900 border border-emerald-500/30">
-                      <div className="absolute -top-12 -right-12 w-40 h-40 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none" />
-                      <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-honey/20 rounded-full blur-2xl pointer-events-none" />
-
-                      <div className="relative z-10 flex items-center justify-between pb-6">
-                        <div className="flex items-center gap-2">
-                          {/* EMV Gold Chip */}
-                          <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 via-amber-400 to-yellow-600 border border-amber-300 shadow-inner flex items-center justify-center">
-                            <div className="w-8 h-5 border border-amber-800/40 rounded flex items-center justify-center">
-                              <div className="w-4 h-3 border-r border-l border-amber-800/40" />
-                            </div>
-                          </div>
-                          <span className="text-xs font-mono tracking-wide text-emerald-400 font-bold uppercase">
-                            BeeYield Vault
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="px-2.5 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-xs font-mono font-bold tracking-wider uppercase">
-                            {cardDraft.brand || "VISA"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="relative z-10 space-y-4">
-                        <div className="font-mono text-lg sm:text-xl font-bold tracking-wide drop-shadow text-slate-100">
-                          {cardDraft.cardNumber || "•••• •••• •••• ••••"}
-                        </div>
-
-                        <div className="flex items-end justify-between text-xs pt-1">
-                          <div>
-                            <span className="block text-[11px] uppercase tracking-wider text-slate-400">Cardholder</span>
-                            <span className="font-semibold tracking-wide uppercase truncate max-w-[180px] block">
-                              {cardDraft.card_holder_name || profile?.full_name || "YOUR NAME"}
-                            </span>
-                          </div>
-                          <div className="text-right">
-                            <span className="block text-[11px] uppercase tracking-wider text-slate-400">Expires</span>
-                            <span className="font-mono font-bold tracking-wider">
-                              {cardDraft.expiry || "MM/YY"}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20">
-                      <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <span>Secure Vault: 256-bit AES encrypted card storage</span>
-                    </div>
-                  </div>
-
-                  {/* Form Inputs */}
-                  <div className="lg:col-span-7 space-y-3.5">
-                    <label className="block space-y-1">
-                      <span className="text-muted-foreground font-semibold flex items-center justify-between">
-                        <span>Card Number</span>
-                        <span className="text-xs text-honey font-bold uppercase">{cardDraft.brand}</span>
-                      </span>
-                      <div className="relative">
-                        <input
-                          value={cardDraft.cardNumber}
-                          onChange={(e) => {
-                            const formatted = formatCardNumber(e.target.value);
-                            const brand = detectBrand(formatted);
-                            setCardDraft({ ...cardDraft, cardNumber: formatted, brand });
-                          }}
-                          placeholder="4242 4242 4242 4242"
-                          maxLength={19}
-                          className="w-full bg-background border border-border rounded-xl px-3 py-2 font-mono text-sm font-bold tracking-wider text-foreground placeholder:text-muted-foreground/40"
-                        />
-                        <div className="absolute right-3 top-2.5 text-xs text-muted-foreground font-bold">
-                          {cardDraft.brand}
-                        </div>
-                      </div>
-                    </label>
-
-                    <label className="block space-y-1">
-                      <span className="text-muted-foreground font-semibold">Cardholder Full Name</span>
-                      <input
-                        value={cardDraft.card_holder_name}
-                        onChange={(e) => setCardDraft({ ...cardDraft, card_holder_name: e.target.value })}
-                        placeholder="e.g. Timothy Nduva"
-                        className="w-full bg-background border border-border rounded-xl px-3 py-2 text-sm font-semibold text-foreground"
-                      />
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="space-y-1">
-                        <span className="text-muted-foreground font-semibold">Expiration Date</span>
-                        <input
-                          value={cardDraft.expiry}
-                          onChange={(e) => setCardDraft({ ...cardDraft, expiry: formatExpiry(e.target.value) })}
-                          placeholder="MM/YY (e.g. 12/28)"
-                          maxLength={5}
-                          className="w-full bg-background border border-border rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground placeholder:text-muted-foreground/40"
-                        />
-                      </label>
-
-                      <label className="space-y-1">
-                        <span className="text-muted-foreground font-semibold flex items-center justify-between">
-                          <span>Security Code</span>
-                          <span className="text-xs text-muted-foreground">CVV / CVC</span>
-                        </span>
-                        <input
-                          value={cardDraft.cvv}
-                          onChange={(e) => setCardDraft({ ...cardDraft, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })}
-                          placeholder="123"
-                          maxLength={4}
-                          type="password"
-                          className="w-full bg-background border border-border rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground placeholder:text-muted-foreground/40"
-                        />
-                      </label>
-                    </div>
-
-                    <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={cardDraft.is_default}
-                        onChange={(e) => setCardDraft({ ...cardDraft, is_default: e.target.checked })}
-                        className="rounded border-border text-emerald-600 focus:ring-emerald-500"
-                      />
-                      <span className="text-muted-foreground font-semibold text-[11px]">
-                        Set as default payment method for this account
-                      </span>
-                    </label>
-
-                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                hasStripePublishableKey ? (
+                  <div className="space-y-4">
+                    <StripeCardForm
+                      mode="save"
+                      buttonText="Save Tokenized Card via Stripe"
+                      onSuccess={async (pm) => {
+                        try {
+                          const added = await addPaymentMethod({
+                            type: "card",
+                            stripe_payment_method_id: pm.paymentMethodId || pm.id,
+                            last4: pm.last4,
+                            brand: pm.brand || "Card",
+                            expiry_month: pm.exp_month,
+                            expiry_year: pm.exp_year,
+                            is_default: true,
+                          });
+                          setSelectedPaymentMethodId(added.id);
+                          setShowPaymentForm(false);
+                          void loadAllData();
+                        } catch {
+                          toast.error("Card verified with Stripe, but failed to sync to your saved list.");
+                        }
+                      }}
+                    />
+                    <div className="flex justify-end pt-2 border-t border-border">
                       <button
                         type="button"
                         onClick={() => setShowPaymentForm(false)}
@@ -2745,27 +2691,39 @@ function ShopDashboardInner({
                       >
                         Cancel
                       </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-foreground text-xs">
+                          Stripe Card Tokenization Not Configured
+                        </p>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          For PCI-DSS compliance, BeeYield never collects or stores raw card numbers or CVV codes directly. Set <code className="font-mono">VITE_STRIPE_PUBLISHABLE_KEY</code> to enable Stripe Elements card saving, or use M-Pesa STK Push below.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
-                        onClick={handleSaveCard}
-                        disabled={isSavingCard}
-                        className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold flex items-center gap-2 shadow-md transition-all disabled:opacity-50"
+                        onClick={() => setPaymentFormType("mpesa")}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
                       >
-                        {isSavingCard ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin text-white" />
-                            <span>Saving Card...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="w-4 h-4 text-white" />
-                            <span>Save Card</span>
-                          </>
-                        )}
+                        Use M-Pesa Instead
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowPaymentForm(false)}
+                        className="px-3.5 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground font-semibold text-xs"
+                      >
+                        Close
                       </button>
                     </div>
                   </div>
-                </div>
+                )
               ) : (
                 /* M-Pesa Phone Form */
                 <div className="space-y-4">
@@ -3034,14 +2992,16 @@ function ShopDashboardInner({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-display text-lg font-bold text-foreground">
-                      {customerProfile?.full_name || profile?.full_name || "Customer"}
+                      {customerProfile?.full_name || profile?.full_name || "Guest Customer"}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30">
-                      Apiary Gold Member
-                    </span>
+                    {shopUser?.role && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30 capitalize">
+                        {shopUser.role === "wholesale" ? "Wholesale Partner" : "Retail Customer"}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5 font-mono">
-                    {user?.email || "—"}
+                    {user?.email || "Not signed in"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-1">
                     {customerProfile?.bio || ""}
@@ -3051,8 +3011,8 @@ function ShopDashboardInner({
 
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Verified Member
+                  <span className={`w-1.5 h-1.5 rounded-full ${user?.id ? "bg-emerald-500" : "bg-amber-500"}`} />
+                  {user?.id ? "Authenticated Account" : "Guest Session"}
                 </span>
                 <button
                   onClick={() => {
@@ -3080,38 +3040,54 @@ function ShopDashboardInner({
               <div className="p-3.5 rounded-xl border border-border/60 bg-muted/20 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Default Mobile (M-Pesa)</span>
                 <p className="font-mono font-bold text-foreground text-sm">
-                  {customerProfile?.phone || profile?.phone || "+254 712 345 678"}
+                  {customerProfile?.phone || profile?.phone || "Not provided"}
                 </p>
-                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> STK Push Verified
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  {customerProfile?.phone || profile?.phone ? (
+                    <>
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                      <span className="text-emerald-600 dark:text-emerald-400">Saved for M-Pesa STK</span>
+                    </>
+                  ) : (
+                    <span>Add phone in profile settings</span>
+                  )}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border/60 bg-muted/20 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">County / Region</span>
                 <p className="font-bold text-foreground text-sm">
-                  {customerProfile?.county || "Makueni County"}
+                  {customerProfile?.county || "Not set"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Town: {customerProfile?.delivery_town || "Kibwezi"}
+                  Town: {customerProfile?.delivery_town || "Not set"}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border/60 bg-muted/20 space-y-1">
-                <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Primary Apiary Station</span>
+                <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Affiliation / Organization</span>
                 <p className="font-bold text-foreground text-sm line-clamp-1">
-                  {customerProfile?.apiary_affiliation || "Kibwezi Forest Apiary"}
+                  {customerProfile?.apiary_affiliation || "Not specified"}
                 </p>
-                <p className="text-xs text-honey font-medium">140+ Managed Hives</p>
+                <p className="text-xs text-muted-foreground">
+                  {customerProfile?.country || "Kenya"}
+                </p>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border/60 bg-muted/20 space-y-1">
                 <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Account ID</span>
                 <p className="font-mono font-bold text-foreground text-xs truncate">
-                  {user?.id ? user.id.slice(0, 18) + "..." : "BY-CUST-001"}
+                  {user?.id ? `${user.id.slice(0, 18)}...` : "Guest (Not signed in)"}
                 </p>
-                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Member Profile Active
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  {user?.id ? (
+                    <>
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                      <span className="text-emerald-600 dark:text-emerald-400">Account Active</span>
+                    </>
+                  ) : (
+                    <span>Sign in to sync orders</span>
+                  )}
                 </p>
               </div>
             </div>
@@ -3256,7 +3232,7 @@ function ShopDashboardInner({
                           {tkt.status.toUpperCase()}
                         </span>
                         <span className="text-xs text-muted-foreground font-mono">
-                          {new Date(tkt.created_at).toLocaleDateString()}
+                          {formatSafeDate(tkt.created_at)}
                         </span>
                       </div>
                     </div>
@@ -3265,15 +3241,19 @@ function ShopDashboardInner({
                       {tkt.message}
                     </p>
 
-                    {(tkt as any).response && (
-                      <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 space-y-1">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Official Support Response
-                          <span className="text-xs font-mono text-muted-foreground font-normal">
-                            — {(tkt as any).responded_at ? new Date((tkt as any).responded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Recently"}
-                          </span>
-                        </div>
-                        <p className="text-xs text-foreground leading-relaxed">{(tkt as any).response}</p>
+                    {tkt.replies && tkt.replies.length > 0 && (
+                      <div className="space-y-2">
+                        {tkt.replies.map((reply, rIdx) => (
+                          <div key={rIdx} className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 space-y-1">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> {reply.from || "BeeYield Support"}
+                              <span className="text-xs font-mono text-muted-foreground font-normal">
+                                — {formatSafeDate(reply.created_at)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-foreground leading-relaxed">{reply.message}</p>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -3466,14 +3446,14 @@ function ShopDashboardInner({
                   <label className="block text-muted-foreground font-semibold mb-1">Inquiry Category</label>
                   <select
                     value={ticketDraft.category}
-                    onChange={(e) => setTicketDraft({ ...ticketDraft, category: e.target.value as any })}
+                    onChange={(e) => setTicketDraft({ ...ticketDraft, category: e.target.value as SupportTicket["category"] })}
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground focus:ring-1 focus:ring-honey outline-none"
                   >
                     <option value="general">General Support</option>
-                    <option value="order">Order Tracking & Logistics</option>
-                    <option value="delivery">Cold-Chain Delivery</option>
-                    <option value="hardware">BeeHUB IoT Hardware</option>
-                    <option value="payment">M-Pesa / Payment Settlement</option>
+                    <option value="order_status">Order Status &amp; Logistics</option>
+                    <option value="honey_quality">Honey Quality &amp; Purity</option>
+                    <option value="iot_hardware">BeeHUB IoT Hardware</option>
+                    <option value="billing">M-Pesa / Billing &amp; Payments</option>
                   </select>
                 </div>
                 <div>
@@ -3569,72 +3549,116 @@ function ShopDashboardInner({
             {isLoadingTracking ? (
               <div className="p-12 text-center space-y-3">
                 <Loader2 className="w-8 h-8 text-honey animate-spin mx-auto" />
-                <p className="text-xs text-muted-foreground">Pinging fleet IoT tracking gateway...</p>
+                <p className="text-xs text-muted-foreground">Loading order tracking status...</p>
               </div>
             ) : (
               <div className="space-y-4 text-xs">
-                {/* Cold Chain Metrics Banner */}
+                {/* Order Status Summary Banner */}
                 <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-foreground flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-500" /> Cold-Chain Integrity Verified
+                      <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                      Status: {(liveTrackingInfo?.current_status || liveTrackingModalOrder.status || "pending").toUpperCase()}
                     </span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                      {(liveTrackingInfo as any)?.telemetry?.temperature || "21.4°C"}
+                      {isOrderPaid(liveTrackingModalOrder) ? "PAID" : "PAYMENT PENDING"}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-500/20 text-[11px]">
                     <div>
-                      <span className="text-muted-foreground">Carrier:</span>{" "}
+                      <span className="text-muted-foreground">Estimated Delivery:</span>{" "}
                       <span className="font-semibold text-foreground">
-                        {(liveTrackingInfo as any)?.carrier || "BeeYield Express Cold-Chain"}
+                        {formatSafeEstimatedDelivery(liveTrackingInfo?.estimated_delivery)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Humidity:</span>{" "}
+                      <span className="text-muted-foreground">Destination:</span>{" "}
                       <span className="font-semibold text-foreground">
-                        {(liveTrackingInfo as any)?.telemetry?.humidity || "48% RH (Safe)"}
+                        {liveTrackingModalOrder.shipping_address?.city || liveTrackingModalOrder.shipping_address?.address || "—"}
                       </span>
                     </div>
+                    {(liveTrackingInfo as any)?.carrier && (
+                      <div>
+                        <span className="text-muted-foreground">Carrier:</span>{" "}
+                        <span className="font-semibold text-foreground">{(liveTrackingInfo as any).carrier}</span>
+                      </div>
+                    )}
+                    {(liveTrackingInfo as any)?.telemetry?.temperature && (
+                      <div>
+                        <span className="text-muted-foreground">Temperature:</span>{" "}
+                        <span className="font-semibold text-foreground">{(liveTrackingInfo as any).telemetry.temperature}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Waypoint Timeline */}
+                {/* Tracking Events or Honest Order Status Milestones */}
                 <div className="space-y-3">
-                  <h4 className="font-bold text-foreground text-xs">Consignment Route & Waypoint Status</h4>
-                  <div className="space-y-3 relative pl-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
-                    <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
-                        ✓
-                      </div>
-                      <p className="font-bold text-foreground">Kibwezi Drylands Depot (Origin)</p>
-                      <p className="text-[11px] text-muted-foreground">Raw batch inspected, sealed & temperature-logged.</p>
+                  <h4 className="font-bold text-foreground text-xs">Order Milestones &amp; Tracking Events</h4>
+                  {liveTrackingInfo?.events && liveTrackingInfo.events.length > 0 ? (
+                    <div className="space-y-3 relative pl-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
+                      {liveTrackingInfo.events.map((ev, idx) => (
+                        <div key={idx} className="relative">
+                          <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
+                            ✓
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-foreground">{ev.status}</p>
+                            <span className="text-[11px] font-mono text-muted-foreground">
+                              {formatSafeDate(ev.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">{ev.description}</p>
+                          {ev.location && (
+                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">{ev.location}</p>
+                          )}
+                        </div>
+                      ))}
                     </div>
-
-                    <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-honey text-black flex items-center justify-center text-xs animate-pulse">
-                        ●
-                      </div>
-                      <p className="font-bold text-foreground">In Transit — Mombasa-Nairobi Highway</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Current Location: {(liveTrackingInfo as any)?.telemetry?.current_location || "Mtito Andei Checkpoint"}
-                      </p>
+                  ) : (
+                    <div className="space-y-3 relative pl-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
+                      {[
+                        {
+                          label: isOrderPaid(liveTrackingModalOrder) ? "Payment Confirmed" : "Order Created (Awaiting Payment)",
+                          done: isOrderPaid(liveTrackingModalOrder),
+                          detail: `Placed on ${formatSafeDate(liveTrackingModalOrder.created_at)}`,
+                        },
+                        {
+                          label: "Preparing & Packing",
+                          done: ["processing", "shipped", "in_transit", "dispatched", "delivered", "completed"].includes((liveTrackingModalOrder.status || "").toLowerCase()),
+                          detail: "Fulfillment preparation",
+                        },
+                        {
+                          label: "Dispatched / In Transit",
+                          done: ["shipped", "in_transit", "dispatched", "delivered", "completed"].includes((liveTrackingModalOrder.status || "").toLowerCase()),
+                          detail: liveTrackingModalOrder.shipping_address?.city
+                            ? `En route to ${liveTrackingModalOrder.shipping_address.city}`
+                            : "Awaiting carrier handoff",
+                        },
+                        {
+                          label: "Delivered",
+                          done: ["delivered", "completed"].includes((liveTrackingModalOrder.status || "").toLowerCase()),
+                          detail: formatSafeEstimatedDelivery(liveTrackingInfo?.estimated_delivery),
+                        },
+                      ].map((step) => (
+                        <div key={step.label} className="relative">
+                          <div
+                            className={`absolute -left-6 top-0.5 w-4 h-4 rounded-full flex items-center justify-center text-xs ${
+                              step.done
+                                ? "bg-emerald-500 text-white"
+                                : "bg-muted border border-border text-muted-foreground"
+                            }`}
+                          >
+                            {step.done ? "✓" : "○"}
+                          </div>
+                          <p className={`font-bold ${step.done ? "text-foreground" : "text-muted-foreground"}`}>
+                            {step.label}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">{step.detail}</p>
+                        </div>
+                      ))}
                     </div>
-
-                    <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-muted border border-border flex items-center justify-center text-xs text-muted-foreground">
-                        ○
-                      </div>
-                      <p className="font-bold text-muted-foreground">Recipient Delivery Location</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Estimated Arrival: {liveTrackingInfo?.estimated_delivery ? new Date(liveTrackingInfo.estimated_delivery).toLocaleDateString() : "Next Business Day"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-lg border border-border bg-muted/20 text-[11px] text-muted-foreground">
-                  Waybill tracking number: <span className="font-mono text-foreground font-bold">{(liveTrackingInfo as any)?.waybill_number || `WB-${liveTrackingModalOrder.id.slice(0, 8).toUpperCase()}`}</span>. Real-time GPS location is refreshed every 5 minutes from onboard telematics.
+                  )}
                 </div>
               </div>
             )}
@@ -3696,6 +3720,44 @@ function ShopDashboardInner({
     />
   );
 
+  const stripeModal = stripeCheckoutOrder && (
+    <Dialog open={Boolean(stripeCheckoutOrder)} onOpenChange={(open) => !open && setStripeCheckoutOrder(null)}>
+      <DialogContent className="max-w-lg w-full bg-card border border-border rounded-2xl p-6">
+        <DialogHeader>
+          <DialogTitle className="font-display text-base font-bold">
+            Complete Card Payment · Order #{stripeCheckoutOrder.orderNumber}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Total due: KES {stripeCheckoutOrder.amount.toLocaleString()}
+          </DialogDescription>
+        </DialogHeader>
+        <StripeEmbeddedCheckoutForm
+          items={stripeCheckoutOrder.items}
+          totalAmountMajor={stripeCheckoutOrder.amount}
+          currency="kes"
+          customerEmail={stripeCheckoutOrder.email}
+          orderId={stripeCheckoutOrder.orderId}
+          orderNumber={stripeCheckoutOrder.orderNumber}
+          onSuccess={() => {
+            toast.success(`Card payment settled for Order #${stripeCheckoutOrder.orderNumber}!`);
+            setStripeCheckoutOrder(null);
+            clearCart();
+            void loadAllData();
+            setActiveTab("orders");
+          }}
+          onUnavailable={() => {
+            toast.error(
+              `Stripe checkout unavailable. Order #${stripeCheckoutOrder.orderNumber} remains Payment Pending — complete payment via M-Pesa in Orders.`
+            );
+            setStripeCheckoutOrder(null);
+            void loadAllData();
+            setActiveTab("orders");
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+
   if (embedded) {
     return (
       <div className="w-full space-y-6">
@@ -3703,6 +3765,7 @@ function ShopDashboardInner({
         {alertDialog}
         {authModal}
         {mpesaModal}
+        {stripeModal}
       </div>
     );
   }
@@ -3714,6 +3777,7 @@ function ShopDashboardInner({
         {alertDialog}
         {authModal}
         {mpesaModal}
+        {stripeModal}
       </div>
     </div>
   );

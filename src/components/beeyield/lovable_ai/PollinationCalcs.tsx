@@ -550,7 +550,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
 
         {/* CEBA AI Daily Data-Trained Pollination Calibration */}
         <CebaDataDrivenPollinationCard
-          apiaryName={siteSnapshot?.locationName}
+          apiaryName={siteSnapshot ? `${siteSnapshot.latitude.toFixed(3)}, ${siteSnapshot.longitude.toFixed(3)}` : undefined}
           latitude={siteSnapshot?.latitude ?? null}
           longitude={siteSnapshot?.longitude ?? null}
           hivesCount={userRegistryHiveCount ?? currentHives}

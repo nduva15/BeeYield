@@ -254,20 +254,20 @@ const ESG = () => {
               No empty green claims. Every BeeYield ESG goal is backed by real field proof from 21 live IoT sensors, {hiveCount} managed hives, 105+ pollinated acres, and 2,500+ native trees planted in Makueni County, Kenya.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-3.5">
               <Button
                 size="lg"
-                className="h-14 px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold text-sm rounded-2xl transition-all shadow-lg shadow-beeyield-green/20"
+                className="shadow-lg shadow-beeyield-green/20"
                 onClick={() => setReportModalOpen(true)}
               >
-                <Mail className="w-4 h-4 mr-2" />
+                <Mail className="w-4 h-4" />
                 Get the 2026 ESG Report
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 asChild
-                className="h-14 px-8 border-neutral-300 bg-white text-neutral-900 font-bold text-sm rounded-2xl hover:border-beeyield-green hover:text-beeyield-green transition-all"
+                className="border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
               >
                 <a href="#esg-commitments">Explore 8 UN SDG Commitments</a>
               </Button>
@@ -570,11 +570,11 @@ const ESG = () => {
               <Button
                 asChild
                 variant="outline"
-                className="w-fit rounded-2xl border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                className="w-fit border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
               >
                 <Link to="/panda-miti">
                   Explore Project Panda Miti
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
             </div>
@@ -672,14 +672,10 @@ const ESG = () => {
             </div>
 
             <div className="flex justify-end pt-6 border-t border-neutral-200">
-              <Button
-                asChild
-                size="lg"
-                className="bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl px-7"
-              >
+              <Button asChild size="lg">
                 <Link to="/panda-miti">
                   Explore Project Panda Miti
-                  <ArrowRight className="w-4 h-4 ml-2" />
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
             </div>
@@ -775,20 +771,20 @@ const ESG = () => {
               hives, 105+ pollinated acres, 3.0 tons of annual CO₂ removal, and
               QR-verified honey traceability from hive to jar.
             </p>
-            <div className="flex flex-wrap justify-center gap-4 pt-2">
+            <div className="flex flex-wrap justify-center gap-3.5 pt-2">
               <Button
                 size="lg"
                 onClick={() => setReportModalOpen(true)}
-                className="h-13 px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white rounded-2xl font-bold shadow-lg shadow-beeyield-green/20"
+                className="shadow-lg shadow-beeyield-green/20"
               >
-                <Mail className="w-4 h-4 mr-2" />
+                <Mail className="w-4 h-4" />
                 Email Me the 2026 ESG Report
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 asChild
-                className="h-13 px-8 bg-white text-neutral-900 border-neutral-300 rounded-2xl font-bold hover:border-beeyield-green hover:text-beeyield-green"
+                className="bg-white text-neutral-900 border-neutral-300 hover:border-beeyield-green hover:text-beeyield-green"
               >
                 <Link to="/partners">Partner With BeeYield</Link>
               </Button>

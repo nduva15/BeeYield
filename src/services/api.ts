@@ -20,6 +20,8 @@ const PUBLIC_API_PATH_PREFIXES = [
     "/contact/",
     "/auth/",  // Auth endpoints don't require backend isolation - they handle it themselves
     "/traceability/",  // Public jar verification must work without a Supabase session
+    "/whatsapp/public-",  // Public Poke-style WhatsApp onboarding & info
+    "/whatsapp/contact.vcf",  // Public vCard contact card download
 ];
 
 /**

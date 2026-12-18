@@ -83,9 +83,9 @@ const FALLBACK_PRESETS: RecipePreset[] = [
 ];
 
 const NL_RULE_EXAMPLES = [
-  'Alert me on Telegram if wind > 25 km/h',
+  'Alert me on WhatsApp if wind > 25 km/h',
   'Every morning at 6am send me a Swahili briefing',
-  'Text me when temperature drops below 12C',
+  'Message me when temperature drops below 12C',
   'Remind me about due hive tasks',
 ];
 
@@ -179,23 +179,6 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Select
-              value={proactiveChannel}
-              onValueChange={(val) => setProactiveChannel(val as MessagingChannel | 'auto')}
-            >
-              <SelectTrigger className="h-9 w-[150px] text-xs bg-background">
-                <SelectValue placeholder="Channel" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">Auto (Primary)</SelectItem>
-                {MESSAGING_CHANNELS.map((ch) => (
-                  <SelectItem key={ch} value={ch}>
-                    {CHANNEL_META[ch].label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none px-2">
               <Checkbox
                 checked={forceProactive}
@@ -210,7 +193,7 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
               onClick={() =>
                 void onRunProactiveCheck({
                   force: forceProactive,
-                  channel: proactiveChannel === 'auto' ? undefined : proactiveChannel,
+                  channel: 'whatsapp',
                 })
               }
               className="h-9 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
@@ -304,26 +287,9 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
             type="text"
             value={ruleInput}
             onChange={(e) => setRuleInput(e.target.value)}
-            placeholder='e.g. "Alert me on Telegram if wind > 25 km/h"'
+            placeholder='e.g. "Alert me on WhatsApp if wind > 25 km/h"'
             className="flex-1 h-10 px-3.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
           />
-
-          <Select
-            value={ruleChannel}
-            onValueChange={(val) => setRuleChannel(val as MessagingChannel | 'auto')}
-          >
-            <SelectTrigger className="h-10 w-full sm:w-[155px] text-xs">
-              <SelectValue placeholder="Channel" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">Auto Channel</SelectItem>
-              {MESSAGING_CHANNELS.map((ch) => (
-                <SelectItem key={ch} value={ch}>
-                  {CHANNEL_META[ch].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
 
           <button
             type="submit"

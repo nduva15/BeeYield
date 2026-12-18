@@ -18,9 +18,9 @@ const actionSchema = z.object({
 type Secrets = Record<string, string>;
 type Config = Record<string, string>;
 
-async function admin() {
+async function admin(): Promise<any> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+  return supabaseAdmin as any;
 }
 
 async function log(
@@ -146,7 +146,9 @@ export const saveIntegration = createServerFn({ method: "POST" })
       { device_id: data.deviceId, provider: data.provider, config: data.config, status: "configured", last_error: null },
       { onConflict: "device_id,provider" },
     );
-    const filled = Object.fromEntries(Object.entries(data.secrets).filter(([, v]) => v.trim().length > 0));
+    const filled = Object.fromEntries(
+      Object.entries(data.secrets).filter(([, v]) => typeof v === "string" && v.trim().length > 0),
+    );
     if (Object.keys(filled).length > 0) {
       const { data: existing } = await db
         .from("integration_secrets").select("secrets")
@@ -691,10 +693,10 @@ export const syncRecordToIntegrations = createServerFn({ method: "POST" })
       .eq("device_id", data.deviceId)
       .in("provider", ["shopify", "quickbooks"]);
 
-    const targets = (conns ?? []).filter((c) => c.sync_enabled !== false && c.status === "connected");
+    const targets = (conns ?? []).filter((c: any) => c.sync_enabled !== false && c.status === "connected");
     const results: { provider: string; ok: boolean; detail: string }[] = [];
 
-    const unverified = (conns ?? []).filter((c) => c.sync_enabled !== false && c.status === "configured");
+    const unverified = (conns ?? []).filter((c: any) => c.sync_enabled !== false && c.status === "configured");
     for (const conn of unverified) {
       await log(
         data.deviceId,

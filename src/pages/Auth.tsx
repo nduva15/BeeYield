@@ -16,6 +16,8 @@ import {
 import { setBeeYieldPendingOnboarding } from "@/lib/beeyieldOnboarding";
 import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
+import { useAuth as useMainAuth } from "@/contexts/AuthContext";
+import { isSoleAdminEmail } from "@/config/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,7 +68,9 @@ export default function Auth() {
   const next = safeNext(params.get("next"));
   const returnTo = typeof window !== "undefined" ? `${window.location.origin}${next}` : next;
 
-  const { user, signInDemoOwner } = useAuth();
+  const { signInDemoOwner } = useAuth();
+  const { beeyieldUser, beeyieldAccess, beeyieldAccessLoading } = useMainAuth();
+  const authClient = supabaseBeeYield || supabase;
 
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [email, setEmail] = useState("");
@@ -85,10 +89,15 @@ export default function Auth() {
   const [signupPendingConfirmation, setSignupPendingConfirmation] = useState(false);
 
   useEffect(() => {
-    if (user && isEmailVerifiedUser(user)) {
+    if (
+      beeyieldUser &&
+      isEmailVerifiedUser(beeyieldUser) &&
+      !beeyieldAccessLoading &&
+      (isSoleAdminEmail(beeyieldUser.email) || beeyieldAccess === true)
+    ) {
       nav(next, { replace: true });
     }
-  }, [user, nav, next]);
+  }, [beeyieldUser, beeyieldAccess, beeyieldAccessLoading, nav, next]);
 
   // Catch OAuth redirect errors (from Supabase URL hash or query params)
   useEffect(() => {
@@ -152,8 +161,8 @@ export default function Auth() {
     try {
       if (mode === "reset") {
         if (!cleanEmail) throw new Error("Please enter your email address");
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-          redirectTo: `${window.location.origin}/auth`,
+        const { error } = await authClient.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: `${window.location.origin}/update-password`,
         });
         if (error) throw error;
         toast.success("Password reset link sent to your email.");
@@ -167,7 +176,7 @@ export default function Auth() {
         const postSignupTarget = next && next !== "/" ? next : "/beeyield-dashboard";
         const signupEmailRedirect = getEmailVerificationRedirectUrl("beeyield", postSignupTarget);
 
-        const { data, error } = await supabase.auth.signUp({
+        const { data, error } = await authClient.auth.signUp({
           email: cleanEmail,
           password: cleanPassword,
           options: {
@@ -176,6 +185,11 @@ export default function Auth() {
               full_name: fullName.trim(),
               phone: phone.trim(),
               country,
+              auth_backend: "beeyield",
+              beeyield_active: true,
+              shop_active: false,
+              signup_source: "beeyield",
+              role: "professional",
             },
           },
         });
@@ -207,7 +221,7 @@ export default function Auth() {
             returnTo: postSignupTarget,
           });
           if (verifyDispatch.verificationRequired || !isEmailVerifiedUser(data.session.user)) {
-            await supabase.auth.signOut().catch(() => {});
+            await authClient.auth.signOut().catch(() => {});
             void notifySignupEmails({
               email: cleanEmail,
               fullName: fullName.trim(),
@@ -263,7 +277,7 @@ export default function Auth() {
         if (!cleanEmail) throw new Error("Please enter your email");
         if (!cleanPassword) throw new Error("Please enter your password");
 
-        const { data, error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await authClient.auth.signInWithPassword({
           email: cleanEmail,
           password: cleanPassword,
         });
@@ -281,9 +295,24 @@ export default function Auth() {
 
         if (data?.session) {
           if (!isEmailVerifiedUser(data.session.user)) {
-            await supabase.auth.signOut().catch(() => {});
+            await authClient.auth.signOut().catch(() => {});
             setUnconfirmedEmail(cleanEmail);
             throw new Error(UNVERIFIED_SIGNIN_MESSAGE);
+          }
+
+          if (!isSoleAdminEmail(data.session.user.email)) {
+            const { data: profileRow, error: profileErr } = await (authClient as any)
+              .from("profiles")
+              .select("beeyield_access")
+              .eq("id", data.session.user.id)
+              .maybeSingle();
+
+            if (profileErr || profileRow?.beeyield_access !== true) {
+              await authClient.auth.signOut().catch(() => {});
+              throw new Error(
+                "This email is registered as a BeeYield Shop customer account and does not have BeeYield workspace access. Please sign in at the Shop or create a BeeYield account."
+              );
+            }
           }
           try {
             const p = {

@@ -18,19 +18,33 @@ import { toast } from 'sonner';
 type AuthMode = 'login' | 'register';
 
 const AccountSettings = () => {
-    const { user, loading, signOut, updateUser } = useAuth();
+    const { user, shopUser, beeyieldUser, cebaUser, activeBackend, loading, signOut, updateUser } = useAuth();
     const navigate = useNavigate();
     const [authMode, setAuthMode] = useState<AuthMode>('login');
     const [uploading, setUploading] = useState(false);
 
+    const effectiveBackend =
+        beeyieldUser && !shopUser
+            ? 'beeyield'
+            : cebaUser && !shopUser
+                ? 'ceba'
+                : activeBackend;
+
+    const effectiveUser =
+        effectiveBackend === 'beeyield'
+            ? beeyieldUser
+            : effectiveBackend === 'ceba'
+                ? cebaUser
+                : (shopUser || user);
+
     const handleSignOut = async () => {
-        await signOut('beeyield');
+        await signOut(effectiveBackend);
         navigate('/');
     };
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file || !user) return;
+        if (!file || !effectiveUser) return;
 
         const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
         if (!allowedTypes.includes(file.type)) {
@@ -45,10 +59,10 @@ const AccountSettings = () => {
 
         try {
             setUploading(true);
-            const { url, error } = await uploadAvatar(user.id, file);
+            const { url, error } = await uploadAvatar(effectiveUser.id, file);
             if (error) throw error;
             
-            const { error: updateError } = await updateUser({ avatar_url: url }, 'beeyield');
+            const { error: updateError } = await updateUser({ avatar_url: url }, effectiveBackend);
             if (updateError) throw updateError;
 
             toast.success('Profile photo updated successfully!');
@@ -72,7 +86,7 @@ const AccountSettings = () => {
         );
     }
 
-    if (!user) {
+    if (!effectiveUser) {
         return (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen">
                 <BeeYieldPageShell className="min-h-screen py-16 lg:py-24 m-0">
@@ -127,10 +141,10 @@ const AccountSettings = () => {
         );
     }
 
-    const userMetadata = user.user_metadata || {};
+    const userMetadata = effectiveUser.user_metadata || {};
     const fullName = userMetadata.first_name && userMetadata.last_name 
         ? `${userMetadata.first_name} ${userMetadata.last_name}` 
-        : userMetadata.full_name || user.email || 'User';
+        : userMetadata.full_name || effectiveUser.email || 'User';
 
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen">
@@ -141,8 +155,8 @@ const AccountSettings = () => {
                         <div className="flex flex-col md:flex-row gap-8 items-start bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
                             <div className="relative group">
                                 <div className="w-32 h-32 rounded-2xl bg-gray-100 overflow-hidden border-4 border-white shadow-xl">
-                                    {user.user_metadata?.avatar_url ? (
-                                        <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                                    {effectiveUser.user_metadata?.avatar_url ? (
+                                        <img src={effectiveUser.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
                                     ) : (
                                         <div className="w-full h-full flex items-center justify-center bg-amber-50">
                                             <User className="w-12 h-12 text-amber-200" />
@@ -164,7 +178,7 @@ const AccountSettings = () => {
                                 <div className="space-y-1">
                                     <h1 className="text-3xl font-bold tracking-tight text-gray-900">{fullName}</h1>
                                     <p className="text-sm font-medium text-gray-500 flex items-center gap-2">
-                                        <Mail className="w-3 h-3" /> {user.email}
+                                        <Mail className="w-3 h-3" /> {effectiveUser.email}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -208,7 +222,14 @@ const AccountSettings = () => {
                         <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-4">
                             <h4 className="font-bold text-gray-900">Need Help?</h4>
                             <p className="text-xs text-gray-500 font-medium leading-relaxed">If you're having trouble with your account or two-factor authentication, contact our support team in Kibwezi.</p>
-                            <Button variant="outline" className="w-full h-10 rounded-lg text-xs font-bold border-gray-200">Support Center</Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => navigate('/shop-dashboard?tab=support')}
+                                className="w-full h-10 rounded-lg text-xs font-bold border-gray-200"
+                            >
+                                Support Center
+                            </Button>
                         </div>
                     </div>
                 </div>

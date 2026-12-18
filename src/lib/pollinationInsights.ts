@@ -91,7 +91,7 @@ export const extractReadingActivity = (reading: SensorReading) => {
 export function resolveTargetFpa(
   forageType?: string | null,
   cropRequirements: CropPollinationRequirement[] = [],
-) {
+): number {
   const normalized = normalizeCropName(forageType);
   const matchedRequirement = cropRequirements.find((crop) => normalizeCropName(crop.crop_name) === normalized);
   const requirementFpa = Number(matchedRequirement?.target_fpa);
@@ -99,7 +99,7 @@ export function resolveTargetFpa(
 
   const matchedProfile = Object.entries(CROP_PROFILES).find(([name]) => normalizeCropName(name) === normalized);
   const profileFpa = matchedProfile?.[1]?.recommendedFPA;
-  if (Number.isFinite(profileFpa) && profileFpa > 0) return profileFpa;
+  if (typeof profileFpa === "number" && Number.isFinite(profileFpa) && profileFpa > 0) return profileFpa;
 
   const defaultProfile =
     CROP_PROFILES.Maize

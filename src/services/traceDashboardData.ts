@@ -70,7 +70,7 @@ const toFiniteNumber = (value: unknown): number | null => {
 };
 
 const extractReadingTemp = (r: SensorReading): number | null => {
-  const rec = r.readings as Record<string, unknown> | undefined;
+  const rec = r.readings as unknown as Record<string, unknown> | undefined;
   return (
     toFiniteNumber(r.temperature) ??
     toFiniteNumber(rec?.temperature) ??
@@ -83,7 +83,7 @@ const extractReadingTemp = (r: SensorReading): number | null => {
 };
 
 const extractReadingHumidity = (r: SensorReading): number | null => {
-  const rec = r.readings as Record<string, unknown> | undefined;
+  const rec = r.readings as unknown as Record<string, unknown> | undefined;
   return (
     toFiniteNumber(r.humidity) ??
     toFiniteNumber(rec?.humidity) ??
@@ -95,7 +95,7 @@ const extractReadingHumidity = (r: SensorReading): number | null => {
 };
 
 const extractReadingWeight = (r: SensorReading): number | null => {
-  const rec = r.readings as Record<string, unknown> | undefined;
+  const rec = r.readings as unknown as Record<string, unknown> | undefined;
   return (
     toFiniteNumber(r.weight) ??
     toFiniteNumber(rec?.weight) ??

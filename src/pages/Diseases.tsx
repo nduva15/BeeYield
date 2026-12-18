@@ -65,6 +65,14 @@ import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import {
+    FORM_CARD_CLASS,
+    FORM_INPUT_CLASS,
+    FORM_LABEL_CLASS,
+    FORM_SUBMIT_BUTTON_CLASS,
+    FORM_TEXTAREA_CLASS,
+    FormSuccessState,
+} from "@/components/forms/UnifiedFormPrimitives";
 
 import LOGO from "@/assets/Logo.png";
 
@@ -273,6 +281,7 @@ const satellites = [
 const Diseases = () => {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
     const [activePhotoIdx, setActivePhotoIdx] = useState(0);
     const [activeAppScreenIdx, setActiveAppScreenIdx] = useState(0);
     const [isGalleryPlaying, setIsGalleryPlaying] = useState(true);
@@ -324,6 +333,7 @@ const Diseases = () => {
                 description: response?.message || "We've received your message and will get back to you soon.",
             });
 
+            setSubmitted(true);
             setFormData({
                 name: "",
                 email: "",
@@ -1652,73 +1662,83 @@ const Diseases = () => {
 
                         {/* Contact Form */}
                         <div id="contact">
-                            <div className="bg-white p-12 lg:p-16 rounded-[3.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] relative overflow-hidden">
-                                <div className="absolute top-0 left-0 w-48 h-48 bg-beeyield-green/[0.02] rounded-full -translate-x-20 -translate-y-20 border border-beeyield-green/5" />
+                            <div className={`${FORM_CARD_CLASS} p-8 sm:p-10 relative`}>
                                 <div className="relative z-10">
-                                    <h3 className="text-2xl font-bold text-neutral-900 tracking-tight mb-3">Contact Us</h3>
-                                    <p className="text-sm text-neutral-600 font-normal mb-10">Interested in disease detection or the 2026 research program? Get in touch.</p>
-                                    <form onSubmit={handleSubmit} className="space-y-6">
-                                        <div className="grid md:grid-cols-2 gap-6">
-                                            <div className="space-y-3">
-                                                <Label htmlFor="name" className="text-xs font-semibold text-neutral-600 ml-1">Name & Surname</Label>
-                                                <Input
-                                                    id="name"
-                                                    name="name"
-                                                    placeholder="John Doe"
-                                                    value={formData.name}
-                                                    onChange={handleInputChange}
-                                                    required
-                                                    className="h-14 rounded-2xl border-neutral-100 bg-neutral-50/50 focus:bg-white focus:ring-beeyield-green/20 focus:border-beeyield-green transition-all"
-                                                />
-                                            </div>
-                                            <div className="space-y-3">
-                                                <Label htmlFor="email" className="text-xs font-semibold text-neutral-600 ml-1">Email</Label>
-                                                <Input
-                                                    id="email"
-                                                    name="email"
-                                                    type="email"
-                                                    placeholder="john@example.com"
-                                                    value={formData.email}
-                                                    onChange={handleInputChange}
-                                                    required
-                                                    className="h-14 rounded-2xl border-neutral-100 bg-neutral-50/50 focus:bg-white focus:ring-beeyield-green/20 focus:border-beeyield-green transition-all"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="space-y-3">
-                                            <Label htmlFor="phone" className="text-xs font-semibold text-neutral-600 ml-1">Mobile (optional)</Label>
-                                            <Input
-                                                id="phone"
-                                                name="phone"
-                                                type="tel"
-                                                placeholder="+254"
-                                                value={formData.phone}
-                                                onChange={handleInputChange}
-                                                className="h-14 rounded-2xl border-neutral-100 bg-neutral-50/50 focus:bg-white focus:ring-beeyield-green/20 focus:border-beeyield-green transition-all"
-                                            />
-                                        </div>
-                                        <div className="space-y-3">
-                                            <Label htmlFor="message" className="text-xs font-semibold text-neutral-600 ml-1">Message</Label>
-                                            <Textarea
-                                                id="message"
-                                                name="message"
-                                                placeholder="Tell us about your apiary, pollination needs, or interest in the 2026 research program..."
-                                                className="min-h-[140px] rounded-2xl border-neutral-100 bg-neutral-50/50 focus:bg-white focus:ring-beeyield-green/20 focus:border-beeyield-green transition-all p-5"
-                                                value={formData.message}
-                                                onChange={handleInputChange}
-                                                required
-                                            />
-                                        </div>
-                                        <Button
-                                            type="submit"
-                                            className="w-full h-16 rounded-2xl bg-beeyield-green text-white hover:bg-emerald-600 hover:text-white font-bold text-xs shadow-2xl shadow-beeyield-green/30 hover:scale-[1.02] active:scale-95 transition-all"
-                                            disabled={loading}
-                                        >
-                                            {loading ? "Sending..." : "Send Inquiry"}
-                                        </Button>
-                                    </form>
+                                    {submitted ? (
+                                        <FormSuccessState
+                                            title="Inquiry Sent!"
+                                            description="Thank you for reaching out about BeeYield colony health and disease detection. Our team will respond shortly."
+                                            actionLabel="Send Another Inquiry"
+                                            onReset={() => setSubmitted(false)}
+                                        />
+                                    ) : (
+                                        <>
+                                            <h3 className="text-2xl font-bold text-neutral-900 tracking-tight mb-2">Contact Us</h3>
+                                            <p className="text-sm text-neutral-600 font-normal mb-6">Interested in disease detection or the 2026 research program? Get in touch.</p>
+                                            <form onSubmit={handleSubmit} className="space-y-4">
+                                                <div className="grid md:grid-cols-2 gap-4">
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="name" className={FORM_LABEL_CLASS}>Name &amp; Surname *</Label>
+                                                        <Input
+                                                            id="name"
+                                                            name="name"
+                                                            placeholder="Amina Mwangi"
+                                                            value={formData.name}
+                                                            onChange={handleInputChange}
+                                                            required
+                                                            className={FORM_INPUT_CLASS}
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="email" className={FORM_LABEL_CLASS}>Email *</Label>
+                                                        <Input
+                                                            id="email"
+                                                            name="email"
+                                                            type="email"
+                                                            placeholder="amina@example.com"
+                                                            value={formData.email}
+                                                            onChange={handleInputChange}
+                                                            required
+                                                            className={FORM_INPUT_CLASS}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="phone" className={FORM_LABEL_CLASS}>Mobile (optional)</Label>
+                                                    <Input
+                                                        id="phone"
+                                                        name="phone"
+                                                        type="tel"
+                                                        placeholder="+254 700 000 000"
+                                                        value={formData.phone}
+                                                        onChange={handleInputChange}
+                                                        className={FORM_INPUT_CLASS}
+                                                    />
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="message" className={FORM_LABEL_CLASS}>Message *</Label>
+                                                    <Textarea
+                                                        id="message"
+                                                        name="message"
+                                                        placeholder="Tell us about your apiary, pollination needs, or interest in the 2026 research program..."
+                                                        className={FORM_TEXTAREA_CLASS}
+                                                        value={formData.message}
+                                                        onChange={handleInputChange}
+                                                        required
+                                                    />
+                                                </div>
+                                                <Button
+                                                    type="submit"
+                                                    className={FORM_SUBMIT_BUTTON_CLASS}
+                                                    disabled={loading}
+                                                >
+                                                    {loading ? "Sending..." : "Send Inquiry"}
+                                                </Button>
+                                            </form>
+                                        </>
+                                    )}
 
-                                    <div className="mt-10 pt-8 border-t border-neutral-100 text-center">
+                                    <div className="mt-8 pt-6 border-t border-neutral-100 text-center">
                                         <p className="text-xs text-neutral-500">
                                             <a href="/privacy" className="hover:text-beeyield-green transition-colors">Privacy Policy</a> • <a href="/terms" className="hover:text-beeyield-green transition-colors">Terms of Service</a>
                                         </p>
