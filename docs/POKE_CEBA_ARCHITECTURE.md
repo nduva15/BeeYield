@@ -254,3 +254,30 @@ Every table in `20261218040000_ceba_poke_messaging_automations_memory.sql` enfor
    - **CEBA AI Chat**: Interactive simulator across channels with quick agentic action chips (create task, add note, remember preference, create recipe), executed action badges, and `sensors_connected: false` grounding indicator.
    - **Recipes & Automations**: One-tap Poke-style preset cards, natural-language rule builder, pause/resume/delete controls, and a **"Run Proactive Check Now"** button.
    - **Memory & History**: Persistent memory CRUD + pinning, unified multi-channel delivery log filterable by channel/category, and an agentic action audit log.
+
+---
+
+## Section 6 — v2 Upgrades (Poke Kitchen Keys, Multimodal BeeVision Photo Triage, Bilingual Kiswahili Tools, Interactive Buttons & Timezone-Aware Outreach)
+
+Migration file: `supabase/migrations/20261218050000_ceba_poke_v2_kitchen_keys_and_timezones.sql`
+
+### 6.v2.1 Per-User Poke Kitchen Webhook Keys (`public.ceba_webhook_keys`)
+- **Table & RLS**: `public.ceba_webhook_keys` stores SHA-256 `key_hash` (unique), `key_prefix`, `label`, `revoked`, `last_used_at`, and `created_at` with `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, and a single InitPlan-wrapped `FOR ALL TO authenticated` policy (`ceba_webhook_keys_user_or_admin`). Zero `anon` policies and zero `WITH CHECK (true)`.
+- **Endpoints (`api/_messaging_channels.py`)**:
+  - `GET /api/v1/messaging/webhook-keys` — lists sanitized keys (`id`, `label`, `key_prefix`, `revoked`, `last_used_at`, `created_at`; never returns hashes or raw tokens).
+  - `POST /api/v1/messaging/webhook-keys` — generates a single-display `ceba_wh_<token>` key, stores its SHA-256 digest, and returns `webhook_url` (`https://www.beeyield.com/api/v1/messaging/inbound/api-message`).
+  - `DELETE /api/v1/messaging/webhook-keys/{key_id}` — revokes a key scoped strictly to `user_id`.
+  - `POST /api/v1/messaging/inbound/api-message` — accepts `Authorization: Bearer ceba_wh_...` or `X-CEBA-Webhook-Key: ceba_wh_...` via constant-time SHA-256 lookup (returning `401` on unknown/revoked `ceba_wh_*` keys), alongside `CRON_SECRET` and user JWT auth.
+
+### 6.v2.2 Multimodal BeeVision Photo Triage & Voice Notes
+- **`analyze_inbound_bee_photo` (`api/_whatsapp_ceba.py`)**: Safely decodes base64 comb/hive images (<= 6 MB), optionally invokes `_detect_with_roboflow_serverless` when `ROBOFLOW_API_KEY` is configured, and calls `generate_beegpt_completion` with a BeeVision 6-Point Comb Triage prompt (`sensors_connected: False`).
+- **WhatsApp Inbound Media (`POST /api/v1/whatsapp/webhook`)**: Supports `type="image"` (Graph API media fetch or direct `base64`/`data` payload) and `type="audio"` (clean EN/SW acknowledgement), persisting transcripts to `whatsapp_messages` and `ceba_messages`.
+- **Dashboard Multimodal Simulator (`POST /api/v1/messaging/ceba-test`)**: Accepts optional `image_base64` (rejecting invalid or > 6 MB payloads with `400`) and `image_type`, returning BeeVision triage + optional `buttons` preview + `sensors_connected: False`.
+
+### 6.v2.3 Bilingual EN/SW Agentic Tools (`log_harvest`, `query_hourly_report` & Kiswahili NL)
+- **`SUPPORTED_AGENT_TOOLS` (9 tools)**: Adds `log_harvest` (validates `quantity_kg > 0` and optional `moisture_content_percent` in `10..30`, computes the **50/50 Ethical Harvest Rule** `left_for_bees_kg = quantity_kg`, inserts into `public.harvests` / `_MEM_HARVESTS`, and audits to `ceba_action_logs`) and `query_hourly_report` (reads real `user_hourly_hive_datapoints` / `hourlySummary` with zero fabricated IoT metrics and `sensors_connected: False`).
+- **Kiswahili NL Triggers (`detect_and_execute_agent_turn` & `parse_natural_language_recipe`)**: Supports Kiswahili commands across all 9 tools (`andika ukaguzi`, `rekodi ukaguzi`, `andika mavuno`, `rekodi mavuno`, `ripoti ya saa`, `nikumbushe`, `ongeza kazi`, `kamilisha kazi`, `ongeza maelezo`, `andika kumbukumbu`, `kumbuka`, `hifadhi kumbukumbu`, `niarifu`, `tengeneza kanuni`, `badilisha lugha`) plus Swahili recipe rules (*"Kila asubuhi saa 6 nitumie ripoti"*, *"Niarifu upepo ukizidi 25 km/h"*, *"Niarifu joto likizidi 36C"*, *"Nikumbushe kazi za mizinga"*).
+
+### 6.v2.4 Interactive Quick-Reply Buttons & Timezone-Aware Outreach
+- **Interactive Buttons**: `send_whatsapp_interactive_buttons` (Meta Cloud `interactive.type="button"`, <= 3 buttons, titles <= 20 chars, Twilio numbered text fallback) and Telegram `inline_keyboard` + `callback_query` routing (`cmd_brief`, `cmd_status`, `cmd_confirm`, `cmd_false`, `cmd_help`, `cmd_inspect`), plus `HI` / `HELLO` / `HABARI` / `HELP` / `MENU` onboarding commands.
+- **Timezone-Aware Scheduling (`resolve_local_hour`)**: `timezone` column (default `'Africa/Nairobi'`) added to `ceba_channel_bindings` and `whatsapp_user_settings`, validated on `PUT /api/v1/whatsapp/settings` and `PUT /api/v1/messaging/channels/{channel}`, and used in `run_proactive_outreach_for_user`, `run_proactive_outreach_batch`, and `cron_send_daily_briefings` for `schedule_hour` and `quiet_hours_start`/`quiet_hours_end`.

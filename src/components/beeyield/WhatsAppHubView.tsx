@@ -31,6 +31,7 @@ import {
   confirmChannelVerification,
   createAgronomistEscalation,
   createRecipe,
+  createWebhookKey,
   deleteMemory,
   deleteRecipe,
   getMessagingChannels,
@@ -41,22 +42,27 @@ import {
   listMemories,
   listMetaUtilityTemplates,
   listRecipes,
+  listWebhookKeys,
   requestChannelVerification,
+  revokeWebhookKey,
   runProactiveOutreach,
   saveMemory,
   sendChannelMessage,
   sendMetaUtilityTemplate,
   testCebaMessaging,
   updateAgronomistEscalation,
+  testInboundApiWebhook,
   updateMessagingChannel,
   updateRecipe,
   type AgronomistEscalation,
   type CebaActionLog,
   type CebaAutomation,
   type CebaMemory,
+  type CebaWebhookKey,
   type ChannelBinding,
   type ChannelProviderStatus,
   type EscalationSeverity,
+  type CreateWebhookKeyResponse,
   type MemoryCategory,
   type MessageCategory,
   type MessagingChannel,
@@ -304,12 +310,15 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const [recipes, setRecipes] = useState<CebaAutomation[]>([]);
   const [memories, setMemories] = useState<CebaMemory[]>([]);
   const [actionLogs, setActionLogs] = useState<CebaActionLog[]>([]);
+  const [webhookKeys, setWebhookKeys] = useState<CebaWebhookKey[]>([]);
   const [proactiveResult, setProactiveResult] = useState<ProactiveRunResult | null>(null);
   const [metaTemplates, setMetaTemplates] = useState<MetaUtilityTemplate[]>(
     DEFAULT_META_UTILITY_TEMPLATES
   );
   const [escalations, setEscalations] = useState<AgronomistEscalation[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [inboundWebhookResult, setInboundWebhookResult] = useState<ProactiveRunResult | null>(null);
+  const [latestCreatedKey, setLatestCreatedKey] = useState<CreateWebhookKeyResponse | null>(null);
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [askingCeba, setAskingCeba] = useState(false);
@@ -321,6 +330,9 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const [savingMemory, setSavingMemory] = useState(false);
   const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null);
   const [windowClockTick, setWindowClockTick] = useState(0);
+  const [creatingWebhookKey, setCreatingWebhookKey] = useState(false);
+  const [revokingWebhookKeyId, setRevokingWebhookKeyId] = useState<string | null>(null);
+  const [testingInboundWebhook, setTestingInboundWebhook] = useState(false);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -337,6 +349,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         actionsRes,
         templatesRes,
         escalationsRes,
+        webhookKeysRes,
       ] = await Promise.all([
         getMessagingChannels().catch(() => null),
         getUnifiedMessages('all', 60).catch(() => null),
@@ -346,6 +359,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         listActionLogs(30).catch(() => null),
         listMetaUtilityTemplates().catch(() => null),
         listAgronomistEscalations().catch(() => null),
+        listWebhookKeys().catch(() => null),
       ]);
 
       if (channelsRes) {
@@ -415,6 +429,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       if (Array.isArray(escalationsRes)) {
         setEscalations(escalationsRes);
       }
+      setWebhookKeys(Array.isArray(webhookKeysRes?.keys) ? webhookKeysRes.keys : []);
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to load CEBA Messaging Hub');
       setLoadError(msg);
@@ -497,6 +512,15 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
     }
   }, []);
 
+  const refreshWebhookKeys = useCallback(async () => {
+    try {
+      const res = await listWebhookKeys();
+      setWebhookKeys(Array.isArray(res?.keys) ? res.keys : []);
+    } catch {
+      // non-blocking
+    }
+  }, []);
+
   const refreshTemplatesAndEscalations = useCallback(async () => {
     setLoadingTemplates(true);
     try {
@@ -514,7 +538,6 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
       setLoadingTemplates(false);
     }
   }, []);
-
   const activeBinding = bindingsByChannel[selectedChannel];
   const activeProvider = providersByChannel[selectedChannel];
   const activeMeta = CHANNEL_META[selectedChannel];
@@ -720,7 +743,13 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
 
   const handleSendCebaPrompt = async (
     prompt: string,
-    options: { deliver: boolean; executeTools: boolean }
+    options: {
+      deliver: boolean;
+      executeTools: boolean;
+      imageBase64?: string;
+      imageType?: string;
+      attachmentPreviewUrl?: string;
+    }
   ) => {
     setAskingCeba(true);
     try {
@@ -730,6 +759,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         language: (activeBinding.preferred_language as MessagingLanguage) || 'auto',
         execute_tools: options.executeTools,
         deliver: options.deliver,
+        image_base64: options.imageBase64,
+        image_type: options.imageType,
       });
 
       if (typeof res.sensors_connected === 'boolean') {
@@ -750,6 +781,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             category: 'ceba_chat',
             body: prompt,
             status: 'delivered',
+            attachmentPreviewUrl: options.attachmentPreviewUrl,
             created_at: new Date(nowMs).toISOString(),
           },
         ]);
@@ -770,6 +802,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             category: 'ceba_chat',
             body: prompt,
             status: 'delivered',
+            attachmentPreviewUrl: options.attachmentPreviewUrl,
             created_at: new Date(nowMs).toISOString(),
           },
           {
@@ -781,13 +814,17 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             status: 'dry_run',
             ceba_provider: res.ceba_provider,
             toolResult,
+            buttons: res.buttons,
+            imageAnalyzed: res.image_analyzed ?? Boolean(options.imageBase64),
             created_at: new Date(nowMs + 1).toISOString(),
           },
         ]);
         toast.success(
           toolResult
             ? `CEBA executed ${toolResult.tool_name} (${toolResult.status})`
-            : `CEBA generated a ${activeMeta.label} reply`
+            : res.image_analyzed
+              ? `CEBA analyzed photo & generated ${activeMeta.label} reply`
+              : `CEBA generated a ${activeMeta.label} reply`
         );
       }
 
@@ -1087,12 +1124,14 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
 
   const handleRunProactiveCheck = async (options: {
     force: boolean;
+    dryRunPreview?: boolean;
     channel?: MessagingChannel;
   }) => {
     setRunningProactive(true);
     try {
       const res = await runProactiveOutreach({
         force: options.force,
+        dry_run_preview: Boolean(options.dryRunPreview),
         channel: options.channel,
       });
       setProactiveResult(res);
@@ -1100,12 +1139,73 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
         setSensorsConnected(res.sensors_connected);
       }
       const dispatched = res.dispatched ?? res.sent ?? 0;
-      toast.success(`Proactive check finished (${dispatched} dispatched)`);
-      await refreshMessages();
+      const evaluated = res.evaluated ?? res.runs?.length ?? res.results?.length ?? 0;
+      toast.success(
+        options.dryRunPreview
+          ? `Dry-run preview evaluated ${evaluated} trigger(s) — zero messages sent`
+          : `Proactive check finished (${dispatched} dispatched)`
+      );
+      if (!options.dryRunPreview) {
+        await refreshMessages();
+      }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Proactive outreach check failed'));
     } finally {
       setRunningProactive(false);
+    }
+  };
+
+  const handleCreateWebhookKey = async (label: string): Promise<boolean> => {
+    setCreatingWebhookKey(true);
+    try {
+      const created = await createWebhookKey(label);
+      setLatestCreatedKey(created);
+      toast.success(`Webhook key "${created.key.label}" generated`);
+      await refreshWebhookKeys();
+      return true;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to generate webhook key'));
+      return false;
+    } finally {
+      setCreatingWebhookKey(false);
+    }
+  };
+
+  const handleRevokeWebhookKey = async (keyId: string) => {
+    setRevokingWebhookKeyId(keyId);
+    try {
+      await revokeWebhookKey(keyId);
+      if (latestCreatedKey?.key.id === keyId) {
+        setLatestCreatedKey(null);
+      }
+      toast.success('Webhook key revoked');
+      await refreshWebhookKeys();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to revoke webhook key'));
+    } finally {
+      setRevokingWebhookKeyId(null);
+    }
+  };
+
+  const handleTestInboundWebhook = async (channel?: MessagingChannel) => {
+    setTestingInboundWebhook(true);
+    try {
+      const res = await testInboundApiWebhook({
+        event_type: 'webhook_event',
+        message: 'Test event from BeeYield Kitchen Connectors',
+        channel,
+      });
+      setInboundWebhookResult(res);
+      if (typeof res.sensors_connected === 'boolean') {
+        setSensorsConnected(res.sensors_connected);
+      }
+      const dispatched = res.dispatched ?? res.sent ?? 0;
+      toast.success(`Test webhook event processed (${dispatched} dispatched)`);
+      await Promise.all([refreshMessages(), refreshWebhookKeys()]);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Test webhook event failed'));
+    } finally {
+      setTestingInboundWebhook(false);
     }
   };
 
@@ -1324,7 +1424,8 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             <Clock className="w-3.5 h-3.5 text-amber-500" />
             Briefing at{' '}
             <strong className="text-foreground">
-              {formatHourLabel(activeBinding.daily_briefing_hour ?? 7)} UTC
+              {formatHourLabel(activeBinding.daily_briefing_hour ?? 7)} ·{' '}
+              {activeBinding.timezone || 'Africa/Nairobi'}
             </strong>
           </span>
         </div>
@@ -1580,11 +1681,21 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
               runningProactive={runningProactive}
               creatingRecipe={creatingRecipe}
               mutatingRecipeId={mutatingRecipeId}
+              webhookKeys={webhookKeys}
+              creatingWebhookKey={creatingWebhookKey}
+              revokingWebhookKeyId={revokingWebhookKeyId}
+              testingInboundWebhook={testingInboundWebhook}
+              latestCreatedKey={latestCreatedKey}
+              inboundWebhookResult={inboundWebhookResult}
               onInstallPreset={handleInstallPreset}
               onCreateNaturalRule={handleCreateNaturalRule}
               onToggleRecipe={handleToggleRecipe}
               onDeleteRecipe={handleDeleteRecipe}
               onRunProactiveCheck={handleRunProactiveCheck}
+              onCreateWebhookKey={handleCreateWebhookKey}
+              onRevokeWebhookKey={handleRevokeWebhookKey}
+              onDismissCreatedKey={() => setLatestCreatedKey(null)}
+              onTestInboundWebhook={handleTestInboundWebhook}
             />
           )}
 

@@ -88,7 +88,54 @@ const QUICK_PROMPTS: { label: string; prompt: string; kind: 'qa' | 'agent' }[] =
     prompt: 'Ripoti ya leo kwa Kiswahili',
     kind: 'qa',
   },
+  {
+    label: 'Log harvest 12 kg Acacia',
+    prompt: 'Log harvest 12 kg Acacia moisture 17.5%',
+    kind: 'agent',
+  },
+  {
+    label: 'Andika ukaguzi (Kiswahili)',
+    prompt: 'Andika ukaguzi wa mzinga HIVE-01: afya njema',
+    kind: 'agent',
+  },
 ];
+
+interface AttachedMediaDraft {
+  mediaType: 'image' | 'audio';
+  mediaBase64: string;
+  mimeType: string;
+  filename: string;
+  sizeBytes: number;
+  previewUrl?: string;
+}
+
+const BUTTON_ID_COMMAND_MAP: Record<string, string> = {
+  cmd_brief: 'BRIEF',
+  cmd_status: 'STATUS',
+  cmd_confirm: '1',
+  cmd_false: '2',
+  cmd_help: 'HELP',
+};
+
+function resolveButtonPrompt(btn: { id: string; title: string }): string {
+  return BUTTON_ID_COMMAND_MAP[btn.id] || btn.title || btn.id;
+}
+
+function getMessageQuickButtons(
+  msg: ChatPreviewMessage
+): Array<{ id: string; title: string }> {
+  const raw =
+    msg.buttons ??
+    (Array.isArray(msg.metadata?.buttons) ? msg.metadata.buttons : undefined);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is { id: string; title: string } =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as { id?: unknown }).id === 'string' &&
+      typeof (item as { title?: unknown }).title === 'string'
+  );
+}
 
 const SUPPORTED_COMMANDS: { cmd: string; desc: string }[] = [
   { cmd: 'BRIEF', desc: 'Instant daily colony & weather briefing' },
@@ -102,7 +149,7 @@ const AGENTIC_EXAMPLES: { action: string; example: string }[] = [
   { action: 'log_inspection', example: 'Log inspection for HIVE-01: healthy, queen seen, 0 varroa' },
   { action: 'create_task', example: 'Remind me tomorrow to check brood frames' },
   { action: 'add_note', example: 'Add note: Shade nets installed at main yard' },
-  { action: 'manage_recipe', example: 'Alert me on WhatsApp if wind > 25 km/h' },
+  { action: 'manage_recipe', example: 'Create recipe: alert me on WhatsApp/Telegram if wind > 25 km/h' },
   { action: 'manage_memory', example: 'Remember my yard uses 10-frame Langstroth hives' },
 ];
 
@@ -130,6 +177,9 @@ export interface ChatPreviewMessage extends UnifiedMessage {
   fusion?: Record<string, unknown> | null;
   escalated?: boolean;
   escalation_id?: string | null;
+  buttons?: Array<{ id: string; title: string }>;
+  imageAnalyzed?: boolean;
+  attachmentPreviewUrl?: string;
 }
 
 export interface CebaAgenticChatPanelProps {
@@ -145,19 +195,16 @@ export interface CebaAgenticChatPanelProps {
   onRefreshMessages: () => Promise<void>;
   onSendCebaPrompt: (
     prompt: string,
-    options: { deliver: boolean; executeTools: boolean }
+    options: {
+      deliver: boolean;
+      executeTools: boolean;
+      imageBase64?: string;
+      imageType?: string;
+      attachmentPreviewUrl?: string;
+    }
   ) => Promise<void>;
   onSendMedia?: (payload: CebaMediaSendInput) => Promise<void>;
   onEscalateDiagnostic?: (payload: CebaDiagnosticEscalationInput) => Promise<void>;
-}
-
-interface AttachedMediaDraft {
-  mediaType: 'image' | 'audio';
-  mediaBase64: string;
-  mimeType: string;
-  filename: string;
-  sizeBytes: number;
-  previewUrl?: string;
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -715,27 +762,41 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
       return;
     }
 
-    // If media is attached, submit via multimodal pipeline
+    // If media is attached, submit via multimodal pipeline (or image fallback on onSendCebaPrompt)
     if (attachedMedia) {
-      if (!onSendMedia) {
-        toast.error('Multimodal analysis handler is not configured.');
-        return;
-      }
       const draft = attachedMedia;
       const caption = cebaPrompt.trim() || undefined;
       const hiveName = hiveNameInput.trim() || undefined;
       handleClearAttachment();
       setCebaPrompt('');
-      await onSendMedia({
-        mediaType: draft.mediaType,
-        mediaBase64: draft.mediaBase64,
-        mimeType: draft.mimeType,
-        filename: draft.filename,
-        hiveName,
-        caption,
-        deliverToChannel,
-      });
-      scrollToBottom();
+      if (onSendMedia) {
+        await onSendMedia({
+          mediaType: draft.mediaType,
+          mediaBase64: draft.mediaBase64,
+          mimeType: draft.mimeType,
+          filename: draft.filename,
+          hiveName,
+          caption,
+          deliverToChannel,
+        });
+        scrollToBottom();
+        return;
+      }
+      if (draft.mediaType === 'image') {
+        await onSendCebaPrompt(
+          caption || 'Analyze this comb/bee photo for colony health and Varroa.',
+          {
+            deliver: deliverToChannel,
+            executeTools,
+            imageBase64: draft.mediaBase64,
+            imageType: draft.mimeType,
+            attachmentPreviewUrl: draft.previewUrl,
+          }
+        );
+        scrollToBottom();
+        return;
+      }
+      toast.error('Multimodal audio analysis handler is not configured.');
       return;
     }
 
@@ -1241,11 +1302,18 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
               const quickReplyButtons = !isInbound
                 ? readQuickReplyButtons(msg, unwrappedAnalysis)
                 : [];
+              const imageAnalyzed = Boolean(
+                msg.imageAnalyzed || msg.metadata?.image_analyzed
+              );
+              const quickButtons = !isInbound ? getMessageQuickButtons(msg) : [];
 
               return (
                 <div
                   key={msg.id}
-                  className={cn('flex', isInbound ? 'justify-end' : 'justify-start')}
+                  className={cn(
+                    'flex flex-col',
+                    isInbound ? 'items-end' : 'items-start'
+                  )}
                 >
                   <div
                     className={cn(
@@ -1260,6 +1328,12 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                         {isInbound ? `You · ${meta.shortLabel}` : `CEBA · ${getCategoryLabel(msg)}`}
                       </span>
                       <div className="flex items-center gap-1.5">
+                        {imageAnalyzed && (
+                          <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-semibold border border-amber-200/80 dark:border-amber-800/60">
+                            <Camera className="w-2.5 h-2.5" />
+                            <span>Photo analyzed</span>
+                          </span>
+                        )}
                         {metaToolName && (
                           <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-semibold border border-emerald-200/80 dark:border-emerald-800/60">
                             <Wrench className="w-2.5 h-2.5" />
@@ -1278,6 +1352,16 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                     </div>
 
                     {isInbound && renderDiagnosticCard(msg)}
+
+                    {msg.attachmentPreviewUrl && (
+                      <div className="mb-2">
+                        <img
+                          src={msg.attachmentPreviewUrl}
+                          alt="Attached comb or bee photo"
+                          className="max-h-36 rounded-xl border border-stone-200/80 dark:border-stone-700 object-cover"
+                        />
+                      </div>
+                    )}
 
                     <div className="whitespace-pre-wrap break-words">
                       {renderMessagingFormattedText(msg.body)}
@@ -1319,6 +1403,22 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {quickButtons.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5 max-w-[85%] sm:max-w-[76%]">
+                      {quickButtons.map((btn) => (
+                        <button
+                          key={`${msg.id}-${btn.id}-${btn.title}`}
+                          type="button"
+                          disabled={askingCeba}
+                          onClick={() => void handleSubmitPrompt(resolveButtonPrompt(btn))}
+                          className="px-2.5 py-1 rounded-full border border-emerald-300/80 dark:border-emerald-700/70 bg-white dark:bg-stone-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          {btn.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -1498,7 +1598,6 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                   <Mic className="w-4 h-4" />
                 )}
               </button>
-
               <input
                 type="text"
                 value={cebaPrompt}

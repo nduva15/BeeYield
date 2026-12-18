@@ -27,6 +27,7 @@ import binascii
 from datetime import datetime, timedelta, timezone
 import inspect
 import logging
+import math
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
@@ -38,6 +39,7 @@ try:
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._ceba_memory import (
         clamp_memory_category,
+        contains_sensitive_secret,
         delete_memory,
         list_memories,
         upsert_memory,
@@ -48,11 +50,13 @@ try:
         install_preset_recipe,
         list_recipes,
         update_recipe,
+        validate_timezone_name,
     )
 except ImportError:
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _ceba_memory import (  # type: ignore
         clamp_memory_category,
+        contains_sensitive_secret,
         delete_memory,
         list_memories,
         upsert_memory,
@@ -63,6 +67,7 @@ except ImportError:
         install_preset_recipe,
         list_recipes,
         update_recipe,
+        validate_timezone_name,
     )
 
 logger = logging.getLogger("beeyield.ceba_agent_tools")
@@ -70,6 +75,8 @@ logger = logging.getLogger("beeyield.ceba_agent_tools")
 SUPPORTED_AGENT_TOOLS = frozenset(
     {
         "log_inspection",
+        "log_harvest",
+        "query_hourly_report",
         "add_note",
         "create_task",
         "complete_task",
@@ -125,12 +132,38 @@ _CRITICAL_ACOUSTIC_EVENTS = frozenset(
 )
 
 _MEM_INSPECTIONS: Dict[str, List[Dict[str, Any]]] = {}
+_MEM_HARVESTS: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_NOTES: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_TASKS: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_ACTION_LOGS: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_HIVES_BY_USER: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_APIARIES_BY_USER: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_ESCALATIONS: Dict[str, List[Dict[str, Any]]] = {}
+
+_HOURLY_TELEMETRY_KEYS = (
+    "temp_c",
+    "feels_like_c",
+    "dewpoint_c",
+    "humidity_pct",
+    "vpd_kpa",
+    "wind_10m_kph",
+    "wind_80m_kph",
+    "wind_gust_kph",
+    "pressure_msl_hpa",
+    "cloud_pct",
+    "precip_mm",
+    "rain_prob_pct",
+    "et0_mm",
+    "uv_index",
+    "soil_temp_0cm_c",
+    "soil_moisture_0_to_1",
+    "us_aqi",
+    "pm2_5",
+    "ndvi_core_250m",
+    "ndvi_forage_1500m",
+    "ndmi_canopy_moisture",
+    "flight_verdict",
+)
 
 _MEM_MAX_USERS = 1000
 _MEM_MAX_PER_USER = 100
@@ -612,12 +645,62 @@ async def update_agronomist_escalation(
     return updated
 
 
+def _parse_finite_float(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _parse_hour_token(raw_hour: Any) -> Optional[int]:
+    if raw_hour is None or isinstance(raw_hour, bool):
+        return None
+    s = str(raw_hour).strip().lower()
+    if not s:
+        return None
+    m = re.match(r"^(?:saa\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$", s)
+    if not m:
+        return None
+    hr = int(m.group(1))
+    ampm = m.group(3)
+    if ampm:
+        if hr < 1 or hr > 12:
+            return None
+        if ampm == "pm" and hr < 12:
+            hr += 12
+        elif ampm == "am" and hr == 12:
+            hr = 0
+    if not (0 <= hr <= 23):
+        return None
+    return hr
+
+
+def _extract_row_hour(observed_hour: Any) -> Optional[int]:
+    if not observed_hour:
+        return None
+    s = str(observed_hour).strip()
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt.hour
+    except ValueError:
+        m = re.search(r"[T\s](\d{2}):", s)
+        if m:
+            hr = int(m.group(1))
+            return hr if 0 <= hr <= 23 else None
+    return None
+
+
 def _parse_due_date(raw_due: Any, hint_text: str = "") -> str:
     now = datetime.now(timezone.utc)
     if raw_due is not None and str(raw_due).strip():
         s = str(raw_due).strip()
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
             return s
+        if "yesterday" in s.lower() or "jana" in s.lower():
+            return (now - timedelta(days=1)).strftime("%Y-%m-%d")
         if "tomorrow" in s.lower() or "kesho" in s.lower():
             return (now + timedelta(days=1)).strftime("%Y-%m-%d")
         if "today" in s.lower() or "leo" in s.lower():
@@ -675,7 +758,7 @@ async def execute_agent_tool(
 
     # 1. log_inspection
     if tool == "log_inspection":
-        hives, _ = await _load_user_hives_and_apiaries(uid, ctx)
+        hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
         hive_ref = args.get("hive_id") or args.get("hive_code") or args.get("hive") or args.get("nickname")
         hive, err = _resolve_hive(hives, str(hive_ref) if hive_ref else None)
         if not hive:
@@ -698,6 +781,51 @@ async def execute_agent_tool(
             )
             return res
 
+        resolved_apiary_id = hive.get("apiary_id")
+        if args.get("apiary_id") is not None and str(args.get("apiary_id")).strip():
+            apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id")).strip())
+            if not apiary_obj:
+                err_msg = "Apiary not found in your account."
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="inspections",
+                )
+                return res
+            if hive.get("apiary_id") and str(apiary_obj.get("id")) != str(hive.get("apiary_id")):
+                err_msg = "Apiary does not match the selected hive."
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="inspections",
+                )
+                return res
+            resolved_apiary_id = apiary_obj.get("id")
+
         now_iso = datetime.now(timezone.utc).isoformat()
         insp_date = _parse_due_date(args.get("inspection_date"))
         health_status = str(args.get("health_status") or "healthy").strip()[:64]
@@ -719,7 +847,7 @@ async def execute_agent_tool(
             "id": str(uuid.uuid4()),
             "user_id": uid,
             "hive_id": str(hive["id"]),
-            "apiary_id": args.get("apiary_id") or hive.get("apiary_id"),
+            "apiary_id": resolved_apiary_id,
             "inspector_name": args.get("inspector_name") or (ctx.get("user", {}).get("name") if isinstance(ctx, dict) else None),
             "inspection_date": insp_date,
             "health_rating": health_rating,
@@ -775,6 +903,442 @@ async def execute_agent_tool(
         )
         return res
 
+    # 1b. log_harvest
+    if tool == "log_harvest":
+        raw_qty = (
+            args.get("quantity_kg")
+            if args.get("quantity_kg") is not None
+            else (args.get("weight_kg") if args.get("weight_kg") is not None else args.get("quantity"))
+        )
+        qty_val = _parse_finite_float(raw_qty)
+        if qty_val is None or qty_val <= 0:
+            err_msg = (
+                "Kiasi cha mavuno (quantity_kg) lazima kiwe nambari chanya (> 0 kg)."
+                if is_sw
+                else "Harvest quantity_kg must be a positive finite number (> 0)."
+            )
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": err_msg,
+                "reply": err_msg,
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                result_json=res,
+                status="rejected",
+                target_table="harvests",
+            )
+            return res
+
+        raw_moist = (
+            args.get("moisture_content_percent")
+            if args.get("moisture_content_percent") is not None
+            else (args.get("moisture_content") if args.get("moisture_content") is not None else args.get("moisture"))
+        )
+        moisture_val: Optional[float] = None
+        if raw_moist is not None and str(raw_moist).strip() != "":
+            moisture_val = _parse_finite_float(raw_moist)
+            if moisture_val is None or not (10.0 <= moisture_val <= 30.0):
+                err_msg = (
+                    "Kiwango cha unyevu wa asali lazima kiwe kati ya 10% na 30%."
+                    if is_sw
+                    else "moisture_content_percent must be between 10 and 30%."
+                )
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="harvests",
+                )
+                return res
+            moisture_val = round(moisture_val, 2)
+
+        hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
+        hive_ref = str(args.get("hive_id") or args.get("hive_code") or args.get("hive") or "").strip()
+        hive_obj: Optional[Dict[str, Any]] = None
+        if hive_ref:
+            hive_obj, hive_err = _resolve_hive(hives, hive_ref)
+            if not hive_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": hive_err,
+                    "reply": hive_err,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="harvests",
+                )
+                return res
+
+        apiary_ref = str(args.get("apiary_id") or args.get("apiary") or args.get("apiary_name") or "").strip()
+        apiary_obj: Optional[Dict[str, Any]] = None
+        if apiary_ref:
+            apiary_obj = _resolve_apiary(apiaries, apiary_ref)
+            if not apiary_obj:
+                err_msg = (
+                    f"Kiota '{apiary_ref}' hakikupatikana kwenye akaunti yako."
+                    if is_sw
+                    else f"Apiary '{apiary_ref}' was not found in your account."
+                )
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="harvests",
+                )
+                return res
+
+        if hive_obj and apiary_obj and hive_obj.get("apiary_id") and str(hive_obj.get("apiary_id")) != str(apiary_obj.get("id")):
+            err_msg = (
+                "Kiota hakilingani na mzinga uliochaguliwa."
+                if is_sw
+                else "Apiary does not match the selected hive."
+            )
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": err_msg,
+                "reply": err_msg,
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                result_json=res,
+                status="rejected",
+                target_table="harvests",
+            )
+            return res
+
+        if not hive_obj and len(hives) == 1:
+            if not apiary_obj or not hives[0].get("apiary_id") or str(hives[0].get("apiary_id")) == str(apiary_obj.get("id")):
+                hive_obj = hives[0]
+
+        resolved_apiary_id = (
+            apiary_obj.get("id")
+            if apiary_obj
+            else (hive_obj.get("apiary_id") if hive_obj else None)
+        )
+        qty_clean = round(qty_val, 2)
+        left_for_bees_kg = qty_clean
+        harvest_date = _parse_due_date(args.get("harvest_date") or args.get("date"))
+        nectar_source = str(args.get("nectar_source") or args.get("floral_source") or "").strip()[:120] or None
+        honey_type = str(args.get("honey_type") or nectar_source or "Raw Multifloral").strip()[:120]
+        notes_val = str(args.get("notes") or "").strip()[:1000] or None
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        db_record: Dict[str, Any] = {
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "hive_id": str(hive_obj["id"]) if hive_obj else None,
+            "apiary_id": resolved_apiary_id,
+            "harvest_date": harvest_date,
+            "date": harvest_date,
+            "quantity_kg": qty_clean,
+            "weight_kg": qty_clean,
+            "quantity_left_for_bees_kg": left_for_bees_kg,
+            "moisture_content": moisture_val,
+            "honey_type": honey_type,
+            "floral_source": nectar_source or honey_type,
+            "notes": notes_val,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        }
+        status_code, db_data = await _sb_write_with_schema_retry("harvests", "POST", db_record)
+        if status_code and status_code < 400 and isinstance(db_data, list) and db_data:
+            db_record = db_data[0]
+
+        hive_label = (
+            str(hive_obj.get("hive_code") or hive_obj.get("nickname") or hive_obj.get("id"))
+            if hive_obj
+            else None
+        )
+        stored = {
+            **db_record,
+            "quantity_kg": qty_clean,
+            "left_for_bees_kg": left_for_bees_kg,
+            "quantity_left_for_bees_kg": left_for_bees_kg,
+            "moisture_content_percent": moisture_val,
+            "nectar_source": nectar_source or honey_type,
+            "hive_code": hive_label,
+            "sensors_connected": False,
+        }
+        _MEM_HARVESTS.setdefault(uid, []).insert(0, dict(stored))
+        _trim_user_list(_MEM_HARVESTS, uid)
+
+        hive_part_sw = f" kutoka *{hive_label}*" if hive_label else ""
+        hive_part_en = f" from *{hive_label}*" if hive_label else ""
+        moist_part_sw = f", unyevu {moisture_val}%" if moisture_val is not None else ""
+        moist_part_en = f", moisture {moisture_val}%" if moisture_val is not None else ""
+        reply = (
+            f"🍯 Mavuno yamehifadhiwa{hive_part_sw} ({harvest_date}): *{qty_clean:.2f} kg* ({honey_type}{moist_part_sw}). "
+            f"Kanuni ya 50/50: *{left_for_bees_kg:.2f} kg* imeachiwa nyuki (sensors_connected: false)."
+            if is_sw
+            else f"🍯 Logged harvest{hive_part_en} ({harvest_date}): *{qty_clean:.2f} kg* ({honey_type}{moist_part_en}). "
+            f"50/50 Ethical Rule: *{left_for_bees_kg:.2f} kg* left for bees (sensors_connected: false)."
+        )
+        res = {
+            "ok": True,
+            "tool_name": tool,
+            "status": "executed",
+            "result": stored,
+            "reply": reply,
+            "sensors_connected": False,
+        }
+        await _record_action_log(
+            user_id=uid,
+            channel=channel,
+            tool_name=tool,
+            arguments_json=args,
+            result_json={
+                "id": stored.get("id"),
+                "quantity_kg": qty_clean,
+                "left_for_bees_kg": left_for_bees_kg,
+                "hive_id": stored.get("hive_id"),
+            },
+            status="executed",
+            target_table="harvests",
+            target_id=str(stored.get("id") or ""),
+        )
+        return res
+
+    # 1c. query_hourly_report
+    if tool == "query_hourly_report":
+        raw_hour = args.get("hour")
+        target_hour: Optional[int] = None
+        if raw_hour is not None and str(raw_hour).strip() != "":
+            target_hour = _parse_hour_token(raw_hour)
+            if target_hour is None:
+                err_msg = (
+                    f"Saa '{raw_hour}' haijatambulika. Tumia mfano '13:00' au '1pm'."
+                    if is_sw
+                    else f"Invalid hour '{raw_hour}'. Use formats like '13:00', '1pm', or '13'."
+                )
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": err_msg,
+                    "reply": err_msg,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="user_hourly_hive_datapoints",
+                )
+                return res
+
+        raw_date = args.get("report_date")
+        target_date = _parse_due_date(raw_date) if (raw_date is not None and str(raw_date).strip()) else None
+
+        sb_url, sb_key = _sb_creds()
+        hourly_rows: List[Dict[str, Any]] = []
+        if sb_url and sb_key:
+            q_uid = quote(uid, safe="")
+            hourly_rows = await _sb_get_rows(
+                f"user_hourly_hive_datapoints?user_id=eq.{q_uid}&order=observed_hour.desc&limit=48"
+            )
+        if not hourly_rows and isinstance(ctx, dict):
+            ctx_rows = ctx.get("hourlyRows") or ctx.get("userHourlyDataPoints")
+            if isinstance(ctx_rows, list):
+                hourly_rows = [dict(r) for r in ctx_rows if isinstance(r, dict)]
+
+        matching_rows = list(hourly_rows)
+        if target_date:
+            matching_rows = [
+                r
+                for r in matching_rows
+                if str(r.get("report_date") or r.get("observed_hour") or "")[:10] == target_date
+            ]
+        if target_hour is not None:
+            matching_rows = [
+                r for r in matching_rows if _extract_row_hour(r.get("observed_hour")) == target_hour
+            ]
+
+        hourly_summary = ctx.get("hourlySummary") if isinstance(ctx, dict) and isinstance(ctx.get("hourlySummary"), dict) else {}
+        summary_count = int(hourly_summary.get("hourlyPointsCount") or 0) if hourly_summary else 0
+        summary_hr = _extract_row_hour(hourly_summary.get("latestObservedHour")) if hourly_summary else None
+
+        if matching_rows:
+            latest = matching_rows[0]
+            measurements_per_row = max(1, sum(1 for k in _HOURLY_TELEMETRY_KEYS if latest.get(k) is not None))
+            total_datapoints = len(matching_rows) * measurements_per_row
+            obs_hr = str(latest.get("observed_hour") or (f"{target_hour:02d}:00" if target_hour is not None else "Latest"))
+            temp_c = latest.get("temp_c")
+            rh_pct = latest.get("humidity_pct")
+            wind_kph = latest.get("wind_10m_kph")
+            rain_mm = latest.get("precip_mm")
+            vpd_kpa = latest.get("vpd_kpa")
+            soil_m = latest.get("soil_moisture_0_to_1")
+            aqi = latest.get("us_aqi")
+            ndvi = latest.get("ndvi_forage_1500m")
+            verdict = latest.get("flight_verdict") or "N/A"
+        elif summary_count > 0 and (
+            target_hour is None or summary_hr is None or summary_hr == target_hour
+        ):
+            measurements_per_row = max(
+                1,
+                sum(
+                    1
+                    for k in (
+                        "latestTempC",
+                        "latestHumidityPct",
+                        "latestWindKph",
+                        "latestPrecipMm",
+                        "latestVpdKpa",
+                        "latestSoilMoisture",
+                        "latestUsAqi",
+                        "latestNdviForage1500m",
+                        "latestFlightVerdict",
+                    )
+                    if hourly_summary.get(k) is not None
+                ),
+            )
+            total_datapoints = summary_count * measurements_per_row
+            obs_hr = str(hourly_summary.get("latestObservedHour") or "Latest")
+            temp_c = hourly_summary.get("latestTempC")
+            rh_pct = hourly_summary.get("latestHumidityPct")
+            wind_kph = hourly_summary.get("latestWindKph")
+            rain_mm = hourly_summary.get("latestPrecipMm")
+            vpd_kpa = hourly_summary.get("latestVpdKpa")
+            soil_m = hourly_summary.get("latestSoilMoisture")
+            aqi = hourly_summary.get("latestUsAqi")
+            ndvi = hourly_summary.get("latestNdviForage1500m")
+            verdict = hourly_summary.get("latestFlightVerdict") or "N/A"
+        else:
+            hour_lbl = f" ({target_hour:02d}:00 UTC)" if target_hour is not None else ""
+            date_lbl = f" [{target_date}]" if target_date else ""
+            reply = (
+                f"⏱️ Hakuna data ya saa iliyorekodiwa bado{date_lbl}{hour_lbl}. Fungua dashibodi au pakia nukta za hali ya hewa/setilaiti za saa (sensors_connected: false)."
+                if is_sw
+                else f"⏱️ No hourly data points recorded yet{date_lbl}{hour_lbl}. Sync weather/satellite hourly ingestion in your dashboard first (sensors_connected: false)."
+            )
+            res = {
+                "ok": True,
+                "tool_name": tool,
+                "status": "executed",
+                "result": {
+                    "rows_matched": 0,
+                    "total_datapoints": 0,
+                    "requested_hour": target_hour,
+                    "report_date": target_date,
+                },
+                "reply": reply,
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                result_json=res["result"],
+                status="executed",
+                target_table="user_hourly_hive_datapoints",
+            )
+            return res
+
+        def _fmt(val: Any, suffix: str = "") -> str:
+            return f"{val}{suffix}" if val is not None else "N/A"
+
+        if is_sw:
+            reply = (
+                f"⏱️ *Ripoti ya Saa ya CEBA* ({obs_hr})\n"
+                f"• *Nukta za data*: {total_datapoints} (rekodi {len(matching_rows) or summary_count})\n"
+                f"• *Joto / Unyevu (RH)*: {_fmt(temp_c, '°C')} | {_fmt(rh_pct, '%')}\n"
+                f"• *Upepo / Mvua / VPD*: {_fmt(wind_kph, ' km/h')} | {_fmt(rain_mm, ' mm')} | {_fmt(vpd_kpa, ' kPa')}\n"
+                f"• *Unyevu wa Udongo / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
+                f"• *Sentinel-2 NDVI (1.5km) / Kuruka*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
+                "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+            )
+        else:
+            reply = (
+                f"⏱️ *CEBA Hourly Report* ({obs_hr})\n"
+                f"• *Total data points*: {total_datapoints} ({len(matching_rows) or summary_count} hourly rows)\n"
+                f"• *Temp / RH*: {_fmt(temp_c, '°C')} | {_fmt(rh_pct, '%')}\n"
+                f"• *Wind / Rain / VPD*: {_fmt(wind_kph, ' km/h')} | {_fmt(rain_mm, ' mm')} | {_fmt(vpd_kpa, ' kPa')}\n"
+                f"• *Soil Moisture / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
+                f"• *Sentinel-2 NDVI (1.5km) / Flight*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
+                "• *IoT Hardware Sensors*: Not connected (sensors_connected: false)."
+            )
+
+        res_payload = {
+            "rows_matched": len(matching_rows) or summary_count,
+            "measurements_per_row": measurements_per_row,
+            "total_datapoints": total_datapoints,
+            "observed_hour": obs_hr,
+            "temp_c": temp_c,
+            "humidity_pct": rh_pct,
+            "wind_10m_kph": wind_kph,
+            "precip_mm": rain_mm,
+            "vpd_kpa": vpd_kpa,
+            "soil_moisture_0_to_1": soil_m,
+            "us_aqi": aqi,
+            "ndvi_forage_1500m": ndvi,
+            "flight_verdict": verdict,
+        }
+        res = {
+            "ok": True,
+            "tool_name": tool,
+            "status": "executed",
+            "result": res_payload,
+            "reply": reply,
+            "sensors_connected": False,
+        }
+        await _record_action_log(
+            user_id=uid,
+            channel=channel,
+            tool_name=tool,
+            arguments_json=args,
+            result_json={"rows_matched": res_payload["rows_matched"], "total_datapoints": total_datapoints},
+            status="executed",
+            target_table="user_hourly_hive_datapoints",
+        )
+        return res
+
     # 2. add_note
     if tool == "add_note":
         content = str(args.get("content") or args.get("note") or args.get("text") or "").strip()
@@ -789,17 +1353,61 @@ async def execute_agent_tool(
                 target_table="notes",
             )
         hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
-        apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id") or args.get("apiary") or ""))
+        apiary_ref = str(args.get("apiary_id") or args.get("apiary") or args.get("apiary_name") or "").strip()
+        apiary_obj = None
+        if apiary_ref:
+            apiary_obj = _resolve_apiary(apiaries, apiary_ref)
+            if not apiary_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": f"Apiary '{apiary_ref}' not found in your account.",
+                    "reply": f"Apiary '{apiary_ref}' was not found in your account.",
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="notes",
+                )
+                return res
+
+        hive_ref = str(args.get("hive_id") or args.get("hive_code") or args.get("hive") or "").strip()
         hive_obj = None
-        if args.get("hive_id") or args.get("hive_code") or args.get("hive"):
-            hive_obj, _ = _resolve_hive(hives, str(args.get("hive_id") or args.get("hive_code") or args.get("hive")))
+        if hive_ref:
+            hive_obj, hive_err = _resolve_hive(hives, hive_ref)
+            if not hive_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": hive_err,
+                    "reply": hive_err,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="notes",
+                )
+                return res
+
         now_iso = datetime.now(timezone.utc).isoformat()
         title = str(args.get("title") or (apiary_obj.get("name") if apiary_obj else "Field Note")).strip()[:160]
         record = {
             "id": str(uuid.uuid4()),
             "user_id": uid,
-            "apiary_id": args.get("apiary_id") or (apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None)),
-            "hive_id": args.get("hive_id") or (hive_obj.get("id") if hive_obj else None),
+            "apiary_id": apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None),
+            "hive_id": hive_obj.get("id") if hive_obj else None,
             "title": title,
             "content": content[:2000],
             "category": str(args.get("category") or "general").strip()[:64],
@@ -853,10 +1461,53 @@ async def execute_agent_tool(
                 target_table="tasks",
             )
         hives, apiaries = await _load_user_hives_and_apiaries(uid, ctx)
-        apiary_obj = _resolve_apiary(apiaries, str(args.get("apiary_id") or args.get("apiary") or ""))
+        apiary_ref = str(args.get("apiary_id") or args.get("apiary") or args.get("apiary_name") or "").strip()
+        apiary_obj = None
+        if apiary_ref:
+            apiary_obj = _resolve_apiary(apiaries, apiary_ref)
+            if not apiary_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": f"Apiary '{apiary_ref}' not found in your account.",
+                    "reply": f"Apiary '{apiary_ref}' was not found in your account.",
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="tasks",
+                )
+                return res
+
+        hive_ref = str(args.get("hive_id") or args.get("hive_code") or args.get("hive") or "").strip()
         hive_obj = None
-        if args.get("hive_id") or args.get("hive_code") or args.get("hive"):
-            hive_obj, _ = _resolve_hive(hives, str(args.get("hive_id") or args.get("hive_code") or args.get("hive")))
+        if hive_ref:
+            hive_obj, hive_err = _resolve_hive(hives, hive_ref)
+            if not hive_obj:
+                res = {
+                    "ok": False,
+                    "tool_name": tool,
+                    "status": "rejected",
+                    "error": hive_err,
+                    "reply": hive_err,
+                    "sensors_connected": False,
+                }
+                await _record_action_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    result_json=res,
+                    status="rejected",
+                    target_table="tasks",
+                )
+                return res
 
         due_date = _parse_due_date(args.get("due_date"), hint_text=f"{title} {args.get('description', '')}")
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -867,8 +1518,8 @@ async def execute_agent_tool(
         record = {
             "id": str(uuid.uuid4()),
             "user_id": uid,
-            "hive_id": args.get("hive_id") or (hive_obj.get("id") if hive_obj else None),
-            "apiary_id": args.get("apiary_id") or (apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None)),
+            "hive_id": hive_obj.get("id") if hive_obj else None,
+            "apiary_id": apiary_obj.get("id") if apiary_obj else (hive_obj.get("apiary_id") if hive_obj else None),
             "title": title[:240],
             "description": str(args.get("description") or "").strip()[:1000] or None,
             "due_date": due_date,
@@ -1006,6 +1657,7 @@ async def execute_agent_tool(
     if tool == "update_preferences":
         allowed_fields = (
             "preferred_language",
+            "timezone",
             "daily_briefing_hour",
             "daily_briefing_enabled",
             "weather_alerts_enabled",
@@ -1034,22 +1686,93 @@ async def execute_agent_tool(
                 pref_patch["preferred_language"] = "auto"
         if "voice_reply_enabled" in pref_patch:
             pref_patch["voice_reply_enabled"] = _coerce_bool(pref_patch["voice_reply_enabled"])
-        try:
-            if "daily_briefing_hour" in pref_patch:
-                pref_patch["daily_briefing_hour"] = max(0, min(23, int(pref_patch["daily_briefing_hour"])))
-            for qf in ("quiet_hours_start", "quiet_hours_end"):
-                if qf in pref_patch and pref_patch[qf] is not None:
-                    pref_patch[qf] = max(0, min(23, int(pref_patch[qf])))
-        except (TypeError, ValueError):
-            return await _reject_and_log(
-                user_id=uid,
-                channel=channel,
-                tool_name=tool,
-                arguments_json=args,
-                error="Invalid numeric hour value in preferences.",
-                reply="Briefing and quiet hours must be valid integers between 0 and 23.",
-                target_table="ceba_channel_bindings",
-            )
+        if "timezone" in pref_patch:
+            valid_tz = validate_timezone_name(pref_patch["timezone"])
+            if not valid_tz:
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="Invalid IANA timezone.",
+                    reply="Invalid IANA timezone.",
+                    target_table="ceba_channel_bindings",
+                )
+            pref_patch["timezone"] = valid_tz
+        if "daily_briefing_hour" in pref_patch:
+            raw_hr = pref_patch["daily_briefing_hour"]
+            if isinstance(raw_hr, bool):
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="daily_briefing_hour must be an integer between 0 and 23.",
+                    reply="daily_briefing_hour must be an integer between 0 and 23.",
+                    target_table="ceba_channel_bindings",
+                )
+            try:
+                hr_val = int(raw_hr)
+            except (TypeError, ValueError):
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="daily_briefing_hour must be an integer between 0 and 23.",
+                    reply="daily_briefing_hour must be an integer between 0 and 23.",
+                    target_table="ceba_channel_bindings",
+                )
+            if not (0 <= hr_val <= 23):
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="daily_briefing_hour must be between 0 and 23.",
+                    reply="daily_briefing_hour must be between 0 and 23.",
+                    target_table="ceba_channel_bindings",
+                )
+            pref_patch["daily_briefing_hour"] = hr_val
+        for qf in ("quiet_hours_start", "quiet_hours_end"):
+            if qf in pref_patch and pref_patch[qf] is not None:
+                raw_q = pref_patch[qf]
+                if raw_q == "":
+                    pref_patch[qf] = None
+                    continue
+                if isinstance(raw_q, bool):
+                    return await _reject_and_log(
+                        user_id=uid,
+                        channel=channel,
+                        tool_name=tool,
+                        arguments_json=args,
+                        error=f"{qf} must be an integer between 0 and 23.",
+                        reply=f"{qf} must be an integer between 0 and 23.",
+                        target_table="ceba_channel_bindings",
+                    )
+                try:
+                    q_val = int(raw_q)
+                except (TypeError, ValueError):
+                    return await _reject_and_log(
+                        user_id=uid,
+                        channel=channel,
+                        tool_name=tool,
+                        arguments_json=args,
+                        error=f"{qf} must be an integer between 0 and 23.",
+                        reply=f"{qf} must be an integer between 0 and 23.",
+                        target_table="ceba_channel_bindings",
+                    )
+                if not (0 <= q_val <= 23):
+                    return await _reject_and_log(
+                        user_id=uid,
+                        channel=channel,
+                        tool_name=tool,
+                        arguments_json=args,
+                        error=f"{qf} must be between 0 and 23.",
+                        reply=f"{qf} must be between 0 and 23.",
+                        target_table="ceba_channel_bindings",
+                    )
+                pref_patch[qf] = q_val
 
         if not pref_patch:
             return await _reject_and_log(
@@ -1140,15 +1863,35 @@ async def execute_agent_tool(
             slug = str(args.get("preset_slug") or args.get("slug") or "").strip()
             rule = str(args.get("natural_language_rule") or args.get("rule") or args.get("name") or "").strip()
             if slug:
-                created = await install_preset_recipe(uid, slug, overrides=args.get("overrides") or {})
+                try:
+                    created = await install_preset_recipe(uid, slug, overrides=args.get("overrides") or {})
+                except ValueError as exc:
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": str(exc),
+                        "reply": str(exc),
+                        "sensors_connected": False,
+                    }
             elif rule:
-                created = await create_recipe(
-                    uid,
-                    {
-                        "natural_language_rule": rule,
-                        "channel_preference": args.get("channel_preference") or "auto",
-                    },
-                )
+                try:
+                    created = await create_recipe(
+                        uid,
+                        {
+                            "natural_language_rule": rule,
+                            "channel_preference": args.get("channel_preference") or "auto",
+                        },
+                    )
+                except ValueError as exc:
+                    return {
+                        "ok": False,
+                        "tool_name": tool,
+                        "status": "rejected",
+                        "error": str(exc),
+                        "reply": str(exc),
+                        "sensors_connected": False,
+                    }
             else:
                 return await _reject_and_log(
                     user_id=uid,
@@ -1339,18 +2082,58 @@ async def execute_agent_tool(
                 target_table="ceba_memories",
             )
         mem_key = str(args.get("memory_key") or "").strip()
+        if contains_sensitive_secret(content) or contains_sensitive_secret(mem_key):
+            err_msg = "Cannot store sensitive tokens, passwords, or API keys in CEBA memory."
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": err_msg,
+                "reply": err_msg,
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json={"action": "save", "redacted": True},
+                result_json=res,
+                status="rejected",
+                target_table="ceba_memories",
+            )
+            return res
         if not mem_key:
             slug = re.sub(r"[^a-z0-9]+", "_", content.lower()).strip("_")[:48]
             mem_key = f"mem_{slug}" if slug else f"mem_{uuid.uuid4().hex[:8]}"
         cat = clamp_memory_category(args.get("category"))
-        saved = await upsert_memory(
-            uid,
-            memory_key=mem_key,
-            content=content,
-            category=cat,
-            source_channel=channel,
-            is_pinned=bool(args.get("is_pinned", True)),
-        )
+        try:
+            saved = await upsert_memory(
+                uid,
+                memory_key=mem_key,
+                content=content,
+                category=cat,
+                source_channel=channel,
+                is_pinned=bool(args.get("is_pinned", True)),
+            )
+        except ValueError as exc:
+            res = {
+                "ok": False,
+                "tool_name": tool,
+                "status": "rejected",
+                "error": str(exc),
+                "reply": str(exc),
+                "sensors_connected": False,
+            }
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json={"action": "save", "redacted": True},
+                result_json=res,
+                status="rejected",
+                target_table="ceba_memories",
+            )
+            return res
         res = {
             "ok": True,
             "tool_name": tool,
@@ -2173,25 +2956,33 @@ async def detect_and_execute_agent_turn(
         out = await execute_agent_tool(user_id, "get_hive_status", status_args, channel=channel, ctx=ctx, lang=lang)
         return {"handled": True, **out}
 
-    # 1. Memory commands ("remember that ...", "kumbuka ...", "forget ...", "what do you remember")
-    if re.match(r"^(?:what\s+do\s+you\s+remember|list\s+(?:my\s+)?memor(?:y|ies)|show\s+(?:my\s+)?memor(?:y|ies))\b", low):
+    # 1. Memory commands ("remember that ...", "kumbuka ...", "hifadhi kumbukumbu ...", "forget ...", "what do you remember")
+    if re.match(
+        r"^(?:what\s+do\s+you\s+remember|list\s+(?:my\s+)?memor(?:y|ies)|show\s+(?:my\s+)?memor(?:y|ies)"
+        r"|unakumbuka\s+nini|onyesha\s+kumbukumbu|orodhesha\s+kumbukumbu)\b",
+        low,
+    ):
         out = await execute_agent_tool(user_id, "manage_memory", {"action": "list"}, channel=channel, ctx=ctx, lang=lang)
         return {"handled": True, **out}
 
-    m_rem = re.match(r"^(?:please\s+)?(?:remember(?:\s+that)?|kumbuka(?:\s+kwamba)?)\s+(.+)$", raw, re.IGNORECASE)
+    m_rem = re.match(
+        r"^(?:please\s+|tafadhali\s+)?(?:remember(?:\s+that)?|kumbuka(?:\s+kwamba)?|hifadhi\s+kumbukumbu(?:\s+kwamba)?)\s*[:,-]?\s*(.+)$",
+        raw,
+        re.IGNORECASE,
+    )
     if m_rem:
         fact = m_rem.group(1).strip()
         fact_low = fact.lower()
         cat = "general"
-        if any(w in fact_low for w in ("prefer", "language", "kiswahili", "swahili", "english", "sheng")):
+        if any(w in fact_low for w in ("prefer", "napendelea", "language", "lugha", "kiswahili", "swahili", "english", "sheng")):
             cat = "preference"
-        elif any(w in fact_low for w in ("apiary", "yard", "shamba", "kibwezi", "location")):
+        elif any(w in fact_low for w in ("apiary", "kiota", "yard", "shamba", "kibwezi", "location")):
             cat = "apiary_fact"
-        elif any(w in fact_low for w in ("hive", "mzinga", "langstroth", "ktbh", "frame", "queen")):
+        elif any(w in fact_low for w in ("hive", "mzinga", "langstroth", "ktbh", "frame", "queen", "malkia")):
             cat = "hive_fact"
-        elif any(w in fact_low for w in ("morning", "evening", "hour", "schedule", "every")):
+        elif any(w in fact_low for w in ("morning", "asubuhi", "evening", "jioni", "hour", "saa", "schedule", "every", "kila")):
             cat = "schedule"
-        elif any(w in fact_low for w in ("goal", "target", "harvest", "yield")):
+        elif any(w in fact_low for w in ("goal", "lengo", "target", "harvest", "mavuno", "yield")):
             cat = "goal"
         out = await execute_agent_tool(
             user_id,
@@ -2203,7 +2994,7 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    m_forget = re.match(r"^(?:please\s+)?(?:forget(?:\s+that)?|sahau)\s+(.+)$", raw, re.IGNORECASE)
+    m_forget = re.match(r"^(?:please\s+|tafadhali\s+)?(?:forget(?:\s+that)?|sahau)\s+(.+)$", raw, re.IGNORECASE)
     if m_forget:
         out = await execute_agent_tool(
             user_id,
@@ -2215,18 +3006,30 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    # 2. Recipe / automation commands
-    if re.match(r"^(?:list|show)\s+(?:my\s+)?(?:recipes|automations|rules)\b", low):
+    # 2. Recipe / automation commands (EN + SW)
+    if re.match(
+        r"^(?:(?:list|show)\s+(?:my\s+)?(?:recipes|automations|rules)|(?:onyesha|orodhesha)\s+(?:kanuni|otomatiki))\b",
+        low,
+    ):
         out = await execute_agent_tool(user_id, "manage_recipe", {"action": "list"}, channel=channel, ctx=ctx, lang=lang)
         return {"handled": True, **out}
 
     m_rec_create = re.match(
-        r"^(?:create|add|install|set\s+up)\s+(?:a\s+)?(?:recipe|automation|rule)\s*:?\s+(.+)$",
+        r"^(?:(?:create|add|install|set\s+up)\s+(?:a\s+)?(?:recipe|automation|rule)|(?:tengeneza|unda|ongeza)\s+kanuni)\s*:?\s+(.+)$",
         raw,
         re.IGNORECASE,
     )
+    if not m_rec_create:
+        m_niarifu = re.match(r"^niarifu\s*:?\s+(.+)$", raw, re.IGNORECASE)
+        if m_niarifu:
+            m_rec_create = m_niarifu
+            rule_override = raw
+        else:
+            rule_override = ""
+    else:
+        rule_override = ""
     if m_rec_create:
-        rule_body = m_rec_create.group(1).strip()
+        rule_body = rule_override or m_rec_create.group(1).strip()
         slug_match = rule_body.lower().replace(" ", "_")
         if slug_match in (
             "morning_apiary_brief",
@@ -2242,13 +3045,17 @@ async def detect_and_execute_agent_turn(
         return {"handled": True, **out}
 
     m_rec_mod = re.match(
-        r"^(pause|resume|enable|disable|delete|remove)\s+(?:the\s+)?(?:recipe|automation|rule)\s*:?\s+(.+)$",
+        r"^(pause|resume|enable|disable|delete|remove|simamisha|endeleza|futa)\s+(?:the\s+)?(?:recipe|automation|rule|kanuni)\s*:?\s+(.+)$",
         raw,
         re.IGNORECASE,
     )
     if m_rec_mod:
         verb = m_rec_mod.group(1).lower()
-        act = "delete" if verb in ("delete", "remove") else ("pause" if verb in ("pause", "disable") else "resume")
+        act = (
+            "delete"
+            if verb in ("delete", "remove", "futa")
+            else ("pause" if verb in ("pause", "disable", "simamisha") else "resume")
+        )
         out = await execute_agent_tool(
             user_id,
             "manage_recipe",
@@ -2259,9 +3066,56 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
+    # 2b. Hourly report query (EN + SW)
+    m_hourly = re.match(
+        r"^(?:(?:show|get|query)?\s*(?:the\s+)?(?:hourly\s+(?:report|data\s*points?|telemetry)|data\s*points?\s+(?:for|at))|"
+        r"(?:onyesha\s+)?(?:ripoti\s+ya\s+saa|nukta\s+za\s+saa|data\s+ya\s+saa))\b(.*)$",
+        raw,
+        re.IGNORECASE,
+    )
+    if m_hourly:
+        tail = (m_hourly.group(1) or "").strip()
+        hr_args: Dict[str, Any] = {}
+        hr_m = re.search(r"\b(?:for|at|saa)?\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b", tail, re.IGNORECASE)
+        if hr_m:
+            hr_args["hour"] = hr_m.group(1).strip()
+        dt_m = re.search(r"\b(\d{4}-\d{2}-\d{2}|today|yesterday|leo|jana)\b", tail, re.IGNORECASE)
+        if dt_m:
+            hr_args["report_date"] = dt_m.group(1).strip()
+        out = await execute_agent_tool(user_id, "query_hourly_report", hr_args, channel=channel, ctx=ctx, lang=lang)
+        return {"handled": True, **out}
+
+    # 2c. Harvest logging (EN + SW)
+    m_harv = re.match(
+        r"^(?:(?:log|record|add)\s+(?:a\s+)?harvest|(?:andika|rekodi|ongeza)\s+mavuno|nimevuna)\b\s*[:,-]?\s*(.+)$",
+        raw,
+        re.IGNORECASE,
+    )
+    if m_harv:
+        details = m_harv.group(1).strip()
+        harv_args: Dict[str, Any] = {"notes": details}
+        q_m = re.search(r"(-?\d+(?:\.\d+)?)\s*(?:kg|kilo)\b", details, re.IGNORECASE)
+        if not q_m:
+            q_m = re.search(r"^\s*(-?\d+(?:\.\d+)?)\b", details)
+        if q_m:
+            harv_args["quantity_kg"] = float(q_m.group(1))
+        h_m = re.search(r"\b(?:from|for|hive|mzinga|kutoka|wa)\s+([A-Za-z0-9_-]+)", details, re.IGNORECASE)
+        if h_m:
+            harv_args["hive_code"] = h_m.group(1).strip()
+        m_m = re.search(r"(?:moisture|unyevu)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*%?|(\d+(?:\.\d+)?)\s*%", details, re.IGNORECASE)
+        if m_m:
+            harv_args["moisture_content_percent"] = float(m_m.group(1) or m_m.group(2))
+        src_m = re.search(r"\b(?:acacia|multifloral|sunflower|eucalyptus|mangrove|clover|coffee|wildflower)\b", details, re.IGNORECASE)
+        if src_m:
+            harv_args["nectar_source"] = src_m.group(0).title()
+            harv_args["honey_type"] = src_m.group(0).title()
+        out = await execute_agent_tool(user_id, "log_harvest", harv_args, channel=channel, ctx=ctx, lang=lang)
+        return {"handled": True, **out}
+
     # 3. Inspection logging ("log inspection for KIB-001: healthy, queen seen, 0 varroa" / "KAGUA MZINGA KIB-001: mzuri, malkia yupo")
     m_insp = re.match(
-        r"^(?:log|record|add)\s+(?:an?\s+)?inspection(?:\s+(?:for|on)\s+([A-Za-z0-9_-]+))?\s*[:,-]?\s*(.*)$",
+        r"^(?:(?:log|record|add)\s+(?:an?\s+)?inspection|(?:andika|rekodi)\s+ukaguzi)"
+        r"(?:\s+(?:for|on|wa|kwa)(?:\s+mzinga|\s+hive)?\s+([A-Za-z0-9_-]+))?\s*[:,-]?\s*(.*)$",
         raw,
         re.IGNORECASE,
     )
@@ -2292,6 +3146,10 @@ async def detect_and_execute_agent_turn(
             if any(kw in d_low for kw in kws):
                 health_status = canonical
                 break
+        if "dhaifu" in d_low:
+            health_status = "weak"
+        elif any(w in d_low for w in ("nzuri", "imara", "afya njema", "salama")):
+            health_status = "healthy"
         insp_args: Dict[str, Any] = {
             "hive_code": hive_ref,
             "health_status": health_status,
@@ -2303,7 +3161,7 @@ async def detect_and_execute_agent_turn(
             insp_args["queen_seen"] = True
         if any(p in d_low for p in ("eggs seen", "mayai yapo", "mayai yameonekana", "mayai yako")):
             insp_args["eggs_seen"] = True
-        if any(p in d_low for p in ("queen cell", "vyumba vya malkia", "seli za malkia")):
+        if any(p in d_low for p in ("queen cell", "chumba cha malkia", "vyumba vya malkia", "seli za malkia")):
             insp_args["queen_cells_seen"] = True
         v_m = re.search(r"(\d+)\s*(?:varroa|kupe)", d_low)
         if v_m:
@@ -2311,15 +3169,17 @@ async def detect_and_execute_agent_turn(
         out = await execute_agent_tool(user_id, "log_inspection", insp_args, channel=channel, ctx=ctx, lang=lang)
         return {"handled": True, **out}
 
-    # 4. Notes ("add note for Kibwezi: shade nets installed" / "note: ...")
+    # 4. Notes (EN + SW)
     m_note = re.match(
-        r"^(?:(?:add|create|save)\s+(?:a\s+)?(?:hive\s+|apiary\s+)?note(?:\s+for\s+([^:]+))?\s*[:,-]\s*|note\s*:\s*)(.+)$",
+        r"^(?:(?:add|create|save)\s+(?:a\s+)?(?:hive\s+|apiary\s+)?note(?:\s+for\s+([^:]+))?\s*[:,-]\s*|"
+        r"(?:ongeza\s+maelezo|andika\s+kumbukumbu)(?:\s+(?:ya|kwa)\s+([^:]+))?\s*[:,-]\s*|"
+        r"(?:note|maelezo)\s*:\s*)(.+)$",
         raw,
         re.IGNORECASE,
     )
     if m_note:
-        target_name = (m_note.group(1) or "").strip() or None
-        content = m_note.group(2).strip()
+        target_name = (m_note.group(1) or m_note.group(2) or "").strip() or None
+        content = m_note.group(3).strip()
         out = await execute_agent_tool(
             user_id,
             "add_note",
@@ -2330,9 +3190,9 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    # 5. Complete task ("complete task ...", "mark task ... done")
+    # 5. Complete task (EN + SW)
     m_done = re.match(
-        r"^(?:complete|finish|done)\s+(?:the\s+)?task\s*:?\s*(.+)$",
+        r"^(?:(?:complete|finish|done)\s+(?:the\s+)?task|(?:kamilisha|maliza)\s+kazi)\s*:?\s*(.+)$",
         raw,
         re.IGNORECASE,
     )
@@ -2351,7 +3211,7 @@ async def detect_and_execute_agent_turn(
 
     # 6. Create task / reminder ("create task: ..." / "remind me tomorrow to feed HIVE-01" / "NIKUMBUSHE kesho kulisha mzinga")
     m_task = re.match(
-        r"^(?:(?:create|add|schedule)\s+(?:a\s+)?task|todo)\s*[:,-]?\s*(.+)$",
+        r"^(?:(?:create|add|schedule)\s+(?:a\s+)?task|todo|(?:ongeza|tengeneza)\s+kazi)\s*[:,-]?\s*(.+)$",
         raw,
         re.IGNORECASE,
     )
@@ -2403,8 +3263,12 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    # 7. Update preferences ("pause morning briefing", "set briefing hour to 6", "switch language to swahili/sheng", "quiet hours 22 to 6", "enable voice replies")
-    if re.match(r"^(?:pause|disable|stop)\s+(?:the\s+)?(?:morning|daily)\s+briefings?\b", low):
+    # 7. Update preferences (EN + SW + Sheng)
+    if re.match(
+        r"^(?:(?:pause|disable|stop)\s+(?:the\s+)?(?:morning|daily)\s+briefings?|"
+        r"(?:zima|simamisha)\s+ripoti\s+ya\s+(?:asubuhi|kila\s+siku))\b",
+        low,
+    ):
         out = await execute_agent_tool(
             user_id,
             "update_preferences",
@@ -2415,7 +3279,11 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    if re.match(r"^(?:resume|enable|start)\s+(?:the\s+)?(?:morning|daily)\s+briefings?\b", low):
+    if re.match(
+        r"^(?:(?:resume|enable|start)\s+(?:the\s+)?(?:morning|daily)\s+briefings?|"
+        r"(?:washa|endeleza)\s+ripoti\s+ya\s+(?:asubuhi|kila\s+siku))\b",
+        low,
+    ):
         out = await execute_agent_tool(
             user_id,
             "update_preferences",
@@ -2442,7 +3310,10 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    m_hr = re.match(r"^(?:set|change)\s+(?:daily\s+)?briefing\s+hour\s+(?:to\s+)?(\d{1,2})\b", low)
+    m_hr = re.match(
+        r"^(?:(?:set|change)\s+(?:daily\s+)?briefing\s+hour\s+(?:to\s+)?|weka\s+saa\s+ya\s+ripoti\s+(?:kuwa\s+)?)(\d{1,2})\b",
+        low,
+    )
     if m_hr:
         out = await execute_agent_tool(
             user_id,
@@ -2454,19 +3325,36 @@ async def detect_and_execute_agent_turn(
         )
         return {"handled": True, **out}
 
-    m_lang = re.match(r"^(?:switch|set|change)\s+(?:my\s+)?language\s+(?:to\s+)?(swahili|kiswahili|english|sheng|auto)\b", low)
+    m_lang = re.match(
+        r"^(?:(?:switch|set|change)\s+(?:my\s+)?language\s+(?:to\s+)?|"
+        r"(?:badilisha|weka)\s+lugha\s+(?:kuwa\s+|ya\s+)?)(swahili|kiswahili|english|kiingereza|sheng|sw|en|auto)\b",
+        low,
+    )
     if m_lang:
+        raw_lang = m_lang.group(1)
+        norm_lang = (
+            "sheng"
+            if raw_lang == "sheng"
+            else (
+                "sw"
+                if raw_lang in ("swahili", "kiswahili", "sw")
+                else ("en" if raw_lang in ("english", "kiingereza", "en") else "auto")
+            )
+        )
         out = await execute_agent_tool(
             user_id,
             "update_preferences",
-            {"preferred_language": m_lang.group(1)},
+            {"preferred_language": norm_lang},
             channel=channel,
             ctx=ctx,
             lang=lang,
         )
         return {"handled": True, **out}
 
-    m_qh = re.match(r"^(?:set\s+)?quiet\s+hours\s+(?:from\s+)?(\d{1,2})\s+(?:to|-)\s+(\d{1,2})\b", low)
+    m_qh = re.match(
+        r"^(?:(?:set\s+)?quiet\s+hours\s+(?:from\s+)?|saa\s+za\s+ukimya\s+(?:kuanzia\s+)?)(\d{1,2})\s+(?:to|hadi|-)\s+(\d{1,2})\b",
+        low,
+    )
     if m_qh:
         out = await execute_agent_tool(
             user_id,

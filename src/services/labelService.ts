@@ -421,38 +421,39 @@ export const labelService = {
                     const qrModule = (await import('qrcode')) as { default?: QRCodeModule } & Partial<QRCodeModule>;
                     const QRCode = qrModule.default ?? qrModule;
                     if (!QRCode.toDataURL) {
-                        throw new Error('QRCode module missing toDataURL');
+                        console.warn('Could not render QR code in PDF: QRCode module missing toDataURL');
+                    } else {
+                        const batch = (design.batchNumber || 'BEE-20260105-001').trim();
+                        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.beeyield.com';
+                        const traceUrl = design.traceUrl?.trim()?.startsWith('http')
+                            ? design.traceUrl.trim()
+                            : `${origin}/traceability?code=${encodeURIComponent(batch)}`;
+
+                        const qrUrl = await QRCode.toDataURL(traceUrl, {
+                            errorCorrectionLevel: 'H',
+                            margin: 1,
+                            width: 400,
+                            color: { dark: '#000000', light: '#FFFFFF' }
+                        });
+
+                        // Traceability QR Card on right side of PDF
+                        doc.setFillColor(255, 255, 255);
+                        doc.setDrawColor(212, 160, 23);
+                        doc.setLineWidth(0.4);
+                        doc.roundedRect(69, 36, 23, 23, 1.5, 1.5, 'FD');
+
+                        // Big, clear QR code (18mm x 18mm)
+                        doc.addImage(qrUrl, 'PNG', 71.5, 37.5, 18, 18);
+
+                        // Batch and verification text below QR
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(4);
+                        doc.setTextColor(30, 30, 30);
+                        doc.text(`BATCH: ${batch}`, 80.5, 57.2, { align: 'center' });
+                        doc.setFontSize(3.2);
+                        doc.setTextColor(180, 130, 15);
+                        doc.text('SCAN TO VERIFY', 80.5, 58.6, { align: 'center' });
                     }
-                    const batch = (design.batchNumber || 'BEE-20260105-001').trim();
-                    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.beeyield.com';
-                    const traceUrl = design.traceUrl?.trim()?.startsWith('http')
-                        ? design.traceUrl.trim()
-                        : `${origin}/traceability?code=${encodeURIComponent(batch)}`;
-
-                    const qrUrl = await QRCode.toDataURL(traceUrl, {
-                        errorCorrectionLevel: 'H',
-                        margin: 1,
-                        width: 400,
-                        color: { dark: '#000000', light: '#FFFFFF' }
-                    });
-
-                    // Traceability QR Card on right side of PDF
-                    doc.setFillColor(255, 255, 255);
-                    doc.setDrawColor(212, 160, 23);
-                    doc.setLineWidth(0.4);
-                    doc.roundedRect(69, 36, 23, 23, 1.5, 1.5, 'FD');
-
-                    // Big, clear QR code (18mm x 18mm)
-                    doc.addImage(qrUrl, 'PNG', 71.5, 37.5, 18, 18);
-
-                    // Batch and verification text below QR
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(4);
-                    doc.setTextColor(30, 30, 30);
-                    doc.text(`BATCH: ${batch}`, 80.5, 57.2, { align: 'center' });
-                    doc.setFontSize(3.2);
-                    doc.setTextColor(180, 130, 15);
-                    doc.text('SCAN TO VERIFY', 80.5, 58.6, { align: 'center' });
                 } catch (qrErr) {
                     console.warn('Could not render QR code in PDF:', qrErr);
                 }

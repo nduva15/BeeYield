@@ -1,21 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import {
   BellRing,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Cpu,
+  Eye,
   Flame,
   Flower2,
+  KeyRound,
   Loader2,
   Pause,
   Play,
   Plus,
+  ShieldAlert,
   Sparkles,
   Sun,
   Trash2,
+  Webhook,
   Wind,
+  X,
   Zap,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -27,6 +35,8 @@ import {
 import { cn } from '@/lib/utils';
 import type {
   CebaAutomation,
+  CebaWebhookKey,
+  CreateWebhookKeyResponse,
   MessagingChannel,
   ProactiveRunResult,
   RecipePreset,
@@ -106,6 +116,91 @@ function getPresetIcon(slug: string) {
   }
 }
 
+const WEBHOOK_INBOUND_URL = 'https://www.beeyield.com/api/v1/messaging/inbound/api-message';
+
+function buildWebhookCurlExample(apiKey: string): string {
+  return `curl -X POST ${WEBHOOK_INBOUND_URL} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${apiKey}" \\\n  -d '{"event_type":"webhook_event","message":"Honey super full at main yard"}'`;
+}
+
+function ProactiveRunsSummaryCard({
+  result,
+  emptyLabel,
+}: {
+  result: ProactiveRunResult;
+  emptyLabel: string;
+}) {
+  const runs = result.runs || result.results || [];
+  return (
+    <div className="rounded-xl border border-border bg-card/90 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {result.dry_run_preview && (
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold border border-amber-300/70 dark:border-amber-800">
+              Dry-Run Preview
+            </span>
+          )}
+          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800">
+            Evaluated: {result.evaluated ?? runs.length}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200 dark:border-sky-800">
+            Dispatched: {result.dispatched ?? result.sent ?? 0}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold border border-stone-200 dark:border-stone-700">
+            Suppressed: {result.suppressed ?? 0}
+          </span>
+        </div>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-mono text-[11px] font-semibold">
+          <Cpu className="w-3 h-3" />
+          <span>sensors_connected: {String(result.sensors_connected)}</span>
+        </span>
+      </div>
+
+      {runs.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{emptyLabel}</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {runs.map((run, idx) => {
+            const rawStatus = run.status || (run.matched === false ? 'not_triggered' : 'evaluated');
+            const suppressed = rawStatus.startsWith('suppressed') || rawStatus === 'not_triggered';
+            const title =
+              run.name || (run.run_kind || run.trigger_type || 'automation').replace(/_/g, ' ');
+            const statusText = rawStatus.replace(/_/g, ' ');
+            const bodyText = run.message || run.summary || run.reason;
+            return (
+              <div
+                key={`${run.dedupe_key || run.recipe_id || run.run_kind || 'run'}-${idx}`}
+                className="rounded-lg border border-border bg-background/70 p-3 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground capitalize">
+                    {title}
+                    {run.channel ? ` · ${run.channel}` : ''}
+                  </span>
+                  <span
+                    className={cn(
+                      'px-2 py-0.5 rounded-md text-[10px] font-semibold border',
+                      suppressed
+                        ? 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                        : rawStatus === 'failed'
+                          ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    )}
+                  >
+                    {statusText}
+                  </span>
+                </div>
+                {bodyText && (
+                  <p className="text-xs text-muted-foreground line-clamp-3">{bodyText}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface RecipesAutomationsPanelProps {
   presets: RecipePreset[];
   recipes: CebaAutomation[];
@@ -113,14 +208,25 @@ export interface RecipesAutomationsPanelProps {
   runningProactive: boolean;
   creatingRecipe: boolean;
   mutatingRecipeId: string | null;
+  webhookKeys: CebaWebhookKey[];
+  creatingWebhookKey: boolean;
+  revokingWebhookKeyId: string | null;
+  testingInboundWebhook: boolean;
+  latestCreatedKey: CreateWebhookKeyResponse | null;
+  inboundWebhookResult: ProactiveRunResult | null;
   onInstallPreset: (slug: string, channelPref: MessagingChannel | 'auto') => Promise<void>;
   onCreateNaturalRule: (rule: string, channelPref: MessagingChannel | 'auto') => Promise<boolean>;
   onToggleRecipe: (recipe: CebaAutomation) => Promise<void>;
   onDeleteRecipe: (recipeId: string) => Promise<void>;
   onRunProactiveCheck: (options: {
     force: boolean;
+    dryRunPreview?: boolean;
     channel?: MessagingChannel;
   }) => Promise<void>;
+  onCreateWebhookKey: (label: string) => Promise<boolean>;
+  onRevokeWebhookKey: (keyId: string) => Promise<void>;
+  onDismissCreatedKey: () => void;
+  onTestInboundWebhook: (channel?: MessagingChannel) => Promise<void>;
 }
 
 export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = ({
@@ -130,16 +236,28 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
   runningProactive,
   creatingRecipe,
   mutatingRecipeId,
+  webhookKeys,
+  creatingWebhookKey,
+  revokingWebhookKeyId,
+  testingInboundWebhook,
+  latestCreatedKey,
+  inboundWebhookResult,
   onInstallPreset,
   onCreateNaturalRule,
   onToggleRecipe,
   onDeleteRecipe,
   onRunProactiveCheck,
+  onCreateWebhookKey,
+  onRevokeWebhookKey,
+  onDismissCreatedKey,
+  onTestInboundWebhook,
 }) => {
   const [ruleInput, setRuleInput] = useState('');
   const [ruleChannel, setRuleChannel] = useState<MessagingChannel | 'auto'>('auto');
   const [proactiveChannel, setProactiveChannel] = useState<MessagingChannel | 'auto'>('auto');
   const [forceProactive, setForceProactive] = useState(true);
+  const [webhookLabel, setWebhookLabel] = useState('');
+  const [copiedField, setCopiedField] = useState<'key' | 'curl' | null>(null);
 
   const effectivePresets = presets.length > 0 ? presets : FALLBACK_PRESETS;
 
@@ -158,7 +276,28 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
     }
   };
 
-  const proactiveRuns = proactiveResult?.runs || proactiveResult?.results || [];
+  const handleCreateKeySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = webhookLabel.trim();
+    if (!trimmed || creatingWebhookKey) return;
+    const ok = await onCreateWebhookKey(trimmed);
+    if (ok) {
+      setWebhookLabel('');
+    }
+  };
+
+  const handleCopyText = async (value: string, field: 'key' | 'curl', label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      toast.success(`${label} copied to clipboard`);
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === field ? null : prev));
+      }, 2000);
+    } catch {
+      toast.error(`Unable to copy ${label.toLowerCase()}`);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -192,8 +331,29 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
               disabled={runningProactive}
               onClick={() =>
                 void onRunProactiveCheck({
+                  force: false,
+                  dryRunPreview: true,
+                  channel: proactiveChannel === 'auto' ? undefined : proactiveChannel,
+                })
+              }
+              className="h-9 px-3.5 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/35 hover:bg-amber-100/80 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {runningProactive ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+              <span>Dry-Run Preview</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={runningProactive}
+              onClick={() =>
+                void onRunProactiveCheck({
                   force: forceProactive,
-                  channel: 'whatsapp',
+                  dryRunPreview: false,
+                  channel: proactiveChannel === 'auto' ? undefined : proactiveChannel,
                 })
               }
               className="h-9 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
@@ -203,72 +363,16 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
               ) : (
                 <Flame className="w-3.5 h-3.5" />
               )}
-              <span>Run Proactive Check Now</span>
+              <span>Evaluate &amp; Send Now</span>
             </button>
           </div>
         </div>
 
         {proactiveResult && (
-          <div className="rounded-xl border border-border bg-card/90 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800">
-                  Evaluated: {proactiveResult.evaluated ?? proactiveRuns.length}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-semibold border border-sky-200 dark:border-sky-800">
-                  Dispatched: {proactiveResult.dispatched ?? proactiveResult.sent ?? 0}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold border border-stone-200 dark:border-stone-700">
-                  Suppressed: {proactiveResult.suppressed ?? 0}
-                </span>
-              </div>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-mono text-[11px] font-semibold">
-                <Cpu className="w-3 h-3" />
-                <span>sensors_connected: {String(proactiveResult.sensors_connected)}</span>
-              </span>
-            </div>
-
-            {proactiveRuns.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No threshold triggers matched your current apiary &amp; weather conditions.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {proactiveRuns.map((run, idx) => {
-                  const suppressed = (run.status || '').startsWith('suppressed');
-                  return (
-                    <div
-                      key={`${run.dedupe_key || run.run_kind}-${idx}`}
-                      className="rounded-lg border border-border bg-background/70 p-3 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-foreground capitalize">
-                          {run.run_kind.replace(/_/g, ' ')} · {run.channel}
-                        </span>
-                        <span
-                          className={cn(
-                            'px-2 py-0.5 rounded-md text-[10px] font-semibold border',
-                            suppressed
-                              ? 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
-                              : run.status === 'failed'
-                                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
-                                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                          )}
-                        >
-                          {run.status.replace(/_/g, ' ')}
-                        </span>
-                      </div>
-                      {(run.summary || run.reason) && (
-                        <p className="text-xs text-muted-foreground line-clamp-3">
-                          {run.summary || run.reason}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <ProactiveRunsSummaryCard
+            result={proactiveResult}
+            emptyLabel="No threshold triggers matched your current apiary & weather conditions."
+          />
         )}
       </div>
 
@@ -479,6 +583,223 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
             })}
           </div>
         )}
+      </div>
+
+      {/* CEBA Kitchen Webhook Connectors (Zapier / Make / n8n) */}
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="p-5 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Webhook className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm font-bold text-foreground">
+                CEBA Kitchen Webhook Connectors (Zapier / Make / n8n)
+              </h3>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Generate scoped webhook keys to trigger proactive CEBA workflows from Zapier, Make, n8n, or external apiary sensors.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={testingInboundWebhook}
+            onClick={() =>
+              void onTestInboundWebhook(
+                proactiveChannel === 'auto' ? undefined : proactiveChannel
+              )
+            }
+            className="h-9 px-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {testingInboundWebhook ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+            )}
+            <span>Send Test Webhook Event</span>
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <form onSubmit={handleCreateKeySubmit} className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={webhookLabel}
+              onChange={(e) => setWebhookLabel(e.target.value)}
+              placeholder='Connector label (e.g. "Zapier Harvest Trigger" or "n8n Scale Sensor")'
+              className="flex-1 h-10 px-3.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            />
+            <button
+              type="submit"
+              disabled={creatingWebhookKey || !webhookLabel.trim()}
+              className="h-10 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {creatingWebhookKey ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <KeyRound className="w-3.5 h-3.5" />
+              )}
+              <span>Generate Key</span>
+            </button>
+          </form>
+
+          {latestCreatedKey && (
+            <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/35 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-amber-950 dark:text-amber-200">
+                      Copy your webhook API key now — it is shown only once
+                    </p>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                      Connector: <strong>{latestCreatedKey.key.label}</strong>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onDismissCreatedKey}
+                  className="p-1 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 cursor-pointer"
+                  aria-label="Dismiss new key banner"
+                  title="Dismiss"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-lg bg-stone-900 text-amber-300 text-xs font-mono break-all border border-stone-700">
+                  {latestCreatedKey.api_key}
+                </code>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyText(latestCreatedKey.api_key, 'key', 'Webhook API key')
+                  }
+                  className="h-9 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {copiedField === 'key' ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copiedField === 'key' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                    Ready-to-copy cURL example
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyText(
+                        buildWebhookCurlExample(latestCreatedKey.api_key),
+                        'curl',
+                        'cURL command'
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-700 bg-white/80 dark:bg-stone-900 text-amber-900 dark:text-amber-200 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-white cursor-pointer"
+                  >
+                    {copiedField === 'curl' ? (
+                      <Check className="w-3 h-3" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedField === 'curl' ? 'Copied cURL' : 'Copy cURL'}</span>
+                  </button>
+                </div>
+                <pre className="p-3 rounded-lg bg-stone-950 text-stone-100 text-[11px] font-mono overflow-x-auto leading-relaxed border border-stone-800">
+                  {buildWebhookCurlExample(latestCreatedKey.api_key)}
+                </pre>
+              </div>
+            </div>
+          )}
+
+          {inboundWebhookResult && (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Test Webhook Event Result
+              </span>
+              <ProactiveRunsSummaryCard
+                result={inboundWebhookResult}
+                emptyLabel="Webhook event accepted. No matching webhook_event automation rule was triggered."
+              />
+            </div>
+          )}
+
+          <div className="rounded-xl border border-border overflow-hidden">
+            <div className="px-4 py-2.5 bg-muted/30 border-b border-border flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span>Webhook Keys ({webhookKeys.length})</span>
+              <span className="text-[11px] font-normal text-muted-foreground font-mono">
+                POST /api/v1/messaging/inbound/api-message
+              </span>
+            </div>
+
+            {webhookKeys.length === 0 ? (
+              <div className="p-6 text-center text-xs text-muted-foreground">
+                No webhook keys generated yet. Create a key above to connect Zapier, Make, or n8n.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {webhookKeys.map((wk) => {
+                  const revoking = revokingWebhookKeyId === wk.id;
+                  return (
+                    <div
+                      key={wk.id}
+                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/20"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-foreground">{wk.label}</span>
+                          <code className="px-2 py-0.5 rounded bg-stone-900 text-amber-300 dark:bg-stone-800 text-[11px] font-mono">
+                            {wk.key_prefix}...
+                          </code>
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded-full text-[10px] font-semibold border',
+                              wk.revoked
+                                ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            )}
+                          >
+                            {wk.revoked ? 'Revoked' : 'Active'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                          <span title={wk.created_at}>
+                            Created {formatRelativeTime(wk.created_at) || wk.created_at}
+                          </span>
+                          <span>
+                            {wk.last_used_at
+                              ? `Last used ${formatRelativeTime(wk.last_used_at)}`
+                              : 'Never used'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={revoking || wk.revoked}
+                        onClick={() => void onRevokeWebhookKey(wk.id)}
+                        className="h-8 px-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100/70 text-red-700 dark:text-red-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shrink-0 self-start sm:self-center"
+                      >
+                        {revoking ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{wk.revoked ? 'Revoked' : 'Revoke'}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

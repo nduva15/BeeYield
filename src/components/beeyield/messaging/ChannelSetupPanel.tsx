@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Globe,
   Info,
   Loader2,
   Moon,
@@ -32,6 +33,17 @@ import {
 
 const BRIEFING_HOURS = Array.from({ length: 17 }, (_, i) => i + 5); // 05:00 - 21:00
 const ALL_HOURS = Array.from({ length: 24 }, (_, i) => i);
+const TIMEZONE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'Africa/Nairobi', label: 'Africa/Nairobi (EAT · UTC+3)' },
+  { value: 'Africa/Kampala', label: 'Africa/Kampala (EAT · UTC+3)' },
+  { value: 'Africa/Dar_es_Salaam', label: 'Africa/Dar_es_Salaam (EAT · UTC+3)' },
+  { value: 'Africa/Kigali', label: 'Africa/Kigali (CAT · UTC+2)' },
+  { value: 'Africa/Johannesburg', label: 'Africa/Johannesburg (SAST · UTC+2)' },
+  { value: 'UTC', label: 'UTC' },
+  { value: 'Europe/London', label: 'Europe/London' },
+  { value: 'America/New_York', label: 'America/New_York' },
+  { value: 'America/Los_Angeles', label: 'America/Los_Angeles' },
+];
 
 export interface ChannelSetupPanelProps {
   selectedChannel: MessagingChannel;
@@ -112,6 +124,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
       {
         preferred_language: binding.preferred_language,
         voice_reply_enabled: Boolean(binding.voice_reply_enabled),
+        timezone: binding.timezone || 'Africa/Nairobi',
         enabled: binding.enabled,
         proactive_enabled: binding.proactive_enabled,
         daily_briefing_enabled: binding.daily_briefing_enabled,
@@ -371,7 +384,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
                   <SelectContent>
                     {BRIEFING_HOURS.map((h) => (
                       <SelectItem key={h} value={String(h)}>
-                        {formatHourLabel(h)} UTC
+                        {formatHourLabel(h)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -379,14 +392,45 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Timezone</span>
+              </label>
+              <Select
+                value={binding.timezone || 'Africa/Nairobi'}
+                onValueChange={(val) =>
+                  onUpdateLocalBinding(selectedChannel, {
+                    timezone: val,
+                  })
+                }
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Select timezone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TIMEZONE_OPTIONS.map((tz) => (
+                    <SelectItem key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="pt-2 border-t border-border/70 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <Moon className="w-3.5 h-3.5 text-stone-500" />
-                <span>Quiet Hours (Optional)</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Moon className="w-3.5 h-3.5 text-stone-500" />
+                  <span>Quiet Hours (Optional)</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  {binding.timezone || 'Africa/Nairobi'}
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Start (UTC)</span>
+                  <span className="text-[11px] text-muted-foreground">Start (Local)</span>
                   <Select
                     value={
                       binding.quiet_hours_start !== null &&
@@ -415,7 +459,7 @@ export const ChannelSetupPanel: React.FC<ChannelSetupPanelProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] text-muted-foreground">End (UTC)</span>
+                  <span className="text-[11px] text-muted-foreground">End (Local)</span>
                   <Select
                     value={
                       binding.quiet_hours_end !== null &&
