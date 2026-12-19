@@ -11,6 +11,40 @@ export type ToolGroup = { label: string; items: ToolItem[] };
  * so nothing is buried inside a dropdown. On narrow screens it slides over as a drawer;
  * on desktop it sticks cleanly as a permanent vertical rail that remains active while working.
  */
+const ToolSidebarButton = memo(function ToolSidebarButton({
+  item,
+  isActive,
+  onSelect,
+}: {
+  item: ToolItem;
+  isActive: boolean;
+  onSelect: (item: ToolItem, buttonEl: HTMLButtonElement | null) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        onSelect(item, e.currentTarget);
+      }}
+      className={cn(
+        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs border border-transparent transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99] data-[pending-active=true]:bg-amber-500/15 data-[pending-active=true]:border-amber-500/30 data-[pending-active=true]:text-foreground data-[pending-active=true]:font-semibold",
+        isActive
+          ? "bg-amber-500/15 border-amber-500/30 text-foreground font-semibold shadow-xs"
+          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+      )}
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <item.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-[#f59e0b]" : "text-[#f59e0b]/80")} />
+        <span className="truncate pointer-events-none select-none">{item.label}</span>
+      </div>
+      {isActive && (
+        <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b] shrink-0" />
+      )}
+    </button>
+  );
+});
+
 const ToolSidebar = memo(function ToolSidebar({
   groups,
   open,
@@ -61,6 +95,12 @@ const ToolSidebar = memo(function ToolSidebar({
 
   const triggerItem = useCallback(
     (item: ToolItem, buttonEl: HTMLButtonElement | null) => {
+      if (item.id && item.id === activeTab && !pendingElRef.current) {
+        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+          onClose();
+        }
+        return;
+      }
       cancelPendingNav();
       // ZERO synchronous React setState inside onClick: prevents React's discrete-event SyncLane
       // from flushing pending dashboard work inside the click handler (keeps INP < 16ms).
@@ -86,7 +126,7 @@ const ToolSidebar = memo(function ToolSidebar({
         timerRef.current = window.setTimeout(runTransition, 0);
       }
     },
-    [cancelPendingNav, onClose],
+    [activeTab, cancelPendingNav, onClose],
   );
 
   return (
@@ -130,7 +170,7 @@ const ToolSidebar = memo(function ToolSidebar({
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-4">
+        <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-4 [contain:layout_style]">
           {filtered.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">No tool matches “{query}”.</p>
           )}
@@ -147,28 +187,12 @@ const ToolSidebar = memo(function ToolSidebar({
                   );
 
                   return (
-                    <button
+                    <ToolSidebarButton
                       key={item.label}
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        triggerItem(item, e.currentTarget);
-                      }}
-                      className={cn(
-                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99] data-[pending-active=true]:bg-amber-500/15 data-[pending-active=true]:text-foreground data-[pending-active=true]:font-semibold",
-                        isActive
-                          ? "bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <item.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-[#f59e0b]" : "text-[#f59e0b]/80")} />
-                        <span className="truncate pointer-events-none select-none">{item.label}</span>
-                      </div>
-                      {isActive && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b] shrink-0" />
-                      )}
-                    </button>
+                      item={item}
+                      isActive={isActive}
+                      onSelect={triggerItem}
+                    />
                   );
                 })}
               </div>

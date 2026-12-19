@@ -9,7 +9,7 @@ import {
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
 import { analyzeBlob } from "@/lib/bee-sound";
 import { buildCebaAcousticSummary, type CebaBeeSoundReport } from "@/lib/bee-sound-ceba";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   Send,
   Loader2,
@@ -795,69 +795,82 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     void loadConversations();
   };
 
-  const toolGroups: ToolGroup[] = [
+  const handleCloseTools = useCallback(() => setToolsOpen(false), []);
+
+  const toolGroups: ToolGroup[] = useMemo(() => [
     {
       label: "Apiary operations",
       items: [
         {
+          id: "apiaries-weather",
           label: "Apiaries & Live Weather",
           icon: Compass,
           onClick: () => setApiariesOpen(true),
         },
         {
+          id: "hive-health",
           label: "Hive Health Dashboard",
           icon: HeartPulse,
           onClick: () => setHealthDashOpen(true),
         },
         {
+          id: "inspections",
           label: "Inspections & Diagnostics",
           icon: ClipboardList,
           onClick: () => setInspectionsOpen(true),
         },
         {
+          id: "tasks",
           label: "My Tasks & Schedules",
           icon: CheckSquare,
           onClick: () => setTasksOpen(true),
         },
         {
+          id: "sound-analysis",
           label: "Sound Analysis",
           icon: AudioLines,
           onClick: () => setSoundAnalysisOpen(true),
         },
         {
+          id: "photo-triage",
           label: "Image Analysis",
           icon: Camera,
           onClick: () => setPhotoTriageOpen(true),
         },
-        { label: "Alerts", icon: Bug, onClick: () => setAlertsOpen(true) },
-        { label: "Hive Placement Map", icon: MapPin, onClick: () => setSiteMapOpen(true) },
+        { id: "alerts", label: "Alerts", icon: Bug, onClick: () => setAlertsOpen(true) },
+        { id: "site-map", label: "Hive Placement Map", icon: MapPin, onClick: () => setSiteMapOpen(true) },
       ],
     },
     {
       label: "Yield & pollination",
       items: [
-        { label: "Harvest Logs & Verification", icon: Package, onClick: () => setHarvestsOpen(true) },
+        { id: "harvests", label: "Harvest Logs & Verification", icon: Package, onClick: () => setHarvestsOpen(true) },
         {
+          id: "yield-projection",
           label: "Harvest & Yield Projection",
           icon: BarChart3,
           onClick: () => setYieldProjectionOpen(true),
         },
         {
+          id: "precision-drilldown",
           label: "Precision Pollination Drilldown",
           icon: Target,
           onClick: () => setDrilldownOpen(true),
         },
         {
+          id: "pollination-planning",
           label: "Pollination Planning",
           icon: Target,
           onClick: () => setPollinationPlanningOpen(true),
         },
         {
+          id: "pollination-calcs",
           label: "Pollination Calcs",
           icon: Calculator,
           onClick: () => setPollinationCalcsOpen(true),
         },
         {
+          id: "pollination-analytics",
           label: "Pollination Data & Charts",
           icon: BarChart3,
           onClick: () => setPollinationOpen(true),
@@ -867,49 +880,53 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     {
       label: "Bloom & flight",
       items: [
-        { label: "Bloom Phenology", icon: Sprout, onClick: () => setBloomPhenologyOpen(true) },
+        { id: "bloom-phenology", label: "Bloom Phenology", icon: Sprout, onClick: () => setBloomPhenologyOpen(true) },
         {
+          id: "flight-tracker",
           label: "Bee Flight & Activity Tracker",
           icon: Plane,
           onClick: () => setFlightTrackerOpen(true),
         },
-        { label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => setForageZonesOpen(true) },
+        { id: "forage-zones", label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => setForageZonesOpen(true) },
       ],
     },
     {
       label: "Knowledge & reference",
       items: [
-        { label: "Varroa Simulator", icon: HeartPulse, onClick: () => setVarroaSimOpen(true) },
+        { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse, onClick: () => setVarroaSimOpen(true) },
       ],
     },
     {
       label: "Business & devices",
       items: [
         {
+          id: "integrations",
           label: "Integrations (Shopify, QuickBooks, eTIMS)",
           icon: Plug,
           onClick: () => setIntegrationsOpen(true),
         },
-        { label: "Support & Tickets", icon: LifeBuoy, onClick: () => setSupportOpen(true) },
+        { id: "support", label: "Support & Tickets", icon: LifeBuoy, onClick: () => setSupportOpen(true) },
         {
+          id: "settings",
           label: "Settings — Control Center",
           icon: SettingsIcon,
           onClick: () => setSettingsOpen(true),
         },
         user
           ? {
+              id: "sign-out",
               label: `Sign out${profile?.full_name ? ` (${profile.full_name})` : ""}`,
               icon: LogOut,
               onClick: () => void signOut(),
             }
-          : { label: "Sign in / Sign up", icon: LogIn, onClick: () => navigate("/auth?next=/") },
+          : { id: "auth", label: "Sign in / Sign up", icon: LogIn, onClick: () => navigate("/auth?next=/") },
       ],
     },
-  ];
+  ], [user, profile?.full_name, signOut, navigate]);
 
   return (
     <div className="flex h-screen w-full bg-background honeycomb-bg overflow-hidden">
-      {!embedded && <ToolSidebar groups={toolGroups} open={toolsOpen} onClose={() => setToolsOpen(false)} />}
+      {!embedded && <ToolSidebar groups={toolGroups} open={toolsOpen} onClose={handleCloseTools} />}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         {/* Header */}
         <header className="flex-shrink-0 border-b border-border bg-sidebar px-4 py-3 flex items-center justify-between relative z-20">

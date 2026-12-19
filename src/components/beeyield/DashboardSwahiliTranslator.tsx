@@ -173,11 +173,72 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     let rafId = 0;
     let timerId = 0;
     const pendingNodes = new Set<Node>();
+    let activeQueue: Node[] = [];
+    let activeWalker: TreeWalker | null = null;
+    const CHUNK_BUDGET_MS = 10;
+
+    const enqueueUniqueNodes = () => {
+      if (pendingNodes.size === 0) return;
+      const incoming = Array.from(pendingNodes).filter((n) => n.isConnected);
+      pendingNodes.clear();
+      for (const n of incoming) {
+        let coveredByAncestor = false;
+        for (const existing of activeQueue) {
+          if (existing === n || existing.contains(n)) {
+            coveredByAncestor = true;
+            break;
+          }
+        }
+        if (coveredByAncestor) continue;
+        activeQueue = activeQueue.filter((existing) => !n.contains(existing));
+        activeQueue.push(n);
+      }
+    };
+
+    const scheduleNextChunk = () => {
+      if (!rafId && !timerId) {
+        timerId = window.setTimeout(flush, 0);
+      }
+    };
 
     const flush = () => {
       timerId = 0;
-      pendingNodes.forEach((n) => walkSubtree(n, true));
-      pendingNodes.clear();
+      enqueueUniqueNodes();
+      const start = performance.now();
+
+      while (performance.now() - start < CHUNK_BUDGET_MS) {
+        if (!activeWalker) {
+          const nextRoot = activeQueue.shift();
+          if (!nextRoot) break;
+          if (!nextRoot.isConnected) continue;
+          if (nextRoot.nodeType === Node.TEXT_NODE) {
+            processTextNode(nextRoot as Text, true);
+            continue;
+          }
+          if (nextRoot.nodeType === Node.ELEMENT_NODE) {
+            processElementAttrs(nextRoot as Element, true);
+          }
+          activeWalker = document.createTreeWalker(
+            nextRoot,
+            NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+          );
+        }
+
+        const node = activeWalker.nextNode();
+        if (!node) {
+          activeWalker = null;
+          continue;
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+          processTextNode(node as Text, true);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          processElementAttrs(node as Element, true);
+        }
+      }
+
+      if (activeWalker || activeQueue.length > 0 || pendingNodes.size > 0) {
+        scheduleNextChunk();
+      }
     };
 
     const schedule = (node: Node) => {

@@ -38,47 +38,6 @@ import {
 
 export type DeviceMode = 'auto' | 'phone' | 'pad' | 'laptop';
 
-const DASHBOARD_SURFACE_STYLES = `
-    .custom-scrollbar { -webkit-overflow-scrolling: touch; }
-    .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(120, 113, 108, 0.22); border-radius: 9999px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(120, 113, 108, 0.38); }
-
-    /* Unified Data Table & Numeric Polish across all BeeYield Dashboard views */
-    .beeyield-dashboard-surface table {
-        width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        font-variant-numeric: tabular-nums;
-    }
-    .beeyield-dashboard-surface thead th {
-        background: color-mix(in srgb, hsl(var(--muted)) 65%, transparent);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: hsl(var(--muted-foreground));
-        padding: 0.65rem 0.875rem;
-        border-bottom: 1px solid hsl(var(--border));
-        white-space: nowrap;
-    }
-    .beeyield-dashboard-surface tbody td {
-        padding: 0.7rem 0.875rem;
-        border-bottom: 1px solid color-mix(in srgb, hsl(var(--border)) 55%, transparent);
-        vertical-align: middle;
-    }
-    .beeyield-dashboard-surface tbody tr:last-child td {
-        border-bottom: none;
-    }
-    .beeyield-dashboard-surface tbody tr:nth-child(even) {
-        background: color-mix(in srgb, hsl(var(--muted)) 22%, transparent);
-    }
-    .beeyield-dashboard-surface tbody tr:hover {
-        background: color-mix(in srgb, #f59e0b 7%, transparent);
-    }
-`;
-
 interface DashboardLayoutProps {
     children: React.ReactNode;
     activeTab: string;
@@ -116,7 +75,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         return true;
     });
 
-    const toggleToolsDrawer = () => {
+    const toggleToolsDrawer = React.useCallback(() => {
         setToolsDrawerOpen(prev => {
             const next = !prev;
             if (typeof window !== 'undefined') {
@@ -124,7 +83,13 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             }
             return next;
         });
-    };
+    }, []);
+
+    const openQuickAction = React.useCallback(() => setIsQuickActionOpen(true), []);
+    const closeQuickAction = React.useCallback(() => setIsQuickActionOpen(false), []);
+    const toggleMobileSidebar = React.useCallback(() => setMobileSidebarOpen(prev => !prev), []);
+    const closeMobileSidebar = React.useCallback(() => setMobileSidebarOpen(false), []);
+    const noopSuccess = React.useCallback(() => {}, []);
 
     const toolGroups: ToolGroup[] = useMemo(() => [
         {
@@ -203,7 +168,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     onLogout={onLogout}
                     navItems={navItems}
                     mobileOpen={mobileSidebarOpen}
-                    onMobileClose={() => setMobileSidebarOpen(false)}
+                    onMobileClose={closeMobileSidebar}
                 />
             )}
 
@@ -217,7 +182,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
             {/* Main content */}
             <main className={cn(
-                "flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300",
+                "flex-1 flex flex-col h-full overflow-hidden relative transition-[padding] duration-300",
                 hideSidebar ? "md:pl-0" : "md:pl-[280px]"
             )}>
                 {/* Offline Field Fallback Banner */}
@@ -228,17 +193,17 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                         onLogout={onLogout}
                         onTabChange={onTabChange}
                         activeTab={activeTab}
-                        onQuickAction={() => setIsQuickActionOpen(true)}
+                        onQuickAction={openQuickAction}
                         navItems={navItems}
-                        onToggleMobileSidebar={hideSidebar ? toggleToolsDrawer : () => setMobileSidebarOpen(prev => !prev)}
+                        onToggleMobileSidebar={hideSidebar ? toggleToolsDrawer : toggleMobileSidebar}
                         onToggleToolsDrawer={toggleToolsDrawer}
                     />
                 )}
 
                 <QuickActionModal
                     isOpen={isQuickActionOpen}
-                    onClose={() => setIsQuickActionOpen(false)}
-                    onSuccess={() => {}}
+                    onClose={closeQuickAction}
+                    onSuccess={noopSuccess}
                 />
 
                 {/* Content Area - Naturally Responsive Fluid Viewport */}
@@ -251,8 +216,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     </div>
                 </div>
             </main>
-
-            <style>{DASHBOARD_SURFACE_STYLES}</style>
         </div>
     );
 };

@@ -183,8 +183,16 @@ const BeeYieldDashboard: React.FC = () => {
     React.useEffect(() => {
         const tabTitle = activeTab === 'home' ? 'BeeYield Dashboard | BeeYield' : `BeeYield Dashboard — ${activeTab} | BeeYield`;
         document.title = tabTitle;
-        trackPageView(`/beeyield-dashboard?tab=${activeTab}`, tabTitle);
-        trackEvent('dashboard_tab_view', { dashboard: 'beeyield', tab: activeTab });
+        const report = () => {
+            trackPageView(`/beeyield-dashboard?tab=${activeTab}`, tabTitle);
+            trackEvent('dashboard_tab_view', { dashboard: 'beeyield', tab: activeTab });
+        };
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+            const idleId = window.requestIdleCallback(report, { timeout: 2000 });
+            return () => window.cancelIdleCallback(idleId);
+        }
+        const timerId = window.setTimeout(report, 0);
+        return () => window.clearTimeout(timerId);
     }, [activeTab]);
 
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
@@ -193,7 +201,11 @@ const BeeYieldDashboard: React.FC = () => {
             if (canonical === 'assistant' && message) {
                 setAiInitialMessage(message);
             }
-            setViewParams({ message, action });
+            if (message || action) {
+                setViewParams({ message, action });
+            } else {
+                setViewParams((prev) => (prev === null ? prev : null));
+            }
             setActiveTab(canonical);
             setSearchParams(
                 (prev) => {
