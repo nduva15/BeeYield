@@ -263,7 +263,7 @@ async def create_product(
     """
     Create a new product. Requires admin.
     """
-    data = product_in.dict()
+    data = product_in.model_dump()
     variants_data = data.pop("variants", [])
     
     product_data = {
@@ -318,7 +318,7 @@ async def update_product(
     """
     Update a product and its variants (pricing/stock). Requires admin.
     """
-    data = product_in.dict(exclude_unset=True)
+    data = product_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
 
@@ -516,7 +516,7 @@ async def update_user_details(
     """
     Update user details. Requires admin.
     """
-    data = user_in.dict(exclude_unset=True)
+    data = user_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
         

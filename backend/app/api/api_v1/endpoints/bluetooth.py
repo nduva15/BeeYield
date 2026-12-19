@@ -84,7 +84,7 @@ async def register_bluetooth_device(
     token: Optional[str] = Depends(get_token)
 ):
     """Register or update a bluetooth device."""
-    data = device_in.dict()
+    data = device_in.model_dump()
     data["user_id"] = user_id
     
     # Check if exists
@@ -121,7 +121,7 @@ async def update_bluetooth_device(
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bluetooth device not found")
 
-    patch = device_in.dict(exclude_unset=True)
+    patch = device_in.model_dump(exclude_unset=True)
     if not patch:
         return rows[0]
 
@@ -170,7 +170,7 @@ async def sync_readings(
             raise HTTPException(status_code=403, detail=f"Ownership of device {mac} not verified")
             
     # Bulk insert readings
-    data = [r.dict() for r in payload.readings]
+    data = [r.model_dump() for r in payload.readings]
     # Pydantic datetime might need string conversion depending on db_insert implementation
     for item in data:
         if isinstance(item.get("recorded_at"), datetime):

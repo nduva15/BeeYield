@@ -26,7 +26,6 @@ import {
   type YieldProofResult,
 } from "./pollinationScience";
 import {
-  DEMO_MAKUENI_ORCHARD_POLYGON,
   optimizeForagePatternPlacement,
   type ForageOptimizationResult,
 } from "./foragePlacementOptimizer";
@@ -575,7 +574,7 @@ export interface ExpertPollinationReport {
   crop: ScientificCropSpec;
   yieldProof: YieldProofResult;
   phenology: BloomPhenologyEvaluation;
-  spatialPlacement: ForageOptimizationResult;
+  spatialPlacement: ForageOptimizationResult | null;
   /** Yield-limiting diagnostic levers sorted by marginal USD impact */
   improvementLevers: YieldImprovementLever[];
   /** Overall Pollination Readiness Score (0..100) */
@@ -598,41 +597,26 @@ export function buildExpertPollinationReport(
     observedDailyBfhHours: ctx.observedDailyBfhHours,
   });
 
-  // Run CEBA AI anisotropic forage placement on the user's real drawn polygon when linked
-  const activePolygon =
+  // Run CEBA AI anisotropic forage placement only on the user's real drawn polygon when linked
+  const spatialPlacement: ForageOptimizationResult | null =
     ctx.precisePlacement && ctx.precisePlacement.fieldPolygon.length >= 3
-      ? ctx.precisePlacement.fieldPolygon
-      : DEMO_MAKUENI_ORCHARD_POLYGON;
-
-  const rawSpatialPlacement =
-    optimizeForagePatternPlacement({
-      fieldPolygon: activePolygon,
-      cropName: crop.name,
-      framesPerHive: ctx.framesPerHive,
-      ambientTempC: ctx.ambientTempC,
-      windKmh: ctx.windKmh,
-      windFromDeg: ctx.windFromDeg,
-      competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
-    }) ??
-    optimizeForagePatternPlacement({
-      fieldPolygon: DEMO_MAKUENI_ORCHARD_POLYGON,
-      cropName: crop.name,
-      framesPerHive: ctx.framesPerHive,
-      ambientTempC: ctx.ambientTempC,
-      windKmh: ctx.windKmh,
-      windFromDeg: ctx.windFromDeg,
-      competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
-    });
-
-  if (!rawSpatialPlacement) {
-    throw new Error("Unable to compute spatial hive placement for pollination report.");
-  }
-  const spatialPlacement: ForageOptimizationResult = rawSpatialPlacement;
+      ? optimizeForagePatternPlacement({
+          fieldPolygon: ctx.precisePlacement.fieldPolygon,
+          cropName: crop.name,
+          framesPerHive: ctx.framesPerHive,
+          ambientTempC: ctx.ambientTempC,
+          windKmh: ctx.windKmh,
+          windFromDeg: ctx.windFromDeg,
+          competingFloraPct: Math.round(ctx.competingFloraPressure * 100),
+        })
+      : null;
 
   const spatialCoverageFactor =
     ctx.placementMeanSatPct != null
       ? Math.min(1, Math.max(0.35, ctx.placementMeanSatPct / 100))
-      : Math.min(1, Math.max(0.35, spatialPlacement.meanFieldSaturationPct / 100));
+      : spatialPlacement != null
+      ? Math.min(1, Math.max(0.35, spatialPlacement.meanFieldSaturationPct / 100))
+      : 0.62;
 
   // Couple Bloom × Flight sync into realized pollination efficiency
   const effectiveSpatialAndSync = Math.min(
@@ -744,7 +728,7 @@ export function buildExpertPollinationReport(
 
   // Lever 4: CEBA AI Upwind Perimeter + Internal Pad Distribution
   const singleClusterCoverage = 0.62;
-  if (spatialCoverageFactor > singleClusterCoverage) {
+  if (spatialPlacement && spatialCoverageFactor > singleClusterCoverage) {
     const clustered = computeScientificYieldProof({
       crop,
       hectares: ctx.hectares,
@@ -798,7 +782,7 @@ export function buildExpertPollinationReport(
         0,
         yieldProof.stigmaticSaturation * 45 +
           phenology.syncIndex * 25 +
-          (spatialPlacement.meanFieldSaturationPct / 100) * 20 +
+          (((spatialPlacement?.meanFieldSaturationPct ?? ctx.placementMeanSatPct ?? 0) / 100) * 20) +
           Math.min(1, ctx.framesPerHive / 8) * 10
       )
     )
@@ -896,14 +880,16 @@ export function exportExpertReportCsv(
     [],
     ["CEBA AI Optimal Hive Pad GPS Coordinates"],
     ["Pad Label", "Latitude", "Longitude", "Hives Assigned", "Entrance Bearing (deg)", "Local Saturation %"],
-    ...report.spatialPlacement.pads.map((p) => [
-      `Pad #${p.id}`,
-      p.lat.toFixed(6),
-      p.lng.toFixed(6),
-      String(p.hivesAllocated),
-      `${p.entranceBearingDeg}° ${p.entranceCompass}`,
-      `${p.localSaturationPct}%`,
-    ]),
+    ...(report.spatialPlacement
+      ? report.spatialPlacement.pads.map((p) => [
+          `Pad #${p.id}`,
+          p.lat.toFixed(6),
+          p.lng.toFixed(6),
+          String(p.hivesAllocated),
+          `${p.entranceBearingDeg}° ${p.entranceCompass}`,
+          `${p.localSaturationPct}%`,
+        ])
+      : [["No orchard polygon linked", "", "", "", "", ""]]),
     [],
     ["Yield Improvement Levers (Ranked by Economic Impact)"],
     ["Lever", "Category", "Current", "Target", "Extra Yield (kg)", "Extra Value (USD)", "Scientific Basis"],
@@ -927,12 +913,14 @@ export function exportExpertReportHtml(
   report: ExpertPollinationReport,
   extras?: ExportReportExtras
 ): string {
-  const padRows = report.spatialPlacement.pads
-    .map(
-      (p) =>
-        `<tr><td>Pad #${escapeHtml(p.id)}</td><td>${escapeHtml(p.lat.toFixed(5))}, ${escapeHtml(p.lng.toFixed(5))}</td><td>${escapeHtml(p.hivesAllocated)}</td><td>${escapeHtml(p.entranceBearingDeg)}° (${escapeHtml(p.entranceCompass)})</td><td>${escapeHtml(p.localSaturationPct)}%</td></tr>`
-    )
-    .join("");
+  const padRows = report.spatialPlacement
+    ? report.spatialPlacement.pads
+        .map(
+          (p) =>
+            `<tr><td>Pad #${escapeHtml(p.id)}</td><td>${escapeHtml(p.lat.toFixed(5))}, ${escapeHtml(p.lng.toFixed(5))}</td><td>${escapeHtml(p.hivesAllocated)}</td><td>${escapeHtml(p.entranceBearingDeg)}° (${escapeHtml(p.entranceCompass)})</td><td>${escapeHtml(p.localSaturationPct)}%</td></tr>`
+        )
+        .join("")
+    : "";
   const leverRows = report.improvementLevers
     .map(
       (l) =>
@@ -1009,11 +997,15 @@ export function exportExpertReportHtml(
   <div class="note"><strong>Agronomic Prescription:</strong> ${escapeHtml(report.phenology.prescription)}</div>
 
   <h2>2. CEBA AI Anisotropic Forage-Pattern Placement Plan</h2>
-  <p><strong>Spatial Coverage:</strong> ${escapeHtml(report.spatialPlacement.meanFieldSaturationPct)}% mean saturation · <strong>Cold Spots (&lt;75%):</strong> ${escapeHtml(report.spatialPlacement.coldSpotPct)}% · <strong>Effective Decay λ<sub>eff</sub>:</strong> ${escapeHtml(report.spatialPlacement.effectiveDecayLambdaM)} m · <strong>Wind:</strong> ${escapeHtml(report.context.windKmh)} km/h from ${escapeHtml(report.context.windFromDeg)}°.</p>
+  ${
+    report.spatialPlacement
+      ? `<p><strong>Spatial Coverage:</strong> ${escapeHtml(report.spatialPlacement.meanFieldSaturationPct)}% mean saturation · <strong>Cold Spots (&lt;75%):</strong> ${escapeHtml(report.spatialPlacement.coldSpotPct)}% · <strong>Effective Decay λ<sub>eff</sub>:</strong> ${escapeHtml(report.spatialPlacement.effectiveDecayLambdaM)} m · <strong>Wind:</strong> ${escapeHtml(report.context.windKmh)} km/h from ${escapeHtml(report.context.windFromDeg)}°.</p>
   <table>
     <thead><tr><th>Pad</th><th>GPS Coordinates</th><th>Hives</th><th>Entrance Bearing</th><th>Local Saturation</th></tr></thead>
     <tbody>${padRows}</tbody>
-  </table>
+  </table>`
+      : `<div class="note">No orchard boundary polygon is linked yet. Draw or link a field polygon in the Hive Placement Map to compute GPS drop spots.</div>`
+  }
 
   <h2>3. Ranked Yield-Improvement Levers (Counterfactual Proof)</h2>
   <table>

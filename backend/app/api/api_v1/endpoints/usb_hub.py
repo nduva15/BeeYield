@@ -210,7 +210,7 @@ async def update_device(
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
 
-    patch_data = patch.dict(exclude_unset=True)
+    patch_data = patch.model_dump(exclude_unset=True)
     if not patch_data:
         return rows[0]
 

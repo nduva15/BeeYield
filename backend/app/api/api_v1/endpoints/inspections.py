@@ -251,7 +251,7 @@ async def create_inspection(
     Auto-provisions apiary and hive so ANY user can log inspections immediately.
     """
     resolved_uid = resolve_user_id(current_user, request, inspection_in.user_id)
-    data = inspection_in.dict(exclude_unset=True)
+    data = inspection_in.model_dump(exclude_unset=True)
     data["user_id"] = resolved_uid
 
     # 1. Ensure valid apiary & hive for foreign key constraint
@@ -315,7 +315,7 @@ async def update_inspection(
     if not existing:
         raise HTTPException(status_code=404, detail="Inspection not found")
         
-    update_data = inspection_in.dict(exclude_unset=True)
+    update_data = inspection_in.model_dump(exclude_unset=True)
     if not update_data:
         return normalize_inspection_record(existing[0])
 

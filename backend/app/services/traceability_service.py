@@ -25,8 +25,8 @@ _STATS_CACHE: dict[str, dict[str, Any]] = {}
 
 
 def _as_dict(payload: Any) -> dict[str, Any]:
-    if hasattr(payload, "dict"):
-        return payload.dict(exclude_unset=True)
+    if hasattr(payload, "model_dump"):
+        return payload.model_dump(exclude_unset=True)
     return dict(payload)
 
 

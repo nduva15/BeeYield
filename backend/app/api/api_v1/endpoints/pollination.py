@@ -191,7 +191,7 @@ async def optimize_hive_placement(
         target_crop=request.target_crop
     )
     
-    return [p.dict() for p in placements]
+    return [p.model_dump() for p in placements]
 
 # ========== CONTRACTS ==========
 

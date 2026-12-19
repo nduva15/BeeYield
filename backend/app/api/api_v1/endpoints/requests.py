@@ -167,7 +167,7 @@ async def create_request(
     user_id: str = Depends(get_user_id),
     token: Optional[str] = Depends(get_token),
 ):
-    data = request_in.dict()
+    data = request_in.model_dump()
     normalized_status = _normalize_status(data.get("status")) or "Open"
     if normalized_status not in {"Draft", "Open"}:
         raise HTTPException(
@@ -275,7 +275,7 @@ async def update_request(
         raise HTTPException(status_code=404, detail="Request not found")
     existing = rows[0]
 
-    payload = patch.dict(exclude_unset=True)
+    payload = patch.model_dump(exclude_unset=True)
     if "status" in payload:
         desired = _normalize_status(payload.get("status"))
         if desired is None:

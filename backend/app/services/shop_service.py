@@ -59,7 +59,7 @@ async def create_order(order_in: Any, user_id: Optional[str] = None, token: Opti
 
     # 2. Rust Engine Ledger Idempotency
     if id_key and engine:
-        payload = order_in.dict()
+        payload = order_in.model_dump()
         payload["amount"] = str(order_in.total_kes)
         payload["currency"] = "KES"
         payload["description"] = "Order initialization via Shop API"

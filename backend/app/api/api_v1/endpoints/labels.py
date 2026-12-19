@@ -107,11 +107,12 @@ async def resolve_user_id(
     current_user: Optional[dict] = Depends(security.get_optional_current_user)
 ) -> str:
     """
-    Robust user identity resolution:
+    User identity resolution:
     1. Authenticated user from verified token (sub or id)
     2. Explicit X-User-Id header
     3. Hardware/Device identity X-Device-Id
-    4. Fallback default user UUID (prevents 401/422 for unauthenticated/guest sessions)
+    4. Decoded Bearer token payload (sub or id)
+    Raises 401 if no valid identity is present.
     """
     if current_user and (current_user.get("sub") or current_user.get("id")):
         return str(current_user.get("sub") or current_user.get("id"))
@@ -134,7 +135,10 @@ async def resolve_user_id(
         except Exception:
             pass
 
-    return "00000000-0000-0000-0000-000000000001"
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication required",
+    )
 
 
 # ============================================

@@ -261,9 +261,7 @@ def _process_apiary_output(a: dict) -> dict:
 
 
 def _dump_model(model: BaseModel, *, exclude_unset: bool = False) -> dict[str, Any]:
-    if hasattr(model, "model_dump"):
-        return model.model_dump(mode="json", exclude_unset=exclude_unset)
-    return model.dict(exclude_unset=exclude_unset)
+    return model.model_dump(mode="json", exclude_unset=exclude_unset)
 
 
 def _normalize_task_status(value: Optional[str]) -> str:
@@ -692,7 +690,7 @@ async def create_apiary(
     token: Optional[str] = Depends(get_token)
 ):
     """Create a new apiary for the current user"""
-    data = apiary_in.dict()
+    data = apiary_in.model_dump()
     data["user_id"] = user_id
     
     # Map status to is_active for DB compatibility
@@ -726,7 +724,7 @@ async def update_apiary(
     # Verify access (edit)
     await check_apiary_access(apiary_id, user_id, "edit", token=token)
     
-    data = apiary_in.dict(exclude_unset=True)
+    data = apiary_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
     
@@ -877,7 +875,7 @@ async def create_hive(
     # Verify apiary access (edit)
     apiary = await check_apiary_access(str(hive_in.apiary_id), user_id, "edit", token=token)
     
-    data = hive_in.dict()
+    data = hive_in.model_dump()
     # The hive belongs to the APIARY OWNER (or current user if orphaned)
     data["user_id"] = apiary.get("user_id") or user_id
     
@@ -908,7 +906,7 @@ async def update_hive(
     # Verify apiary access (edit)
     await check_apiary_access(str(hive["apiary_id"]), user_id, "edit", token=token)
     
-    data = hive_in.dict(exclude_unset=True)
+    data = hive_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
     
@@ -1232,7 +1230,7 @@ async def create_harvest(
     if not hives:
          raise HTTPException(status_code=404, detail="Hive not found in this apiary")
     
-    data = harvest_in.dict(exclude_unset=True)
+    data = harvest_in.model_dump(exclude_unset=True)
     data["user_id"] = apiary.get("user_id") or user_id
     
     # Map fields for Supabase schema
@@ -1340,7 +1338,7 @@ async def update_harvest(
     # 2. Verify apiary access (edit)
     await check_apiary_access(str(harvest["apiary_id"]), user_id, "edit", token=token)
     
-    data = harvest_in.dict(exclude_unset=True)
+    data = harvest_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
     
@@ -1932,7 +1930,7 @@ async def create_inspection(
     if not hives:
          raise HTTPException(status_code=404, detail="Hive not found in this apiary")
     
-    data = inspection_in.dict()
+    data = inspection_in.model_dump()
     data["user_id"] = apiary["user_id"]
     
     result = await db_insert("inspections", data, token=token)
@@ -1965,7 +1963,7 @@ async def update_inspection(
     # 2. Verify apiary access (edit)
     await check_apiary_access(str(inspection["apiary_id"]), user_id, "edit", token=token)
     
-    data = inspection_in.dict(exclude_unset=True)
+    data = inspection_in.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No data to update")
     

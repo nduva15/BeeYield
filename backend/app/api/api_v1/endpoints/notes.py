@@ -53,7 +53,7 @@ async def create_note(
     The User ID is automatically assigned from the JWT token.
     """
     user_id = current_user.get("sub")
-    note_data = note_in.dict(exclude_unset=True)
+    note_data = note_in.model_dump(exclude_unset=True)
     note_data["user_id"] = user_id
     
     # Map 'description' to 'content' if content is missing, for frontend compatibility
@@ -77,7 +77,7 @@ async def update_note(
     Update a note. RLS ensures only owner can modify.
     """
     user_id = current_user.get("sub")
-    note_data = note_in.dict(exclude_unset=True)
+    note_data = note_in.model_dump(exclude_unset=True)
     
     # Ensure user can only update their own note
     result = await db_update("notes", note_data, filters={"id": note_id, "user_id": user_id}, token=token)

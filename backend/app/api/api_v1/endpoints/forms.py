@@ -22,7 +22,7 @@ async def apply_for_job(application: schemas.JobApplicationCreate, background_ta
     Submit a job application.
     """
     # 1. Save to Database
-    result = await db_insert("job_applications", application.dict(), token=token)
+    result = await db_insert("job_applications", application.model_dump(), token=token)
     
     # 2. Email Notification to HR
     background_tasks.add_task(
@@ -40,7 +40,7 @@ async def subscribe_newsletter(sub: schemas.NewsletterSubscribe, token: Optional
     Subscribe to the newsletter.
     """
     # 1. Save to Database
-    result = await db_upsert("newsletter_subscribers", sub.dict(), on_conflict='email', token=token)
+    result = await db_upsert("newsletter_subscribers", sub.model_dump(), on_conflict='email', token=token)
     
     return {"status": "success", "message": "Subscribed successfully", "db_result": result}
 
@@ -50,7 +50,7 @@ async def process_donation(donation: schemas.DonationCreate, background_tasks: B
     Process a donation pledge.
     """
     # 1. Save to Database
-    result = await db_insert("donations", donation.dict(), token=token)
+    result = await db_insert("donations", donation.model_dump(), token=token)
     
     # 2. Thank you email
     background_tasks.add_task(

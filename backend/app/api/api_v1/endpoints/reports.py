@@ -440,7 +440,7 @@ async def generate_report_legacy(
     user_id = resolve_user_id(current_user)
     job_id = str(uuid.uuid4())
 
-    data = report_in.dict()
+    data = report_in.model_dump()
     data["id"] = job_id
     data["user_id"] = user_id
     data["status"] = "pending"
@@ -490,7 +490,7 @@ async def create_scheduled_report(
 ):
     """Create a new scheduled report"""
     user_id = resolve_user_id(current_user)
-    data = schedule_in.dict()
+    data = schedule_in.model_dump()
     data["user_id"] = user_id
 
     try:

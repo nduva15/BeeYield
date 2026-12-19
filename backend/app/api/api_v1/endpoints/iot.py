@@ -102,7 +102,7 @@ async def create_device(
     email = current_user.get("email")
     user_id = current_user.get("sub")
 
-    payload = device_in.dict()
+    payload = device_in.model_dump()
 
     # Admin can link devices to any farmer; non-admin can only link to self.
     if email != settings.ADMIN_EMAIL:
@@ -127,7 +127,7 @@ async def update_device(
     if email != settings.ADMIN_EMAIL and existing.get("farmer_id") != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
-    patch_data = patch.dict(exclude_unset=True)
+    patch_data = patch.model_dump(exclude_unset=True)
     # Non-admin cannot reassign ownership
     if email != settings.ADMIN_EMAIL and "farmer_id" in patch_data:
         patch_data.pop("farmer_id", None)

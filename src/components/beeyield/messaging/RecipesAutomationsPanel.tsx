@@ -46,50 +46,6 @@ import {
   formatRelativeTime,
 } from '@/components/beeyield/messaging/messagingUtils';
 
-const FALLBACK_PRESETS: RecipePreset[] = [
-  {
-    slug: 'morning_apiary_brief',
-    name: 'Morning Apiary Brief',
-    description: 'Daily morning weather, flight window & colony status briefing.',
-    trigger_type: 'schedule',
-    action_type: 'send_briefing',
-    schedule_hour: 7,
-    cooldown_minutes: 1440,
-  },
-  {
-    slug: 'high_wind_heat_alert',
-    name: 'High Wind & Heat Alert',
-    description: 'Alert when wind >= 25 km/h, temp >= 36°C, temp < 12°C, or rain >= 1.5 mm.',
-    trigger_type: 'weather_threshold',
-    action_type: 'send_alert',
-    cooldown_minutes: 360,
-  },
-  {
-    slug: 'forage_dearth_watch',
-    name: 'Forage Dearth Watch',
-    description: 'Alert when forage dearth risk is high or 1500m NDVI drops below 0.30.',
-    trigger_type: 'forage_dearth',
-    action_type: 'send_alert',
-    cooldown_minutes: 720,
-  },
-  {
-    slug: 'due_inspection_reminder',
-    name: 'Due Inspection Reminder',
-    description: 'Proactive reminder when hive tasks or inspections are due today or overdue.',
-    trigger_type: 'task_due',
-    action_type: 'send_alert',
-    cooldown_minutes: 720,
-  },
-  {
-    slug: 'hourly_telemetry_digest',
-    name: 'Hourly Telemetry Digest',
-    description: 'Digest of hourly microclimate, flight hours & forage datapoints.',
-    trigger_type: 'hourly_datapoint',
-    action_type: 'send_briefing',
-    cooldown_minutes: 360,
-  },
-];
-
 const NL_RULE_EXAMPLES = [
   'Alert me on WhatsApp whenever any hive drops more than 0.8 kg in 24 hours or acoustic readings signal swarming',
   'Notify the orchard manager if hive foraging drops during peak avocado or macadamia bloom',
@@ -275,8 +231,6 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
   const [webhookLabel, setWebhookLabel] = useState('');
   const [copiedField, setCopiedField] = useState<'key' | 'curl' | null>(null);
   const [coopBlocksInput, setCoopBlocksInput] = useState(() => apiaryNames.join(', '));
-
-  const effectivePresets = presets.length > 0 ? presets : FALLBACK_PRESETS;
 
   const installedSlugs = useMemo(
     () => new Set(recipes.map((r) => r.slug).filter((s): s is string => Boolean(s))),
@@ -483,8 +437,16 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
           </div>
         </div>
 
+        {presets.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center space-y-1">
+            <p className="text-sm font-semibold text-foreground">No preset recipes available</p>
+            <p className="text-xs text-muted-foreground">
+              Presets will appear here once loaded from the messaging API. You can still create a custom natural-language rule above.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {effectivePresets.map((preset) => {
+          {presets.map((preset) => {
             const PresetIcon = getPresetIcon(preset.slug);
             const alreadyInstalled = installedSlugs.has(preset.slug);
             const busy = mutatingRecipeId === `preset:${preset.slug}`;
@@ -533,6 +495,7 @@ export const RecipesAutomationsPanel: React.FC<RecipesAutomationsPanelProps> = (
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Active Automations List */}

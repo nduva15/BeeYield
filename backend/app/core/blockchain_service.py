@@ -52,32 +52,33 @@ CONTRACT_ABI = [
 
 class BlockchainService:
     def __init__(self):
-        # In a real app, use settings.BLOCKCHAIN_RPC_URL (e.g., Infura, Alchemy, or Local Ganache)
-        self.rpc_url = os.getenv("BLOCKCHAIN_URL", "http://127.0.0.1:8545")
-        self.web3 = Web3(Web3.HTTPProvider(self.rpc_url))
+        # In a real app, use settings.BLOCKCHAIN_RPC_URL (e.g., Infura, Alchemy, or Polygon RPC)
+        self.rpc_url = os.getenv("BLOCKCHAIN_URL")
+        self.web3 = Web3(Web3.HTTPProvider(self.rpc_url)) if self.rpc_url else None
         self.contract_address = os.getenv("BLOCKCHAIN_CONTRACT_ADDRESS")
         self.private_key = os.getenv("BLOCKCHAIN_PRIVATE_KEY")
         self.account_address = os.getenv("BLOCKCHAIN_ACCOUNT")
+        self.chain_id = int(os.getenv("BLOCKCHAIN_CHAIN_ID", "137"))
 
-        if self.contract_address:
+        if self.web3 and self.contract_address:
             self.contract = self.web3.eth.contract(address=self.contract_address, abi=CONTRACT_ABI)
         else:
-            print("WARNING: No Contract Address set. Blockchain capabilities disabled.")
+            print("WARNING: Blockchain RPC URL or Contract Address not set. Blockchain capabilities disabled.")
             self.contract = None
 
     def is_connected(self):
-        return self.web3.is_connected()
+        return bool(self.web3 and self.web3.is_connected())
 
     def create_harvest(self, beekeeper: str, location: str, floral_source: str, honey_type: str):
-        if not self.contract or not self.private_key:
-            return {"error": "Blockchain not configured", "tx_hash": "mock_hash_123"}
+        if not self.web3 or not self.contract or not self.private_key:
+            return {"error": "Blockchain not configured", "configured": False}
         
         # Build Transaction
         nonce = self.web3.eth.get_transaction_count(self.account_address)
         tx = self.contract.functions.createHarvestBatch(
             beekeeper, location, floral_source, honey_type
         ).build_transaction({
-            'chainId': 1337, # Replace with correct ID
+            'chainId': self.chain_id,
             'gas': 2000000,
             'gasPrice': self.web3.to_wei('50', 'gwei'),
             'nonce': nonce,

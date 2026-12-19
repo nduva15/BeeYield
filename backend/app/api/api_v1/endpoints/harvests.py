@@ -293,7 +293,7 @@ async def create_harvest_record(
     """
     resolved_uid = resolve_user_id(current_user, request, harvest_in.user_id)
     
-    data = harvest_in.dict(exclude_unset=True)
+    data = harvest_in.model_dump(exclude_unset=True)
     data["user_id"] = resolved_uid
 
     # 1. Ensure apiary and hive exist to maintain DB integrity
@@ -393,7 +393,7 @@ async def update_harvest_record(
     if not existing:
         raise HTTPException(status_code=404, detail="Harvest record not found")
 
-    data = harvest_in.dict(exclude_unset=True)
+    data = harvest_in.model_dump(exclude_unset=True)
     if not data:
         return normalize_harvest_record(existing[0])
 

@@ -297,7 +297,7 @@ const PollinationReports: React.FC = () => {
         {[
           { id: "overview" as const, label: "Summary & Actions" },
           { id: "weather" as const, label: "Weather & Harvest" },
-          { id: "pads" as const, label: `Hive Drop Spots (${report.spatialPlacement.pads.length})` },
+          { id: "pads" as const, label: `Hive Drop Spots (${report.spatialPlacement?.pads.length ?? 0})` },
           { id: "benchmarks" as const, label: "Crop Guides" },
         ].map((tab) => (
           <button
@@ -450,86 +450,97 @@ const PollinationReports: React.FC = () => {
       {/* Tab 3: GPS Pads (Mobile Cards + Desktop Table) */}
       {activeTab === "pads" && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
-            <div className="p-3 rounded-xl bg-muted/30 border border-border">
-              <div className="text-xs text-muted-foreground">Coverage</div>
-              <div className="text-lg font-bold text-emerald-600">
-                {report.spatialPlacement.meanFieldSaturationPct}%
-              </div>
+          {!report.spatialPlacement ? (
+            <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center space-y-1.5">
+              <div className="text-sm font-semibold text-foreground">No orchard polygon linked</div>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Draw or link a field boundary in the Hive Placement Map to compute anisotropic GPS hive drop spots and cold-spot coverage for this report.
+              </p>
             </div>
-            <div className="p-3 rounded-xl bg-muted/30 border border-border">
-              <div className="text-xs text-muted-foreground">Cold Spots</div>
-              <div className="text-lg font-bold text-foreground">
-                {report.spatialPlacement.coldSpotPct}%
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-muted/30 border border-border">
-              <div className="text-xs text-muted-foreground">Decay λ_eff</div>
-              <div className="text-lg font-bold text-foreground">
-                {report.spatialPlacement.effectiveDecayLambdaM} m
-              </div>
-            </div>
-          </div>
-
-          {/* Mobile Stacked Pad Cards */}
-          <div className="space-y-2.5 md:hidden">
-            {report.spatialPlacement.pads.map((pad) => (
-              <div
-                key={pad.id}
-                className="rounded-xl border border-border bg-background/60 p-3.5 flex items-center justify-between gap-3"
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-sm font-semibold text-foreground">
-                    Pad #{pad.id} · {pad.hivesAllocated} hives
-                  </div>
-                  <div className="text-xs font-mono text-muted-foreground truncate">
-                    {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
+                <div className="p-3 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-xs text-muted-foreground">Coverage</div>
+                  <div className="text-lg font-bold text-emerald-600">
+                    {report.spatialPlacement.meanFieldSaturationPct}%
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="text-sm font-bold text-emerald-600">{pad.localSaturationPct}%</div>
-                  <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <Compass className="w-3 h-3" /> {pad.entranceBearingDeg}° {pad.entranceCompass}
+                <div className="p-3 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-xs text-muted-foreground">Cold Spots</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {report.spatialPlacement.coldSpotPct}%
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-xs text-muted-foreground">Decay λ_eff</div>
+                  <div className="text-lg font-bold text-foreground">
+                    {report.spatialPlacement.effectiveDecayLambdaM} m
                   </div>
                 </div>
               </div>
-            ))}
-          </div>
 
-          {/* Desktop Table */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3">Pad</th>
-                  <th className="py-2 pr-3">GPS Coordinates</th>
-                  <th className="py-2 pr-3">Hives</th>
-                  <th className="py-2 pr-3">Entrance Bearing</th>
-                  <th className="py-2 text-right">Local Saturation</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+              {/* Mobile Stacked Pad Cards */}
+              <div className="space-y-2.5 md:hidden">
                 {report.spatialPlacement.pads.map((pad) => (
-                  <tr key={pad.id} className="hover:bg-muted/20">
-                    <td className="py-2.5 pr-3 font-semibold">Pad #{pad.id}</td>
-                    <td className="py-2.5 pr-3 font-mono text-xs text-muted-foreground">
-                      {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
-                    </td>
-                    <td className="py-2.5 pr-3">{pad.hivesAllocated}</td>
-                    <td className="py-2.5 pr-3">
-                      <span className="inline-flex items-center gap-1 text-xs">
-                        <Compass className="w-3.5 h-3.5 text-primary" />
-                        {pad.entranceBearingDeg}° {pad.entranceCompass}
-                      </span>
-                    </td>
-                    <td className="py-2.5 text-right font-semibold text-emerald-600">
-                      {pad.localSaturationPct}%
-                    </td>
-                  </tr>
+                  <div
+                    key={pad.id}
+                    className="rounded-xl border border-border bg-background/60 p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-sm font-semibold text-foreground">
+                        Pad #{pad.id} · {pad.hivesAllocated} hives
+                      </div>
+                      <div className="text-xs font-mono text-muted-foreground truncate">
+                        {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold text-emerald-600">{pad.localSaturationPct}%</div>
+                      <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                        <Compass className="w-3 h-3" /> {pad.entranceBearingDeg}° {pad.entranceCompass}
+                      </div>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                      <th className="py-2 pr-3">Pad</th>
+                      <th className="py-2 pr-3">GPS Coordinates</th>
+                      <th className="py-2 pr-3">Hives</th>
+                      <th className="py-2 pr-3">Entrance Bearing</th>
+                      <th className="py-2 text-right">Local Saturation</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {report.spatialPlacement.pads.map((pad) => (
+                      <tr key={pad.id} className="hover:bg-muted/20">
+                        <td className="py-2.5 pr-3 font-semibold">Pad #{pad.id}</td>
+                        <td className="py-2.5 pr-3 font-mono text-xs text-muted-foreground">
+                          {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+                        </td>
+                        <td className="py-2.5 pr-3">{pad.hivesAllocated}</td>
+                        <td className="py-2.5 pr-3">
+                          <span className="inline-flex items-center gap-1 text-xs">
+                            <Compass className="w-3.5 h-3.5 text-primary" />
+                            {pad.entranceBearingDeg}° {pad.entranceCompass}
+                          </span>
+                        </td>
+                        <td className="py-2.5 text-right font-semibold text-emerald-600">
+                          {pad.localSaturationPct}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
       )}
 

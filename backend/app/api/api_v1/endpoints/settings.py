@@ -158,7 +158,7 @@ async def update_hive_threshold(
         
     existing = await db_select("alert_thresholds", filters=filters, token=token)
     
-    payload = data.dict(exclude_unset=True)
+    payload = data.model_dump(exclude_unset=True)
     payload["user_id"] = user_id
     if target_hive_id:
         payload["hive_id"] = target_hive_id
@@ -208,7 +208,7 @@ async def update_preferences(
     token: Optional[str] = Depends(get_token)
 ):
     """Update user notification and regional unit preferences (unit_system, language, theme, etc.)"""
-    payload = data.model_dump(exclude_unset=True) if hasattr(data, "model_dump") else data.dict(exclude_unset=True)
+    payload = data.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail="No data")
 
@@ -301,7 +301,7 @@ async def update_notifications(
     token: Optional[str] = Depends(get_token)
 ):
     """Partial update for user notification settings (PRD)"""
-    payload = data.dict(exclude_unset=True)
+    payload = data.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail="No data provided")
         
@@ -322,7 +322,7 @@ async def update_iot_thresholds(
     token: Optional[str] = Depends(get_token)
 ):
     """Partial update for global IoT settings (PRD)"""
-    payload = data.dict(exclude_unset=True)
+    payload = data.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail="No data provided")
         

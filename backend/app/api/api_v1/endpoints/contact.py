@@ -105,7 +105,7 @@ async def submit_contact_form(
     except Exception:
         pass
 
-    db_data = request_in.dict(exclude_unset=True)
+    db_data = request_in.model_dump(exclude_unset=True)
     if 'first_name' in db_data and 'last_name' in db_data:
         db_data.setdefault('name', f"{request_in.first_name} {request_in.last_name}")
     if 'inquiry_type' in db_data and 'topic' in db_data:
@@ -160,7 +160,7 @@ async def request_pollination(
     except Exception:
         pass
 
-    db_data = request_in.dict(exclude_unset=True)
+    db_data = request_in.model_dump(exclude_unset=True)
     db_data.setdefault('status', 'pending')
     
     success = False
@@ -308,7 +308,7 @@ async def subscribe_newsletter(
     except Exception:
         pass
 
-    db_data = request_in.dict(exclude_unset=True)
+    db_data = request_in.model_dump(exclude_unset=True)
 
     try:
         result = await db_upsert(

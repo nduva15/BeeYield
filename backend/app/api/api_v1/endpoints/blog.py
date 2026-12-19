@@ -151,7 +151,7 @@ async def create_blog_post(
     """
     Create a new blog post.
     """
-    post_data = post.dict()
+    post_data = post.model_dump()
     if not post_data.get("slug"):
         post_data["slug"] = post_data["title"].lower().strip().replace(" ", "-")
         # Ensure slug is actually slug-friendly

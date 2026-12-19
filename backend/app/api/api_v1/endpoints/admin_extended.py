@@ -125,7 +125,7 @@ async def create_activity_log(
     """
     Create a new activity log entry.
     """
-    data = log_in.dict()
+    data = log_in.model_dump()
     data["user_id"] = current_admin.get("sub")  # JWT subject is user ID
     
     result = await db_insert("activity_logs", data, token=token)
@@ -230,7 +230,7 @@ async def log_document_generation(
     """
     Log a document generation event.
     """
-    data = doc_in.dict()
+    data = doc_in.model_dump()
     data["generated_by_user_id"] = current_admin.get("sub")
     
     result = await db_insert("generated_documents", data, token=token)
@@ -323,7 +323,7 @@ async def log_history_event(log_in: TracingLogCreate, token: Optional[str] = Dep
     """
     Log a search event. This endpoint is public (no admin check) so it can be called from the history page.
     """
-    data = log_in.dict()
+    data = log_in.model_dump()
     data["is_authenticated"] = bool(data.get("traced_by_email"))
     
     result = await db_insert("tracing_history", data, token=token)
@@ -468,7 +468,7 @@ async def log_payment_transaction(
     """
     Log a payment transaction.
     """
-    data = payment_in.dict()
+    data = payment_in.model_dump()
     
     result = await db_insert("payment_transactions", data, token=token)
     if not result.get("success"):

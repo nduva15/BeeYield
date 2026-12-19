@@ -173,67 +173,6 @@ export interface CebaKitchenPanelProps {
   ) => Promise<TraceabilityDispatchResult | boolean | void>;
 }
 
-const FALLBACK_CROP_PACKS: CropRecipePack[] = [
-  {
-    slug: 'avocado_pollination_pack',
-    crop_type: 'avocado',
-    name: 'Avocado Bloom & Flight Pack',
-    version: 'v1.0.0',
-    description:
-      'Monitors Hass/Fuerte bloom foraging dips, cool-morning flight delay (<14°C), and afternoon spray drift.',
-    json_logic_rule: {
-      and: [{ '==': [{ var: 'crop_type' }, 'avocado'] }, { '<': [{ var: 'foraging_index' }, 0.45] }],
-    },
-  },
-  {
-    slug: 'macadamia_pollination_pack',
-    crop_type: 'macadamia',
-    name: 'Macadamia Raceme Pollination Pack',
-    version: 'v1.0.0',
-    description:
-      'Alerts when raceme nectar flow peaks or hive brood temp drops >2.5°C during night chill.',
-    json_logic_rule: {
-      and: [
-        { '==': [{ var: 'crop_type' }, 'macadamia'] },
-        { '>': [{ var: 'brood_temp_swing_c' }, 2.5] },
-      ],
-    },
-  },
-  {
-    slug: 'coffee_bloom_pack',
-    crop_type: 'coffee',
-    name: 'Coffee Rain-Trigger Bloom Pack',
-    version: 'v1.0.0',
-    description:
-      'Tracks post-rain 7-day coffee blossom surge and guards against daytime fungicide application.',
-    json_logic_rule: {
-      and: [{ '==': [{ var: 'crop_type' }, 'coffee'] }, { '>=': [{ var: 'rain_mm_7d' }, 15] }],
-    },
-  },
-  {
-    slug: 'sunflower_nectar_pack',
-    crop_type: 'sunflower',
-    name: 'Sunflower Nectar & Super Pack',
-    version: 'v1.0.0',
-    description:
-      'Triggers super-space check when daily hive weight gain exceeds +0.7 kg during peak sunflower head open.',
-    json_logic_rule: {
-      and: [{ '==': [{ var: 'crop_type' }, 'sunflower'] }, { '>=': [{ var: 'weight_delta_24h_kg' }, 0.7] }],
-    },
-  },
-  {
-    slug: 'melons_cucurbit_pack',
-    crop_type: 'melons',
-    name: 'Melons Morning Window Pack',
-    version: 'v1.0.0',
-    description:
-      'Focuses on 06:30–11:00 female flower receptivity window and heat stress >34°C alerts.',
-    json_logic_rule: {
-      and: [{ '==': [{ var: 'crop_type' }, 'melons'] }, { '>=': [{ var: 'ambient_temp_c' }, 34] }],
-    },
-  },
-];
-
 const RBAC_ROLES: RbacRoleSpec[] = [
   {
     role: 'viewer',
@@ -294,7 +233,6 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
   onCreateHook,
   onDispatchHook,
 }) => {
-  const effectivePacks = cropPacks.length > 0 ? cropPacks : FALLBACK_CROP_PACKS;
   const firstHiveLabel = useMemo(
     () => hives.map((h) => String(h.hive_code || h.nickname || h.name || '').trim()).find(Boolean) || '',
     [hives]
@@ -453,8 +391,16 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
           </p>
         </div>
 
+        {cropPacks.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center space-y-1">
+            <p className="text-sm font-semibold text-foreground">No crop recipe packs available</p>
+            <p className="text-xs text-muted-foreground">
+              Packs will appear here once loaded from the CEBA Kitchen API.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {effectivePacks.map((pack) => {
+          {cropPacks.map((pack) => {
             const expanded = expandedPackSlug === pack.slug;
             const blocksRaw =
               packBlocksMap[pack.slug] ??
@@ -544,6 +490,7 @@ export const CebaKitchenPanel: React.FC<CebaKitchenPanelProps> = ({
             );
           })}
         </div>
+        )}
       </div>
 
       {/* 2. Third-Party Hardware Ingestion (LoRaWAN / MQTT / Webhook / ApiSense / PLIP) */}

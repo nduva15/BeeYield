@@ -241,7 +241,7 @@ export function computeEnterprisePollinationMetrics(
       Math.max(
         20,
         yieldProof.stigmaticSaturation * 55 +
-          (spatialPlacement.meanFieldSaturationPct / 100) * 25 +
+          (((spatialPlacement?.meanFieldSaturationPct ?? ctx.placementMeanSatPct ?? 0) / 100) * 25) +
           phenology.syncIndex * 20
       )
     )
@@ -281,7 +281,7 @@ export function computeEnterprisePollinationMetrics(
     });
   }
 
-  if (spatialPlacement.coldSpotPct > 10) {
+  if (spatialPlacement && spatialPlacement.coldSpotPct > 10) {
     const riskKg = Math.round(totalAttainableKg * crop.dependencyD * (spatialPlacement.coldSpotPct / 100) * 0.35);
     slaAlerts.push({
       id: "sla_cold_spots",
