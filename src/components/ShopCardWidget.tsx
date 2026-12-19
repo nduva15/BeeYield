@@ -106,23 +106,7 @@ export default function ShopCardWidget({
 
       // 2. Load real buyer wallet balance (read-only)
       let nextWallet: WalletState = { balanceKes: 0, currency: "KES", accountReference: null };
-      const getWalletFn = (shopService as Record<string, unknown>).getWallet as
-        | (() => Promise<any>)
-        | undefined;
-
-      if (typeof getWalletFn === "function") {
-        const walletData = await getWalletFn().catch(() => null);
-        if (walletData && typeof walletData === "object") {
-          const bal = Number(walletData.balance_kes ?? walletData.balance ?? 0);
-          nextWallet = {
-            balanceKes: Number.isFinite(bal) ? bal : 0,
-            currency: String(walletData.currency || "KES"),
-            accountReference: walletData.account_reference ? String(walletData.account_reference) : null,
-          };
-        } else if (typeof walletData === "number" && Number.isFinite(walletData)) {
-          nextWallet.balanceKes = walletData;
-        }
-      } else if (supabaseShop && shopUser?.id) {
+      if (supabaseShop && shopUser?.id) {
         const { data: walletRow } = await (supabaseShop as any)
           .from("wallets")
           .select("balance, currency, account_reference")

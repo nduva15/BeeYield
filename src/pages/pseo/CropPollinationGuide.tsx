@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCropPseoBySlug } from "@/data/pseo/cropsPseo";
-import { blogPosts } from "@/data/blogPosts";
+import { BLOG_POSTS } from "@/data/blogPosts";
 import NotFound from "@/pages/NotFound";
 
 const CropPollinationGuide = () => {
@@ -45,7 +45,7 @@ const CropPollinationGuide = () => {
 
   const relatedBlog = useMemo(() => {
     if (!crop?.relatedBlogSlug) return undefined;
-    return blogPosts.find((post) => post.slug === crop.relatedBlogSlug);
+    return BLOG_POSTS.find((post) => post.slug === crop.relatedBlogSlug);
   }, [crop]);
 
   const serviceSchema = useMemo(() => {

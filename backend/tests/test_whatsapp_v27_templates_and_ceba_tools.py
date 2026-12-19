@@ -198,7 +198,8 @@ def test_ceba_system_prompt_guardrails(lang: str) -> None:
     assert "beeyield" in low
     assert "get_hive_telemetry" in prompt
     assert "escalate_to_field_officer" in prompt
-    assert "4" in prompt  # <= 4 short lines guardrail
+    assert "3–5" in prompt or "3-5" in prompt  # 3–5 action checklist steps guardrail
+    assert "summary" in low or "muhtasari" in low  # structured summary lead guardrail
     if lang == "sw":
         assert "kiswahili" in low or "swahili" in low
 
