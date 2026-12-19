@@ -1,7 +1,7 @@
 """
 Pydantic schemas for Precision Pollination module
 """
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime, date
 from enum import Enum
@@ -48,8 +48,8 @@ class CropPollinationRequirements(BaseModel):
     pollination_dependency: str = Field(..., description="High/Medium/Low dependency on bees")
     expected_yield_increase_percent: float = Field(..., description="Expected yield increase with optimal pollination")
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "crop_name": "Sunflower",
                 "target_fpa": 2.0,
@@ -60,6 +60,7 @@ class CropPollinationRequirements(BaseModel):
                 "expected_yield_increase_percent": 35.0
             }
         }
+    )
 
 
 # ========== POLLINATION CONTRACT SCHEMAS ==========
@@ -111,8 +112,7 @@ class PollinationContract(PollinationContractBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ========== HIVE ASSIGNMENT SCHEMAS ==========
@@ -139,8 +139,7 @@ class HiveAssignment(HiveAssignmentBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class HiveAssignmentUpdate(BaseModel):
@@ -184,8 +183,7 @@ class PollinationApiary(PollinationApiaryBase):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ========== SENSOR DATA SCHEMAS ==========
@@ -204,8 +202,8 @@ class HiveSensorData(BaseModel):
     last_sync: str
     location: Optional[Dict[str, float]] = None  # {"lat": -1.29, "lng": 36.82}
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "hive_id": "H-001",
                 "hive_code": "H-001",
@@ -222,6 +220,7 @@ class HiveSensorData(BaseModel):
                 "location": {"lat": -1.2921, "lng": 36.8219}
             }
         }
+    )
 
 
 # ========== ANALYTICS SCHEMAS ==========
@@ -239,8 +238,8 @@ class PollinationAnalytics(BaseModel):
     critical_hives: int
     total_revenue: float
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "total_contracts": 12,
                 "active_contracts": 8,
@@ -254,6 +253,7 @@ class PollinationAnalytics(BaseModel):
                 "total_revenue": 125000.0
             }
         }
+    )
 
 
 class PollinationCalculatorInput(BaseModel):
@@ -263,8 +263,8 @@ class PollinationCalculatorInput(BaseModel):
     avg_frames_per_hive: int = Field(8, ge=6, le=12)
     weather_factor: float = Field(0.92, ge=0.5, le=1.0)
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "crop_type": "Sunflower",
                 "acreage": 20.0,
@@ -272,6 +272,7 @@ class PollinationCalculatorInput(BaseModel):
                 "weather_factor": 0.92
             }
         }
+    )
 
 
 class PollinationCalculatorResult(BaseModel):
@@ -287,8 +288,8 @@ class PollinationCalculatorResult(BaseModel):
     strength_category: str
     forage_range_km: str
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "crop_type": "Sunflower",
                 "acreage": 20.0,
@@ -302,6 +303,7 @@ class PollinationCalculatorResult(BaseModel):
                 "forage_range_km": "1.5 km"
             }
         }
+    )
 
 
 class BloomSimulationInput(BaseModel):
@@ -314,8 +316,8 @@ class BloomSimulationInput(BaseModel):
     bloom_period_days: int = Field(1, gt=0, description="Number of bloom days to project")
     base_flight_hours: float = Field(8.0, ge=0.0, le=24.0)
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "frame_count": 10,
                 "orientation": "East",
@@ -326,6 +328,7 @@ class BloomSimulationInput(BaseModel):
                 "base_flight_hours": 8.0,
             }
         }
+    )
 
 
 class BloomSimulationResult(BaseModel):
@@ -345,8 +348,8 @@ class BloomSimulationResult(BaseModel):
     has_cover_crop: bool
     pesticide_stewardship: bool
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "frame_count": 10,
                 "orientation": "East",
@@ -364,6 +367,7 @@ class BloomSimulationResult(BaseModel):
                 "pesticide_stewardship": True,
             }
         }
+    )
 
 
 # ========== SPATIAL OPTIMIZATION SCHEMAS ==========
@@ -401,8 +405,7 @@ class PollinationActivityLog(BaseModel):
     timestamp: datetime
     metadata: Optional[Dict[str, Any]] = None
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ========== RESPONSE SCHEMAS ==========

@@ -498,7 +498,7 @@ async def triage_comb_photo(
 ) -> CombTriageApiResponseSchema:
     if optical_tier == "rejected":
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Rejected optical quality frame cannot enter SAHI diagnostic inference.",
         )
 

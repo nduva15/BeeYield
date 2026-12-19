@@ -18,6 +18,16 @@ from app.services.beegpt_public_service import handle_beegpt_options, handle_bee
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db_client()
+    # Validate the Rust core is linked and importable
+    try:
+        import honey_rust  # noqa: F401
+        print("Rust Core: Online")
+    except ImportError:
+        print("Rust Core: OFFLINE — run 'maturin develop' inside backend/beeyield_core")
+
+    # Signal that the Python gateway (FastAPI) is up
+    print(f"Supabase URL: {settings.SUPABASE_URL}")
+    print("Python Gateway: Online")
     try:
         yield
     finally:
@@ -66,21 +76,6 @@ async def beegpt_options():
 @app.post("/api/v1/beegpt/")
 async def beegpt_endpoint(request: Request):
     return await handle_beegpt_request(request)
-
-@app.on_event("startup")
-async def startup_event():
-    """Boot sequence — Rust bridge validation then Python gateway confirmation."""
-    # Validate the Rust core is linked and importable
-    try:
-        import honey_rust  # noqa: F401
-        print("Rust Core: Online")
-    except ImportError:
-        print("Rust Core: OFFLINE — run 'maturin develop' inside backend/beeyield_core")
-
-    # Signal that the Python gateway (FastAPI) is up
-    print(f"Supabase URL: {settings.SUPABASE_URL}")
-    print("Python Gateway: Online")
-
 
 @app.get("/")
 def read_root():

@@ -14,8 +14,6 @@ if str(ROOT) not in sys.path:
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-import api._beegpt as beegpt_mod  # noqa: E402
-import api._dashboard_command as dash_cmd_mod  # noqa: E402
 import api._security_guards as sec  # noqa: E402
 import api._stripe_subscriptions as subs_mod  # noqa: E402
 import api.index as index_mod  # noqa: E402

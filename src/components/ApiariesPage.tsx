@@ -5616,7 +5616,7 @@ function AddDeviceModal({
     }
 
     const newDevice: ApiaryDeviceItem = {
-      id: `dev-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       category,
       deviceType,
       serial: finalCode.toUpperCase(),

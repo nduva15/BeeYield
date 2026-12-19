@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, Any, Dict, List
 from datetime import datetime
 from uuid import UUID
@@ -39,8 +39,7 @@ class ForageZone(ForageZoneBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GeofenceBase(BaseModel):
@@ -75,8 +74,7 @@ class Geofence(GeofenceBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MapViewBase(BaseModel):
@@ -117,8 +115,7 @@ class MapView(MapViewBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class WeatherMetricSource(BaseModel):

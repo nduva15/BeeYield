@@ -13,7 +13,7 @@ import io
 import json
 import struct
 import wave
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient

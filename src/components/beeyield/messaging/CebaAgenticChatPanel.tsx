@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
+import MarkdownRenderer from '@/components/MarkdownRenderer';
 import { cn } from '@/lib/utils';
 import {
   computeWhatsApp24hWindow,
@@ -1509,9 +1510,15 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
                       </div>
                     )}
 
-                    <div className="whitespace-pre-wrap break-words">
-                      {renderMessagingFormattedText(msg.body)}
-                    </div>
+                    {isInbound ? (
+                      <div className="whitespace-pre-wrap break-words">
+                        {renderMessagingFormattedText(msg.body)}
+                      </div>
+                    ) : (
+                      <div className="break-words">
+                        <MarkdownRenderer content={msg.body} />
+                      </div>
+                    )}
 
                     {!isInbound && renderDiagnosticCard(msg)}
 

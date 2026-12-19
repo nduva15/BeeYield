@@ -3492,69 +3492,69 @@ def _build_user_daily_briefing_text(
         if d0.get("acousticHz") is not None:
             sensor_bits.append(f"Acoustic {d0['acousticHz']} Hz")
         sensor_detail = ", ".join(sensor_bits) if sensor_bits else f"{len(synced_devices)} device(s) online"
-        iot_line_sw = f"• *Sensor za IoT ({len(synced_devices)})*: {sensor_detail} (vihisi vimeunganishwa)."
-        iot_line_en = f"• *IoT Hardware Sensors ({len(synced_devices)})*: {sensor_detail} (live sensors active)."
+        iot_line_sw = f"- **Sensor za IoT ({len(synced_devices)})**: {sensor_detail} (sensors_connected: true)."
+        iot_line_en = f"- **IoT Hardware Sensors ({len(synced_devices)})**: {sensor_detail} (sensors_connected: true)."
     else:
-        iot_line_sw = "• *Sensor za IoT*: Hakuna vihisi vilivyounganishwa bado (hakuna vipimo bandia)."
-        iot_line_en = "• *IoT Hardware Sensors*: No live sensors linked yet (weather & satellite active)."
+        iot_line_sw = "- **Sensor za IoT**: Hakuna vihisi vilivyounganishwa bado (sensors_connected: false — hali ya hewa na setilaiti zinafanya kazi)."
+        iot_line_en = "- **IoT Hardware Sensors**: Not connected (sensors_connected: false — weather & satellite active)."
 
     if lang == "sw":
         title_map = {
-            "daily_briefing": f"🐝 *Ripoti ya Asubuhi ya BeeYield — {name}*",
-            "weather_alert": f"🌦️ *Tahadhari ya Hali ya Hewa — {name}*",
-            "hive_alert": f"🪴 *Hali ya Mizinga — {name}*",
-            "hourly_report": f"⏱️ *Muhtasari wa Saa wa CEBA — {name}*",
+            "daily_briefing": f"### 🐝 Ripoti ya Asubuhi ya BeeYield — {name}",
+            "weather_alert": f"### 🌦️ Tahadhari ya Hali ya Hewa — {name}",
+            "hive_alert": f"### 🪴 Hali ya Mizinga — {name}",
+            "hourly_report": f"### ⏱️ Muhtasari wa Saa wa CEBA — {name}",
         }
         header = title_map.get(category, title_map["daily_briefing"])
         lines = [
             header,
-            f"• *Viota (Apiaries)*: {len(apiaries)} | *Mizinga*: {total_hives} ({active_hives} hai)",
-            f"• *Mavuno yote*: {total_yield:.1f} kg",
-            f"• *Hali ya Hewa*: {wx_str} | *Kuruka kwa Nyuki*: {str(viability).upper()}",
+            f"- **Viota (Apiaries)**: {len(apiaries)} | **Mizinga**: {total_hives} ({active_hives} hai)",
+            f"- **Mavuno yote**: {total_yield:.1f} kg",
+            f"- **Hali ya Hewa**: {wx_str} | **Kuruka kwa Nyuki**: {str(viability).upper()}",
         ]
         if pressure_str or vpd_kpa is not None:
-            p_line = f"• *Shinikizo la Hewa (Pressure)*: {pressure_str or 'N/A'}"
+            p_line = f"- **Shinikizo la Hewa (Pressure)**: {pressure_str or 'N/A'}"
             if vpd_kpa is not None:
-                p_line += f" | *VPD*: {vpd_kpa} kPa"
+                p_line += f" | **VPD**: {vpd_kpa} kPa"
             lines.append(p_line)
         lines.extend(
             [
-                f"• *Data ya Saa (CEBA)*: nukta {pts_cnt}"
+                f"- **Data ya Saa (CEBA)**: nukta {pts_cnt}"
                 + (f" | saa bora: {opt_hours}h" if opt_hours is not None else "")
                 + (f" | NDVI: {ndvi}" if ndvi is not None else ""),
                 iot_line_sw,
                 "",
-                "Jibu kwa swali lolote la ufugaji nyuki, *MUHTASARI*/*BRIEF*, *MSAADA*/*HELP*, tuma *picha* au *sauti* ya mzinga, au *ACHA*/*STOP* kusitisha.",
+                "Jibu kwa swali lolote la ufugaji nyuki, `MUHTASARI`/`BRIEF`, `MSAADA`/`HELP`, tuma picha au sauti ya mzinga, au `ACHA`/`STOP` kusitisha.",
             ]
         )
         return "\n".join(lines)
 
     title_map_en = {
-        "daily_briefing": f"🐝 *BeeYield Daily Briefing — {name}*",
-        "weather_alert": f"🌦️ *BeeYield Weather & Flight Alert — {name}*",
-        "hive_alert": f"🪴 *BeeYield Hive Status — {name}*",
-        "hourly_report": f"⏱️ *BeeYield Hourly Telemetry Summary — {name}*",
+        "daily_briefing": f"### 🐝 BeeYield Daily Briefing — {name}",
+        "weather_alert": f"### 🌦️ BeeYield Weather & Flight Alert — {name}",
+        "hive_alert": f"### 🪴 BeeYield Hive Status — {name}",
+        "hourly_report": f"### ⏱️ BeeYield Hourly Telemetry Summary — {name}",
     }
     header = title_map_en.get(category, title_map_en["daily_briefing"])
     lines = [
         header,
-        f"• *Apiaries*: {len(apiaries)} | *Hives*: {total_hives} ({active_hives} active)",
-        f"• *Recorded Yield*: {total_yield:.1f} kg",
-        f"• *Outside Weather*: {wx_str} | *Flight*: {str(viability).upper()}",
+        f"- **Apiaries**: {len(apiaries)} | **Hives**: {total_hives} ({active_hives} active)",
+        f"- **Recorded Yield**: {total_yield:.1f} kg",
+        f"- **Outside Weather**: {wx_str} | **Flight**: {str(viability).upper()}",
     ]
     if pressure_str or vpd_kpa is not None:
-        p_line = f"• *Pressure*: {pressure_str or 'N/A'}"
+        p_line = f"- **Pressure**: {pressure_str or 'N/A'}"
         if vpd_kpa is not None:
-            p_line += f" | *VPD*: {vpd_kpa} kPa"
+            p_line += f" | **VPD**: {vpd_kpa} kPa"
         lines.append(p_line)
     lines.extend(
         [
-            f"• *Hourly Datapoints*: {pts_cnt}"
+            f"- **Hourly Datapoints**: {pts_cnt}"
             + (f" | Optimal flight: {opt_hours}h" if opt_hours is not None else "")
             + (f" | NDVI 1.5km: {ndvi}" if ndvi is not None else ""),
             iot_line_en,
             "",
-            "Reply with any beekeeping question, *BRIEF*, *HELP*, send a hive *photo* or *voice note*, or *STOP* to unsubscribe.",
+            "Reply with any beekeeping question, `BRIEF`, `HELP`, send a hive photo or voice note, or `STOP` to unsubscribe.",
         ]
     )
     return "\n".join(lines)

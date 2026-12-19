@@ -88,12 +88,10 @@ export default defineConfig({
             'react-router-dom',
             '@supabase/supabase-js',
             '@tanstack/react-query',
-            'axios',
             'lucide-react',
             'recharts',
             'framer-motion',
             'date-fns',
-            'lodash',
             'clsx',
             'tailwind-merge'
         ],

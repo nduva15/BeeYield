@@ -1157,20 +1157,6 @@ export const getShopDashboard = async (): Promise<ShopDashboardSummary> => {
     }
 };
 
-const DEFAULT_SAMPLE_ADDRESS: Address = {
-    id: "addr_default_empty",
-    name: "",
-    phone: "",
-    street: "",
-    apartment: "",
-    building: "",
-    floor: "",
-    city: "",
-    county: "",
-    postal_code: "",
-    is_default: true,
-};
-
 export const getAddresses = async (): Promise<Address[]> => {
     const getLocal = (): Address[] => {
         try {

@@ -5,7 +5,28 @@ interface MarkdownRendererProps {
   content: string;
 }
 
+/**
+ * Normalize legacy WhatsApp `*bold*` and `• ` bullets into standard GFM Markdown
+ * without altering fenced/inline code blocks or existing `**bold**` syntax.
+ */
+function normalizeWhatsAppMarkdown(raw: string): string {
+  if (!raw) return "";
+  const hasWhatsAppStyle = /(?:^|\n)\s*•\s+|\*(?!\s)[^*\n]+(?<!\s)\*/.test(raw);
+  if (!hasWhatsAppStyle) return raw;
+
+  return raw
+    .split(/(```[\s\S]*?```|`[^`\n]+`)/g)
+    .map((segment, idx) => {
+      if (idx % 2 === 1) return segment; // preserve code blocks & inline code verbatim
+      return segment
+        .replace(/^(\s*)•\s+/gm, "$1- ")
+        .replace(/(?<!\*)\*(?!\s|\*)([^*\n]+?)(?<!\s|\*)\*(?!\*)/g, "**$1**");
+    })
+    .join("");
+}
+
 export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
+  const normalized = normalizeWhatsAppMarkdown(content);
   return (
     <div className="ceba-markdown text-[13.5px] sm:text-sm leading-relaxed text-foreground/95 space-y-2.5">
       <ReactMarkdown
@@ -125,7 +146,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
           ),
         }}
       >
-        {content}
+        {normalized}
       </ReactMarkdown>
     </div>
   );

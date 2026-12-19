@@ -199,10 +199,6 @@ async def get_user_labels(
     all_local = _read_data_file()
     user_rows = [r for r in all_local if r.get("user_id") == user_id]
 
-    # If no rows for this specific user_id, also allow default/anonymous rows if user is default
-    if not user_rows and user_id == "00000000-0000-0000-0000-000000000001":
-        user_rows = all_local
-
     # 2. Try Supabase merge if available
     try:
         sb_rows = await db_select("saved_labels", filters={"user_id": user_id}, order_by="updated_at", ascending=False, token=_clean_token(token))

@@ -54,7 +54,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     }, [items, isInitialized]);
 
-    const generateId = () => `cart_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const generateId = () => `cart_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 
     const addToCart = (item: Omit<CartItem, 'id'>) => {
         const existingItem = items.find(

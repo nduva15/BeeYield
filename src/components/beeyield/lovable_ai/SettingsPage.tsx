@@ -1,4 +1,4 @@
-import beeyieldLogo from "@/assets/beeyield-logo.png";
+import beeyieldLogo from "@/assets/Logo.png";
 import { Link, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {

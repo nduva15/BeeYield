@@ -35,7 +35,7 @@ import {
   ArrowRight,
   RefreshCw,
 } from "lucide-react";
-import beeyieldLogo from "@/assets/beeyield-logo.png";
+import beeyieldLogo from "@/assets/Logo.png";
 
 function safeNext(raw: string | null): string {
   if (!raw) return "/";

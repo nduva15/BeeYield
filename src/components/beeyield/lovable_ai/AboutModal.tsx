@@ -8,7 +8,7 @@ import {
   Heart,
   Zap,
 } from "lucide-react";
-import beeyieldLogo from "@/assets/beeyield-logo.png";
+import beeyieldLogo from "@/assets/Logo.png";
 
 const stats = [
   { label: "Bee Species Covered", value: "20,000+", icon: "🐝" },

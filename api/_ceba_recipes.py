@@ -1481,7 +1481,7 @@ def evaluate_recipe_against_context(
             f"🌿 *CEBA Forage Dearth Watch — {recipe.get('name', 'Forage Alert')}*\n"
             f"• *Observed signal*: {'; '.join(reasons)}\n"
             "• *Action*: Verify water troughs, avoid over-harvesting, and monitor 50/50 honey reserves.\n"
-            "• *IoT Sensors*: Not connected (sensors_connected: false)."
+            "• *IoT Sensors*: Not linked yet."
         )
         return True, "forage_dearth_matched", msg
 
@@ -1515,7 +1515,7 @@ def evaluate_recipe_against_context(
             f"📋 *CEBA Due Inspection Reminder*\n"
             f"• *Pending due tasks ({len(due_items)})*: {titles}\n"
             "• Reply *complete task <name>* when finished.\n"
-            "• *IoT Sensors*: Not connected (sensors_connected: false)."
+            "• *IoT Sensors*: Not linked yet."
         )
         return True, "task_due_matched", msg
 
@@ -1569,7 +1569,7 @@ def evaluate_recipe_against_context(
             f"⚡ *CEBA Event Trigger — {recipe.get('name', 'Automation')}*\n"
             f"• *Event*: {summary}\n"
             f"• *Apiaries*: {len(ctx.get('apiaries') or [])} | *Hives*: {len(ctx.get('hives') or [])}\n"
-            "• *IoT Sensors*: Not connected (sensors_connected: false)."
+            "• *IoT Sensors*: Not linked yet."
         )
         return True, "webhook_event_matched", msg
 

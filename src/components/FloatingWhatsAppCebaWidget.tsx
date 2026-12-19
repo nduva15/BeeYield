@@ -41,7 +41,7 @@ import {
   type WhatsAppAccountSyncResponse,
 } from '@/services/whatsappService';
 import { recordWhatsAppTurnInLocalHistory } from '@/lib/ceba-chat-history';
-import { renderMessagingFormattedText } from '@/components/beeyield/messaging/messagingUtils';
+import MarkdownRenderer from '@/components/MarkdownRenderer';
 import { cn } from '@/lib/utils';
 
 type FloatingQuickButton = {
@@ -1042,7 +1042,9 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                           {isUser ? (
                             <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                           ) : (
-                            <div className="break-words">{renderMessagingFormattedText(msg.text)}</div>
+                            <div className="break-words">
+                              <MarkdownRenderer content={msg.text} />
+                            </div>
                           )}
                           {renderDiagnosticSummary(msg)}
                           <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">

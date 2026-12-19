@@ -9,8 +9,6 @@ import {
   CloudFog,
 } from "lucide-react";
 
-const DEFAULT_WEATHERAPI_KEY = "973df930ea9448dfaae214800261612";
-
 export function getWeatherApiKey(): string {
   try {
     const envKey = (import.meta as any)?.env?.VITE_WEATHERAPI_KEY;
@@ -20,7 +18,7 @@ export function getWeatherApiKey(): string {
   } catch {
     // ignore env lookup error
   }
-  return DEFAULT_WEATHERAPI_KEY;
+  return "";
 }
 
 export interface HourlyWeatherItem {
@@ -500,6 +498,9 @@ async function fetchFromWeatherApi(
   crop: string = "none"
 ): Promise<LiveWeatherData> {
   const apiKey = getWeatherApiKey();
+  if (!apiKey) {
+    throw new Error("WeatherAPI key is not configured (VITE_WEATHERAPI_KEY)");
+  }
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
 
@@ -901,14 +902,17 @@ async function fetchFromOpenMeteo(
 
   // Lightweight parallel ground-station (METAR) cross-check via WeatherAPI current.json
   // AND MET Norway (Yr.no) Locationforecast 2.0 via our /api/weather/metno proxy.
-  const stationUrl = `https://api.weatherapi.com/v1/current.json?key=${getWeatherApiKey()}&q=${encodeURIComponent(`${lat.toFixed(4)},${lon.toFixed(4)}`)}`;
+  const weatherApiKey = getWeatherApiKey();
+  const stationUrl = weatherApiKey
+    ? `https://api.weatherapi.com/v1/current.json?key=${weatherApiKey}&q=${encodeURIComponent(`${lat.toFixed(4)},${lon.toFixed(4)}`)}`
+    : null;
   const metNoUrl = `/api/weather/metno?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
   try {
     const [forecastRes, aqiRes, stationRes, metNoRes] = await Promise.allSettled([
       fetch(forecastUrl, { signal: controller.signal }),
       fetch(aqiUrl, { signal: controller.signal }),
-      fetch(stationUrl, { signal: controller.signal }),
+      stationUrl ? fetch(stationUrl, { signal: controller.signal }) : Promise.resolve(null),
       fetch(metNoUrl, { signal: controller.signal }),
     ]);
     clearTimeout(timeoutId);
@@ -936,7 +940,7 @@ async function fetchFromOpenMeteo(
     }
 
     let stationCurrent: any = null;
-    if (stationRes.status === "fulfilled" && stationRes.value.ok) {
+    if (stationRes.status === "fulfilled" && stationRes.value?.ok) {
       try {
         const stationJson = await stationRes.value.json();
         if (!stationJson?.error && stationJson?.current) {

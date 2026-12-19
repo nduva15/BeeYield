@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import Optional
 from datetime import datetime, date
 
@@ -18,8 +18,7 @@ class Building(BuildingBase):
     id: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ApartmentBase(BaseModel):
     building_id: str
@@ -35,8 +34,7 @@ class Apartment(ApartmentBase):
     id: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class MeterBase(BaseModel):
     apartment_id: Optional[str] = None
@@ -69,8 +67,7 @@ class Meter(MeterBase):
     last_reading_at: Optional[datetime] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ReadingBase(BaseModel):
     meter_id: str
@@ -85,8 +82,7 @@ class ReadingCreate(ReadingBase):
 class Reading(ReadingBase):
     id: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class BillingRateBase(BaseModel):
     meter_type: str
@@ -112,8 +108,7 @@ class BillingRate(BillingRateBase):
     id: str
     effective_from: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class MeterEventBase(BaseModel):
     meter_id: str
@@ -133,5 +128,4 @@ class MeterEvent(MeterEventBase):
     is_resolved: bool
     resolved_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

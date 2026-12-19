@@ -2019,10 +2019,11 @@ def register_messaging_routes(app: FastAPI) -> None:
                             confidence=float(cand.get("confidence", 0.95)),
                         )
                     ctx["memories"] = await retrieve_relevant_memories(uid, prompt, limit=12)
+                    is_live_delivery = bool(body.get("deliver"))
                     raw_reply, ceba_provider = await _resolve_beegpt(
                         {
                             "messages": [{"role": "user", "content": prompt}],
-                            "promptVariant": "whatsapp_concise",
+                            "promptVariant": "whatsapp_concise" if is_live_delivery else "",
                             "language": lang_pref if lang_pref in ("en", "sw", "sheng") else "",
                             "telemetryContext": ctx,
                         }
@@ -2030,11 +2031,12 @@ def register_messaging_routes(app: FastAPI) -> None:
                     out_cat = "ceba_chat"
 
         chunks = format_for_channel(ch, raw_reply)
-        formatted = "\n\n".join(chunks) if chunks else raw_reply
+        wa_formatted = "\n\n".join(chunks) if chunks else raw_reply
+        display_reply = wa_formatted if body.get("deliver") else (raw_reply or wa_formatted)
 
         delivery: Optional[Dict[str, Any]] = None
         if body.get("deliver") and binding.get("address") and binding.get("verified"):
-            delivery = await send_channel_message(ch, str(binding["address"]), formatted, buttons=buttons_preview)
+            delivery = await send_channel_message(ch, str(binding["address"]), wa_formatted, buttons=buttons_preview)
 
         is_secret_rejected = (
             agent_res is not None and agent_res.get("status") == "rejected"
@@ -2073,7 +2075,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                     address=effective_addr,
                     direction="outbound",
                     category=out_cat,
-                    body=formatted,
+                    body=display_reply,
                     provider=str((delivery or {}).get("provider") or "dry_run"),
                     status=str((delivery or {}).get("status") or "dry_run"),
                     provider_message_id=(delivery or {}).get("provider_message_id"),
@@ -2089,7 +2091,7 @@ def register_messaging_routes(app: FastAPI) -> None:
                     sync_res = await sync_whatsapp_turn_to_ceba_history(
                         user_id=uid,
                         user_prompt=prompt,
-                        assistant_reply=formatted,
+                        assistant_reply=display_reply,
                         channel="whatsapp",
                         category=out_cat,
                         media_type="image" if has_image else "text",
@@ -2105,7 +2107,7 @@ def register_messaging_routes(app: FastAPI) -> None:
         return JSONResponse(
             content={
                 "channel": ch,
-                "reply": formatted,
+                "reply": display_reply,
                 "chunks": chunks,
                 "ceba_provider": ceba_provider,
                 "action": agent_res if (agent_res and agent_res.get("handled")) else None,

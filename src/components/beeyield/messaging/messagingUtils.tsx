@@ -239,6 +239,85 @@ export function renderMessagingFormattedText(text: string): React.ReactNode {
       continue;
     }
 
+    // Horizontal rule (---, ***, ___)
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      blocks.push(<hr key={`hr-${i}`} className="my-1.5 border-stone-200 dark:border-stone-700" />);
+      i++;
+      continue;
+    }
+
+    // Markdown headings (#, ##, ###, ####)
+    const headingMatch = line.match(/^\s*(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const headingClass =
+        level === 1
+          ? 'text-sm font-bold text-foreground mt-1.5 mb-0.5'
+          : level === 2
+            ? 'text-[13px] font-bold text-foreground mt-1.5 mb-0.5'
+            : 'text-xs font-bold text-foreground mt-1 mb-0.5';
+      blocks.push(
+        <div key={`h-${i}`} className={headingClass}>
+          {renderInlineFormatting(headingMatch[2].trim(), `h-${i}`)}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Markdown table (header row + | --- | separator + data rows)
+    if (
+      line.includes('|') &&
+      i + 1 < lines.length &&
+      /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?\s*$/.test(lines[i + 1])
+    ) {
+      const parseCells = (row: string) =>
+        row
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+      const startIdx = i;
+      const headers = parseCells(line);
+      i += 2;
+      const bodyRows: string[][] = [];
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        bodyRows.push(parseCells(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div
+          key={`tbl-${startIdx}`}
+          className="my-1.5 overflow-x-auto rounded-lg border border-stone-200/80 dark:border-stone-700"
+        >
+          <table className="w-full text-left text-[11px] border-collapse">
+            <thead className="bg-stone-100/90 dark:bg-stone-800/80">
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={`th-${startIdx}-${hIdx}`} className="px-2 py-1 font-semibold text-foreground border-b border-stone-200/80 dark:border-stone-700">
+                    {renderInlineFormatting(h, `th-${startIdx}-${hIdx}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {bodyRows.map((row, rIdx) => (
+                <tr key={`tr-${startIdx}-${rIdx}`} className="border-b last:border-b-0 border-stone-100 dark:border-stone-800">
+                  {row.map((cell, cIdx) => (
+                    <td key={`td-${startIdx}-${rIdx}-${cIdx}`} className="px-2 py-1 align-top">
+                      {renderInlineFormatting(cell, `td-${startIdx}-${rIdx}-${cIdx}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
     // Group consecutive > blockquote lines into one amber callout
     const bqMatch = line.match(/^\s*>\s?(.*)$/);
     if (bqMatch) {
