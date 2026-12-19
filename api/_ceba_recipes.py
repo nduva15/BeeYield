@@ -1368,14 +1368,14 @@ def evaluate_recipe_against_context(
                 f"🌦️ *Tahadhari ya CEBA ({recipe.get('name', 'Hali ya Hewa')})*\n"
                 f"• *Kiota*: {apiary_name}\n"
                 f"• *Kipimo halisi*: {summary}\n"
-                "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+                "• *Sensor za IoT*: Hazijaunganishwa bado."
             )
         else:
             msg = (
                 f"🌦️ *CEBA Proactive Alert — {recipe.get('name', 'Weather Watch')}*\n"
                 f"• *Apiary*: {apiary_name}\n"
                 f"• *Observed condition*: {summary}\n"
-                "• *IoT Hardware Sensors*: Not connected (sensors_connected: false — live weather grounded)."
+                "• *IoT Hardware Sensors*: Not linked yet (live weather grounded)."
             )
         return True, "weather_threshold_matched", msg
 
@@ -1450,14 +1450,14 @@ def evaluate_recipe_against_context(
                     f"🍯 *Ufuatiliaji wa Mavuno — {recipe.get('name', 'Mavuno Tayari')}*\n"
                     f"• *Ishara halisi*: {'; '.join(reasons)}{colony_note}\n"
                     "• *Hatua*: Kagua masega yaliyofungwa (>= 75% capped) na uache hifadhi ya kutosha ya koloni.\n"
-                    "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+                    "• *Sensor za IoT*: Hazijaunganishwa bado."
                 )
             else:
                 msg = (
                     f"🍯 *CEBA Harvest Readiness Watch — {recipe.get('name', 'Harvest Readiness')}*\n"
                     f"• *Observed signal*: {'; '.join(reasons)}{colony_note}\n"
                     "• *Action*: Inspect supers for >=75% capped honey frames while leaving healthy colony reserves.\n"
-                    "• *IoT Sensors*: Not connected (sensors_connected: false)."
+                    "• *IoT Sensors*: Not linked yet."
                 )
             return True, "harvest_readiness_matched", msg
 
@@ -1555,7 +1555,7 @@ def evaluate_recipe_against_context(
                     f"⚡ *CEBA Recipe Triggered — {recipe.get('name', 'Automation')}*\n"
                     f"• *Event*: {summary}\n"
                     f"• *Block / Hive*: {flat_data.get('block') or flat_data.get('farm_block') or recipe.get('farm_block') or 'Apiary'} / {flat_data.get('hive_name') or 'All Hives'}\n"
-                    f"• *IoT Sensors*: {'Connected' if flat_data.get('sensors_connected') else 'Not connected (sensors_connected: false)'}"
+                    f"• *IoT Sensors*: {'Connected' if flat_data.get('sensors_connected') else 'Not linked yet'}"
                 )
                 return True, "jsonlogic_matched", msg
             except Exception:
@@ -1632,7 +1632,7 @@ def evaluate_recipe_against_context(
                 f"• *Mzinga*: {hive_label}\n"
                 f"• *Matokeo ({engine_label})*: {finding_display}{conf_str} | Ukali: {sev_display}\n"
                 "• *Hatua*: Fanya ukaguzi wa haraka na uandike matokeo kupitia vitufe hapa chini.\n"
-                "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+                "• *Sensor za IoT*: Hazijaunganishwa bado."
             )
         else:
             msg = (
@@ -1640,7 +1640,7 @@ def evaluate_recipe_against_context(
                 f"• *Hive*: {hive_label}\n"
                 f"• *Finding ({engine_label})*: {finding_display}{conf_str} | Severity: {sev_display}\n"
                 "• *Action*: Inspect brood/colony promptly and tap a quick reply to log inspection or review hive data.\n"
-                "• *IoT Sensors*: Not connected (sensors_connected: false)."
+                "• *IoT Sensors*: Not linked yet."
             )
         return True, f"{trigger}_matched", msg
 
@@ -1966,8 +1966,8 @@ async def _execute_recipe_action(
 
         if not final_reply:
             final_reply = base_msg or _build_briefing_text(ctx, lang=lang, category="daily_briefing")
-        if "sensors_connected" not in final_reply.lower():
-            final_reply = f"{final_reply}\n• IoT Sensors: Not connected (sensors_connected: false)."
+        if "iot sensor" not in final_reply.lower() and "live sensor" not in final_reply.lower() and "vihisi" not in final_reply.lower():
+            final_reply = f"{final_reply}\n• _IoT Sensors: Not linked yet._"
 
         return final_reply, {
             "ok": True,
@@ -2061,9 +2061,9 @@ async def _execute_recipe_action(
             confirm = str(tool_res.get("reply") or "").strip()
         else:
             confirm = (
-                "🆘 Agronomist escalation queued for review (sensors_connected: false)."
+                "🆘 Agronomist escalation queued for review."
                 if not lang.startswith("sw")
-                else "🆘 Rufaa kwa mtaalamu wa nyuki imesajiliwa (sensors_connected: false)."
+                else "🆘 Rufaa kwa mtaalamu wa nyuki imesajiliwa."
             )
         final_msg = f"{base_msg}\n\n{confirm}" if (base_msg and confirm) else (confirm or base_msg)
         return final_msg, tool_res

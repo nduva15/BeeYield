@@ -98,6 +98,7 @@ logger = logging.getLogger("beeyield.whatsapp_ceba")
 _PHONE_E164_RE = re.compile(r"^\+[1-9]\d{8,14}$")
 _TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*\|?)?\s*$")
 _MAX_WHATSAPP_CHUNK_CHARS = 3800
+_MAX_TWILIO_WHATSAPP_CHUNK_CHARS = 1500
 _MAX_WHATSAPP_MEDIA_BYTES = 12 * 1024 * 1024  # 12 MB max media download
 _ALLOWED_MEDIA_EXACT_HOSTS = frozenset(
     {
@@ -901,19 +902,39 @@ def _split_table_row(line: str) -> List[str]:
 
 def _inline_md_to_whatsapp(text: str) -> str:
     out = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1 (\2)", text)
-    out = re.sub(r"\*\*(.+?)\*\*", r"*\1*", out)
-    out = re.sub(r"__(.+?)__", r"*\1*", out)
+    bold_tokens: List[str] = []
+
+    def _stash_bold(match: re.Match[str]) -> str:
+        token = f"\x00WABOLD{len(bold_tokens)}\x00"
+        bold_tokens.append(match.group(1))
+        return token
+
+    # Convert **bold** and __bold__ to placeholders first so single *italic* never collides with bold.
+    out = re.sub(r"\*\*(.+?)\*\*", _stash_bold, out)
+    out = re.sub(r"__(.+?)__", _stash_bold, out)
+    # Convert single-asterisk Markdown italics to native WhatsApp _italic_.
+    out = re.sub(r"(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)", r"_\1_", out)
+    for i, content in enumerate(bold_tokens):
+        out = out.replace(f"\x00WABOLD{i}\x00", f"*{content}*")
     return out
 
 
-def format_for_whatsapp(markdown_text: str) -> List[str]:
+def format_for_whatsapp(
+    markdown_text: str,
+    max_chars: Optional[int] = None,
+) -> List[str]:
     """
-    Convert Markdown into mobile-friendly WhatsApp text chunks (<= 3,800 chars).
-    Converts ### headers to *Header*, **bold** to *bold*, and Markdown tables to bullet lines.
+    Convert Markdown into mobile-friendly WhatsApp text chunks.
+    Meta Cloud API defaults to <= 3,800 chars; callers (e.g. Twilio) can pass max_chars=1500.
+    Converts ### headers to *Header*, **bold**/__bold__ to *bold*, *italic* to _italic_,
+    preserves > quotes and numbered lists, turns horizontal rules into blank breaks,
+    and formats Markdown tables for mobile screens.
     """
     raw = (markdown_text or "").replace("\r\n", "\n").strip()
     if not raw:
         return []
+
+    chunk_limit = max_chars if (max_chars is not None and max_chars > 0) else _MAX_WHATSAPP_CHUNK_CHARS
 
     lines = raw.split("\n")
     out_lines: List[str] = []
@@ -926,8 +947,13 @@ def format_for_whatsapp(markdown_text: str) -> List[str]:
             and idx + 1 < len(lines)
             and _TABLE_SEP_RE.match(lines[idx + 1])
         ):
-            headers = [_inline_md_to_whatsapp(h).replace("*", "").strip() for h in _split_table_row(line)]
+            headers = [
+                re.sub(r"^[_*]+|[_*]+$", "", _inline_md_to_whatsapp(h)).strip()
+                for h in _split_table_row(line)
+            ]
+            use_grouped_rows = len(headers) >= 3
             idx += 2
+            table_rows: List[List[str]] = []
             while idx < len(lines) and "|" in lines[idx] and lines[idx].strip().startswith("|"):
                 cells = [_inline_md_to_whatsapp(c).strip() for c in _split_table_row(lines[idx])]
                 pairs = []
@@ -937,22 +963,59 @@ def format_for_whatsapp(markdown_text: str) -> List[str]:
                     hdr = headers[col_i] if col_i < len(headers) and headers[col_i] else f"Col {col_i + 1}"
                     pairs.append(f"*{hdr}*: {cell_val}")
                 if pairs:
-                    out_lines.append("• " + " | ".join(pairs))
+                    table_rows.append(pairs)
                 idx += 1
+            if table_rows:
+                if out_lines and out_lines[-1] != "":
+                    out_lines.append("")
+                for row_i, pairs in enumerate(table_rows):
+                    if use_grouped_rows:
+                        if row_i > 0:
+                            out_lines.append("")
+                        out_lines.append(f"• {pairs[0]}")
+                        for pair in pairs[1:]:
+                            out_lines.append(f"  {pair}")
+                    else:
+                        out_lines.append("• " + " | ".join(pairs))
+                out_lines.append("")
             continue
 
         stripped = line.strip()
+
+        # Convert horizontal rules (---, ***, ___) to clean blank-line section breaks
+        if re.match(r"^(?:-\s*){3,}$|^(?:\*\s*){3,}$|^(?:_\s*){3,}$", stripped):
+            if out_lines and out_lines[-1] != "":
+                out_lines.append("")
+            idx += 1
+            continue
+
         heading_match = re.match(r"^#{1,6}\s+(.+)$", stripped)
         if heading_match:
             title = heading_match.group(1).replace("**", "").replace("__", "").strip()
             title = re.sub(r"^\*(.+)\*$", r"\1", title).strip()
+            if out_lines and out_lines[-1] != "":
+                out_lines.append("")
             out_lines.append(f"*{title}*")
             idx += 1
             continue
 
+        # Preserve WhatsApp native blockquote syntax (> quote)
         if stripped.startswith(">"):
-            stripped = stripped.lstrip(">").strip()
-            out_lines.append(_inline_md_to_whatsapp(stripped))
+            quote_body = re.sub(r"^>+\s*", "", stripped)
+            out_lines.append(f"> {_inline_md_to_whatsapp(quote_body)}" if quote_body else ">")
+            idx += 1
+            continue
+
+        # Preserve numbered lists cleanly
+        if re.match(r"^\s*\d+[.)]\s+", line):
+            out_lines.append(_inline_md_to_whatsapp(line))
+            idx += 1
+            continue
+
+        # Normalize Markdown unordered bullets (- / *) to clean WhatsApp bullet rhythm (• )
+        bullet_match = re.match(r"^(\s*)[-*]\s+(.+)$", line)
+        if bullet_match:
+            out_lines.append(f"{bullet_match.group(1)}• {_inline_md_to_whatsapp(bullet_match.group(2))}")
             idx += 1
             continue
 
@@ -962,23 +1025,23 @@ def format_for_whatsapp(markdown_text: str) -> List[str]:
     normalized = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
     if not normalized:
         return []
-    if len(normalized) <= _MAX_WHATSAPP_CHUNK_CHARS:
+    if len(normalized) <= chunk_limit:
         return [normalized]
 
     chunks: List[str] = []
     remaining = normalized
     while remaining:
-        if len(remaining) <= _MAX_WHATSAPP_CHUNK_CHARS:
+        if len(remaining) <= chunk_limit:
             chunks.append(remaining.strip())
             break
-        window = remaining[:_MAX_WHATSAPP_CHUNK_CHARS]
+        window = remaining[:chunk_limit]
         split_at = window.rfind("\n\n")
-        if split_at < _MAX_WHATSAPP_CHUNK_CHARS // 3:
+        if split_at < chunk_limit // 3:
             split_at = window.rfind("\n")
-        if split_at < _MAX_WHATSAPP_CHUNK_CHARS // 3:
+        if split_at < chunk_limit // 3:
             split_at = window.rfind(" ")
         if split_at <= 0:
-            split_at = _MAX_WHATSAPP_CHUNK_CHARS
+            split_at = chunk_limit
         chunks.append(remaining[:split_at].strip())
         remaining = remaining[split_at:].strip()
     return [c for c in chunks if c]
@@ -1051,18 +1114,22 @@ async def send_whatsapp_text(
             "error": "Invalid E.164 phone number",
         }
 
-    chunks = format_for_whatsapp(body)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    max_chunk_chars = (
+        _MAX_TWILIO_WHATSAPP_CHUNK_CHARS
+        if provider == "twilio"
+        else _MAX_WHATSAPP_CHUNK_CHARS
+    )
+    chunks = format_for_whatsapp(body, max_chars=max_chunk_chars)
     if not chunks:
         return {
             "ok": False,
             "sent": False,
-            "provider": detect_whatsapp_provider()["provider"],
+            "provider": provider,
             "status": "failed",
             "error": "Message body is empty",
         }
-
-    provider_info = detect_whatsapp_provider()
-    provider = provider_info["provider"]
 
     if provider == "dry_run":
         return {
@@ -3425,11 +3492,11 @@ def _build_user_daily_briefing_text(
         if d0.get("acousticHz") is not None:
             sensor_bits.append(f"Acoustic {d0['acousticHz']} Hz")
         sensor_detail = ", ".join(sensor_bits) if sensor_bits else f"{len(synced_devices)} device(s) online"
-        iot_line_sw = f"• *Sensor za IoT ({len(synced_devices)})*: {sensor_detail} (sensors_connected: true)."
-        iot_line_en = f"• *IoT Hardware Sensors ({len(synced_devices)})*: {sensor_detail} (sensors_connected: true)."
+        iot_line_sw = f"• *Sensor za IoT ({len(synced_devices)})*: {sensor_detail} (vihisi vimeunganishwa)."
+        iot_line_en = f"• *IoT Hardware Sensors ({len(synced_devices)})*: {sensor_detail} (live sensors active)."
     else:
-        iot_line_sw = "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false — hakuna vipimo bandia)."
-        iot_line_en = "• *IoT Hardware Sensors*: Not connected (sensors_connected: false — weather & satellite active)."
+        iot_line_sw = "• *Sensor za IoT*: Hakuna vihisi vilivyounganishwa bado (hakuna vipimo bandia)."
+        iot_line_en = "• *IoT Hardware Sensors*: No live sensors linked yet (weather & satellite active)."
 
     if lang == "sw":
         title_map = {
@@ -4245,16 +4312,16 @@ def _build_location_weather_reply(
         if lang == "sw":
             return (
                 f"📍 Eneo *{loc_label}* limepokelewa, lakini data ya hali ya hewa ya Open-Meteo haikupatikana sasa hivi. "
-                "Jaribu tena baadaye (sensors_connected: false)."
+                "Jaribu tena baadaye. Hakuna vihisi vilivyounganishwa bado."
             )
         if lang == "sheng":
             return (
                 f"📍 Location *{loc_label}* imefika, lakini weather ya Open-Meteo haikupatikana saa hii. "
-                "Jaribu tena kiasi (sensors_connected: false)."
+                "Jaribu tena kiasi. Hakuna live sensors bado."
             )
         return (
             f"📍 Received pin for *{loc_label}*, but live Open-Meteo weather could not be fetched right now. "
-            "Please retry shortly (sensors_connected: false)."
+            "Please retry shortly. No live sensors linked yet."
         )
 
     temp = wx.get("outsideTemp")
@@ -4289,7 +4356,7 @@ def _build_location_weather_reply(
             f"• *Upepo*: {wind if wind is not None else 'N/A'} km/h | *Mvua*: {precip if precip is not None else 0} mm\n"
             f"{p_line}"
             f"• *Kuruka kwa Nyuki*: *{viability}* — {guidance}\n"
-            "• _MET Norway + Open-Meteo live GPS weather (sensors_connected: false)._"
+            "• _MET Norway + Open-Meteo live GPS weather (hakuna vihisi vilivyounganishwa bado)._"
         )
     if lang == "sheng":
         guidance = (
@@ -4308,7 +4375,7 @@ def _build_location_weather_reply(
             f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Rain*: {precip if precip is not None else 0} mm\n"
             f"{p_line}"
             f"• *Flight Window*: *{viability}* — {guidance}\n"
-            "• _MET Norway + Open-Meteo live GPS weather (sensors_connected: false)._"
+            "• _MET Norway + Open-Meteo live GPS weather (hakuna live sensors bado)._"
         )
     guidance = (
         "Good bee foraging and brood-inspection window."
@@ -4326,7 +4393,7 @@ def _build_location_weather_reply(
         f"• *Wind*: {wind if wind is not None else 'N/A'} km/h | *Precip*: {precip if precip is not None else 0} mm\n"
         f"{p_line}"
         f"• *Bee Flight Window*: *{viability}* — {guidance}\n"
-        "• _Live MET Norway + Open-Meteo GPS forecast (sensors_connected: false)._"
+        "• _Live MET Norway + Open-Meteo GPS forecast (no live sensors linked yet)._"
     )
 
 
@@ -4353,7 +4420,7 @@ def _onboarding_help_text(lang: str) -> str:
             "• *Andika ukaguzi wa KIB-001: nzuri, malkia ameonekana*\n"
             "• *Andika mavuno: 12 kg kutoka KIB-001*\n"
             "• *Ripoti ya saa*: Nukta za hali ya hewa & Sentinel-2 NDVI\n"
-            "• Tuma *picha ya sega/nyuki* kwa uchunguzi wa BeeVision (sensors_connected: false)."
+            "• Tuma *picha ya sega/nyuki* kwa uchunguzi wa BeeVision (hakuna vihisi vilivyounganishwa bado)."
         )
     return (
         "🐝 *Welcome to BeeYield CEBA AI!*\n"
@@ -4362,7 +4429,7 @@ def _onboarding_help_text(lang: str) -> str:
         "• *Log inspection for KIB-001: healthy, queen seen, 0 varroa*\n"
         "• *Log harvest: 12 kg from KIB-001, 17.5% moisture*\n"
         "• *Hourly report*: Weather, soil, AQI & Sentinel-2 NDVI\n"
-        "• Send a *hive/comb photo* anytime for BeeVision 6-Point Triage (sensors_connected: false)."
+        "• Send a *hive/comb photo* anytime for BeeVision 6-Point Triage (no live sensors linked yet)."
     )
 
 
@@ -4445,9 +4512,9 @@ async def process_inbound_whatsapp_image(
         triage: Dict[str, Any] = {"ok": False, "sensors_connected": False}
     elif not image_b64:
         reply_text = (
-            "📷 Picha imepokelewa, lakini haikuweza kupakuliwa. Tafadhali tuma tena au tumia kipimo cha BeeVision kwenye dashibodi (sensors_connected: false)."
+            "📷 Picha imepokelewa, lakini haikuweza kupakuliwa. Tafadhali tuma tena au tumia kipimo cha BeeVision kwenye dashibodi."
             if lang == "sw"
-            else "📷 Photo received, but image bytes could not be downloaded. Please resend or upload in BeeVision on your dashboard (sensors_connected: false)."
+            else "📷 Photo received, but image bytes could not be downloaded. Please resend or upload in BeeVision on your dashboard."
         )
         ceba_provider = "beevision_guard"
         triage = {"ok": False, "sensors_connected": False}

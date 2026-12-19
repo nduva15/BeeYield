@@ -26,6 +26,7 @@ import {
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
 import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
+import { renderMessagingFormattedText } from '@/components/beeyield/messaging/messagingUtils';
 import BeeYieldLoginForm from '@/components/auth/beeyield/BeeYieldLoginForm';
 import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterForm';
 import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
@@ -409,9 +410,9 @@ const WhatsAppOnboarding: React.FC = () => {
                             <span>Loading your live apiary, weather &amp; pressure data...</span>
                           </div>
                         ) : liveReply ? (
-                          <p className="whitespace-pre-line leading-relaxed text-stone-100/95">
-                            {liveReply}
-                          </p>
+                          <div className="dark leading-relaxed text-stone-100/95 [&_strong]:text-white">
+                            {renderMessagingFormattedText(liveReply)}
+                          </div>
                         ) : (
                           <p className="leading-relaxed text-stone-300">
                             Tap <strong>Sync Live</strong> or open your BeeYield WhatsApp Hub to fetch your live Dashboard status.

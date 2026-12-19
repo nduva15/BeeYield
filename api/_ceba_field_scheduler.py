@@ -988,7 +988,7 @@ async def execute_voice_to_log(
                 for j in created_jobs
             )
             parts.append(f"• *Ukumbusho*: {rem_str}")
-        parts.append("• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false).")
+        parts.append("• *Sensor za IoT*: Hazijaunganishwa bado.")
         reply_text = "\n".join(parts)
     else:
         parts = ["✅ *Field Voice Log Saved*"]
@@ -1009,7 +1009,7 @@ async def execute_voice_to_log(
                 for j in created_jobs
             )
             parts.append(f"• *Reminders scheduled*: {rem_str}")
-        parts.append("• *IoT Sensors*: Not connected (sensors_connected: false).")
+        parts.append("• *IoT Sensors*: Not linked yet.")
         reply_text = "\n".join(parts)
 
     return {
@@ -1435,7 +1435,7 @@ async def build_morning_prep_checklist(
             text_lines.extend(_fmt_bucket("Ulishaji & Maji", feeding_and_water))
             text_lines.extend(_fmt_bucket("Uchavushaji & Usalama wa Dawa", pollination_and_spray))
             text_lines.extend(_fmt_bucket("Vyombo & Kazi Nyingine", supers_and_followups))
-        text_lines.append("_Sensor za IoT: Hazijaunganishwa (sensors_connected: false)._")
+        text_lines.append("_Sensor za IoT: Hazijaunganishwa bado._")
     else:
         text_lines = ["🐝 *Morning Field Prep Checklist (Next 36h)*"]
         if total_items == 0:
@@ -1445,7 +1445,7 @@ async def build_morning_prep_checklist(
             text_lines.extend(_fmt_bucket("Feeding & Water", feeding_and_water))
             text_lines.extend(_fmt_bucket("Pollination & Spray Safety", pollination_and_spray))
             text_lines.extend(_fmt_bucket("Supers & Follow-ups", supers_and_followups))
-        text_lines.append("_IoT Sensors: Not connected (sensors_connected: false)._")
+        text_lines.append("_IoT Sensors: Not linked yet._")
 
     return {
         "ok": True,

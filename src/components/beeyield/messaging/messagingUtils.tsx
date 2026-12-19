@@ -115,18 +115,202 @@ export function formatHourLabel(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`;
 }
 
-export function renderMessagingFormattedText(text: string): React.ReactNode {
-  const parts = text.split(/(\*[^*\n]+\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return (
-        <strong key={idx} className="font-semibold">
-          {part.slice(1, -1)}
-        </strong>
+const INLINE_TOKEN_RE =
+  /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^\s*\n](?:[^*\n]*[^\s*\n])?\*|_[^\s_\n](?:[^_\n]*[^\s_\n])?_|~[^\s~\n](?:[^~\n]*[^\s~\n])?~|https?:\/\/[^\s<>]+)/g;
+
+const URL_TRAILING_PUNCT_RE = /[.,;:!?)]+$/;
+
+function renderInlineFormatting(text: string, keyPrefix: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let tokenIdx = 0;
+
+  INLINE_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = INLINE_TOKEN_RE.exec(text)) !== null) {
+    const start = match.index;
+    const raw = match[0];
+
+    // Avoid italicizing underscores inside identifiers like snake_case_var
+    if (raw.startsWith('_') && raw.endsWith('_')) {
+      const prevChar = start > 0 ? text[start - 1] : '';
+      const nextChar = start + raw.length < text.length ? text[start + raw.length] : '';
+      if (/[A-Za-z0-9]/.test(prevChar) || /[A-Za-z0-9]/.test(nextChar)) {
+        continue;
+      }
+    }
+
+    if (start > lastIndex) {
+      nodes.push(
+        <React.Fragment key={`${keyPrefix}-t-${tokenIdx++}`}>
+          {text.slice(lastIndex, start)}
+        </React.Fragment>
       );
     }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
+
+    const key = `${keyPrefix}-m-${tokenIdx++}`;
+    if (raw.startsWith('`') && raw.endsWith('`') && raw.length > 2) {
+      nodes.push(
+        <code
+          key={key}
+          className="bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded px-1 py-0.5 text-[0.9em] font-mono"
+        >
+          {raw.slice(1, -1)}
+        </code>
+      );
+    } else if (raw.startsWith('**') && raw.endsWith('**') && raw.length > 4) {
+      nodes.push(
+        <strong key={key} className="font-semibold text-foreground">
+          {renderInlineFormatting(raw.slice(2, -2), `${key}-b`)}
+        </strong>
+      );
+    } else if (raw.startsWith('*') && raw.endsWith('*') && raw.length > 2) {
+      nodes.push(
+        <strong key={key} className="font-semibold text-foreground">
+          {renderInlineFormatting(raw.slice(1, -1), `${key}-b`)}
+        </strong>
+      );
+    } else if (raw.startsWith('_') && raw.endsWith('_') && raw.length > 2) {
+      nodes.push(
+        <em key={key} className="italic">
+          {renderInlineFormatting(raw.slice(1, -1), `${key}-i`)}
+        </em>
+      );
+    } else if (raw.startsWith('~') && raw.endsWith('~') && raw.length > 2) {
+      nodes.push(
+        <span key={key} className="line-through opacity-80">
+          {renderInlineFormatting(raw.slice(1, -1), `${key}-s`)}
+        </span>
+      );
+    } else if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      const trailingMatch = raw.match(URL_TRAILING_PUNCT_RE);
+      const trailing = trailingMatch ? trailingMatch[0] : '';
+      const url = trailing ? raw.slice(0, -trailing.length) : raw;
+      nodes.push(
+        <a
+          key={key}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-amber-600 dark:text-amber-400 underline underline-offset-2 hover:opacity-80 transition-opacity break-all"
+        >
+          {url}
+        </a>
+      );
+      if (trailing) {
+        nodes.push(
+          <React.Fragment key={`${key}-p`}>{trailing}</React.Fragment>
+        );
+      }
+    } else {
+      nodes.push(<React.Fragment key={key}>{raw}</React.Fragment>);
+    }
+
+    lastIndex = start + raw.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(
+      <React.Fragment key={`${keyPrefix}-end`}>
+        {text.slice(lastIndex)}
+      </React.Fragment>
+    );
+  }
+
+  return nodes;
+}
+
+export function renderMessagingFormattedText(text: string): React.ReactNode {
+  if (!text) return null;
+
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Blank line spacer (collapse consecutive blank lines)
+    if (!line.trim()) {
+      if (blocks.length > 0 && i < lines.length - 1) {
+        blocks.push(<div key={`sp-${i}`} className="h-1.5" />);
+      }
+      i++;
+      continue;
+    }
+
+    // Group consecutive > blockquote lines into one amber callout
+    const bqMatch = line.match(/^\s*>\s?(.*)$/);
+    if (bqMatch) {
+      const quoteLines: string[] = [bqMatch[1]];
+      const startIdx = i;
+      i++;
+      while (i < lines.length) {
+        const nextBq = lines[i].match(/^\s*>\s?(.*)$/);
+        if (!nextBq) break;
+        quoteLines.push(nextBq[1]);
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`bq-${startIdx}`}
+          className="border-l-2 border-amber-500 bg-amber-500/10 rounded-r-md pl-2.5 pr-2 py-1 my-1 space-y-0.5"
+        >
+          {quoteLines.map((ql, qIdx) => (
+            <div key={`bq-${startIdx}-${qIdx}`} className="leading-relaxed break-words">
+              {ql.trim() ? renderInlineFormatting(ql, `bq-${startIdx}-${qIdx}`) : <div className="h-1" />}
+            </div>
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Bullet list row (• , - , * )
+    const bulletMatch = line.match(/^\s*(?:•|-|\*)\s+(.+)$/);
+    if (bulletMatch) {
+      blocks.push(
+        <div key={`b-${i}`} className="flex items-start gap-2 pl-0.5">
+          <span
+            aria-hidden="true"
+            className="mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+          />
+          <div className="min-w-0 flex-1 leading-relaxed break-words">
+            {renderInlineFormatting(bulletMatch[1], `b-${i}`)}
+          </div>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Numbered list row (1. , 2. )
+    const numMatch = line.match(/^\s*(\d+)\.\s+(.+)$/);
+    if (numMatch) {
+      blocks.push(
+        <div key={`n-${i}`} className="flex items-start gap-2 pl-0.5">
+          <span className="shrink-0 font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+            {numMatch[1]}.
+          </span>
+          <div className="min-w-0 flex-1 leading-relaxed break-words">
+            {renderInlineFormatting(numMatch[2], `n-${i}`)}
+          </div>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Normal paragraph line
+    blocks.push(
+      <p key={`p-${i}`} className="leading-relaxed break-words">
+        {renderInlineFormatting(line, `p-${i}`)}
+      </p>
+    );
+    i++;
+  }
+
+  return <div className="space-y-1">{blocks}</div>;
 }
 
 export function getProviderBadgeMeta(

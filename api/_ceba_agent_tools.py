@@ -881,7 +881,7 @@ async def execute_agent_tool(
                 f"rating={health_rating}/5"
                 + (f", queen_seen={record['queen_seen']}" if record.get("queen_seen") is not None else "")
                 + (f", varroa={varroa_cnt}" if varroa_cnt is not None else "")
-                + " (sensors_connected: false)."
+                + "."
             )
         )
         res = {
@@ -1112,10 +1112,10 @@ async def execute_agent_tool(
         moist_part_en = f", moisture {moisture_val}%" if moisture_val is not None else ""
         reply = (
             f"🍯 Mavuno yamehifadhiwa{hive_part_sw} ({harvest_date}): *{qty_clean:.2f} kg* ({honey_type}{moist_part_sw}). "
-            f"Kanuni ya 50/50: *{left_for_bees_kg:.2f} kg* imeachiwa nyuki (sensors_connected: false)."
+            f"Kanuni ya 50/50: *{left_for_bees_kg:.2f} kg* imeachiwa nyuki."
             if is_sw
             else f"🍯 Logged harvest{hive_part_en} ({harvest_date}): *{qty_clean:.2f} kg* ({honey_type}{moist_part_en}). "
-            f"50/50 Ethical Rule: *{left_for_bees_kg:.2f} kg* left for bees (sensors_connected: false)."
+            f"50/50 Ethical Rule: *{left_for_bees_kg:.2f} kg* left for bees."
         )
         res = {
             "ok": True,
@@ -1290,9 +1290,9 @@ async def execute_agent_tool(
             hour_lbl = f" ({target_hour:02d}:00 UTC)" if target_hour is not None else ""
             date_lbl = f" [{target_date}]" if target_date else ""
             reply = (
-                f"⏱️ Hakuna data ya saa iliyorekodiwa bado{date_lbl}{hour_lbl}. Fungua dashibodi au pakia nukta za hali ya hewa/setilaiti za saa (sensors_connected: false)."
+                f"⏱️ Hakuna data ya saa iliyorekodiwa bado{date_lbl}{hour_lbl}. Fungua dashibodi au pakia nukta za hali ya hewa/setilaiti za saa."
                 if is_sw
-                else f"⏱️ No hourly data points recorded yet{date_lbl}{hour_lbl}. Sync weather/satellite hourly ingestion in your dashboard first (sensors_connected: false)."
+                else f"⏱️ No hourly data points recorded yet{date_lbl}{hour_lbl}. Sync weather/satellite hourly ingestion in your dashboard first."
             )
             res = {
                 "ok": True,
@@ -1349,7 +1349,7 @@ async def execute_agent_tool(
                 f"• *Shinikizo la Hewa (Pressure)*: {pressure_disp}\n"
                 f"• *Unyevu wa Udongo / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
                 f"• *Sentinel-2 NDVI (1.5km) / Kuruka*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
-                "• *Sensor za IoT*: Hazijaunganishwa (sensors_connected: false)."
+                "• *Sensor za IoT*: Hazijaunganishwa bado."
             )
         else:
             reply = (
@@ -1360,7 +1360,7 @@ async def execute_agent_tool(
                 f"• *Pressure*: {pressure_disp}\n"
                 f"• *Soil Moisture / AQI*: {_fmt(soil_m)} | {_fmt(aqi)}\n"
                 f"• *Sentinel-2 NDVI (1.5km) / Flight*: {_fmt(ndvi)} | *{str(verdict).upper()}*\n"
-                "• *IoT Hardware Sensors*: Not connected (sensors_connected: false)."
+                "• *IoT Hardware Sensors*: Not linked yet."
             )
 
         res_payload = {
@@ -2430,19 +2430,19 @@ async def execute_agent_tool(
                 reply = (
                     "🐝 Hakuna mizinga iliyosajiliwa kwenye akaunti yako bado.\n"
                     f"• Hali ya hewa: {wx_str} | {ndvi_str}\n"
-                    "• Vihisi vya IoT havijaunganishwa (sensors_connected: false)."
+                    "• Vihisi vya IoT havijaunganishwa bado."
                 )
             elif is_sheng:
                 reply = (
                     "🐝 Bado huja-register mzinga kwa account yako.\n"
                     f"• Weather: {wx_str} | {ndvi_str}\n"
-                    "• Hakuna IoT sensors zimeunganishwa (sensors_connected: false)."
+                    "• Hakuna IoT sensors zimeunganishwa bado."
                 )
             else:
                 reply = (
                     "🐝 No hives are registered in your BeeYield account yet.\n"
                     f"• Weather: {wx_str} | {ndvi_str}\n"
-                    "• IoT hardware sensors are not connected (sensors_connected: false)."
+                    "• IoT hardware sensors are not linked yet."
                 )
         else:
             lines: List[str] = []
@@ -2467,7 +2467,7 @@ async def execute_agent_tool(
                     f"• AI Diagnostics: FrameSense={len(framesense_diags)}, EdgeSound={len(edgesound_diags)}"
                 )
             if not sensors_connected:
-                lines.append("• IoT sensors not linked (sensors_connected: false).")
+                lines.append("• IoT sensors are not linked yet.")
             reply = "\n".join(lines)
 
         payload_out: Dict[str, Any] = {
@@ -2578,21 +2578,21 @@ async def execute_agent_tool(
                 f"🚨 *Ombi la Mtaalamu Limefunguliwa* (#{short_id})\n"
                 f"• Mzinga: *{hive_display}* | Kiwango: *{severity.upper()}*\n"
                 f"• Sababu: {reason[:160]}\n"
-                "• Mtaalamu wa nyuki wa BeeYield amearifiwa na atawasiliana nawe hivi karibuni (sensors_connected: false)."
+                "• Mtaalamu wa nyuki wa BeeYield amearifiwa na atawasiliana nawe hivi karibuni."
             )
         elif is_sheng:
             reply = (
                 f"🚨 *Escalation kwa Mtaalamu Imefunguliwa* (#{short_id})\n"
                 f"• Mzinga: *{hive_display}* | Severity: *{severity.upper()}*\n"
                 f"• Issue: {reason[:160]}\n"
-                "• BeeYield field agronomist amepata alert na atakufikia soon (sensors_connected: false)."
+                "• BeeYield field agronomist amepata alert na atakufikia soon."
             )
         else:
             reply = (
                 f"🚨 *Agronomist Escalation Opened* (#{short_id})\n"
                 f"• Hive: *{hive_display}* | Severity: *{severity.upper()}*\n"
                 f"• Reason: {reason[:160]}\n"
-                "• A BeeYield field agronomist has been notified and will follow up shortly (sensors_connected: false)."
+                "• A BeeYield field agronomist has been notified and will follow up shortly."
             )
 
         res = {
@@ -2748,13 +2748,13 @@ async def execute_agent_tool(
             if is_sw:
                 reply = (
                     "📷 Huduma ya uchambuzi wa picha za mzinga haipatikani kwa sasa.\n"
-                    "• Hakuna utambuzi wa kiotomatiki uliofanywa (sensors_connected: false).\n"
+                    "• Hakuna utambuzi wa kiotomatiki uliofanywa (hakuna vihisi vilivyounganishwa bado).\n"
                     "• Jibu *HUMAN* au *MTAALAMU* kuunganishwa na mtaalamu wa BeeYield."
                 )
             else:
                 reply = (
                     "📷 Automated hive photo screening is currently unavailable.\n"
-                    "• No synthetic classification was generated (sensors_connected: false).\n"
+                    "• No synthetic classification was generated (no live sensors linked yet).\n"
                     "• Reply *HUMAN* or *MTAALAMU* to connect with a BeeYield field agronomist."
                 )
         else:
@@ -2948,13 +2948,13 @@ async def execute_agent_tool(
             if is_sw:
                 reply = (
                     "🎙️ Huduma ya uchambuzi wa sauti ya mzinga haipatikani kwa sasa.\n"
-                    "• Hakuna tathmini ya sauti iliyofanywa (sensors_connected: false).\n"
+                    "• Hakuna tathmini ya sauti iliyofanywa (hakuna vihisi vilivyounganishwa bado).\n"
                     "• Jibu *HUMAN* au *MTAALAMU* kuunganishwa na mtaalamu wa BeeYield."
                 )
             else:
                 reply = (
                     "🎙️ Automated hive audio screening is currently unavailable.\n"
-                    "• No synthetic acoustic metrics were generated (sensors_connected: false).\n"
+                    "• No synthetic acoustic metrics were generated (no live sensors linked yet).\n"
                     "• Reply *HUMAN* or *MTAALAMU* to connect with a BeeYield field agronomist."
                 )
         else:
