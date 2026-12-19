@@ -47,11 +47,12 @@ const MIME = {
 };
 const GLOBAL_DEADLINE_MS = 5 * 60 * 1000;
 const LAUNCH_TIMEOUT_MS = 30000;
+const STRICT = process.env.PRERENDER_STRICT === '1';
 
 // Hard stop: whatever happens, never block the build for more than the deadline.
 const deadline = setTimeout(() => {
     console.warn('[prerender] global deadline reached, keeping output written so far.');
-    process.exit(0);
+    process.exit(STRICT ? 1 : 0);
 }, GLOBAL_DEADLINE_MS);
 deadline.unref();
 
@@ -89,6 +90,11 @@ async function main() {
     try {
         puppeteer = (await import('puppeteer')).default;
     } catch {
+        if (STRICT) {
+            console.error('[prerender] STRICT mode failed: puppeteer is not available.');
+            process.exitCode = 1;
+            return;
+        }
         console.warn('[prerender] puppeteer not available, skipping.');
         return;
     }
@@ -144,6 +150,10 @@ async function main() {
             }
         }
         console.log(`[prerender] done: ${ok}/${routes.length} routes`);
+        if (STRICT && ok < routes.length) {
+            console.error(`[prerender] STRICT mode failed: only ${ok}/${routes.length} routes prerendered.`);
+            process.exitCode = 1;
+        }
     } finally {
         if (browser) await browser.close().catch(() => { });
         server.close();
@@ -152,5 +162,12 @@ async function main() {
 }
 
 main()
-    .catch((e) => console.warn('[prerender] failed, keeping SPA output:', e.message))
-    .finally(() => process.exit(0));
+    .catch((e) => {
+        if (STRICT) {
+            console.error('[prerender] STRICT mode failed:', e.message);
+            process.exitCode = 1;
+        } else {
+            console.warn('[prerender] failed, keeping SPA output:', e.message);
+        }
+    })
+    .finally(() => process.exit(process.exitCode ?? 0));

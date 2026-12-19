@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TraceabilityVerifier } from "@/services/WasmTraceability";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,8 @@ import {
   Check, Truck, Layers, AlertTriangle, ShieldAlert, Eye, Clock, HelpCircle, ArrowLeftRight, ChevronDown
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Html5QrcodeScanner } from "html5-qrcode";
-import { PDFDownloadLink } from "@react-pdf/renderer";
-import HoneyTracePDF from "@/components/HoneyTracePDF";
+import type { Html5QrcodeScanner } from "html5-qrcode";
+const LazyHoneyTracePDFButton = lazy(() => import("@/components/HoneyTracePDFButton"));
 import BatchDashboardDataPanel from "@/components/BatchDashboardDataPanel";
 import { loadBatchDashboardData, type BatchDashboardData } from "@/services/traceDashboardData";
 import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
@@ -197,28 +196,34 @@ const Traceability = () => {
 
   useEffect(() => {
     let scanner: Html5QrcodeScanner | null = null;
+    let active = true;
 
     if (showScanner) {
-      scanner = new Html5QrcodeScanner(
-        "reader",
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        /* verbose= */ false
-      );
+      void import("html5-qrcode").then(({ Html5QrcodeScanner: Scanner }) => {
+        if (!active) return;
 
-      scanner.render(
-        (decodedText) => {
-          setQrCode(decodedText);
-          setShowScanner(false);
-          handleTrace(decodedText);
-          if (scanner) scanner.clear();
-        },
-        (error) => {
-          // console.warn(error);
-        }
-      );
+        scanner = new Scanner(
+          "reader",
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          /* verbose= */ false
+        );
+
+        scanner.render(
+          (decodedText) => {
+            setQrCode(decodedText);
+            setShowScanner(false);
+            handleTrace(decodedText);
+            if (scanner) scanner.clear().catch(() => {});
+          },
+          () => {
+            // ignore scan frame errors
+          }
+        );
+      });
     }
 
     return () => {
+      active = false;
       if (scanner) {
         scanner.clear().catch((error) => console.error("Failed to clear scanner", error));
       }
@@ -871,34 +876,23 @@ const Traceability = () => {
                     <p className="text-neutral-600 font-medium">Batch: <span className="text-[#1B9157] font-bold">{traceData?.batch_code}</span> • <span className="text-amber-700 font-bold text-xs uppercase tracking-wider">2026 60 kg Season • Verified Pure Honey</span></p>
                     {traceData && (
                       <div className="mt-4 flex justify-center">
-                        <PDFDownloadLink
-                          key={`pdf-top-${traceData.batch_code}-${dashboardData?.loadedAt ?? "init"}`}
-                          document={
-                            <HoneyTracePDF
-                              traceData={traceData}
-                              weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
-                              dashboardData={dashboardData}
-                            />
-                          }
-                          fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
-                        >
-                          {({ loading: pdfLoading }) => (
-                            <Button
-                              size="default"
-                              disabled={pdfLoading || dashboardLoading}
-                              className="rounded-full shadow-md"
-                            >
-                              {pdfLoading || dashboardLoading ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <FileDown className="h-4 w-4" />
-                              )}
-                              {dashboardLoading
-                                ? "Loading Dashboard Data..."
-                                : `Download PDF (${traceData.batch_code})`}
+                        <Suspense
+                          fallback={
+                            <Button size="default" disabled className="rounded-full shadow-md">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Preparing PDF...
                             </Button>
-                          )}
-                        </PDFDownloadLink>
+                          }
+                        >
+                          <LazyHoneyTracePDFButton
+                            variant="top"
+                            traceData={traceData}
+                            weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
+                            dashboardData={dashboardData}
+                            dashboardLoading={dashboardLoading}
+                            fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
+                          />
+                        </Suspense>
                       </div>
                     )}
                   </div>
@@ -1736,19 +1730,22 @@ const Traceability = () => {
                   {/* Action Footer */}
                   <div className="pt-6 flex flex-col sm:flex-row gap-3.5">
                     {traceData && (
-                      <PDFDownloadLink
-                        key={`pdf-modal-${traceData.batch_code}-${dashboardData?.loadedAt ?? "init"}`}
-                        document={<HoneyTracePDF traceData={traceData} weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather} dashboardData={dashboardData} />}
-                        fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
-                        className="w-full sm:flex-1"
-                      >
-                        {({ loading }) => (
-                          <Button size="lg" className="w-full bg-amber-600 hover:bg-amber-700 text-white shadow-lg">
-                            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-                            Download Certificate
+                      <Suspense
+                        fallback={
+                          <Button size="lg" disabled className="w-full sm:flex-1 bg-amber-600 text-white shadow-lg">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Preparing Certificate...
                           </Button>
-                        )}
-                      </PDFDownloadLink>
+                        }
+                      >
+                        <LazyHoneyTracePDFButton
+                          variant="modal"
+                          traceData={traceData}
+                          weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
+                          dashboardData={dashboardData}
+                          fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
+                        />
+                      </Suspense>
                     )}
                     <Button type="button" variant="outline" size="lg" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto">
                       Close

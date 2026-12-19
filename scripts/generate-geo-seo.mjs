@@ -20,6 +20,41 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE_ORIGIN = "https://www.beeyield.com";
 const TODAY = new Date().toISOString().slice(0, 10);
 
+// Deterministic lastmod dates for static routes so unchanged pages stay stable across builds.
+const STATIC_LASTMOD = {
+  "/": "2026-12-19",
+  "/precision-pollination": "2026-12-19",
+  "/crops-we-pollinate": "2026-12-19",
+  "/traceability": "2026-12-19",
+  "/privacy": "2026-12-19",
+  "/terms": "2026-12-19",
+  "/pollination-services": "2026-12-18",
+  "/in-land-pollination": "2026-12-18",
+  "/pollination-solutions": "2026-12-18",
+  "/partners": "2026-12-18",
+  "/pollination-request": "2026-12-18",
+  "/honey": "2026-12-18",
+  "/shop": "2026-12-18",
+  "/verify": "2026-12-18",
+  "/blogs": "2026-12-18",
+  "/technology": "2026-12-18",
+  "/diseases": "2026-12-18",
+  "/media": "2026-12-18",
+  "/about": "2026-12-18",
+  "/our-story": "2026-12-18",
+  "/team": "2026-12-18",
+  "/impact": "2026-12-18",
+  "/esg": "2026-12-18",
+  "/tools": "2026-12-18",
+  "/panda-miti": "2026-12-18",
+  "/careers": "2026-12-18",
+  "/contact": "2026-12-18",
+};
+
+// Note: Duplicate alias routes (`/tools`, `/verify`, `/our-story`) are kept for
+// backwards-compatibility so zero URLs break while canonical primary routes
+// (`/about`, `/technology`, `/traceability`, `/partners`, `/panda-miti`,
+// `/pollination-services`) remain clean.
 const STATIC_ROUTES = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/pollination-services", changefreq: "weekly", priority: "0.9" },
@@ -89,10 +124,11 @@ function buildSitemapXml(posts) {
 
   for (const route of STATIC_ROUTES) {
     const loc = route.path === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${route.path}`;
+    const lastmod = STATIC_LASTMOD[route.path] ?? "2026-12-18";
     urls.push(
       `  <url>\n` +
         `    <loc>${escapeXml(loc)}</loc>\n` +
-        `    <lastmod>${TODAY}</lastmod>\n` +
+        `    <lastmod>${lastmod}</lastmod>\n` +
         `    <changefreq>${route.changefreq}</changefreq>\n` +
         `    <priority>${route.priority}</priority>\n` +
         `  </url>`
