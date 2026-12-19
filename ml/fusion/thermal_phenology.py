@@ -44,17 +44,30 @@ def compute_detrended_temp_amplitude(
     window_hours: int = 24,
 ) -> float:
     """Computes 24-hour detrended peak-to-peak temperature amplitude (T_a, in deg C)."""
-    arr = np.asarray(hourly_temps_c, dtype=np.float64)
-    if arr.size < 4:
+    arr = np.asarray(hourly_temps_c, dtype=np.float64).ravel()
+    if arr.size == 0 or window_hours <= 0:
         return 0.0
-    seg = arr[-min(arr.size, window_hours) :]
-    detrended = seg - float(np.mean(seg))
-    t = np.arange(detrended.size, dtype=np.float64)
+    seg = arr[-min(arr.size, int(window_hours)) :]
+    valid_mask = np.isfinite(seg)
+    valid_count = int(np.sum(valid_mask))
+    if valid_count < 4:
+        return 0.0
+    seg_valid = seg[valid_mask]
+    span = float(np.ptp(seg_valid))
+    if span <= 1e-12:
+        return 0.0
+    if valid_count < 12:
+        # Insufficient points for stable 24h diurnal harmonic fit; fall back to peak-to-peak span
+        return round(span, 4)
+    detrended = seg_valid - float(np.mean(seg_valid))
+    t = np.arange(seg.size, dtype=np.float64)[valid_mask]
     omega = 2.0 * np.pi / 24.0
     design = np.column_stack([np.ones_like(t), np.cos(omega * t), np.sin(omega * t)])
     coeffs, _, _, _ = np.linalg.lstsq(design, detrended, rcond=None)
-    # Peak-to-peak amplitude of the 24h diurnal cycle
-    return round(float(2.0 * np.hypot(coeffs[1], coeffs[2])), 4)
+    amp = float(2.0 * np.hypot(coeffs[1], coeffs[2]))
+    if not np.isfinite(amp):
+        return 0.0
+    return round(max(0.0, amp), 4)
 
 
 def estimate_log_brood_mass(t_a_internal_c: float) -> float:
@@ -76,7 +89,8 @@ def detect_swarm_thermal_signature(
     lookback_hours: int = 6,
 ) -> Dict[str, Any]:
     """Detects Ferrari et al. (2008) pre-swarm rise (>= 35 C) followed by >= 1.5 C ventilation drop."""
-    arr = np.asarray(hourly_internal_c, dtype=np.float64)
+    arr = np.asarray(hourly_internal_c, dtype=np.float64).ravel()
+    arr = arr[np.isfinite(arr)]
     if arr.size < 2:
         return {"detected": False, "peak_c": 0.0, "drop_from_peak_c": 0.0}
 
@@ -171,8 +185,11 @@ def analyze_thermal_phenology(
         ti_falling = (prev_ti - ti_now) >= 0.08
 
     swarm_sig = detect_swarm_thermal_signature(internal)
-    latest_c = float(internal[-1])
-    mean_24h = float(np.mean(internal[-min(internal.size, 24) :]))
+    finite_int = internal[np.isfinite(internal)]
+    latest_c = float(finite_int[-1]) if finite_int.size > 0 else 0.0
+    recent_24 = internal[-min(internal.size, 24) :]
+    recent_24_finite = recent_24[np.isfinite(recent_24)]
+    mean_24h = float(np.mean(recent_24_finite)) if recent_24_finite.size > 0 else 0.0
 
     return ThermalPhenologySummary(
         latest_brood_temp_c=round(latest_c, 2),

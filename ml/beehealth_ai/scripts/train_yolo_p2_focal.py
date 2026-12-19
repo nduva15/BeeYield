@@ -31,13 +31,13 @@ Implements:
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import math
 from pathlib import Path
 import re
 import sys
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import yaml
@@ -140,6 +140,95 @@ def verify_split_disjointness(
     }
 
 
+def _normalize_class_names(
+    class_names: Optional[Union[Dict[Any, str], Sequence[str]]],
+) -> Dict[int, str]:
+    """Normalizes YAML `names` (dict or list) into `{int_id: class_name}`."""
+    if class_names is None:
+        return {}
+    if isinstance(class_names, dict):
+        return {int(k): str(v) for k, v in class_names.items()}
+    return {int(idx): str(name) for idx, name in enumerate(class_names)}
+
+
+def _get_aug_cfg(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Reads augmentation config from either `aug` (PRD-15) or legacy `augmentation`."""
+    if isinstance(cfg.get("aug"), dict):
+        return cfg["aug"]
+    if isinstance(cfg.get("augmentation"), dict):
+        return cfg["augmentation"]
+    if "clahe_aug_prob" in cfg:
+        return cfg
+    return {}
+
+
+def _resolve_per_class_weights(
+    loss_cfg: Dict[str, Any],
+    nc: int,
+    class_names: Optional[Union[Dict[Any, str], Sequence[str]]] = None,
+) -> List[float]:
+    """Resolves per-class loss weights from `per_class_weights` (by index) or `class_weights` (by name)."""
+    raw_by_idx = loss_cfg.get("per_class_weights", {}) or {}
+    raw_by_name = loss_cfg.get("class_weights", {}) or {}
+    id_to_name = _normalize_class_names(class_names)
+
+    out: List[float] = []
+    for i in range(nc):
+        if i in raw_by_idx:
+            out.append(float(raw_by_idx[i]))
+        elif str(i) in raw_by_idx:
+            out.append(float(raw_by_idx[str(i)]))
+        elif id_to_name.get(i) in raw_by_name:
+            out.append(float(raw_by_name[id_to_name[i]]))
+        else:
+            out.append(1.0)
+    return out
+
+
+def apply_hybrid_clahe_augmentation(
+    rgb: np.ndarray,
+    cfg: Dict[str, Any],
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
+    """
+    Stochastic luminance-only CLAHE augmentation (PRD-15 §5).
+
+    Reads:
+      - `aug.clahe_aug_prob` (default 0.0; exact copy/no-op when 0.0)
+      - `aug.clahe_clip_range` (default [1.5, 3.0])
+      - `aug.clahe_grid_size` (default 8)
+
+    100% deterministic when `rng` is provided. Never mutates caller's array.
+    """
+    arr = np.asarray(rgb)
+    aug_cfg = _get_aug_cfg(cfg)
+    prob = float(aug_cfg.get("clahe_aug_prob", 0.0))
+    if prob <= 0.0:
+        return arr.copy()
+
+    generator = rng if rng is not None else np.random.default_rng()
+    if float(generator.random()) >= prob:
+        return arr.copy()
+
+    clip_range = aug_cfg.get("clahe_clip_range", [1.5, 3.0])
+    if isinstance(clip_range, (list, tuple)) and len(clip_range) >= 2:
+        lo, hi = float(clip_range[0]), float(clip_range[1])
+    else:
+        lo = hi = float(clip_range)
+    clip_limit = float(generator.uniform(lo, hi)) if hi > lo else lo
+    grid_size = int(aug_cfg.get("clahe_grid_size", 8))
+
+    try:
+        from beehealth.iot_edge_runner import apply_clahe_luminance
+    except ImportError:
+        pkg_root = str(Path(__file__).resolve().parents[1])
+        if pkg_root not in sys.path:
+            sys.path.insert(0, pkg_root)
+        from beehealth.iot_edge_runner import apply_clahe_luminance
+
+    return apply_clahe_luminance(arr, clip_limit=clip_limit, grid_size=grid_size)
+
+
 def write_ultralytics_data_yaml(cfg: Dict[str, Any], out_path: Path) -> Path:
     """Writes a clean Ultralytics dataset YAML derived from varroa_queen_yolo_p2.yaml."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -233,13 +322,18 @@ if v8DetectionLoss is not None:
     class VarifocalWeightedV8DetectionLoss(v8DetectionLoss):  # type: ignore[misc]
         """Drop-in replacement for Ultralytics v8DetectionLoss with Varifocal BCE."""
 
-        def __init__(self, model: Any, loss_cfg: Dict[str, Any], nc: int) -> None:
+        def __init__(
+            self,
+            model: Any,
+            loss_cfg: Dict[str, Any],
+            nc: int,
+            class_names: Optional[Union[Dict[Any, str], Sequence[str]]] = None,
+        ) -> None:
             super().__init__(model)
             focal_cfg = loss_cfg.get("classification_focal", {})
             hnm_cfg = loss_cfg.get("hard_negative_mining", {})
-            raw_weights = loss_cfg.get("per_class_weights", {})
 
-            weight_vec = [float(raw_weights.get(i, raw_weights.get(str(i), 1.0))) for i in range(nc)]
+            weight_vec = _resolve_per_class_weights(loss_cfg, nc=nc, class_names=class_names)
             self.class_weights = torch.tensor(weight_vec, dtype=torch.float32, device=self.device)
             self.vfl_enabled = bool(focal_cfg.get("enabled", True))
             self.vfl_gamma = float(focal_cfg.get("gamma", 2.0))
@@ -326,22 +420,61 @@ if v8DetectionLoss is not None:
 def compute_rare_class_image_weights(
     dataset_labels: Sequence[Dict[str, Any]],
     sampling_cfg: Dict[str, Any],
+    class_names: Optional[Union[Dict[Any, str], Sequence[str]]] = None,
 ) -> np.ndarray:
     """
-    Computes per-image oversampling weights from Ultralytics cached label dicts:
-      - Class 1 (queen_bee)           -> contains_queen_bee (default 8.0x)
-      - Class 3 (queen_cell)          -> contains_queen_cell (default 4.0x)
-      - Class 5 (small_hive_beetle)   -> contains_small_hive_beetle (default 3.0x)
-      - Class 6,7 (ant, wasp)         -> contains_ant_or_wasp (default 3.0x)
-      - Otherwise                     -> baseline_worker_comb (1.0x)
-    """
-    boosts = sampling_cfg.get("image_boost_multipliers", {})
-    is_comb_5cls = "contains_larva" in boosts or "contains_bee_bread" in boosts
-    w_base = float(
-        boosts.get("baseline_comb_tile", boosts.get("baseline_worker_comb", 1.0))
-    )
+    Computes per-image oversampling weights from Ultralytics cached label dicts.
 
+    Dynamic YAML mode (when `class_names` is provided or `class_boost_multipliers`
+    is present): matches class IDs to canonical names from YAML (`cfg["names"]`)
+    and reads boosts from `sampling.class_boost_multipliers` (falling back to
+    `sampling.image_boost_multipliers` / `contains_<name>` keys).
+
+    Legacy mode (backward compatible with 2-arg calls):
+      - comb_cell_5cls_yolo11n_p2.yaml: class 3 (larva), class 1 (bee_bread)
+      - varroa_queen_yolo_p2.yaml: class 1 (queen_bee), 3 (queen_cell), 5 (SHB), 6/7 (ant/wasp)
+    """
+    boosts = sampling_cfg.get("class_boost_multipliers")
+    if not isinstance(boosts, dict):
+        boosts = sampling_cfg.get("image_boost_multipliers", {}) or {}
+
+    w_base = float(
+        boosts.get(
+            "baseline_comb_tile",
+            boosts.get("baseline_worker_comb", boosts.get("baseline", 1.0)),
+        )
+    )
+    id_to_name = _normalize_class_names(class_names or sampling_cfg.get("names"))
     weights = np.full(len(dataset_labels), w_base, dtype=np.float64)
+
+    if id_to_name:
+        boost_by_id: Dict[int, float] = {}
+        for cls_id, name in id_to_name.items():
+            if name in boosts:
+                boost_by_id[cls_id] = float(boosts[name])
+            elif cls_id in boosts:
+                boost_by_id[cls_id] = float(boosts[cls_id])
+            elif str(cls_id) in boosts:
+                boost_by_id[cls_id] = float(boosts[str(cls_id)])
+            elif f"contains_{name}" in boosts:
+                boost_by_id[cls_id] = float(boosts[f"contains_{name}"])
+            elif name in ("ant", "wasp", "wasp_predator") and "contains_ant_or_wasp" in boosts:
+                boost_by_id[cls_id] = float(boosts["contains_ant_or_wasp"])
+            else:
+                boost_by_id[cls_id] = w_base
+
+        for idx, label_dict in enumerate(dataset_labels):
+            cls_arr = label_dict.get("cls")
+            if cls_arr is None or len(cls_arr) == 0:
+                continue
+            present = {int(c) for c in np.asarray(cls_arr).reshape(-1)}
+            img_w = w_base
+            for cls_id in present:
+                img_w = max(img_w, boost_by_id.get(cls_id, w_base))
+            weights[idx] = img_w
+        return weights
+
+    is_comb_5cls = "contains_larva" in boosts or "contains_bee_bread" in boosts
     if is_comb_5cls:
         w_larva = float(boosts.get("contains_larva", 3.5))
         w_bread = float(boosts.get("contains_bee_bread", 2.0))
@@ -419,13 +552,49 @@ class DistributedWeightedSampler(Sampler):  # type: ignore[misc]
 # 4. Custom Ultralytics DetectionTrainer (Varifocal + Rare-Queen Sampler)
 # ---------------------------------------------------------------------------
 
+class _HybridClaheDatasetWrapper:
+    """Thin dataset wrapper applying deterministic hybrid luminance CLAHE on train samples."""
+
+    def __init__(self, base_dataset: Any, cfg: Dict[str, Any], seed: int = 42) -> None:
+        self._base = base_dataset
+        self._cfg = cfg
+        self._rng = np.random.default_rng(seed)
+
+    def __len__(self) -> int:
+        return len(self._base)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._base, name)
+
+    def __getitem__(self, index: int) -> Any:
+        sample = self._base[index]
+        if isinstance(sample, dict) and "img" in sample:
+            img = sample["img"]
+            if torch is not None and isinstance(img, torch.Tensor) and img.ndim == 3:
+                chw = img.detach().cpu().numpy()
+                is_unit = float(chw.max()) <= 1.0 if chw.size > 0 else False
+                hwc = np.transpose(chw, (1, 2, 0))
+                hwc_u8 = np.clip(np.round(hwc * 255.0), 0, 255).astype(np.uint8) if is_unit else np.clip(hwc, 0, 255).astype(np.uint8)
+                aug_u8 = apply_hybrid_clahe_augmentation(hwc_u8, self._cfg, rng=self._rng)
+                aug_chw = np.transpose(aug_u8.astype(np.float32) / (255.0 if is_unit else 1.0), (2, 0, 1))
+                updated = dict(sample)
+                updated["img"] = torch.from_numpy(aug_chw).to(dtype=img.dtype)
+                return updated
+            if isinstance(img, np.ndarray) and img.ndim == 3:
+                updated = dict(sample)
+                updated["img"] = apply_hybrid_clahe_augmentation(img, self._cfg, rng=self._rng)
+                return updated
+        return sample
+
+
 if DetectionTrainer is not None:
 
     class BeeVisionFocalTrainer(DetectionTrainer):  # type: ignore[misc]
         """
         Subclasses Ultralytics DetectionTrainer to inject:
           - VarifocalWeightedV8DetectionLoss
-          - Rare-queen / pest WeightedRandomSampler
+          - Rare-queen / pest / egg WeightedRandomSampler
+          - Hybrid luminance CLAHE augmentation hook (`aug.clahe_aug_prob > 0`)
         """
 
         def __init__(
@@ -435,7 +604,18 @@ if DetectionTrainer is not None:
             **kwargs: Any,
         ) -> None:
             self.beevision_cfg = beevision_cfg
+            self._clahe_rng = np.random.default_rng(
+                int(beevision_cfg.get("experiment", {}).get("seed", 42))
+            )
             super().__init__(overrides=overrides, **kwargs)
+
+        def apply_train_clahe(self, rgb: np.ndarray) -> np.ndarray:
+            """Hook applying stochastic luminance CLAHE configured by `aug` YAML."""
+            return apply_hybrid_clahe_augmentation(
+                rgb,
+                self.beevision_cfg,
+                rng=self._clahe_rng,
+            )
 
         def get_model(
             self,
@@ -446,9 +626,15 @@ if DetectionTrainer is not None:
             model = super().get_model(cfg=cfg, weights=weights, verbose=verbose)
             loss_cfg = self.beevision_cfg.get("loss", {})
             nc = int(self.beevision_cfg.get("nc", 8))
+            class_names = self.beevision_cfg.get("names")
 
             def _custom_init_criterion() -> VarifocalWeightedV8DetectionLoss:
-                return VarifocalWeightedV8DetectionLoss(model, loss_cfg=loss_cfg, nc=nc)
+                return VarifocalWeightedV8DetectionLoss(
+                    model,
+                    loss_cfg=loss_cfg,
+                    nc=nc,
+                    class_names=class_names,
+                )
 
             model.init_criterion = _custom_init_criterion
             return model
@@ -461,35 +647,54 @@ if DetectionTrainer is not None:
             mode: str = "train",
         ) -> Any:
             sampling_cfg = self.beevision_cfg.get("sampling", {})
-            if mode != "train" or not sampling_cfg.get("weighted_image_sampler", False):
+            aug_cfg = _get_aug_cfg(self.beevision_cfg)
+            clahe_prob = float(aug_cfg.get("clahe_aug_prob", 0.0))
+            use_sampler = mode == "train" and bool(sampling_cfg.get("weighted_image_sampler", False))
+            use_clahe = mode == "train" and clahe_prob > 0.0
+
+            if not use_sampler and not use_clahe:
                 return super().get_dataloader(dataset_path, batch_size, rank, mode)
 
             dataset = self.build_dataset(dataset_path, mode=mode, batch=batch_size)
-            weights = compute_rare_class_image_weights(dataset.labels, sampling_cfg)
             seed = int(self.beevision_cfg.get("experiment", {}).get("seed", 42))
 
-            if rank == -1 or self.world_size <= 1:
-                gen = torch.Generator()
-                gen.manual_seed(seed)
-                sampler: Sampler = WeightedRandomSampler(
-                    weights=torch.as_tensor(weights, dtype=torch.double),
-                    num_samples=len(dataset),
-                    replacement=True,
-                    generator=gen,
+            if use_sampler:
+                weights = compute_rare_class_image_weights(
+                    dataset.labels,
+                    sampling_cfg,
+                    class_names=self.beevision_cfg.get("names"),
                 )
+                if rank == -1 or self.world_size <= 1:
+                    gen = torch.Generator()
+                    gen.manual_seed(seed)
+                    sampler: Optional[Sampler] = WeightedRandomSampler(
+                        weights=torch.as_tensor(weights, dtype=torch.double),
+                        num_samples=len(dataset),
+                        replacement=True,
+                        generator=gen,
+                    )
+                else:
+                    sampler = DistributedWeightedSampler(
+                        weights=weights,
+                        num_replicas=self.world_size,
+                        rank=rank,
+                        seed=seed,
+                    )
             else:
-                sampler = DistributedWeightedSampler(
-                    weights=weights,
-                    num_replicas=self.world_size,
-                    rank=rank,
-                    seed=seed,
-                )
+                sampler = None
+
+            wrapped_dataset = (
+                _HybridClaheDatasetWrapper(dataset, self.beevision_cfg, seed=seed + max(rank, 0))
+                if use_clahe
+                else dataset
+            )
 
             workers = min(int(self.args.workers), 8)
             loader = DataLoader(
-                dataset=dataset,
-                batch_size=min(batch_size, len(dataset)),
+                dataset=wrapped_dataset,
+                batch_size=min(batch_size, len(wrapped_dataset)),
                 sampler=sampler,
+                shuffle=(sampler is None),
                 num_workers=workers,
                 pin_memory=True,
                 collate_fn=getattr(dataset, "collate_fn", None),
@@ -512,17 +717,24 @@ class GateEvaluationReport:
     passed_all_gates: bool
     failed_checks: Tuple[str, ...]
     exported_onnx_path: Optional[str] = None
+    details: Dict[str, Any] = field(default_factory=dict)
+
+
+def _compute_f1(precision: float, recall: float) -> float:
+    denom = precision + recall
+    return (2.0 * precision * recall / denom) if denom > 0.0 else 0.0
 
 
 def evaluate_release_gates(
     val_metrics: Any,
     gates_cfg: Dict[str, Any],
+    class_names: Optional[Union[Dict[Any, str], Sequence[str]]] = None,
 ) -> GateEvaluationReport:
     """
-    Evaluates validation results against PRD-02/PRD-06 release gates:
-      - overall_map50 >= 0.84
-      - queen_bee (class 1) precision >= 0.90 and recall >= 0.80
-      - small pests (classes 5:SHB, 6:ant, 7:wasp) mean mAP@50 >= 0.82
+    Evaluates validation results dynamically against YAML `release_gates`.
+    Supports legacy `varroa_queen_yolo_p2.yaml` / `comb_cell_5cls_yolo11n_p2.yaml`
+    AND PRD-15 Pass 1 / Pass 2 / Pass 3 configs (`min_comb_macro_f1`,
+    `min_larvae_accuracy`, `min_varroa_f1_hd`, `<class>_map50_min`, etc.).
     """
     box = val_metrics.box
     overall_map50 = float(getattr(box, "map50", 0.0))
@@ -533,27 +745,117 @@ def evaluate_release_gates(
     ap50_arr = np.asarray(getattr(box, "ap50", []), dtype=np.float64)
 
     idx_map = {int(cls_id): pos for pos, cls_id in enumerate(ap_class_index)}
+    id_to_name = _normalize_class_names(class_names)
+    name_to_id = {name: cls_id for cls_id, name in id_to_name.items()}
 
-    queen_pos = idx_map.get(1)
-    queen_p = float(p_arr[queen_pos]) if (queen_pos is not None and queen_pos < p_arr.size) else 0.0
-    queen_r = float(r_arr[queen_pos]) if (queen_pos is not None and queen_pos < r_arr.size) else 0.0
+    def _class_metric(cls_id: Optional[int], arr: np.ndarray) -> float:
+        if cls_id is None:
+            return 0.0
+        pos = idx_map.get(cls_id)
+        return float(arr[pos]) if (pos is not None and pos < arr.size) else 0.0
 
+    queen_cls_id = name_to_id.get("queen_bee", 1 if not id_to_name else None)
+    queen_p = _class_metric(queen_cls_id, p_arr)
+    queen_r = _class_metric(queen_cls_id, r_arr)
+
+    if id_to_name:
+        pest_ids = [
+            name_to_id[n]
+            for n in ("small_hive_beetle", "ant", "wasp_predator", "varroa_mite", "deformed_wing_bee")
+            if n in name_to_id
+        ]
+    else:
+        pest_ids = [5, 6, 7]
     pest_ap50s = [
         float(ap50_arr[idx_map[c]])
-        for c in (5, 6, 7)
+        for c in pest_ids
         if c in idx_map and idx_map[c] < ap50_arr.size
     ]
     small_pest_map50 = float(np.mean(pest_ap50s)) if pest_ap50s else 0.0
 
     failed: List[str] = []
-    if overall_map50 < float(gates_cfg.get("overall_map50_min", 0.84)):
-        failed.append(f"overall_map50={overall_map50:.4f} < {gates_cfg['overall_map50_min']}")
-    if queen_p < float(gates_cfg.get("queen_bee_precision_min", 0.90)):
-        failed.append(f"queen_precision={queen_p:.4f} < {gates_cfg['queen_bee_precision_min']}")
-    if queen_r < float(gates_cfg.get("queen_bee_recall_min", 0.80)):
-        failed.append(f"queen_recall={queen_r:.4f} < {gates_cfg['queen_bee_recall_min']}")
-    if small_pest_map50 < float(gates_cfg.get("small_pest_map50_min", 0.82)):
-        failed.append(f"small_pest_map50={small_pest_map50:.4f} < {gates_cfg['small_pest_map50_min']}")
+    details: Dict[str, Any] = {}
+
+    if "overall_map50_min" in gates_cfg:
+        thresh = float(gates_cfg["overall_map50_min"])
+        details["overall_map50"] = round(overall_map50, 4)
+        if overall_map50 < thresh:
+            failed.append(f"overall_map50={overall_map50:.4f} < {thresh}")
+
+    if "queen_bee_precision_min" in gates_cfg:
+        thresh = float(gates_cfg["queen_bee_precision_min"])
+        details["queen_bee_precision"] = round(queen_p, 4)
+        if queen_p < thresh:
+            failed.append(f"queen_precision={queen_p:.4f} < {thresh}")
+
+    if "queen_bee_recall_min" in gates_cfg:
+        thresh = float(gates_cfg["queen_bee_recall_min"])
+        details["queen_bee_recall"] = round(queen_r, 4)
+        if queen_r < thresh:
+            failed.append(f"queen_recall={queen_r:.4f} < {thresh}")
+
+    if "small_pest_map50_min" in gates_cfg:
+        thresh = float(gates_cfg["small_pest_map50_min"])
+        details["small_pest_map50"] = round(small_pest_map50, 4)
+        if small_pest_map50 < thresh:
+            failed.append(f"small_pest_map50={small_pest_map50:.4f} < {thresh}")
+
+    if "min_comb_macro_f1" in gates_cfg:
+        thresh = float(gates_cfg["min_comb_macro_f1"])
+        explicit_macro_f1 = getattr(val_metrics, "macro_f1", getattr(box, "macro_f1", None))
+        if explicit_macro_f1 is not None:
+            macro_f1 = float(explicit_macro_f1)
+        else:
+            f1s = [
+                _compute_f1(float(p_arr[pos]), float(r_arr[pos]))
+                for pos in range(min(p_arr.size, r_arr.size))
+            ]
+            macro_f1 = float(np.mean(f1s)) if f1s else 0.0
+        details["comb_macro_f1"] = round(macro_f1, 4)
+        if macro_f1 < thresh:
+            failed.append(f"comb_macro_f1={macro_f1:.4f} < {thresh}")
+
+    if "min_larvae_accuracy" in gates_cfg:
+        thresh = float(gates_cfg["min_larvae_accuracy"])
+        explicit_larvae_acc = getattr(
+            val_metrics, "larvae_accuracy", getattr(box, "larvae_accuracy", None)
+        )
+        if explicit_larvae_acc is not None:
+            larvae_acc = float(explicit_larvae_acc)
+        else:
+            larvae_id = name_to_id.get("larvae", name_to_id.get("larva"))
+            larvae_acc = _class_metric(larvae_id, r_arr)
+        details["larvae_accuracy"] = round(larvae_acc, 4)
+        if larvae_acc < thresh:
+            failed.append(f"larvae_accuracy={larvae_acc:.4f} < {thresh}")
+
+    if "min_varroa_f1_hd" in gates_cfg:
+        thresh = float(gates_cfg["min_varroa_f1_hd"])
+        explicit_varroa_f1 = getattr(
+            val_metrics, "varroa_f1_hd", getattr(box, "varroa_f1_hd", None)
+        )
+        if explicit_varroa_f1 is not None:
+            varroa_f1 = float(explicit_varroa_f1)
+        else:
+            varroa_id = name_to_id.get("varroa_mite", name_to_id.get("varroa"))
+            vp = _class_metric(varroa_id, p_arr)
+            vr = _class_metric(varroa_id, r_arr)
+            varroa_f1 = _compute_f1(vp, vr)
+        details["varroa_f1_hd"] = round(varroa_f1, 4)
+        if varroa_f1 < thresh:
+            failed.append(f"varroa_f1_hd={varroa_f1:.4f} < {thresh}")
+
+    # Dynamic per-class `<class_name>_map50_min` gates
+    for key, raw_thresh in gates_cfg.items():
+        if key in ("overall_map50_min", "small_pest_map50_min") or not key.endswith("_map50_min"):
+            continue
+        cls_name = key[: -len("_map50_min")]
+        if cls_name in name_to_id:
+            cls_ap50 = _class_metric(name_to_id[cls_name], ap50_arr)
+            thresh = float(raw_thresh)
+            details[f"{cls_name}_map50"] = round(cls_ap50, 4)
+            if cls_ap50 < thresh:
+                failed.append(f"{cls_name}_map50={cls_ap50:.4f} < {thresh}")
 
     return GateEvaluationReport(
         overall_map50=round(overall_map50, 4),
@@ -562,6 +864,7 @@ def evaluate_release_gates(
         small_pest_map50=round(small_pest_map50, 4),
         passed_all_gates=(len(failed) == 0),
         failed_checks=tuple(failed),
+        details=details,
     )
 
 
@@ -576,7 +879,7 @@ def build_trainer_overrides(
     """Maps varroa_queen_yolo_p2.yaml into Ultralytics trainer arguments."""
     stage_key = "stage1_base" if stage == "stage1" else "stage2_kenya_finetune"
     st = cfg["training"][stage_key]
-    aug = cfg["augmentation"]
+    aug = _get_aug_cfg(cfg)
     loss_cfg = cfg["loss"]
     inf_cfg = cfg["inference"]
     model_cfg = cfg["model"]
@@ -660,8 +963,8 @@ def run_dry_run_unit_check(cfg: Dict[str, Any]) -> int:
         return 1
 
     nc = int(cfg["nc"])
-    raw_w = cfg["loss"]["per_class_weights"]
-    weights = torch.tensor([float(raw_w[i]) for i in range(nc)], dtype=torch.float32)
+    weight_vec = _resolve_per_class_weights(cfg["loss"], nc=nc, class_names=cfg.get("names"))
+    weights = torch.tensor(weight_vec, dtype=torch.float32)
 
     logits = torch.zeros((2, 128, nc), dtype=torch.float32, requires_grad=True)
     targets = torch.zeros((2, 128, nc), dtype=torch.float32)
@@ -790,7 +1093,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         iou=float(cfg["inference"].get("nms_iou", 0.45)),
         device=args.device,
     )
-    report = evaluate_release_gates(val_metrics, cfg["release_gates"])
+    report = evaluate_release_gates(
+        val_metrics,
+        cfg["release_gates"],
+        class_names=cfg.get("names"),
+    )
 
     exported_onnx: Optional[str] = None
     if args.export_onnx and report.passed_all_gates:
@@ -813,6 +1120,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         passed_all_gates=report.passed_all_gates,
         failed_checks=report.failed_checks,
         exported_onnx_path=exported_onnx,
+        details=report.details,
     )
     report_path = args.project / f"{args.stage}_release_gate_report.json"
     report_path.write_text(json.dumps(asdict(final_report), indent=2), encoding="utf-8")

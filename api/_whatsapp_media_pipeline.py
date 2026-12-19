@@ -353,7 +353,7 @@ META_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
         ),
         "body_preview_sw": (
             "TAHADHARI YA KUHAMA ({{1}}): Hatari ya Kuhama kwa Msongo ({{2}}). "
-            "USIGAWE mzinga! Maelezo: {{3}}. Hatua: {{4}}."
+            "USIGAWE mzinga. Maelezo: {{3}}. Hatua: {{4}}."
         ),
         "variables": [
             "hive_name",
@@ -371,9 +371,40 @@ META_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
 }
 
 
-def get_meta_utility_template(template_name: str) -> Optional[Dict[str, Any]]:
-    """Return a Meta-approved Utility template definition by exact name."""
+CANONICAL_UTILITY_TEMPLATE_ALIASES: Dict[str, str] = {
+    "ceba_hive_critical_alert": "hive_critical_alert",
+    "ceba_daily_apiary_brief": "daily_apiary_brief",
+    "ceba_inspection_reminder": "inspection_reminder",
+    "ceba_harvest_ready": "harvest_readiness",
+    "ceba_sensor_offline_warning": "sensor_offline_warning",
+    "ceba_media_diagnostic_alert": "media_diagnostic_alert",
+}
+LEGACY_TO_CANONICAL_UTILITY_TEMPLATES: Dict[str, str] = {
+    v: k for k, v in CANONICAL_UTILITY_TEMPLATE_ALIASES.items()
+}
+
+
+def resolve_utility_template_name(
+    template_name: str,
+    *,
+    canonical: bool = False,
+) -> str:
+    """Resolve between canonical `ceba_*` template names and `META_UTILITY_TEMPLATES` keys."""
     key = (template_name or "").strip().lower()
+    if not key:
+        return ""
+    if canonical:
+        if key in CANONICAL_UTILITY_TEMPLATE_ALIASES:
+            return key
+        return LEGACY_TO_CANONICAL_UTILITY_TEMPLATES.get(key, key)
+    if key in META_UTILITY_TEMPLATES:
+        return key
+    return CANONICAL_UTILITY_TEMPLATE_ALIASES.get(key, key)
+
+
+def get_meta_utility_template(template_name: str) -> Optional[Dict[str, Any]]:
+    """Return a Meta-approved Utility template definition by canonical (`ceba_*`) or legacy name."""
+    key = resolve_utility_template_name(template_name, canonical=False)
     tpl = META_UTILITY_TEMPLATES.get(key)
     return dict(tpl) if tpl is not None else None
 
@@ -732,24 +763,95 @@ def _is_valid_media_mime(mime_type: Optional[str]) -> bool:
     return norm.startswith(VALID_MEDIA_MIME_PREFIXES) or norm in ALLOWED_DOCUMENT_MIME_TYPES
 
 
+_META_ALLOWED_EXACT_HOSTS = frozenset({"graph.facebook.com", "lookaside.fbsbx.com"})
+_META_MAX_REDIRECT_HOPS = 3
+
+
+def _is_allowed_meta_media_url(url: str) -> bool:
+    """Strict HTTPS-only SSRF allowlist for Meta WhatsApp Cloud API media endpoints."""
+    import ipaddress
+    from urllib.parse import urlparse
+
+    raw = (url or "").strip()
+    if not raw or not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(raw)
+        port = parsed.port
+    except Exception:
+        return False
+    if (parsed.scheme or "").lower() != "https":
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if port is not None and port != 443:
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or not host.isascii():
+        return False
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local") or host.endswith(".internal"):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    if host in _META_ALLOWED_EXACT_HOSTS:
+        return True
+    if host.endswith(".fbsbx.com") and len(host) > len(".fbsbx.com") and not host.startswith("."):
+        return True
+    return False
+
+
+async def _meta_get_with_safe_redirects(
+    client: httpx.AsyncClient,
+    url: str,
+    headers: Dict[str, str],
+    *,
+    max_hops: int = _META_MAX_REDIRECT_HOPS,
+) -> Tuple[Optional[httpx.Response], Optional[str]]:
+    """Perform HTTPS-only GET with `follow_redirects=False` and manual allowlisted redirect validation."""
+    current_url = url
+    for hop in range(max_hops + 1):
+        if not _is_allowed_meta_media_url(current_url):
+            return None, f"Blocked disallowed Meta media URL: {current_url}"
+        resp = await client.get(current_url, headers=headers, follow_redirects=False)
+        if resp.status_code in (301, 302, 303, 307, 308):
+            if hop >= max_hops:
+                return None, f"Meta media exceeded max redirects ({max_hops})"
+            loc = (resp.headers.get("location") or "").strip()
+            if not loc or not _is_allowed_meta_media_url(loc):
+                return None, "Blocked Meta media redirect to disallowed URL"
+            current_url = loc
+            continue
+        return resp, None
+    return None, "Meta media redirect limit exceeded"
+
+
 async def download_meta_media(
     media_id: str,
     access_token: Optional[str] = None,
-    api_version: str = "v21.0",
+    api_version: str = "v27.0",
     max_bytes: int = 10 * 1024 * 1024,
     client: Optional[httpx.AsyncClient] = None,
 ) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
     """
     Download a WhatsApp Cloud API media object safely:
       1. `GET https://graph.facebook.com/{api_version}/{media_id}`
-      2. Validate MIME prefix (`image/`, `audio/`) & optional `file_size <= max_bytes`
-      3. Download binary `url` with Bearer token, enforcing `max_bytes` & MIME prefix.
+      2. Validate MIME prefix (`image/`, `audio/`, document) & optional `file_size <= max_bytes`
+      3. Download binary `url` with Bearer token, strict SSRF allowlist & `follow_redirects=False`.
 
     Returns `(media_bytes, mime_type, error_message)`.
     """
     clean_id = (media_id or "").strip()
     if not clean_id:
         return None, None, "Missing Meta media_id"
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,128}", clean_id):
+        return None, None, "Invalid Meta media_id"
+
+    clean_ver = (api_version or "v27.0").strip("/") or "v27.0"
+    if not re.fullmatch(r"v\d+(?:\.\d+)?", clean_ver):
+        return None, None, f"Invalid Meta API version: {api_version}"
 
     token = (
         access_token
@@ -764,12 +866,16 @@ async def download_meta_media(
         return None, None, "Invalid max_bytes limit"
 
     headers = {"Authorization": f"Bearer {token}"}
-    meta_url = f"https://graph.facebook.com/{api_version.strip('/')}/{clean_id}"
+    meta_url = f"https://graph.facebook.com/{clean_ver}/{clean_id}"
+    if not _is_allowed_meta_media_url(meta_url):
+        return None, None, "Disallowed Meta metadata URL"
 
     owns_client = client is None
-    active_client = client if client is not None else httpx.AsyncClient(timeout=20.0)
+    active_client = client if client is not None else httpx.AsyncClient(timeout=20.0, follow_redirects=False)
     try:
-        meta_resp = await active_client.get(meta_url, headers=headers)
+        meta_resp, meta_err = await _meta_get_with_safe_redirects(active_client, meta_url, headers)
+        if meta_err or meta_resp is None:
+            return None, None, meta_err or "Meta media metadata request failed"
         if meta_resp.status_code != 200:
             return None, None, f"Meta media metadata HTTP {meta_resp.status_code}"
 
@@ -781,6 +887,8 @@ async def download_meta_media(
         meta_mime = _normalize_mime_type(meta_json.get("mime_type"))
         if not download_url:
             return None, meta_mime, "Meta media metadata missing download url"
+        if not _is_allowed_meta_media_url(download_url):
+            return None, meta_mime, f"Blocked disallowed Meta media download URL: {download_url}"
 
         if meta_mime and not _is_valid_media_mime(meta_mime):
             return None, meta_mime, f"Unsupported media MIME type: {meta_mime}"
@@ -797,7 +905,9 @@ async def download_meta_media(
             except (TypeError, ValueError):
                 pass
 
-        bin_resp = await active_client.get(download_url, headers=headers)
+        bin_resp, bin_err = await _meta_get_with_safe_redirects(active_client, download_url, headers)
+        if bin_err or bin_resp is None:
+            return None, meta_mime, bin_err or "Meta media binary download failed"
         if bin_resp.status_code != 200:
             return None, meta_mime, f"Meta media binary download HTTP {bin_resp.status_code}"
 

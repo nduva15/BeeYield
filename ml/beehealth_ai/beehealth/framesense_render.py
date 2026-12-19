@@ -29,38 +29,41 @@ except ImportError:  # pragma: no cover
     _FS_COLORS = {}
 
 FALLBACK_CELL_CLASS_COLORS: Dict[str, str] = {
-    "capped_worker_brood": "#ec4899",  # Magenta / pink
-    "open_larvae": "#a855f7",          # Purple
-    "eggs": "#3b82f6",                 # Blue
-    "drone_brood": "#f97316",          # Orange
-    "capped_honey": "#eab308",         # Amber gold
-    "nectar": "#fde047",               # Bright yellow
-    "bee_bread_pollen": "#22c55e",     # Green
-    "empty_cell": "#06b6d4",           # Cyan / teal
-    "unread": "#64748b",               # Slate gray
+    "capped_worker_brood": "#CC79A7",  # Okabe-Ito Reddish Purple (Capped Brood)
+    "open_larvae": "#56B4E9",          # Okabe-Ito Sky Blue (Open Larvae)
+    "eggs": "#0072B2",                 # Okabe-Ito Blue (Eggs)
+    "drone_brood": "#E69F00",          # Okabe-Ito Orange (Drone Brood)
+    "capped_honey": "#F0E442",         # Okabe-Ito Yellow (Food Stores)
+    "nectar": "#F0E442",               # Okabe-Ito Yellow (Food Stores)
+    "bee_bread_pollen": "#009E73",     # Okabe-Ito Bluish Green (Pollen Stores)
+    "empty_cell": "#94A3B8",           # Neutral Slate (Empty Comb)
+    "unread": "#64748B",               # Slate gray
 }
 
 CELL_CLASS_COLORS: Dict[str, str] = {**FALLBACK_CELL_CLASS_COLORS, **_FS_COLORS}
 
-_LEGEND_CELL_ITEMS: Tuple[Tuple[str, str], ...] = (
-    ("capped_worker_brood", "Brood"),
-    ("open_larvae", "Larvae"),
-    ("eggs", "Eggs"),
-    ("drone_brood", "Drone"),
-    ("capped_honey", "Honey"),
-    ("nectar", "Nectar"),
-    ("bee_bread_pollen", "Pollen"),
-    ("empty_cell", "Empty"),
+_LEGEND_CELL_ITEMS: Tuple[Tuple[str, str, str], ...] = (
+    ("capped_worker_brood", "Brood", "circle"),
+    ("open_larvae", "Larvae", "ring"),
+    ("eggs", "Eggs", "diamond"),
+    ("drone_brood", "Drone", "square"),
+    ("capped_honey", "Stores", "triangle"),
+    ("bee_bread_pollen", "Pollen", "diamond"),
+    ("empty_cell", "Empty", "outline"),
 )
 
 _ISSUE_RED = "#FF2E2E"
-_QUEEN_AMBER = "#FFB800"
+_ISSUE_VERMILION = "#D55E00"
+_HALO_DARK = "#0F172A"
+_QUEEN_PURPLE = "#9333EA"
+_QUEEN_PURPLE_DARK = "#7E22CE"
 _BEE_CYAN = "#00E5FF"
 _BEE_WHITE = "#FFFFFF"
 _OCCLUDED_SLATE = (71, 85, 105)  # slate-600 tint
 
-_MAX_WHATSAPP_DIM = 4096
-_MAX_WHATSAPP_BYTES = 400 * 1024  # 400 KB adaptive WhatsApp cap (PRD-15)
+_MAX_WHATSAPP_DIM = 1920
+_TARGET_WHATSAPP_BYTES = 750 * 1024
+_MAX_WHATSAPP_BYTES = 5 * 1024 * 1024  # 5 MB Meta WhatsApp Cloud API cap
 
 
 def _hex_to_rgba(hex_color: str, alpha: int = 255) -> Tuple[int, int, int, int]:
@@ -112,11 +115,15 @@ def _ensure_rgb_uint8(frame_rgb: np.ndarray) -> np.ndarray:
     elif arr.ndim != 3 or arr.shape[2] != 3:
         raise ValueError(f"Expected HxW or HxWx3/4 image array, got shape {arr.shape}")
 
+    if arr.shape[0] <= 0 or arr.shape[1] <= 0:
+        raise ValueError("Image dimensions must be positive")
+
     if np.issubdtype(arr.dtype, np.floating):
-        max_val = float(np.nanmax(arr)) if arr.size else 0.0
-        if max_val <= 1.0:
+        finite_mask = np.isfinite(arr)
+        max_val = float(arr[finite_mask].max()) if finite_mask.any() else 0.0
+        if 0.0 < max_val <= 1.0:
             arr = arr * 255.0
-        arr = np.clip(np.nan_to_num(arr, nan=0.0), 0.0, 255.0).astype(np.uint8)
+        arr = np.clip(np.nan_to_num(arr, nan=0.0, posinf=255.0, neginf=0.0), 0.0, 255.0).astype(np.uint8)
     else:
         arr = np.clip(arr, 0, 255).astype(np.uint8)
     return arr.copy()
@@ -133,6 +140,14 @@ def _to_finite_float(value: Any) -> Optional[float]:
     if not math.isfinite(num):
         return None
     return num
+
+
+def _to_nonneg_int(value: Any, default: int = 0) -> int:
+    """Safely convert `value` to a non-negative int, falling back to `default`."""
+    num = _to_finite_float(value)
+    if num is None or num < 0.0:
+        return default
+    return int(round(num))
 
 
 def _is_finite_num(value: Any) -> bool:
@@ -344,22 +359,41 @@ def _apply_occluded_tint(base_rgba: Image.Image, occluded_mask: np.ndarray) -> I
 
 def _encode_jpeg_under_limit(
     img_rgb: Image.Image,
-    quality: int = 82,
+    quality: int = 88,
     max_bytes: int = _MAX_WHATSAPP_BYTES,
+    target_bytes: int = _TARGET_WHATSAPP_BYTES,
 ) -> bytes:
-    q = max(55, min(95, int(quality)))
+    """
+    Encodes 8-bit sRGB JPEG targeting 350-750 KB via quality ladder
+    (88 -> 82 -> 76 -> 70 -> 64 -> 58), falling back to <= 5 MB hard cap
+    and progressive downscaling only if exceeding `max_bytes`.
+    """
+    q_num = _to_finite_float(quality)
+    q = max(58, min(95, int(round(q_num)) if q_num is not None else 88))
     candidates: List[int] = []
-    for cq in (q, min(q, 80), 74, 68, 62, 55):
-        if cq not in candidates:
+    for cq in (88, 82, 76, 70, 64, 58):
+        if cq <= q and cq not in candidates:
             candidates.append(cq)
+    if not candidates:
+        candidates = [88, 82, 76, 70, 64, 58]
+    elif q not in candidates and q > 88:
+        candidates = [q] + candidates
+
+    best_under_max: Optional[bytes] = None
     data = b""
     for candidate_q in candidates:
         buf = io.BytesIO()
         img_rgb.save(buf, format="JPEG", quality=candidate_q, optimize=True)
         data = buf.getvalue()
-        if len(data) <= max_bytes:
+        if len(data) <= target_bytes:
             return data
-    # Adaptive resize fallback at quality=55 when full resolution exceeds max_bytes
+        if len(data) <= max_bytes:
+            best_under_max = data
+
+    if best_under_max is not None:
+        return best_under_max
+
+    # Progressive resize fallback only if > max_bytes (5 MB)
     w, h = img_rgb.size
     for scale in (0.85, 0.72, 0.60, 0.48, 0.36):
         small = img_rgb.resize(
@@ -367,11 +401,80 @@ def _encode_jpeg_under_limit(
             Image.Resampling.LANCZOS,
         )
         buf = io.BytesIO()
-        small.save(buf, format="JPEG", quality=55, optimize=True)
+        small.save(buf, format="JPEG", quality=58, optimize=True)
         data = buf.getvalue()
         if len(data) <= max_bytes:
             return data
     return data
+
+
+def _draw_dashed_rect(
+    draw: ImageDraw.ImageDraw,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    outline: Tuple[int, int, int, int],
+    width: int = 2,
+    dash_len: float = 8.0,
+    gap_len: float = 5.0,
+) -> None:
+    """Draws a crisp dashed rectangle outline without OpenCV."""
+    step = max(2.0, dash_len + gap_len)
+    for sx, sy, ex, ey in (
+        (x1, y1, x2, y1),
+        (x2, y1, x2, y2),
+        (x2, y2, x1, y2),
+        (x1, y2, x1, y1),
+    ):
+        dx = ex - sx
+        dy = ey - sy
+        length = math.hypot(dx, dy)
+        if length < 1.0:
+            continue
+        ux, uy = dx / length, dy / length
+        pos = 0.0
+        while pos < length:
+            seg_end = min(length, pos + dash_len)
+            draw.line(
+                [(sx + ux * pos, sy + uy * pos), (sx + ux * seg_end, sy + uy * seg_end)],
+                fill=outline,
+                width=width,
+            )
+            pos += step
+
+
+def _draw_cell_shape(
+    draw: ImageDraw.ImageDraw,
+    cls_name: str,
+    cx: float,
+    cy: float,
+    r: float,
+    fill_rgba: Tuple[int, int, int, int],
+    outline_rgba: Tuple[int, int, int, int],
+) -> None:
+    """Shape encoding across cell classes for colorblind/sunlight legibility."""
+    key = cls_name.strip().lower()
+    if key in ("open_larvae", "healthy_larva"):
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=outline_rgba, width=2)
+    elif key in ("eggs", "egg"):
+        dr = max(2.5, r * 0.75)
+        draw.polygon([(cx, cy - dr), (cx + dr, cy), (cx, cy + dr), (cx - dr, cy)], fill=fill_rgba, outline=outline_rgba)
+        draw.line([(cx - dr, cy), (cx + dr, cy)], fill=outline_rgba, width=1)
+        draw.line([(cx, cy - dr), (cx, cy + dr)], fill=outline_rgba, width=1)
+    elif key == "drone_brood":
+        sr = max(3.5, r * 1.15)
+        draw.rectangle([cx - sr, cy - sr, cx + sr, cy + sr], fill=fill_rgba, outline=outline_rgba, width=2)
+    elif key in ("capped_honey", "nectar", "nectar_honey_cell"):
+        tr = max(3.5, r * 1.05)
+        draw.polygon([(cx, cy - tr), (cx + tr, cy + tr * 0.8), (cx - tr, cy + tr * 0.8)], fill=fill_rgba, outline=outline_rgba)
+    elif key in ("bee_bread_pollen", "pollen_cell"):
+        dr = max(3.5, r * 1.05)
+        draw.polygon([(cx, cy - dr), (cx + dr, cy), (cx, cy + dr), (cx - dr, cy)], fill=fill_rgba, outline=outline_rgba)
+    elif key in ("empty_cell", "empty"):
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=outline_rgba, width=1)
+    else:
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill_rgba, outline=outline_rgba, width=1)
 
 
 def render_framesense_overlay(
@@ -380,20 +483,22 @@ def render_framesense_overlay(
     *,
     issues: Sequence[dict] = (),
     occluded_mask: Optional[np.ndarray] = None,
-    max_dim: int = 1280,
-    quality: int = 82,
+    max_dim: int = _MAX_WHATSAPP_DIM,
+    quality: int = 88,
     show_badge: bool = True,
     show_legend: bool = True,
     bee_render_style: str = "centroid",
     pipeline_mode: Optional[str] = None,
 ) -> bytes:
     """
-    Renders a 3-layer FrameSense composite onto an 8-bit RGB copy of `frame_rgb`
-    and encodes JPEG bytes adaptively capped at <= 400 KB and max edge <= min(max_dim, 4096).
+    Renders a 3-layer FrameSense composite onto an 8-bit sRGB copy of `frame_rgb`
+    using the Okabe-Ito 6-group sunlight/colorblind-safe palette, dual high-contrast
+    halos, and shape encoding, capped at <= 1,920 px and <= 5 MB (350-750 KB target).
     """
     rgb = _ensure_rgb_uint8(frame_rgb)
     orig_h, orig_w = rgb.shape[:2]
-    cap_dim = max(128, min(int(max_dim), _MAX_WHATSAPP_DIM))
+    dim_num = _to_finite_float(max_dim)
+    cap_dim = max(128, min(int(round(dim_num)) if dim_num is not None else _MAX_WHATSAPP_DIM, _MAX_WHATSAPP_DIM))
 
     base_img = Image.fromarray(rgb, mode="RGB")
     if max(orig_w, orig_h) > cap_dim:
@@ -466,7 +571,7 @@ def render_framesense_overlay(
             if cx + r < 0.0 or cx - r > dst_w or cy + r < 0.0 or cy - r > dst_h:
                 continue
 
-            d_cells.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill_rgba, outline=outline_rgba, width=1)
+            _draw_cell_shape(d_cells, cls_name, cx, cy, r, fill_rgba, outline_rgba)
         canvas = Image.alpha_composite(canvas, layer_cells)
 
     # ------------------------------------------------------------------
@@ -514,7 +619,7 @@ def render_framesense_overlay(
         canvas = Image.alpha_composite(canvas, layer_bees)
 
     # ------------------------------------------------------------------
-    # Layer 3: Issues (#FF2E2E red) & Queen Cells (#FFB800 amber)
+    # Layer 3: Threats/Issues (Dual Halo + Crosshair/Triangle) & Queen Cells (#9333EA/#7E22CE Dashed + Crown)
     # ------------------------------------------------------------------
     queen_cells = list(_get_field(result, "queen_cells", default=()) or ())
     issue_list = list(issues or ())
@@ -525,9 +630,12 @@ def render_framesense_overlay(
         layer_issues = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
         d_issues = ImageDraw.Draw(layer_issues, "RGBA")
 
-        amber_rgba = _hex_to_rgba(_QUEEN_AMBER, alpha=255)
-        amber_fill = _hex_to_rgba(_QUEEN_AMBER, alpha=40)
+        halo_dark_rgba = _hex_to_rgba(_HALO_DARK, alpha=235)
+        purple_rgba = _hex_to_rgba(_QUEEN_PURPLE, alpha=255)
+        purple_dark_rgba = _hex_to_rgba(_QUEEN_PURPLE_DARK, alpha=245)
+        purple_fill = _hex_to_rgba(_QUEEN_PURPLE, alpha=40)
         red_rgba = _hex_to_rgba(_ISSUE_RED, alpha=255)
+        vermilion_rgba = _hex_to_rgba(_ISSUE_VERMILION, alpha=255)
         red_fill = _hex_to_rgba(_ISSUE_RED, alpha=45)
 
         for q in queen_cells:
@@ -535,18 +643,28 @@ def render_framesense_overlay(
             if extracted is None:
                 continue
             (x1, y1, x2, y2), _ = extracted
-            kind = _format_label_with_confidence(
-                str(_get_field(q, "kind", "label", "type", default="queen_cell")).replace("_", " ").title(),
-                q,
+            raw_kind = str(_get_field(q, "kind", "label", "type", default="queen_cell"))
+            crown_kind = f"[Crown] {raw_kind.replace('_', ' ').title()}"
+            label_text = _format_label_with_confidence(crown_kind, q)
+            d_issues.rectangle([x1, y1, x2, y2], fill=purple_fill)
+            ox1, oy1 = max(0.0, x1 - 2.0), max(0.0, y1 - 2.0)
+            ox2, oy2 = min(float(dst_w), x2 + 2.0), min(float(dst_h), y2 + 2.0)
+            _draw_dashed_rect(d_issues, ox1, oy1, ox2, oy2, halo_dark_rgba, width=stroke_issue + 2)
+            _draw_dashed_rect(d_issues, x1, y1, x2, y2, purple_rgba, width=stroke_issue)
+            cx_tag = min(float(dst_w - 6), max(6.0, x2 - 6.0))
+            cy_tag = min(float(dst_h - 6), max(6.0, y1 + 6.0))
+            d_issues.polygon(
+                [(cx_tag, cy_tag - 5), (cx_tag + 5, cy_tag), (cx_tag, cy_tag + 5), (cx_tag - 5, cy_tag)],
+                fill=purple_rgba,
+                outline=(255, 255, 255, 240),
             )
-            d_issues.rectangle([x1, y1, x2, y2], fill=amber_fill, outline=amber_rgba, width=stroke_issue)
             _draw_pill_label(
                 d_issues,
                 x1,
                 y1,
-                kind,
-                bg_rgba=_hex_to_rgba(_QUEEN_AMBER, alpha=240),
-                fg_rgba=(15, 23, 42, 255),
+                label_text,
+                bg_rgba=purple_dark_rgba,
+                fg_rgba=(255, 255, 255, 255),
                 font=pill_font,
                 canvas_w=dst_w,
                 canvas_h=dst_h,
@@ -559,7 +677,20 @@ def render_framesense_overlay(
             (x1, y1, x2, y2), _ = extracted
             raw_label = str(_get_field(iss, "label", "type", "kind", "name", "category", default="Issue"))
             label = _format_label_with_confidence(raw_label.replace("_", " ").title(), iss)
-            d_issues.rectangle([x1, y1, x2, y2], fill=red_fill, outline=red_rgba, width=stroke_issue + 1)
+            ox1, oy1 = max(0.0, x1 - 2.0), max(0.0, y1 - 2.0)
+            ox2, oy2 = min(float(dst_w), x2 + 2.0), min(float(dst_h), y2 + 2.0)
+            d_issues.rectangle([x1, y1, x2, y2], fill=red_fill)
+            d_issues.rectangle([ox1, oy1, ox2, oy2], outline=halo_dark_rgba, width=stroke_issue + 3)
+            d_issues.rectangle([x1, y1, x2, y2], outline=red_rgba, width=stroke_issue + 1)
+            icx = (x1 + x2) * 0.5
+            icy = (y1 + y2) * 0.5
+            arm = max(5.0, min(14.0, min(x2 - x1, y2 - y1) * 0.25))
+            d_issues.line([(icx - arm, icy), (icx + arm, icy)], fill=vermilion_rgba, width=2)
+            d_issues.line([(icx, icy - arm), (icx, icy + arm)], fill=vermilion_rgba, width=2)
+            d_issues.polygon(
+                [(icx, icy - arm * 0.7), (icx + arm * 0.6, icy + arm * 0.5), (icx - arm * 0.6, icy + arm * 0.5)],
+                outline=(255, 255, 255, 235),
+            )
             _draw_pill_label(
                 d_issues,
                 x1,
@@ -577,8 +708,8 @@ def render_framesense_overlay(
     # ------------------------------------------------------------------
     # Chrome: Top Summary Badge Bar & Bottom Compact Legend Strip
     # ------------------------------------------------------------------
-    cell_count = int(_get_field(result, "total_cells_detected", default=len(cells)))
-    bee_count = int(_get_field(result, "total_bees", default=len(bee_boxes)))
+    cell_count = _to_nonneg_int(_get_field(result, "total_cells_detected"), default=len(cells))
+    bee_count = _to_nonneg_int(_get_field(result, "total_bees"), default=len(bee_boxes))
     issue_count = len(issue_list) + len(queen_cells)
 
     if show_badge or show_legend:
@@ -589,7 +720,7 @@ def render_framesense_overlay(
             mode_key = str(pipeline_mode or "").strip().lower()
             core_badge = f"Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: {issue_count}"
             if mode_key == "mode_a":
-                badge_text = f"Mode A Std (<1600px) | Varroa/Eggs: LOW RES | {core_badge}"
+                badge_text = f"Mode A (<1600px) | Varroa/Eggs: LOW RES | {core_badge}"
             elif mode_key == "mode_b":
                 badge_text = f"Mode B HD | {core_badge}"
             else:
@@ -620,12 +751,12 @@ def render_framesense_overlay(
             d_ui.text((tx, ty), badge_text, fill=(255, 255, 255, 255), font=badge_font)
 
         if show_legend:
-            legend_items: List[Tuple[str, str]] = [
-                (CELL_CLASS_COLORS[k], lbl) for k, lbl in _LEGEND_CELL_ITEMS
+            legend_items: List[Tuple[str, str, str]] = [
+                (CELL_CLASS_COLORS[k], lbl, shp) for k, lbl, shp in _LEGEND_CELL_ITEMS
             ] + [
-                (_BEE_CYAN, "Bees"),
-                (_ISSUE_RED, "Issue"),
-                (_QUEEN_AMBER, "Queen"),
+                (_BEE_CYAN, "Bees", "ring"),
+                (_ISSUE_RED, "Issue", "triangle"),
+                (_QUEEN_PURPLE, "Queen", "diamond"),
             ]
             leg_font = _load_font(max(11, int(round(dst_w / 62.0))))
             swatch_sz = max(9, int(round(leg_font.size * 0.85 if hasattr(leg_font, "size") else 10)))
@@ -633,33 +764,44 @@ def render_framesense_overlay(
             row_h = max(swatch_sz + 8, 18)
 
             # Lay out items across 1 or 2 rows inside the bottom strip
-            rows: List[List[Tuple[str, str, int]]] = [[]]
+            rows: List[List[Tuple[str, str, str, int]]] = [[]]
             cur_w = 0
             avail_w = max(100, dst_w - 24)
-            for col_hex, label in legend_items:
+            for col_hex, label, shp in legend_items:
                 lw, _ = _text_size(d_ui, label, leg_font)
                 entry_w = swatch_sz + 5 + lw
                 if rows[-1] and cur_w + item_gap + entry_w > avail_w:
                     rows.append([])
                     cur_w = 0
-                rows[-1].append((col_hex, label, entry_w))
+                rows[-1].append((col_hex, label, shp, entry_w))
                 cur_w = entry_w if cur_w == 0 else cur_w + item_gap + entry_w
 
             strip_h = len(rows) * row_h + 10
             sy1 = max(0, dst_h - strip_h)
             d_ui.rectangle([0, sy1, dst_w, dst_h], fill=(15, 23, 42, 205))
             for r_idx, row in enumerate(rows):
-                total_rw = sum(e[2] for e in row) + item_gap * max(0, len(row) - 1)
+                total_rw = sum(e[3] for e in row) + item_gap * max(0, len(row) - 1)
                 cx = max(10, (dst_w - total_rw) // 2)
                 cy = sy1 + 5 + r_idx * row_h
-                for col_hex, label, entry_w in row:
+                for col_hex, label, shp, entry_w in row:
                     sy_box = cy + (row_h - swatch_sz) // 2
-                    d_ui.rectangle(
-                        [cx, sy_box, cx + swatch_sz, sy_box + swatch_sz],
-                        fill=_hex_to_rgba(col_hex, alpha=245),
-                        outline=(255, 255, 255, 160),
-                        width=1,
-                    )
+                    mid_x = cx + swatch_sz * 0.5
+                    mid_y = sy_box + swatch_sz * 0.5
+                    fill_c = _hex_to_rgba(col_hex, alpha=245)
+                    out_c = (255, 255, 255, 190)
+                    if shp == "circle":
+                        d_ui.ellipse([cx, sy_box, cx + swatch_sz, sy_box + swatch_sz], fill=fill_c, outline=out_c, width=1)
+                    elif shp == "ring":
+                        d_ui.ellipse([cx, sy_box, cx + swatch_sz, sy_box + swatch_sz], outline=fill_c, width=2)
+                    elif shp == "outline":
+                        d_ui.ellipse([cx, sy_box, cx + swatch_sz, sy_box + swatch_sz], outline=fill_c, width=1)
+                    elif shp == "diamond":
+                        hr = swatch_sz * 0.5
+                        d_ui.polygon([(mid_x, mid_y - hr), (mid_x + hr, mid_y), (mid_x, mid_y + hr), (mid_x - hr, mid_y)], fill=fill_c, outline=out_c)
+                    elif shp == "triangle":
+                        d_ui.polygon([(mid_x, sy_box), (cx + swatch_sz, sy_box + swatch_sz), (cx, sy_box + swatch_sz)], fill=fill_c, outline=out_c)
+                    else:
+                        d_ui.rectangle([cx, sy_box, cx + swatch_sz, sy_box + swatch_sz], fill=fill_c, outline=out_c, width=1)
                     _, lh = _text_size(d_ui, label, leg_font)
                     d_ui.text(
                         (cx + swatch_sz + 4, cy + (row_h - lh) // 2 - 1),

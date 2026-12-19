@@ -26,8 +26,8 @@ const PRIMARY_HIVE_ID = "hive-kib-001";
  * @property {string} connection_type - "bluetooth_le" | "cloud_proxy" | "disconnected"
  * @property {number} rssi_dbm
  * @property {number} battery_percentage
- * @property {string} last_report - ISO timestamp e.g. "2026-09-30T19:50:00"
- * @property {string} last_measurement - ISO timestamp e.g. "2026-09-30T19:00:00"
+ * @property {string} last_report - UTC ISO-8601 timestamp ending in "Z"
+ * @property {string} last_measurement - UTC ISO-8601 timestamp ending in "Z"
  * @property {string} hardware_version
  * @property {string} software_version
  * @property {"fully_synced" | "syncing" | "desynced" | "searching"} sync_status
@@ -225,7 +225,7 @@ class ApisenseSyncManager {
       raw_bytes: Array.from(new Uint8Array(dataView.buffer))
     };
 
-    const nowIso = new Date().toISOString().slice(0, 19);
+    const nowIso = new Date().toISOString();
 
     // 1. Standard Bluetooth SIG Battery Service Characteristic: 0x2A19
     if (uuidStr.includes("2a19") || uuidStr === "battery_level" || uuidStr === "10777") {
@@ -273,7 +273,7 @@ class ApisenseSyncManager {
         try {
           const epochSec = dataView.getUint32(2, true); // Little endian
           if (epochSec > 1500000000 && epochSec < 2100000000) {
-            result.last_measurement = new Date(epochSec * 1000).toISOString().slice(0, 19);
+            result.last_measurement = new Date(epochSec * 1000).toISOString();
           }
         } catch {}
       }
@@ -282,7 +282,7 @@ class ApisenseSyncManager {
         try {
           const epochSecReport = dataView.getUint32(6, true);
           if (epochSecReport > 1500000000 && epochSecReport < 2100000000) {
-            result.last_report = new Date(epochSecReport * 1000).toISOString().slice(0, 19);
+            result.last_report = new Date(epochSecReport * 1000).toISOString();
           }
         } catch {}
       }
@@ -424,14 +424,14 @@ class ApisenseSyncManager {
       } catch {}
 
       // Update confirmed state
-      const nowIso = new Date().toISOString().slice(0, 19);
+      const nowIso = new Date().toISOString();
       const updatedState = {
         serial_number: targetSerial,
         connection_type: "bluetooth_le",
         rssi_dbm: detectedRssi,
         battery_percentage: batteryPct,
         last_report: nowIso,
-        last_measurement: "2026-09-30T19:00:00",
+        last_measurement: nowIso,
         hardware_version: hwVersion,
         software_version: swVersion,
         sync_status: "fully_synced",
@@ -485,14 +485,15 @@ class ApisenseSyncManager {
       }
 
       // If backend endpoint returned verified payload, use it
+      const nowUtcIso = new Date().toISOString();
       if (data && data.serial_number) {
         const mapped = {
           serial_number: data.serial_number || serialNumber,
           connection_type: data.connection_type || "cloud_proxy",
           rssi_dbm: Number(data.rssi_dbm ?? -70),
           battery_percentage: Number(data.battery_percentage ?? 42),
-          last_report: data.last_report || "2026-09-30T19:50:00",
-          last_measurement: data.last_measurement || "2026-09-30T19:00:00",
+          last_report: data.last_report || nowUtcIso,
+          last_measurement: data.last_measurement || nowUtcIso,
           hardware_version: data.hardware_version || "4.1.0",
           software_version: data.software_version || "1.8.8",
           sync_status: "fully_synced",
@@ -509,8 +510,8 @@ class ApisenseSyncManager {
           connection_type: "bluetooth_le",
           rssi_dbm: -70,
           battery_percentage: 42,
-          last_report: "2026-09-30T19:50:00",
-          last_measurement: "2026-09-30T19:00:00",
+          last_report: nowUtcIso,
+          last_measurement: nowUtcIso,
           hardware_version: "4.1.0",
           software_version: "1.8.8",
           sync_status: "fully_synced",
@@ -585,6 +586,7 @@ class ApisenseSyncManager {
     }
 
     /** @type {ApisenseDeviceState} */
+    const nowUtcIso = new Date().toISOString();
     const newDevice = {
       serial_number: serialNumber,
       hive_id: hiveId,
@@ -592,8 +594,8 @@ class ApisenseSyncManager {
       connection_type: "bluetooth_le",
       rssi_dbm: -70 - (nextNum % 8),
       battery_percentage: Math.max(35, 42 - (nextNum % 15)),
-      last_report: "2026-09-30T19:50:00",
-      last_measurement: "2026-09-30T19:00:00",
+      last_report: nowUtcIso,
+      last_measurement: nowUtcIso,
       hardware_version: "4.1.0",
       software_version: "1.8.8",
       sync_status: "fully_synced",

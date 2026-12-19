@@ -41,23 +41,32 @@ export function clearBackendStorage(backend: AuthBackend): void {
 }
 
 /**
- * Prevent cross-backend session mixing - FAST VERSION
- * Signs out from other backends immediately without waiting
+ * Prevent cross-backend session mixing without globally revoking shared-project sessions.
+ * Uses `{ scope: 'local' }` so clearing another client's storage key never calls
+ * GoTrue `POST /auth/v1/logout?scope=global`, which would revoke the active
+ * BeeYield Dashboard refresh token across clients/tabs sharing the same Supabase project.
  */
 export async function isolateBackendSession(targetBackend: AuthBackend): Promise<void> {
     const otherBackends: AuthBackend[] = (['shop', 'beeyield', 'ceba'] as const).filter(
         b => b !== targetBackend
     );
 
-    setTimeout(() => {
-        otherBackends.forEach(backend => {
+    await Promise.allSettled(
+        otherBackends.map(async (backend) => {
             const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
-            if (client) {
-                client.auth.signOut().catch(err => console.warn(`[Auth] Logout from ${backend} failed:`, err));
+            if (!client) return;
+            try {
+                const { data } = await client.auth.getSession();
+                if (data?.session) {
+                    await client.auth.signOut({ scope: 'local' });
+                }
+            } catch (err) {
+                console.warn(`[Auth] Local isolation cleanup for ${backend} failed:`, err);
+            } finally {
                 clearBackendStorage(backend);
             }
-        });
-    }, 50);
+        })
+    );
 }
 
 const COMMON_BREACHED_PASSWORDS = new Set([
@@ -193,7 +202,7 @@ export async function completeSignupFlow(
         // Case 1: Supabase native email confirmation is enabled (no active session or unconfirmed user)
         if (!data.session || !isEmailVerifiedUser(data.user)) {
             if (data.session) {
-                await client.auth.signOut().catch(() => {});
+                await client.auth.signOut({ scope: 'local' }).catch(() => {});
             }
             void notifySignupEmails({
                 email: cleanEmail,
@@ -218,7 +227,7 @@ export async function completeSignupFlow(
         });
 
         if (verifyDispatch.verificationRequired) {
-            await client.auth.signOut().catch(() => {});
+            await client.auth.signOut({ scope: 'local' }).catch(() => {});
             clearBackendStorage(backend);
             void notifySignupEmails({
                 email: cleanEmail,
@@ -313,7 +322,7 @@ export async function completeLoginFlow(
 
         // STRICT GATE: Block unverified accounts from signing in
         if (!isEmailVerifiedUser(data.user)) {
-            await client.auth.signOut().catch(() => {});
+            await client.auth.signOut({ scope: 'local' }).catch(() => {});
             clearBackendStorage(backend);
             return {
                 success: false,
@@ -332,7 +341,7 @@ export async function completeLoginFlow(
                 .maybeSingle();
 
             if (profileError || profileRow?.beeyield_access !== true) {
-                await client.auth.signOut().catch(() => {});
+                await client.auth.signOut({ scope: 'local' }).catch(() => {});
                 clearBackendStorage('beeyield');
                 return {
                     success: false,

@@ -349,7 +349,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             }
             const allowed = await fetchBeeYieldAccessForUser(user);
             if (!allowed) {
-                await client.auth.signOut().catch(() => {});
+                await client.auth.signOut({ scope: 'local' }).catch(() => {});
                 return platformError(
                     'This email is registered as a BeeYield Shop customer account and does not have BeeYield workspace access. Sign in at the Shop or activate a BeeYield account.'
                 );

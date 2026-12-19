@@ -42,6 +42,7 @@ logger = logging.getLogger("beeyield.whatsapp_client")
 
 META_GRAPH_API_VERSION = "v27.0"
 DEFAULT_META_GRAPH_API_VERSION = META_GRAPH_API_VERSION
+WHATSAPP_API_VERSION = META_GRAPH_API_VERSION
 
 _META_API_VERSION_RE = re.compile(r"^v\d+\.\d+$")
 _WA_ID_RE = re.compile(r"^[1-9]\d{6,14}$")
@@ -254,8 +255,14 @@ class WhatsAppClient:
             raw_version = api_version
         elif "META_GRAPH_API_VERSION" in os.environ:
             raw_version = os.environ["META_GRAPH_API_VERSION"]
+        elif "WHATSAPP_API_VERSION" in os.environ:
+            raw_version = os.environ["WHATSAPP_API_VERSION"]
         else:
-            raw_version = _get_setting("META_GRAPH_API_VERSION") or DEFAULT_META_GRAPH_API_VERSION
+            raw_version = (
+                _get_setting("META_GRAPH_API_VERSION")
+                or _get_setting("WHATSAPP_API_VERSION")
+                or DEFAULT_META_GRAPH_API_VERSION
+            )
 
         self.api_version: str = _validate_api_version(raw_version)
 
@@ -753,6 +760,7 @@ __all__ = [
     "MAX_MEDIA_REDIRECT_HOPS",
     "META_GRAPH_API_VERSION",
     "VALID_MEDIA_MIME_PREFIXES",
+    "WHATSAPP_API_VERSION",
     "WhatsAppClient",
     "_validate_meta_media_url",
     "normalize_wa_id",

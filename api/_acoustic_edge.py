@@ -10,6 +10,8 @@ Provides:
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import io
 import json
 import logging
@@ -46,6 +48,14 @@ _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
     re.IGNORECASE,
 )
+_IOT_PACKET_MAGIC_VER = 0xB516
+_IOT_PACKET_BODY_FMT = "<HQqIHhhHhHhHHHH8h6H4h40h16b4B2b"
+_IOT_PACKET_FMT = _IOT_PACKET_BODY_FMT + "H"
+_IOT_PACKET_BODY_SIZE = struct.calcsize(_IOT_PACKET_BODY_FMT)
+_IOT_PACKET_SIZE = struct.calcsize(_IOT_PACKET_FMT)
+_IOT_CLOCK_DRIFT_LIMIT_MS = 500
+_IOT_DUTY_NOMINAL_MIN = 15
+_IOT_DUTY_ESCALATED_MIN = 2
 POLLINATION_PAM_STATUS: Dict[str, Any] = {
     "available": True,
     "pam_weights_loaded": False,
@@ -940,6 +950,118 @@ async def analyze_audio_bytes(
     }
 
 
+def _crc16_ccitt(data: bytes) -> int:
+    """Pure-stdlib CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF)."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def _unpack_iot_packet_b64(packet_b64: str) -> Dict[str, Any]:
+    """Decode and strictly verify a base64-encoded 184-byte EdgeAcousticPacket."""
+    if not isinstance(packet_b64, str) or not packet_b64.strip():
+        raise ValueError("packet_b64 must be a non-empty base64 string")
+    try:
+        raw = base64.b64decode(packet_b64.strip(), validate=True)
+    except Exception as exc:
+        raise ValueError("packet_b64 is not valid base64") from exc
+    if len(raw) != _IOT_PACKET_SIZE:
+        raise ValueError(f"packet_b64 decoded length {len(raw)} != {_IOT_PACKET_SIZE} bytes")
+    body = raw[:_IOT_PACKET_BODY_SIZE]
+    expected_crc = _crc16_ccitt(body)
+    (received_crc,) = struct.unpack("<H", raw[_IOT_PACKET_BODY_SIZE:])
+    if received_crc != expected_crc:
+        raise ValueError(
+            f"packet_b64 CRC-16 mismatch (got 0x{received_crc:04X}, expected 0x{expected_crc:04X})"
+        )
+    fields = struct.unpack(_IOT_PACKET_FMT, raw)
+    magic_ver = fields[0]
+    if magic_ver != _IOT_PACKET_MAGIC_VER:
+        raise ValueError(
+            f"packet_b64 invalid magic_ver 0x{magic_ver:04X} (expected 0x{_IOT_PACKET_MAGIC_VER:04X})"
+        )
+    flatness_x10000 = fields[9]
+    clipping_bps = fields[11]
+    if flatness_x10000 > 10000 or clipping_bps > 10000:
+        raise ValueError("packet_b64 quality gate fields out of [0, 10000] bounds")
+    edge_probs_u8 = fields[89:93]
+    return {
+        "magic_ver": magic_ver,
+        "hive_id_hash": fields[1],
+        "device_rtc_utc_ms": fields[2],
+        "seq_num": fields[3],
+        "flags": fields[4],
+        "ambient_temp_c": round(fields[5] / 100.0, 2),
+        "brood_temp_c": None if fields[6] == -32768 else round(fields[6] / 100.0, 2),
+        "battery_mv": fields[7],
+        "snr_db": round(fields[8] / 100.0, 2),
+        "spectral_flatness": round(flatness_x10000 / 10000.0, 4),
+        "hnr_db": round(fields[10] / 100.0, 2),
+        "clipping_ratio": round(clipping_bps / 10000.0, 4),
+        "cicada_ratio": round(fields[12] / 100.0, 2),
+        "aci": round(fields[13] / 100.0, 2),
+        "adi": round(fields[14] / 100.0, 2),
+        "band_db": [round(v / 100.0, 2) for v in fields[15:23]],
+        "piping_summary": list(fields[23:29]),
+        "ferrari_desc": list(fields[29:33]),
+        "edge_probs": {
+            "p_low200": round(edge_probs_u8[0] / 255.0, 4),
+            "p_swarm520": round(edge_probs_u8[1] / 255.0, 4),
+            "p_pipe": round(edge_probs_u8[2] / 255.0, 4),
+            "p_abscond": round(edge_probs_u8[3] / 255.0, 4),
+        },
+        "rssi_snr_gw": list(fields[93:95]),
+        "crc16_ccitt": fields[95],
+    }
+
+
+def _parse_utc_iso(value: Any, field_name: str) -> datetime:
+    """Strictly parse a timezone-aware ISO-8601 timestamp into UTC datetime."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be a non-empty UTC ISO-8601 string")
+    raw = value.strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(raw)
+    except Exception as exc:
+        raise ValueError(f"{field_name} is not a valid ISO-8601 timestamp") from exc
+    if dt.tzinfo is None:
+        raise ValueError(f"{field_name} must include timezone offset or 'Z' (UTC)")
+    return dt.astimezone(timezone.utc)
+
+
+def _verify_apisense_hmac(raw_body: bytes, sig_header: str) -> bool:
+    """Verify X-ApiSense-Signature HMAC-SHA256 over exact raw request body."""
+    secret = (os.environ.get("APISENSE_HMAC_SECRET") or "").strip()
+    if not secret:
+        return False
+    provided = sig_header.strip()
+    if provided.lower().startswith("sha256="):
+        provided = provided[7:].strip()
+    if not provided:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.lower(), provided.lower())
+
+
+def _optional_finite_float(value: Any, field_name: str, default: float = 0.0) -> float:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field_name} must be a finite number")
+    fval = float(value)
+    if not math.isfinite(fval):
+        raise ValueError(f"{field_name} must be finite")
+    return fval
+
+
 def register_acoustic_edge_routes(app: FastAPI) -> None:
     """Mount Vercel-native edge sound model status, Ceba AI triage, and ground-truth label routes."""
 
@@ -1126,5 +1248,139 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
         return JSONResponse(
             status_code=200,
             content={"ok": False, "provider": "fallback_required", "analysis": None},
+            headers=cors,
+        )
+
+    @app.post("/api/v1/acoustic/iot-telemetry")
+    async def ingest_acoustic_iot_telemetry(request: Request):
+        cors = strict_cors_headers(request)
+        raw_body = await request.body()
+
+        sig_header = request.headers.get("X-ApiSense-Signature")
+        auth_mode = ""
+        actor_id = ""
+        if sig_header is not None:
+            if not _verify_apisense_hmac(raw_body, sig_header):
+                return JSONResponse(
+                    status_code=401,
+                    content={"ok": False, "detail": "Invalid X-ApiSense-Signature HMAC"},
+                    headers=cors,
+                )
+            auth_mode = "hmac"
+            actor_id = "apisense_hmac"
+        else:
+            user_data, err = await _require_beeyield_acoustic_user(request)
+            if err or not user_data:
+                return err
+            auth_mode = "jwt"
+            actor_id = str(user_data["id"])
+
+        client_ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+        if not check_rate_limit(f"acoustic_iot_telemetry:{actor_id}:{client_ip}", max_requests=120, window_seconds=60):
+            return JSONResponse(
+                status_code=429,
+                content={"ok": False, "detail": "Rate limit exceeded; retry in one minute"},
+                headers=cors,
+            )
+
+        try:
+            body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+        except Exception:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": "Malformed JSON payload"},
+                headers=cors,
+            )
+        if not isinstance(body, dict):
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": "JSON payload must be an object"},
+                headers=cors,
+            )
+
+        decoded_packet: Optional[Dict[str, Any]] = None
+        if body.get("packet_b64") is not None:
+            try:
+                decoded_packet = _unpack_iot_packet_b64(body["packet_b64"])
+            except ValueError as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "detail": str(exc)},
+                    headers=cors,
+                )
+
+        hive_id = str(body.get("hive_id") or "").strip() or None
+        device_id = str(body.get("device_id") or "").strip() or None
+
+        try:
+            raw_rtc = body.get("device_rtc_utc")
+            if (raw_rtc is None or str(raw_rtc).strip() == "") and decoded_packet is not None:
+                device_rtc_dt = datetime.fromtimestamp(
+                    decoded_packet["device_rtc_utc_ms"] / 1000.0, tz=timezone.utc
+                )
+            else:
+                device_rtc_dt = _parse_utc_iso(raw_rtc, "device_rtc_utc")
+
+            raw_sync_rx = body.get("sync_beacon_rx_utc")
+            raw_sync_dev = body.get("sync_device_rtc_utc")
+            has_sync_rx = raw_sync_rx is not None and str(raw_sync_rx).strip() != ""
+            has_sync_dev = raw_sync_dev is not None and str(raw_sync_dev).strip() != ""
+            if has_sync_rx != has_sync_dev:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "ok": False,
+                        "detail": "sync_beacon_rx_utc and sync_device_rtc_utc must both be provided or both omitted",
+                    },
+                    headers=cors,
+                )
+
+            clock_offset_ms: Optional[int] = None
+            if has_sync_rx and has_sync_dev:
+                sync_rx_dt = _parse_utc_iso(raw_sync_rx, "sync_beacon_rx_utc")
+                sync_dev_dt = _parse_utc_iso(raw_sync_dev, "sync_device_rtc_utc")
+                clock_offset_ms = int(round((sync_rx_dt - sync_dev_dt).total_seconds() * 1000.0))
+
+            pkt_probs = decoded_packet["edge_probs"] if decoded_packet is not None else {}
+            piping_prob = _optional_finite_float(
+                body.get("piping_prob"), "piping_prob", float(pkt_probs.get("p_pipe", 0.0))
+            )
+            swarm_prob = _optional_finite_float(
+                body.get("swarm_prob"), "swarm_prob", float(pkt_probs.get("p_swarm520", 0.0))
+            )
+            drift_z = _optional_finite_float(body.get("drift_z"), "drift_z", 0.0)
+        except ValueError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": str(exc)},
+                headers=cors,
+            )
+
+        server_rx_dt = datetime.now(timezone.utc)
+        upload_latency_ms = int(round((server_rx_dt - device_rtc_dt).total_seconds() * 1000.0))
+        clock_drift_flag = (clock_offset_ms is None) or (abs(clock_offset_ms) > _IOT_CLOCK_DRIFT_LIMIT_MS)
+
+        escalate = piping_prob >= 0.60 or swarm_prob >= 0.65 or drift_z >= 2.5
+        next_duty_cycle_min = _IOT_DUTY_ESCALATED_MIN if escalate else _IOT_DUTY_NOMINAL_MIN
+
+        return JSONResponse(
+            status_code=200,
+            content={
+                "ok": True,
+                "hive_id": hive_id,
+                "device_id": device_id,
+                "auth_mode": auth_mode,
+                "clock_offset_ms": clock_offset_ms,
+                "upload_latency_ms": upload_latency_ms,
+                "clock_drift_flag": clock_drift_flag,
+                "next_duty_cycle_min": next_duty_cycle_min,
+                "request_audio_clip": bool(escalate),
+                "server_utc_epoch_s": round(server_rx_dt.timestamp(), 3),
+                "server_rx_utc": server_rx_dt.isoformat(),
+                "packet": decoded_packet,
+            },
             headers=cors,
         )

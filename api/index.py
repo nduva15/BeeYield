@@ -2581,6 +2581,14 @@ except ImportError:
 
 register_whatsapp_v27_routes(app)
 
+# Register Active Learning & Closed-Loop Triage API (/api/v1/active-learning/*)
+try:
+    from api._active_learning_edge import register_active_learning_routes  # type: ignore
+except ImportError:
+    from _active_learning_edge import register_active_learning_routes  # type: ignore
+
+register_active_learning_routes(app)
+
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
 # ---------------------------------------------------------------------------

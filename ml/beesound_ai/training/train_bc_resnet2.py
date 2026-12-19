@@ -199,6 +199,271 @@ def spec_augment(pcen: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+def _raised_cosine_envelope(n_samples: int, fade_samples: int) -> np.ndarray:
+    env = np.ones(n_samples, dtype=np.float64)
+    if n_samples <= 0:
+        return env
+    fade = min(max(fade_samples, 1), n_samples // 2)
+    ramp = 0.5 * (1.0 - np.cos(math.pi * np.arange(fade, dtype=np.float64) / float(fade)))
+    env[:fade] *= ramp
+    env[-fade:] *= ramp[::-1]
+    return env
+
+
+def _synth_fm_harmonic_syllable(
+    n_samples: int,
+    sample_rate: int,
+    f_start_hz: float,
+    f_end_hz: float,
+    rng: np.random.Generator,
+    fade_s: float = 0.012,
+) -> np.ndarray:
+    """Synthesizes a single FM-swept harmonic syllable (f0 + 2nd + 3rd harmonics)."""
+    if n_samples <= 4:
+        return np.zeros(max(n_samples, 0), dtype=np.float64)
+    u = np.linspace(0.0, 1.0, n_samples, endpoint=False)
+    vibrato = 4.0 * np.sin(2.0 * math.pi * float(rng.uniform(4.0, 8.0)) * u)
+    f_inst = f_start_hz + (f_end_hz - f_start_hz) * np.power(u, 0.75) + vibrato
+    f_inst = np.clip(f_inst, 80.0, 0.45 * float(sample_rate))
+    phase = 2.0 * math.pi * np.cumsum(f_inst) / float(sample_rate)
+    phase += float(rng.uniform(0.0, 2.0 * math.pi))
+
+    sig = (
+        1.00 * np.sin(phase)
+        + float(rng.uniform(0.38, 0.55)) * np.sin(2.0 * phase)
+        + float(rng.uniform(0.16, 0.30)) * np.sin(3.0 * phase)
+    )
+    fade_samples = max(4, int(round(fade_s * float(sample_rate))))
+    return sig * _raised_cosine_envelope(n_samples, fade_samples)
+
+
+def _synthesize_dryland_hive_noise(
+    n_samples: int,
+    sample_rate: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Synthesizes an A. m. scutellata dryland brood-hum + 1/f wind background floor."""
+    t = np.arange(n_samples, dtype=np.float64) / float(sample_rate)
+    hum_f0 = float(rng.uniform(220.0, 275.0))
+    hum = (
+        0.10 * np.sin(2.0 * math.pi * hum_f0 * t)
+        + 0.04 * np.sin(2.0 * math.pi * 2.0 * hum_f0 * t)
+        + 0.015 * np.sin(2.0 * math.pi * 3.0 * hum_f0 * t)
+    )
+    white = rng.normal(0.0, 1.0, size=n_samples)
+    spec = np.fft.rfft(white)
+    freqs = np.fft.rfftfreq(n_samples, d=1.0 / float(sample_rate))
+    pink_scale = 1.0 / np.sqrt(np.maximum(freqs, 25.0))
+    pink_scale[0] = 0.0
+    pink = np.fft.irfft(spec * pink_scale, n=n_samples)
+    pink = pink / max(float(np.std(pink)), 1e-8) * 0.02
+    thermal = 0.008 * rng.normal(0.0, 1.0, size=n_samples)
+    return hum + pink + thermal
+
+
+def synthesize_michelsen_piping_sample(
+    sample_rate: int = 16000,
+    duration_s: float = 12.0,
+    piping_type: str = "tooting",
+    background_waveform: Optional[np.ndarray] = None,
+    rng: Optional[np.random.Generator] = None,
+    snr_db: Optional[float] = None,
+) -> np.ndarray:
+    """
+    Physics-grounded parametric A. m. scutellata queen piping synthesizer
+    (Michelsen et al., 1986; anti-GAN-mode-collapse, train-only post-split).
+
+    Generates:
+      - `tooting`: 380-520 Hz FM sweep + 2nd/3rd harmonics with 0.5-1.5 s long
+        syllable followed by 0.2-0.3 s short syllables.
+      - `quacking`: 0.15-0.25 s train(s) of 0.05 s pulses (260-360 Hz FM sweep
+        + 2nd/3rd harmonics).
+      - `both`: combined tooting + quacking sequence.
+    Mixed onto `background_waveform` (or synthetic dryland hive noise floor).
+    """
+    gen = rng if rng is not None else np.random.default_rng(42)
+    sr = int(sample_rate)
+    n_samples = max(int(round(float(duration_s) * sr)), sr)
+    kind = (piping_type or "tooting").strip().lower()
+    if kind not in {"tooting", "quacking", "both"}:
+        raise ValueError(f"Unsupported piping_type={piping_type!r}; expected 'tooting', 'quacking', or 'both'.")
+
+    if background_waveform is not None and background_waveform.size > 0:
+        bg = np.asarray(background_waveform, dtype=np.float64).reshape(-1)
+        if bg.size < n_samples:
+            reps = int(math.ceil(n_samples / float(bg.size)))
+            bg = np.tile(bg, reps)[:n_samples]
+        elif bg.size > n_samples:
+            start = int(gen.integers(0, bg.size - n_samples + 1))
+            bg = bg[start : start + n_samples]
+        bg = bg.copy()
+    else:
+        bg = _synthesize_dryland_hive_noise(n_samples, sr, gen)
+
+    piping = np.zeros(n_samples, dtype=np.float64)
+
+    def _add_toot_bout(cursor_s: float) -> float:
+        long_dur = float(gen.uniform(0.50, 1.50))
+        f_hi = float(gen.uniform(445.0, 520.0))
+        f_lo = float(gen.uniform(380.0, min(435.0, f_hi - 20.0)))
+        s0 = int(round(cursor_s * sr))
+        n_long = int(round(long_dur * sr))
+        if s0 + n_long <= n_samples:
+            piping[s0 : s0 + n_long] += _synth_fm_harmonic_syllable(
+                n_long, sr, f_hi, f_lo, gen, fade_s=0.015
+            )
+        cursor_s += long_dur + float(gen.uniform(0.18, 0.35))
+
+        n_short = int(gen.integers(2, 5))
+        for _ in range(n_short):
+            short_dur = float(gen.uniform(0.20, 0.30))
+            n_sh = int(round(short_dur * sr))
+            idx = int(round(cursor_s * sr))
+            if idx + n_sh > n_samples:
+                break
+            f_s_hi = float(gen.uniform(430.0, 505.0))
+            f_s_lo = float(gen.uniform(380.0, min(425.0, f_s_hi - 15.0)))
+            piping[idx : idx + n_sh] += _synth_fm_harmonic_syllable(
+                n_sh, sr, f_s_hi, f_s_lo, gen, fade_s=0.012
+            )
+            cursor_s += short_dur + float(gen.uniform(0.14, 0.28))
+        return cursor_s
+
+    def _add_quack_trains(start_s: float) -> None:
+        cursor_s = start_s
+        n_trains = int(gen.integers(2, 5))
+        for _ in range(n_trains):
+            train_dur = float(gen.uniform(0.15, 0.25))
+            train_end = cursor_s + train_dur
+            if int(round(train_end * sr)) > n_samples:
+                break
+            pulse_cursor = cursor_s
+            while pulse_cursor + 0.05 <= train_end + 1e-6:
+                p_samples = int(round(0.05 * sr))
+                idx = int(round(pulse_cursor * sr))
+                if idx + p_samples > n_samples:
+                    break
+                qf_hi = float(gen.uniform(310.0, 365.0))
+                qf_lo = float(gen.uniform(255.0, qf_hi - 15.0))
+                piping[idx : idx + p_samples] += _synth_fm_harmonic_syllable(
+                    p_samples, sr, qf_hi, qf_lo, gen, fade_s=0.005
+                )
+                pulse_cursor += 0.05 + float(gen.uniform(0.012, 0.025))
+            cursor_s = train_end + float(gen.uniform(0.25, 0.55))
+
+    if kind == "tooting":
+        _add_toot_bout(float(gen.uniform(0.5, min(2.0, max(0.6, duration_s * 0.2)))))
+    elif kind == "quacking":
+        _add_quack_trains(float(gen.uniform(0.4, min(2.0, max(0.5, duration_s * 0.2)))))
+    else:
+        after_toot_s = _add_toot_bout(float(gen.uniform(0.4, min(1.5, max(0.5, duration_s * 0.15)))))
+        quack_start = min(after_toot_s + 0.3, max(0.5, duration_s - 2.5))
+        _add_quack_trains(quack_start)
+
+    active_mask = np.abs(piping) > 1e-6
+    piping_rms = float(np.sqrt(np.mean(piping[active_mask] ** 2))) if np.any(active_mask) else 0.0
+    bg_rms = max(float(np.sqrt(np.mean(bg * bg))), 1e-4)
+    target_snr = float(snr_db) if snr_db is not None else float(gen.uniform(5.0, 14.0))
+    if piping_rms > 1e-8:
+        desired_rms = bg_rms * (10.0 ** (target_snr / 20.0))
+        piping = piping * (desired_rms / piping_rms)
+
+    return np.clip(bg + piping, -1.0, 1.0)
+
+
+def compute_effective_training_priors(
+    pos_counts: Sequence[float],
+    neg_counts: Sequence[float],
+    pos_weights: Sequence[float],
+) -> Dict[str, Dict[str, float]]:
+    """
+    Computes exact post-`pos_weight` effective training priors (`w * N_+ / (w * N_+ + N_-)`)
+    so `multimodal_fusion.py` (`source_prior`) corrects base-rate shift mathematically.
+    """
+    source_prior: Dict[str, float] = {}
+    raw_prev: Dict[str, float] = {}
+    weights_map: Dict[str, float] = {}
+    for c, label in enumerate(LABELS):
+        n_pos = max(float(pos_counts[c]), 0.0)
+        n_neg = max(float(neg_counts[c]), 0.0)
+        w = max(float(pos_weights[c]), 1e-6)
+        total = n_pos + n_neg
+        raw_p = (n_pos / total) if total > 0.0 else 0.5
+        eff_denom = w * n_pos + n_neg
+        eff_p = (w * n_pos / eff_denom) if eff_denom > 0.0 else 0.5
+        eff_p = float(min(max(eff_p, 1e-4), 1.0 - 1e-4))
+        source_prior[label] = round(eff_p, 6)
+        raw_prev[label] = round(float(min(max(raw_p, 1e-4), 1.0 - 1e-4)), 6)
+        weights_map[label] = round(w, 6)
+
+    return {
+        "source_prior": source_prior,
+        "training_prior": dict(source_prior),
+        "raw_training_prevalence": raw_prev,
+        "pos_weight": weights_map,
+    }
+
+
+def build_train_only_michelsen_samples(
+    train_df: pd.DataFrame,
+    cfg: AcousticConfig,
+    ratio: float = 0.15,
+    seed: int = 42,
+    disallowed_groups: Optional[Sequence[str]] = None,
+    group_key: Optional[str] = None,
+) -> Tuple[List[Tuple[np.ndarray, np.ndarray]], Dict[str, Any]]:
+    """
+    Generates train-only parametric Michelsen piping waveforms strictly AFTER
+    hive-disjoint splitting, mixing onto real `train_df` dryland hive backgrounds.
+    """
+    if group_key and disallowed_groups and group_key in train_df.columns:
+        train_groups = set(train_df[group_key].astype(str).tolist())
+        overlap = train_groups.intersection(set(disallowed_groups))
+        if overlap:
+            raise AssertionError(f"Train-only piping synthesis detected group leakage: {sorted(overlap)}")
+
+    if len(train_df) == 0 or ratio <= 0.0:
+        return [], {"enabled": False, "count": 0}
+
+    rng = np.random.default_rng(seed)
+    n_synth = max(1, int(math.ceil(float(ratio) * len(train_df))))
+    duration_s = max(float(getattr(cfg, "clip_duration_s", 12.0)), 6.0)
+    samples: List[Tuple[np.ndarray, np.ndarray]] = []
+    counts_by_type = {"tooting": 0, "quacking": 0, "both": 0}
+
+    for i in range(n_synth):
+        bg_row = train_df.iloc[int(rng.integers(0, len(train_df)))]
+        bg_path = Path(str(bg_row["wav_path"]))
+        bg_wav = (
+            load_wav_mono_resampled(bg_path, cfg.sample_rate)
+            if bg_path.exists()
+            else None
+        )
+        kind = ("tooting", "quacking", "both")[i % 3]
+        counts_by_type[kind] += 1
+        wav = synthesize_michelsen_piping_sample(
+            sample_rate=cfg.sample_rate,
+            duration_s=duration_s,
+            piping_type=kind,
+            background_waveform=bg_wav,
+            rng=rng,
+        )
+        y = np.zeros(len(LABELS), dtype=np.float32)
+        if kind in ("tooting", "both"):
+            y[LABELS.index("queen_tooting")] = 1.0
+        if kind in ("quacking", "both"):
+            y[LABELS.index("queen_quacking")] = 1.0
+        samples.append((wav, y))
+
+    return samples, {
+        "enabled": True,
+        "count": len(samples),
+        "ratio": float(ratio),
+        "counts_by_type": counts_by_type,
+        "train_only_post_split": True,
+    }
+
+
 class BroadcastedResidualBlock(nn.Module):
     """Lightweight BC-ResNet block (2D freq depthwise -> avg-pool -> 1D temporal conv -> broadcast)."""
 
@@ -480,11 +745,13 @@ class PcenAudioDataset(Dataset):
         augment: bool = False,
         target_frames: Optional[int] = 375,
         seed: int = 42,
+        extra_samples: Optional[Sequence[Tuple[np.ndarray, np.ndarray]]] = None,
     ):
         self.df = df.reset_index(drop=True)
         self.cfg = cfg
         self.augment = augment
         self.target_frames = target_frames
+        self.extra_samples: List[Tuple[np.ndarray, np.ndarray]] = list(extra_samples or ())
         self.mel_fb = build_mel_filterbank(
             cfg.sample_rate, cfg.narrow_n_fft, cfg.n_mels, cfg.mel_fmin, cfg.mel_fmax
         )
@@ -503,12 +770,19 @@ class PcenAudioDataset(Dataset):
         return rng
 
     def __len__(self) -> int:
-        return len(self.df)
+        return len(self.df) + len(self.extra_samples)
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
-        row = self.df.iloc[idx]
         rng = self._get_rng()
-        wav = load_wav_mono_resampled(Path(str(row["wav_path"])), self.cfg.sample_rate)
+        if idx < len(self.df):
+            row = self.df.iloc[idx]
+            wav = load_wav_mono_resampled(Path(str(row["wav_path"])), self.cfg.sample_rate)
+            y = np.array([float(row.get(lbl, 0.0)) for lbl in LABELS], dtype=np.float32)
+        else:
+            wav_raw, y_raw = self.extra_samples[idx - len(self.df)]
+            wav = np.asarray(wav_raw, dtype=np.float64).copy()
+            y = np.asarray(y_raw, dtype=np.float32).copy()
+
         if self.augment:
             wav = augment_dryland_waveform(wav, self.cfg.sample_rate, rng)
 
@@ -541,7 +815,6 @@ class PcenAudioDataset(Dataset):
         if self.augment:
             pcen = spec_augment(pcen, rng)
 
-        y = np.array([float(row.get(lbl, 0.0)) for lbl in LABELS], dtype=np.float32)
         return torch.from_numpy(np.ascontiguousarray(pcen[None, :, :], dtype=np.float32)), torch.from_numpy(y)
 
 
@@ -675,6 +948,13 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--crop-frames", type=int, default=375, help="Random training crop length in PCEN frames (~6s)")
     parser.add_argument("--eval-frames", type=int, default=938, help="Evaluation window length in PCEN frames (~15s)")
     parser.add_argument("--fold", type=int, default=0, help="Leakage-free group fold index")
+    parser.add_argument("--config", type=Path, default=None, help="Optional sound_v5.yaml path")
+    parser.add_argument(
+        "--piping-synth-ratio",
+        type=float,
+        default=0.15,
+        help="Train-only post-split parametric Michelsen piping synthesis ratio (0 to disable)",
+    )
     parser.add_argument("--skip-int8", action="store_true", help="Skip optional Static INT8 QDQ ONNX quantization")
     args = parser.parse_args(argv)
 
@@ -686,22 +966,50 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 f"Manifest failed commercial license governance check: blocked={corpus_check['blocked']} unknown={corpus_check['unknown']}"
             )
 
-    cfg = AcousticConfig()
+    cfg = AcousticConfig.from_yaml(args.config) if args.config is not None else AcousticConfig()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     train_df, val_df, cal_df, test_df, split_meta = build_group_disjoint_dataframes(df, fold_idx=args.fold)
 
-    train_ds = PcenAudioDataset(train_df, cfg, augment=True, target_frames=args.crop_frames, seed=42)
+    # Strictly train-only, post hive-disjoint split Michelsen piping synthesis (no val/cal/test leakage)
+    disallowed_groups = list(
+        set(split_meta["test_groups"]) | set(split_meta["calibration_groups"])
+    )
+    extra_train_samples, synth_meta = build_train_only_michelsen_samples(
+        train_df=train_df,
+        cfg=cfg,
+        ratio=float(args.piping_synth_ratio),
+        seed=42 + int(args.fold),
+        disallowed_groups=disallowed_groups,
+        group_key=str(split_meta["group_key"]),
+    )
+
+    train_ds = PcenAudioDataset(
+        train_df,
+        cfg,
+        augment=True,
+        target_frames=args.crop_frames,
+        seed=42,
+        extra_samples=extra_train_samples,
+    )
     val_ds = PcenAudioDataset(val_df, cfg, augment=False, target_frames=None, seed=100)
     cal_ds = PcenAudioDataset(cal_df, cfg, augment=False, target_frames=None, seed=200)
     test_ds = PcenAudioDataset(test_df, cfg, augment=False, target_frames=None, seed=300)
 
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
 
-    # Compute class pos_weight strictly inside train_df (zero leakage)
-    pos_counts = np.maximum(train_df[LABELS].sum(axis=0).values, 1.0)
-    neg_counts = np.maximum(len(train_df) - pos_counts, 1.0)
-    pos_weight = torch.tensor(np.clip(neg_counts / pos_counts, 1.0, 20.0), dtype=torch.float32, device=device)
+    # Compute class pos_weight strictly inside train_df + train-only synth samples (zero leakage)
+    synth_pos = (
+        np.sum(np.stack([y for _, y in extra_train_samples], axis=0), axis=0)
+        if extra_train_samples
+        else np.zeros(len(LABELS), dtype=np.float64)
+    )
+    n_train_total = len(train_df) + len(extra_train_samples)
+    pos_counts = np.maximum(train_df[LABELS].sum(axis=0).values + synth_pos, 1.0)
+    neg_counts = np.maximum(n_train_total - pos_counts, 1.0)
+    pos_weight_np = np.clip(neg_counts / pos_counts, 1.0, 20.0)
+    pos_weight = torch.tensor(pos_weight_np, dtype=torch.float32, device=device)
+    prior_info = compute_effective_training_priors(pos_counts, neg_counts, pos_weight_np)
 
     model = BCResNet2(num_classes=len(LABELS)).to(device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
@@ -788,6 +1096,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             "temperature_scales": temps,
             "best_epoch": best_epoch,
             "split_meta": split_meta,
+            "synthetic_piping": synth_meta,
+            **prior_info,
         },
         args.output_dir / "bc_resnet2.pt",
     )
@@ -821,6 +1131,11 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         "best_epoch": best_epoch,
         "split_meta": split_meta,
         "temperature_scales": temps,
+        "source_prior": prior_info["source_prior"],
+        "training_prior": prior_info["training_prior"],
+        "raw_training_prevalence": prior_info["raw_training_prevalence"],
+        "pos_weight": prior_info["pos_weight"],
+        "synthetic_piping": synth_meta,
         "test_macro_f1": test_macro_f1,
         "test_per_class_f1": per_class_f1,
         "ece_10bin": test_eces,
@@ -832,6 +1147,22 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     }
     (args.output_dir / "calibration.json").write_text(
         json.dumps(report, indent=2),
+        encoding="utf-8",
+    )
+    (args.output_dir / "model_metadata.json").write_text(
+        json.dumps(
+            {
+                "labels": LABELS,
+                "source_prior": prior_info["source_prior"],
+                "training_prior": prior_info["training_prior"],
+                "raw_training_prevalence": prior_info["raw_training_prevalence"],
+                "pos_weight": prior_info["pos_weight"],
+                "temperature_scales": temps,
+                "synthetic_piping": synth_meta,
+                "split_meta": split_meta,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     print(

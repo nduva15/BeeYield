@@ -574,6 +574,58 @@ UNIFIED_DETECTOR_CLASSES: Tuple[str, ...] = (
     "wasp_predator",
 )
 
+# Pass 3: Canonical 8 Small-Object Pathologies & Swarm Markers
+PASS3_CLASSES: Tuple[str, ...] = (
+    "varroa_mite",
+    "deformed_wing_bee",
+    "abnormal_larva",
+    "chalkbrood_mummy",
+    "wax_moth_gallery",
+    "queen_cup",
+    "capped_queen_cell",
+    "queen_bee",
+)
+
+PASS3_PATHOLOGY_CLASSES: frozenset[str] = frozenset(
+    {
+        "varroa_mite",
+        "deformed_wing_bee",
+        "abnormal_larva",
+        "chalkbrood_mummy",
+        "wax_moth_gallery",
+    }
+)
+
+PASS3_ALIAS_MAP: Dict[str, str] = {
+    "varroa": "varroa_mite",
+    "varroa_mite": "varroa_mite",
+    "phoretic_varroa": "varroa_mite",
+    "deformed_wing": "deformed_wing_bee",
+    "deformed_wing_bee": "deformed_wing_bee",
+    "dwv_bee": "deformed_wing_bee",
+    "abnormal_larva": "abnormal_larva",
+    "chalkbrood": "chalkbrood_mummy",
+    "chalkbrood_mummy": "chalkbrood_mummy",
+    "wax_moth": "wax_moth_gallery",
+    "wax_moth_gallery": "wax_moth_gallery",
+    "queen_cup": "queen_cup",
+    "queen_cell": "capped_queen_cell",
+    "capped_queen_cell": "capped_queen_cell",
+    "queen_bee": "queen_bee",
+}
+
+MUTUALLY_EXCLUSIVE_SUPER_GROUPS: Dict[str, frozenset[str]] = {
+    "adult_bees": frozenset({"bee_body", "drone_bee", "queen_bee"}),
+    "pests": frozenset({"small_hive_beetle", "ant", "wax_moth_gallery"}),
+    "brood_pathology": frozenset({"chalkbrood_mummy", "abnormal_larva"}),
+}
+
+
+def normalize_pass3_class_name(raw_name: str) -> str:
+    """Normalizes legacy detector aliases to canonical Pass 3 class names."""
+    key = str(raw_name or "").strip().lower()
+    return PASS3_ALIAS_MAP.get(key, key)
+
 # COLOSS BEEBOOK Liebefeld approximate adult bees at 100% single-side coverage
 LIEBEFELD_FULL_SIDE_BEES: Dict[str, int] = {
     "langstroth": 1250,
@@ -817,6 +869,8 @@ class QueenAnalysisReport:
     queen_cell_boxes: Tuple[DetectionBox, ...]
     status: str  # "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame"
     advisory_message: str
+    queen_cup_count: int = 0
+    queen_cell_type: str = "unknown"  # "play_cup" | "swarm_margin" | "supersedure_or_emergency_face" | "unknown"
 
 
 @dataclass(frozen=True)
@@ -846,6 +900,9 @@ class CombInspectionResult:
     queued_for_active_learning: bool
     queen_report: Optional[QueenAnalysisReport] = None
     bee_count_report: Optional[BeeCountReport] = None
+    comb_polygon: Tuple[Tuple[float, float], ...] = ()
+    pass3_target_status: Dict[str, str] = field(default_factory=dict)
+    px_per_mm: Optional[float] = None
 
     def to_fusion_observation_kwargs(self) -> Dict[str, Any]:
         return {
@@ -1033,6 +1090,28 @@ def compute_iou_matrix(
     return np.where(union > EPSILON, inter / np.maximum(union, EPSILON), 0.0)
 
 
+def compute_iom_matrix(
+    boxes_a: Sequence[DetectionBox], boxes_b: Sequence[DetectionBox]
+) -> np.ndarray:
+    """Computes Intersection over Minimum box area (IoM) for nested SAHI boxes."""
+    if not boxes_a or not boxes_b:
+        return np.zeros((len(boxes_a), len(boxes_b)), dtype=np.float32)
+
+    a = np.array([[b.x1, b.y1, b.x2, b.y2] for b in boxes_a], dtype=np.float32)
+    b = np.array([[b.x1, b.y1, b.x2, b.y2] for b in boxes_b], dtype=np.float32)
+
+    ix1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    iy1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    ix2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    iy2 = np.minimum(a[:, None, 3], b[None, :, 3])
+
+    inter = np.maximum(0.0, ix2 - ix1) * np.maximum(0.0, iy2 - iy1)
+    area_a = np.maximum(0.0, a[:, 2] - a[:, 0]) * np.maximum(0.0, a[:, 3] - a[:, 1])
+    area_b = np.maximum(0.0, b[:, 2] - b[:, 0]) * np.maximum(0.0, b[:, 3] - b[:, 1])
+    min_area = np.minimum(area_a[:, None], area_b[None, :])
+    return np.where(min_area > EPSILON, inter / np.maximum(min_area, EPSILON), 0.0)
+
+
 def class_aware_nms(
     boxes: Sequence[DetectionBox], iou_threshold: float = 0.45
 ) -> List[DetectionBox]:
@@ -1053,6 +1132,53 @@ def class_aware_nms(
                 break
             ious = compute_iou_matrix([best], ordered)[0]
             ordered = [b for b, iou in zip(ordered, ious) if iou < iou_threshold]
+
+    kept.sort(key=lambda b: b.score, reverse=True)
+    return kept
+
+
+def class_agnostic_iom_nms(
+    boxes: Sequence[DetectionBox],
+    iou_threshold: float = 0.45,
+    iom_threshold: float = 0.65,
+    super_groups: Optional[Dict[str, Sequence[str]]] = None,
+) -> List[DetectionBox]:
+    """
+    Collapses nested SAHI duplicates and cross-label conflicts within mutually
+    exclusive super-groups (`adult_bees`, `pests`, `brood_pathology`) using both
+    IoU and IoM (Intersection over Minimum area), while allowing cross-superclass
+    nesting (e.g., `varroa_mite` inside `bee_body`).
+    """
+    if not boxes:
+        return []
+
+    active_groups = super_groups if super_groups is not None else MUTUALLY_EXCLUSIVE_SUPER_GROUPS
+    class_to_group: Dict[str, str] = {}
+    for grp_name, members in active_groups.items():
+        for cls_name in members:
+            class_to_group[str(cls_name).strip().lower()] = grp_name
+
+    def _group_key(box: DetectionBox) -> str:
+        cname = str(box.class_name).strip().lower()
+        return class_to_group.get(cname, f"__solo__:{cname}")
+
+    ordered = sorted(boxes, key=lambda b: b.score, reverse=True)
+    kept: List[DetectionBox] = []
+
+    while ordered:
+        best = ordered.pop(0)
+        kept.append(best)
+        if not ordered:
+            break
+        best_grp = _group_key(best)
+        ious = compute_iou_matrix([best], ordered)[0]
+        ioms = compute_iom_matrix([best], ordered)[0]
+        remaining: List[DetectionBox] = []
+        for cand, iou, iom in zip(ordered, ious, ioms):
+            if _group_key(cand) == best_grp and (iou >= iou_threshold or iom >= iom_threshold):
+                continue
+            remaining.append(cand)
+        ordered = remaining
 
     kept.sort(key=lambda b: b.score, reverse=True)
     return kept
@@ -1314,6 +1440,7 @@ class ByteTrackLiteILE:
 def analyze_queen_presence(
     detections: Sequence[DetectionBox],
     queen_conf_threshold: float = 0.78,
+    image_hw: Optional[Tuple[int, int]] = None,
 ) -> QueenAnalysisReport:
     """
     Evaluates visual queen presence and queen cells with strict asymmetric
@@ -1328,8 +1455,33 @@ def analyze_queen_presence(
         if d.class_name == "queen_bee" and d.score >= queen_conf_threshold
     ]
     queen_cells = tuple(
-        d for d in detections if d.class_name == "queen_cell" and d.score >= 0.55
+        d
+        for d in detections
+        if d.class_name in ("queen_cell", "capped_queen_cell") and d.score >= 0.55
     )
+    queen_cups = tuple(
+        d for d in detections if d.class_name == "queen_cup" and d.score >= 0.55
+    )
+
+    queen_cell_type = "unknown"
+    if queen_cells:
+        if image_hw is not None and image_hw[0] > 0 and image_hw[1] > 0:
+            ih, iw = float(image_hw[0]), float(image_hw[1])
+            margin_hits = 0
+            face_hits = 0
+            for qc in queen_cells:
+                cx, cy = qc.centroid
+                xn, yn = cx / iw, cy / ih
+                if yn >= 0.72 or xn <= 0.18 or xn >= 0.82:
+                    margin_hits += 1
+                elif 0.22 <= xn <= 0.78 and 0.22 <= yn <= 0.72:
+                    face_hits += 1
+            if margin_hits > 0 and face_hits == 0:
+                queen_cell_type = "swarm_margin"
+            elif face_hits > 0:
+                queen_cell_type = "supersedure_or_emergency_face"
+    elif queen_cups:
+        queen_cell_type = "play_cup"
 
     candidates: List[QueenCandidate] = []
     for q in queens:
@@ -1376,9 +1528,12 @@ def analyze_queen_presence(
             queen_cell_boxes=queen_cells,
             status="queen_confirmed_visual",
             advisory_message=msg,
+            queen_cup_count=len(queen_cups),
+            queen_cell_type=queen_cell_type,
         )
 
-    if queen_cells:
+    if queen_cells or queen_cups:
+        total_q = len(queen_cells) + len(queen_cups)
         return QueenAnalysisReport(
             queen_detected=False,
             best_candidate=None,
@@ -1386,10 +1541,12 @@ def analyze_queen_presence(
             queen_cell_boxes=queen_cells,
             status="queen_cells_spotted",
             advisory_message=(
-                f"Queen not visible in this frame (normal), but {len(queen_cells)} "
-                "queen cell(s) detected. Inspect comb margins for swarm cells vs. "
+                f"Queen not visible in this frame (normal), but {total_q} "
+                "queen cell(s)/cup(s) detected. Inspect comb margins for swarm cells vs. "
                 "central emergency/supersedure cells."
             ),
+            queen_cup_count=len(queen_cups),
+            queen_cell_type=queen_cell_type,
         )
 
     return QueenAnalysisReport(
@@ -1402,6 +1559,8 @@ def analyze_queen_presence(
             "Queen not visible in this frame — this is normal on a single photo. "
             "Check fresh single eggs or corroborate with Edge Sound v5.0 & ApiSense TI."
         ),
+        queen_cup_count=0,
+        queen_cell_type="unknown",
     )
 
 
@@ -1934,6 +2093,7 @@ class IoTEdgeRunner:
         battery_pct: Optional[float] = None,
         optical_quality_score: float = 1.0,
         hive_type: str = "ktbh",
+        px_per_mm: Optional[float] = None,
     ) -> CombInspectionResult:
         gov = self.governor.evaluate(
             soc_temp_c=soc_temp_c,
@@ -1955,14 +2115,13 @@ class IoTEdgeRunner:
 
         merged_dets: List[DetectionBox] = []
         tile_count = 0
+        raw_comb_rgb = comb_rgb
+        h, w = raw_comb_rgb.shape[:2]
+        long_edge = max(h, w)
 
         if self.entrance_detector is not None:
-            detect_rgb = (
-                apply_clahe_luminance(comb_rgb)
-                if self.cfg.enable_clahe
-                else comb_rgb
-            )
-            h, w = detect_rgb.shape[:2]
+            # PRD-15 isolation invariant: keep comb_rgb strictly original raw RGB
+            # for comb/bee passes. NEVER overwrite the frame globally with CLAHE.
             if gov.allow_sahi:
                 tiles = generate_sahi_tiles(
                     h,
@@ -1977,9 +2136,27 @@ class IoTEdgeRunner:
 
             tile_count = len(tiles)
             raw_global_dets: List[DetectionBox] = []
+            pass3_issue_classes = {
+                "varroa",
+                "varroa_mite",
+                "deformed_wing",
+                "deformed_wing_bee",
+                "abnormal_larva",
+                "chalkbrood",
+                "chalkbrood_mummy",
+                "wax_moth",
+                "wax_moth_gallery",
+                "queen_cup",
+                "queen_cell",
+                "capped_queen_cell",
+                "queen_bee",
+                "small_hive_beetle",
+                "ant",
+                "wasp_predator",
+            }
             for x1, y1, x2, y2 in tiles:
-                tile_img = detect_rgb[y1:y2, x1:x2]
-                tile_dets = self.entrance_detector(tile_img)
+                raw_tile_img = raw_comb_rgb[y1:y2, x1:x2]
+                tile_dets = self.entrance_detector(raw_tile_img)
                 for d in tile_dets:
                     if d.score < self.cfg.sahi_conf_threshold:
                         continue
@@ -1994,9 +2171,66 @@ class IoTEdgeRunner:
                             class_name=d.class_name,
                         )
                     )
-            merged_dets = class_aware_nms(
-                raw_global_dets, iou_threshold=self.cfg.sahi_nms_iou
+
+                # Hybrid Raw + CLAHE Pass-3 tile-local detection merged via IoM + superclass NMS
+                if self.cfg.enable_clahe:
+                    clahe_tile_img = apply_clahe_luminance(
+                        raw_tile_img,
+                        clip_limit=2.0,
+                        grid_size=8,
+                    )
+                    clahe_dets = self.entrance_detector(clahe_tile_img)
+                    for d in clahe_dets:
+                        if d.score < self.cfg.sahi_conf_threshold:
+                            continue
+                        if str(d.class_name).strip().lower() not in pass3_issue_classes:
+                            continue
+                        raw_global_dets.append(
+                            DetectionBox(
+                                x1=d.x1 + x1,
+                                y1=d.y1 + y1,
+                                x2=d.x2 + x1,
+                                y2=d.y2 + y1,
+                                score=d.score,
+                                class_id=d.class_id,
+                                class_name=d.class_name,
+                            )
+                        )
+            merged_dets = class_agnostic_iom_nms(
+                raw_global_dets,
+                iou_threshold=self.cfg.sahi_nms_iou,
+                iom_threshold=0.65,
             )
+
+        # Pass 3 small-object gate: requires BOTH long_edge >= 1,600 px AND px_per_mm >= 4.5
+        eff_px_per_mm: Optional[float] = px_per_mm
+        if eff_px_per_mm is None:
+            worker_lens = [
+                max(d.width, d.height)
+                for d in merged_dets
+                if d.class_name == "bee_body" and max(d.width, d.height) >= 16.0
+            ]
+            if len(worker_lens) >= 3:
+                eff_px_per_mm = float(np.median(worker_lens)) / 11.5
+
+        pass3_allowed = (long_edge >= 1600) and (
+            eff_px_per_mm is None or eff_px_per_mm >= 4.5
+        )
+        pass3_target_status: Dict[str, str] = {
+            cls: ("evaluated" if pass3_allowed else "INSUFFICIENT_RESOLUTION")
+            for cls in PASS3_PATHOLOGY_CLASSES
+        }
+        pass3_target_status["eggs"] = (
+            "evaluated"
+            if (long_edge >= 1600 and eff_px_per_mm is not None and eff_px_per_mm >= 8.0)
+            else "INSUFFICIENT_RESOLUTION"
+        )
+        if not pass3_allowed:
+            merged_dets = [
+                d
+                for d in merged_dets
+                if normalize_pass3_class_name(d.class_name) not in PASS3_PATHOLOGY_CLASSES
+            ]
 
         pathology_probs = (
             self.pathology_classifier(comb_rgb)
@@ -2043,7 +2277,7 @@ class IoTEdgeRunner:
                 }
             )
 
-        queen_report = analyze_queen_presence(merged_dets)
+        queen_report = analyze_queen_presence(merged_dets, image_hw=(h, w))
         bee_count_report = compute_bee_count_report(
             merged_dets,
             comb_rgb.shape[:2],
@@ -2062,4 +2296,6 @@ class IoTEdgeRunner:
             queued_for_active_learning=queued,
             queen_report=queen_report,
             bee_count_report=bee_count_report,
+            pass3_target_status=pass3_target_status,
+            px_per_mm=eff_px_per_mm,
         )

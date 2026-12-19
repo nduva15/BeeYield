@@ -30,7 +30,9 @@ from app.fusion.multimodal_fusion import (
 )
 from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository
 from app.services.inbound_worker import (
+    DEFAULT_MAX_IMAGE_BYTES,
     InboundWorker,
+    _build_framesense_caption,
     _decode_image_rgb,
     _extract_hive_id,
     build_framesense_snapshot,
@@ -926,3 +928,265 @@ def test_helpers_extract_hive_id_and_build_snapshot() -> None:
     assert snap_std.brood_pattern_score == 0.65
     # Verify default season enum exists and evaluates cleanly
     assert ForageSeason.TRANSITION.value == "TRANSITION"
+
+
+# ---------------------------------------------------------------------------
+# D. Round 2 Supervisor Regression Tests
+# ---------------------------------------------------------------------------
+
+
+def test_build_framesense_snapshot_strips_varroa_pest_flags_in_mode_a() -> None:
+    now = datetime(2026, 12, 19, 9, 0, 0, tzinfo=timezone.utc)
+    issues = [
+        {"label": "Varroa Mite"},
+        {"label": "varroa_detected"},
+        {"label": "chalkbrood"},
+        {"label": "wax_moth_gallery"},
+    ]
+
+    snap_std = build_framesense_snapshot(
+        {"total_bees": 10},
+        inspected_at_utc=now,
+        pipeline_mode="mode_a",
+        issues=issues,
+        varroa_per_100_bees=6.5,
+    )
+    assert snap_std.capture_mode == "STANDARD"
+    assert snap_std.varroa_per_100_bees is None
+    assert snap_std.pest_flags == ["chalkbrood", "wax_moth_gallery"]
+
+    snap_hd = build_framesense_snapshot(
+        {"total_bees": 10},
+        inspected_at_utc=now,
+        pipeline_mode="mode_b",
+        issues=issues,
+        varroa_per_100_bees=6.5,
+    )
+    assert snap_hd.capture_mode == "HD_DIAGNOSTIC"
+    assert snap_hd.varroa_per_100_bees == 6.5
+    assert snap_hd.pest_flags == [
+        "chalkbrood",
+        "varroa_detected",
+        "varroa_mite",
+        "wax_moth_gallery",
+    ]
+
+
+def test_build_framesense_caption_handles_nan_inf_and_bad_strings() -> None:
+    bad_result = {
+        "total_cells_detected": float("nan"),
+        "total_bees": float("inf"),
+        "queen_cell_count": "bad",
+        "brood_area_pct": float("nan"),
+    }
+    cap_en = _build_framesense_caption(
+        bad_result,
+        issues_count=2,
+        lang="en",
+        degraded_resolution=False,
+    )
+    assert "0 cells" in cap_en
+    assert "0 bees" in cap_en
+    assert "2 issues" in cap_en
+    assert "Brood" not in cap_en
+
+    bad_result_sw = {
+        "total_cells_detected": "oops",
+        "total_bees": -5,
+        "queen_cell_count": float("-inf"),
+        "brood_area_pct": "not_a_num",
+    }
+    cap_sw = _build_framesense_caption(
+        bad_result_sw,
+        issues_count=1,
+        lang="sw",
+        degraded_resolution=True,
+    )
+    assert "Seli 0" in cap_sw
+    assert "Nyuki 0" in cap_sw
+    assert "Kizazi" not in cap_sw
+    assert "<1,600 px" in cap_sw
+
+
+def test_framesense_render_handles_bad_counts_params_all_nan_and_empty_shape() -> None:
+    import warnings
+
+    raw = _make_synthetic_comb(128, 160)
+    bad_result = {
+        "total_cells_detected": float("nan"),
+        "total_bees": float("inf"),
+        "cells": [],
+        "bee_boxes": [],
+        "queen_cells": [],
+    }
+    jpeg_bytes = render_framesense_overlay(
+        raw,
+        bad_result,
+        max_dim=float("nan"),  # type: ignore[arg-type]
+        quality=float("nan"),  # type: ignore[arg-type]
+    )
+    with Image.open(io.BytesIO(jpeg_bytes)) as img:
+        assert img.format == "JPEG"
+        assert img.mode == "RGB"
+
+    all_nan = np.full((64, 64, 3), np.nan, dtype=np.float32)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        nan_jpeg = render_framesense_overlay(all_nan, bad_result)
+    runtime_warnings = [w for w in caught if issubclass(w.category, RuntimeWarning)]
+    assert runtime_warnings == [], f"Unexpected RuntimeWarnings: {runtime_warnings}"
+    with Image.open(io.BytesIO(nan_jpeg)) as img:
+        assert img.format == "JPEG"
+        assert img.mode == "RGB"
+
+    empty_frame = np.zeros((0, 64, 3), dtype=np.uint8)
+    with pytest.raises(ValueError, match="positive"):
+        render_framesense_overlay(empty_frame, bad_result)
+
+
+@pytest.mark.asyncio
+async def test_process_image_event_render_upload_fallback_and_fail_closed_mode_a() -> None:
+    now = datetime(2026, 12, 19, 9, 0, 0, tzinfo=timezone.utc)
+    raw_bytes = _encode_jpeg_bytes(_make_synthetic_comb(600, 800))
+    captured: Dict[str, Any] = {"downloads": [], "uploads": [], "messages": []}
+
+    repo = WhatsAppV27Repository(in_memory=True)
+    await repo.upsert_session(
+        wa_id="254777000111",
+        farmer_id="farmer-fb-1",
+        preferred_language="en",
+        verified=True,
+        last_inbound_at=now,
+    )
+    await repo.claim_wamid(wamid="wamid.fb.render", wa_id="254777000111", message_type="image")
+    await repo.claim_wamid(wamid="wamid.fb.upload", wa_id="254777000111", message_type="image")
+
+    async_http = _make_mock_wa_http(raw_bytes, captured)
+    try:
+        client = WhatsAppClient(
+            api_version="v27.0",
+            access_token="tok_fb",
+            phone_number_id="555111222",
+            http_client=async_http,
+        )
+
+        # Gate omits pipeline_mode and degraded_resolution -> MUST fail closed to mode_a
+        def bare_gate(_rgb: np.ndarray) -> Dict[str, Any]:
+            return {}
+
+        def broken_renderer(*_args: Any, **_kwargs: Any) -> bytes:
+            raise RuntimeError("render_boom")
+
+        worker_render_err = InboundWorker(
+            repo=repo,
+            client=client,
+            optical_gate=bare_gate,
+            comb_analyzer=lambda _rgb: _make_swarm_framesense_result(),
+            overlay_renderer=broken_renderer,
+        )
+        res_render = await worker_render_err.process_event(
+            _make_image_event(wamid="wamid.fb.render", wa_id="254777000111", media_id="media_fb_1"),
+            now_utc=now,
+        )
+        assert res_render["status"] == "fallback_text"
+        assert res_render["reason"] == "render_failed"
+        assert res_render["pipeline_mode"] == "mode_a"
+        assert res_render["degraded_resolution"] is True
+        assert repo._mem_dedup["wamid.fb.render"]["status"] == "processed"
+
+        # Upload returns empty media_id -> graceful fallback_text
+        async def empty_upload(_data: bytes, **_kw: Any) -> str:
+            return ""
+
+        client_empty_up = WhatsAppClient(
+            api_version="v27.0",
+            access_token="tok_fb",
+            phone_number_id="555111222",
+            http_client=async_http,
+        )
+        client_empty_up.upload_media = empty_upload  # type: ignore[method-assign]
+
+        worker_upload_err = InboundWorker(
+            repo=repo,
+            client=client_empty_up,
+            optical_gate=bare_gate,
+            comb_analyzer=lambda _rgb: _make_swarm_framesense_result(),
+        )
+        res_upload = await worker_upload_err.process_event(
+            _make_image_event(wamid="wamid.fb.upload", wa_id="254777000111", media_id="media_fb_2"),
+            now_utc=now,
+        )
+        assert res_upload["status"] == "fallback_text"
+        assert res_upload["reason"] == "upload_failed"
+        assert res_upload["pipeline_mode"] == "mode_a"
+        assert repo._mem_dedup["wamid.fb.upload"]["status"] == "processed"
+    finally:
+        await async_http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_handle_event_gates_unverified_and_rejects_oversized_raw_bytes() -> None:
+    repo = WhatsAppV27Repository(in_memory=True)
+    await repo.upsert_session(
+        wa_id="254788000222",
+        farmer_id="farmer-ok-1",
+        verified=True,
+    )
+    await repo.upsert_session(
+        wa_id="254788000333",
+        farmer_id="farmer-unv-1",
+        verified=False,
+    )
+
+    downloads: List[str] = []
+    texts: List[str] = []
+    images: List[str] = []
+
+    class _SpyClient:
+        async def download_media(self, media_id: str, *, max_bytes: int = DEFAULT_MAX_IMAGE_BYTES):
+            downloads.append(media_id)
+            return None, None, "should_not_be_called"
+
+        async def send_text(self, to_wa_id: str, body: str):
+            texts.append(body)
+            return {"ok": True}
+
+        async def send_image(self, **_kw: Any):
+            images.append("img")
+            return {"ok": True}
+
+    worker = InboundWorker(repo=repo, client=_SpyClient())
+
+    # 1. Unverified sender rejected with zero downloads and zero outbound messages
+    out_unv = await worker.handle_event(
+        "whatsapp.inbound.image",
+        {"wa_id": "+254 788-000-333", "media_id": "media_secret"},
+    )
+    assert out_unv["status"] == "unverified_sender"
+    assert downloads == []
+    assert texts == []
+    assert images == []
+
+    # 2. Unknown sender rejected with zero downloads and zero outbound messages
+    out_unknown = await worker.handle_event(
+        "whatsapp.inbound.image",
+        {"wa_id": "254799999999", "media_id": "media_unknown"},
+    )
+    assert out_unknown["status"] == "unverified_sender"
+    assert downloads == []
+    assert texts == []
+    assert images == []
+
+    # 3. Verified sender with oversized raw image_bytes rejected BEFORE decoding
+    out_big = await worker.handle_event(
+        "whatsapp.inbound.image",
+        {
+            "wa_id": "254788000222",
+            "image_bytes": b"\xff\xd8" + b"0" * DEFAULT_MAX_IMAGE_BYTES,
+        },
+    )
+    assert out_big["status"] == "fallback_text"
+    assert out_big["reason"] == "image_too_large"
+    assert downloads == []
+    assert texts == []
+    assert images == []

@@ -42,15 +42,15 @@ FRAMESENSE_CELL_CLASSES: Tuple[str, ...] = (
 )
 
 CELL_CLASS_COLORS: Dict[str, str] = {
-    "capped_worker_brood": "#ec4899",  # Magenta / pink
-    "open_larvae": "#a855f7",          # Purple
-    "eggs": "#3b82f6",                 # Blue
-    "drone_brood": "#f97316",          # Orange
-    "capped_honey": "#eab308",         # Amber gold
-    "nectar": "#fde047",               # Bright yellow
-    "bee_bread_pollen": "#22c55e",     # Green
-    "empty_cell": "#06b6d4",           # Cyan / teal
-    "unread": "#64748b",               # Striped slate
+    "capped_worker_brood": "#CC79A7",  # Okabe-Ito Reddish Purple (Capped Brood)
+    "open_larvae": "#56B4E9",          # Okabe-Ito Sky Blue (Open Larvae)
+    "eggs": "#0072B2",                 # Okabe-Ito Blue (Eggs)
+    "drone_brood": "#E69F00",          # Okabe-Ito Orange (Drone Brood)
+    "capped_honey": "#F0E442",         # Okabe-Ito Yellow (Food Stores)
+    "nectar": "#F0E442",               # Okabe-Ito Yellow (Food Stores)
+    "bee_bread_pollen": "#009E73",     # Okabe-Ito Bluish Green (Pollen Stores)
+    "empty_cell": "#94A3B8",           # Neutral Slate (Empty Comb)
+    "unread": "#64748B",               # Striped Slate
 }
 
 BROOD_CLASSES = ("capped_worker_brood", "open_larvae", "eggs", "drone_brood")
@@ -102,6 +102,7 @@ class FrameSenseResult:
     brood_area_pct: float = 0.0
     reserves_area_pct: float = 0.0
     empty_area_pct: float = 0.0
+    drone_brood_pct: float = 0.0
     brood_solidity_pct: Optional[float] = None
     cells: List[CombCellDot] = field(default_factory=list)
 
@@ -140,9 +141,101 @@ def _rgb_to_hsv_np(rgb: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]
     return h, s, cmax
 
 
-def segment_comb_area(frame_rgb: np.ndarray) -> Tuple[bool, float, List[Tuple[float, float]], np.ndarray]:
+def _convex_hull_2d(points: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
+    """Andrew's monotone chain 2D convex hull returning CCW polygon vertices."""
+    pts = sorted(set((float(x), float(y)) for x, y in points))
+    if len(pts) <= 2:
+        return pts
+
+    def _cross(o: Tuple[float, float], a: Tuple[float, float], b: Tuple[float, float]) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: List[Tuple[float, float]] = []
+    for p in pts:
+        while len(lower) >= 2 and _cross(lower[-2], lower[-1], p) <= 0.0:
+            lower.pop()
+        lower.append(p)
+
+    upper: List[Tuple[float, float]] = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and _cross(upper[-2], upper[-1], p) <= 0.0:
+            upper.pop()
+        upper.append(p)
+
+    return lower[:-1] + upper[:-1]
+
+
+def _rasterize_polygon_mask(
+    polygon_px: Sequence[Tuple[float, float]],
+    height: int,
+    width: int,
+) -> np.ndarray:
+    """Rasterizes a pixel-space polygon into a boolean (H, W) mask without OpenCV."""
+    if len(polygon_px) < 3 or height <= 0 or width <= 0:
+        return np.zeros((height, width), dtype=bool)
+    try:
+        from PIL import Image, ImageDraw
+
+        mask_img = Image.new("L", (width, height), 0)
+        draw = ImageDraw.Draw(mask_img)
+        pts = [(float(x), float(y)) for x, y in polygon_px]
+        draw.polygon(pts, fill=1, outline=1)
+        return np.asarray(mask_img, dtype=np.uint8) > 0
+    except ImportError:  # pragma: no cover
+        # Vectorized ray-casting fallback for pure-NumPy environments
+        yy, xx = np.mgrid[0:height, 0:width]
+        inside = np.zeros((height, width), dtype=bool)
+        n = len(polygon_px)
+        j = n - 1
+        for i in range(n):
+            xi, yi = polygon_px[i]
+            xj, yj = polygon_px[j]
+            cond = ((yi > yy) != (yj > yy)) & (
+                xx < (xj - xi) * (yy - yi) / ((yj - yi) if abs(yj - yi) > 1e-9 else 1e-9) + xi
+            )
+            inside ^= cond
+            j = i
+        return inside
+
+
+def _largest_connected_block_mask(grid: np.ndarray) -> np.ndarray:
+    """Retains the largest 8-connected True component on a coarse boolean grid."""
+    gh, gw = grid.shape
+    visited = np.zeros_like(grid, dtype=bool)
+    best_comp: List[Tuple[int, int]] = []
+    for r in range(gh):
+        for c in range(gw):
+            if not grid[r, c] or visited[r, c]:
+                continue
+            stack = [(r, c)]
+            visited[r, c] = True
+            comp: List[Tuple[int, int]] = []
+            while stack:
+                cr, cc = stack.pop()
+                comp.append((cr, cc))
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        if dr == 0 and dc == 0:
+                            continue
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < gh and 0 <= nc < gw and grid[nr, nc] and not visited[nr, nc]:
+                            visited[nr, nc] = True
+                            stack.append((nr, nc))
+            if len(comp) > len(best_comp):
+                best_comp = comp
+    out = np.zeros_like(grid, dtype=bool)
+    for r, c in best_comp:
+        out[r, c] = True
+    return out
+
+
+def segment_comb_area(
+    frame_rgb: np.ndarray,
+    cell_points: Optional[Sequence[Tuple[float, float]]] = None,
+) -> Tuple[bool, float, List[Tuple[float, float]], np.ndarray]:
     """
-    Layer 1: Segments the honeycomb area inside a frame photo.
+    Layer 1 / Pass 2: Jig-free visible-comb polygon segmentation across Langstroth,
+    KTBH (curved/trapezoidal), and Log (circular/elliptical) frames.
     Rejects non-comb frames (e.g., bright grass, blue sky, flat hive lids).
     Returns (comb_found, comb_area_fraction, normalized_polygon, boolean_mask).
     """
@@ -151,14 +244,18 @@ def segment_comb_area(frame_rgb: np.ndarray) -> Tuple[bool, float, List[Tuple[fl
         return False, 0.0, [], np.zeros((h_img, w_img), dtype=bool)
 
     hue, sat, val = _rgb_to_hsv_np(frame_rgb)
-    # Beeswax / honey / dark brood comb hue lives in warm golden-amber-brown [12..62 deg]
-    # or dark interior comb cells (val < 0.28)
-    wax_mask = ((hue >= 12.0) & (hue <= 65.0) & (sat >= 0.16) & (val >= 0.14) & (val <= 0.96))
+    # Beeswax / honey / dark brood comb hue lives in warm golden-amber-brown [12..65 deg]
+    # or dark interior comb cells (val < 0.24)
+    wax_mask = (hue >= 12.0) & (hue <= 65.0) & (sat >= 0.16) & (val >= 0.14) & (val <= 0.96)
     dark_cell_mask = (val < 0.24) & (sat < 0.65)
     raw_comb = wax_mask | dark_cell_mask
 
     # Compute local texture to reject flat wooden lids or uniform backgrounds
-    gray = (0.299 * frame_rgb[:, :, 0] + 0.587 * frame_rgb[:, :, 1] + 0.114 * frame_rgb[:, :, 2]).astype(np.float32)
+    gray = (
+        0.299 * frame_rgb[:, :, 0]
+        + 0.587 * frame_rgb[:, :, 1]
+        + 0.114 * frame_rgb[:, :, 2]
+    ).astype(np.float32)
     gx = np.abs(np.diff(gray, axis=1, prepend=gray[:, :1]))
     gy = np.abs(np.diff(gray, axis=0, prepend=gray[:1, :]))
     edge_energy = float(np.mean(gx + gy))
@@ -167,24 +264,62 @@ def segment_comb_area(frame_rgb: np.ndarray) -> Tuple[bool, float, List[Tuple[fl
     if raw_frac < 0.18 or edge_energy < 6.0:
         return False, round(raw_frac, 4), [], np.zeros((h_img, w_img), dtype=bool)
 
-    # Find core comb bounding region inside frame bars (5%..95% margin)
-    ys, xs = np.where(raw_comb)
-    y1 = int(np.percentile(ys, 4))
-    y2 = int(np.percentile(ys, 96))
-    x1 = int(np.percentile(xs, 4))
-    x2 = int(np.percentile(xs, 96))
+    # Coarse block-density grid for jig-free polygon extraction (handles curved KTBH & log hives)
+    grid_rows = min(32, max(8, h_img // 12))
+    grid_cols = min(32, max(8, w_img // 12))
+    y_edges = np.linspace(0, h_img, grid_rows + 1, dtype=np.int32)
+    x_edges = np.linspace(0, w_img, grid_cols + 1, dtype=np.int32)
 
-    comb_mask = np.zeros((h_img, w_img), dtype=bool)
-    comb_mask[y1:y2, x1:x2] = True
+    active_grid = np.zeros((grid_rows, grid_cols), dtype=bool)
+    for r in range(grid_rows):
+        y0, y1 = int(y_edges[r]), int(y_edges[r + 1])
+        for c in range(grid_cols):
+            x0, x1 = int(x_edges[c]), int(x_edges[c + 1])
+            block = raw_comb[y0:y1, x0:x1]
+            if block.size > 0 and float(np.mean(block)) >= 0.25:
+                active_grid[r, c] = True
+
+    comp_grid = _largest_connected_block_mask(active_grid)
+    hull_input_pts: List[Tuple[float, float]] = []
+    for r in range(grid_rows):
+        y0, y1 = int(y_edges[r]), int(y_edges[r + 1])
+        for c in range(grid_cols):
+            if not comp_grid[r, c]:
+                continue
+            x0, x1 = int(x_edges[c]), int(x_edges[c + 1])
+            sub_y, sub_x = np.where(raw_comb[y0:y1, x0:x1])
+            if sub_y.size > 0:
+                hull_input_pts.append((float(x0 + sub_x.min()), float(y0 + sub_y.min())))
+                hull_input_pts.append((float(x0 + sub_x.max()), float(y0 + sub_y.min())))
+                hull_input_pts.append((float(x0 + sub_x.max()), float(y0 + sub_y.max())))
+                hull_input_pts.append((float(x0 + sub_x.min()), float(y0 + sub_y.max())))
+
+    if cell_points:
+        for cx, cy in cell_points:
+            hull_input_pts.append((float(cx), float(cy)))
+
+    if len(hull_input_pts) < 3:
+        ys, xs = np.where(raw_comb)
+        if ys.size < 3:
+            return False, round(raw_frac, 4), [], np.zeros((h_img, w_img), dtype=bool)
+        step = max(1, ys.size // 256)
+        hull_input_pts = [(float(xs[i]), float(ys[i])) for i in range(0, ys.size, step)]
+
+    hull_px = _convex_hull_2d(hull_input_pts)
+    if len(hull_px) < 3:
+        return False, round(raw_frac, 4), [], np.zeros((h_img, w_img), dtype=bool)
+
+    comb_mask = _rasterize_polygon_mask(hull_px, h_img, w_img)
     area_frac = float(np.mean(comb_mask))
     if area_frac < 0.15:
         return False, round(area_frac, 4), [], np.zeros((h_img, w_img), dtype=bool)
 
     polygon = [
-        (round(x1 / w_img, 4), round(y1 / h_img, 4)),
-        (round(x2 / w_img, 4), round(y1 / h_img, 4)),
-        (round(x2 / w_img, 4), round(y2 / h_img, 4)),
-        (round(x1 / w_img, 4), round(y2 / h_img, 4)),
+        (
+            round(max(0.0, min(1.0, px / float(w_img))), 4),
+            round(max(0.0, min(1.0, py / float(h_img))), 4),
+        )
+        for px, py in hull_px
     ]
     return True, round(area_frac, 4), polygon, comb_mask
 
@@ -342,6 +477,12 @@ def analyze_frame_sense(
     brood_pct = round(sum(area_pcts[c] for c in BROOD_CLASSES), 1)
     reserves_pct = round(sum(area_pcts[c] for c in RESERVE_CLASSES), 1)
     empty_pct = area_pcts["empty_cell"]
+    readable_brood_cells = sum(counts[c] for c in BROOD_CLASSES)
+    drone_brood_pct = (
+        round((counts["drone_brood"] / readable_brood_cells) * 100.0, 1)
+        if readable_brood_cells > 0
+        else 0.0
+    )
 
     # Quantitative Capped-Brood Solidity (%) per Lee et al. (2019) & PRD-07:
     # capped / (capped + empty_in_brood_arc) * 100
@@ -408,6 +549,7 @@ def analyze_frame_sense(
         brood_area_pct=brood_pct,
         reserves_area_pct=reserves_pct,
         empty_area_pct=empty_pct,
+        drone_brood_pct=drone_brood_pct,
         brood_solidity_pct=brood_solidity_pct,
         cells=cells,
         queen_cells=q_cells,
@@ -442,6 +584,7 @@ def aggregate_framesense_inspection(
             "brood_area_pct": 0.0,
             "reserves_area_pct": 0.0,
             "empty_area_pct": 0.0,
+            "drone_brood_pct": 0.0,
             "brood_solidity_pct": None,
             "unread_pct": 100.0,
             "total_cells_detected": 0,
@@ -486,6 +629,10 @@ def aggregate_framesense_inspection(
         "brood_area_pct": round(sum(weighted_pcts[c] for c in BROOD_CLASSES), 1),
         "reserves_area_pct": round(sum(weighted_pcts[c] for c in RESERVE_CLASSES), 1),
         "empty_area_pct": weighted_pcts["empty_cell"],
+        "drone_brood_pct": round(
+            sum(r.drone_brood_pct * r.comb_area_fraction for r in valid) / total_weight,
+            1,
+        ),
         "brood_solidity_pct": weighted_solidity,
         "unread_pct": weighted_pcts["unread"],
         "total_cells_detected": sum(r.total_cells_detected for r in valid),

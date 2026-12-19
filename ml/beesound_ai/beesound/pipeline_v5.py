@@ -25,7 +25,9 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 import math
-from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
+from pathlib import Path
+from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple, Union
+import warnings
 import numpy as np
 
 
@@ -122,11 +124,98 @@ class AcousticConfig:
     # field/IoT deployments should pass require_piping_harmonic=True to reject pure-tone whistles.
     require_piping_harmonic: bool = False
 
+    # Reconciled YAML / dual-timescale / capture window parameters
+    clip_duration_s: float = 12.0
+    ewma_alpha: float = 0.03
+    long_window_days: int = 28
+    frozen_ref_days: int = 7
+    iot_decimated_profile: bool = False
+
     def __post_init__(self) -> None:
         if int(self.sample_rate) < 4000:
             raise ValueError(
                 f"sample_rate must be >= 4000 Hz (Nyquist >= 2000 Hz), got {self.sample_rate}"
             )
+        if float(self.clip_duration_s) < 10.0:
+            warnings.warn(
+                f"clip_duration_s={self.clip_duration_s}s is < 10s; PCEN settling (~1.2s) "
+                "occupies >12% of the clip. Recommended 10-15s window.",
+                UserWarning,
+                stacklevel=2,
+            )
+
+    @classmethod
+    def from_yaml(
+        cls,
+        path: Union[str, Path],
+        use_iot_decimated_profile: bool = False,
+        subspecies: Optional[str] = None,
+    ) -> "AcousticConfig":
+        """Loads AcousticConfig from `sound_v5.yaml`, reconciling hardware, DSP, quality, and circadian fields."""
+        import yaml
+
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        hw = raw.get("hardware", {}) or {}
+        dsp = raw.get("dsp_frontend", {}) or {}
+        stft = dsp.get("dual_stft", {}) or {}
+        hi_freq = stft.get("high_freq_res", {}) or {}
+        hi_time = stft.get("high_time_res", {}) or {}
+        qg = raw.get("quality_gate", {}) or {}
+        cb = raw.get("circadian_baseline", {}) or {}
+        iot = raw.get("iot_decimated_profile", {}) or {}
+
+        sample_rate = int(hw.get("sample_rate_hz", 16000))
+        mel_fmin = float(dsp.get("fmin_hz", 30.0))
+        mel_fmax = float(dsp.get("fmax_hz", 4000.0))
+        clip_duration_s = float(hw.get("clip_duration_s", hw.get("window_sec", 12.0)))
+        nominal_duty = int(hw.get("duty_cycle_minutes", 10))
+        escalated_duty = int(hw.get("escalated_duty_cycle_minutes", 2))
+
+        if use_iot_decimated_profile and iot:
+            sample_rate = int(iot.get("dsp_sample_rate_hz", sample_rate))
+            passband = iot.get("primary_feature_passband_hz")
+            if isinstance(passband, (list, tuple)) and len(passband) == 2:
+                mel_fmin = max(mel_fmin, float(passband[0]))
+                mel_fmax = min(mel_fmax, float(passband[1]))
+            else:
+                nyquist = float(iot.get("nyquist_hz", 0.5 * sample_rate))
+                mel_fmax = min(mel_fmax, 0.96 * nyquist)
+            clip_duration_s = float(iot.get("clip_duration_s", clip_duration_s))
+            nominal_duty = int(iot.get("nominal_duty_cycle_min", nominal_duty))
+            escalated_duty = int(iot.get("escalated_duty_cycle_min", escalated_duty))
+
+        max_clip_raw = qg.get("max_clipping_pct")
+        max_clipping_ratio = (
+            float(max_clip_raw) / 100.0
+            if max_clip_raw is not None
+            else cls.max_clipping_ratio
+        )
+
+        return cls(
+            sample_rate=sample_rate,
+            n_mels=int(dsp.get("n_mels", 64)),
+            mel_fmin=mel_fmin,
+            mel_fmax=mel_fmax,
+            subspecies=subspecies if subspecies is not None else str(raw.get("subspecies", "european")),
+            narrow_n_fft=int(hi_freq.get("n_fft", 1024)),
+            narrow_hop=int(hi_freq.get("hop_length", 256)),
+            transient_n_fft=int(hi_time.get("n_fft", 256)),
+            transient_hop=int(hi_time.get("hop_length", 64)),
+            min_snr_db=float(qg.get("min_snr_db", 6.0)),
+            max_clipping_ratio=max_clipping_ratio,
+            max_spectral_flatness=float(qg.get("max_spectral_flatness", 0.45)),
+            min_hnr_db=float(qg.get("min_hnr_db", 1.5)),
+            max_cicada_to_bee_ratio=float(qg.get("max_cicada_to_bee_ratio", 3.5)),
+            drift_z_threshold=float(cb.get("alert_z_threshold", 2.5)),
+            required_drift_windows=int(cb.get("min_consecutive_windows", 3)),
+            nominal_duty_cycle_min=nominal_duty,
+            escalated_duty_cycle_min=escalated_duty,
+            clip_duration_s=clip_duration_s,
+            ewma_alpha=float(cb.get("ewma_alpha", 0.03)),
+            long_window_days=int(cb.get("long_window_days", 28)),
+            frozen_ref_days=int(cb.get("frozen_ref_days", 7)),
+            iot_decimated_profile=bool(use_iot_decimated_profile),
+        )
 
 
 @dataclass(frozen=True)
@@ -177,6 +266,7 @@ class BioacousticFeatures:
     hornet_band_80_125_db: float = -100.0
     hornet_hover_prominence_db: float = 0.0
     drone_band_ratio: float = 0.0
+    band_180_250_db: float = -100.0
 
 
 @dataclass(frozen=True)
@@ -190,6 +280,8 @@ class CircadianDriftReport:
     consecutive_drift_windows: int
     drift_confirmed: bool
     recommended_duty_cycle_min: int
+    long_term_slope_db_per_day: float = 0.0
+    long_term_drift_db: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -674,11 +766,12 @@ def _detect_narrowband_pulses(
     in [f_lo, f_hi] by measuring frame-wise peak-to-minimum-statistics prominence
     and grouping contiguous tonal runs matching biological pulse durations.
 
-    Uses the 15th-percentile temporal noise floor per frequency bin so sustained
-    toots occupying up to ~50-80% of a short clip (e.g., 2.5 s inside a 5 s clip)
-    do not cancel themselves. When `require_harmonic=True`, active frames must
-    also exhibit a 2*f0 overtone >= 4.0 dB above the 1.5*f0 trough (when 2*f0
-    lies below Nyquist) to reject pure-tone mechanical whistles/motorbikes.
+    Uses the 20th-percentile temporal noise floor per frequency bin so sustained
+    toots occupying up to ~50-75% of a clip do not cancel themselves without
+    over-collapsing the floor on short-pulse quacking bands. When
+    `require_harmonic=True`, active frames must also exhibit a 2*f0 overtone
+    >= 4.0 dB above the 1.5*f0 trough (when 2*f0 lies below Nyquist) to reject
+    pure-tone mechanical whistles/motorbikes.
     """
     band_mask = (freqs >= f_lo) & (freqs <= f_hi)
     ref_mask = (freqs >= 120.0) & (freqs <= 900.0)
@@ -686,12 +779,11 @@ def _detect_narrowband_pulses(
         return 0, 0.0
 
     band_db = 10.0 * np.log10(np.maximum(power_spec[band_mask, :], 1e-12))
-    # Use minimum-statistics noise floor (15th percentile) with exact Rayleigh /
-    # Exp(1) median-to-p15 bias correction (+6.299 dB) so a sustained 2.5 s toot
-    # inside a 5 s clip never cancels itself without collapsing the noise floor
-    # on short-pulse quacking bands.
-    rayleigh_p15_to_median_db = 10.0 * math.log10((-math.log(0.5)) / (-math.log(0.85)))
-    bin_floor_db = np.percentile(band_db, 15, axis=1, keepdims=True) + rayleigh_p15_to_median_db
+    # Use 20th-percentile temporal noise floor with exact Rayleigh / Exp(1)
+    # median-to-p20 bias correction (+4.922 dB) so sustained toots do not
+    # self-cancel while preserving caller `prominence_db` thresholds.
+    rayleigh_p20_to_median_db = 10.0 * math.log10((-math.log(0.5)) / (-math.log(0.80)))
+    bin_floor_db = np.percentile(band_db, 20, axis=1, keepdims=True) + rayleigh_p20_to_median_db
     temporal_excess = np.max(band_db - bin_floor_db, axis=0)
 
     ref_median_db = 10.0 * np.log10(
@@ -786,6 +878,7 @@ def extract_bioacoustic_features(
     adi = compute_adi(narrow_power, narrow_freqs, cfg.mel_fmin, eff_fmax)
 
     b_100_250 = _band_db(narrow_power, narrow_freqs, 100.0, 250.0)
+    b_180_250 = _band_db(narrow_power, narrow_freqs, 180.0, 250.0)
     b_250_450 = _band_db(narrow_power, narrow_freqs, 250.0, 450.0)
     b_300_650 = _band_db(narrow_power, narrow_freqs, 300.0, 650.0)
     b_500_600 = _band_db(narrow_power, narrow_freqs, 500.0, 600.0)
@@ -817,7 +910,8 @@ def extract_bioacoustic_features(
         profile.swarm_surge_band[0],
         profile.swarm_surge_band[1],
     )
-    ferrari_surge_ratio = float(10.0 ** ((swarm_surge_db - hum_db) / 10.0))
+    ferrari_excess_db = min(float(swarm_surge_db - hum_db), 25.0)
+    ferrari_surge_ratio = float(10.0 ** (ferrari_excess_db / 10.0))
 
     hop_sec = cfg.narrow_hop / cfg.sample_rate
     toot_count, toot_prom = _detect_narrowband_pulses(
@@ -905,6 +999,7 @@ def extract_bioacoustic_features(
         hornet_band_80_125_db=b_hornet_80_125,
         hornet_hover_prominence_db=hornet_prom_db,
         drone_band_ratio=drone_band_ratio,
+        band_180_250_db=b_180_250,
     )
 
 
@@ -974,9 +1069,13 @@ class _EwmaMetric:
 
 class CircadianAcousticBaseline:
     """
-    Per-hive 7-day rolling EWMA baseline indexed by (2-hour circadian bucket,
-    ambient temperature bin). Prevents natural 8-15 dB day/night shifts and
-    ambient heat waves from triggering false acoustic alarms.
+    Dual-timescale per-hive acoustic baseline:
+      1. Fast timescale: 7-day rolling EWMA indexed by (2-hour circadian bucket,
+         ambient temperature bin) preventing natural 8-15 dB day/night shifts and
+         ambient heat waves from triggering false acoustic alarms.
+      2. Slow timescale: 21-28 day frozen-reference rolling history + linear-regression
+         slope over 180-250 Hz energy and bandwidth broadening (`ferrari_110_300_broadening`)
+         so gradual multi-week pre-swarming/absconding buildup is never absorbed by the fast EWMA.
     """
 
     TEMP_EDGES = (18.0, 24.0, 30.0, 36.0)
@@ -986,12 +1085,20 @@ class CircadianAcousticBaseline:
         ewma_alpha: float = 0.03,
         drift_z_threshold: float = 2.5,
         required_windows: int = 3,
+        long_window_days: int = 28,
+        frozen_ref_days: int = 7,
     ) -> None:
         self.ewma_alpha = ewma_alpha
         self.drift_z_threshold = drift_z_threshold
         self.required_windows = required_windows
+        self.long_window_days = max(int(long_window_days), 2)
+        self.frozen_ref_days = max(int(frozen_ref_days), 1)
         self._buckets: Dict[str, Dict[str, _EwmaMetric]] = {}
         self.consecutive_drift_windows: int = 0
+        # Daily entries: [day_index, mean_180_250_db, mean_broadening_db, count]
+        self._long_history: Deque[List[float]] = deque(maxlen=self.long_window_days)
+        self._frozen_ref_energy_db: Optional[float] = None
+        self._frozen_ref_broadening_db: Optional[float] = None
 
     @classmethod
     def make_bucket_key(cls, local_hour: float, ambient_temp_c: float) -> str:
@@ -1012,6 +1119,135 @@ class CircadianAcousticBaseline:
             }
         return self._buckets[key]
 
+    def _record_long_term_observation(
+        self,
+        day_index: int,
+        energy_180_250_db: float,
+        broadening_db: float,
+    ) -> None:
+        if not (math.isfinite(energy_180_250_db) and math.isfinite(broadening_db)):
+            return
+        if self._long_history and int(self._long_history[-1][0]) == day_index:
+            entry = self._long_history[-1]
+            n = int(entry[3]) + 1
+            entry[1] = entry[1] + (energy_180_250_db - entry[1]) / n
+            entry[2] = entry[2] + (broadening_db - entry[2]) / n
+            entry[3] = float(n)
+        else:
+            if self._long_history and day_index < int(self._long_history[-1][0]):
+                return
+            self._long_history.append(
+                [float(day_index), float(energy_180_250_db), float(broadening_db), 1.0]
+            )
+
+        if self._frozen_ref_energy_db is None and len(self._long_history) >= self.frozen_ref_days:
+            ref_slice = list(self._long_history)[: self.frozen_ref_days]
+            self._frozen_ref_energy_db = float(np.median([r[1] for r in ref_slice]))
+            self._frozen_ref_broadening_db = float(np.median([r[2] for r in ref_slice]))
+
+    @staticmethod
+    def _ols_slope(xs: np.ndarray, ys: np.ndarray) -> float:
+        if xs.size < 2:
+            return 0.0
+        dx = xs - np.mean(xs)
+        denom = float(np.sum(dx * dx))
+        if denom <= 1e-12:
+            return 0.0
+        dy = ys - np.mean(ys)
+        return float(np.sum(dx * dy) / denom)
+
+    def get_long_term_drift(self) -> Dict[str, Any]:
+        """
+        Computes slow 21-28 day drift against the frozen reference baseline and
+        OLS linear-regression slopes over 180-250 Hz energy & bandwidth broadening.
+        """
+        n_days = len(self._long_history)
+        if n_days == 0:
+            return {
+                "days_observed": 0,
+                "long_window_days": self.long_window_days,
+                "frozen_ref_days": self.frozen_ref_days,
+                "reference_locked": False,
+                "frozen_ref_180_250_db": None,
+                "frozen_ref_broadening_db": None,
+                "current_180_250_db": None,
+                "current_broadening_db": None,
+                "long_term_drift_db": 0.0,
+                "broadening_drift_db": 0.0,
+                "long_term_slope_db_per_day": 0.0,
+                "broadening_slope_db_per_day": 0.0,
+                "slow_drift_detected": False,
+            }
+
+        rows = list(self._long_history)
+        days = np.array([r[0] for r in rows], dtype=np.float64)
+        energies = np.array([r[1] for r in rows], dtype=np.float64)
+        broadenings = np.array([r[2] for r in rows], dtype=np.float64)
+
+        ref_locked = self._frozen_ref_energy_db is not None
+        if ref_locked:
+            ref_e = float(self._frozen_ref_energy_db)  # type: ignore[arg-type]
+            ref_b = float(self._frozen_ref_broadening_db)  # type: ignore[arg-type]
+        else:
+            ref_slice_len = min(self.frozen_ref_days, n_days)
+            ref_e = float(np.median(energies[:ref_slice_len]))
+            ref_b = float(np.median(broadenings[:ref_slice_len]))
+
+        recent_k = min(3, n_days)
+        curr_e = float(np.mean(energies[-recent_k:]))
+        curr_b = float(np.mean(broadenings[-recent_k:]))
+
+        energy_drift = float(curr_e - ref_e) if n_days >= 2 else 0.0
+        broad_drift = float(curr_b - ref_b) if n_days >= 2 else 0.0
+        energy_slope = self._ols_slope(days, energies)
+        broad_slope = self._ols_slope(days, broadenings)
+
+        slow_detected = bool(
+            ref_locked
+            and n_days >= max(self.frozen_ref_days + 7, 14)
+            and (
+                (energy_drift >= 2.0 and energy_slope >= 0.08)
+                or (energy_drift >= 2.5 and broad_drift >= 1.5)
+            )
+        )
+
+        return {
+            "days_observed": n_days,
+            "long_window_days": self.long_window_days,
+            "frozen_ref_days": self.frozen_ref_days,
+            "reference_locked": ref_locked,
+            "frozen_ref_180_250_db": ref_e if ref_locked else None,
+            "frozen_ref_broadening_db": ref_b if ref_locked else None,
+            "current_180_250_db": curr_e,
+            "current_broadening_db": curr_b,
+            "long_term_drift_db": energy_drift,
+            "broadening_drift_db": broad_drift,
+            "long_term_slope_db_per_day": energy_slope,
+            "broadening_slope_db_per_day": broad_slope,
+            "slow_drift_detected": slow_detected,
+        }
+
+    def update(
+        self,
+        local_hour: float,
+        ambient_temp_c: float,
+        features: BioacousticFeatures,
+        cfg: Optional[AcousticConfig] = None,
+        freeze_update_on_extreme: bool = True,
+        timestamp_s: Optional[float] = None,
+        day_index: Optional[int] = None,
+    ) -> CircadianDriftReport:
+        """Alias for `evaluate_and_update` preserving default AcousticConfig convenience."""
+        return self.evaluate_and_update(
+            local_hour=local_hour,
+            ambient_temp_c=ambient_temp_c,
+            features=features,
+            cfg=cfg or AcousticConfig(),
+            freeze_update_on_extreme=freeze_update_on_extreme,
+            timestamp_s=timestamp_s,
+            day_index=day_index,
+        )
+
     def evaluate_and_update(
         self,
         local_hour: float,
@@ -1019,6 +1255,8 @@ class CircadianAcousticBaseline:
         features: BioacousticFeatures,
         cfg: AcousticConfig,
         freeze_update_on_extreme: bool = True,
+        timestamp_s: Optional[float] = None,
+        day_index: Optional[int] = None,
     ) -> CircadianDriftReport:
         key = self.make_bucket_key(local_hour, ambient_temp_c)
         bucket = self._get_bucket(key)
@@ -1049,6 +1287,27 @@ class CircadianAcousticBaseline:
             for name, val in obs.items():
                 bucket[name].update(val, self.ewma_alpha)
 
+        resolved_day = (
+            int(day_index)
+            if day_index is not None
+            else (
+                int(float(timestamp_s) // 86400)
+                if timestamp_s is not None
+                else (int(self._long_history[-1][0]) if self._long_history else 0)
+            )
+        )
+        energy_180_250 = (
+            features.band_180_250_db
+            if features.band_180_250_db > -99.0
+            else features.band_100_250_db
+        )
+        self._record_long_term_observation(
+            day_index=resolved_day,
+            energy_180_250_db=energy_180_250,
+            broadening_db=features.ferrari_110_300_broadening,
+        )
+        lt = self.get_long_term_drift()
+
         return CircadianDriftReport(
             bucket_key=key,
             sample_count=bucket["overall"].count,
@@ -1059,12 +1318,22 @@ class CircadianAcousticBaseline:
             consecutive_drift_windows=self.consecutive_drift_windows,
             drift_confirmed=drift_confirmed,
             recommended_duty_cycle_min=duty_cycle,
+            long_term_slope_db_per_day=float(lt["long_term_slope_db_per_day"]),
+            long_term_drift_db=float(lt["long_term_drift_db"]),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes baseline state for edge SQLite/JSON persistence."""
         return {
+            "ewma_alpha": self.ewma_alpha,
+            "drift_z_threshold": self.drift_z_threshold,
+            "required_windows": self.required_windows,
+            "long_window_days": self.long_window_days,
+            "frozen_ref_days": self.frozen_ref_days,
             "consecutive_drift_windows": self.consecutive_drift_windows,
+            "frozen_ref_energy_db": self._frozen_ref_energy_db,
+            "frozen_ref_broadening_db": self._frozen_ref_broadening_db,
+            "long_history": [list(r) for r in self._long_history],
             "buckets": {
                 key: {
                     m: {"mean": stat.mean, "var": stat.var, "count": stat.count}
@@ -1076,10 +1345,23 @@ class CircadianAcousticBaseline:
 
     @classmethod
     def from_dict(cls, payload: Dict[str, Any]) -> "CircadianAcousticBaseline":
-        obj = cls()
+        obj = cls(
+            ewma_alpha=float(payload.get("ewma_alpha", 0.03)),
+            drift_z_threshold=float(payload.get("drift_z_threshold", 2.5)),
+            required_windows=int(payload.get("required_windows", 3)),
+            long_window_days=int(payload.get("long_window_days", 28)),
+            frozen_ref_days=int(payload.get("frozen_ref_days", 7)),
+        )
         obj.consecutive_drift_windows = int(
             payload.get("consecutive_drift_windows", 0)
         )
+        ref_e = payload.get("frozen_ref_energy_db")
+        ref_b = payload.get("frozen_ref_broadening_db")
+        obj._frozen_ref_energy_db = float(ref_e) if ref_e is not None else None
+        obj._frozen_ref_broadening_db = float(ref_b) if ref_b is not None else None
+        for row in payload.get("long_history", []):
+            if len(row) >= 4:
+                obj._long_history.append([float(row[0]), float(row[1]), float(row[2]), float(row[3])])
         for key, metrics in payload.get("buckets", {}).items():
             obj._buckets[key] = {
                 m: _EwmaMetric(
@@ -1102,6 +1384,11 @@ def _sigmoid(x: float) -> float:
         return 1.0 / (1.0 + math.exp(-x))
     z = math.exp(x)
     return z / (1.0 + z)
+
+
+def _logit(p: float, eps: float = 1e-4) -> float:
+    clipped = min(max(float(p), eps), 1.0 - eps)
+    return math.log(clipped / (1.0 - clipped))
 
 
 class EdgeSoundPipelineV5:
@@ -1275,9 +1562,11 @@ class EdgeSoundPipelineV5:
                 ambient_temp_c=ambient_temp_c,
                 features=features,
                 cfg=self.cfg,
+                timestamp_s=timestamp_s,
             )
         else:
             key = baseline.make_bucket_key(local_hour, ambient_temp_c)
+            lt = baseline.get_long_term_drift()
             drift = CircadianDriftReport(
                 bucket_key=key,
                 sample_count=0,
@@ -1288,6 +1577,8 @@ class EdgeSoundPipelineV5:
                 consecutive_drift_windows=baseline.consecutive_drift_windows,
                 drift_confirmed=False,
                 recommended_duty_cycle_min=self.cfg.nominal_duty_cycle_min,
+                long_term_slope_db_per_day=float(lt["long_term_slope_db_per_day"]),
+                long_term_drift_db=float(lt["long_term_drift_db"]),
             )
 
         if not quality.passed or quality.vad_state != VadState.COLONY_ACTIVE:
@@ -1300,7 +1591,12 @@ class EdgeSoundPipelineV5:
             onnx_probs = self._run_onnx_logits(pcen)
             if onnx_probs is not None:
                 probs = {
-                    k: float(0.75 * onnx_probs[k] + 0.25 * phys_probs[k])
+                    k: float(
+                        _sigmoid(
+                            0.75 * _logit(onnx_probs[k], eps=1e-4)
+                            + 0.25 * _logit(phys_probs[k], eps=1e-4)
+                        )
+                    )
                     for k in self.ONNX_LABELS
                 }
             else:

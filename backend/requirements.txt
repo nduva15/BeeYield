@@ -19,6 +19,9 @@ sqlalchemy[asyncio]>=2.0.0
 httpx>=0.25.1
 requests>=2.33.0
 
+# Message Queue (RabbitMQ / AMQP)
+aio-pika>=9.4.0,<10.0.0
+
 # Audio Processing (BEE-SOUND-ANALYSIS dependencies)
 librosa>=0.10.1
 numpy>=1.26.4

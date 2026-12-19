@@ -304,6 +304,7 @@ def build_framesense_snapshot(
         flag
         for item in (issues or ())
         if (flag := _normalize_pest_flag(item)) is not None
+        and (capture_mode == "HD_DIAGNOSTIC" or "varroa" not in flag)
     }
 
     return FrameSenseSnapshot(
@@ -506,19 +507,20 @@ def _build_framesense_caption(
     degraded_resolution: bool,
     resolution_advisory: Optional[str] = None,
 ) -> str:
-    cells = int(_extract_field(result, "total_cells_detected", default=0) or 0)
-    bees = int(_extract_field(result, "total_bees", default=0) or 0)
-    queen_cells = int(_extract_field(result, "queen_cell_count", default=0) or 0)
-    total_issues = max(0, int(issues_count) + queen_cells)
+    cells = _to_nonneg_int(_extract_field(result, "total_cells_detected"), default=0)
+    bees = _to_nonneg_int(_extract_field(result, "total_bees"), default=0)
+    queen_cells = _to_nonneg_int(_extract_field(result, "queen_cell_count"), default=0)
+    safe_issues_count = _to_nonneg_int(issues_count, default=0)
+    total_issues = max(0, safe_issues_count + queen_cells)
 
     if lang == "sw":
         base = (
             f"FrameSense: Seli {cells:,} | Nyuki {bees:,} | "
             f"Changamoto {total_issues}."
         )
-        brood_pct = _extract_field(result, "brood_area_pct", default=None)
+        brood_pct = _to_finite_float(_extract_field(result, "brood_area_pct", default=None))
         if brood_pct is not None:
-            base = f"{base} Kizazi {float(brood_pct):.0f}%."
+            base = f"{base} Kizazi {brood_pct:.0f}%."
         if degraded_resolution:
             advisory = (
                 " Picha ni ya ubora wa kawaida (<1,600 px). "
@@ -530,9 +532,9 @@ def _build_framesense_caption(
             f"FrameSense: {cells:,} cells | {bees:,} bees | "
             f"{total_issues} issues."
         )
-        brood_pct = _extract_field(result, "brood_area_pct", default=None)
+        brood_pct = _to_finite_float(_extract_field(result, "brood_area_pct", default=None))
         if brood_pct is not None:
-            base = f"{base} Brood {float(brood_pct):.0f}%."
+            base = f"{base} Brood {brood_pct:.0f}%."
         if degraded_resolution:
             advisory = (
                 resolution_advisory
@@ -831,12 +833,17 @@ class InboundWorker:
                 "farmer_id": farmer_id,
             }
 
-        # Optical quality & resolution mode gate
+        # Optical quality & resolution mode gate (fail-closed to mode_a when unknown)
         optical_report = await self._evaluate_optical_gate(rgb)
-        pipeline_mode = str(_extract_field(optical_report, "pipeline_mode", default="mode_b")).strip().lower()
-        degraded_resolution = bool(
-            _extract_field(optical_report, "degraded_resolution", default=(pipeline_mode == "mode_a"))
-        )
+        raw_degraded = _extract_field(optical_report, "degraded_resolution", default=None)
+        raw_mode = _extract_field(optical_report, "pipeline_mode", default=None)
+        mode_clean = str(raw_mode).strip().lower() if raw_mode is not None else ""
+        if mode_clean == "mode_b" and raw_degraded is False:
+            pipeline_mode = "mode_b"
+            degraded_resolution = False
+        else:
+            pipeline_mode = "mode_a"
+            degraded_resolution = True
         resolution_mode = str(
             _extract_field(
                 optical_report,
@@ -849,20 +856,6 @@ class InboundWorker:
         analyze_fn = self._analyzer or _default_analyze_frame_sense
         raw_analysis = await _maybe_await(analyze_fn(rgb))
         fs_result, issues, occluded_mask = _unpack_analyzer_output(raw_analysis)
-
-        # Render 3-layer composite overlay JPEG (<= 1280px, <= 5 MB)
-        render_fn = self._renderer or _default_render_overlay
-        overlay_bytes = await _maybe_await(
-            render_fn(
-                rgb,
-                fs_result,
-                issues=issues,
-                occluded_mask=occluded_mask,
-                max_dim=1280,
-                quality=85,
-                pipeline_mode=pipeline_mode,
-            )
-        )
 
         raw_caption_text = media.get("caption") if media.get("caption") is not None else event.get("text")
         hive_id = _extract_hive_id(
@@ -878,20 +871,98 @@ class InboundWorker:
             degraded_resolution=degraded_resolution,
         )
 
-        # Upload & send overlay image (or honest dry-run when credentials unset)
+        # Render 3-layer composite overlay JPEG (<= 1280px, <= 5 MB)
+        render_fn = self._renderer or _default_render_overlay
+        try:
+            overlay_bytes = await _maybe_await(
+                render_fn(
+                    rgb,
+                    fs_result,
+                    issues=issues,
+                    occluded_mask=occluded_mask,
+                    max_dim=1280,
+                    quality=85,
+                    pipeline_mode=pipeline_mode,
+                )
+            )
+            if not isinstance(overlay_bytes, (bytes, bytearray)) or not overlay_bytes:
+                raise RuntimeError("Renderer returned empty bytes")
+            overlay_bytes = bytes(overlay_bytes)
+        except Exception as exc:
+            logger.warning("Overlay render failed for %s: %s", wa_id, type(exc).__name__)
+            fallback_body = _build_text_fallback(
+                fs_result,
+                issues_count=len(issues),
+                lang=lang,
+                degraded_resolution=degraded_resolution,
+                reason="render_failed",
+            )
+            try:
+                await self.client.send_text(to_wa_id=wa_id, body=fallback_body)
+            except Exception as send_exc:
+                logger.warning("Failed sending render fallback text to %s: %s", wa_id, type(send_exc).__name__)
+            await self._update_wamid_status(wamid, "processed", now_utc=now)
+            return {
+                "status": "fallback_text",
+                "reason": "render_failed",
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "farmer_id": farmer_id,
+                "hive_id": hive_id,
+                "pipeline_mode": pipeline_mode,
+                "resolution_mode": resolution_mode,
+                "degraded_resolution": degraded_resolution,
+                "caption": caption,
+            }
+
+        # Upload & send overlay image (or honest dry-run when credentials unset / dry_run=True)
         overlay_media_id: Optional[str] = None
-        if getattr(self.client, "access_token", None) and getattr(self.client, "phone_number_id", None):
+        client_is_live = (
+            not bool(getattr(self.client, "dry_run", False))
+            and bool(getattr(self.client, "access_token", None))
+            and bool(getattr(self.client, "phone_number_id", None))
+        )
+        if client_is_live:
             filename = f"framesense_{hive_id or 'comb'}.jpg"
-            overlay_media_id = await self.client.upload_media(
-                overlay_bytes,
-                mime_type="image/jpeg",
-                filename=filename,
-            )
-            overlay_send_result = await self.client.send_image(
-                to_wa_id=wa_id,
-                media_id=overlay_media_id,
-                caption=caption,
-            )
+            try:
+                overlay_media_id = await self.client.upload_media(
+                    overlay_bytes,
+                    mime_type="image/jpeg",
+                    filename=filename,
+                )
+                if not overlay_media_id:
+                    raise RuntimeError("upload_media returned empty media_id")
+                overlay_send_result = await self.client.send_image(
+                    to_wa_id=wa_id,
+                    media_id=overlay_media_id,
+                    caption=caption,
+                )
+            except Exception as exc:
+                logger.warning("Overlay upload/send failed for %s: %s", wa_id, type(exc).__name__)
+                fallback_body = _build_text_fallback(
+                    fs_result,
+                    issues_count=len(issues),
+                    lang=lang,
+                    degraded_resolution=degraded_resolution,
+                    reason="upload_failed",
+                )
+                try:
+                    await self.client.send_text(to_wa_id=wa_id, body=fallback_body)
+                except Exception as send_exc:
+                    logger.warning("Failed sending upload fallback text to %s: %s", wa_id, type(send_exc).__name__)
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "fallback_text",
+                    "reason": "upload_failed",
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "hive_id": hive_id,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "degraded_resolution": degraded_resolution,
+                    "caption": caption,
+                }
         else:
             overlay_send_result = {
                 "ok": True,
@@ -980,20 +1051,29 @@ class InboundWorker:
     ) -> Tuple[Optional[bytes], Optional[str]]:
         raw_bytes = payload.get("image_bytes")
         if isinstance(raw_bytes, (bytes, bytearray)) and len(raw_bytes) > 0:
+            if len(raw_bytes) > DEFAULT_MAX_IMAGE_BYTES:
+                return None, "image_too_large"
             return bytes(raw_bytes), None
 
         media_id = str(payload.get("media_id") or "").strip()
         if not media_id:
             return None, "missing_media_id"
 
-        dl_res = await self.client.download_media(media_id)
+        dl_res = await self.client.download_media(
+            media_id,
+            max_bytes=DEFAULT_MAX_IMAGE_BYTES,
+        )
         if isinstance(dl_res, tuple):
             media_bytes = dl_res[0] if len(dl_res) >= 1 else None
             dl_err = dl_res[2] if len(dl_res) >= 3 else None
             if not media_bytes:
                 return None, str(dl_err or "download_failed")
+            if len(media_bytes) > DEFAULT_MAX_IMAGE_BYTES:
+                return None, "image_too_large"
             return bytes(media_bytes), None
         if isinstance(dl_res, (bytes, bytearray)) and len(dl_res) > 0:
+            if len(dl_res) > DEFAULT_MAX_IMAGE_BYTES:
+                return None, "image_too_large"
             return bytes(dl_res), None
         return None, "download_failed"
 
@@ -1004,13 +1084,30 @@ class InboundWorker:
     async def _handle_image_event(
         self, routing_key: str, payload: Dict[str, Any]
     ) -> Dict[str, Any]:
-        wa_id = str(payload.get("wa_id") or payload.get("from") or "").strip()
+        wa_id = normalize_wa_id(str(payload.get("wa_id") or payload.get("from") or ""))
         lang = _extract_lang(payload)
         if not wa_id:
             return {"status": "ignored_missing_wa_id", "routing_key": routing_key}
 
+        # MULTI-TENANT SECURITY: Verify sender session strictly from `wa_id`
+        if self.repo is not None and hasattr(self.repo, "get_session_by_wa_id"):
+            session = await self.repo.get_session_by_wa_id(wa_id)
+            if not isinstance(session, dict) or session.get("verified") is not True or not session.get("farmer_id"):
+                return {
+                    "status": "unverified_sender",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                }
+
         image_bytes, dl_err = await self._fetch_image_bytes(payload)
         if not image_bytes:
+            if dl_err == "image_too_large":
+                return {
+                    "status": "fallback_text",
+                    "reason": "image_too_large",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                }
             fallback_msg = (
                 "Hatukuweza kupakua picha yako. Tafadhali itume tena."
                 if lang == "sw"
@@ -1042,22 +1139,31 @@ class InboundWorker:
             }
 
         gate_report = await self._evaluate_optical_gate(rgb)
+        raw_degraded = _extract_field(gate_report, "degraded_resolution", default=None)
+        raw_mode = _extract_field(gate_report, "pipeline_mode", default=None)
+        mode_clean = str(raw_mode).strip().lower() if raw_mode is not None else ""
+        if mode_clean == "mode_b" and raw_degraded is False:
+            pipeline_mode = "mode_b"
+            degraded_resolution = False
+        else:
+            pipeline_mode = "mode_a"
+            degraded_resolution = True
         resolution_mode = str(
-            _extract_field(gate_report, "resolution_mode", default="hd")
-        )
-        degraded_resolution = bool(
-            _extract_field(gate_report, "degraded_resolution", default=False)
+            _extract_field(
+                gate_report,
+                "resolution_mode",
+                default=("standard" if degraded_resolution else "hd"),
+            )
         )
         varroa_egg_confidence = str(
-            _extract_field(gate_report, "varroa_egg_confidence", default="normal")
+            _extract_field(
+                gate_report,
+                "varroa_egg_confidence",
+                default=("low" if degraded_resolution else "normal"),
+            )
         )
         resolution_advisory = _extract_field(
             gate_report, "resolution_advisory", default=None
-        )
-        pipeline_mode = _extract_field(
-            gate_report,
-            "pipeline_mode",
-            default="mode_a" if degraded_resolution else "mode_b",
         )
 
         analyze_fn = self._analyzer or _default_analyze_frame_sense
@@ -1094,6 +1200,7 @@ class InboundWorker:
                     rgb,
                     analysis_result,
                     issues=issues,
+                    max_dim=1280,
                     pipeline_mode=pipeline_mode,
                 )
             )

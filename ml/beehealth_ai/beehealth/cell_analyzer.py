@@ -70,6 +70,52 @@ CELL_CLASS_TO_IDX: Dict[str, int] = {
     name: idx for idx, name in enumerate(CELL_CLASS_NAMES)
 }
 
+# Canonical 8-Class Comb Cell Census Taxonomy (Pass 1)
+PASS1_CELL_CENSUS_CLASSES: Tuple[str, ...] = (
+    "capped_worker_brood",
+    "open_larvae",
+    "eggs",
+    "drone_brood",
+    "capped_honey",
+    "nectar",
+    "bee_bread_pollen",
+    "empty_cell",
+)
+
+CELL_LABEL_NORMALIZATION: Dict[str, str] = {
+    "empty": "empty_cell",
+    "empty_cell": "empty_cell",
+    "healthy_capped_brood": "capped_worker_brood",
+    "capped_worker_brood": "capped_worker_brood",
+    "healthy_larva": "open_larvae",
+    "open_larvae": "open_larvae",
+    "egg": "eggs",
+    "eggs": "eggs",
+    "drone_brood": "drone_brood",
+    "pollen_cell": "bee_bread_pollen",
+    "bee_bread_pollen": "bee_bread_pollen",
+    "nectar_honey_cell": "capped_honey",
+    "capped_honey": "capped_honey",
+    "nectar": "nectar",
+}
+
+
+def normalize_cell_label(label: str, *, target: str = "pass1") -> str:
+    """Keeps FS-CELL-v3.0 (`empty`) and Pass-1 8-class (`empty_cell`) consistent."""
+    cleaned = str(label or "").strip().lower()
+    if target == "fs_cell":
+        rev = {
+            "empty_cell": "empty",
+            "capped_worker_brood": "healthy_capped_brood",
+            "open_larvae": "healthy_larva",
+            "eggs": "egg",
+            "bee_bread_pollen": "pollen_cell",
+            "capped_honey": "nectar_honey_cell",
+            "nectar": "nectar_honey_cell",
+        }
+        return rev.get(cleaned, cleaned)
+    return CELL_LABEL_NORMALIZATION.get(cleaned, cleaned)
+
 # FS-CELL-v3.0 Auxiliary Clinical Sub-Label Taxonomy (synced with comb_cell_cls_v3.yaml)
 CELL_SUB_LABEL_NAMES: Tuple[str, ...] = (
     "none",
@@ -84,7 +130,7 @@ CELL_SUB_LABEL_NAMES: Tuple[str, ...] = (
 
 # Stage-1 classes that physically occlude comb cells beneath them
 OCCLUDING_STAGE1_CLASSES = frozenset(
-    {"bee_body", "drone_bee", "queen_bee", "queen_cell"}
+    {"bee_body", "drone_bee", "queen_bee", "queen_cell", "capped_queen_cell"}
 )
 
 
@@ -147,6 +193,8 @@ class CellAnalysisReport:
     discarded_shadow_cells: int = 0
     counts_by_label: Dict[str, int] = field(default_factory=dict)
     brood_solidity_pct: Optional[float] = None
+    drone_brood_pct: float = 0.0
+    pass1_census_counts: Dict[str, int] = field(default_factory=dict)
 
 
 # Injectable model hooks for unit testing, ONNX Runtime, TensorRT, or TFLite
@@ -584,6 +632,35 @@ class CombCellAnalyzer:
         )
 
     @staticmethod
+    def _compute_drone_brood_pct(predictions: Sequence[CellPrediction]) -> float:
+        brood_labels = frozenset(
+            {
+                "healthy_capped_brood",
+                "capped_worker_brood",
+                "healthy_larva",
+                "open_larvae",
+                "egg",
+                "eggs",
+                "drone_brood",
+                "suspected_disease_cell",
+            }
+        )
+        brood_total = sum(1 for c in predictions if c.label in brood_labels)
+        if brood_total <= 0:
+            return 0.0
+        drone_count = sum(1 for c in predictions if c.label == "drone_brood")
+        return round((drone_count / float(brood_total)) * 100.0, 1)
+
+    @staticmethod
+    def _compute_pass1_census_counts(predictions: Sequence[CellPrediction]) -> Dict[str, int]:
+        census: Dict[str, int] = {name: 0 for name in PASS1_CELL_CENSUS_CLASSES}
+        for c in predictions:
+            canon = normalize_cell_label(c.label, target="pass1")
+            if canon in census:
+                census[canon] += 1
+        return census
+
+    @staticmethod
     def _compute_brood_solidity_pct(
         predictions: Sequence[CellPrediction],
     ) -> Optional[float]:
@@ -858,6 +935,8 @@ class CombCellAnalyzer:
 
         latency_ms = (time.perf_counter() - t0) * 1000.0
         brood_solidity = self._compute_brood_solidity_pct(predictions)
+        drone_brood_pct = self._compute_drone_brood_pct(predictions)
+        pass1_census = self._compute_pass1_census_counts(predictions)
         return CellAnalysisReport(
             cells=tuple(predictions),
             raw_tile_candidates=len(raw_candidates),
@@ -872,6 +951,8 @@ class CombCellAnalyzer:
             discarded_shadow_cells=discarded_shadow_cells,
             counts_by_label=counts,
             brood_solidity_pct=brood_solidity,
+            drone_brood_pct=drone_brood_pct,
+            pass1_census_counts=pass1_census,
         )
 
     def predict_cells(

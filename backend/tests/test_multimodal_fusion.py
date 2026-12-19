@@ -16,6 +16,7 @@ from app.fusion import (
     FrameSenseSnapshot,
     PlipTelemetryWindow,
     RiskTrack,
+    clamp,
     compute_meikle_metrics,
     compute_thermal_metrics,
     logit,
@@ -481,3 +482,67 @@ def test_to_contract_dict_schema_and_stdlib_only() -> None:
 
     non_stdlib = imported_roots - stdlib_modules
     assert non_stdlib == set(), f"Non-stdlib imports detected: {sorted(non_stdlib)}"
+
+
+def test_clamp_nan_safety() -> None:
+    assert clamp(float("nan"), 0.0, 1.0) == 0.0
+    assert clamp(float("nan"), -1.4, 1.8) == 0.0
+    assert clamp(float("nan"), 1.0, 2.0) == 1.0
+    assert clamp(float("nan"), -3.0, -1.0) == -3.0
+    assert clamp(float("inf"), -20.0, 20.0) == 20.0
+    assert clamp(float("-inf"), -20.0, 20.0) == -20.0
+
+
+def test_mic_contact_artifact_ratio_ieee754_boundary() -> None:
+    engine = DualTrackFusionEngine()
+
+    # Exact boundary: 1.0 - 1.25 * 0.68 == 0.1499999999999999 in float64
+    at_boundary = engine.evaluate(
+        farmer_id="farmer-12",
+        hive_id="hive-boundary",
+        season=ForageSeason.TRANSITION,
+        acoustics=AcousticSnapshot(
+            timestamp_utc=NOW,
+            piping_detected=True,
+            piping_prob=0.95,
+            mic_contact_artifact_ratio=0.68,
+        ),
+        now_utc=NOW,
+    )
+    assert math.isclose(at_boundary.evidence["acoustics"]["reliability"], 0.15, abs_tol=1e-4)
+    assert at_boundary.llr_breakdown["swarm"]["acoustics_weighted"] > 0.0
+    assert at_boundary.evidence["piping_active"] is True
+
+    # Just past boundary: 1.0 - 1.25 * 0.69 == 0.1375 < 0.15 - 1e-9 -> dropped
+    past_boundary = engine.evaluate(
+        farmer_id="farmer-12",
+        hive_id="hive-boundary",
+        season=ForageSeason.TRANSITION,
+        acoustics=AcousticSnapshot(
+            timestamp_utc=NOW,
+            piping_detected=True,
+            piping_prob=0.95,
+            mic_contact_artifact_ratio=0.69,
+        ),
+        now_utc=NOW,
+    )
+    assert past_boundary.evidence["acoustics"]["reliability"] == 0.0
+    assert past_boundary.llr_breakdown["swarm"]["acoustics_weighted"] == 0.0
+    assert past_boundary.evidence["piping_active"] is False
+
+
+def test_capture_mode_case_insensitive_hd_diagnostic() -> None:
+    engine = DualTrackFusionEngine()
+    event = engine.evaluate(
+        farmer_id="farmer-13",
+        hive_id="hive-hd-case",
+        season=ForageSeason.TRANSITION,
+        framesense=FrameSenseSnapshot(
+            inspected_at_utc=NOW,
+            capture_mode=" hd_diagnostic ",
+            varroa_per_100_bees=4.2,
+        ),
+        now_utc=NOW,
+    )
+    assert event.llr_breakdown["abscond"]["framesense_weighted"] == 0.8
+    assert "high_varroa_load" in event.evidence["stressors"]

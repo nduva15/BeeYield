@@ -12,7 +12,21 @@ import numpy as np
 from PIL import Image
 import pytest
 
+from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository
 from app.services.inbound_worker import InboundWorker
+
+
+async def _make_verified_repo(
+    wa_id: str = "254712345678", *, farmer_id: str = "frm_test_01", lang: str = "en"
+) -> WhatsAppV27Repository:
+    repo = WhatsAppV27Repository(in_memory=True)
+    await repo.upsert_session(
+        wa_id=wa_id,
+        farmer_id=farmer_id,
+        preferred_language=lang,
+        verified=True,
+    )
+    return repo
 
 
 def _make_jpeg_bytes(width: int, height: int) -> bytes:
@@ -57,11 +71,13 @@ class _FakeWhatsAppClient:
         self.sent_texts: List[Dict[str, Any]] = []
 
     async def download_media(
-        self, media_id: str
+        self, media_id: str, *, max_bytes: Optional[int] = None
     ) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
         self.downloaded_ids.append(media_id)
         if self.media_bytes is None:
             return None, None, "not_found"
+        if max_bytes is not None and len(self.media_bytes) > max_bytes:
+            return None, None, "too_large"
         return self.media_bytes, "image/jpeg", None
 
     async def upload_media(
@@ -99,7 +115,9 @@ async def test_hd_image_downloads_renders_uploads_and_sends_without_low_res_warn
         render_calls.append({"shape": rgb.shape, **kwargs})
         return b"\xff\xd8\xff\xe0overlay-hd"
 
+    repo = await _make_verified_repo()
     worker = InboundWorker(
+        repo=repo,
         client=client,
         analyzer=lambda _rgb: _fake_analysis_result(),
         renderer=fake_renderer,
@@ -145,7 +163,9 @@ async def test_standard_image_sends_overlay_with_hd_closeup_advisory() -> None:
         render_calls.append({"shape": rgb.shape, **kwargs})
         return b"\xff\xd8\xff\xe0overlay-std"
 
+    repo = await _make_verified_repo()
     worker = InboundWorker(
+        repo=repo,
         client=client,
         analyzer=lambda _rgb: _fake_analysis_result(),
         renderer=fake_renderer,
@@ -184,7 +204,9 @@ async def test_render_failure_falls_back_cleanly_to_send_text() -> None:
     def broken_renderer(_rgb: Any, _result: Any, **_kwargs: Any) -> bytes:
         raise RuntimeError("pillow_boom")
 
+    repo = await _make_verified_repo()
     worker = InboundWorker(
+        repo=repo,
         client=client,
         analyzer=lambda _rgb: _fake_analysis_result(),
         renderer=broken_renderer,
@@ -212,7 +234,9 @@ async def test_upload_failure_falls_back_cleanly_to_send_text() -> None:
         upload_error=RuntimeError("meta_upload_500"),
     )
 
+    repo = await _make_verified_repo(lang="sw")
     worker = InboundWorker(
+        repo=repo,
         client=client,
         analyzer=lambda _rgb: _fake_analysis_result(),
         renderer=lambda _rgb, _res, **_kw: b"\xff\xd8\xff\xe0overlay",

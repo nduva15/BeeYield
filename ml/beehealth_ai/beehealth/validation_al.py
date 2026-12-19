@@ -24,6 +24,47 @@ import numpy as np
 
 from .constants import CLINICAL_GOVERNANCE_DISCLOSURE
 
+try:
+    from beesound.dataset_registry import (  # type: ignore
+        TIER1_SINGLE_CLIP_LOHO_GATES,
+        TIER2_LONGITUDINAL_MULTIMODAL_TARGETS,
+    )
+except ImportError:
+    try:
+        from ml.beesound_ai.beesound.dataset_registry import (  # type: ignore
+            TIER1_SINGLE_CLIP_LOHO_GATES,
+            TIER2_LONGITUDINAL_MULTIMODAL_TARGETS,
+        )
+    except ImportError:
+        TIER1_SINGLE_CLIP_LOHO_GATES = {
+            "min_bee_vad_pr_auc": 0.92,
+            "min_bee_vad_roc_auc": 0.90,
+            "max_noise_far": 0.03,
+            "min_queenless_auroc": 0.78,
+            "min_tooting_f1": 0.85,
+            "min_quacking_f1": 0.60,
+            "min_multiclass_loho_macro_f1": 0.72,
+            "min_varroa_tier_c_roc_auc": 0.80,
+            "min_pam_precision_1s": 0.90,
+            "min_pam_recall_1s": 0.25,
+            "max_ece_10bin": 0.04,
+            "max_int8_macro_f1_drop": 0.01,
+            "max_int8_ece_shift": 0.01,
+            "max_edge_p95_latency_ms": 30.0,
+        }
+        TIER2_LONGITUDINAL_MULTIMODAL_TARGETS = {
+            "min_bee_vad_pr_auc": 0.96,
+            "max_noise_far": 0.02,
+            "min_queenless_auroc": 0.88,
+            "min_piping_overall_f1": 0.90,
+            "min_multiclass_macro_f1": 0.85,
+            "min_varroa_fused_roc_auc": 0.86,
+            "min_pam_precision_1s": 0.95,
+            "min_pam_recall_1s": 0.30,
+            "max_ece_10bin": 0.03,
+            "max_edge_p95_latency_ms": 20.0,
+        }
+
 
 # ---------------------------------------------------------------------------
 # 1. Leakage-Free Apiary-Disjoint & LOHO Splitter
@@ -197,16 +238,24 @@ class ActiveLearningQueue:
     """
     PRD-06 / PRD-08 Active Learning Loop:
     Queues samples in `uncertain_queue.jsonl` whenever calibrated probability is
-    in [0.50, 0.85] OR modalities disagree, records 1-tap farmer verifications,
+    in [0.55, 0.85) OR modalities disagree, records 1-tap farmer verifications,
     and enforces PRD-08 Section 2 Rule 1 anti-hallucination export gating.
     """
+
+    BORDERLINE_LOW = 0.55
+    BORDERLINE_HIGH = 0.85
 
     def __init__(self, queue_path: Path):
         self.queue_path = Path(queue_path)
 
     @staticmethod
     def should_queue(calibrated_prob: float, modality_disagreement: bool = False) -> bool:
-        return bool(modality_disagreement or (0.50 <= float(calibrated_prob) <= 0.85))
+        try:
+            prob = float(calibrated_prob)
+        except (TypeError, ValueError):
+            prob = float("nan")
+        in_band = math.isfinite(prob) and (0.55 <= prob < 0.85)
+        return bool(modality_disagreement or in_band)
 
     def enqueue(
         self,
@@ -354,26 +403,60 @@ class ActiveLearningQueue:
 # 5. Unified Production Release Gates (PRD-02 / PRD-03 / PRD-04 / PRD-06)
 # ---------------------------------------------------------------------------
 
-def evaluate_production_release_gates(metrics: Dict[str, float | bool]) -> Dict[str, Any]:
+def evaluate_production_release_gates(
+    metrics: Dict[str, float | bool | str],
+    *,
+    tier: Optional[str] = None,
+) -> Dict[str, Any]:
     """
-    Evaluate all quantitative acceptance criteria across PRD-02, PRD-03, PRD-04, and PRD-06.
+    Evaluate all quantitative acceptance criteria across PRD-02, PRD-03, PRD-04,
+    PRD-06, and CEBA v2 Two-Tier LOHO/LOAO gates (`dataset_registry.py`).
     Any omitted metric is skipped; all provided metrics must pass their release gate.
     """
+    raw_tier = str(tier or metrics.get("evaluation_tier") or "tier2").strip().lower()
+    is_tier1 = raw_tier in {"tier1", "tier_1", "single_clip", "single_clip_loho"}
+    resolved_tier = "tier1_single_clip_loho" if is_tier1 else "tier2_longitudinal_multimodal"
+
+    t1_f1 = float(TIER1_SINGLE_CLIP_LOHO_GATES["min_multiclass_loho_macro_f1"])  # 0.72
+    t2_f1 = float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["min_multiclass_macro_f1"])  # 0.85
+    audio_f1_min = t1_f1 if is_tier1 else t2_f1
+    audio_far_max_pct = (
+        float(TIER1_SINGLE_CLIP_LOHO_GATES["max_noise_far"]) * 100.0
+        if is_tier1
+        else float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["max_noise_far"]) * 100.0
+    )
+
     checks = [
-        ("varroa_bee_f1", lambda v: v >= 0.90, ">= 0.90 (PRD-02)"),
-        ("varroa_alert_precision", lambda v: v >= 0.92, ">= 0.92 (PRD-02)"),
-        ("brood_solidity_mae_pct", lambda v: v <= 4.0, "<= 4.0% (PRD-02)"),
-        ("pollinator_safety_recall", lambda v: v >= 0.97, ">= 0.97 (PRD-02)"),
-        ("int8_macro_f1_drop", lambda v: v <= 0.010, "<= 0.010 (PRD-03)"),
-        ("int8_ece_shift", lambda v: v <= 0.008, "<= 0.008 (PRD-03)"),
-        ("pi4_p95_latency_ms", lambda v: v <= 150.0, "<= 150 ms (PRD-03)"),
-        ("daily_solar_draw_w", lambda v: v <= 2.5, "<= 2.5 W (PRD-03)"),
-        ("audio_loao_macro_f1", lambda v: v >= 0.90, ">= 0.90 (PRD-04)"),
-        ("audio_noise_far_pct", lambda v: v <= 2.0, "<= 2.0% (PRD-04)"),
-        ("audio_pi4_latency_ms", lambda v: v <= 25.0, "<= 25 ms (PRD-04)"),
-        ("ece_10bin", lambda v: v <= 0.04, "<= 0.04 (PRD-06)"),
+        ("varroa_bee_f1", lambda v: float(v) >= 0.90, ">= 0.90 (PRD-02)"),
+        ("varroa_alert_precision", lambda v: float(v) >= 0.92, ">= 0.92 (PRD-02)"),
+        ("brood_solidity_mae_pct", lambda v: float(v) <= 4.0, "<= 4.0% (PRD-02)"),
+        ("pollinator_safety_recall", lambda v: float(v) >= 0.97, ">= 0.97 (PRD-02)"),
+        ("int8_macro_f1_drop", lambda v: float(v) <= float(TIER1_SINGLE_CLIP_LOHO_GATES["max_int8_macro_f1_drop"]), "<= 0.010 (PRD-03 / Tier 1)"),
+        ("int8_ece_shift", lambda v: float(v) <= 0.008, "<= 0.008 (PRD-03)"),
+        ("pi4_p95_latency_ms", lambda v: float(v) <= 150.0, "<= 150 ms (PRD-03)"),
+        ("daily_solar_draw_w", lambda v: float(v) <= 2.5, "<= 2.5 W (PRD-03)"),
+        (
+            "audio_loao_macro_f1",
+            lambda v: float(v) >= audio_f1_min,
+            f">= {audio_f1_min:.2f} ({'Tier 1 Single-Clip LOHO' if is_tier1 else 'Tier 2 Longitudinal LOHO/LOAO'})",
+        ),
+        ("tier1_single_clip_loho_macro_f1", lambda v: float(v) >= t1_f1, f">= {t1_f1:.2f} (Tier 1 Single-Clip LOHO)"),
+        ("tier2_longitudinal_macro_f1", lambda v: float(v) >= t2_f1, f">= {t2_f1:.2f} (Tier 2 Longitudinal Multimodal)"),
+        ("audio_noise_far_pct", lambda v: float(v) <= audio_far_max_pct, f"<= {audio_far_max_pct:.1f}% ({resolved_tier})"),
+        ("audio_pi4_latency_ms", lambda v: float(v) <= 25.0, "<= 25 ms (PRD-04)"),
+        ("tier1_bee_vad_pr_auc", lambda v: float(v) >= float(TIER1_SINGLE_CLIP_LOHO_GATES["min_bee_vad_pr_auc"]), ">= 0.92 (Tier 1)"),
+        ("tier2_bee_vad_pr_auc", lambda v: float(v) >= float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["min_bee_vad_pr_auc"]), ">= 0.96 (Tier 2)"),
+        ("tier1_queenless_auroc", lambda v: float(v) >= float(TIER1_SINGLE_CLIP_LOHO_GATES["min_queenless_auroc"]), ">= 0.78 (Tier 1)"),
+        ("tier2_queenless_auroc", lambda v: float(v) >= float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["min_queenless_auroc"]), ">= 0.88 (Tier 2)"),
+        ("tier1_tooting_f1", lambda v: float(v) >= float(TIER1_SINGLE_CLIP_LOHO_GATES["min_tooting_f1"]), ">= 0.85 (Tier 1)"),
+        ("tier1_quacking_f1", lambda v: float(v) >= float(TIER1_SINGLE_CLIP_LOHO_GATES["min_quacking_f1"]), ">= 0.60 (Tier 1)"),
+        ("tier2_piping_overall_f1", lambda v: float(v) >= float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["min_piping_overall_f1"]), ">= 0.90 (Tier 2)"),
+        ("ece_10bin", lambda v: float(v) <= float(TIER1_SINGLE_CLIP_LOHO_GATES["max_ece_10bin"]), "<= 0.04 (PRD-06)"),
+        ("tier2_ece_10bin", lambda v: float(v) <= float(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS["max_ece_10bin"]), "<= 0.03 (Tier 2)"),
         ("brier_strictly_improved", lambda v: bool(v) is True, "True (PRD-06)"),
-        ("field_false_alarms_per_hive_month", lambda v: v < 0.5, "< 0.5 / hive / month (PRD-01/06)"),
+        ("field_false_alarms_per_hive_month", lambda v: float(v) < 0.5, "< 0.5 / hive / month (PRD-01/06)"),
+        ("shadow_pilot_false_alarms_per_hive_month", lambda v: float(v) <= 0.25, "<= 0.25 / hive / month (CEBA v2)"),
+        ("swarm_vs_absconding_cross_confusion_rate", lambda v: float(v) <= 0.10, "<= 0.10 (CEBA v2)"),
     ]
 
     results: Dict[str, Dict[str, Any]] = {}
@@ -389,7 +472,10 @@ def evaluate_production_release_gates(metrics: Dict[str, float | bool]) -> Dict[
 
     return {
         "release_approved": len(failed) == 0 and len(results) > 0,
+        "evaluation_tier": resolved_tier,
         "failed_gates": failed,
         "checked_gates": results,
+        "tier1_gates": dict(TIER1_SINGLE_CLIP_LOHO_GATES),
+        "tier2_targets": dict(TIER2_LONGITUDINAL_MULTIMODAL_TARGETS),
         "clinical_governance_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
     }

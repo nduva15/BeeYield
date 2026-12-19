@@ -141,7 +141,8 @@ _WEEKDAY_MAP: Dict[str, Tuple[int, str, str]] = {
 _SWAHILI_MARKERS_RE = re.compile(
     r"\b(?:nimelisha|mzinga|mizinga|maji\s+ya\s+sukari|nikaona|nimeona|seli\s+za\s+malkia|malkia|"
     r"nikumbushe|kumbusha|alhamisi|jumatatu|jumanne|jumatano|ijumaa|jumamosi|jumapili|"
-    r"kesho|leo|asubuhi|mchana|jioni|usiku|alfajiri|alasiri|saa\s+\d|kwenye|utitiri|siafu)\b",
+    r"kesho|leo|asubuhi|mchana|jioni|usiku|alfajiri|alasiri|saa\s+\d|kwenye|utitiri|siafu|"
+    r"nimegawa|tuligawa|limegawanyika|wamegawanyika|wamehama|limehama|nyegere|ukame|kundi)\b",
     re.IGNORECASE,
 )
 
@@ -159,11 +160,145 @@ _FEED_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
 ]
 
 _QUEEN_CELL_COUNT_RE = re.compile(
-    r"\b(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+queen\s+cells?|"
+    r"\b(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:un)?capped\s+|open\s+|sealed\s+)?queen\s+cells?|"
     r"seli\s+(\d+|moja|mbili|tatu|nne|tano|sita|saba|nane|tisa|kumi)?\s*(?:za\s+)?malkia|"
     r"queen\s+cells?)\b",
     re.IGNORECASE,
 )
+
+_ABSCONDING_TRIGGER_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b(?:ants?|siafu|mchwa)\b", re.IGNORECASE), "ants"),
+    (re.compile(r"\b(?:heat|hot|joto|overheat(?:ed|ing)?)\b", re.IGNORECASE), "heat"),
+    (re.compile(r"\b(?:dearth|drought|ukame|kiangazi|no\s+forage|starv(?:ed|ation))\b", re.IGNORECASE), "dearth"),
+    (re.compile(r"\b(?:shb|small\s+hive\s+beetle|hive\s+beetle|beetles?|mbawakawa)\b", re.IGNORECASE), "shb"),
+    (re.compile(r"\b(?:wax\s+moth|moths?|nondo)\b", re.IGNORECASE), "wax_moth"),
+    (re.compile(r"\b(?:pesticides?|spray(?:ed|ing)?|chemical(?:s)?|dawa|sumu)\b", re.IGNORECASE), "pesticide"),
+    (re.compile(r"\b(?:predators?|honey\s+badger|badger|nyegere|ratel|skunk|birds?)\b", re.IGNORECASE), "predator"),
+    (re.compile(r"\b(?:varroa|mites?|utitiri)\b", re.IGNORECASE), "varroa"),
+]
+
+_SPLIT_EVENT_RE = re.compile(
+    r"\b(?:split\s+(?:the\s+|my\s+)?hive|made\s+a\s+split|did\s+a\s+split|performed\s+a\s+split|"
+    r"split\s+colony|nimegawa\s+mzinga|tuligawa\s+mzinga|nimegawa|tuligawa|tumegawa)\b",
+    re.IGNORECASE,
+)
+
+_SWARM_DEPARTED_RE = re.compile(
+    r"\b(?:swarm\s+(?:left|departed|issued|took\s+off|gone|escaped)|"
+    r"kundi\s+limegawanyika|nyuki\s+wamegawanyika|wamegawanyika\s+na\s+kuondoka|"
+    r"waligawanyika|kundi\s+limeondoka|swarm\s+imetoka)\b",
+    re.IGNORECASE,
+)
+
+_ABSCOND_EVENT_RE = re.compile(
+    r"\b(?:abscond(?:ed|ing|ment)?|hive\s+(?:is\s+)?empty|colony\s+left|"
+    r"bees?\s+(?:left|fled|abandoned|deserted|gone)|deserted\s+hive|"
+    r"nyuki\s+wamehama|wamehama\s+mzinga|mzinga\s+(?:uko\s+|ni\s+)?tupu|wamekimbia|"
+    r"walihama|nyuki\s+walihama|wametoka\s+wote)\b",
+    re.IGNORECASE,
+)
+
+_WEEKLY_INSPECTION_RE = re.compile(
+    r"\b(?:weekly\s+inspection|inspected|inspection|checked\s+brood|brood\s+check|"
+    r"ukaguzi\s+wa\s+wiki|nimekagua|tulikagua|kagua\s+mzinga)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_absconding_trigger(text: str) -> str:
+    for pat, label in _ABSCONDING_TRIGGER_PATTERNS:
+        if pat.search(text or ""):
+            return label
+    return "unknown"
+
+
+def _extract_queen_cell_details(clause: str) -> Tuple[Optional[int], Optional[str]]:
+    m = _QUEEN_CELL_COUNT_RE.search(clause or "")
+    count: Optional[int] = None
+    if m:
+        raw_num = (m.group(1) or m.group(2) or "").strip().lower()
+        if raw_num.isdigit():
+            count = int(raw_num)
+        elif raw_num in _NUMBER_WORDS:
+            count = _NUMBER_WORDS[raw_num]
+    if count is None:
+        m_after = re.search(
+            r"\bseli\s+za\s+malkia\s+(\d+|moja|mbili|tatu|nne|tano|sita|saba|nane|tisa|kumi)\b",
+            clause or "",
+            re.IGNORECASE,
+        )
+        if m_after:
+            tok = m_after.group(1).strip().lower()
+            count = int(tok) if tok.isdigit() else _NUMBER_WORDS.get(tok)
+
+    low = (clause or "").lower()
+    capped_state: Optional[str] = None
+    if re.search(r"\b(?:uncapped|open|unsealed|hazijafungwa|wazi)\b", low):
+        capped_state = "uncapped"
+    elif re.search(r"\b(?:capped|sealed|zimefungwa|zilizofungwa)\b", low):
+        capped_state = "capped"
+    return count, capped_state
+
+
+def _extract_colony_events_from_clause(clause: str, hive_name: str) -> List[Dict[str, Any]]:
+    events: List[Dict[str, Any]] = []
+    if not clause:
+        return events
+    low = clause.lower()
+
+    if _SPLIT_EVENT_RE.search(clause):
+        events.append(
+            {
+                "hive_name": hive_name,
+                "event_type": "split_performed",
+                "summary": clause,
+            }
+        )
+
+    if _SWARM_DEPARTED_RE.search(clause):
+        events.append(
+            {
+                "hive_name": hive_name,
+                "event_type": "swarm_departed",
+                "summary": clause,
+            }
+        )
+
+    if _ABSCOND_EVENT_RE.search(clause):
+        events.append(
+            {
+                "hive_name": hive_name,
+                "event_type": "absconding_event",
+                "absconding_trigger": _extract_absconding_trigger(clause),
+                "summary": clause,
+            }
+        )
+
+    if _QUEEN_CELL_COUNT_RE.search(clause) or re.search(r"\b(?:seli\s+za\s+malkia|queen\s+cells?)\b", low):
+        qc_count, capped_state = _extract_queen_cell_details(clause)
+        events.append(
+            {
+                "hive_name": hive_name,
+                "event_type": "queen_cells",
+                "queen_cell_count": qc_count,
+                "capped_state": capped_state,
+                "capped": (capped_state == "capped") if capped_state is not None else None,
+                "summary": clause,
+            }
+        )
+
+    if _WEEKLY_INSPECTION_RE.search(clause) or (
+        re.search(r"\bbrood\b", low) and re.search(r"\b(?:stores?|honey|asali|queen|malkia)\b", low)
+    ):
+        events.append(
+            {
+                "hive_name": hive_name,
+                "event_type": "weekly_inspection",
+                "summary": clause,
+            }
+        )
+
+    return events
 
 
 def _sb_creds() -> Tuple[str, str]:
@@ -707,6 +842,7 @@ def parse_compound_field_log(
     feeding_logs: List[Dict[str, Any]] = []
     observations: List[Dict[str, Any]] = []
     reminders: List[Dict[str, Any]] = []
+    colony_events: List[Dict[str, Any]] = []
 
     last_hive_name: Optional[str] = None
     last_obs_type: Optional[str] = None
@@ -716,6 +852,11 @@ def parse_compound_field_log(
         hive_name = _extract_hive_name(clause, lang=lang)
         if hive_name:
             last_hive_name = hive_name
+
+        resolved_hive_for_event = hive_name or last_hive_name or "Apiary"
+        clause_events = _extract_colony_events_from_clause(clause, resolved_hive_for_event)
+        if clause_events:
+            colony_events.extend(clause_events)
 
         # 1. Reminder clause detection
         rem_dt = _resolve_reminder_datetime(clause, tz_name=resolved_tz, now_utc=now, lang=lang)
@@ -818,6 +959,7 @@ def parse_compound_field_log(
         "feeding_logs": feeding_logs,
         "observations": observations,
         "reminders": reminders,
+        "colony_events": colony_events,
         "sensors_connected": False,
     }
 

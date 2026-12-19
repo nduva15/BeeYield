@@ -174,6 +174,9 @@ class OpticalGateConfig:
     fair_ood_min: float = 0.65
     ood_input_hw: Tuple[int, int] = (224, 224)
     hd_min_long_edge: int = 1600
+    min_pass3_px_per_mm: float = 4.5
+    min_egg_px_per_mm: float = 8.0
+    egg_cone_max_edge_dist: float = 0.30
 
 
 @dataclass(frozen=True)
@@ -202,11 +205,15 @@ class OpticalGateReport:
     resolution_advisory: Optional[str] = None
     pipeline_mode: str = "mode_b"
     target_status: Dict[str, str] = field(default_factory=dict)
+    px_per_mm: Optional[float] = None
+    egg_cone_eligible: bool = False
 
     def to_frontend_dict(self) -> Dict[str, Any]:
         """Serializes directly into `OpticalGateReport` in beevision-offline-db.ts."""
         return {
             "tier": self.tier.value,
+            "alertEligible": self.alert_eligible,
+            "qualityScore": round(self.quality_score, 3),
             "tenengradScore": round(self.tenengrad_score, 2),
             "glarePct": round(self.glare_pct, 2),
             "shadowPct": round(self.shadow_pct, 2),
@@ -214,7 +221,10 @@ class OpticalGateReport:
             "meanLuminance": round(self.mean_luminance, 2),
             "medianMichelsonContrast": round(self.median_michelson_contrast, 3),
             "partialShadeSpread": round(self.partial_shade_spread, 3),
+            "harshPartialShade": self.harsh_partial_shade,
             "oodBeeCombProb": round(self.ood_bee_comb_prob, 4),
+            "oodSource": self.ood_source,
+            "latencyMs": round(self.latency_ms, 2),
             "causeCode": self.cause_code.value,
             "coaching": {
                 "en": self.coaching_en,
@@ -226,6 +236,8 @@ class OpticalGateReport:
             "resolution_advisory": self.resolution_advisory,
             "pipeline_mode": self.pipeline_mode,
             "target_status": dict(self.target_status),
+            "px_per_mm": round(self.px_per_mm, 2) if self.px_per_mm is not None else None,
+            "egg_cone_eligible": self.egg_cone_eligible,
         }
 
 
@@ -515,6 +527,8 @@ class OpticalQualityGate:
         resolution_advisory: Optional[str] = None,
         pipeline_mode: str = "mode_b",
         target_status: Optional[Dict[str, str]] = None,
+        px_per_mm: Optional[float] = None,
+        egg_cone_eligible: bool = False,
     ) -> OpticalGateReport:
         coaching = COACHING_MESSAGES[cause]
         return OpticalGateReport(
@@ -542,6 +556,8 @@ class OpticalQualityGate:
             resolution_advisory=resolution_advisory,
             pipeline_mode=pipeline_mode,
             target_status=dict(target_status) if target_status is not None else {},
+            px_per_mm=px_per_mm,
+            egg_cone_eligible=egg_cone_eligible,
         )
 
     def _compute_continuous_quality(
@@ -572,9 +588,23 @@ class OpticalQualityGate:
             return float(np.clip(raw, 0.45, 0.72))
         return float(np.clip(raw, 0.75, 1.0))
 
-    def evaluate(self, frame_rgb: np.ndarray) -> OpticalGateReport:
-        """Evaluates an in-memory RGB image array against PRD-01 gates."""
+    def evaluate(
+        self,
+        frame_rgb: np.ndarray,
+        px_per_mm: Optional[float] = None,
+        max_edge_dist: Optional[float] = None,
+    ) -> OpticalGateReport:
+        """Evaluates an in-memory RGB image array against PRD-01 & spatial scale gates."""
         t0 = time.perf_counter()
+        valid_px_mm: Optional[float] = None
+        if px_per_mm is not None and not isinstance(px_per_mm, bool):
+            try:
+                f_px = float(px_per_mm)
+                if math.isfinite(f_px) and f_px > 0.0:
+                    valid_px_mm = f_px
+            except (TypeError, ValueError):
+                valid_px_mm = None
+
         rgb = _ensure_rgb_uint8(frame_rgb)
         if rgb is None:
             return self._build_report(
@@ -592,10 +622,15 @@ class OpticalQualityGate:
                 ood_prob=0.0,
                 ood_source=self._ood_source,
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
+                px_per_mm=valid_px_mm,
+                egg_cone_eligible=False,
             )
 
         orig_h, orig_w = rgb.shape[:2]
-        if max(orig_w, orig_h) < self.cfg.hd_min_long_edge:
+        long_edge = max(orig_w, orig_h)
+        egg_cone_eligible = False
+
+        if long_edge < self.cfg.hd_min_long_edge:
             resolution_mode = "standard"
             degraded_resolution = True
             varroa_egg_confidence = "low"
@@ -608,19 +643,65 @@ class OpticalQualityGate:
             resolution_advisory: Optional[str] = (
                 "Standard-resolution photo detected (<1,600 px long edge). "
                 "Cell composition and adult bee counts are available, but send "
-                "as an HD close-up (~30 cm) for reliable Varroa mite or egg checks."
+                "as an HD close-up (~30 cm / 15-25 cm) for reliable Varroa mite or egg checks."
             )
         else:
             resolution_mode = "hd"
-            degraded_resolution = False
-            varroa_egg_confidence = "normal"
             pipeline_mode = "mode_b"
-            target_status = {
-                "varroa_mite": "evaluated",
-                "eggs": "evaluated",
-                "abnormal_larva": "evaluated",
-            }
-            resolution_advisory = None
+            if valid_px_mm is not None and valid_px_mm < self.cfg.min_pass3_px_per_mm:
+                degraded_resolution = True
+                varroa_egg_confidence = "low"
+                target_status = {
+                    "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                    "eggs": "INSUFFICIENT_RESOLUTION",
+                    "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+                }
+                resolution_advisory = (
+                    f"Spatial resolution {valid_px_mm:.1f} px/mm is below the 4.5 px/mm "
+                    "Pass 3 threshold — re-shoot closer at 15-25 cm (~30 cm macro) "
+                    "for reliable Varroa mite, lesion, and egg detection. / "
+                    "Piga picha karibu zaidi (sm 15-25) kwa ukaguzi wa kupe wa Varroa na mayai."
+                )
+            elif valid_px_mm is not None and valid_px_mm < self.cfg.min_egg_px_per_mm:
+                degraded_resolution = False
+                varroa_egg_confidence = "normal"
+                target_status = {
+                    "varroa_mite": "evaluated",
+                    "eggs": "INSUFFICIENT_RESOLUTION",
+                    "abnormal_larva": "evaluated",
+                }
+                resolution_advisory = (
+                    f"Spatial scale {valid_px_mm:.1f} px/mm supports Varroa and brood lesions, "
+                    "but egg checks require >= 8.0 px/mm (15-25 cm macro close-up)."
+                )
+            elif valid_px_mm is not None:
+                cone_ok = (
+                    True
+                    if max_edge_dist is None
+                    else (float(max_edge_dist) <= self.cfg.egg_cone_max_edge_dist)
+                )
+                egg_cone_eligible = bool(cone_ok)
+                degraded_resolution = False
+                varroa_egg_confidence = "normal"
+                target_status = {
+                    "varroa_mite": "evaluated",
+                    "eggs": "evaluated" if cone_ok else "INSUFFICIENT_RESOLUTION",
+                    "abnormal_larva": "evaluated",
+                }
+                resolution_advisory = (
+                    None
+                    if cone_ok
+                    else "Uncapped cells outside central 60% parallax cone (radius > 0.30). Center cells at 15-25 cm for egg checks."
+                )
+            else:
+                degraded_resolution = False
+                varroa_egg_confidence = "normal"
+                target_status = {
+                    "varroa_mite": "evaluated",
+                    "eggs": "evaluated",
+                    "abnormal_larva": "evaluated",
+                }
+                resolution_advisory = None
 
         rgb_512 = normalize_short_edge(rgb, short_edge=self.cfg.reference_short_edge)
         gray = (
@@ -705,6 +786,8 @@ class OpticalQualityGate:
             resolution_advisory=resolution_advisory,
             pipeline_mode=pipeline_mode,
             target_status=target_status,
+            px_per_mm=valid_px_mm,
+            egg_cone_eligible=egg_cone_eligible,
         )
 
     def evaluate_file(self, image_path: str | Path) -> OpticalGateReport:
@@ -738,6 +821,8 @@ def evaluate_optical_gate(
     ood_bee_comb_score: Optional[float] = None,
     capture_channel: str = "rgb",
     shutter_us: Optional[int] = None,
+    px_per_mm: Optional[float] = None,
+    max_edge_dist: Optional[float] = None,
 ) -> LegacyOpticalGateResult:
     """Backward-compatible functional entry point wrapping OpticalQualityGate."""
     if Image is not None and isinstance(image, Image.Image):
@@ -745,7 +830,11 @@ def evaluate_optical_gate(
     else:
         rgb = np.asarray(image, dtype=np.uint8)
     custom_ood = (lambda _img: float(ood_bee_comb_score)) if ood_bee_comb_score is not None else None
-    rep = OpticalQualityGate(cfg=config, custom_ood_fn=custom_ood).evaluate(rgb)
+    rep = OpticalQualityGate(cfg=config, custom_ood_fn=custom_ood).evaluate(
+        rgb,
+        px_per_mm=px_per_mm,
+        max_edge_dist=max_edge_dist,
+    )
     tier_map = {
         OpticalGateTier.OPTIMAL: "Optimal",
         OpticalGateTier.FAIR: "Fair",

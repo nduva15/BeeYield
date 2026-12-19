@@ -18,6 +18,7 @@ import copy
 from dataclasses import is_dataclass
 from datetime import datetime, timedelta, timezone
 import logging
+import math
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 logger = logging.getLogger("beeyield.proactive_worker")
@@ -160,10 +161,21 @@ def _sanitize_factual_text(text: Any, fallback: str, max_len: int = 180) -> str:
     return cleaned[:max_len]
 
 
+def _finite_float(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        fval = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return fval if math.isfinite(fval) else None
+
+
 def _format_evidence_summary(evidence: Any, fused_prob: Any) -> str:
     parts: List[str] = []
-    if isinstance(fused_prob, (int, float)):
-        parts.append(f"confidence {round(float(fused_prob) * 100)} pct")
+    prob_val = _finite_float(fused_prob)
+    if prob_val is not None:
+        parts.append(f"confidence {round(prob_val * 100)} pct")
     if isinstance(evidence, dict):
         for key in ("summary", "detail", "reason", "primary_signal"):
             if evidence.get(key):
@@ -240,16 +252,16 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             if isinstance(contract_payload.get("posteriors"), dict)
             else {}
         )
-        p_swarm = posteriors.get("p_swarm_reproductive")
-        p_abscond = posteriors.get("p_abscond_stress")
-        if track == "SWARM_REPRODUCTIVE" and isinstance(p_swarm, (int, float)):
-            fused_probability: Optional[float] = float(p_swarm)
-        elif track == "ABSCOND_STRESS" and isinstance(p_abscond, (int, float)):
-            fused_probability = float(p_abscond)
-        elif isinstance(p_swarm, (int, float)) or isinstance(p_abscond, (int, float)):
+        p_swarm_f = _finite_float(posteriors.get("p_swarm_reproductive"))
+        p_abscond_f = _finite_float(posteriors.get("p_abscond_stress"))
+        if track == "SWARM_REPRODUCTIVE" and p_swarm_f is not None:
+            fused_probability: Optional[float] = p_swarm_f
+        elif track == "ABSCOND_STRESS" and p_abscond_f is not None:
+            fused_probability = p_abscond_f
+        elif p_swarm_f is not None or p_abscond_f is not None:
             fused_probability = max(
-                float(p_swarm) if isinstance(p_swarm, (int, float)) else 0.0,
-                float(p_abscond) if isinstance(p_abscond, (int, float)) else 0.0,
+                p_swarm_f if p_swarm_f is not None else 0.0,
+                p_abscond_f if p_abscond_f is not None else 0.0,
             )
         else:
             fused_probability = None
@@ -271,8 +283,8 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "track": track,
             "tier": tier,
             "shadow_mode": shadow_mode,
-            "p_swarm_reproductive": float(p_swarm) if isinstance(p_swarm, (int, float)) else None,
-            "p_abscond_stress": float(p_abscond) if isinstance(p_abscond, (int, float)) else None,
+            "p_swarm_reproductive": p_swarm_f,
+            "p_abscond_stress": p_abscond_f,
             "hive_id": hive_id,
             "hive_name": str(
                 contract_payload.get("hive_name")
@@ -301,7 +313,7 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "hive_name": str(getattr(event, "hive_id", "") or ""),
             "status": str(getattr(status_val, "value", status_val) or "alert"),
             "severity": getattr(severity_val, "value", severity_val),
-            "fused_probability": getattr(event, "fused_probability", None),
+            "fused_probability": _finite_float(getattr(event, "fused_probability", None)),
             "recommended_action": getattr(event, "recommended_action", None),
             "evidence": dict(getattr(event, "evidence", {}) or {}),
             "timestamp_s": getattr(event, "timestamp_s", None),
@@ -316,7 +328,7 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "hive_name": str(event.get("hive_name") or event.get("hive_code") or hive_id),
             "status": str(getattr(status_val, "value", status_val) or "alert"),
             "severity": getattr(severity_val, "value", severity_val),
-            "fused_probability": event.get("fused_probability"),
+            "fused_probability": _finite_float(event.get("fused_probability")),
             "recommended_action": event.get("recommended_action"),
             "evidence": dict(event.get("evidence") or {}) if isinstance(event.get("evidence"), dict) else {},
             "wa_id": event.get("wa_id"),
@@ -381,6 +393,55 @@ class ProactiveWorker:
         self.client = client
         self._custom_hive_farmer_resolver = hive_farmer_resolver
         self._hive_farmer_resolver = hive_farmer_resolver or _default_hive_farmer_resolver
+
+    @staticmethod
+    def _unpack_owner(resolved: Any) -> Tuple[Optional[str], Optional[str]]:
+        if isinstance(resolved, tuple):
+            fid = str(resolved[0]) if len(resolved) > 0 and resolved[0] else None
+            uid = str(resolved[1]) if len(resolved) > 1 and resolved[1] else None
+            return fid, uid
+        if resolved:
+            return str(resolved), None
+        return None, None
+
+    @staticmethod
+    def _session_matches_owner(
+        session: Dict[str, Any],
+        owner_fid: Optional[str],
+        owner_uid: Optional[str],
+    ) -> bool:
+        sess_fid = str(session.get("farmer_id") or "")
+        sess_uid = str(session.get("user_id") or "")
+        if owner_fid is not None:
+            return sess_fid == owner_fid
+        if owner_uid is not None:
+            return bool(sess_uid and sess_uid == owner_uid)
+        return True
+
+    async def _resolve_session_with_owner_check(
+        self,
+        *,
+        hive_id: str,
+        wa_id: Optional[str] = None,
+        farmer_id: Optional[str] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        session = await self._resolve_verified_session(
+            hive_id=hive_id,
+            wa_id=wa_id,
+            farmer_id=farmer_id,
+        )
+        if session is None:
+            return None, "no_verified_session"
+
+        if self._custom_hive_farmer_resolver is not None and hive_id and (wa_id or farmer_id):
+            resolved = await self._custom_hive_farmer_resolver(hive_id)
+            owner_fid, owner_uid = self._unpack_owner(resolved)
+            if (owner_fid is not None or owner_uid is not None) and not self._session_matches_owner(
+                session, owner_fid, owner_uid
+            ):
+                return None, "tenant_mismatch"
+
+        return session, None
 
     async def _resolve_verified_session(
         self,
@@ -543,9 +604,9 @@ class ProactiveWorker:
         is_dual_track = bool(norm.get("is_dual_track"))
 
         save_fn = getattr(self.repo, "save_fusion_event", None)
-        if callable(save_fn):
+        if is_dual_track and callable(save_fn):
             try:
-                await save_fn(norm["contract_payload"] if is_dual_track else norm)
+                await save_fn(norm["contract_payload"])
             except Exception as exc:
                 logger.warning("save_fusion_event failed (best-effort): %s", exc)
 
@@ -574,17 +635,18 @@ class ProactiveWorker:
                 "event_id": norm.get("event_id"),
             }
 
-        effective_wa_id = wa_id or norm.get("wa_id")
-        effective_farmer_id = farmer_id or norm.get("farmer_id")
+        # Never trust wa_id or farmer_id from untrusted event payloads.
+        effective_wa_id = wa_id
+        effective_farmer_id = farmer_id
         effective_lang = preferred_language or norm.get("preferred_language")
 
-        session = await self._resolve_verified_session(
+        session, resolution_err = await self._resolve_session_with_owner_check(
             hive_id=hive_id,
             wa_id=effective_wa_id,
             farmer_id=effective_farmer_id,
         )
         if session is None:
-            return {"status": "no_verified_session", "hive_id": hive_id}
+            return {"status": resolution_err or "no_verified_session", "hive_id": hive_id}
 
         resolved_farmer_id = str(session["farmer_id"])
         resolved_user_id = str(session["user_id"]) if session.get("user_id") else None

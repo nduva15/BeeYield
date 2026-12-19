@@ -15,6 +15,7 @@ Supports three execution backends cleanly:
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import copy
 from datetime import datetime, timedelta, timezone
 import json
@@ -37,6 +38,7 @@ _ALLOWED_MESSAGE_TYPES = frozenset(
 )
 _ALLOWED_SEVERITIES = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW", "ADVISORY"})
 _ALLOWED_WAMID_STATUSES = frozenset({"accepted", "published", "processed", "failed"})
+MAX_OFFLINE_BUFFER = 1000
 _SEVERITY_RANK: Dict[str, int] = {
     "LOW": 1,
     "MEDIUM": 2,
@@ -171,10 +173,12 @@ class WhatsAppV27Repository:
         supabase_service_role_key: Optional[str] = None,
         http_client: Optional[httpx.AsyncClient] = None,
         max_dedup_entries: int = 50000,
+        max_offline_buffer: int = MAX_OFFLINE_BUFFER,
     ) -> None:
         self._session_factory = session_factory
         self._http_client = http_client
         self._max_dedup_entries = max(1, int(max_dedup_entries))
+        self._max_offline_buffer = max(1, int(max_offline_buffer))
 
         self._supabase_url = (
             supabase_url if supabase_url is not None else settings.SUPABASE_URL
@@ -189,8 +193,12 @@ class WhatsAppV27Repository:
         self._mem_sessions: Dict[str, Dict[str, Any]] = {}
         self._mem_dedup: Dict[str, Dict[str, Any]] = {}
         self._mem_cooldowns: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
-        self._mem_fusion_events: List[Dict[str, Any]] = []
-        self._mem_officer_shadow_alerts: List[Dict[str, Any]] = []
+        self._mem_fusion_events: deque[Dict[str, Any]] = deque(
+            maxlen=self._max_offline_buffer
+        )
+        self._mem_officer_shadow_alerts: deque[Dict[str, Any]] = deque(
+            maxlen=self._max_offline_buffer
+        )
 
         if session_factory is not None:
             self._mode = "sql"
@@ -1404,7 +1412,7 @@ class WhatsAppV27Repository:
                             "track": record.get("track"),
                             "tier": record.get("tier"),
                             "shadow_mode": bool(record.get("shadow_mode", False)),
-                            "payload": json.dumps(record),
+                            "payload": json.dumps(record, allow_nan=False),
                             "persisted_at": _parse_dt(record.get("persisted_at"))
                             or _ensure_utc(),
                         },
@@ -1482,7 +1490,7 @@ class WhatsAppV27Repository:
                             "track": record.get("track"),
                             "tier": record.get("tier"),
                             "queue_status": record.get("queue_status"),
-                            "payload": json.dumps(record),
+                            "payload": json.dumps(record, allow_nan=False),
                             "queued_at": _parse_dt(record.get("queued_at"))
                             or _ensure_utc(),
                         },

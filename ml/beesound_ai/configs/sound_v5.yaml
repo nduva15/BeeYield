@@ -6,6 +6,7 @@ hardware:
   mounting: "Upper brood center behind hydrophobic ePTFE membrane + 1.5mm stainless mesh"
   sample_rate_hz: 16000
   window_sec: 15.0
+  clip_duration_s: 12.0  # 10-15s capture window so 1.2s PCEN settling <= 12% of clip
   duty_cycle_minutes: 10
   escalated_duty_cycle_minutes: 2
 
@@ -47,14 +48,17 @@ quality_gate:
   min_snr_db: 6.0
   max_clipping_pct: 2.0
   max_spectral_flatness: 0.45  # Rejects wind gusts & rain on mabati iron roofs
-  min_hnr_db: 2.0
+  min_hnr_db: 1.5              # Reconciled with AcousticConfig.min_hnr_db
   cicada_notch_hz: [3500.0, 7500.0]
   cicada_energy_ratio_max: 0.55
+  max_cicada_to_bee_ratio: 3.5
 
 circadian_baseline:
   rolling_days: 7
+  long_window_days: 28         # Slow 21-28d frozen-reference rolling window
+  frozen_ref_days: 7
   bucket_hours: 2
-  ewma_alpha: 0.15
+  ewma_alpha: 0.03             # Reconciled with AcousticConfig (~2-3d fast half-life)
   alert_z_threshold: 2.5
   min_consecutive_windows: 3
   queenless_min_hours: 24
@@ -107,6 +111,6 @@ iot_decimated_profile:
   dsp_sample_rate_hz: 4000
   nyquist_hz: 2000
   primary_feature_passband_hz: [100.0, 1000.0]
-  clip_duration_s: 5.0
-  nominal_duty_cycle_min: 15
+  clip_duration_s: 12.0        # 10-15s window prevents 1.2s PCEN settling from taking 24% of 5s clip
+  nominal_duty_cycle_min: 10   # Aligned with AcousticConfig.nominal_duty_cycle_min
   escalated_duty_cycle_min: 2

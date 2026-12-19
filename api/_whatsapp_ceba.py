@@ -5336,6 +5336,71 @@ async def process_inbound_whatsapp_message(
         outbound_meta["weather"] = wx
     # 0c. Interactive Callback IDs (meta button_reply / list_reply / template quick_reply)
     elif clean_interactive_id and clean_interactive_id.startswith(
+        ("triage_swarm_ok:", "triage_abscond_ok:", "triage_false_alarm:")
+    ):
+        raw_iid = str(interactive_id or clean_interactive_id).strip()
+        prefix, _, target_ref = raw_iid.partition(":")
+        prefix_low = prefix.strip().lower()
+        ref_id = target_ref.strip() or None
+        outbound_meta["interactive_id"] = clean_interactive_id
+        outbound_meta["interactive_title"] = cleaned
+        if prefix_low == "triage_swarm_ok":
+            triage_verdict = "swarm_confirmed"
+            triage_label = "Swarming"
+            reply_text = (
+                "✅ Asante! *Kugawanyika kwa kundi (Swarm)* kumerekodiwa. "
+                "Tumeweka kumbukumbu ya kugawa mzinga/mtego wa nyuki (swarm-trap) kuboresha CEBA AI."
+                if lang == "sw"
+                else (
+                    "✅ Thank you! *Reproductive swarm confirmed* — split / swarm-trap event logged "
+                    "to calibrate CEBA AI."
+                )
+            )
+        elif prefix_low == "triage_abscond_ok":
+            triage_verdict = "abscond_confirmed"
+            triage_label = "Stressed"
+            reply_text = (
+                "✅ Asante! *Kuhama kwa nyuki kwa msongo (Absconding)* kumerekodiwa. "
+                "Kagua siafu, joto, nondo, au ukame karibu na mzinga."
+                if lang == "sw"
+                else (
+                    "✅ Thank you! *Stress absconding confirmed* and logged. "
+                    "Check hive surroundings for ants, heat stress, pests, or forage dearth."
+                )
+            )
+        else:
+            triage_verdict = "false_alarm"
+            triage_label = "Healthy"
+            reply_text = (
+                "✅ Asante! *Tahadhari ya uongo (False Alarm)* imerekodiwa kuboresha usahihi wa CEBA AI."
+                if lang == "sw"
+                else "✅ Thank you! *False alarm* logged to improve CEBA AI accuracy."
+            )
+        outbound_meta["verdict"] = triage_verdict
+        if ref_id:
+            outbound_meta["triage_ref_id"] = ref_id
+        try:
+            try:
+                from api._active_learning_edge import record_whatsapp_triage_verdict
+            except ImportError:
+                from _active_learning_edge import record_whatsapp_triage_verdict  # type: ignore
+            triage_receipt = await record_whatsapp_triage_verdict(
+                user_id=user_id,
+                phone=phone,
+                verdict=triage_verdict,
+                decision_id=ref_id,
+                sample_id=ref_id,
+                has_acoustic=(triage_verdict in ("swarm_confirmed", "abscond_confirmed")),
+                verified_label=triage_label,
+                notes=cleaned or raw_iid,
+            )
+            outbound_meta["triage_persistence"] = triage_receipt
+        except Exception as triage_exc:
+            logger.warning("WhatsApp triage verdict persistence failed: %s", triage_exc)
+            outbound_meta["triage_persistence"] = {"ok": False, "error": type(triage_exc).__name__}
+        outbound_cat = "hive_alert"
+        ceba_provider = "active_learning_triage"
+    elif clean_interactive_id and clean_interactive_id.startswith(
         ("wd_full_metrics:", "wd_log_inspection:", "wd_call_officer:")
     ):
         outbound_meta["interactive_id"] = clean_interactive_id
@@ -5453,6 +5518,20 @@ async def process_inbound_whatsapp_message(
             outbound_meta["interactive_action"] = "hd_resend_guide"
         elif clean_interactive_id in ("confirm_kweli", "confirm_alert"):
             outbound_meta["verdict"] = "confirmed"
+            try:
+                try:
+                    from api._active_learning_edge import record_whatsapp_triage_verdict
+                except ImportError:
+                    from _active_learning_edge import record_whatsapp_triage_verdict  # type: ignore
+                outbound_meta["triage_persistence"] = await record_whatsapp_triage_verdict(
+                    user_id=user_id,
+                    phone=phone,
+                    verdict="confirmed",
+                    notes=cleaned or clean_interactive_id,
+                )
+            except Exception as triage_exc:
+                logger.warning("WhatsApp confirm_kweli triage persistence failed: %s", triage_exc)
+                outbound_meta["triage_persistence"] = {"ok": False, "error": type(triage_exc).__name__}
             reply_text = (
                 "✅ Asante! Jibu lako (*Kweli*) limehifadhiwa kuboresha CEBA AI."
                 if lang == "sw"
@@ -5461,6 +5540,20 @@ async def process_inbound_whatsapp_message(
             outbound_cat = "hive_alert"
         else:
             outbound_meta["verdict"] = "false_alarm"
+            try:
+                try:
+                    from api._active_learning_edge import record_whatsapp_triage_verdict
+                except ImportError:
+                    from _active_learning_edge import record_whatsapp_triage_verdict  # type: ignore
+                outbound_meta["triage_persistence"] = await record_whatsapp_triage_verdict(
+                    user_id=user_id,
+                    phone=phone,
+                    verdict="false_alarm",
+                    notes=cleaned or clean_interactive_id,
+                )
+            except Exception as triage_exc:
+                logger.warning("WhatsApp false_alarm triage persistence failed: %s", triage_exc)
+                outbound_meta["triage_persistence"] = {"ok": False, "error": type(triage_exc).__name__}
             reply_text = (
                 "✅ Asante! Jibu lako (*Sio Kweli*) limehifadhiwa kuboresha CEBA AI."
                 if lang == "sw"
@@ -5575,6 +5668,20 @@ async def process_inbound_whatsapp_message(
         outbound_cat = "verification"
     # 5. 1/Kweli or 2/Sio Kweli ground-truth verdicts
     elif is_verdict_cmd:
+        try:
+            try:
+                from api._active_learning_edge import record_whatsapp_triage_verdict
+            except ImportError:
+                from _active_learning_edge import record_whatsapp_triage_verdict  # type: ignore
+            outbound_meta["triage_persistence"] = await record_whatsapp_triage_verdict(
+                user_id=user_id,
+                phone=phone,
+                verdict=verdict,
+                notes=cleaned,
+            )
+        except Exception as triage_exc:
+            logger.warning("WhatsApp text verdict triage persistence failed: %s", triage_exc)
+            outbound_meta["triage_persistence"] = {"ok": False, "error": type(triage_exc).__name__}
         reply_text = (
             f"✅ Asante! Jibu lako (*{'Kweli' if verdict == 'confirmed' else 'Sio Kweli'}*) limehifadhiwa kuboresha CEBA AI."
             if lang == "sw"

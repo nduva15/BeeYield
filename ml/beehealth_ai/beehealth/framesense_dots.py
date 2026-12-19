@@ -27,9 +27,16 @@ DotLayer = Literal["organisms", "threats", "brood_health", "stores"]
 SCUTELLATA_WORKER_LENGTH_MM = 11.5
 SCUTELLATA_CELL_PITCH_MM = 4.9
 
-# Canonicalize upstream FS-CELL-v3.0 CellPrediction labels to FrameSense dot categories
+# Canonicalize upstream FS-CELL-v3.0 & Pass-1 8-class CellPrediction labels to FrameSense dot categories
 CELL_LABEL_ALIASES: Dict[str, str] = {
     "empty": "empty_cell",
+    "empty_cell": "empty_cell",
+    "capped_worker_brood": "healthy_capped_brood",
+    "open_larvae": "healthy_larva",
+    "eggs": "egg",
+    "bee_bread_pollen": "pollen_cell",
+    "capped_honey": "nectar_honey_cell",
+    "nectar": "nectar_honey_cell",
 }
 
 # Minimum physical pixel density (px/mm) required before a category may emit dots
@@ -39,6 +46,7 @@ MIN_PX_PER_MM: Dict[str, float] = {
     "queen_bee": 1.8,
     "queen_cell": 1.8,
     "healthy_capped_brood": 1.8,
+    "drone_brood": 1.8,
     "pollen_cell": 1.8,
     "nectar_honey_cell": 1.8,
     "empty_cell": 1.8,
@@ -65,6 +73,7 @@ DOT_CONF_THRESHOLDS: Dict[str, float] = {
     "egg": 0.80,
     "healthy_larva": 0.70,
     "healthy_capped_brood": 0.30,
+    "drone_brood": 0.30,
     "pollen_cell": 0.30,
     "nectar_honey_cell": 0.30,
     "empty_cell": 0.30,
@@ -82,6 +91,7 @@ CATEGORY_TO_LAYER: Dict[str, DotLayer] = {
     "egg": "brood_health",
     "healthy_larva": "brood_health",
     "healthy_capped_brood": "brood_health",
+    "drone_brood": "brood_health",
     "empty_cell": "brood_health",
     "queen_cell": "brood_health",
     "pollen_cell": "stores",
@@ -193,6 +203,7 @@ BILINGUAL_LABELS: Dict[str, Tuple[str, str]] = {
     "egg": ("Egg (Fresh Laying)", "Yai Jipya"),
     "healthy_larva": ("Healthy Larva", "Boi Wenye Afya"),
     "healthy_capped_brood": ("Healthy Capped Brood", "Seli ya Mayai Iliyofunikwa"),
+    "drone_brood": ("Drone Brood", "Seli ya Nyuki Dume"),
     "pollen_cell": ("Stored Pollen", "Chavua"),
     "nectar_honey_cell": ("Nectar / Honey", "Asali / Nekta"),
     "empty_cell": ("Empty Comb Cell", "Seli Wazi"),
@@ -397,28 +408,44 @@ def build_framesense_dots(
             )
         )
 
-    # 1. Surface organisms & pests from unified YOLO11n-P2 SAHI detections
+    # 1. Surface organisms, Pass-3 pathologies & swarm markers from unified SAHI detections
     det_map = {
         "bee_body": "worker_bee",
         "drone_bee": "drone_bee",
         "queen_bee": "queen_bee",
         "queen_cell": "queen_cell",
+        "capped_queen_cell": "queen_cell",
+        "queen_cup": "queen_cell",
         "small_hive_beetle": "hive_pest",
         "ant": "hive_pest",
         "wasp_predator": "hive_pest",
+        "wax_moth_gallery": "hive_pest",
+        "varroa_mite": "varroa_mite",
+        "deformed_wing_bee": "dwv_bee",
+        "deformed_wing": "dwv_bee",
+        "abnormal_larva": "suspected_disease_cell",
+        "chalkbrood_mummy": "suspected_disease_cell",
     }
     for det in detections:
         cat = det_map.get(det.class_name)
         if cat is None:
             continue
         cx, cy = det.centroid
+        sub_lbl: Optional[str] = None
+        if cat == "hive_pest" or det.class_name in (
+            "queen_cup",
+            "capped_queen_cell",
+            "abnormal_larva",
+            "chalkbrood_mummy",
+        ):
+            sub_lbl = det.class_name
         _add_dot(
             cat,
             cx,
             cy,
             det.score,
             box=det,
-            sub_label=det.class_name if cat == "hive_pest" else None,
+            sub_label=sub_lbl,
         )
 
     # 2. Stage-2 native 128px verified Varroa & DWV markers
@@ -473,6 +500,13 @@ def build_framesense_dots(
 
     # Composite Colony Health Summary (honest replacement for fake "healthy" dots)
     healthy_brood_cells = counts.get("healthy_capped_brood", 0) + counts.get("healthy_larva", 0)
+    drone_brood_cells = counts.get("drone_brood", 0)
+    readable_brood_cells = healthy_brood_cells + counts.get("egg", 0) + drone_brood_cells
+    drone_brood_pct = (
+        round(100.0 * drone_brood_cells / readable_brood_cells, 1)
+        if readable_brood_cells > 0
+        else 0.0
+    )
     suspect_cells = counts.get("suspected_disease_cell", 0)
     visible_bees = (
         counts.get("worker_bee", 0)
@@ -488,6 +522,8 @@ def build_framesense_dots(
             else ("move_closer_macro_required" if not scale.can_detect_eggs else False)
         ),
         "healthyBroodCells": healthy_brood_cells,
+        "droneBroodCells": drone_brood_cells,
+        "droneBroodPct": drone_brood_pct,
         "suspectedDiseaseCells": suspect_cells,
         "verifiedMiteDots": counts.get("varroa_mite", 0),
         "broodCellHealthRatio": (

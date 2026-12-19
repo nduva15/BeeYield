@@ -1,0 +1,208 @@
+# =============================================================================
+# BeeVision v4.0 Pass 3 — 6-Class Pest, Pathology & Queen Detector (PRD-15 §5)
+# Architecture: YOLO11n-P2 (Strides: 4, 8, 16, 32)
+# Purpose: High-sensitivity detection of tiny varroa mites, deformed-wing bees,
+#          abnormal larvae, queen cups, capped queen cells, and A. m. scutellata
+#          queens under harsh shade/glare using hybrid luminance CLAHE.
+# =============================================================================
+
+experiment:
+  name: beevision_pass3_pest_queen_6cls_yolo11n_p2
+  pass_id: pass3_pest_queen_6cls
+  prd_refs:
+    - PRD-15 (§5)
+    - PRD-02 (BV-DET-v3.0)
+    - PRD-03 (BV-EDGE-v3.0)
+    - PRD-06 (BV-VAL-AL-v3.0)
+  seed: 42
+  deterministic: true
+
+# -----------------------------------------------------------------------------
+# 1. Dataset, 6-Class Canonical Taxonomy & 7:2:1 Hive-Grouped Splits
+# -----------------------------------------------------------------------------
+path: data/kenya_pass3_pest_queen_6cls
+train: splits/hive_grouped_721/train.txt
+val: splits/hive_grouped_721/val.txt
+test: splits/hive_grouped_721/test.txt
+
+nc: 6
+names:
+  0: varroa_mite
+  1: deformed_wing_bee
+  2: abnormal_larva
+  3: queen_cup
+  4: capped_queen_cell
+  5: queen_bee
+
+split_governance:
+  strategy: hive_grouped_stratified_721
+  group_keys:
+    - apiary_id
+    - hive_id
+    - capture_date
+  ratios:
+    train: 0.70
+    test: 0.20
+    val: 0.10
+  cal_fraction_of_train: 0.10
+  enforce_zero_calibration_overlap: true
+  max_cielab_hedges_g: 0.80
+  approved_licenses:
+    - MIT
+    - Apache-2.0
+    - CC-BY-4.0
+    - CC0-1.0
+    - BeeYield-Proprietary
+
+# -----------------------------------------------------------------------------
+# 2. Model Architecture (YOLO11n + P2 Stride-4 Head for Tiny Mites & Queens)
+# -----------------------------------------------------------------------------
+model:
+  architecture_yaml: ml/beehealth_ai/configs/arch/yolo11n-p2.yaml
+  pretrained_weights: weights/yolo11n.pt
+  imgsz: 640
+  strides: [4, 8, 16, 32]
+  dfl_reg_max: 16
+  training_tile_policy:
+    tile_size: 640
+    overlap_ratio: 0.20
+    keep_negative_empty_comb_ratio: 0.12
+
+# -----------------------------------------------------------------------------
+# 3. Varifocal Loss & Rare Pest / Queen Class Weighting
+# -----------------------------------------------------------------------------
+loss:
+  box: 7.5
+  cls: 1.0
+  dfl: 1.5
+  classification_focal:
+    enabled: true
+    type: varifocal_bce
+    gamma: 2.0
+    alpha: 0.75
+    label_smoothing: 0.03
+  class_weights:
+    varroa_mite: 10.0
+    deformed_wing_bee: 8.0
+    abnormal_larva: 8.0
+    queen_cup: 6.0
+    capped_queen_cell: 8.0
+    queen_bee: 12.5
+  per_class_weights:
+    0: 10.0
+    1: 8.0
+    2: 8.0
+    3: 6.0
+    4: 8.0
+    5: 12.5
+  hard_negative_mining:
+    enabled: true
+    neg_to_pos_ratio: 3.0
+    min_hard_neg_conf: 0.25
+
+# -----------------------------------------------------------------------------
+# 4. Rare-Class Image Oversampling (Dynamic YAML Class Boosts)
+# -----------------------------------------------------------------------------
+sampling:
+  weighted_image_sampler: true
+  class_boost_multipliers:
+    varroa_mite: 6.0
+    deformed_wing_bee: 4.5
+    abnormal_larva: 4.5
+    queen_cup: 4.0
+    capped_queen_cell: 5.0
+    queen_bee: 8.0
+  queen_retinue_crop_margin: 2.0
+
+# -----------------------------------------------------------------------------
+# 5. Two-Stage Training Schedule
+# -----------------------------------------------------------------------------
+training:
+  stage1_base:
+    epochs: 120
+    batch: 16
+    workers: 8
+    optimizer: AdamW
+    lr0: 0.001
+    lrf: 0.01
+    weight_decay: 0.0005
+    cos_lr: true
+    warmup_epochs: 3.0
+    patience: 30
+    close_mosaic: 20
+    amp: true
+  stage2_kenya_finetune:
+    epochs: 40
+    batch: 16
+    optimizer: AdamW
+    lr0: 0.00003
+    lrf: 0.05
+    weight_decay: 0.0005
+    cos_lr: true
+    freeze_backbone_layers: 8
+    patience: 12
+    close_mosaic: 15
+
+# -----------------------------------------------------------------------------
+# 6. Augmentations with Hybrid Luminance CLAHE (50% Stochastic Probability)
+# -----------------------------------------------------------------------------
+aug:
+  clahe_aug_prob: 0.50
+  clahe_clip_range: [1.5, 3.0]
+  clahe_grid_size: 8
+  hsv_h: 0.015
+  hsv_s: 0.45
+  hsv_v: 0.45
+  degrees: 15.0
+  translate: 0.10
+  scale: 0.35
+  shear: 1.5
+  perspective: 0.0002
+  flipud: 0.25
+  fliplr: 0.50
+  mosaic: 0.65
+  mixup: 0.05
+  copy_paste: 0.25
+  copy_paste_classes: [0, 1, 2, 3, 4]
+  erasing: 0.15
+
+# -----------------------------------------------------------------------------
+# 7. Inference Operating Thresholds
+# -----------------------------------------------------------------------------
+inference:
+  agnostic_nms: false
+  max_det: 1200
+  nms_iou: 0.45
+  sahi_conf_threshold: 0.45
+  per_class_alert_thresholds:
+    varroa_mite: 0.50
+    deformed_wing_bee: 0.50
+    abnormal_larva: 0.50
+    queen_cup: 0.55
+    capped_queen_cell: 0.55
+    queen_bee: 0.78
+
+# -----------------------------------------------------------------------------
+# 8. ONNX Export, Static INT8 QDQ & Production Release Gates (PRD-15 §5)
+# -----------------------------------------------------------------------------
+export_and_quantization:
+  onnx_opset: 17
+  simplify: true
+  dynamic_batch: false
+  quantization_script: ml/beehealth_ai/scripts/quantize_static_int8.py
+  preprocess_mode: yolo_letterbox
+  calibration_method: entropy
+  target_calib_samples: 400
+  sensitive_fp32_substrings:
+    - p2
+    - dfl
+    - cv2
+    - cv3
+
+release_gates:
+  min_varroa_f1_hd: 0.90
+  overall_map50_min: 0.84
+  queen_bee_precision_min: 0.90
+  queen_bee_recall_min: 0.80
+  static_int8_map50_drop_max: 0.015
+  pi4_p95_latency_ms_max: 150.0

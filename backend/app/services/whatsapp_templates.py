@@ -3,12 +3,14 @@ Meta WhatsApp Business Utility Templates (v27.0) for BeeYield CEBA.
 ===================================================================
 
 Defines approval-safe `UTILITY` templates and deterministic Graph API component
-builders for proactive apiary alerts, daily briefs, inspection reminders, and
-harvest readiness notices:
+builders for proactive apiary alerts, daily briefs, inspection reminders,
+harvest readiness notices, sensor offline warnings, and media diagnostics:
   - `ceba_hive_critical_alert` (`en`, `sw`)
-  - `ceba_daily_apiary_brief` (`en`)
-  - `ceba_inspection_reminder` (`en`)
-  - `ceba_harvest_ready` (`en`)
+  - `ceba_daily_apiary_brief` (`en`, `sw`)
+  - `ceba_inspection_reminder` (`en`, `sw`)
+  - `ceba_harvest_ready` (`en`, `sw`)
+  - `ceba_sensor_offline_warning` (`en`, `sw`)
+  - `ceba_media_diagnostic_alert` (`en`, `sw`)
 
 All templates strictly enforce:
   - `category == "UTILITY"`
@@ -217,6 +219,33 @@ CEBA_UTILITY_TEMPLATES: Dict[str, Dict[str, MetaUtilityTemplate]] = {
                 ),
             ),
         ),
+        "sw": MetaUtilityTemplate(
+            name="ceba_daily_apiary_brief",
+            language="sw",
+            category="UTILITY",
+            body="Muhtasari wa Kila Siku ({{1}}): mizinga {{2}} inafuatiliwa, tahadhari {{3}} zilizopo. Hali ya hewa: {{4}}.",
+            variables=("date_label", "hive_count", "alert_count", "weather_summary"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="view_telemetry",
+                    title="Vipimo Vya Mzinga",
+                    payload="BRIEF_TELEMETRY",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="view_alerts",
+                    title="Tahadhari Zilizopo",
+                    payload="BRIEF_ALERTS",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="log_check",
+                    title="Rekodi Ukaguzi",
+                    payload="BRIEF_LOG_ACTION",
+                ),
+            ),
+        ),
     },
     "ceba_inspection_reminder": {
         "en": MetaUtilityTemplate(
@@ -242,6 +271,33 @@ CEBA_UTILITY_TEMPLATES: Dict[str, Dict[str, MetaUtilityTemplate]] = {
                     index=2,
                     id="snooze_48h",
                     title="Reschedule 48h",
+                    payload="REMINDER_SNOOZE",
+                ),
+            ),
+        ),
+        "sw": MetaUtilityTemplate(
+            name="ceba_inspection_reminder",
+            language="sw",
+            category="UTILITY",
+            body="Kumbusho la Ukaguzi kwa {{1}}: {{2}} imepangwa tarehe {{3}}. Muda bora ni 06:30 hadi 09:00 EAT.",
+            variables=("hive_name", "inspection_task", "due_date"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="log_done",
+                    title="Imekamilika",
+                    payload="REMINDER_DONE",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="send_photo",
+                    title="Tuma Picha Ya Sega",
+                    payload="REMINDER_PHOTO",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="snooze_48h",
+                    title="Panga Tena 48h",
                     payload="REMINDER_SNOOZE",
                 ),
             ),
@@ -278,13 +334,176 @@ CEBA_UTILITY_TEMPLATES: Dict[str, Dict[str, MetaUtilityTemplate]] = {
                 ),
             ),
         ),
+        "sw": MetaUtilityTemplate(
+            name="ceba_harvest_ready",
+            language="sw",
+            category="UTILITY",
+            body=(
+                "Utayari wa Mavuno kwa {{1}}: ongezeko la uzito la kilo {{2}} limerekodiwa. "
+                "Hakikisha angalau asilimia 80 ya sega imefungwa na unyevu chini ya asilimia 18.5 kabla ya kukamua."
+            ),
+            variables=("hive_name", "net_gain_kg"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="harvest_steps",
+                    title="Orodha Ya Mavuno",
+                    payload="HARVEST_CHECKLIST",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="log_harvest",
+                    title="Rekodi Mavuno",
+                    payload="HARVEST_LOG",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="check_hive",
+                    title="Angalia Vipimo",
+                    payload="HARVEST_TELEMETRY",
+                ),
+            ),
+        ),
+    },
+    "ceba_sensor_offline_warning": {
+        "en": MetaUtilityTemplate(
+            name="ceba_sensor_offline_warning",
+            language="en",
+            category="UTILITY",
+            body=(
+                "Sensor Offline on {{1}}: No telemetry for {{2}} hours "
+                "(last battery {{3}}%). Check solar panel and SIM signal."
+            ),
+            variables=("hive_name", "offline_hours", "last_battery_pct"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="fix_sensor",
+                    title="Fix Sensor",
+                    payload="SENSOR_FIX",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="manual_photo",
+                    title="Send Photo Check",
+                    payload="SENSOR_PHOTO",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="mute_24h",
+                    title="Mute 24h",
+                    payload="SENSOR_MUTE_24H",
+                ),
+            ),
+        ),
+        "sw": MetaUtilityTemplate(
+            name="ceba_sensor_offline_warning",
+            language="sw",
+            category="UTILITY",
+            body=(
+                "Kihisi Hakifanyi Kazi kwa {{1}}: Hakuna data kwa saa {{2}} "
+                "(betri ya mwisho {{3}}%). Kagua paneli ya jua na mtandao."
+            ),
+            variables=("hive_name", "offline_hours", "last_battery_pct"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="fix_sensor",
+                    title="Rekebisha Kihisi",
+                    payload="SENSOR_FIX",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="manual_photo",
+                    title="Tuma Picha Sasa",
+                    payload="SENSOR_PHOTO",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="mute_24h",
+                    title="Nyamazisha 24h",
+                    payload="SENSOR_MUTE_24H",
+                ),
+            ),
+        ),
+    },
+    "ceba_media_diagnostic_alert": {
+        "en": MetaUtilityTemplate(
+            name="ceba_media_diagnostic_alert",
+            language="en",
+            category="UTILITY",
+            body="BeeYield Diagnostic ({{1}}): {{2}} - {{3}}. Next step: {{4}}.",
+            variables=("hive_name", "modality_label", "finding_summary", "next_step"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="confirm_kweli",
+                    title="Confirm Finding",
+                    payload="MEDIA_CONFIRM_1",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="send_audio",
+                    title="Send Hive Audio",
+                    payload="MEDIA_SEND_AUDIO",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="coloss_wash",
+                    title="300-Bee Wash",
+                    payload="MEDIA_COLOSS_WASH",
+                ),
+            ),
+        ),
+        "sw": MetaUtilityTemplate(
+            name="ceba_media_diagnostic_alert",
+            language="sw",
+            category="UTILITY",
+            body="Uchunguzi wa BeeYield ({{1}}): {{2}} - {{3}}. Hatua inayofuata: {{4}}.",
+            variables=("hive_name", "modality_label", "finding_summary", "next_step"),
+            buttons=(
+                TemplateQuickReplyButton(
+                    index=0,
+                    id="confirm_kweli",
+                    title="Thibitisha 1/Kweli",
+                    payload="MEDIA_CONFIRM_1",
+                ),
+                TemplateQuickReplyButton(
+                    index=1,
+                    id="send_audio",
+                    title="Tuma Sauti Mzinga",
+                    payload="MEDIA_SEND_AUDIO",
+                ),
+                TemplateQuickReplyButton(
+                    index=2,
+                    id="coloss_wash",
+                    title="Kipimo Cha Nyuki",
+                    payload="MEDIA_COLOSS_WASH",
+                ),
+            ),
+        ),
     },
 }
+
+LEGACY_TO_CANONICAL_TEMPLATE_ALIASES: Dict[str, str] = {
+    "hive_critical_alert": "ceba_hive_critical_alert",
+    "daily_apiary_brief": "ceba_daily_apiary_brief",
+    "inspection_reminder": "ceba_inspection_reminder",
+    "harvest_readiness": "ceba_harvest_ready",
+    "sensor_offline_warning": "ceba_sensor_offline_warning",
+    "media_diagnostic_alert": "ceba_media_diagnostic_alert",
+}
+
+
+def resolve_utility_template_name(name: str) -> str:
+    """Resolve legacy or canonical Meta Utility template names to canonical `ceba_*` names."""
+    norm_name = (name or "").strip().lower()
+    return LEGACY_TO_CANONICAL_TEMPLATE_ALIASES.get(norm_name, norm_name)
 
 
 def get_ceba_utility_template(name: str, language: str = "en") -> MetaUtilityTemplate:
     """Resolve an approved Meta Utility Template by `(name, language)` or raise `ValueError`."""
-    norm_name = (name or "").strip().lower()
+    norm_name = resolve_utility_template_name(name)
     norm_lang = (language or "en").strip().lower()
 
     variants = CEBA_UTILITY_TEMPLATES.get(norm_name)
@@ -360,10 +579,12 @@ def build_template_components(
 
 __all__ = [
     "CEBA_UTILITY_TEMPLATES",
+    "LEGACY_TO_CANONICAL_TEMPLATE_ALIASES",
     "MAX_TEMPLATE_BUTTON_TITLE_CHARS",
     "MetaUtilityTemplate",
     "REQUIRED_QUICK_REPLY_INDICES",
     "TemplateQuickReplyButton",
     "build_template_components",
     "get_ceba_utility_template",
+    "resolve_utility_template_name",
 ]

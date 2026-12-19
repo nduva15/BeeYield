@@ -1,0 +1,209 @@
+# =============================================================================
+# BeeVision v4.0 Pass 1 — 8-Class Comb Cell & Brood Detector (PRD-15 §5)
+# Architecture: YOLO11n-P2 (Strides: 4, 8, 16, 32) + SAHI 640x640 Tiling
+# Purpose: Full-frame hexagonal comb mapping across Kenyan KTBH, Log, and
+#          Langstroth frames (capped brood, honey, larvae, nectar, eggs,
+#          bee bread, drone brood, empty cell).
+# Note: CLAHE disabled (clahe_aug_prob: 0.0) to preserve natural wax/honey/
+#       larvae color-luminance cues used to distinguish nectar vs. larvae.
+# =============================================================================
+
+experiment:
+  name: beevision_pass1_comb_8cls_yolo11n_p2
+  pass_id: pass1_comb_8cls
+  prd_refs:
+    - PRD-15 (§5)
+    - PRD-02 (BV-DET-v3.0)
+    - PRD-03 (BV-EDGE-v3.0)
+    - PRD-06 (BV-VAL-AL-v3.0)
+  seed: 42
+  deterministic: true
+
+# -----------------------------------------------------------------------------
+# 1. Dataset, 8-Class Canonical Taxonomy & 7:2:1 Hive-Grouped Splits
+# -----------------------------------------------------------------------------
+path: data/kenya_pass1_comb_8cls
+train: splits/hive_grouped_721/train.txt
+val: splits/hive_grouped_721/val.txt
+test: splits/hive_grouped_721/test.txt
+
+nc: 8
+names:
+  0: capped_worker_brood
+  1: capped_honey
+  2: larvae
+  3: nectar
+  4: eggs
+  5: bee_bread
+  6: drone_brood
+  7: empty_cell
+
+split_governance:
+  strategy: hive_grouped_stratified_721
+  group_keys:
+    - apiary_id
+    - hive_id
+    - capture_date
+  ratios:
+    train: 0.70
+    test: 0.20
+    val: 0.10
+  cal_fraction_of_train: 0.10
+  enforce_zero_calibration_overlap: true
+  max_cielab_hedges_g: 0.80
+  approved_licenses:
+    - MIT
+    - Apache-2.0
+    - CC-BY-4.0
+    - CC0-1.0
+    - BeeYield-Proprietary
+
+# -----------------------------------------------------------------------------
+# 2. Model Architecture (YOLO11n + P2 Stride-4 Head)
+# -----------------------------------------------------------------------------
+model:
+  architecture_yaml: ml/beehealth_ai/configs/arch/yolo11n-p2.yaml
+  pretrained_weights: weights/yolo11n.pt
+  imgsz: 640
+  strides: [4, 8, 16, 32]
+  dfl_reg_max: 16
+  training_tile_policy:
+    tile_size: 640
+    overlap_ratio: 0.20
+    drop_bee_occluded_cell_boxes: true
+
+# -----------------------------------------------------------------------------
+# 3. Loss & Per-Class Balancing
+# -----------------------------------------------------------------------------
+loss:
+  box: 7.5
+  cls: 1.0
+  dfl: 1.5
+  classification_focal:
+    enabled: true
+    type: varifocal_bce
+    gamma: 2.0
+    alpha: 0.75
+    label_smoothing: 0.03
+  class_weights:
+    capped_worker_brood: 1.0
+    capped_honey: 1.3
+    larvae: 2.8
+    nectar: 1.5
+    eggs: 6.0
+    bee_bread: 2.0
+    drone_brood: 3.0
+    empty_cell: 1.0
+  per_class_weights:
+    0: 1.00
+    1: 1.30
+    2: 2.80
+    3: 1.50
+    4: 6.00
+    5: 2.00
+    6: 3.00
+    7: 1.00
+  hard_negative_mining:
+    enabled: true
+    neg_to_pos_ratio: 3.0
+    min_hard_neg_conf: 0.25
+
+# -----------------------------------------------------------------------------
+# 4. Rare-Class Tile Sampling (Dynamic YAML Class Boosts)
+# -----------------------------------------------------------------------------
+sampling:
+  weighted_image_sampler: true
+  class_boost_multipliers:
+    capped_worker_brood: 1.0
+    capped_honey: 1.0
+    larvae: 2.5
+    nectar: 1.2
+    eggs: 6.0
+    bee_bread: 2.0
+    drone_brood: 3.0
+    empty_cell: 1.0
+
+# -----------------------------------------------------------------------------
+# 5. Two-Stage Training Schedule
+# -----------------------------------------------------------------------------
+training:
+  stage1_base:
+    epochs: 100
+    batch: 16
+    workers: 8
+    optimizer: AdamW
+    lr0: 0.001
+    lrf: 0.01
+    weight_decay: 0.0005
+    cos_lr: true
+    warmup_epochs: 3.0
+    patience: 25
+    close_mosaic: 20
+    amp: true
+  stage2_kenya_finetune:
+    epochs: 35
+    batch: 16
+    optimizer: AdamW
+    lr0: 0.00003
+    lrf: 0.05
+    weight_decay: 0.0005
+    cos_lr: true
+    freeze_backbone_layers: 8
+    patience: 10
+    close_mosaic: 15
+
+# -----------------------------------------------------------------------------
+# 6. Comb-Safe Augmentations (Hexagonal Symmetry; CLAHE Disabled)
+# -----------------------------------------------------------------------------
+aug:
+  clahe_aug_prob: 0.0
+  clahe_clip_range: [1.5, 3.0]
+  clahe_grid_size: 8
+  hsv_h: 0.012
+  hsv_s: 0.40
+  hsv_v: 0.45
+  degrees: 180
+  translate: 0.08
+  scale: 0.40
+  shear: 1.0
+  perspective: 0.0003
+  flipud: 0.50
+  fliplr: 0.50
+  mosaic: 0.50
+  mixup: 0.0
+  copy_paste: 0.0
+  erasing: 0.10
+
+# -----------------------------------------------------------------------------
+# 7. Dense-Comb Inference & SAHI Merging
+# -----------------------------------------------------------------------------
+inference:
+  agnostic_nms: true
+  max_det: 2000
+  nms_iou: 0.50
+  sahi_tile_size: 640
+  sahi_overlap_ratio: 0.20
+  default_ui_conf_threshold: 0.45
+
+# -----------------------------------------------------------------------------
+# 8. ONNX Export, Static INT8 QDQ & Production Release Gates (PRD-15 §5)
+# -----------------------------------------------------------------------------
+export_and_quantization:
+  onnx_opset: 17
+  simplify: true
+  dynamic_batch: false
+  quantization_script: ml/beehealth_ai/scripts/quantize_static_int8.py
+  preprocess_mode: yolo_letterbox
+  calibration_method: entropy
+  target_calib_samples: 400
+  sensitive_fp32_substrings:
+    - p2
+    - dfl
+    - cv2
+    - cv3
+
+release_gates:
+  min_comb_macro_f1: 0.92
+  min_larvae_accuracy: 0.85
+  static_int8_map50_drop_max: 0.015
+  full_frame_sahi_server_latency_ms_max: 450.0

@@ -78,7 +78,12 @@ VISION_DECAY_TAU_DAYS = 7.0
 
 
 def clamp(value: float, low: float, high: float) -> float:
-    """Clamp `value` to the closed interval `[low, high]`."""
+    """Clamp `value` to the closed interval `[low, high]`.
+
+    Returns `0.0` for `NaN` when `0.0` lies within `[low, high]`, else `low`.
+    """
+    if math.isnan(value):
+        return 0.0 if low <= 0.0 <= high else low
     return max(low, min(high, value))
 
 
@@ -382,7 +387,7 @@ class DualTrackFusionEngine:
 
         piping_active = bool(
             acoustics is not None
-            and ac_r >= 0.15
+            and ac_r >= 0.15 - 1e-9
             and (
                 acoustics.piping_detected
                 or (_is_finite(acoustics.piping_prob) and acoustics.piping_prob >= 0.75)
@@ -569,7 +574,7 @@ class DualTrackFusionEngine:
             return (0.0, 0.0, 0.0)
 
         reliability = clamp(1.0 - 1.25 * ac.mic_contact_artifact_ratio, 0.0, 1.0)
-        if reliability < 0.15:
+        if reliability < 0.15 - 1e-9:
             return (0.0, 0.0, 0.0)
 
         swarm_llr = 0.0
@@ -728,7 +733,7 @@ class DualTrackFusionEngine:
             abscond_llr += 0.65
 
         if (
-            fs.capture_mode == "HD_DIAGNOSTIC"
+            fs.capture_mode.strip().upper() == "HD_DIAGNOSTIC"
             and fs.varroa_per_100_bees is not None
             and math.isfinite(fs.varroa_per_100_bees)
             and fs.varroa_per_100_bees >= 3.0
@@ -819,7 +824,7 @@ class DualTrackFusionEngine:
             ):
                 stressors.append("low_food_stores")
             if (
-                framesense.capture_mode == "HD_DIAGNOSTIC"
+                framesense.capture_mode.strip().upper() == "HD_DIAGNOSTIC"
                 and framesense.varroa_per_100_bees is not None
                 and math.isfinite(framesense.varroa_per_100_bees)
                 and framesense.varroa_per_100_bees >= 3.0

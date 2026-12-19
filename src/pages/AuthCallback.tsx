@@ -373,7 +373,7 @@ const AuthCallback = () => {
                             try {
                                 const { data: otherData } = await otherClient.auth.getSession();
                                 if (otherData?.session?.user?.id && otherData.session.user.id !== newUid) {
-                                    await otherClient.auth.signOut();
+                                    await otherClient.auth.signOut({ scope: 'local' });
                                 }
                             } catch {}
                         }
@@ -391,7 +391,7 @@ const AuthCallback = () => {
                                 .maybeSingle();
 
                             if (profileAccessError || profileAccessRow?.beeyield_access !== true) {
-                                await activeClient.auth.signOut().catch(() => {});
+                                await activeClient.auth.signOut({ scope: 'local' }).catch(() => {});
                                 clearAuthRedirectState();
                                 toast.error('Shop account detected', {
                                     description: 'This email is registered for the BeeYield Shop. Sign in at the Shop or activate a BeeYield workspace.',
@@ -417,7 +417,7 @@ const AuthCallback = () => {
                             storedBackend !== 'ceba' || callbackState.intent === 'signup' || isAdminUser;
 
                         if (!profileStatus.exists && !shouldCreatePlatformProfile) {
-                            await activeClient.auth.signOut();
+                            await activeClient.auth.signOut({ scope: 'local' });
                             clearAuthRedirectState();
                             toast.error('Account not authorized for admin access', {
                                 description: 'Please sign in with an authorized admin account.',

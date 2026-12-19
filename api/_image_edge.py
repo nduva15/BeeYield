@@ -2501,3 +2501,175 @@ def register_image_edge_routes(app: FastAPI) -> None:
             },
             headers=cors,
         )
+
+    @app.post("/api/v1/analyze/comb")
+    @app.post("/api/v1/analyze/comb/")
+    @app.post("/api/analyze/comb")
+    @app.post("/api/analyze/comb/")
+    async def analyze_comb_proxy(request: Request):
+        """
+        Vercel-safe proxy for FrameSense v3 3-pass comb analysis (`POST /api/v1/analyze/comb`).
+        Pure-Python dimension gating determines Mode A (<1600 px) vs Mode B (>=1600 px).
+        Proxies multipart uploads to ML_API_URL with a hard 9.0s timeout; returns honest
+        HTTP 503 (zero fabricated scores/counts) when ML_API_URL is unconfigured/unreachable.
+        """
+        cors = strict_cors_headers(request)
+        user, auth_err = await _require_beeyield_image_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
+
+        ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "")
+            or "unknown"
+        )
+        if not check_rate_limit(f"analyze_comb:{uid}:{ip}", max_requests=25, window_seconds=900):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Comb analysis rate limit reached. Please wait a few minutes."},
+                headers=cors,
+            )
+
+        raw_body = await request.body()
+        if len(raw_body) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded payload exceeds the 10 MB limit."},
+                headers=cors,
+            )
+
+        content_type = request.headers.get("content-type") or ""
+        fields, files = _parse_multipart_without_deps(content_type, raw_body)
+        image_file = next((f for f in files if f[0] in ("image", "file")), files[0] if files else None)
+        if image_file is None or not image_file[3]:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "No image file provided in multipart field 'image'."},
+                headers=cors,
+            )
+
+        _, filename, mime_type, image_bytes = image_file
+        if len(image_bytes) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded image exceeds the 10 MB limit."},
+                headers=cors,
+            )
+
+        raw_force_mode = (fields.get("force_mode") or "").strip().lower()
+        if raw_force_mode not in ("", "mode_a", "mode_b"):
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "Invalid force_mode. Allowed values: mode_a, mode_b."},
+                headers=cors,
+            )
+
+        raw_hive_type = (fields.get("hive_type") or "ktbh").strip().lower()
+        if raw_hive_type not in ("langstroth", "ktbh", "log"):
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "Invalid hive_type. Allowed values: langstroth, ktbh, log."},
+                headers=cors,
+            )
+
+        dims = _get_image_dimensions(image_bytes)
+        if raw_force_mode in ("mode_a", "mode_b"):
+            pipeline_mode = raw_force_mode
+        elif dims is not None:
+            pipeline_mode = "mode_b" if max(dims[0], dims[1]) >= 1600 else "mode_a"
+        else:
+            pipeline_mode = "mode_a"
+
+        resolution_mode = "hd" if pipeline_mode == "mode_b" else "standard"
+        target_status: Dict[str, str] = {
+            "varroa_mite": "evaluated" if pipeline_mode == "mode_b" else "INSUFFICIENT_RESOLUTION",
+            "eggs": "evaluated" if pipeline_mode == "mode_b" else "INSUFFICIENT_RESOLUTION",
+            "abnormal_larva": "evaluated" if pipeline_mode == "mode_b" else "INSUFFICIENT_RESOLUTION",
+        }
+
+        ml_base = (os.environ.get("ML_API_URL") or "").strip().rstrip("/")
+        if not ml_base:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "target_status": target_status,
+                    "error": "FrameSense v3 ML service is not configured in this deployment.",
+                },
+                headers=cors,
+            )
+
+        url = f"{ml_base}/api/v1/analyze/comb"
+        try:
+            async with httpx.AsyncClient(timeout=9.0) as client:
+                resp = await client.post(
+                    url,
+                    data=fields,
+                    files=[("image", (filename or "comb.jpg", image_bytes, mime_type or "image/jpeg"))],
+                )
+        except httpx.TimeoutException:
+            logger.warning("ML_API_URL /api/v1/analyze/comb timed out after 9.0s")
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "target_status": target_status,
+                    "error": "FrameSense v3 ML service timed out.",
+                },
+                headers=cors,
+            )
+        except httpx.RequestError as exc:
+            logger.warning("ML_API_URL /api/v1/analyze/comb unreachable: %s", type(exc).__name__)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "target_status": target_status,
+                    "error": "FrameSense v3 ML service is unreachable.",
+                },
+                headers=cors,
+            )
+        except Exception as exc:
+            logger.warning("ML_API_URL /api/v1/analyze/comb proxy error: %s", type(exc).__name__)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "target_status": target_status,
+                    "error": "FrameSense v3 ML service is unavailable.",
+                },
+                headers=cors,
+            )
+
+        if resp.status_code >= 500:
+            logger.warning("ML_API_URL /api/v1/analyze/comb returned HTTP %s", resp.status_code)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "target_status": target_status,
+                    "error": "FrameSense v3 ML service encountered an upstream error.",
+                },
+                headers=cors,
+            )
+
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"detail": "Upstream ML service returned a non-JSON response."}
+
+        if not isinstance(body, dict):
+            body = {"data": body}
+
+        return JSONResponse(status_code=resp.status_code, content=body, headers=cors)

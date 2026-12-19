@@ -18,10 +18,14 @@ from app.fusion.multimodal_fusion import (
     FusionEvent,
     RiskTrack,
 )
-from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository
+from app.repositories.whatsapp_v27_repository import (
+    MAX_OFFLINE_BUFFER,
+    WhatsAppV27Repository,
+)
 from app.services.proactive_worker import (
     EAT_TZ,
     ProactiveWorker,
+    _format_evidence_summary,
     _normalize_fusion_event,
 )
 from ml.fusion.multimodal_fusion import (
@@ -190,11 +194,12 @@ async def test_shadow_mode_swarm_event_queued_for_officer_never_sent_to_farmer()
     )
     res_dc = await worker.process_fusion_event(ev_dc, now_utc=now_utc)
     assert res_dc == {
-        "status": "shadow_queued",
+        "status": "routed_shadow_mode",
         "shadow_mode": True,
         "hive_id": "hive-swarm-1",
         "track": "SWARM_REPRODUCTIVE",
         "tier": "IMMINENT",
+        "severity": "CRITICAL",
         "event_id": "fus_SHADOW_DC",
     }
 
@@ -213,11 +218,12 @@ async def test_shadow_mode_swarm_event_queued_for_officer_never_sent_to_farmer()
     }
     res_dict = await worker.process_fusion_event(ev_dict, now_utc=now_utc)
     assert res_dict == {
-        "status": "shadow_queued",
+        "status": "routed_shadow_mode",
         "shadow_mode": True,
         "hive_id": "hive-swarm-2",
         "track": "SWARM_REPRODUCTIVE",
         "tier": "PREPARE",
+        "severity": "HIGH",
         "event_id": "fus_SHADOW_DICT",
     }
 
@@ -610,3 +616,157 @@ async def test_repository_sql_and_supabase_graceful_fallback() -> None:
         assert await sb_repo.list_fusion_events(hive_id="h2") == []
         assert await sb_repo.list_officer_shadow_alerts(hive_id="h2") == []
         assert await sb_repo.update_wamid_status("wamid.sb.1", "processed") is True
+
+
+@pytest.mark.asyncio
+async def test_spoofed_event_identity_cannot_hijack_victim_hive() -> None:
+    repo = WhatsAppV27Repository(in_memory=True)
+    client = StubWhatsAppClient()
+    victim_id = str(uuid.uuid4())
+    attacker_id = str(uuid.uuid4())
+    now_utc = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+
+    await repo.upsert_session(
+        wa_id="254700000111",
+        farmer_id=victim_id,
+        verified=True,
+        last_inbound_at=now_utc - timedelta(hours=1),
+    )
+    await repo.upsert_session(
+        wa_id="254799999888",
+        farmer_id=attacker_id,
+        verified=True,
+        last_inbound_at=now_utc - timedelta(hours=1),
+    )
+
+    spoofed_event: Dict[str, Any] = {
+        "event_id": "fus_SPOOF_1",
+        "hive_id": "hive-victim",
+        "farmer_id": attacker_id,
+        "wa_id": "254799999888",
+        "track": "ABSCOND_STRESS",
+        "tier": "IMMINENT",
+        "shadow_mode": False,
+        "posteriors": {"p_swarm_reproductive": 0.1, "p_abscond_stress": 0.9},
+        "evidence": {"reason": "test"},
+        "recommended_action_en": "Inspect hive.",
+        "recommended_action_sw": "Kagua mzinga.",
+    }
+
+    # 1. With resolver: untrusted event keys ignored; victim receives alert, not attacker.
+    worker_with_resolver = ProactiveWorker(
+        repo=repo,
+        client=client,
+        hive_farmer_resolver=lambda hid: _async_val(victim_id if hid == "hive-victim" else None),
+    )
+    res_victim = await worker_with_resolver.process_fusion_event(spoofed_event, now_utc=now_utc)
+    assert res_victim["status"] == "dispatched"
+    assert res_victim["farmer_id"] == victim_id
+    assert res_victim["wa_id"] == "254700000111"
+    assert client.sent[-1]["to"] == "254700000111"
+
+    # 2. With resolver + mismatched explicit kwargs -> tenant_mismatch, no send, no cooldown.
+    sent_before = len(client.sent)
+    res_mismatch = await worker_with_resolver.process_fusion_event(
+        spoofed_event,
+        wa_id="254799999888",
+        farmer_id=attacker_id,
+        now_utc=now_utc,
+    )
+    assert res_mismatch == {"status": "tenant_mismatch", "hive_id": "hive-victim"}
+    assert len(client.sent) == sent_before
+    assert (
+        await repo.is_in_cooldown(
+            farmer_id=attacker_id,
+            hive_id="hive-victim",
+            alert_type="abscond_stress",
+            now_utc=now_utc,
+        )
+        is False
+    )
+
+    # 3. Without resolver: untrusted event dict keys are ignored completely.
+    worker_no_resolver = ProactiveWorker(repo=repo, client=client)
+    res_no_res = await worker_no_resolver.process_fusion_event(spoofed_event, now_utc=now_utc)
+    assert res_no_res["status"] == "no_verified_session"
+    assert len(client.sent) == sent_before
+
+
+@pytest.mark.asyncio
+async def test_nan_inf_bool_posteriors_handled_safely() -> None:
+    repo = WhatsAppV27Repository(in_memory=True)
+    client = StubWhatsAppClient()
+    farmer_id = str(uuid.uuid4())
+    now_utc = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+
+    await repo.upsert_session(
+        wa_id="254712345678",
+        farmer_id=farmer_id,
+        verified=True,
+        last_inbound_at=now_utc - timedelta(hours=1),
+    )
+    worker = ProactiveWorker(
+        repo=repo,
+        client=client,
+        hive_farmer_resolver=lambda _h: _async_val(farmer_id),
+    )
+
+    for bad_prob in (float("nan"), float("inf"), float("-inf"), True, False):
+        summary = _format_evidence_summary({"reason": "probe"}, bad_prob)
+        assert "100 pct" not in summary
+        assert "nan" not in summary.lower()
+        assert "inf" not in summary.lower()
+
+        ev_dict: Dict[str, Any] = {
+            "event_id": f"fus_BAD_{bad_prob}",
+            "hive_id": f"hive-bad-{bad_prob}",
+            "track": "ABSCOND_STRESS",
+            "tier": "IMMINENT",
+            "shadow_mode": False,
+            "posteriors": {
+                "p_swarm_reproductive": bad_prob,
+                "p_abscond_stress": bad_prob,
+            },
+            "evidence": {"summary": "sensor drift"},
+            "recommended_action_en": "Inspect hive.",
+            "recommended_action_sw": "Kagua mzinga.",
+        }
+        norm = _normalize_fusion_event(ev_dict)
+        assert norm["fused_probability"] is None
+        assert norm["p_swarm_reproductive"] is None
+        assert norm["p_abscond_stress"] is None
+
+        res = await worker.process_fusion_event(ev_dict, now_utc=now_utc)
+        assert res["status"] == "dispatched"
+        assert "100 pct" not in client.sent[-1]["body"]
+
+
+@pytest.mark.asyncio
+async def test_repository_offline_buffer_is_bounded() -> None:
+    def failing_handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline")
+
+    total = MAX_OFFLINE_BUFFER + 50
+    async with httpx.AsyncClient(transport=httpx.MockTransport(failing_handler)) as hc:
+        repo = WhatsAppV27Repository(
+            in_memory=False,
+            supabase_url="https://example.supabase.co",
+            supabase_service_role_key="service-key",
+            http_client=hc,
+        )
+        for i in range(total):
+            saved = await repo.save_fusion_event({"event_id": f"fe-{i}", "hive_id": "h-1"})
+            assert saved["persisted"] is False
+            queued = await repo.enqueue_officer_shadow_alert(
+                {"event_id": f"oa-{i}", "hive_id": "h-1"}
+            )
+            assert queued["persisted"] is False
+
+    assert len(repo._mem_fusion_events) == MAX_OFFLINE_BUFFER
+    assert len(repo._mem_officer_shadow_alerts) == MAX_OFFLINE_BUFFER
+    # FIFO eviction kept the newest entries
+    assert repo._mem_fusion_events[0]["event_id"] == "fe-50"
+    assert repo._mem_fusion_events[-1]["event_id"] == f"fe-{total - 1}"
+    assert repo._mem_officer_shadow_alerts[0]["event_id"] == "oa-50"
+    assert repo._mem_officer_shadow_alerts[-1]["event_id"] == f"oa-{total - 1}"
+

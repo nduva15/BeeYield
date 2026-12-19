@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from enum import Enum
 import math
+import os
 from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
@@ -32,10 +33,16 @@ try:
         AirTrajectoryState,
         HiveAirPhenology,
     )
+    from fusion.thermal_phenology import (  # type: ignore
+        compute_detrended_temp_amplitude,
+    )
 except ImportError:
     from ml.fusion.hive_air_phenology import (  # type: ignore
         AirTrajectoryState,
         HiveAirPhenology,
+    )
+    from ml.fusion.thermal_phenology import (  # type: ignore
+        compute_detrended_temp_amplitude,
     )
 
 
@@ -49,6 +56,24 @@ QUEEN_CONFIRMED_SUPPRESSION_S = 7.0 * SECONDS_PER_DAY  # 7-day suppression windo
 QUEEN_CELL_SWARM_WINDOW_S = 5.0 * SECONDS_PER_DAY  # 5-day active swarm-cell persistence
 QUEEN_VISUAL_MIN_QUALITY = 0.65
 QUEEN_VISUAL_MIN_PROB = 0.78
+
+VALID_QUEEN_CELL_TYPES = frozenset(
+    {"play_cup", "swarm_margin", "supersedure_or_emergency_face", "unknown"}
+)
+NO_REQUEEN_DESTROY_WARNING = (
+    "DO NOT destroy/cull queen cells — colony may be superseding, "
+    "requeening, or queenless."
+)
+
+
+def _get_swarm_alert_shadow_mode() -> bool:
+    raw = os.environ.get("SWARM_ALERT_SHADOW_MODE", "true")
+    return str(raw).strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _normalize_queen_cell_type(raw: Optional[str]) -> str:
+    val = str(raw or "unknown").strip().lower()
+    return val if val in VALID_QUEEN_CELL_TYPES else "unknown"
 
 CLINICAL_DISCLOSURE = (
     "Screening alert only: BeeVision and Edge Sound do not replace confirmatory "
@@ -141,6 +166,8 @@ class VisionObservation:
     bee_coverage_pct: Optional[float] = None
     drone_brood_pct: Optional[float] = None
     readable_comb_pct: Optional[float] = None
+    queen_cell_type: str = "unknown"  # "play_cup" | "swarm_margin" | "supersedure_or_emergency_face" | "unknown"
+    missing_queen_prob: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -191,7 +218,7 @@ class WeightPhenology:
     wa_amplitude_kg: float  # 3-day diurnal sine amplitude (foraging mass proxy)
     wa_r2: float  # Goodness-of-fit for 24h diurnal sine model
     delta_60m_kg: float  # Weight change over trailing 60 minutes
-    sudden_exodus_detected: bool  # -0.8 kg to -2.5 kg drop within 60 min
+    sudden_exodus_detected: bool  # -0.8 kg to -6.0 kg drop within 60 min
     robbing_weight_rate_g_per_hr: float  # Negative hourly drop rate
 
 
@@ -231,6 +258,7 @@ class HivePersistenceState:
     last_queen_cell_epoch_s: Optional[float] = None
     recent_queen_cell_count: int = 0
     recent_queen_cell_quality: float = 0.0
+    recent_queen_cell_type: str = "unknown"
 
 
 @dataclass(frozen=True)
@@ -251,18 +279,43 @@ class FusionDecision:
     clinical_disclosure: Optional[str] = None
     swarm_track: Optional[TrackAssessment] = None
     absconding_track: Optional[TrackAssessment] = None
+    p_nominal: Optional[float] = None
+    p_swarm_reproductive: Optional[float] = None
+    p_abscond_stress: Optional[float] = None
+    primary_event_type: Optional[str] = None
+    shadow_mode: Optional[bool] = None
 
-    @property
-    def p_swarm_reproductive(self) -> float:
-        return float(self.swarm_track.probability) if self.swarm_track is not None else 0.0
-
-    @property
-    def p_abscond_stress(self) -> float:
-        return (
-            float(self.absconding_track.probability)
-            if self.absconding_track is not None
-            else 0.0
-        )
+    def __post_init__(self) -> None:
+        if self.shadow_mode is None:
+            object.__setattr__(self, "shadow_mode", _get_swarm_alert_shadow_mode())
+        if (
+            self.p_nominal is None
+            or self.p_swarm_reproductive is None
+            or self.p_abscond_stress is None
+        ):
+            p_s = (
+                float(self.swarm_track.probability)
+                if self.swarm_track is not None
+                else 0.0
+            )
+            p_a = (
+                float(self.absconding_track.probability)
+                if self.absconding_track is not None
+                else 0.0
+            )
+            p_s = min(max(p_s, 0.0), 1.0)
+            p_a = min(max(p_a, 0.0), 1.0)
+            if p_s + p_a > 1.0:
+                scale = 1.0 / (p_s + p_a)
+                p_s *= scale
+                p_a *= scale
+            p_n = max(0.0, 1.0 - p_s - p_a)
+            if self.p_swarm_reproductive is None:
+                object.__setattr__(self, "p_swarm_reproductive", p_s)
+            if self.p_abscond_stress is None:
+                object.__setattr__(self, "p_abscond_stress", p_a)
+            if self.p_nominal is None:
+                object.__setattr__(self, "p_nominal", p_n)
 
 
 # ---------------------------------------------------------------------------
@@ -362,7 +415,7 @@ def compute_weight_phenology(
         delta_60m_kg = float(arr[-1] - arr[-2])
         hourly_rate_g = delta_60m_kg * 1000.0
 
-    sudden_exodus = -2.5 <= delta_60m_kg <= -0.8
+    sudden_exodus = -6.0 <= delta_60m_kg <= -0.8
 
     return WeightPhenology(
         available=True,
@@ -419,11 +472,16 @@ def compute_thermal_phenology(
     int_24 = int_arr[-24:]
     ext_24 = ext_arr[-24:]
 
-    int_detrended = int_24 - np.mean(int_24)
-    ext_detrended = ext_24 - np.mean(ext_24)
-
-    ta_internal = float(np.max(int_detrended) - np.min(int_detrended))
-    ta_external = float(np.max(ext_detrended) - np.min(ext_detrended))
+    ta_internal = (
+        float(compute_detrended_temp_amplitude(int_24, window_hours=24))
+        if int_24.size >= 12
+        else float(np.ptp(int_24))
+    )
+    ta_external = (
+        float(compute_detrended_temp_amplitude(ext_24, window_hours=24))
+        if ext_24.size >= 12
+        else float(np.ptp(ext_24))
+    )
 
     if ta_external >= 1.5:
         ti = float(np.clip(1.0 - (ta_internal / ta_external), 0.0, 1.0))
@@ -491,7 +549,9 @@ class ModalityEvidence:
     quality: float  # Real-time quality gate score [0.0, 1.0]
     weight: float = 1.0  # Domain-calibrated reliability weight
     training_prior: Optional[float] = None
+    source_prior: Optional[float] = None
     block: Optional[str] = None
+    llr_cap: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -540,16 +600,22 @@ class BayesianLogOddsFuser:
                 continue
             p = min(max(ev.probability, 0.0), 1.0)
             q = min(max(ev.quality, 0.0), 1.0)
-            ref_prior = (
-                ev.training_prior
+            raw_source_prior = (
+                ev.source_prior if ev.source_prior is not None else ev.training_prior
+            )
+            eff_source_prior = (
+                float(raw_source_prior)
                 if (
-                    ev.training_prior is not None
-                    and math.isfinite(ev.training_prior)
-                    and 0.0 <= ev.training_prior <= 1.0
+                    raw_source_prior is not None
+                    and math.isfinite(raw_source_prior)
+                    and 0.0 <= raw_source_prior <= 1.0
                 )
                 else safe_prior
             )
-            delta_llr = ev.weight * q * (_logit(p) - _logit(ref_prior))
+            llr_raw = _logit(p) - _logit(eff_source_prior)
+            if ev.llr_cap is not None and math.isfinite(ev.llr_cap) and ev.llr_cap >= 0.0:
+                llr_raw = max(-ev.llr_cap, min(ev.llr_cap, llr_raw))
+            delta_llr = ev.weight * q * llr_raw
             if ev.block is not None and block_tempering is not None and ev.block in block_tempering:
                 block_llrs[ev.block] = block_llrs.get(ev.block, 0.0) + delta_llr
             else:
@@ -679,6 +745,9 @@ class MultimodalFusionEngine:
             state.last_queen_cell_epoch_s = timestamp_s
             state.recent_queen_cell_count = int(vision.queen_cell_count)
             state.recent_queen_cell_quality = float(vision.quality_score)
+            state.recent_queen_cell_type = _normalize_queen_cell_type(
+                vision.queen_cell_type
+            )
 
         if sound.available and (
             sound.queen_tooting_prob >= 0.80 or sound.queen_quacking_prob >= 0.80
@@ -750,13 +819,84 @@ class MultimodalFusionEngine:
         else:
             prob, weight = 0.94, 1.15
 
+        qct = _normalize_queen_cell_type(state.recent_queen_cell_type)
+        if qct in {"play_cup", "supersedure_or_emergency_face"}:
+            return count, None
+
         return count, ModalityEvidence(
             name="vision_queen_cells",
             probability=prob,
             quality=eff_quality,
             weight=weight,
+            training_prior=0.05,
+            source_prior=0.05,
             block="vision",
         )
+
+    @staticmethod
+    def _evaluate_queen_cell_culling_safety(
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+        weight: WeightPhenology,
+        state: HivePersistenceState,
+        active_queen_cells: int,
+        queen_suppressed: bool,
+    ) -> Tuple[str, bool, bool]:
+        """
+        Clinical safety gate for queen-cell management:
+        ONLY allows suggesting swarm split/culling surplus queen cells when
+        `queen_cell_type == "swarm_margin"` AND (`wcraw_kg_per_day >= 0.0` AND
+        `ti_score >= 0.85`, or corroborated tooting + quacking) AND NOT
+        `missing_queen_prob >= 0.45`.
+        """
+        if vision.available and vision.queen_cell_count > 0:
+            eff_qct = _normalize_queen_cell_type(vision.queen_cell_type)
+        elif active_queen_cells > 0:
+            eff_qct = _normalize_queen_cell_type(state.recent_queen_cell_type)
+        else:
+            eff_qct = _normalize_queen_cell_type(vision.queen_cell_type)
+
+        wcraw_kg_per_day = (
+            weight.wcraw_g_per_day / 1000.0 if weight.available else None
+        )
+        ti_score = (
+            thermal.thermoregulation_index
+            if (thermal.available and thermal.thermoregulation_index is not None)
+            else None
+        )
+        healthy_flow_and_brood = (
+            wcraw_kg_per_day is not None
+            and wcraw_kg_per_day >= 0.0
+            and ti_score is not None
+            and ti_score >= 0.85
+        )
+        corroborated_tooting_quacking = (
+            sound.available
+            and sound.queen_tooting_prob >= 0.70
+            and sound.queen_quacking_prob >= 0.70
+        )
+        missing_queen_signal = (
+            (vision.available and vision.missing_queen_prob >= 0.45)
+            or (
+                sound.available
+                and sound.queenless_roaring_prob >= 0.45
+                and not queen_suppressed
+            )
+        )
+
+        allow_cull_and_split = (
+            eff_qct == "swarm_margin"
+            and (healthy_flow_and_brood or corroborated_tooting_quacking)
+            and not missing_queen_signal
+        )
+        warn_no_destroy = (
+            eff_qct in {"supersedure_or_emergency_face", "play_cup"}
+            or (eff_qct == "unknown" and not healthy_flow_and_brood)
+            or missing_queen_signal
+            or (eff_qct == "swarm_margin" and not allow_cull_and_split)
+        )
+        return eff_qct, allow_cull_and_split, warn_no_destroy
 
     @staticmethod
     def _thermal_queenless_prob(thermal: ThermalPhenology) -> float:
@@ -780,6 +920,7 @@ class MultimodalFusionEngine:
         active_queen_cells: int,
         decision_status: Optional[EventDecisionStatus] = None,
         entrance: Optional[EntranceTrafficObservation] = None,
+        queen_cell_safety: Optional[Tuple[str, bool, bool]] = None,
     ) -> TrackAssessment:
         """
         Classifies the independent reproductive Swarm track into
@@ -825,6 +966,21 @@ class MultimodalFusionEngine:
             )
         )
 
+        eff_qct, allow_cull_and_split, warn_no_destroy = (
+            queen_cell_safety
+            if queen_cell_safety is not None
+            else (
+                _normalize_queen_cell_type(vision.queen_cell_type),
+                False,
+                True,
+            )
+        )
+        swarm_cells_active = (
+            active_queen_cells
+            if eff_qct in {"swarm_margin", "unknown"}
+            else 0
+        )
+
         # Collect descriptive reasons and supplemental active modalities
         if low_200hz >= 0.50:
             _add_mod("sound_200hz")
@@ -842,9 +998,9 @@ class MultimodalFusionEngine:
             reasons.append(
                 f"Ferrari thermal pre-swarm drop ({thermal.ferrari_swarm_temp_drop_c:.1f} C)"
             )
-        if active_queen_cells >= 1:
+        if swarm_cells_active >= 1:
             _add_mod("vision_queen_cells")
-            reasons.append(f"{active_queen_cells} active queen cell(s) on comb")
+            reasons.append(f"{swarm_cells_active} active queen cell(s) on comb ({eff_qct})")
         if bee_cov is not None and bee_cov >= 80.0:
             _add_mod("vision")
             reasons.append(f"High adult bee coverage / crowding ({bee_cov:.1f}%)")
@@ -866,12 +1022,11 @@ class MultimodalFusionEngine:
             or best_prob >= 0.55
             or swarm_500_600 >= 0.65
             or ferrari_drop
-            or active_queen_cells >= 1
+            or swarm_cells_active >= 1
             or entrance_swarm
         ):
             stage = TrackStage.DEPARTED
             corroborated = True
-            best_prob = max(best_prob, 0.90)
             playbook = (
                 "Swarm departed: inspect nearby branches and bait hives immediately, "
                 "then verify remaining queen cells and brood coverage."
@@ -883,22 +1038,45 @@ class MultimodalFusionEngine:
         ):
             stage = TrackStage.IMMINENT
             corroborated = distinct_mod_count >= 2 or ferrari_drop or piping_prob >= 0.80
-            playbook = (
-                "Swarm imminent: split colony or add super immediately; "
-                "if cast-swarm piping is active, cull surplus queen cells within 24-48h."
-            )
+            if allow_cull_and_split:
+                playbook = (
+                    "Swarm imminent (swarm-margin cells confirmed): split colony or add "
+                    "super immediately; if cast-swarm piping is active, cull surplus "
+                    "swarm-margin queen cells within 24-48h."
+                )
+            elif warn_no_destroy:
+                playbook = (
+                    f"Swarm/piping alert: {NO_REQUEEN_DESTROY_WARNING} "
+                    "Inspect comb gently to verify queen presence and cell placement before any split."
+                )
+            else:
+                playbook = (
+                    "Swarm imminent: inspect queen cell placement (margin vs. comb face) "
+                    "before splitting or adding super; do not destroy supersedure/face cells."
+                )
         elif (
             best_prob >= 0.55
             or (
-                active_queen_cells >= 1
+                swarm_cells_active >= 1
                 and (low_200hz >= 0.45 or swarm_500_600 >= 0.45 or (bee_cov is not None and bee_cov >= 75.0))
             )
         ):
             stage = TrackStage.PREPARE
-            playbook = (
-                "Swarm preparation underway: schedule daytime frame inspection, "
-                "prepare nucleus split equipment, and expand brood/super space."
-            )
+            if allow_cull_and_split:
+                playbook = (
+                    "Swarm preparation underway: schedule daytime frame inspection, "
+                    "prepare nucleus split equipment, and expand brood/super space."
+                )
+            elif warn_no_destroy:
+                playbook = (
+                    f"Queen cell preparation observed ({eff_qct}): {NO_REQUEEN_DESTROY_WARNING} "
+                    "Verify queen presence and brood solidity before intervening."
+                )
+            else:
+                playbook = (
+                    "Swarm preparation underway: schedule daytime frame inspection and "
+                    "expand brood/super space."
+                )
         elif (
             low_200hz >= 0.50
             or swarm_500_600 >= 0.50
@@ -1049,7 +1227,6 @@ class MultimodalFusionEngine:
         if exodus and (dearth_stress_context or disturbance_context or best_prob >= 0.55):
             stage = TrackStage.DEPARTED
             corroborated = True
-            best_prob = max(best_prob, 0.90)
             if disturbance_context:
                 best_pathway = "disturbance_absconding"
             else:
