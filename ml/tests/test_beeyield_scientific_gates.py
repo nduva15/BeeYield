@@ -71,7 +71,6 @@ from ml.beesound_ai.training.train_bc_resnet2 import (  # noqa: E402
     synthesize_michelsen_piping_sample,
 )
 from ml.fusion.multimodal_fusion import (  # noqa: E402
-    AlertSeverity,
     BayesianLogOddsFuser,
     EventDecisionStatus,
     HivePersistenceState,
