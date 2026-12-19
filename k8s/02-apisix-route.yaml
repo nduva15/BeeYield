@@ -1,0 +1,50 @@
+apiVersion: apisix.apache.org/v2
+kind: ApisixTls
+metadata:
+  name: ceba-whatsapp-tls
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-whatsapp-gateway
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  hosts:
+    - webhook.beeyield.com
+  secret:
+    name: ceba-ai-webhook-tls
+    namespace: ceba-ai
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata:
+  name: ceba-whatsapp-webhook-route
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-whatsapp-gateway
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  http:
+    - name: whatsapp-webhook
+      match:
+        hosts:
+          - webhook.beeyield.com
+        paths:
+          - /whatsapp/webhook
+        methods:
+          - GET
+          - POST
+      backends:
+        - serviceName: ceba-whatsapp-gateway
+          servicePort: 8000
+      plugins:
+        - name: limit-req
+          enable: true
+          config:
+            rate: 30
+            burst: 60
+            rejected_code: 429
+            key_type: var
+            key: remote_addr
+        - name: client-control
+          enable: true
+          config:
+            max_body_size: 262144

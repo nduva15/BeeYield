@@ -985,12 +985,64 @@ _PRD01_EDGE_COACHING: Dict[str, Dict[str, str]] = {
 }
 
 
+def _compute_resolution_gate_fields(
+    dims: Optional[Tuple[int, int]],
+) -> Dict[str, Any]:
+    """Compute pure-stdlib resolution-tier & Pass-3 target status fields matching OpticalQualityGate."""
+    if dims is None or not dims[0] or not dims[1]:
+        return {
+            "resolution_mode": None,
+            "degraded_resolution": None,
+            "varroa_egg_confidence": None,
+            "resolution_advisory": None,
+            "pipeline_mode": None,
+            "target_status": {},
+            "px_per_mm": None,
+            "egg_cone_eligible": False,
+        }
+    long_edge = max(int(dims[0]), int(dims[1]))
+    if long_edge < 1600:
+        return {
+            "resolution_mode": "standard",
+            "degraded_resolution": True,
+            "varroa_egg_confidence": "low",
+            "resolution_advisory": (
+                "Standard-resolution photo detected (<1,600 px long edge). "
+                "Cell composition and adult bee counts are available, but send "
+                "as an HD close-up (~30 cm / 15-25 cm) for reliable Varroa mite or egg checks."
+            ),
+            "pipeline_mode": "mode_a",
+            "target_status": {
+                "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                "eggs": "INSUFFICIENT_RESOLUTION",
+                "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+            },
+            "px_per_mm": None,
+            "egg_cone_eligible": False,
+        }
+    return {
+        "resolution_mode": "hd",
+        "degraded_resolution": False,
+        "varroa_egg_confidence": "normal",
+        "resolution_advisory": None,
+        "pipeline_mode": "mode_b",
+        "target_status": {
+            "varroa_mite": "evaluated",
+            "eggs": "evaluated",
+            "abnormal_larva": "evaluated",
+        },
+        "px_per_mm": None,
+        "egg_cone_eligible": False,
+    }
+
+
 def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, Any]:
     """
     Compute real PRD-01 optical & OOD quality metrics when PIL+NumPy are available
     (full parity with `ml/beehealth_ai/beehealth/optical_gate.py`).
     When unavailable in pure-stdlib Vercel edge bundles, explicitly report
-    `gate_evaluated: False, gate_passed: None` rather than faking `gate_passed: True`.
+    `gate_evaluated: False, gate_passed: None` rather than faking `gate_passed: True`,
+    while still propagating pure-stdlib resolution-tier & target_status fields.
     """
     if image_bytes:
         try:
@@ -1025,7 +1077,16 @@ def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, An
                         "coaching_sw": coaching["sw"],
                         "coaching": {"en": coaching["en"], "sw": coaching["sw"]},
                         "warnings": ["Frame dimensions below 16x16 px minimum: invalid frame."],
+                        "resolution_mode": "hd",
+                        "degraded_resolution": False,
+                        "varroa_egg_confidence": "normal",
+                        "resolution_advisory": None,
+                        "pipeline_mode": "mode_b",
+                        "target_status": {},
+                        "px_per_mm": None,
+                        "egg_cone_eligible": False,
                     }
+                res_fields = _compute_resolution_gate_fields((w, h))
                 short = max(1, min(w, h))
                 scale = 512.0 / float(short)
                 nw = max(64, int(round(w * scale)))
@@ -1154,10 +1215,13 @@ def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, An
                     "coaching_sw": coaching["sw"],
                     "coaching": {"en": coaching["en"], "sw": coaching["sw"]},
                     "warnings": warnings,
+                    **res_fields,
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("PIL/NumPy optical gate fallback to pure-stdlib: %s", exc)
 
+    dims = _get_image_dimensions(image_bytes) if image_bytes else None
+    res_fields = _compute_resolution_gate_fields(dims)
     return {
         "gate_evaluated": False,
         "gate_passed": None,
@@ -1179,6 +1243,7 @@ def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, An
         "coaching_sw": None,
         "coaching": None,
         "warnings": ["Edge runtime optical gate unavailable (PIL/NumPy not mounted)."],
+        **res_fields,
     }
 
 

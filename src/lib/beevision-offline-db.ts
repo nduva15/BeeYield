@@ -25,6 +25,12 @@ export type AlertSeverity =
   | "urgent_sms"
   | "critical_sms";
 
+export type QueenCellType =
+  | "play_cup"
+  | "swarm_margin"
+  | "supersedure_or_emergency_face"
+  | "unknown";
+
 export interface OpticalGateReport {
   tier: OpticalGateTier;
   tenengradScore: number;
@@ -40,6 +46,14 @@ export interface OpticalGateReport {
   latencyMs?: number;
   alertEligible?: boolean;
   oodSource?: string;
+  resolution_mode?: "standard" | "hd";
+  degraded_resolution?: boolean;
+  varroa_egg_confidence?: "normal" | "low";
+  resolution_advisory?: string | null;
+  pipeline_mode?: "mode_a" | "mode_b";
+  target_status?: Record<string, string>;
+  px_per_mm?: number | null;
+  egg_cone_eligible?: boolean;
   causeCode:
     | "ok"
     | "blur"
@@ -63,10 +77,19 @@ export interface DetectionBox {
     | "queen_bee"
     | "drone_bee"
     | "queen_cell"
+    | "queen_cup"
+    | "capped_queen_cell"
     | "varroa"
+    | "varroa_mite"
+    | "deformed_wing_bee"
+    | "dwv_bee"
+    | "abnormal_larva"
+    | "chalkbrood_mummy"
+    | "wax_moth_gallery"
     | "small_hive_beetle"
     | "ant"
-    | "wasp_predator";
+    | "wasp_predator"
+    | (string & {});
 }
 
 export interface MiteCropEvidence {
@@ -83,6 +106,7 @@ export interface BroodSolidityReport {
   status: "healthy_solid" | "monitor" | "colony_comb_stress_advisory";
   rankedHypotheses: string[];
   advisoryMessage: string;
+  droneBroodPct?: number;
 }
 
 export interface PollinatorPredictionItem {
@@ -109,6 +133,8 @@ export interface QueenAnalysisReport {
   queenCropDataUrl: string | null;
   queenBox: { x1: number; y1: number; x2: number; y2: number } | null;
   queenCellCount: number;
+  queenCupCount?: number;
+  queenCellType?: QueenCellType;
   status: "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame";
   advisoryMessage: string;
 }
@@ -139,8 +165,10 @@ export type FrameSenseDotCategory =
   | "egg"
   | "healthy_larva"
   | "healthy_capped_brood"
+  | "drone_brood"
   | "pollen_cell"
   | "nectar_honey_cell"
+  | "empty_cell"
   | "suspected_disease_cell";
 
 export interface FrameSenseScaleReport {
@@ -175,9 +203,12 @@ export interface FrameSenseColonyHealthIndicators {
   queenSpotted: boolean;
   eggsConfirmed: boolean | "move_closer_macro_required";
   healthyBroodCells: number;
+  droneBroodCells?: number;
+  droneBroodPct?: number;
   suspectedDiseaseCells: number;
   verifiedMiteDots: number;
   broodCellHealthRatio: number | null;
+  broodSolidityPct?: number | null;
 }
 
 export interface FrameSenseDotPayload {
@@ -196,6 +227,7 @@ export interface CombTriageApiResponse {
   tileCount: number;
   imageWidth: number;
   imageHeight: number;
+  opticalGate?: OpticalGateReport | null;
   detections: DetectionBox[];
   miteCrops: MiteCropEvidence[];
   pathologyProbs: Record<string, number>;
@@ -203,8 +235,15 @@ export interface CombTriageApiResponse {
   queenAnalysis?: QueenAnalysisReport;
   beeCount?: BeeCountReport;
   framesenseDots?: FrameSenseDotPayload | null;
+  combPolygon?: Array<[number, number]>;
+  droneBroodPct?: number;
+  pass1CellCensus?: Record<string, number>;
+  overlayImageB64?: string | null;
   queuedForActiveLearning: boolean;
   requiresClinicalDisclosure: boolean;
+  clinicalDisclosure?: string | null;
+  abstained?: boolean;
+  modelInfo?: Record<string, unknown>;
 }
 
 export interface HiveFusionSnapshot {
@@ -360,9 +399,19 @@ export function evaluateOpticalGateFromRgba(
   rgba: Uint8ClampedArray | Uint8Array,
   width: number,
   height: number,
-  options?: { oodProbOverride?: number | null; referenceShortEdge?: number }
+  options?: {
+    oodProbOverride?: number | null;
+    referenceShortEdge?: number;
+    pxPerMm?: number | null;
+    maxEdgeDist?: number | null;
+  }
 ): OpticalGateReport {
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const rawPxMm =
+    typeof options?.pxPerMm === "number" && Number.isFinite(options.pxPerMm) && options.pxPerMm > 0
+      ? options.pxPerMm
+      : null;
+
   if (
     !rgba ||
     !Number.isFinite(width) ||
@@ -387,8 +436,73 @@ export function evaluateOpticalGateFromRgba(
       latencyMs: Number(dt.toFixed(2)),
       alertEligible: false,
       oodSource: "invalid_frame",
+      resolution_mode: "hd",
+      degraded_resolution: false,
+      varroa_egg_confidence: "normal",
+      resolution_advisory: null,
+      pipeline_mode: "mode_b",
+      target_status: {},
+      px_per_mm: rawPxMm,
+      egg_cone_eligible: false,
       causeCode: "invalid_frame",
       coaching: OPTICAL_GATE_COACHING.invalid_frame,
+    };
+  }
+
+  const longEdge = Math.max(width, height);
+  let resolution_mode: "standard" | "hd" = "hd";
+  let pipeline_mode: "mode_a" | "mode_b" = "mode_b";
+  let degraded_resolution = false;
+  let varroa_egg_confidence: "normal" | "low" = "normal";
+  let resolution_advisory: string | null = null;
+  let egg_cone_eligible = false;
+  let target_status: Record<string, string>;
+
+  if (longEdge < 1600) {
+    resolution_mode = "standard";
+    pipeline_mode = "mode_a";
+    degraded_resolution = true;
+    varroa_egg_confidence = "low";
+    target_status = {
+      varroa_mite: "INSUFFICIENT_RESOLUTION",
+      eggs: "INSUFFICIENT_RESOLUTION",
+      abnormal_larva: "INSUFFICIENT_RESOLUTION",
+    };
+    resolution_advisory =
+      "Standard-resolution photo detected (<1,600 px long edge). Cell composition and adult bee counts are available, but send an HD close-up (15-25 cm / ~30 cm) for reliable Varroa mite or egg checks. / Picha ina ubora wa kawaida (<1,600 px) — piga picha ya karibu ya HD (sm 15-25) kwa ukaguzi wa Varroa na mayai.";
+  } else if (rawPxMm !== null && rawPxMm < 4.5) {
+    degraded_resolution = true;
+    varroa_egg_confidence = "low";
+    target_status = {
+      varroa_mite: "INSUFFICIENT_RESOLUTION",
+      eggs: "INSUFFICIENT_RESOLUTION",
+      abnormal_larva: "INSUFFICIENT_RESOLUTION",
+    };
+    resolution_advisory = `Spatial resolution ${rawPxMm.toFixed(1)} px/mm is below the 4.5 px/mm Pass 3 threshold — re-shoot closer at 15-25 cm (~30 cm macro) for reliable Varroa mite, lesion, and egg detection.`;
+  } else if (rawPxMm !== null && rawPxMm < 8.0) {
+    target_status = {
+      varroa_mite: "evaluated",
+      eggs: "INSUFFICIENT_RESOLUTION",
+      abnormal_larva: "evaluated",
+    };
+    resolution_advisory = `Spatial scale ${rawPxMm.toFixed(1)} px/mm supports Varroa and brood lesions, but egg checks require >= 8.0 px/mm (15-25 cm macro close-up).`;
+  } else if (rawPxMm !== null) {
+    const coneOk =
+      options?.maxEdgeDist == null || Number(options.maxEdgeDist) <= 0.3;
+    egg_cone_eligible = Boolean(coneOk);
+    target_status = {
+      varroa_mite: "evaluated",
+      eggs: coneOk ? "evaluated" : "INSUFFICIENT_RESOLUTION",
+      abnormal_larva: "evaluated",
+    };
+    resolution_advisory = coneOk
+      ? null
+      : "Uncapped cells outside central 60% parallax cone (radius > 0.30). Center cells at 15-25 cm for egg checks.";
+  } else {
+    target_status = {
+      varroa_mite: "evaluated",
+      eggs: "evaluated",
+      abnormal_larva: "evaluated",
     };
   }
 
@@ -574,6 +688,14 @@ export function evaluateOpticalGateFromRgba(
     latencyMs: Number(latencyMs.toFixed(2)),
     alertEligible: tier === "optimal",
     oodSource,
+    resolution_mode,
+    degraded_resolution,
+    varroa_egg_confidence,
+    resolution_advisory,
+    pipeline_mode,
+    target_status,
+    px_per_mm: rawPxMm !== null ? Number(rawPxMm.toFixed(2)) : null,
+    egg_cone_eligible,
     causeCode,
     coaching: OPTICAL_GATE_COACHING[causeCode],
   };
@@ -824,7 +946,7 @@ export async function syncPendingVerifications(
         body: JSON.stringify({
           item_id: item.sampleId,
           sample_id: item.sampleId,
-          hive_id: item.hiveId,
+          hive_id: (item.hiveId || "").trim() || "unknown_hive",
           hive_type: item.hiveType,
           lighting_bucket: normalizeLightingBucket(item.lightingBucket),
           verdict: item.verdict,
@@ -833,8 +955,8 @@ export async function syncPendingVerifications(
           alcohol_wash_mites_per_100: item.washMitesPer300Bees != null ? Number(((item.washMitesPer300Bees / 300) * 100).toFixed(2)) : null,
           wash_mites_per_300_bees: item.washMitesPer300Bees,
           queen_or_eggs_seen: item.queenOrEggsSeen,
-          farmer_notes: item.notes,
-          notes: item.notes,
+          farmer_notes: (item.notes ?? "").slice(0, 500),
+          notes: (item.notes ?? "").slice(0, 500),
           captured_at: item.createdAtIso,
         }),
       });

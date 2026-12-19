@@ -11,6 +11,9 @@ AppLocale = Literal["en", "sw"]
 HiveType = Literal["langstroth", "ktbh", "log"]
 LightingBucket = Literal["dawn", "noon_glare", "shade", "dusk"]
 OpticalGateTier = Literal["optimal", "fair", "rejected"]
+QueenCellType = Literal[
+    "play_cup", "swarm_margin", "supersedure_or_emergency_face", "unknown"
+]
 VerificationVerdict = Literal["confirmed", "false_alarm", "unsure"]
 ThermalModeLiteral = Literal["nominal", "throttled", "suspended", "night_sleep"]
 CopilotWorkflow = Literal[
@@ -155,6 +158,7 @@ class BroodSoliditySchema(CamelModel):
     status: Literal["healthy_solid", "monitor", "colony_comb_stress_advisory"]
     ranked_hypotheses: List[str] = Field(..., alias="rankedHypotheses")
     advisory_message: str = Field(..., alias="advisoryMessage")
+    drone_brood_pct: float = Field(default=0.0, alias="droneBroodPct")
 
 
 class QueenAnalysisSchema(CamelModel):
@@ -164,6 +168,8 @@ class QueenAnalysisSchema(CamelModel):
     queen_crop_data_url: Optional[str] = Field(default=None, alias="queenCropDataUrl")
     queen_box: Optional[BoxCoordsSchema] = Field(default=None, alias="queenBox")
     queen_cell_count: int = Field(default=0, alias="queenCellCount")
+    queen_cup_count: int = Field(default=0, alias="queenCupCount")
+    queen_cell_type: QueenCellType = Field(default="unknown", alias="queenCellType")
     status: Literal[
         "queen_confirmed_visual", "queen_cells_spotted", "not_visible_in_frame"
     ]
@@ -193,6 +199,39 @@ class BilingualGuidanceSchema(BaseModel):
 
 
 FrameSenseScaleGuidanceSchema = BilingualGuidanceSchema
+
+
+class OpticalGateReportSchema(CamelModel):
+    tier: OpticalGateTier
+    alert_eligible: bool = Field(default=False, alias="alertEligible")
+    quality_score: Optional[float] = Field(default=None, alias="qualityScore")
+    tenengrad_score: float = Field(..., alias="tenengradScore")
+    glare_pct: float = Field(..., alias="glarePct")
+    shadow_pct: float = Field(..., alias="shadowPct")
+    clipped_pct: float = Field(..., alias="clippedPct")
+    mean_luminance: float = Field(..., alias="meanLuminance")
+    median_michelson_contrast: Optional[float] = Field(
+        default=None, alias="medianMichelsonContrast"
+    )
+    partial_shade_spread: Optional[float] = Field(
+        default=None, alias="partialShadeSpread"
+    )
+    harsh_partial_shade: Optional[bool] = Field(
+        default=None, alias="harshPartialShade"
+    )
+    ood_bee_comb_prob: float = Field(..., alias="oodBeeCombProb")
+    ood_source: Optional[str] = Field(default=None, alias="oodSource")
+    latency_ms: Optional[float] = Field(default=None, alias="latencyMs")
+    cause_code: str = Field(..., alias="causeCode")
+    coaching: BilingualGuidanceSchema
+    resolution_mode: Literal["standard", "hd"] = "hd"
+    degraded_resolution: bool = False
+    varroa_egg_confidence: Literal["normal", "low"] = "normal"
+    resolution_advisory: Optional[str] = None
+    pipeline_mode: Literal["mode_a", "mode_b"] = "mode_b"
+    target_status: Dict[str, str] = Field(default_factory=dict)
+    px_per_mm: Optional[float] = None
+    egg_cone_eligible: bool = False
 
 
 class FrameSenseScaleSchema(CamelModel):
@@ -230,10 +269,15 @@ class FrameSenseColonyHealthSchema(CamelModel):
         ..., alias="eggsConfirmed"
     )
     healthy_brood_cells: int = Field(..., alias="healthyBroodCells")
+    drone_brood_cells: int = Field(default=0, alias="droneBroodCells")
+    drone_brood_pct: float = Field(default=0.0, alias="droneBroodPct")
     suspected_disease_cells: int = Field(..., alias="suspectedDiseaseCells")
     verified_mite_dots: int = Field(..., alias="verifiedMiteDots")
     brood_cell_health_ratio: Optional[float] = Field(
         default=None, alias="broodCellHealthRatio"
+    )
+    brood_solidity_pct: Optional[float] = Field(
+        default=None, alias="broodSolidityPct"
     )
 
 
@@ -257,17 +301,37 @@ class CombTriageApiResponseSchema(CamelModel):
     tile_count: int = Field(..., alias="tileCount")
     image_width: int = Field(..., alias="imageWidth")
     image_height: int = Field(..., alias="imageHeight")
-    detections: List[DetectionBoxSchema]
-    mite_crops: List[MiteCropEvidenceSchema] = Field(..., alias="miteCrops")
-    pathology_probs: Dict[str, float] = Field(..., alias="pathologyProbs")
+    optical_gate: Optional[OpticalGateReportSchema] = Field(
+        default=None, alias="opticalGate"
+    )
+    detections: List[DetectionBoxSchema] = Field(default_factory=list)
+    mite_crops: List[MiteCropEvidenceSchema] = Field(
+        default_factory=list, alias="miteCrops"
+    )
+    pathology_probs: Dict[str, float] = Field(
+        default_factory=dict, alias="pathologyProbs"
+    )
     brood_report: Optional[BroodSoliditySchema] = Field(
         default=None, alias="broodReport"
     )
     queen_analysis: QueenAnalysisSchema = Field(..., alias="queenAnalysis")
     bee_count: BeeCountSchema = Field(..., alias="beeCount")
     framesense_dots: FrameSenseDotPayloadSchema = Field(..., alias="framesenseDots")
+    comb_polygon: List[List[float]] = Field(default_factory=list, alias="combPolygon")
+    drone_brood_pct: float = Field(default=0.0, alias="droneBroodPct")
+    pass1_cell_census: Dict[str, int] = Field(
+        default_factory=dict, alias="pass1CellCensus"
+    )
+    overlay_image_b64: Optional[str] = Field(default=None, alias="overlayImageB64")
     queued_for_active_learning: bool = Field(..., alias="queuedForActiveLearning")
-    requires_clinical_disclosure: bool = Field(..., alias="requiresClinicalDisclosure")
+    requires_clinical_disclosure: bool = Field(
+        default=True, alias="requiresClinicalDisclosure"
+    )
+    clinical_disclosure: Optional[str] = Field(
+        default=None, alias="clinicalDisclosure"
+    )
+    abstained: bool = False
+    model_info: Dict[str, Any] = Field(default_factory=dict, alias="modelInfo")
 
 
 # ---------------------------------------------------------------------------
@@ -351,25 +415,43 @@ class CopilotAnalyzeResponse(BaseModel):
 
 
 class ActiveLearningVerifyRequest(BaseModel):
-    sample_id: str = Field(..., min_length=3, max_length=128)
-    hive_id: str = Field(..., min_length=2, max_length=64)
+    item_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    sample_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    hive_id: Optional[str] = Field(default=None, max_length=64)
     apiary_id: Optional[str] = Field(default=None, max_length=64)
-    hive_type: HiveType
-    lighting_bucket: LightingBucket
-    verdict: VerificationVerdict
+    hive_type: HiveType = "ktbh"
+    lighting_bucket: LightingBucket = "shade"
+    verdict: Optional[VerificationVerdict] = None
+    verified_label: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    is_true_positive: Optional[bool] = None
+    verified_by: str = "farmer"
     wash_mites_per_300_bees: Optional[int] = Field(default=None, ge=0, le=300)
+    alcohol_wash_mites_per_100: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     queen_or_eggs_seen: Optional[bool] = None
+    ceba_finding: Optional[str] = None
     notes: str = Field(default="", max_length=500)
-    captured_at: datetime
+    farmer_notes: Optional[str] = Field(default=None, max_length=500)
+    captured_at: Optional[datetime] = None
 
     @field_validator("lighting_bucket", mode="before")
     @classmethod
     def _normalize_legacy_lighting_bucket(cls, value: Any) -> Any:
+        if value is None:
+            return "shade"
         if isinstance(value, str):
             norm = value.strip().lower()
             if norm == "noon":
                 return "noon_glare"
             return norm
+        return value
+
+    @field_validator("hive_type", mode="before")
+    @classmethod
+    def _normalize_hive_type(cls, value: Any) -> Any:
+        if value is None:
+            return "ktbh"
+        if isinstance(value, str):
+            return value.strip().lower()
         return value
 
     @field_validator("notes", mode="before")
@@ -381,6 +463,7 @@ class ActiveLearningVerifyRequest(BaseModel):
 
 
 class ActiveLearningVerifyResponse(BaseModel):
+    success: bool = True
     verification_id: str
     sample_id: str
     hive_id: str
@@ -388,6 +471,7 @@ class ActiveLearningVerifyResponse(BaseModel):
     coloss_wash_infestation_pct: Optional[float] = None
     coloss_risk_band: Optional[Literal["acceptable", "caution", "treatment_urgent"]] = None
     stored_for_hive_disjoint_export: bool = True
+    item: Optional[Dict[str, Any]] = None
 
 
 # ---------------------------------------------------------------------------

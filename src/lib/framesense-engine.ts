@@ -30,13 +30,36 @@ export interface CellClassMeta {
   stroke: string;
 }
 
+export const FRAMESENSE_OVERLAY_PALETTE = {
+  adultBee: "#00E5FF",
+  adultBeeInner: "#FFFFFF",
+  issueRed: "#FF2E2E",
+  issueVermilion: "#D55E00",
+  haloDark: "#0F172A",
+  queenCellPurple: "#9333EA",
+  queenCellPurpleDark: "#7E22CE",
+  droneBroodOrange: "#E69F00",
+} as const;
+
+export const ACTIVE_LEARNING_CONF_LOW = 0.55;
+export const ACTIVE_LEARNING_CONF_HIGH = 0.85;
+
+export function isInActiveLearningBand(confidence: number | null | undefined): boolean {
+  return (
+    typeof confidence === "number" &&
+    Number.isFinite(confidence) &&
+    confidence >= ACTIVE_LEARNING_CONF_LOW &&
+    confidence < ACTIVE_LEARNING_CONF_HIGH
+  );
+}
+
 export const FRAMESENSE_CELL_META: Record<FrameSenseCellClass, CellClassMeta> = {
   capped_worker_brood: {
     key: "capped_worker_brood",
     labelEn: "Capped Worker Brood",
     labelSw: "Mayai Yaliyofunikwa",
     group: "brood",
-    color: "#ec4899",
+    color: "#CC79A7",
     stroke: "#831843",
   },
   open_larvae: {
@@ -44,56 +67,56 @@ export const FRAMESENSE_CELL_META: Record<FrameSenseCellClass, CellClassMeta> = 
     labelEn: "Open Larvae",
     labelSw: "Mabuu Wazi",
     group: "brood",
-    color: "#a855f7",
-    stroke: "#581c87",
+    color: "#56B4E9",
+    stroke: "#0369A1",
   },
   eggs: {
     key: "eggs",
     labelEn: "Eggs (<3 days)",
     labelSw: "Mayai Mapya",
     group: "brood",
-    color: "#3b82f6",
-    stroke: "#1e3a8a",
+    color: "#0072B2",
+    stroke: "#1E3A8A",
   },
   drone_brood: {
     key: "drone_brood",
     labelEn: "Drone Brood",
     labelSw: "Mayai ya Madume",
     group: "brood",
-    color: "#f97316",
-    stroke: "#7c2d12",
+    color: "#E69F00",
+    stroke: "#7C2D12",
   },
   capped_honey: {
     key: "capped_honey",
     labelEn: "Capped Honey",
     labelSw: "Asali Iliyofunikwa",
     group: "reserves",
-    color: "#eab308",
-    stroke: "#713f12",
+    color: "#F0E442",
+    stroke: "#713F12",
   },
   nectar: {
     key: "nectar",
     labelEn: "Open Nectar",
     labelSw: "Nekta Mbichi",
     group: "reserves",
-    color: "#fde047",
-    stroke: "#854d0e",
+    color: "#F0E442",
+    stroke: "#854D0E",
   },
   bee_bread_pollen: {
     key: "bee_bread_pollen",
     labelEn: "Bee Bread / Pollen",
     labelSw: "Chavua (Pollen)",
     group: "reserves",
-    color: "#22c55e",
-    stroke: "#14532d",
+    color: "#009E73",
+    stroke: "#14532D",
   },
   empty_cell: {
     key: "empty_cell",
     labelEn: "Empty Comb",
     labelSw: "Seli Tupu",
     group: "empty",
-    color: "#06b6d4",
-    stroke: "#164e63",
+    color: "#94A3B8",
+    stroke: "#475569",
   },
 };
 
@@ -149,6 +172,7 @@ export interface FrameSenseAnalysis {
   broodAreaPct: number;
   reservesAreaPct: number;
   emptyAreaPct: number;
+  droneBroodPct?: number;
   cells: FrameSenseCellDot[];
 
   queenCells: FrameSenseQueenDetection[];
@@ -170,6 +194,7 @@ export interface FrameSenseAnalysis {
   };
 
   aiEnhanced: boolean;
+  queuedForActiveLearning?: boolean;
   aiSummary?: string;
 }
 
@@ -237,6 +262,7 @@ export function runOnDeviceFrameSense(
       broodAreaPct: 0,
       reservesAreaPct: 0,
       emptyAreaPct: 0,
+      droneBroodPct: 0,
       cells: [],
       queenCells: [],
       queenCellCount: 0,
@@ -327,11 +353,15 @@ export function runOnDeviceFrameSense(
       broodAreaPct: 0,
       reservesAreaPct: 0,
       emptyAreaPct: 0,
+      droneBroodPct: 0,
       cells: [],
       queenCells: [],
       queenCellCount: 0,
       queenCupCount: 0,
-      beeBoxes: aiOverlay?.bee_boxes || [],
+      beeBoxes: (aiOverlay?.bee_boxes || []).map((b) => ({
+        ...b,
+        confidence: Number.isFinite(b.confidence) ? b.confidence : 0,
+      })),
       totalBees: (aiOverlay?.bee_boxes || []).length,
       workersCount: (aiOverlay?.bee_boxes || []).filter((b) => b.caste === "worker").length,
       dronesCount: (aiOverlay?.bee_boxes || []).filter((b) => b.caste === "drone").length,
@@ -382,7 +412,12 @@ export function runOnDeviceFrameSense(
   );
 
   // Layer 4: Bee Census — use cloud AI boxes if provided, otherwise local dark-cluster bee detector
-  const beeBoxes: FrameSenseBeeBox[] = aiOverlay?.bee_boxes ? [...aiOverlay.bee_boxes] : [];
+  const beeBoxes: FrameSenseBeeBox[] = aiOverlay?.bee_boxes
+    ? aiOverlay.bee_boxes.map((b) => ({
+        ...b,
+        confidence: Number.isFinite(b.confidence) ? b.confidence : 0,
+      }))
+    : [];
   if (beeBoxes.length === 0) {
     const cellW = 24;
     const cellH = 22;
@@ -553,8 +588,19 @@ export function runOnDeviceFrameSense(
     ).toFixed(1),
   );
   const emptyAreaPct = areaPercentages.empty_cell;
+  const readableBroodCells =
+    counts.capped_worker_brood + counts.open_larvae + counts.eggs + counts.drone_brood;
+  const droneBroodPct =
+    readableBroodCells > 0
+      ? Number(((counts.drone_brood / readableBroodCells) * 100).toFixed(1))
+      : 0;
 
-  const queenCells = aiOverlay?.queen_cells ? [...aiOverlay.queen_cells] : [];
+  const queenCells = aiOverlay?.queen_cells
+    ? aiOverlay.queen_cells.map((q) => ({
+        ...q,
+        confidence: Number.isFinite(q.confidence) ? q.confidence : 0,
+      }))
+    : [];
   const queenCellCount = queenCells.filter((q) => q.kind === "queen_cell").length;
   const queenCupCount = queenCells.filter((q) => q.kind === "queen_cup").length;
 
@@ -563,6 +609,9 @@ export function runOnDeviceFrameSense(
   const queenDetected = beeBoxes.some((b) => b.caste === "queen");
 
   const reshootRecommended = readablePct < 60;
+  const queuedForActiveLearning =
+    queenCells.some((q) => isInActiveLearningBand(q.confidence)) ||
+    beeBoxes.some((b) => isInActiveLearningBand(b.confidence));
 
   return {
     combFound: true,
@@ -580,6 +629,7 @@ export function runOnDeviceFrameSense(
     broodAreaPct,
     reservesAreaPct,
     emptyAreaPct,
+    droneBroodPct,
     cells,
     queenCells,
     queenCellCount,
@@ -597,6 +647,7 @@ export function runOnDeviceFrameSense(
       queenCellsPresent: queenCellCount > 0,
     },
     aiEnhanced: Boolean(aiOverlay),
+    queuedForActiveLearning,
     aiSummary: aiOverlay?.ai_summary,
   };
 }

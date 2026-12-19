@@ -14,7 +14,9 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  FRAMESENSE_OVERLAY_PALETTE,
   type FrameSenseAnalysis,
+  isInActiveLearningBand,
   runOnDeviceFrameSense,
 } from "../../../lib/framesense-engine";
 import { FrameSensePanel } from "./FrameSensePanel";
@@ -32,6 +34,7 @@ import {
   type HiveType,
   type LightingBucket,
   type MiteCropEvidence,
+  OPTICAL_GATE_COACHING,
   type OpticalGateReport,
   type PollinatorSafetyResult,
   type VerificationVerdict,
@@ -151,14 +154,51 @@ function inferLightingBucket(): LightingBucket {
   return "shade";
 }
 
+function percentileSorted(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  if (sorted.length === 1) return sorted[0];
+  const idx = (Math.max(0, Math.min(100, p)) / 100) * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  const frac = idx - lo;
+  return sorted[lo] * (1 - frac) + sorted[hi] * frac;
+}
+
+function clampNum(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 async function evaluateClientOpticalGate(
   img: HTMLImageElement,
   runOodGate?: (canvas: HTMLCanvasElement) => Promise<number>
 ): Promise<OpticalGateReport> {
-  const shortEdge = Math.min(img.naturalWidth, img.naturalHeight);
+  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const natW = img.naturalWidth;
+  const natH = img.naturalHeight;
+  const longEdge = Math.max(natW, natH);
+  const degradedResolution = longEdge < 1600;
+  const resolutionMode: "standard" | "hd" = degradedResolution ? "standard" : "hd";
+  const pipelineMode: "mode_a" | "mode_b" = degradedResolution ? "mode_a" : "mode_b";
+  const varroaEggConfidence: "normal" | "low" = degradedResolution ? "low" : "normal";
+  const targetStatus: Record<string, string> = degradedResolution
+    ? {
+        varroa_mite: "INSUFFICIENT_RESOLUTION",
+        eggs: "INSUFFICIENT_RESOLUTION",
+        abnormal_larva: "INSUFFICIENT_RESOLUTION",
+      }
+    : {
+        varroa_mite: "evaluated",
+        eggs: "evaluated",
+        abnormal_larva: "evaluated",
+      };
+  const resolutionAdvisory: string | null = degradedResolution
+    ? "Standard-resolution photo detected (<1,600 px long edge). Cell composition and adult bee counts are available, but send an HD close-up (15-25 cm / ~30 cm) for reliable Varroa mite or egg checks."
+    : null;
+
+  const shortEdge = Math.min(natW, natH);
   const scale = shortEdge > 0 ? 512 / shortEdge : 1;
-  const w = Math.max(64, Math.round(img.naturalWidth * scale));
-  const h = Math.max(64, Math.round(img.naturalHeight * scale));
+  const w = Math.max(64, Math.round(natW * scale));
+  const h = Math.max(64, Math.round(natH * scale));
 
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -177,6 +217,7 @@ async function evaluateClientOpticalGate(
   let shadowCount = 0;
   let lumSum = 0;
   let warmCombOrBeePixels = 0;
+  let foliageOrSkyPixels = 0;
 
   for (let i = 0; i < totalPixels; i += 1) {
     const r = data[i * 4];
@@ -187,8 +228,13 @@ async function evaluateClientOpticalGate(
     lumSum += y;
     if (y > 248) glareCount += 1;
     if (y < 10) shadowCount += 1;
-    if (r >= g * 0.95 && g >= b * 0.9 && y > 22 && y < 235) {
+    if (r >= g * 0.95 && g >= b * 0.92 && r > b + 8 && y > 22 && y < 238) {
       warmCombOrBeePixels += 1;
+    }
+    const isGreen = g > r * 1.12 && g > b * 1.12;
+    const isSky = b > r * 1.18 && b > g * 1.05;
+    if (isGreen || isSky) {
+      foliageOrSkyPixels += 1;
     }
   }
 
@@ -229,108 +275,135 @@ async function evaluateClientOpticalGate(
   const clippedPct = glarePct + shadowPct;
   const meanLuminance = lumSum / Math.max(totalPixels, 1);
 
-  const oodBeeCombProb = runOodGate
-    ? await runOodGate(canvas)
-    : Math.min(0.96, Math.max(0.35, 0.45 + (warmCombOrBeePixels / totalPixels) * 0.75));
+  // Non-overlapping 64x64 tile Michelson contrast & partial-shade luminance spread
+  const tileSize = 64;
+  const rows = Math.floor(h / tileSize);
+  const cols = Math.floor(w / tileSize);
+  let medianMichelson = 0;
+  let shadeSpread = 0;
+  if (rows > 0 && cols > 0) {
+    const tileContrasts: number[] = [];
+    const tileMeans: number[] = [];
+    const tileBuf = new Array<number>(tileSize * tileSize);
+    for (let tr = 0; tr < rows; tr += 1) {
+      for (let tc = 0; tc < cols; tc += 1) {
+        let k = 0;
+        let tSum = 0;
+        for (let dy = 0; dy < tileSize; dy += 1) {
+          const base = (tr * tileSize + dy) * w + tc * tileSize;
+          for (let dx = 0; dx < tileSize; dx += 1) {
+            const v = gray[base + dx];
+            tileBuf[k++] = v;
+            tSum += v;
+          }
+        }
+        tileBuf.sort((a, b) => a - b);
+        const p95 = percentileSorted(tileBuf, 95);
+        const p05 = percentileSorted(tileBuf, 5);
+        tileContrasts.push((p95 - p05) / (p95 + p05 + 1e-6));
+        tileMeans.push(tSum / (tileSize * tileSize * 255.0));
+      }
+    }
+    tileContrasts.sort((a, b) => a - b);
+    tileMeans.sort((a, b) => a - b);
+    medianMichelson = percentileSorted(tileContrasts, 50);
+    shadeSpread = percentileSorted(tileMeans, 90) - percentileSorted(tileMeans, 10);
+  } else {
+    const allSorted = Array.from(gray).sort((a, b) => a - b);
+    const p95 = percentileSorted(allSorted, 95);
+    const p05 = percentileSorted(allSorted, 5);
+    medianMichelson = (p95 - p05) / (p95 + p05 + 1e-6);
+  }
+  const harshPartialShade = shadeSpread >= 0.56;
 
+  let oodBeeCombProb: number;
+  let oodSource: string;
+  if (runOodGate) {
+    oodBeeCombProb = clampNum(await runOodGate(canvas), 0, 1);
+    oodSource = "custom_callable";
+  } else {
+    const warmFrac = warmCombOrBeePixels / Math.max(totalPixels, 1);
+    const foliageOrSkyFrac = foliageOrSkyPixels / Math.max(totalPixels, 1);
+    const textureBonus = clampNum((medianMichelson - 0.1) * 0.55, 0, 0.22);
+    oodBeeCombProb = clampNum(
+      0.35 + 0.72 * warmFrac + textureBonus - 0.65 * foliageOrSkyFrac,
+      0.05,
+      0.96
+    );
+    oodSource = "heuristic_fallback";
+  }
+
+  let tier: OpticalGateReport["tier"];
+  let causeCode: OpticalGateReport["causeCode"];
   if (oodBeeCombProb < 0.65) {
-    return {
-      tier: "rejected",
-      tenengradScore,
-      glarePct,
-      shadowPct,
-      clippedPct,
-      meanLuminance,
-      oodBeeCombProb,
-      causeCode: "ood_non_hive",
-      coaching: {
-        en: "No hive entrance, bees, or brood comb detected — frame the comb directly at 15–25 cm.",
-        sw: "Hakuna nyuki au sega lililoonekana — elekeza kamera moja kwa moja kwenye sega umbali wa sm 15–25.",
-      },
-    };
+    tier = "rejected";
+    causeCode = "ood_non_hive";
+  } else if (glarePct > 8.5 || (clippedPct > 12 && glarePct >= shadowPct)) {
+    tier = "rejected";
+    causeCode = "glare";
+  } else if (shadowPct > 12 || meanLuminance < 22) {
+    tier = "rejected";
+    causeCode = "low_light";
+  } else if (tenengradScore < 38) {
+    tier = "rejected";
+    causeCode = "blur";
+  } else if (harshPartialShade && clippedPct > 8) {
+    tier = "rejected";
+    causeCode = "partial_shade";
+  } else if (
+    tenengradScore >= 60 &&
+    clippedPct <= 8 &&
+    oodBeeCombProb >= 0.75 &&
+    medianMichelson >= 0.24 &&
+    !harshPartialShade
+  ) {
+    tier = "optimal";
+    causeCode = "ok";
+  } else {
+    tier = "fair";
+    causeCode = harshPartialShade ? "partial_shade" : "fair_advisory";
   }
 
-  if (glarePct > 8.5 || (clippedPct > 12 && glarePct >= shadowPct)) {
-    return {
-      tier: "rejected",
-      tenengradScore,
-      glarePct,
-      shadowPct,
-      clippedPct,
-      meanLuminance,
-      oodBeeCombProb,
-      causeCode: "glare",
-      coaching: {
-        en: "Too much glare on wet nectar — angle the frame 30° away from direct noon sun.",
-        sw: "Mwanga mkali kwenye asali mbichi — geuza fremu nyuzi 30 mbali na jua la moja kwa moja.",
-      },
-    };
-  }
+  const sharpS = clampNum((tenengradScore - 25) / 55, 0, 1);
+  const clipS = clampNum(1 - clippedPct / 16, 0, 1);
+  const contrastS = clampNum((medianMichelson - 0.08) / 0.35, 0, 1);
+  const shadeS = clampNum(1 - Math.max(0, shadeSpread - 0.25) / 0.5, 0, 1);
+  const oodS = clampNum((oodBeeCombProb - 0.45) / 0.5, 0, 1);
+  const rawQuality = 0.32 * sharpS + 0.22 * clipS + 0.14 * contrastS + 0.1 * shadeS + 0.22 * oodS;
+  const qualityScore =
+    tier === "rejected"
+      ? Math.min(rawQuality, 0.3)
+      : tier === "fair"
+        ? clampNum(rawQuality, 0.45, 0.72)
+        : clampNum(rawQuality, 0.75, 1.0);
 
-  if (shadowPct > 12 || meanLuminance < 22) {
-    return {
-      tier: "rejected",
-      tenengradScore,
-      glarePct,
-      shadowPct,
-      clippedPct,
-      meanLuminance,
-      oodBeeCombProb,
-      causeCode: "low_light",
-      coaching: {
-        en: "Frame too dark in deep comb shadow — move to indirect daylight without using harsh flash.",
-        sw: "Picha ina giza mno — sogeza sega kwenye mwanga wa kivuli bila kutumia tochi kali.",
-      },
-    };
-  }
-
-  if (tenengradScore < 38) {
-    return {
-      tier: "rejected",
-      tenengradScore,
-      glarePct,
-      shadowPct,
-      clippedPct,
-      meanLuminance,
-      oodBeeCombProb,
-      causeCode: "blur",
-      coaching: {
-        en: "Image is blurry — hold phone steady at 15–25 cm perpendicular to the comb and tap to focus.",
-        sw: "Picha ina ukungu — shika simu imara umbali wa sm 15–25 sawa na sega kisha gusa kulenga.",
-      },
-    };
-  }
-
-  if (tenengradScore >= 60 && clippedPct <= 8 && oodBeeCombProb >= 0.75) {
-    return {
-      tier: "optimal",
-      tenengradScore,
-      glarePct,
-      shadowPct,
-      clippedPct,
-      meanLuminance,
-      oodBeeCombProb,
-      causeCode: "ok",
-      coaching: {
-        en: "Optimal focus and indirect lighting — ready for full SAHI Varroa and brood analysis.",
-        sw: "Ukali wa picha na mwanga ni bora — tayari kwa uchambuzi kamili wa Varroa na sega.",
-      },
-    };
-  }
+  const latencyMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
 
   return {
-    tier: "fair",
-    tenengradScore,
-    glarePct,
-    shadowPct,
-    clippedPct,
-    meanLuminance,
-    oodBeeCombProb,
-    causeCode: "fair_advisory",
-    coaching: {
-      en: "Fair optical quality — advisory output enabled; automated alerts require multi-frame or audio confirmation.",
-      sw: "Ubora wa picha ni wa wastani — ushauri pekee utatolewa; tahadhari rasmi inahitaji uthibitisho wa sauti au picha zaidi.",
-    },
+    tier,
+    tenengradScore: Number(tenengradScore.toFixed(2)),
+    glarePct: Number(glarePct.toFixed(2)),
+    shadowPct: Number(shadowPct.toFixed(2)),
+    clippedPct: Number(clippedPct.toFixed(2)),
+    meanLuminance: Number(meanLuminance.toFixed(2)),
+    medianMichelsonContrast: Number(medianMichelson.toFixed(3)),
+    partialShadeSpread: Number(shadeSpread.toFixed(3)),
+    harshPartialShade,
+    oodBeeCombProb: Number(oodBeeCombProb.toFixed(4)),
+    qualityScore: Number(qualityScore.toFixed(3)),
+    latencyMs: Number(latencyMs.toFixed(2)),
+    alertEligible: tier === "optimal",
+    oodSource,
+    resolution_mode: resolutionMode,
+    degraded_resolution: degradedResolution,
+    varroa_egg_confidence: varroaEggConfidence,
+    resolution_advisory: resolutionAdvisory,
+    pipeline_mode: pipelineMode,
+    target_status: targetStatus,
+    px_per_mm: null,
+    egg_cone_eligible: false,
+    causeCode,
+    coaching: OPTICAL_GATE_COACHING[causeCode],
   };
 }
 
@@ -696,6 +769,9 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
       form.append("optical_tier", opticalReport.tier);
       form.append("tenengrad_score", opticalReport.tenengradScore.toFixed(2));
       form.append("ood_prob", opticalReport.oodBeeCombProb.toFixed(3));
+      if (opticalReport.pipeline_mode) {
+        form.append("mode", opticalReport.pipeline_mode);
+      }
 
       const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/v1/ai/triage/comb-photo`, {
         method: "POST",
@@ -703,19 +779,34 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         body: form,
       });
       if (!res.ok) {
+        const errPayload = await res.json().catch(() => null);
+        const rejectedOg = errPayload?.detail?.opticalGate as OpticalGateReport | undefined;
+        if (res.status === 422 && rejectedOg) {
+          setOpticalReport((prev) => (prev ? { ...prev, ...rejectedOg, tier: "rejected" } : rejectedOg));
+          const coachMsg =
+            rejectedOg.coaching?.[locale] ||
+            errPayload?.detail?.message ||
+            "Optical quality gate rejected frame.";
+          throw new Error(coachMsg);
+        }
         throw new Error(`Triage API returned HTTP ${res.status}`);
       }
       const raw = (await res.json()) as any;
-      const detections = Array.isArray(raw.detections)
+      const detections: DetectionBox[] = Array.isArray(raw.detections)
         ? raw.detections
         : (raw.results?.detections || []).map((d: any) => ({
             x1: d.bbox?.x ?? 0,
             y1: d.bbox?.y ?? 0,
             x2: (d.bbox?.x ?? 0) + (d.bbox?.width ?? 50),
             y2: (d.bbox?.y ?? 0) + (d.bbox?.height ?? 50),
-            score: d.health_confidence ?? d.confidence ?? 0.7,
+            score:
+              typeof d.health_confidence === "number"
+                ? d.health_confidence
+                : typeof d.confidence === "number"
+                  ? d.confidence
+                  : 0,
             className: String(d.health || d.label || "").toLowerCase().includes("varroa")
-              ? "varroa"
+              ? "varroa_mite"
               : String(d.health || "").toLowerCase().includes("beetle")
                 ? "small_hive_beetle"
                 : String(d.health || "").toLowerCase().includes("ant")
@@ -725,16 +816,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                     : "bee_body",
           }));
 
-      const rawCrops: MiteCropEvidence[] = Array.isArray(raw.miteCrops)
-        ? raw.miteCrops
-        : detections.slice(0, 6).map((box: any, idx: number) => ({
-            id: `crop-${idx + 1}`,
-            imageDataUrl: "",
-            phoreticVarroaProb: box.className === "varroa" ? box.score : 0.08,
-            deformedWingProb: 0.05,
-            chalkbroodProb: 0.02,
-            sourceBox: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
-          }));
+      const rawCrops: MiteCropEvidence[] = Array.isArray(raw.miteCrops) ? raw.miteCrops : [];
 
       const hydratedCrops: MiteCropEvidence[] = rawCrops.map((crop) => ({
         ...crop,
@@ -752,12 +834,33 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         raw.frameSenseDots ??
         buildClientFallbackDots(detections, imgW, imgH);
 
+      const serverOpticalGate: OpticalGateReport | null = raw.opticalGate ?? null;
+      if (serverOpticalGate) {
+        setOpticalReport((prev) => (prev ? { ...prev, ...serverOpticalGate } : serverOpticalGate));
+      }
+
+      const confCandidates: number[] = [
+        ...detections
+          .map((d) => d.score)
+          .filter((s) => typeof s === "number" && Number.isFinite(s) && s > 0),
+        ...Object.values((raw.pathologyProbs || {}) as Record<string, unknown>).filter(
+          (v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0
+        ),
+      ];
+      if (typeof raw.queenAnalysis?.queenProb === "number" && raw.queenAnalysis.queenProb > 0) {
+        confCandidates.push(raw.queenAnalysis.queenProb);
+      }
+      const peakConf = confCandidates.length > 0 ? Math.max(...confCandidates) : 0;
+      const queuedForActiveLearning =
+        isInActiveLearningBand(peakConf) || Boolean(raw.queuedForActiveLearning);
+
       const finalResult: CombTriageApiResponse = {
         sampleId: raw.sampleId || raw.analysis_id || `sample-${Date.now()}`,
         hiveId: raw.hiveId || hiveId,
         tileCount: raw.tileCount || detections.length || 1,
         imageWidth: imgW,
         imageHeight: imgH,
+        opticalGate: serverOpticalGate,
         detections,
         miteCrops: hydratedCrops,
         pathologyProbs: raw.pathologyProbs || {},
@@ -765,8 +868,15 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         queenAnalysis: raw.queenAnalysis,
         beeCount: raw.beeCount,
         framesenseDots,
-        queuedForActiveLearning: Boolean(raw.queuedForActiveLearning),
+        combPolygon: Array.isArray(raw.combPolygon) ? raw.combPolygon : undefined,
+        droneBroodPct: typeof raw.droneBroodPct === "number" ? raw.droneBroodPct : undefined,
+        pass1CellCensus: raw.pass1CellCensus,
+        overlayImageB64: raw.overlayImageB64 ?? null,
+        queuedForActiveLearning,
         requiresClinicalDisclosure: raw.requiresClinicalDisclosure ?? true,
+        clinicalDisclosure: raw.clinicalDisclosure ?? null,
+        abstained: Boolean(raw.abstained),
+        modelInfo: raw.modelInfo,
       };
       setTriageResult(finalResult);
       onTriageComplete?.(finalResult);
@@ -834,6 +944,35 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
     }
     return "bg-rose-50 border-rose-300 text-rose-900";
   }, [opticalReport]);
+
+  const activeOpticalGate = triageResult?.opticalGate ?? opticalReport;
+  const showModeAAdvisoryBanner =
+    Boolean(activeOpticalGate?.degraded_resolution) && activeOpticalGate?.tier !== "rejected";
+
+  const triagePeakConfidence = useMemo(() => {
+    if (!triageResult) return null;
+    const candidates: number[] = [
+      ...triageResult.detections
+        .map((d) => d.score)
+        .filter((s) => typeof s === "number" && Number.isFinite(s) && s > 0),
+      ...Object.values(triageResult.pathologyProbs || {}).filter(
+        (v) => typeof v === "number" && Number.isFinite(v) && v > 0
+      ),
+    ];
+    if (
+      typeof triageResult.queenAnalysis?.queenProb === "number" &&
+      triageResult.queenAnalysis.queenProb > 0
+    ) {
+      candidates.push(triageResult.queenAnalysis.queenProb);
+    }
+    return candidates.length > 0 ? Math.max(...candidates) : null;
+  }, [triageResult]);
+
+  const showActiveLearningQueuedBanner = Boolean(
+    triageResult &&
+      (isInActiveLearningBand(triagePeakConfidence) ||
+        triageResult.queuedForActiveLearning === true)
+  );
 
   if (!embedded && !isOpen) return null;
 
@@ -1043,14 +1182,16 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                     {triageResult.detections.map((box, idx) => {
                       const stroke =
                         box.className === "queen_bee"
-                          ? "#9333ea"
-                          : box.className === "queen_cell"
-                            ? "#0891b2"
+                          ? FRAMESENSE_OVERLAY_PALETTE.queenCellPurple
+                          : box.className === "queen_cell" ||
+                              box.className === "queen_cup" ||
+                              box.className === "capped_queen_cell"
+                            ? FRAMESENSE_OVERLAY_PALETTE.queenCellPurpleDark
                             : box.className === "drone_bee"
                               ? "#2563eb"
                               : box.className !== "bee_body"
-                                ? "#ef4444"
-                                : "#f59e0b";
+                                ? FRAMESENSE_OVERLAY_PALETTE.issueRed
+                                : FRAMESENSE_OVERLAY_PALETTE.adultBee;
                       return (
                         <g key={`${box.className}-${idx}`}>
                           <rect
@@ -1152,6 +1293,49 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
               </div>
             )}
 
+            {showModeAAdvisoryBanner && (
+              <div
+                role="status"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2.5"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {locale === "sw"
+                      ? "Hali ya Mode A (<1,600 px) — Ubora Mdogo wa Varroa na Mayai"
+                      : "Mode A (<1,600 px) Advisory — Low Varroa & Egg Resolution"}
+                  </p>
+                  <p className="leading-relaxed">
+                    {locale === "sw"
+                      ? "Picha hii ya ubora wa kawaida inatosha kuhesabu seli na nyuki wakubwa, lakini kwa Varroa, mabuu yaliyoathirika, na mayai piga picha ya karibu ya HD (sm 15–25)."
+                      : activeOpticalGate?.resolution_advisory ||
+                        "Standard-resolution frame detected (<1,600 px). Cell census and adult bee counts are available, but re-shoot as an HD close-up (15–25 cm / ~30 cm) for reliable Varroa mite or egg checks."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {showActiveLearningQueuedBanner && (
+              <div
+                role="status"
+                className="rounded-xl border border-purple-300 bg-purple-50 px-3.5 py-2.5 text-xs text-purple-950 flex items-start gap-2.5"
+              >
+                <HelpCircle className="h-4 w-4 shrink-0 text-purple-700 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    {locale === "sw"
+                      ? "Imewekwa Kwenye Foleni ya Active Learning [55%–85%)"
+                      : "Queued for Active Learning Verification [0.55, 0.85)"}
+                  </p>
+                  <p className="leading-relaxed">
+                    {locale === "sw"
+                      ? "Uhakika wa AI uko kwenye ukanda wa kusita au mfano umehitaji uthibitisho — tumia vitufe vya uthibitisho hapo chini kuboresha mfano wa Kenya."
+                      : "Model confidence lies in the [0.55, 0.85) uncertainty band or requires confirmation — submit 1-tap farmer ground truth below."}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
               disabled={!opticalReport || opticalReport.tier === "rejected" || isAnalyzing}
@@ -1239,7 +1423,28 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                     {locale === "sw" ? "Seli za Malkia" : "Queen Cells"}:{" "}
                     {triageResult.queenAnalysis.queenCellCount}
                   </span>
+                  {typeof triageResult.queenAnalysis.queenCupCount === "number" && (
+                    <span className="rounded bg-white px-2 py-0.5 border border-slate-200 text-slate-700">
+                      {locale === "sw" ? "Vikombe" : "Queen Cups"}:{" "}
+                      {triageResult.queenAnalysis.queenCupCount}
+                    </span>
+                  )}
+                  {triageResult.queenAnalysis.queenCellType &&
+                    triageResult.queenAnalysis.queenCellType !== "unknown" && (
+                      <span className="rounded bg-purple-100 px-2 py-0.5 border border-purple-200 text-purple-900">
+                        {triageResult.queenAnalysis.queenCellType}
+                      </span>
+                    )}
                 </div>
+                {(triageResult.queenAnalysis.queenCellCount > 0 ||
+                  (triageResult.queenAnalysis.queenCupCount ?? 0) > 0) &&
+                  triageResult.queenAnalysis.queenCellType !== "swarm_margin" && (
+                    <p className="text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                      {locale === "sw"
+                        ? "USIHARIBU seli za malkia — kundi linaweza kuwa linabadilisha malkia au halina malkia."
+                        : "DO NOT destroy/cull queen cells — colony may be superseding, requeening, or queenless."}
+                    </p>
+                  )}
               </div>
             </div>
           </div>
@@ -1366,6 +1571,13 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           </div>
 
           <p className="text-xs text-slate-700">{triageResult.broodReport.advisoryMessage}</p>
+
+          {(triageResult.broodReport.droneBroodPct ?? triageResult.droneBroodPct) != null && (
+            <p className="text-xs font-mono text-slate-700">
+              {locale === "sw" ? "Mabuu ya Madume" : "Drone Brood"}:{" "}
+              {(triageResult.broodReport.droneBroodPct ?? triageResult.droneBroodPct ?? 0).toFixed(1)}%
+            </p>
+          )}
 
           {triageResult.broodReport.rankedHypotheses.length > 0 && (
             <ul className="list-disc pl-5 text-xs text-slate-700 space-y-1">

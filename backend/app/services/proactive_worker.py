@@ -403,6 +403,8 @@ class ProactiveWorker:
         repo: Optional[Any] = None,
         client: Optional[Any] = None,
         hive_farmer_resolver: Optional[Callable[[str], Awaitable[Optional[str]]]] = None,
+        recipe_repo: Optional[Any] = None,
+        fusion_engine: Optional[Any] = None,
     ) -> None:
         if repo is None:
             from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository
@@ -417,6 +419,8 @@ class ProactiveWorker:
         self.client = client
         self._custom_hive_farmer_resolver = hive_farmer_resolver
         self._hive_farmer_resolver = hive_farmer_resolver or _default_hive_farmer_resolver
+        self.recipe_repo = recipe_repo
+        self.fusion_engine = fusion_engine
 
     @staticmethod
     def _unpack_owner(resolved: Any) -> Tuple[Optional[str], Optional[str]]:
@@ -533,6 +537,7 @@ class ProactiveWorker:
         preferred_language: Optional[str],
         now: datetime,
         occurrence_count: int = 1,
+        cooldown_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         wa_id = str(session["wa_id"])
         farmer_id = str(session["farmer_id"])
@@ -588,7 +593,11 @@ class ProactiveWorker:
                 "provider_result": provider_result,
             }
 
-        cooldown_s = cooldown_seconds_for_severity(canonical_severity)
+        cooldown_s = (
+            max(0, int(cooldown_seconds))
+            if cooldown_seconds is not None
+            else cooldown_seconds_for_severity(canonical_severity)
+        )
         await self.repo.record_alert_sent(
             farmer_id=farmer_id,
             user_id=user_id,
@@ -611,6 +620,364 @@ class ProactiveWorker:
             "provider_result": provider_result,
         }
 
+    async def _resolve_farmer_id_for_recipes(
+        self,
+        *,
+        hive_id: str,
+        wa_id: Optional[str],
+        farmer_id: Optional[str],
+    ) -> Optional[str]:
+        session, resolution_err = await self._resolve_session_with_owner_check(
+            hive_id=hive_id,
+            wa_id=wa_id,
+            farmer_id=farmer_id,
+        )
+        if resolution_err == "tenant_mismatch":
+            return None
+        if session is not None and session.get("farmer_id"):
+            return str(session["farmer_id"])
+        if self._custom_hive_farmer_resolver is not None and hive_id:
+            resolved = await self._custom_hive_farmer_resolver(hive_id)
+            owner_fid, owner_uid = self._unpack_owner(resolved)
+            owner = owner_fid or owner_uid
+            if owner is not None:
+                if farmer_id and str(farmer_id) != owner:
+                    return None
+                return owner
+        if farmer_id:
+            return str(farmer_id)
+        if hive_id:
+            owner_fid, owner_uid = await _default_hive_owner_resolver(hive_id)
+            return owner_fid or owner_uid
+        return None
+
+    async def _evaluate_and_dispatch_recipes(
+        self,
+        *,
+        event: Any,
+        hive_id: str,
+        wa_id: Optional[str],
+        farmer_id: Optional[str],
+        preferred_language: Optional[str],
+        now: datetime,
+        resolved_farmer_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        if self.recipe_repo is None:
+            return []
+        eff_farmer_id = resolved_farmer_id or await self._resolve_farmer_id_for_recipes(
+            hive_id=hive_id,
+            wa_id=wa_id,
+            farmer_id=farmer_id,
+        )
+        if not eff_farmer_id or not hive_id:
+            return []
+
+        from app.services.ceba_recipes_engine import (
+            build_telemetry_context_from_fusion,
+            evaluate_farmer_recipes,
+        )
+
+        telemetry_context = build_telemetry_context_from_fusion(event)
+        alerts = await evaluate_farmer_recipes(
+            farmer_id=eff_farmer_id,
+            hive_id=hive_id,
+            telemetry_context=telemetry_context,
+            repo=self.recipe_repo,
+            now_utc=now,
+        )
+        dispatched: List[Dict[str, Any]] = []
+        for alert in alerts:
+            res = await self.dispatch_hive_alert(
+                alert,
+                wa_id=wa_id,
+                farmer_id=eff_farmer_id,
+                preferred_language=preferred_language,
+                now_utc=now,
+            )
+            dispatched.append(res)
+        return dispatched
+
+    async def dispatch_hive_alert(
+        self,
+        alert: Union[Any, Dict[str, Any]],
+        *,
+        wa_id: Optional[str] = None,
+        farmer_id: Optional[str] = None,
+        preferred_language: Optional[str] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Dispatch a `RecipeAlert` (or compatible dict) with per-recipe cooldown & quiet hours."""
+        now = _ensure_utc(now_utc)
+        if isinstance(alert, dict):
+            recipe_id = str(alert.get("recipe_id") or "")
+            recipe_name = str(alert.get("recipe_name") or "CEBA Recipe")
+            pack_code = alert.get("pack_code")
+            alert_farmer_id = str(alert.get("farmer_id") or "") or None
+            hive_id = str(alert.get("hive_id") or "")
+            alert_type = str(
+                alert.get("alert_type")
+                or f"recipe:{str(pack_code or recipe_id or 'alert').lower()}"
+            )
+            raw_severity = alert.get("severity")
+            evidence_summary = str(
+                alert.get("evidence_summary") or "recipe condition matched"
+            )
+            action_en = str(
+                alert.get("recommended_action_en")
+                or alert.get("recommended_action")
+                or "Inspect hive conditions."
+            )
+            action_sw = str(alert.get("recommended_action_sw") or action_en)
+            cooldown_minutes = max(
+                0,
+                int(
+                    alert["cooldown_minutes"]
+                    if alert.get("cooldown_minutes") is not None
+                    else 360
+                ),
+            )
+            trigger_id = str(alert["trigger_id"]) if alert.get("trigger_id") else None
+        else:
+            recipe_id = str(getattr(alert, "recipe_id", "") or "")
+            recipe_name = str(getattr(alert, "recipe_name", "") or "CEBA Recipe")
+            pack_code = getattr(alert, "pack_code", None)
+            alert_farmer_id = str(getattr(alert, "farmer_id", "") or "") or None
+            hive_id = str(getattr(alert, "hive_id", "") or "")
+            alert_type = str(
+                getattr(alert, "alert_type", None)
+                or f"recipe:{str(pack_code or recipe_id or 'alert').lower()}"
+            )
+            raw_severity = getattr(alert, "severity", None)
+            evidence_summary = str(
+                getattr(alert, "evidence_summary", None) or "recipe condition matched"
+            )
+            action_en = str(
+                getattr(alert, "recommended_action_en", None)
+                or "Inspect hive conditions."
+            )
+            action_sw = str(getattr(alert, "recommended_action_sw", None) or action_en)
+            raw_cd = getattr(alert, "cooldown_minutes", None)
+            cooldown_minutes = max(0, int(raw_cd if raw_cd is not None else 360))
+            raw_tid = getattr(alert, "trigger_id", None)
+            trigger_id = str(raw_tid) if raw_tid else None
+
+        canonical_severity = classify_alert_severity(raw_severity) or "ADVISORY"
+        eff_farmer_id = farmer_id or alert_farmer_id
+
+        session, resolution_err = await self._resolve_session_with_owner_check(
+            hive_id=hive_id,
+            wa_id=wa_id,
+            farmer_id=eff_farmer_id,
+        )
+        if session is None:
+            status = resolution_err or "no_verified_session"
+            if trigger_id and self.recipe_repo is not None:
+                await self.recipe_repo.update_trigger_dispatch(
+                    trigger_id,
+                    dispatched=False,
+                    dispatch_status=status,
+                    clear_cooldown=True,
+                )
+            return {
+                "status": status,
+                "hive_id": hive_id,
+                "alert_type": alert_type,
+                "recipe_id": recipe_id,
+            }
+
+        resolved_farmer_id = str(session["farmer_id"])
+        resolved_user_id = str(session["user_id"]) if session.get("user_id") else None
+        resolved_wa_id = str(session["wa_id"])
+        lang = self._template_lang(session, preferred_language)
+
+        in_cooldown = await self.repo.is_in_cooldown(
+            farmer_id=resolved_farmer_id,
+            hive_id=hive_id,
+            alert_type=alert_type,
+            now_utc=now,
+        )
+        if in_cooldown:
+            if trigger_id and self.recipe_repo is not None:
+                await self.recipe_repo.update_trigger_dispatch(
+                    trigger_id,
+                    dispatched=False,
+                    dispatch_status="suppressed_cooldown",
+                )
+            return {
+                "status": "suppressed_cooldown",
+                "hive_id": hive_id,
+                "alert_type": alert_type,
+                "severity": canonical_severity,
+                "recipe_id": recipe_id,
+            }
+
+        recommended_action = _sanitize_factual_text(
+            action_sw if (lang == "sw" and action_sw) else action_en,
+            "Inspect brood frames and confirm status",
+        )
+
+        if canonical_severity != "CRITICAL" and is_quiet_hours_eat(now):
+            deferred_until = next_06_30_eat_utc(now)
+            deferred_payload = {
+                "hive_id": hive_id,
+                "hive_name": hive_id,
+                "alert_type": alert_type,
+                "severity": canonical_severity,
+                "evidence_summary": evidence_summary,
+                "recommended_action": recommended_action,
+                "preferred_language": lang,
+                "recipe_id": recipe_id,
+                "recipe_name": recipe_name,
+            }
+            await self.repo.enqueue_deferred_alert(
+                farmer_id=resolved_farmer_id,
+                user_id=resolved_user_id,
+                wa_id=resolved_wa_id,
+                hive_id=hive_id,
+                alert_type=alert_type,
+                severity=canonical_severity,
+                deferred_until=deferred_until,
+                payload=deferred_payload,
+            )
+            if trigger_id and self.recipe_repo is not None:
+                cd_until = (
+                    now + timedelta(minutes=cooldown_minutes)
+                    if cooldown_minutes > 0
+                    else None
+                )
+                await self.recipe_repo.update_trigger_dispatch(
+                    trigger_id,
+                    dispatched=False,
+                    dispatch_status="deferred_quiet_hours",
+                    cooldown_until=cd_until,
+                    clear_cooldown=(cooldown_minutes <= 0),
+                )
+            return {
+                "status": "deferred_quiet_hours",
+                "deferred_until": deferred_until.isoformat(),
+                "hive_id": hive_id,
+                "alert_type": alert_type,
+                "severity": canonical_severity,
+                "wa_id": resolved_wa_id,
+                "recipe_id": recipe_id,
+            }
+
+        res = await self._dispatch_alert_payload(
+            session=session,
+            hive_id=hive_id,
+            hive_name=hive_id,
+            alert_type=alert_type,
+            canonical_severity=canonical_severity,
+            evidence_summary=evidence_summary,
+            recommended_action=recommended_action,
+            preferred_language=preferred_language,
+            now=now,
+            cooldown_seconds=cooldown_minutes * 60,
+        )
+        if trigger_id and self.recipe_repo is not None:
+            if res.get("status") == "dispatched":
+                cd_until = (
+                    now + timedelta(minutes=cooldown_minutes)
+                    if cooldown_minutes > 0
+                    else None
+                )
+                await self.recipe_repo.update_trigger_dispatch(
+                    trigger_id,
+                    dispatched=True,
+                    dispatch_status="dispatched",
+                    cooldown_until=cd_until,
+                    clear_cooldown=(cooldown_minutes <= 0),
+                )
+            else:
+                await self.recipe_repo.update_trigger_dispatch(
+                    trigger_id,
+                    dispatched=False,
+                    dispatch_status="send_failed",
+                    clear_cooldown=True,
+                )
+
+        out = {**res, "recipe_id": recipe_id}
+        if trigger_id:
+            out["trigger_id"] = trigger_id
+        return out
+
+    async def evaluate_hive_with_recipes(
+        self,
+        *,
+        farmer_id: str,
+        hive_id: str,
+        season: Any = None,
+        acoustics: Any = None,
+        plip: Any = None,
+        framesense: Any = None,
+        extra_telemetry_context: Optional[Dict[str, Any]] = None,
+        wa_id: Optional[str] = None,
+        preferred_language: Optional[str] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Run `DualTrackFusionEngine.evaluate()` and immediately evaluate CEBA recipes."""
+        now = _ensure_utc(now_utc)
+        from app.fusion.multimodal_fusion import DualTrackFusionEngine, ForageSeason
+        from app.services.ceba_recipes_engine import (
+            build_telemetry_context_from_fusion,
+            evaluate_farmer_recipes,
+        )
+
+        engine = self.fusion_engine or DualTrackFusionEngine()
+        eff_season = season if season is not None else ForageSeason.TRANSITION
+        fusion_event = engine.evaluate(
+            farmer_id=farmer_id,
+            hive_id=hive_id,
+            season=eff_season,
+            acoustics=acoustics,
+            plip=plip,
+            framesense=framesense,
+            now_utc=now,
+        )
+        fusion_result = await self.process_fusion_event(
+            fusion_event,
+            wa_id=wa_id,
+            farmer_id=farmer_id,
+            preferred_language=preferred_language,
+            now_utc=now,
+            evaluate_recipes=False,
+        )
+        telemetry_context = build_telemetry_context_from_fusion(
+            fusion_event, extra_telemetry_context
+        )
+
+        recipe_dispatch_results: List[Dict[str, Any]] = []
+        if self.recipe_repo is not None:
+            alerts = await evaluate_farmer_recipes(
+                farmer_id=farmer_id,
+                hive_id=hive_id,
+                telemetry_context=telemetry_context,
+                repo=self.recipe_repo,
+                now_utc=now,
+            )
+            for alert in alerts:
+                recipe_dispatch_results.append(
+                    await self.dispatch_hive_alert(
+                        alert,
+                        wa_id=wa_id,
+                        farmer_id=farmer_id,
+                        preferred_language=preferred_language,
+                        now_utc=now,
+                    )
+                )
+
+        fusion_contract = (
+            fusion_event.to_contract_dict()
+            if callable(getattr(fusion_event, "to_contract_dict", None))
+            else copy.deepcopy(fusion_event)
+        )
+        return {
+            "fusion_event": fusion_contract,
+            "fusion_result": fusion_result,
+            "telemetry_context": telemetry_context,
+            "recipe_alerts": recipe_dispatch_results,
+        }
+
     async def process_fusion_event(
         self,
         event: Union[Any, Dict[str, Any]],
@@ -619,6 +986,7 @@ class ProactiveWorker:
         farmer_id: Optional[str] = None,
         preferred_language: Optional[str] = None,
         now_utc: Optional[datetime] = None,
+        evaluate_recipes: bool = True,
     ) -> Dict[str, Any]:
         """Process a `FusionDecision`, dual-track `FusionEvent`, or dict event."""
         now = _ensure_utc(now_utc)
@@ -640,6 +1008,15 @@ class ProactiveWorker:
             ignored: Dict[str, Any] = {"status": "ignored_none", "hive_id": hive_id}
             if is_dual_track:
                 ignored["event_id"] = norm.get("event_id")
+            if evaluate_recipes and self.recipe_repo is not None:
+                ignored["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                    event=event,
+                    hive_id=hive_id,
+                    wa_id=wa_id,
+                    farmer_id=farmer_id,
+                    preferred_language=preferred_language or norm.get("preferred_language"),
+                    now=now,
+                )
             return ignored
 
         if is_dual_track and norm.get("shadow_mode") is True:
@@ -782,6 +1159,15 @@ class ProactiveWorker:
             if officer_notified:
                 shadow_out["officer_notified"] = True
                 shadow_out["ground_truth_event_id"] = gt_id
+            if evaluate_recipes and self.recipe_repo is not None:
+                shadow_out["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                    event=event,
+                    hive_id=hive_id,
+                    wa_id=wa_id,
+                    farmer_id=farmer_id,
+                    preferred_language=preferred_language or norm.get("preferred_language"),
+                    now=now,
+                )
             return shadow_out
 
         # Never trust wa_id or farmer_id from untrusted event payloads.
@@ -795,7 +1181,20 @@ class ProactiveWorker:
             farmer_id=effective_farmer_id,
         )
         if session is None:
-            return {"status": resolution_err or "no_verified_session", "hive_id": hive_id}
+            err_out: Dict[str, Any] = {
+                "status": resolution_err or "no_verified_session",
+                "hive_id": hive_id,
+            }
+            if evaluate_recipes and self.recipe_repo is not None and resolution_err != "tenant_mismatch":
+                err_out["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                    event=event,
+                    hive_id=hive_id,
+                    wa_id=effective_wa_id,
+                    farmer_id=effective_farmer_id,
+                    preferred_language=effective_lang,
+                    now=now,
+                )
+            return err_out
 
         resolved_farmer_id = str(session["farmer_id"])
         resolved_user_id = str(session["user_id"]) if session.get("user_id") else None
@@ -809,12 +1208,23 @@ class ProactiveWorker:
             now_utc=now,
         )
         if in_cooldown:
-            return {
+            cd_out: Dict[str, Any] = {
                 "status": "suppressed_cooldown",
                 "hive_id": hive_id,
                 "alert_type": alert_type,
                 "severity": canonical_severity,
             }
+            if evaluate_recipes and self.recipe_repo is not None:
+                cd_out["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                    event=event,
+                    hive_id=hive_id,
+                    wa_id=effective_wa_id,
+                    farmer_id=resolved_farmer_id,
+                    preferred_language=effective_lang,
+                    now=now,
+                    resolved_farmer_id=resolved_farmer_id,
+                )
+            return cd_out
 
         evidence_summary = _format_evidence_summary(norm.get("evidence"), norm.get("fused_probability"))
         if is_dual_track:
@@ -853,7 +1263,7 @@ class ProactiveWorker:
                 deferred_until=deferred_until,
                 payload=deferred_payload,
             )
-            return {
+            def_out: Dict[str, Any] = {
                 "status": "deferred_quiet_hours",
                 "deferred_until": deferred_until.isoformat(),
                 "hive_id": hive_id,
@@ -861,8 +1271,19 @@ class ProactiveWorker:
                 "severity": canonical_severity,
                 "wa_id": resolved_wa_id,
             }
+            if evaluate_recipes and self.recipe_repo is not None:
+                def_out["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                    event=event,
+                    hive_id=hive_id,
+                    wa_id=effective_wa_id,
+                    farmer_id=resolved_farmer_id,
+                    preferred_language=effective_lang,
+                    now=now,
+                    resolved_farmer_id=resolved_farmer_id,
+                )
+            return def_out
 
-        return await self._dispatch_alert_payload(
+        dispatch_res = await self._dispatch_alert_payload(
             session=session,
             hive_id=hive_id,
             hive_name=norm.get("hive_name") or hive_id,
@@ -873,6 +1294,17 @@ class ProactiveWorker:
             preferred_language=effective_lang,
             now=now,
         )
+        if evaluate_recipes and self.recipe_repo is not None:
+            dispatch_res["recipe_alerts"] = await self._evaluate_and_dispatch_recipes(
+                event=event,
+                hive_id=hive_id,
+                wa_id=effective_wa_id,
+                farmer_id=resolved_farmer_id,
+                preferred_language=effective_lang,
+                now=now,
+                resolved_farmer_id=resolved_farmer_id,
+            )
+        return dispatch_res
 
     async def flush_deferred_digest(self, *, now_utc: Optional[datetime] = None) -> List[Dict[str, Any]]:
         """Atomically pop due quiet-hour deferred alerts and dispatch them with 12h cooldown."""

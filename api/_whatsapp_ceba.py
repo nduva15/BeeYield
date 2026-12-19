@@ -3348,7 +3348,7 @@ async def _load_user_whatsapp_context(
             *(_fetch_open_meteo_current(lat, lon) for _, lat, lon in coord_apiaries),
             return_exceptions=True,
         )
-        for (ap, _, _), wx in zip(coord_apiaries, wx_results):
+        for (ap, _, _), wx in zip(coord_apiaries, wx_results, strict=True):
             if isinstance(wx, dict) and wx:
                 ap_name = ap.get("name") or "Primary Apiary"
                 weather_by_apiary[str(ap.get("id") or ap_name)] = {

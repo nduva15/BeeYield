@@ -56,7 +56,9 @@ SEVERITY_COLORS: Dict[str, RGB] = {
 ISSUE_SHORT_LABELS: Dict[str, str] = {
     "varroa_mite": "Varroa",
     "queen_cell": "Queen Cell",
+    "capped_queen_cell": "Queen Cell",
     "queen_cup": "Queen Cup",
+    "queen_bee": "Queen",
     "chalkbrood": "Chalkbrood",
     "afb": "AFB",
     "efb": "EFB",
@@ -66,6 +68,23 @@ ISSUE_SHORT_LABELS: Dict[str, str] = {
     "dwv": "DWV",
     "abnormal_larva": "Abnormal Larva",
     "deformed_wing": "DWV",
+    "deformed_wing_bee": "DWV",
+}
+
+_CELL_LABEL_ALIASES: Dict[str, str] = {
+    "larvae": "open_larvae",
+    "larva": "open_larvae",
+    "healthy_larva": "open_larvae",
+    "bee_bread": "bee_bread_pollen",
+    "pollen_cell": "bee_bread_pollen",
+    "pollen": "bee_bread_pollen",
+    "empty": "empty_cell",
+    "worker_brood": "capped_worker_brood",
+    "healthy_capped_brood": "capped_worker_brood",
+    "egg": "eggs",
+    "honey": "capped_honey",
+    "sealed_honey": "capped_honey",
+    "open_nectar": "nectar",
 }
 
 BEE_RING_COLOR: RGBA = (255, 255, 255, 245)
@@ -179,7 +198,9 @@ def _draw_cells_layer(overlay: Image.Image, cells: List[PointDetection], w: int,
     for cell in cells:
         cx = int(round(_clamp01(cell.x) * (w - 1)))
         cy = int(round(_clamp01(cell.y) * (h - 1)))
-        fill = CELL_PALETTE.get(cell.label.strip().lower(), (148, 163, 184, 175))
+        raw_key = cell.label.strip().lower()
+        canonical_key = _CELL_LABEL_ALIASES.get(raw_key, raw_key)
+        fill = CELL_PALETTE.get(canonical_key, (148, 163, 184, 175))
         draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=fill)
 
 
@@ -288,15 +309,28 @@ def _draw_header_badge(overlay: Image.Image, payload: OverlayPayload, w: int, h:
     x2 = min(w - margin, x1 + max_tw + pad_x * 2)
     y2 = min(h - margin, y1 + total_th + pad_y * 2)
 
+    if x2 <= x1 + 4 or y2 <= y1 + 4:
+        return
+
+    badge_radius = max(
+        2,
+        min(
+            max(8, int(round(title_size * 0.45))),
+            (x2 - x1) // 2,
+            (y2 - y1) // 2,
+        ),
+    )
     draw.rounded_rectangle(
         (x1, y1, x2, y2),
-        radius=max(8, int(round(title_size * 0.45))),
+        radius=badge_radius,
         fill=_HEADER_BG,
         outline=_HEADER_BORDER,
         width=2,
     )
     cursor_y = y1 + pad_y
     for (text, font, color), (_tw, th) in zip(lines, sizes):
+        if cursor_y >= y2:
+            break
         draw.text((x1 + pad_x, cursor_y), text, fill=color, font=font)
         cursor_y += th + gap
 

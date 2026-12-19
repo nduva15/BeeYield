@@ -19,6 +19,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from ml.split_and_augment import (  # noqa: E402
     STRATIFY_PRIORITY_LABELS,
+    _parse_box_to_xyxy_px,
     apply_clahe_rgb,
     export_pass3_hybrid_tiles,
     hive_grouped_stratified_split,
@@ -342,3 +343,27 @@ def test_train_dual_pass_with_stubbed_yolo_and_config_validation(tmp_path: Path)
             model_cfg=cfg_dir / "yolo11n-p2.yaml",
             yolo_factory=_StubYOLO,
         )
+
+
+def test_parse_box_explicit_normalized_flag() -> None:
+    assert _parse_box_to_xyxy_px(
+        {"class_id": 0, "x1": 0, "y1": 0, "x2": 1, "y2": 1, "normalized": False},
+        width=1200,
+        height=1200,
+    ) == (0, 0.0, 0.0, 1.0, 1.0)
+    assert _parse_box_to_xyxy_px(
+        {"class_id": 0, "x1": 0, "y1": 0, "x2": 1, "y2": 1, "normalized": True},
+        width=1200,
+        height=1200,
+    ) == (0, 0.0, 0.0, 1200.0, 1200.0)
+    assert _parse_box_to_xyxy_px(
+        {"class_id": 1, "cx": 0.5, "cy": 0.5, "w": 1.0, "h": 1.0, "normalized": False},
+        width=1200,
+        height=1200,
+    ) == (1, 0.0, 0.0, 1.0, 1.0)
+    assert _parse_box_to_xyxy_px(
+        {"class_id": 1, "cx": 100, "cy": 200, "w": 20, "h": 40},
+        width=1200,
+        height=1200,
+    ) == (1, 90.0, 180.0, 110.0, 220.0)
+

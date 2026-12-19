@@ -12,6 +12,7 @@ from typing import List
 
 import numpy as np
 from PIL import Image
+import pytest
 
 from ml.beehealth_ai.beehealth.framesense import (
     BeeCensusBox,
@@ -258,3 +259,92 @@ class TestClaheAndDualPassOptIn:
         assert runner_default.cfg.enable_clahe is False
         assert res_dual.tile_count == res_default.tile_count + 1
         np.testing.assert_array_equal(comb, snapshot)
+
+
+class TestFrameSenseV2SubsystemAGates:
+    def test_okabe_ito_zero_collision_and_1920px_whatsapp_overlay_default(self) -> None:
+        from ml.beehealth_ai.beehealth.framesense_render import (
+            CELL_CLASS_COLORS,
+            _ISSUE_RED,
+            _QUEEN_PURPLE,
+        )
+
+        # Drone brood (#E69F00) must never collide with queen cells or issues
+        assert CELL_CLASS_COLORS["drone_brood"].upper() == "#E69F00"
+        assert CELL_CLASS_COLORS["drone_brood"].upper() != _QUEEN_PURPLE.upper()
+        assert CELL_CLASS_COLORS["drone_brood"].upper() != _ISSUE_RED.upper()
+        assert CELL_CLASS_COLORS["capped_worker_brood"].upper() == "#CC79A7"
+        assert CELL_CLASS_COLORS["bee_bread_pollen"].upper() == "#009E73"
+
+        large_comb = _make_synthetic_comb(2400, 3200)
+        res = FrameSenseResult(comb_found=True, comb_area_fraction=0.85, total_cells_detected=10)
+        jpeg_bytes = render_framesense_overlay(large_comb, res)
+        assert 0 < len(jpeg_bytes) <= 5 * 1024 * 1024
+        with Image.open(io.BytesIO(jpeg_bytes)) as img:
+            assert img.format == "JPEG"
+            assert img.mode == "RGB"
+            assert max(img.size) == 1920
+
+    def test_jig_free_comb_polygon_and_drone_brood_pct(self) -> None:
+        from ml.beehealth_ai.beehealth.framesense import analyze_frame_sense
+
+        comb = _make_synthetic_comb(480, 640)
+        res = analyze_frame_sense(comb)
+        assert res.comb_found is True
+        assert len(res.comb_polygon) >= 3
+        assert all(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 for x, y in res.comb_polygon)
+        assert isinstance(res.drone_brood_pct, float)
+        assert 0.0 <= res.drone_brood_pct <= 100.0
+
+    def test_iom_superclass_nms_hybrid_clahe_and_px_per_mm_pass3_gating(self) -> None:
+        from ml.beehealth_ai.beehealth.iot_edge_runner import (
+            class_agnostic_iom_nms,
+            compute_iom_matrix,
+        )
+
+        # 1. IoM + superclass NMS collapses nested adult_bee cross-class duplicates
+        worker_outer = DetectionBox(100.0, 100.0, 200.0, 200.0, 0.92, 0, "bee_body")
+        drone_nested = DetectionBox(115.0, 115.0, 185.0, 185.0, 0.78, 1, "drone_bee")
+        mite_on_bee = DetectionBox(140.0, 140.0, 155.0, 155.0, 0.88, 2, "varroa_mite")
+        iom = compute_iom_matrix([worker_outer], [drone_nested])
+        assert float(iom[0, 0]) == pytest.approx(1.0)
+        kept = class_agnostic_iom_nms([worker_outer, drone_nested, mite_on_bee], iom_threshold=0.65)
+        kept_names = {b.class_name for b in kept}
+        assert kept_names == {"bee_body", "varroa_mite"}
+
+        # 2. Hybrid Raw + CLAHE SAHI + px_per_mm Pass-3 gating
+        comb_hd = _make_synthetic_comb(1600, 2000)
+        seen_tiles = 0
+
+        def hybrid_detector(_tile: np.ndarray) -> List[DetectionBox]:
+            nonlocal seen_tiles
+            seen_tiles += 1
+            return [
+                DetectionBox(100.0, 100.0, 180.0, 180.0, 0.90, 0, "bee_body"),
+                DetectionBox(120.0, 120.0, 140.0, 140.0, 0.86, 2, "varroa_mite"),
+            ]
+
+        runner = IoTEdgeRunner(
+            cfg=EdgeRunnerConfig(active_learning_log_path=None, enable_clahe=True),
+            entrance_detector=hybrid_detector,
+        )
+        # Low px_per_mm (3.5 < 4.5) even at >= 1600 px blocks Pass-3 varroa_mite
+        res_low_scale = runner.run_comb_inspection("H-LOW", comb_hd, timestamp_s=1.0, px_per_mm=3.5)
+        assert res_low_scale.pass3_target_status["varroa_mite"] == "INSUFFICIENT_RESOLUTION"
+        assert all(d.class_name != "varroa_mite" for d in res_low_scale.detections)
+        assert seen_tiles == 2 * res_low_scale.tile_count
+
+        # High px_per_mm (5.5 >= 4.5, < 8.0) evaluates varroa_mite while eggs stays INSUFFICIENT_RESOLUTION
+        res_mid_scale = runner.run_comb_inspection("H-MID", comb_hd, timestamp_s=2.0, px_per_mm=5.5)
+        assert res_mid_scale.pass3_target_status["varroa_mite"] == "evaluated"
+        assert res_mid_scale.pass3_target_status["eggs"] == "INSUFFICIENT_RESOLUTION"
+        assert any(d.class_name == "varroa_mite" for d in res_mid_scale.detections)
+
+        # High px_per_mm >= 8.0 enables eggs cone eligibility on OpticalQualityGate
+        gate = OpticalQualityGate()
+        rep_egg = gate.evaluate(comb_hd, px_per_mm=8.5)
+        assert rep_egg.egg_cone_eligible is True
+        assert rep_egg.target_status["eggs"] == "evaluated"
+        rep_no_egg = gate.evaluate(comb_hd, px_per_mm=5.0)
+        assert rep_no_egg.egg_cone_eligible is False
+        assert rep_no_egg.target_status["eggs"] == "INSUFFICIENT_RESOLUTION"

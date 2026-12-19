@@ -275,17 +275,65 @@ class BeeYieldAIService:
         self._ota_manifest_state["canary_status"] = f"rolled_back:{reason}"
         return dict(self._ota_manifest_state)
 
+    @staticmethod
+    def resolve_verification_fields(req: ActiveLearningVerifyRequest) -> Dict[str, Any]:
+        sample_id = (req.sample_id or req.item_id or "").strip()
+        hive_id = (req.hive_id or "unknown_hive").strip() or "unknown_hive"
+        hive_type = (req.hive_type or "ktbh").strip().lower()
+        lighting_bucket = (req.lighting_bucket or "shade").strip().lower()
+        raw_label = (req.verified_label or "").strip().lower()
+        if req.verdict is not None:
+            verdict = req.verdict
+        elif raw_label in ("confirmed", "false_alarm", "unsure"):
+            verdict = raw_label
+        elif req.is_true_positive is True:
+            verdict = "confirmed"
+        elif req.is_true_positive is False:
+            verdict = "false_alarm"
+        elif raw_label:
+            verdict = "confirmed"
+        else:
+            verdict = "unsure"
+
+        verified_label = raw_label or verdict
+        is_true_positive = (
+            req.is_true_positive
+            if req.is_true_positive is not None
+            else (verdict == "confirmed")
+        )
+        notes = req.notes if (req.notes not in (None, "")) else (req.farmer_notes or "")
+        return {
+            "sample_id": sample_id,
+            "hive_id": hive_id,
+            "hive_type": hive_type,
+            "lighting_bucket": lighting_bucket,
+            "verdict": verdict,
+            "verified_label": verified_label,
+            "is_true_positive": is_true_positive,
+            "notes": notes,
+        }
+
     def store_verification(
         self, req: ActiveLearningVerifyRequest
     ) -> Tuple[str, str, Optional[float], Optional[str]]:
         verification_id = f"ver-{uuid.uuid4().hex[:12]}"
-        stratum_key = f"{req.hive_type}:{req.lighting_bucket}"
+        resolved = self.resolve_verification_fields(req)
+        sample_id = resolved["sample_id"]
+        hive_id = resolved["hive_id"]
+        hive_type = resolved["hive_type"]
+        lighting_bucket = resolved["lighting_bucket"]
+        verdict = resolved["verdict"]
+        stratum_key = f"{hive_type}:{lighting_bucket}"
 
         wash_pct: Optional[float] = None
         risk_band: Optional[str] = None
         if req.wash_mites_per_300_bees is not None:
             # COLOSS BEEBOOK / HBHC 300-bee alcohol/soap wash standardized thresholds
             wash_pct = round((req.wash_mites_per_300_bees / 300.0) * 100.0, 2)
+        elif req.alcohol_wash_mites_per_100 is not None:
+            wash_pct = round(float(req.alcohol_wash_mites_per_100), 2)
+
+        if wash_pct is not None:
             if wash_pct < 2.0:
                 risk_band = "acceptable"
             elif wash_pct <= 3.0:
@@ -293,18 +341,33 @@ class BeeYieldAIService:
             else:
                 risk_band = "treatment_urgent"
 
-        self._verifications.append(
-            {
-                "verification_id": verification_id,
-                "stratum_key": stratum_key,
-                "coloss_wash_infestation_pct": wash_pct,
-                "coloss_risk_band": risk_band,
-                **req.model_dump(mode="json"),
-            }
-        )
-        if req.sample_id in self._pending_al_samples:
-            self._pending_al_samples[req.sample_id]["verification_status"] = req.verdict
+        dumped = req.model_dump(mode="json")
+        record = {
+            **dumped,
+            "verification_id": verification_id,
+            "sample_id": sample_id,
+            "item_id": sample_id,
+            "hive_id": hive_id,
+            "hive_type": hive_type,
+            "lighting_bucket": lighting_bucket,
+            "verdict": verdict,
+            "verified_label": resolved["verified_label"],
+            "is_true_positive": resolved["is_true_positive"],
+            "notes": resolved["notes"],
+            "stratum_key": stratum_key,
+            "coloss_wash_infestation_pct": wash_pct,
+            "coloss_risk_band": risk_band,
+        }
+        self._verifications.append(record)
+        if sample_id in self._pending_al_samples:
+            self._pending_al_samples[sample_id]["verification_status"] = verdict
         return verification_id, stratum_key, wash_pct, risk_band
+
+    def get_verification_record(self, verification_id: str) -> Optional[Dict[str, Any]]:
+        for rec in reversed(self._verifications):
+            if rec.get("verification_id") == verification_id:
+                return dict(rec)
+        return None
 
     # ------------------------------------------------------------------
     # Synchronized 4-Track Phenology Timeline Store & Downsampling

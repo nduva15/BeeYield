@@ -97,6 +97,7 @@ FRAMESENSE_PEST_SCREENING_VARS = frozenset(
 _FRAMESENSE_DOTTED_PEST_SUFFIXES: Tuple[Tuple[str, str], ...] = (
     ("issues.varroa_mite.per_100_bees", "varroa_per_100_bees"),
     ("issues.varroa_mite.count", "varroa_mite_count"),
+    ("issues.varroa_mite", "varroa_mite_count"),
     ("issues.counts.varroa_mite", "varroa_mite_count"),
     ("issues.counts.deformed_wing_bee", "deformed_wing_bee_count"),
     ("issues.counts.abnormal_larva", "abnormal_larva_count"),
@@ -948,12 +949,41 @@ def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
         condition_json["weight_drop_24h_kg_gt"] = drop_kg
         detected_signals.append("weight_drop")
 
-    # 2. Acoustic swarming / queenless / absconding (EN + SW)
-    if any(
+    # 2. Acoustic swarming / queenless / absconding vs FrameSense visual swarm (EN + SW)
+    has_explicit_acoustic = any(k in low for k in ("acoustic", "edgesound", "piping", "queenless"))
+    has_visual_swarm_phrase = any(
+        k in low for k in ("swarm signal", "swarm_signal_active", "visual swarm", "framesense swarm")
+    )
+    has_framesense_context = any(
+        k in low
+        for k in (
+            "queen cell",
+            "queen cup",
+            "framesense",
+            "comb",
+            "drone brood",
+            "brood solidity",
+            "food store",
+            "honey store",
+            "deformed wing",
+            "dwv",
+            "varroa",
+        )
+    )
+    if has_visual_swarm_phrase and not has_explicit_acoustic:
+        event_clauses.append({"==": [{"var": "swarm_signal_active"}, True]})
+        condition_json["swarm_signal_active"] = True
+        detected_signals.append("swarm_signal")
+    elif any(
         k in low
         for k in ("swarming", "swarm", "acoustic", "edgesound", "piping", "kundi", "kuhama")
     ):
-        if "queenless" in low:
+        if has_framesense_context and not has_explicit_acoustic:
+            if "queen cell" not in low and "queen cup" not in low:
+                event_clauses.append({"==": [{"var": "swarm_signal_active"}, True]})
+                condition_json["swarm_signal_active"] = True
+                detected_signals.append("swarm_signal")
+        elif "queenless" in low:
             event_clauses.append(
                 {"in": [{"var": "acoustic_event"}, ["queenless", "roaring", "distress"]]}
             )
@@ -1250,6 +1280,7 @@ def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
         "queen_cups",
         "food_stores",
         "brood_solidity",
+        "swarm_signal",
     }
     if any(s in detected_signals for s in ("wind_kph", "temp_high", "temp_low", "precip_mm")) and not any(
         s in detected_signals
@@ -1349,8 +1380,15 @@ def rule_references_vars(rule: Any, vars_set: Collection[str]) -> bool:
             if isinstance(key, str) and key and _var_path_matches_set(key, vars_set):
                 return True
 
+    if "missing_some" in rule:
+        raw_ms = rule["missing_some"]
+        if isinstance(raw_ms, list) and len(raw_ms) >= 2 and isinstance(raw_ms[1], list):
+            for key in raw_ms[1]:
+                if isinstance(key, str) and key and _var_path_matches_set(key, vars_set):
+                    return True
+
     for key, val in rule.items():
-        if key in ("var", "missing"):
+        if key in ("var", "missing", "missing_some"):
             continue
         if rule_references_vars(val, vars_set):
             return True

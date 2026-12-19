@@ -1007,6 +1007,79 @@ def _decode_image_rgb_array(image_bytes: bytes) -> Optional[Any]:
         return None
 
 
+def _enrich_optical_gate_result(
+    raw: Dict[str, Any],
+    image_bytes: Optional[bytes] = None,
+) -> Dict[str, Any]:
+    """Ensure all optical-gate v2 resolution, contrast, shade, and scale fields are propagated."""
+    out = dict(raw or {})
+    dims = _image_edge._get_image_dimensions(image_bytes) if image_bytes else None
+    std_fields = _image_edge._compute_resolution_gate_fields(dims)
+
+    res_mode = out.get("resolution_mode")
+    deg_res = out.get("degraded_resolution")
+    if deg_res is None and isinstance(res_mode, str) and res_mode:
+        deg_res = res_mode == "standard"
+    if res_mode is None and isinstance(deg_res, bool):
+        res_mode = "standard" if deg_res else "hd"
+
+    if res_mode is None:
+        res_mode = std_fields["resolution_mode"]
+    if deg_res is None:
+        deg_res = std_fields["degraded_resolution"]
+
+    varroa_conf = out.get("varroa_egg_confidence")
+    if varroa_conf is None and isinstance(deg_res, bool):
+        varroa_conf = "low" if deg_res else "normal"
+
+    pipe_mode = out.get("pipeline_mode")
+    if pipe_mode is None and isinstance(deg_res, bool):
+        pipe_mode = "mode_a" if deg_res else "mode_b"
+
+    target_status = out.get("target_status")
+    if not isinstance(target_status, dict) or not target_status:
+        if isinstance(deg_res, bool):
+            target_status = (
+                {
+                    "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                    "eggs": "INSUFFICIENT_RESOLUTION",
+                    "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+                }
+                if deg_res
+                else {
+                    "varroa_mite": "evaluated",
+                    "eggs": "evaluated",
+                    "abnormal_larva": "evaluated",
+                }
+            )
+        else:
+            target_status = dict(std_fields.get("target_status") or {})
+
+    if "resolution_advisory" in out:
+        res_adv = out.get("resolution_advisory")
+    elif deg_res is True:
+        res_adv = std_fields.get("resolution_advisory") or (
+            "Standard-resolution photo detected (<1,600 px long edge). "
+            "Cell composition and adult bee counts are available, but send "
+            "as an HD close-up (~30 cm / 15-25 cm) for reliable Varroa mite or egg checks."
+        )
+    else:
+        res_adv = None
+
+    out.setdefault("median_michelson_contrast", None)
+    out.setdefault("partial_shade_spread", None)
+    out.setdefault("harsh_partial_shade", None)
+    out["resolution_mode"] = res_mode
+    out["degraded_resolution"] = deg_res
+    out["varroa_egg_confidence"] = varroa_conf
+    out["resolution_advisory"] = res_adv
+    out["pipeline_mode"] = pipe_mode
+    out["target_status"] = dict(target_status)
+    out["px_per_mm"] = out.get("px_per_mm")
+    out["egg_cone_eligible"] = bool(out.get("egg_cone_eligible", False))
+    return out
+
+
 def _run_optical_quality_gate(image_bytes: bytes) -> Dict[str, Any]:
     """
     Run PRD-01 Optical Quality Gate with full parity:
@@ -1019,9 +1092,11 @@ def _run_optical_quality_gate(image_bytes: bytes) -> Dict[str, Any]:
     patched_edge = _image_edge._evaluate_edge_optical_quality is not _ORIG_EVAL_OPTICAL
 
     if patched_local:
-        return _evaluate_edge_optical_quality(image_bytes)
+        return _enrich_optical_gate_result(_evaluate_edge_optical_quality(image_bytes), image_bytes)
     if patched_edge:
-        return _image_edge._evaluate_edge_optical_quality(image_bytes)
+        return _enrich_optical_gate_result(
+            _image_edge._evaluate_edge_optical_quality(image_bytes), image_bytes
+        )
 
     if _OpticalQualityGate is not None and _np is not None and _PILImage is not None:
         rgb = _decode_image_rgb_array(image_bytes)
@@ -1052,6 +1127,7 @@ def _run_optical_quality_gate(image_bytes: bytes) -> Dict[str, Any]:
                     warnings.append(f"PRD-01 optical gate rejected frame ({cause_val}).")
                 elif tier_val == "fair":
                     warnings.append("PRD-01 fair optical quality — advisory screening only.")
+                raw_px_mm = getattr(rep, "px_per_mm", None)
                 return {
                     "gate_evaluated": True,
                     "gate_passed": gate_passed,
@@ -1075,11 +1151,21 @@ def _run_optical_quality_gate(image_bytes: bytes) -> Dict[str, Any]:
                     "coaching_sw": coaching_sw,
                     "coaching": {"en": coaching_en, "sw": coaching_sw},
                     "warnings": warnings,
+                    "resolution_mode": str(getattr(rep, "resolution_mode", "hd")),
+                    "degraded_resolution": bool(getattr(rep, "degraded_resolution", False)),
+                    "varroa_egg_confidence": str(getattr(rep, "varroa_egg_confidence", "normal")),
+                    "resolution_advisory": getattr(rep, "resolution_advisory", None),
+                    "pipeline_mode": str(getattr(rep, "pipeline_mode", "mode_b")),
+                    "target_status": dict(getattr(rep, "target_status", {}) or {}),
+                    "px_per_mm": round(float(raw_px_mm), 2) if raw_px_mm is not None else None,
+                    "egg_cone_eligible": bool(getattr(rep, "egg_cone_eligible", False)),
                 }
             except Exception as exc:
                 logger.warning("OpticalQualityGate fallback to edge evaluator: %s", exc)
 
-    return _image_edge._evaluate_edge_optical_quality(image_bytes)
+    return _enrich_optical_gate_result(
+        _image_edge._evaluate_edge_optical_quality(image_bytes), image_bytes
+    )
 
 
 async def _call_gemini_vision(
@@ -1121,31 +1207,72 @@ def _is_queen_bee_detection(det: Dict[str, Any]) -> bool:
     return ("queen" in text) and ("cell" not in text) and ("cup" not in text) and ("missing" not in text)
 
 
+def _is_layer3_issue_detection(det: Dict[str, Any]) -> bool:
+    """
+    Return True for Pass-3 pest/varroa/pathology detections (`varroa_mite`,
+    `deformed_wing_bee`, `abnormal_larva`, `chalkbrood_mummy`, `wax_moth_gallery`,
+    `small_hive_beetle`, `ant`, `wasp`, etc.), excluding plain adult bees (Layer 2)
+    and queen cells (rendered separately in Layer 3).
+    """
+    if _is_queen_cell_detection(det):
+        return False
+    raw_label = str(det.get("label") or det.get("className") or det.get("class_name") or "").strip().lower()
+    raw_health = str(det.get("health") or "").strip().lower()
+    # If the box label is explicitly an adult bee caste (and not deformed_wing_bee), keep in Layer 2
+    if raw_label in (
+        "healthy bee",
+        "pollen bee",
+        "drone bee",
+        "queen bee",
+        "bee_body",
+        "bee",
+        "worker",
+        "worker_bee",
+        "drone",
+        "drone_bee",
+        "queen",
+        "queen_bee",
+    ):
+        return False
+    text = raw_label if raw_label else raw_health
+    if any(
+        tok in text
+        for tok in (
+            "varroa",
+            "mite",
+            "deformed wing",
+            "deformed_wing",
+            "dwv",
+            "abnormal_larva",
+            "abnormal larva",
+            "chalkbrood",
+            "wax moth",
+            "wax_moth",
+            "small_hive_beetle",
+            "small hive beetle",
+            "beetle",
+            "shb",
+            "wasp",
+            "hornet",
+            "foulbrood",
+            "afb",
+            "efb",
+            "nosema",
+            "sacbrood",
+            "brood_anomaly",
+            "ant_problems",
+            "ant_intrusion",
+        )
+    ):
+        return True
+    return bool(re.search(r"\bants?\b", text))
+
+
 def _is_pest_or_issue_detection(det: Dict[str, Any]) -> bool:
     if _image_edge._is_varroa_detection(det) or _is_queen_cell_detection(det):
         return True
     text = f"{det.get('label', '')} {det.get('health', '')}".lower()
-    return any(
-        tok in text
-        for tok in (
-            "mite",
-            "varroa",
-            "beetle",
-            "shb",
-            "wax moth",
-            "ant",
-            "chalkbrood",
-            "foulbrood",
-            "afb",
-            "efb",
-            "dwv",
-            "deformed wing",
-            "nosema",
-            "queen_cup",
-            "queen cup",
-            "sacbrood",
-        )
-    )
+    return _is_layer3_issue_detection(det) or ("queen_cup" in text or "queen cup" in text)
 
 
 def _det_to_norm_xyxy(
@@ -1318,6 +1445,640 @@ def _format_image_whatsapp_summary(
     )
 
 
+def _normalize_ml_api_optical_gate(
+    raw_og: Optional[Dict[str, Any]],
+    image_bytes: Optional[bytes] = None,
+    *,
+    rejected: bool = False,
+) -> Dict[str, Any]:
+    """Normalize camelCase/snake_case ML-API `opticalGate` dict into WhatsApp `optical_quality`."""
+    og = dict(raw_og or {}) if isinstance(raw_og, dict) else {}
+    tier = str(og.get("tier") or ("rejected" if rejected else "optimal")).strip().lower()
+    cause_code = str(
+        og.get("cause_code") or og.get("causeCode") or ("optical_rejected" if rejected else "ok")
+    ).strip()
+    coaching_obj = og.get("coaching") if isinstance(og.get("coaching"), dict) else {}
+    default_coaching = _image_edge._PRD01_EDGE_COACHING.get(
+        cause_code, _image_edge._PRD01_EDGE_COACHING["blur" if rejected else "ok"]
+    )
+    coaching_en = str(og.get("coaching_en") or coaching_obj.get("en") or default_coaching["en"])
+    coaching_sw = str(og.get("coaching_sw") or coaching_obj.get("sw") or default_coaching["sw"])
+
+    def _pick(*keys: str) -> Any:
+        for k in keys:
+            if k in og and og[k] is not None:
+                return og[k]
+        return None
+
+    normalized = {
+        "gate_evaluated": True,
+        "gate_passed": (tier != "rejected") if og.get("gate_passed") is None else bool(og["gate_passed"]),
+        "alert_eligible": bool(_pick("alert_eligible", "alertEligible") or False),
+        "tier": tier,
+        "cause_code": cause_code,
+        "sharpness_tenengrad": _pick("sharpness_tenengrad", "tenengradScore"),
+        "glare_pct": _pick("glare_pct", "glarePct"),
+        "shadow_pct": _pick("shadow_pct", "shadowPct"),
+        "clipped_pct": _pick("clipped_pct", "clippedPct"),
+        "mean_luminance": _pick("mean_luminance", "meanLuminance"),
+        "median_michelson_contrast": _pick("median_michelson_contrast", "medianMichelsonContrast"),
+        "partial_shade_spread": _pick("partial_shade_spread", "partialShadeSpread"),
+        "harsh_partial_shade": _pick("harsh_partial_shade", "harshPartialShade"),
+        "ood_bee_comb_prob": _pick("ood_bee_comb_prob", "oodBeeCombProb"),
+        "ood_source": _pick("ood_source", "oodSource"),
+        "quality_score": _pick("quality_score", "qualityScore"),
+        "coaching_en": coaching_en,
+        "coaching_sw": coaching_sw,
+        "coaching": {"en": coaching_en, "sw": coaching_sw},
+        "warnings": list(og.get("warnings") or ([] if tier != "rejected" else [f"Optical gate rejected frame ({cause_code})."])),
+        "resolution_mode": _pick("resolution_mode", "resolutionMode"),
+        "degraded_resolution": _pick("degraded_resolution", "degradedResolution"),
+        "varroa_egg_confidence": _pick("varroa_egg_confidence", "varroaEggConfidence"),
+        "resolution_advisory": _pick("resolution_advisory", "resolutionAdvisory"),
+        "pipeline_mode": _pick("pipeline_mode", "pipelineMode"),
+        "target_status": _pick("target_status", "targetStatus") or {},
+        "px_per_mm": _pick("px_per_mm", "pxPerMm"),
+        "egg_cone_eligible": bool(_pick("egg_cone_eligible", "eggConeEligible") or False),
+    }
+    return _enrich_optical_gate_result(normalized, image_bytes)
+
+
+def _build_optical_rejected_response(
+    *,
+    optical_quality: Dict[str, Any],
+    hive_id: Optional[str],
+    hive_name: Optional[str],
+    hive_label: str,
+    lang: str,
+    pipeline_tag: str = "prd01_optical_gate_rejected",
+) -> Dict[str, Any]:
+    coaching_en = str(
+        optical_quality.get("coaching_en") or _image_edge._PRD01_EDGE_COACHING["blur"]["en"]
+    )
+    coaching_sw = str(
+        optical_quality.get("coaching_sw") or _image_edge._PRD01_EDGE_COACHING["blur"]["sw"]
+    )
+    cause = str(optical_quality.get("cause_code") or "optical_rejected")
+    if lang == "sw":
+        wa_summary = (
+            f"*BeeVision ({hive_label}) — Picha Haikupita Ukaguzi ({cause})*\n"
+            f"*SW*: {coaching_sw}\n"
+            f"*EN*: {coaching_en}"
+        )
+    elif lang == "sheng":
+        wa_summary = (
+            f"*BeeVision ({hive_label}) — Picha haiko clear ({cause})*\n"
+            f"*Tip*: {coaching_sw}\n"
+            f"*EN*: {coaching_en}"
+        )
+    else:
+        wa_summary = (
+            f"*BeeVision ({hive_label}) — Photo Quality Retake ({cause})*\n"
+            f"*EN*: {coaching_en}\n"
+            f"*SW*: {coaching_sw}"
+        )
+    return {
+        "status": "optical_quality_rejected",
+        "media_type": "image",
+        "pipeline": pipeline_tag,
+        "hive_id": hive_id,
+        "hive_name": hive_name,
+        "optical_quality": optical_quality,
+        "predicted_health_class": None,
+        "health_status": "Retake Required",
+        "health_score": None,
+        "confidence": None,
+        "bee_count": None,
+        "varroa_count": None,
+        "varroa_ile_pct": None,
+        "coloss_tier": None,
+        "brood_area_pct": None,
+        "reserves_area_pct": None,
+        "queen_cells_count": None,
+        "recommendations": [coaching_en, coaching_sw],
+        "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+        "severity": "low",
+        "should_escalate": False,
+        "escalation_reason": None,
+        "vision_observation": {
+            "available": False,
+            "quality_score": float(optical_quality.get("quality_score") or 0.0),
+        },
+        "whatsapp_summary": wa_summary,
+        "quick_reply_buttons": validate_quick_reply_buttons(
+            [
+                {"id": "photo_tips", "title": "Macro Photo Tips"},
+                {"id": "send_audio", "title": "Send Hive Audio"},
+                {"id": "manual_check", "title": "Manual Checklist"},
+            ]
+        ),
+    }
+
+
+async def _proxy_comb_to_ml_api(
+    image_bytes: bytes,
+    mime_type: str,
+    hive_id: Optional[str],
+) -> Tuple[Optional[int], Optional[Dict[str, Any]], Optional[str]]:
+    """
+    Post comb photo to `{ML_API_URL}/v1/analyze/comb` with `include_overlay=true`,
+    optional `ML_API_KEY` header, and 25s timeout.
+    Returns `(status_code, json_payload, error_msg)`.
+    """
+    ml_base = (os.environ.get("ML_API_URL") or "").strip().rstrip("/")
+    if not ml_base:
+        return None, None, None
+
+    url = f"{ml_base}/v1/analyze/comb"
+    headers: Dict[str, str] = {}
+    ml_api_key = (os.environ.get("ML_API_KEY") or "").strip()
+    if ml_api_key:
+        headers["Authorization"] = f"Bearer {ml_api_key}"
+        headers["X-API-Key"] = ml_api_key
+
+    safe_mime = _normalize_mime_type(mime_type) or "image/jpeg"
+    ext = ".png" if "png" in safe_mime else (".webp" if "webp" in safe_mime else ".jpg")
+    form_data: Dict[str, str] = {
+        "include_overlay": "true",
+        "hive_type": "langstroth",
+    }
+    if hive_id:
+        form_data["hive_id"] = str(hive_id)
+
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            resp = await client.post(
+                url,
+                data=form_data,
+                files={"image": (f"comb{ext}", image_bytes, safe_mime)},
+                headers=headers or None,
+            )
+        if resp.status_code in (200, 422):
+            try:
+                body = resp.json()
+            except Exception as exc:
+                return resp.status_code, None, f"Invalid JSON from ML-API /v1/analyze/comb: {exc}"
+            if isinstance(body, dict):
+                return resp.status_code, body, None
+            return resp.status_code, None, "Unexpected non-object JSON from ML-API /v1/analyze/comb"
+        logger.warning("ML_API_URL /v1/analyze/comb returned HTTP %s", resp.status_code)
+        return resp.status_code, None, f"ML-API /v1/analyze/comb HTTP {resp.status_code}"
+    except Exception as exc:
+        logger.warning("ML_API_URL /v1/analyze/comb request failed: %s", exc)
+        return None, None, f"ML-API /v1/analyze/comb unavailable: {exc}"
+
+
+def _build_ml_api_comb_response(
+    *,
+    payload: Dict[str, Any],
+    image_bytes: bytes,
+    hive_id: Optional[str],
+    hive_name: Optional[str],
+    hive_label: str,
+    caption: str,
+    lang: str,
+) -> Dict[str, Any]:
+    """Map `CombTriageApiResponse` JSON from `{ML_API_URL}/v1/analyze/comb` into WhatsApp response."""
+    raw_og = payload.get("opticalGate") if isinstance(payload.get("opticalGate"), dict) else {}
+    optical_quality = _normalize_ml_api_optical_gate(raw_og, image_bytes=image_bytes, rejected=False)
+
+    bee_count_obj = payload.get("beeCount") if isinstance(payload.get("beeCount"), dict) else {}
+    queen_obj = payload.get("queenAnalysis") if isinstance(payload.get("queenAnalysis"), dict) else {}
+    brood_obj = payload.get("broodReport") if isinstance(payload.get("broodReport"), dict) else None
+    dots_obj = payload.get("framesenseDots") if isinstance(payload.get("framesenseDots"), dict) else {}
+    colony_ind = dots_obj.get("colonyHealthIndicators") if isinstance(dots_obj.get("colonyHealthIndicators"), dict) else {}
+    pathology_probs = payload.get("pathologyProbs") if isinstance(payload.get("pathologyProbs"), dict) else {}
+    raw_detections = payload.get("detections") if isinstance(payload.get("detections"), list) else []
+    model_info = payload.get("modelInfo") if isinstance(payload.get("modelInfo"), dict) else {}
+    pass1_census = (
+        payload.get("pass1CellCensus")
+        if isinstance(payload.get("pass1CellCensus"), dict)
+        else (dots_obj.get("countsByCategory") if isinstance(dots_obj.get("countsByCategory"), dict) else {})
+    )
+
+    abstained = bool(payload.get("abstained", False))
+    queued_al = bool(payload.get("queuedForActiveLearning", False))
+    clinical_disclosure = str(payload.get("clinicalDisclosure") or CLINICAL_GOVERNANCE_DISCLOSURE)
+
+    degraded_resolution = bool(optical_quality.get("degraded_resolution"))
+    resolution_mode = str(optical_quality.get("resolution_mode") or ("standard" if degraded_resolution else "hd"))
+    varroa_egg_confidence = str(
+        optical_quality.get("varroa_egg_confidence") or ("low" if degraded_resolution else "normal")
+    )
+    resolution_advisory = optical_quality.get("resolution_advisory")
+    pipeline_mode = str(
+        model_info.get("pipelineMode")
+        or optical_quality.get("pipeline_mode")
+        or ("mode_a" if degraded_resolution else "mode_b")
+    )
+    target_status = (
+        dict(optical_quality.get("target_status") or {})
+        or (
+            {
+                "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                "eggs": "INSUFFICIENT_RESOLUTION",
+                "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+            }
+            if degraded_resolution
+            else {
+                "varroa_mite": "evaluated",
+                "eggs": "evaluated",
+                "abnormal_larva": "evaluated",
+            }
+        )
+    )
+
+    # Convert detections to edge-metric shape
+    norm_dets: List[Dict[str, Any]] = []
+    for idx, d in enumerate(raw_detections):
+        if not isinstance(d, dict):
+            continue
+        cls_name = str(d.get("className") or d.get("class_name") or d.get("label") or "bee_body")
+        try:
+            score = max(0.0, min(1.0, float(d.get("score") if d.get("score") is not None else (d.get("confidence") or 0.0))))
+        except (TypeError, ValueError):
+            score = 0.0
+        norm_dets.append(
+            {
+                "id": idx + 1,
+                "label": cls_name,
+                "health": cls_name,
+                "confidence": round(score, 3),
+                "bbox": {
+                    "x": max(0, int(round(float(d.get("x1") or 0)))),
+                    "y": max(0, int(round(float(d.get("y1") or 0)))),
+                    "width": max(1, int(round(float(d.get("x2") or 1) - float(d.get("x1") or 0)))),
+                    "height": max(1, int(round(float(d.get("y2") or 1) - float(d.get("y1") or 0)))),
+                },
+            }
+        )
+
+    raw_total_bees = bee_count_obj.get("totalVisibleBees")
+    bee_count: Optional[int] = int(raw_total_bees) if raw_total_bees is not None else (0 if abstained else len([d for d in norm_dets if _image_edge._is_bee_detection(d)]))
+    varroa_det_count = sum(1 for d in norm_dets if _image_edge._is_varroa_detection(d))
+    verified_mite_dots = int(colony_ind.get("verifiedMiteDots") or 0)
+    varroa_count: Optional[int] = max(varroa_det_count, verified_mite_dots) if not abstained else None
+
+    raw_varroa_per_100 = bee_count_obj.get("varroaPer100VisibleBees")
+    varroa_ile_pct: Optional[float]
+    if raw_varroa_per_100 is not None:
+        varroa_ile_pct = round(float(raw_varroa_per_100), 2)
+    elif not abstained and bee_count and bee_count > 0:
+        varroa_ile_pct = round((float(varroa_count or 0) / float(bee_count)) * 100.0, 2)
+    else:
+        varroa_ile_pct = None
+
+    sci = _call_scientific_metrics(
+        detections=norm_dets,
+        bee_count=int(bee_count or 0),
+        probs={str(k): float(v) for k, v in pathology_probs.items() if isinstance(v, (int, float))},
+        optical_quality=optical_quality,
+    )
+    if varroa_ile_pct is not None and varroa_ile_pct != sci.get("varroa_ile_pct"):
+        if varroa_ile_pct > 3.0:
+            coloss_tier: Optional[str] = "Tier 3 — Colony Loss Risk (>3%)"
+            coloss_protocol = "Immediate confirmatory 300-bee alcohol/soap wash required; apply honey-flow-safe organic IPM if confirmed >=3%."
+        elif varroa_ile_pct >= 2.0:
+            coloss_tier = "Tier 2 — Caution / Monitoring (2–3%)"
+            coloss_protocol = "Schedule a 300-bee alcohol/soap wash within 7 days and inspect drone brood cappings."
+        else:
+            coloss_tier = "Tier 1 — Acceptable (<2%)"
+            coloss_protocol = "Visual phoretic load <2%; continue routine 14–21 day non-disruptive monitoring and seasonal 300-bee wash checks."
+    elif abstained and varroa_ile_pct is None:
+        coloss_tier = None
+        coloss_protocol = str(sci["coloss_protocol"])
+    else:
+        coloss_tier = str(sci["coloss_tier"])
+        coloss_protocol = str(sci["coloss_protocol"])
+
+    # Brood & reserves summary from Pass 1 census / broodReport
+    brood_solidity_pct = (
+        round(float(brood_obj["broodSolidityPct"]), 1)
+        if brood_obj and brood_obj.get("broodSolidityPct") is not None
+        else (
+            round(float(colony_ind["broodSolidityPct"]), 1)
+            if colony_ind.get("broodSolidityPct") is not None
+            else None
+        )
+    )
+    drone_brood_pct = (
+        float(payload["droneBroodPct"])
+        if payload.get("droneBroodPct") is not None
+        else (
+            float(brood_obj["droneBroodPct"])
+            if brood_obj and brood_obj.get("droneBroodPct") is not None
+            else float(colony_ind.get("droneBroodPct") or 0.0)
+        )
+    )
+    total_cells_census = sum(int(v) for v in pass1_census.values() if isinstance(v, (int, float)))
+    brood_area_pct: Optional[float] = None
+    reserves_area_pct: Optional[float] = None
+    if total_cells_census > 0:
+        brood_cells_n = sum(
+            int(pass1_census.get(k) or 0)
+            for k in ("capped_worker_brood", "open_larvae", "eggs", "drone_brood")
+        )
+        reserves_cells_n = sum(
+            int(pass1_census.get(k) or 0)
+            for k in ("capped_honey", "nectar", "bee_bread_pollen")
+        )
+        brood_area_pct = round(100.0 * brood_cells_n / total_cells_census, 1)
+        reserves_area_pct = round(100.0 * reserves_cells_n / total_cells_census, 1)
+
+    queen_cells_count = int(queen_obj.get("queenCellCount") or 0)
+    queen_cup_count = int(queen_obj.get("queenCupCount") or 0)
+    queen_cell_type = str(queen_obj.get("queenCellType") or "unknown")
+    queen_detected = bool(queen_obj.get("queenDetected", False))
+    queen_prob = queen_obj.get("queenProb")
+    queen_status = str(queen_obj.get("status") or ("queen_confirmed_visual" if queen_detected else ("queen_cells_spotted" if queen_cells_count > 0 else "not_visible_in_frame")))
+    queen_advisory = str(queen_obj.get("advisoryMessage") or "").strip()
+
+    # Pathology probabilities
+    varroa_prob = max(
+        float(pathology_probs.get("varroa_mite") or pathology_probs.get("varroa") or 0.0),
+        max((d["confidence"] for d in norm_dets if _image_edge._is_varroa_detection(d)), default=0.0),
+    )
+    dwv_prob = max(
+        float(pathology_probs.get("deformed_wing_bee") or pathology_probs.get("deformed_wing") or pathology_probs.get("dwv_bee") or 0.0),
+        max((d["confidence"] for d in norm_dets if "deformed" in d["label"].lower() or "dwv" in d["label"].lower()), default=0.0),
+    )
+    ant_prob = max(
+        float(pathology_probs.get("ant") or pathology_probs.get("ant_problems") or 0.0),
+        max((d["confidence"] for d in norm_dets if re.search(r"\bants?\b", d["label"].lower())), default=0.0),
+    )
+    shb_prob = max(
+        float(pathology_probs.get("small_hive_beetle") or pathology_probs.get("shb") or 0.0),
+        max((d["confidence"] for d in norm_dets if "beetle" in d["label"].lower() or "shb" in d["label"].lower()), default=0.0),
+    )
+    wasp_prob = max(
+        float(pathology_probs.get("wasp_predator") or pathology_probs.get("wasp") or 0.0),
+        max((d["confidence"] for d in norm_dets if "wasp" in d["label"].lower() or "hornet" in d["label"].lower()), default=0.0),
+    )
+
+    recommendations: List[str] = []
+    if queen_advisory:
+        recommendations.append(queen_advisory)
+    if brood_obj and brood_obj.get("advisoryMessage"):
+        recommendations.append(str(brood_obj["advisoryMessage"]))
+
+    predicted_health_class: Optional[str]
+    health_status: str
+    health_score: Optional[int]
+    confidence: Optional[float]
+    severity = "low"
+    should_escalate = False
+    escalation_reason: Optional[str] = None
+
+    if abstained:
+        predicted_health_class = None
+        health_status = "Inconclusive (Abstained)"
+        health_score = None
+        confidence = None
+        recommendations.append(
+            "FrameSense v2 ML service abstained because trained detector/classifier weights are not mounted; no synthetic health score was generated."
+        )
+    else:
+        conf_pool = [d["confidence"] for d in norm_dets] + [
+            float(v) for v in pathology_probs.values() if isinstance(v, (int, float)) and float(v) > 0.0
+        ]
+        confidence = round(max(conf_pool), 3) if conf_pool else None
+
+        max_path_prob = max(varroa_prob, dwv_prob, ant_prob, shb_prob, wasp_prob, 0.0)
+        if varroa_ile_pct is not None and varroa_ile_pct > 3.0:
+            predicted_health_class = "varroa_small_hive_beetles"
+            health_status = "Critical"
+            health_score = max(25, min(55, int(round(70 - varroa_ile_pct * 4.0))))
+            severity = "critical"
+            should_escalate = True
+            escalation_reason = f"COLOSS Tier 3 Varroa ILE ({varroa_ile_pct:.2f}% > 3.0%)."
+        elif varroa_ile_pct is not None and varroa_ile_pct >= 2.0:
+            predicted_health_class = "few_varroa_hive_beetles"
+            health_status = "Warning"
+            health_score = 68
+            severity = "high"
+            should_escalate = True
+            escalation_reason = f"COLOSS Tier 2 Varroa caution ({varroa_ile_pct:.2f}% ILE); 300-bee wash due within 7 days."
+        elif ant_prob >= 0.55:
+            predicted_health_class = "ant_problems"
+            health_status = "Warning"
+            health_score = 64
+            severity = "high"
+            should_escalate = True
+            escalation_reason = "Ant intrusion detected on comb/frame."
+        elif shb_prob >= 0.55 or dwv_prob >= 0.55:
+            predicted_health_class = "varroa_small_hive_beetles"
+            health_status = "Warning"
+            health_score = 60
+            severity = "high"
+            should_escalate = True
+            escalation_reason = "Elevated hive pathology (DWV/SHB) detected."
+        elif brood_obj and brood_obj.get("status") == "colony_comb_stress_advisory":
+            predicted_health_class = "healthy"
+            health_status = "Warning"
+            health_score = 68
+            severity = "medium"
+        else:
+            predicted_health_class = "healthy"
+            health_status = "Healthy"
+            health_score = int(round(max(72.0, 92.0 - max_path_prob * 25.0)))
+            if queen_cells_count >= 2 and queen_cell_type == "swarm_margin":
+                severity = "high"
+                should_escalate = True
+                escalation_reason = f"{queen_cells_count} swarm-margin queen cells detected on comb."
+            elif queen_cells_count >= 1:
+                severity = "medium"
+
+        if coloss_protocol and coloss_protocol not in recommendations:
+            recommendations.append(coloss_protocol)
+
+    # Decode overlay JPEG when returned by ML-API
+    overlay_image_bytes: Optional[bytes] = None
+    overlay_mime_type: Optional[str] = None
+    overlay_caption: Optional[str] = None
+    raw_overlay_b64 = payload.get("overlayImageB64") or payload.get("overlay_image_b64")
+    if isinstance(raw_overlay_b64, str) and raw_overlay_b64.strip():
+        b64_clean = raw_overlay_b64.strip()
+        if b64_clean.startswith("data:") and "," in b64_clean:
+            b64_clean = b64_clean.split(",", 1)[1]
+        try:
+            decoded_overlay = base64.b64decode(b64_clean)
+            if decoded_overlay:
+                overlay_image_bytes = decoded_overlay
+                overlay_mime_type = "image/jpeg"
+                cap_bits: List[str] = [f"FrameSense v2 ({hive_label}): {health_status}"]
+                if bee_count is not None:
+                    cap_bits.append(f"{bee_count} bees")
+                if total_cells_census > 0:
+                    cap_bits.append(f"{total_cells_census} cells")
+                if brood_area_pct is not None:
+                    cap_bits.append(f"Brood {brood_area_pct:.0f}%")
+                if reserves_area_pct is not None:
+                    cap_bits.append(f"Reserves {reserves_area_pct:.0f}%")
+                if queen_cells_count:
+                    cap_bits.append(f"Queen cells {queen_cells_count}")
+                if degraded_resolution:
+                    cap_bits.append("Std res — send HD close-up (~30 cm) for Varroa/eggs")
+                overlay_caption = " | ".join(cap_bits)[:1024]
+        except Exception as exc:
+            logger.warning("Failed to decode ML-API overlayImageB64: %s", exc)
+
+    opt_q = optical_quality.get("quality_score")
+    vision_quality = float(opt_q) if isinstance(opt_q, (int, float)) else 0.78
+    vision_observation: Dict[str, Any] = {
+        "available": not abstained,
+        "quality_score": round(max(0.0, min(1.0, vision_quality)), 3),
+        "varroa_prob": round(max(0.0, min(1.0, varroa_prob)), 3),
+        "dwv_prob": round(max(0.0, min(1.0, dwv_prob)), 3),
+        "mites_per_100_bees_ile": float(varroa_ile_pct) if varroa_ile_pct is not None else 0.0,
+        "varroa_confirmed_bursts": (
+            3
+            if (varroa_ile_pct is not None and varroa_ile_pct >= 2.0 and (varroa_count or 0) >= 1)
+            else (1 if (varroa_count or 0) > 0 else 0)
+        ),
+        "ant_intrusion_prob": round(max(0.0, min(1.0, ant_prob)), 3),
+        "shb_prob": round(max(0.0, min(1.0, shb_prob)), 3),
+        "predator_wasp_prob": round(max(0.0, min(1.0, wasp_prob)), 3),
+        "robbing_fighting_prob": 0.0,
+        "bearding_turbulence_prob": 0.0,
+        "brood_solidity_pct": brood_solidity_pct,
+        "queen_status": queen_status,
+        "queen_confirmed_prob": round(float(queen_prob), 3) if queen_prob is not None else None,
+        "queen_cell_count": queen_cells_count,
+        "queen_cell_type": queen_cell_type,
+        "missing_queen_prob": round(float(pathology_probs.get("missing_queen") or 0.0), 3),
+    }
+
+    top_action = recommendations[0] if recommendations else coloss_protocol
+    if len(top_action) > 160:
+        top_action = top_action[:157].rstrip() + "..."
+
+    whatsapp_summary = _format_image_whatsapp_summary(
+        lang=lang,
+        hive_label=hive_label,
+        health_status=health_status,
+        health_score=health_score,
+        bee_count=bee_count,
+        varroa_count=varroa_count,
+        varroa_ile_pct=varroa_ile_pct,
+        coloss_tier=coloss_tier,
+        brood_area_pct=brood_area_pct,
+        reserves_area_pct=reserves_area_pct,
+        queen_cells_count=queen_cells_count,
+        top_action=top_action,
+    )
+    if degraded_resolution:
+        if lang == "sw":
+            res_note = (
+                "📸 *Kidokezo cha Ubora*: Picha hii ni ya kawaida (<1600 px). "
+                "Kwa ukaguzi sahihi wa *Varroa* au *mayai*, tuma picha ya **HD karibu (~30 cm)**."
+            )
+        elif lang == "sheng":
+            res_note = (
+                "📸 *Quality tip*: Picha iko standard res (<1600 px). "
+                "Kucheck *Varroa* ama *mayai* poa, tuma **HD close-up (~30 cm)**."
+            )
+        else:
+            res_note = (
+                "📸 *Resolution tip*: Standard photo (<1600 px) — cell/bee screening succeeded, "
+                "but please send an **HD close-up (~30 cm)** for reliable Varroa or egg checks."
+            )
+        whatsapp_summary = f"{whatsapp_summary}\n\n{res_note}"
+
+    hd_resend_btn = {
+        "id": "hd_resend_guide",
+        "title": "Tuma Picha HD" if lang in ("sw", "sheng") else "How to Send HD",
+    }
+    if should_escalate:
+        raw_buttons = (
+            [
+                {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+                {"id": "coloss_wash", "title": "300-Bee Wash"},
+                hd_resend_btn,
+            ]
+            if degraded_resolution
+            else [
+                {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "coloss_wash", "title": "300-Bee Wash"},
+            ]
+        )
+    else:
+        raw_buttons = (
+            [
+                hd_resend_btn,
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "hive_summary", "title": "Hive Status"},
+            ]
+            if degraded_resolution
+            else [
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "log_inspection", "title": "Log Inspection"},
+                {"id": "hive_summary", "title": "Hive Status"},
+            ]
+        )
+    buttons = validate_quick_reply_buttons(raw_buttons)
+
+    result_payload: Dict[str, Any] = {
+        "status": "completed",
+        "media_type": "image",
+        "pipeline": f"framesense_v2_ml_api:{pipeline_mode}",
+        "sample_id": payload.get("sampleId"),
+        "hive_id": hive_id or payload.get("hiveId"),
+        "hive_name": hive_name,
+        "optical_quality": optical_quality,
+        "optical_gate": optical_quality,
+        "opticalGate": payload.get("opticalGate"),
+        "predicted_health_class": predicted_health_class,
+        "health_status": health_status,
+        "health_score": health_score,
+        "confidence": confidence,
+        "bee_count": bee_count,
+        "beeCount": payload.get("beeCount"),
+        "queenAnalysis": payload.get("queenAnalysis"),
+        "broodReport": payload.get("broodReport"),
+        "droneBroodPct": drone_brood_pct,
+        "drone_brood_pct": drone_brood_pct,
+        "framesenseDots": payload.get("framesenseDots"),
+        "queuedForActiveLearning": queued_al,
+        "queued_for_active_learning": queued_al,
+        "clinicalDisclosure": clinical_disclosure,
+        "clinical_disclosure": clinical_disclosure,
+        "abstained": abstained,
+        "modelInfo": payload.get("modelInfo"),
+        "combPolygon": payload.get("combPolygon"),
+        "pass1CellCensus": pass1_census,
+        "varroa_count": varroa_count,
+        "varroa_ile_pct": varroa_ile_pct,
+        "varroa_ci_95_pct": sci["varroa_ci_95_pct"],
+        "coloss_tier": coloss_tier,
+        "coloss_protocol": coloss_protocol,
+        "brood_area_pct": brood_area_pct,
+        "reserves_area_pct": reserves_area_pct,
+        "brood_solidity_pct": brood_solidity_pct,
+        "queen_cells_count": queen_cells_count,
+        "queen_cup_count": queen_cup_count,
+        "queen_cell_type": queen_cell_type,
+        "recommendations": recommendations,
+        "severity": severity,
+        "should_escalate": should_escalate,
+        "escalation_reason": escalation_reason,
+        "vision_observation": vision_observation,
+        "whatsapp_summary": whatsapp_summary,
+        "quick_reply_buttons": buttons,
+        "resolution_mode": resolution_mode,
+        "degraded_resolution": degraded_resolution,
+        "varroa_egg_confidence": varroa_egg_confidence,
+        "resolution_advisory": resolution_advisory,
+        "pipeline_mode": pipeline_mode,
+        "target_status": target_status,
+    }
+    if overlay_image_bytes is not None:
+        result_payload["overlay_image_bytes"] = overlay_image_bytes
+        result_payload["overlay_mime_type"] = overlay_mime_type
+        result_payload["overlay_caption"] = overlay_caption
+    return result_payload
+
+
 async def analyze_whatsapp_hive_image(
     image_bytes: bytes,
     mime_type: str = "image/jpeg",
@@ -1330,6 +2091,9 @@ async def analyze_whatsapp_hive_image(
     Dashboard-parity BeeVision pipeline for WhatsApp hive / brood-comb photos.
 
     Steps:
+      0. If `ML_API_URL` is configured, proxy to `{ML_API_URL}/v1/analyze/comb`
+         (`include_overlay=true`, optional `ML_API_KEY`, 25s timeout). HTTP 422 returns
+         `status="optical_quality_rejected"` directly without falling back.
       1. PRD-01 Optical Quality Gate (rejects blurry/glared/dark/OOD frames with
          honest EN/SW reshoot coaching — never fabricates pathology).
       2. Gemini Vision + optional Roboflow Serverless ensemble (`api._image_edge`).
@@ -1377,73 +2141,71 @@ async def analyze_whatsapp_hive_image(
             ),
         }
 
+    # Step 0: FrameSense v2 ML-API Proxy when ML_API_URL is configured
+    ml_status_code, ml_payload, _ml_err = await _proxy_comb_to_ml_api(
+        image_bytes=image_bytes,
+        mime_type=mime_type,
+        hive_id=hive_id,
+    )
+    if ml_status_code == 422:
+        err_detail = ml_payload.get("detail") if isinstance(ml_payload, dict) else {}
+        if not isinstance(err_detail, dict):
+            err_detail = ml_payload if isinstance(ml_payload, dict) else {}
+        raw_og = (
+            err_detail.get("opticalGate")
+            if isinstance(err_detail.get("opticalGate"), dict)
+            else (
+                err_detail.get("optical_gate")
+                if isinstance(err_detail.get("optical_gate"), dict)
+                else {}
+            )
+        )
+        rejected_oq = _normalize_ml_api_optical_gate(raw_og, image_bytes=image_bytes, rejected=True)
+        return _build_optical_rejected_response(
+            optical_quality=rejected_oq,
+            hive_id=hive_id,
+            hive_name=hive_name,
+            hive_label=hive_label,
+            lang=lang,
+            pipeline_tag="ml_api_optical_gate_rejected",
+        )
+    if ml_status_code == 200 and isinstance(ml_payload, dict):
+        return _build_ml_api_comb_response(
+            payload=ml_payload,
+            image_bytes=image_bytes,
+            hive_id=hive_id,
+            hive_name=hive_name,
+            hive_label=hive_label,
+            caption=caption,
+            lang=lang,
+        )
+
     # Step 1: PRD-01 Optical Quality Gate
     optical_quality = _run_optical_quality_gate(image_bytes)
     if optical_quality.get("tier") == "rejected":
-        coaching_en = str(optical_quality.get("coaching_en") or _image_edge._PRD01_EDGE_COACHING["blur"]["en"])
-        coaching_sw = str(optical_quality.get("coaching_sw") or _image_edge._PRD01_EDGE_COACHING["blur"]["sw"])
-        cause = str(optical_quality.get("cause_code") or "optical_rejected")
-        if lang == "sw":
-            wa_summary = (
-                f"*BeeVision ({hive_label}) — Picha Haikupita Ukaguzi ({cause})*\n"
-                f"*SW*: {coaching_sw}\n"
-                f"*EN*: {coaching_en}"
-            )
-        elif lang == "sheng":
-            wa_summary = (
-                f"*BeeVision ({hive_label}) — Picha haiko clear ({cause})*\n"
-                f"*Tip*: {coaching_sw}\n"
-                f"*EN*: {coaching_en}"
-            )
-        else:
-            wa_summary = (
-                f"*BeeVision ({hive_label}) — Photo Quality Retake ({cause})*\n"
-                f"*EN*: {coaching_en}\n"
-                f"*SW*: {coaching_sw}"
-            )
-        return {
-            "status": "optical_quality_rejected",
-            "media_type": "image",
-            "pipeline": "prd01_optical_gate_rejected",
-            "hive_id": hive_id,
-            "hive_name": hive_name,
-            "optical_quality": optical_quality,
-            "predicted_health_class": None,
-            "health_status": "Retake Required",
-            "health_score": None,
-            "confidence": None,
-            "bee_count": None,
-            "varroa_count": None,
-            "varroa_ile_pct": None,
-            "coloss_tier": None,
-            "brood_area_pct": None,
-            "reserves_area_pct": None,
-            "queen_cells_count": None,
-            "recommendations": [coaching_en, coaching_sw],
-            "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
-            "severity": "low",
-            "should_escalate": False,
-            "escalation_reason": None,
-            "vision_observation": {
-                "available": False,
-                "quality_score": float(optical_quality.get("quality_score") or 0.0),
-            },
-            "whatsapp_summary": wa_summary,
-            "quick_reply_buttons": validate_quick_reply_buttons(
-                [
-                    {"id": "photo_tips", "title": "Macro Photo Tips"},
-                    {"id": "send_audio", "title": "Send Hive Audio"},
-                    {"id": "manual_check", "title": "Manual Checklist"},
-                ]
-            ),
-        }
+        return _build_optical_rejected_response(
+            optical_quality=optical_quality,
+            hive_id=hive_id,
+            hive_name=hive_name,
+            hive_label=hive_label,
+            lang=lang,
+            pipeline_tag="prd01_optical_gate_rejected",
+        )
 
     image_size = _image_edge._get_image_dimensions(image_bytes)
     orig_w = int(image_size[0]) if image_size and len(image_size) >= 2 and image_size[0] else 0
     orig_h = int(image_size[1]) if image_size and len(image_size) >= 2 and image_size[1] else 0
-    degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
-    resolution_mode = "standard" if degraded_resolution else "hd"
-    varroa_egg_confidence = "low" if degraded_resolution else "normal"
+    if isinstance(optical_quality.get("degraded_resolution"), bool):
+        degraded_resolution = bool(optical_quality["degraded_resolution"])
+    else:
+        degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
+    resolution_mode = str(
+        optical_quality.get("resolution_mode") or ("standard" if degraded_resolution else "hd")
+    )
+    varroa_egg_confidence = str(
+        optical_quality.get("varroa_egg_confidence") or ("low" if degraded_resolution else "normal")
+    )
+    resolution_advisory = optical_quality.get("resolution_advisory")
 
     # Step 2: Gemini Vision + optional Roboflow Serverless
     has_roboflow = bool((os.environ.get("ROBOFLOW_API_KEY") or "").strip()) and (
@@ -1462,7 +2224,9 @@ async def analyze_whatsapp_hive_image(
     brood_area_pct: Optional[float] = None
     reserves_area_pct: Optional[float] = None
     brood_solidity_pct: Optional[float] = None
-    fs_queen_cells: Optional[int] = None
+    drone_brood_pct: Optional[float] = None
+    fs_queen_cells: List[Any] = []
+    fs_queen_cell_count: Optional[int] = None
     fs_res: Any = None
     fs_rgb: Any = None
     framesense_ran = False
@@ -1472,9 +2236,10 @@ async def analyze_whatsapp_hive_image(
             fs_rgb = rgb
             if orig_w <= 0 or orig_h <= 0:
                 orig_h, orig_w = int(rgb.shape[0]), int(rgb.shape[1])
-                degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
-                resolution_mode = "standard" if degraded_resolution else "hd"
-                varroa_egg_confidence = "low" if degraded_resolution else "normal"
+                if not isinstance(optical_quality.get("degraded_resolution"), bool):
+                    degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
+                    resolution_mode = "standard" if degraded_resolution else "hd"
+                    varroa_egg_confidence = "low" if degraded_resolution else "normal"
             try:
                 pre_dets: List[Dict[str, Any]] = []
                 if rf_detections:
@@ -1483,7 +2248,7 @@ async def analyze_whatsapp_hive_image(
                     pre_dets.extend(d for d in gemini_parsed["detections"] if isinstance(d, dict))
 
                 fs_bee_boxes: List[Any] = []
-                fs_queen_cells: List[Any] = []
+                fs_queen_cells = []
                 if _BeeCensusBox is not None or _QueenCellDetection is not None:
                     for det in pre_dets:
                         xyxy = _det_to_norm_xyxy(det, orig_w, orig_h)
@@ -1500,7 +2265,7 @@ async def analyze_whatsapp_hive_image(
                         if _QueenCellDetection is not None and (_is_queen_cell_detection(det) or "queen cup" in det_txt or "queen_cup" in det_txt):
                             q_kind = "queen_cup" if "cup" in det_txt else "queen_cell"
                             fs_queen_cells.append(_QueenCellDetection(x1n, y1n, x2n, y2n, q_kind, conf))
-                        elif _BeeCensusBox is not None and (_is_queen_bee_detection(det) or _image_edge._is_bee_detection(det)):
+                        elif _BeeCensusBox is not None and not _is_layer3_issue_detection(det) and (_is_queen_bee_detection(det) or _image_edge._is_bee_detection(det)):
                             if _is_queen_bee_detection(det):
                                 caste = "queen"
                             elif "drone" in det_txt:
@@ -1523,7 +2288,12 @@ async def analyze_whatsapp_hive_image(
                         if fs_res.brood_solidity_pct is not None
                         else None
                     )
-                    fs_queen_cells = int(fs_res.queen_cell_count)
+                    drone_brood_pct = (
+                        round(float(fs_res.drone_brood_pct), 1)
+                        if getattr(fs_res, "drone_brood_pct", None) is not None
+                        else None
+                    )
+                    fs_queen_cell_count = int(fs_res.queen_cell_count)
             except Exception as exc:
                 logger.warning("FrameSense comb analysis skipped: %s", exc)
 
@@ -1566,7 +2336,8 @@ async def analyze_whatsapp_hive_image(
             "coloss_tier": None,
             "brood_area_pct": brood_area_pct,
             "reserves_area_pct": reserves_area_pct,
-            "queen_cells_count": fs_queen_cells,
+            "drone_brood_pct": drone_brood_pct,
+            "queen_cells_count": fs_queen_cell_count,
             "recommendations": [
                 "Cloud vision provider unavailable; perform physical brood inspection and COLOSS 300-bee alcohol/soap wash.",
             ],
@@ -1607,7 +2378,7 @@ async def analyze_whatsapp_hive_image(
         raw_bee_count = 0
     bee_count = max(raw_bee_count, len(bee_dets))
     varroa_count = len(varroa_dets)
-    queen_cells_count = max(len(queen_cell_dets), fs_queen_cells or 0)
+    queen_cells_count = max(len(queen_cell_dets), fs_queen_cell_count or 0)
 
     raw_probs = parsed.get("health_probabilities") if isinstance(parsed.get("health_probabilities"), dict) else {}
     probs: Dict[str, float] = {}
@@ -1819,19 +2590,26 @@ async def analyze_whatsapp_hive_image(
         whatsapp_summary = f"{whatsapp_summary}\n\n{res_note}"
 
     # Step 5: Optional FrameSense overlay image rendering
-    pipeline_mode = "mode_a" if degraded_resolution else "mode_b"
+    pipeline_mode = str(
+        optical_quality.get("pipeline_mode") or ("mode_a" if degraded_resolution else "mode_b")
+    )
+    opt_target_status = optical_quality.get("target_status")
     target_status: Dict[str, str] = (
-        {
-            "varroa_mite": "INSUFFICIENT_RESOLUTION",
-            "eggs": "INSUFFICIENT_RESOLUTION",
-            "abnormal_larva": "INSUFFICIENT_RESOLUTION",
-        }
-        if degraded_resolution
-        else {
-            "varroa_mite": "evaluated",
-            "eggs": "evaluated",
-            "abnormal_larva": "evaluated",
-        }
+        dict(opt_target_status)
+        if isinstance(opt_target_status, dict) and opt_target_status
+        else (
+            {
+                "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                "eggs": "INSUFFICIENT_RESOLUTION",
+                "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+            }
+            if degraded_resolution
+            else {
+                "varroa_mite": "evaluated",
+                "eggs": "evaluated",
+                "abnormal_larva": "evaluated",
+            }
+        )
     )
 
     overlay_image_bytes: Optional[bytes] = None
@@ -1850,7 +2628,15 @@ async def analyze_whatsapp_hive_image(
 
             def _append_issue_item(item: Any) -> None:
                 if isinstance(item, dict):
-                    lbl = str(item.get("label") or item.get("type") or item.get("kind") or item.get("category") or "issue").strip()
+                    lbl = str(
+                        item.get("label")
+                        or item.get("className")
+                        or item.get("class_name")
+                        or item.get("type")
+                        or item.get("kind")
+                        or item.get("category")
+                        or "issue"
+                    ).strip()
                     xyxy = _det_to_norm_xyxy(item, orig_w, orig_h)
                     if xyxy is None:
                         raw_issues.append(item)
@@ -1875,9 +2661,6 @@ async def analyze_whatsapp_hive_image(
                 elif item is not None:
                     raw_issues.append(item)
 
-            for fs_iss in (getattr(fs_res, "issues", ()) or ()):
-                _append_issue_item(fs_iss)
-
             fs_qc_keys: set[Tuple[float, float, float, float]] = set()
             for q_obj in (getattr(fs_res, "queen_cells", ()) or ()):
                 qx1 = getattr(q_obj, "x1_norm", None)
@@ -1887,27 +2670,39 @@ async def analyze_whatsapp_hive_image(
                 if None not in (qx1, qy1, qx2, qy2):
                     fs_qc_keys.add((round(float(qx1), 3), round(float(qy1), 3), round(float(qx2), 3), round(float(qy2), 3)))
 
-            for rf_det in (rf_detections or []):
-                if not isinstance(rf_det, dict) or not _is_pest_or_issue_detection(rf_det):
+            for det in merged_detections:
+                if not isinstance(det, dict):
                     continue
-                xyxy = _det_to_norm_xyxy(rf_det, orig_w, orig_h)
-                if xyxy is None:
-                    continue
-                if _is_queen_cell_detection(rf_det):
+                det_txt = f"{det.get('label', '')} {det.get('health', '')}".lower()
+                if _is_queen_cell_detection(det) or "queen cup" in det_txt or "queen_cup" in det_txt:
+                    xyxy = _det_to_norm_xyxy(det, orig_w, orig_h)
+                    if xyxy is None:
+                        continue
                     rk = (round(xyxy[0], 3), round(xyxy[1], 3), round(xyxy[2], 3), round(xyxy[3], 3))
                     if rk in fs_qc_keys:
                         continue
-                _append_issue_item(rf_det)
+                    _append_issue_item(det)
+                elif _is_layer3_issue_detection(det):
+                    _append_issue_item(det)
 
             try:
                 rendered_overlay = _render_framesense_overlay(
                     fs_rgb,
                     fs_res,
                     issues=raw_issues,
+                    max_dim=1920,
                     pipeline_mode=pipeline_mode,
                 )
             except TypeError:
-                rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
+                try:
+                    rendered_overlay = _render_framesense_overlay(
+                        fs_rgb,
+                        fs_res,
+                        issues=raw_issues,
+                        pipeline_mode=pipeline_mode,
+                    )
+                except TypeError:
+                    rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
             if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
                 overlay_image_bytes = bytes(rendered_overlay)
                 overlay_mime_type = "image/jpeg"
@@ -1915,8 +2710,6 @@ async def analyze_whatsapp_hive_image(
                 if bee_count is not None:
                     cap_bits.append(f"{bee_count} bees")
                 cell_total = getattr(fs_res, "total_cells_detected", None)
-                if cell_total is None:
-                    cell_total = getattr(fs_res, "total_cells", None)
                 if cell_total is not None:
                     cap_bits.append(f"{int(cell_total)} cells")
                 if brood_area_pct is not None:
@@ -1987,6 +2780,7 @@ async def analyze_whatsapp_hive_image(
         "brood_area_pct": brood_area_pct,
         "reserves_area_pct": reserves_area_pct,
         "brood_solidity_pct": brood_solidity_pct,
+        "drone_brood_pct": drone_brood_pct,
         "queen_cells_count": queen_cells_count,
         "recommendations": recommendations,
         "clinical_disclosure": sci["clinical_disclosure"],
@@ -1999,6 +2793,7 @@ async def analyze_whatsapp_hive_image(
         "resolution_mode": resolution_mode,
         "degraded_resolution": degraded_resolution,
         "varroa_egg_confidence": varroa_egg_confidence,
+        "resolution_advisory": resolution_advisory,
         "pipeline_mode": pipeline_mode,
         "target_status": target_status,
     }

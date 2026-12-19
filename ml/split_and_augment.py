@@ -200,10 +200,20 @@ def hive_grouped_stratified_split(
 
         for s_idx in active_split_indices:
             lbl_score = 0.0
+            has_capacity_for_coverage = (
+                assigned_groups[s_idx] < max(1, math.ceil(target_groups[s_idx]))
+                and assigned_records[s_idx] < target_records[s_idx]
+            )
             for lbl in lbls:
                 tgt = label_targets[lbl][s_idx]
                 if tgt > 0.0:
                     lbl_score += (tgt - assigned_labels[lbl][s_idx]) / tgt
+                    if (
+                        assigned_labels[lbl][s_idx] == 0
+                        and label_group_counts[lbl] >= len(active_split_indices)
+                        and has_capacity_for_coverage
+                    ):
+                        lbl_score += 1.0
                 else:
                     lbl_score -= float(assigned_labels[lbl][s_idx] + 1)
 
@@ -216,9 +226,9 @@ def hive_grouped_stratified_split(
             if assigned_records[s_idx] + n_recs > target_records[s_idx] and any(
                 assigned_records[other] < target_records[other] for other in active_split_indices
             ):
-                overshoot_penalty = 0.35 * ((assigned_records[s_idx] + n_recs - target_records[s_idx]) / rec_tgt)
+                overshoot_penalty = 0.50 * ((assigned_records[s_idx] + n_recs - target_records[s_idx]) / rec_tgt)
 
-            score = (3.0 * lbl_score) + (2.0 * rec_score) + (1.0 * grp_score) - overshoot_penalty
+            score = (4.0 * lbl_score) + (2.0 * rec_score) + (1.0 * grp_score) - overshoot_penalty
             if score > best_score:
                 best_score = score
                 best_split = s_idx
@@ -463,13 +473,16 @@ def _parse_box_to_xyxy_px(
         if cls_raw is None:
             return None
         cls_id = int(cls_raw)
+        norm_flag = box.get("normalized")
         if all(k in box for k in ("x1", "y1", "x2", "y2")):
             x1 = float(box["x1"])
             y1 = float(box["y1"])
             x2 = float(box["x2"])
             y2 = float(box["y2"])
-            normalized = bool(box.get("normalized", False)) or (
-                max(abs(x1), abs(y1), abs(x2), abs(y2)) <= 1.0
+            normalized = (
+                bool(norm_flag)
+                if norm_flag is not None
+                else max(abs(x1), abs(y1), abs(x2), abs(y2)) <= 1.0
             )
             if normalized:
                 x1, x2 = x1 * width, x2 * width
@@ -479,7 +492,13 @@ def _parse_box_to_xyxy_px(
             cy = float(box["cy"])
             bw = float(box["w"])
             bh = float(box["h"])
-            normalized = bool(box.get("normalized", True))
+            if bw <= 0.0 or bh <= 0.0:
+                return None
+            normalized = (
+                bool(norm_flag)
+                if norm_flag is not None
+                else max(abs(cx), abs(cy), abs(bw), abs(bh)) <= 1.0
+            )
             if normalized:
                 cx, bw = cx * width, bw * width
                 cy, bh = cy * height, bh * height

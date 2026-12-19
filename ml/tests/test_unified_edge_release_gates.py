@@ -826,8 +826,9 @@ class TestEndToEndMultimodalIntegration:
         assert dec_cells.status == EventDecisionStatus.WATCH_LIST
         assert dec_cells.evidence["active_queen_cells"] == 3
 
-        # 2 days later with camera off, persisted queen cells corroborate elevated 500-600 Hz surge
-        dec_swarm = engine.evaluate(
+        # 2 days later with camera off, persisted queen cells lift 0.80 surge into
+        # calibrated [0.55, 0.85) watch band and corroborate 0.86 surge into SWARM_URGENT
+        dec_watch = engine.evaluate(
             hive_id="KBZ-Q-02",
             timestamp_s=t0 + 2.0 * 86400.0,
             vision=VisionObservation(available=False),
@@ -836,6 +837,20 @@ class TestEndToEndMultimodalIntegration:
             weight=w_nom,
             state=state_swarm,
         )
+        assert dec_watch.status == EventDecisionStatus.WATCH_LIST
+        assert 0.55 <= dec_watch.fused_probability < 0.85
+        assert dec_watch.evidence["active_queen_cells"] == 3
+
+        dec_swarm = engine.evaluate(
+            hive_id="KBZ-Q-02",
+            timestamp_s=t0 + 2.0 * 86400.0 + 600.0,
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(available=True, quality_score=0.92, prime_swarm_500_600hz_prob=0.86),
+            thermal=t_nom,
+            weight=w_nom,
+            state=state_swarm,
+        )
         assert dec_swarm.status == EventDecisionStatus.SWARM_URGENT
         assert dec_swarm.corroborated is True
+        assert dec_swarm.fused_probability >= 0.85
         assert dec_swarm.evidence["active_queen_cells"] == 3

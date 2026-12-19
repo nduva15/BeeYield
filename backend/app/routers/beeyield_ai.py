@@ -67,6 +67,7 @@ from ..schemas.beeyield_ai import (  # noqa: E402
     HiveType,
     LightingBucket,
     MiteCropEvidenceSchema,
+    OpticalGateReportSchema,
     OpticalGateTier,
     PhenologyDataPointSchema,
     PhenologyWindow,
@@ -77,16 +78,36 @@ from ..services.beeyield_ai_state import (  # noqa: E402
     get_beeyield_ai_service,
 )
 
+from ml.beehealth_ai.beehealth.cell_analyzer import (  # noqa: E402
+    PASS1_CELL_CENSUS_CLASSES,
+    normalize_cell_label,
+)
+from ml.beehealth_ai.beehealth.framesense import (  # noqa: E402
+    BeeCensusBox,
+    CombCellDot,
+    FrameSenseResult,
+    QueenCellDetection,
+    segment_comb_area,
+)
 from ml.beehealth_ai.beehealth.framesense_dots import (  # noqa: E402
     CellPrediction,
     DOT_CONF_THRESHOLDS,
     build_framesense_dots,
 )
+from ml.beehealth_ai.beehealth.framesense_render import (  # noqa: E402
+    render_framesense_overlay,
+)
 from ml.beehealth_ai.beehealth.iot_edge_runner import (  # noqa: E402
     DetectionBox,
+    PASS3_PATHOLOGY_CLASSES,
     extract_native_bee_crop,
+    normalize_pass3_class_name,
+)
+from ml.beehealth_ai.beehealth.optical_gate import (  # noqa: E402
+    OpticalQualityGate,
 )
 from ml.fusion.multimodal_fusion import (  # noqa: E402
+    CLINICAL_DISCLOSURE,
     SoundObservation,
     ThermalPhenology,
     VisionObservation,
@@ -485,14 +506,17 @@ async def ingest_edge_telemetry_bundle(
     summary="Run SAHI comb triage, 128px mite crops, brood solidity & FrameSense dots",
 )
 async def triage_comb_photo(
-    image: UploadFile = File(...),
-    hive_id: str = Form(...),
+    image: Optional[UploadFile] = File(default=None),
+    file: Optional[UploadFile] = File(default=None),
+    hive_id: str = Form("default-hive"),
     hive_type: HiveType = Form("ktbh"),
     lighting_bucket: LightingBucket = Form("shade"),
     optical_tier: OpticalGateTier = Form("optimal"),
     tenengrad_score: float = Form(65.0),
     ood_prob: float = Form(0.90),
     explicit_px_per_mm: Optional[float] = Form(default=None),
+    include_overlay: bool = Form(default=False),
+    mode: Optional[str] = Form(default=None),
     svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
     _actor: str = Depends(require_authenticated_actor),
 ) -> CombTriageApiResponseSchema:
@@ -502,7 +526,14 @@ async def triage_comb_photo(
             detail="Rejected optical quality frame cannot enter SAHI diagnostic inference.",
         )
 
-    raw_bytes = await image.read()
+    upload = image if image is not None else file
+    if upload is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing 'image' (or 'file') multipart upload.",
+        )
+
+    raw_bytes = await upload.read()
     if not raw_bytes or len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -512,18 +543,25 @@ async def triage_comb_photo(
     comb_rgb = _decode_upload_to_rgb(raw_bytes)
     img_h, img_w = int(comb_rgb.shape[0]), int(comb_rgb.shape[1])
 
+    optical_gate_eval = OpticalQualityGate(
+        custom_ood_fn=lambda _img: float(ood_prob),
+    )
+    gate_report = optical_gate_eval.evaluate(comb_rgb, px_per_mm=explicit_px_per_mm)
+
     optical_quality = (
         min(1.0, max(0.75, ood_prob))
         if optical_tier == "optimal"
         else min(0.70, max(0.45, ood_prob * 0.75))
     )
 
+    comb_found, comb_area_frac, comb_polygon, comb_mask = segment_comb_area(comb_rgb)
     comb_result = svc.edge_runner.run_comb_inspection(
         hive_id=hive_id,
         comb_rgb=comb_rgb,
         timestamp_s=time.time(),
         optical_quality_score=optical_quality,
         hive_type=hive_type,
+        px_per_mm=explicit_px_per_mm,
     )
 
     # Evaluate native 128x128 px bee crops for Stage-2 Varroa & DWV localization
@@ -586,6 +624,8 @@ async def triage_comb_photo(
             )
 
     # Layer-2 hexagonal cell-grid analyzer (CombCellAnalyzer or custom cell_predictor hook)
+    pass1_census: Dict[str, int] = {c: 0 for c in PASS1_CELL_CENSUS_CLASSES}
+    drone_brood_pct = 0.0
     cell_predictor = getattr(svc.edge_runner, "cell_predictor", None)
     if callable(cell_predictor):
         try:
@@ -603,8 +643,27 @@ async def triage_comb_photo(
             explicit_px_per_mm=explicit_px_per_mm,
         )
         cell_predictions = list(cell_report.cells)
+        pass1_census = dict(cell_report.pass1_census_counts)
+        drone_brood_pct = float(cell_report.drone_brood_pct)
     else:
         cell_predictions = []
+
+    if cell_predictions and not any(pass1_census.values()):
+        for cp in cell_predictions:
+            canon = normalize_cell_label(cp.label, target="pass1")
+            if canon in pass1_census:
+                pass1_census[canon] += 1
+        brood_cnt = (
+            pass1_census["capped_worker_brood"]
+            + pass1_census["open_larvae"]
+            + pass1_census["eggs"]
+            + pass1_census["drone_brood"]
+        )
+        drone_brood_pct = (
+            round(100.0 * pass1_census["drone_brood"] / brood_cnt, 1)
+            if brood_cnt > 0
+            else 0.0
+        )
 
     framesense_payload = build_framesense_dots(
         image_hw=(img_h, img_w),
@@ -618,12 +677,36 @@ async def triage_comb_photo(
         framesense_payload.to_frontend_dict()
     )
 
+    eff_px_mm = framesense_payload.scale.px_per_mm
+    if eff_px_mm is not None:
+        gate_report = optical_gate_eval.evaluate(comb_rgb, px_per_mm=eff_px_mm)
+
+    gate_dict = gate_report.to_frontend_dict()
+    if optical_tier == "fair":
+        gate_dict["tier"] = "fair"
+        gate_dict["alertEligible"] = False
+    elif gate_dict.get("tier") == "rejected":
+        gate_dict["tier"] = optical_tier
+        gate_dict["alertEligible"] = optical_tier == "optimal"
+
+    eff_mode = (
+        mode.strip().lower()
+        if mode and mode.strip().lower() in ("mode_a", "mode_b")
+        else str(
+            gate_dict.get("pipeline_mode")
+            or ("mode_a" if max(img_w, img_h) < 1600 else "mode_b")
+        )
+    )
+    gate_dict["pipeline_mode"] = eff_mode
+    optical_gate_schema = OpticalGateReportSchema.model_validate(gate_dict)
+
     brood_schema = (
         BroodSoliditySchema(
             broodSolidityPct=round(comb_result.brood_report.brood_solidity_pct, 1),
             status=comb_result.brood_report.status,  # type: ignore[arg-type]
             rankedHypotheses=list(comb_result.brood_report.ranked_hypotheses),
             advisoryMessage=comb_result.brood_report.advisory_message,
+            droneBroodPct=drone_brood_pct,
         )
         if comb_result.brood_report is not None
         else None
@@ -650,6 +733,15 @@ async def triage_comb_photo(
         queen_crop_url = _encode_rgb_data_url(q_crop)
         queen_box_schema = BoxCoordsSchema(x1=qb.x1, y1=qb.y1, x2=qb.x2, y2=qb.y2)
 
+    queen_cell_type = (
+        q_rep.queen_cell_type
+        if (
+            q_rep
+            and q_rep.queen_cell_type
+            in ("play_cup", "swarm_margin", "supersedure_or_emergency_face", "unknown")
+        )
+        else "unknown"
+    )
     queen_schema = QueenAnalysisSchema(
         queenDetected=bool(q_rep and q_rep.queen_detected),
         queenProb=(
@@ -665,6 +757,8 @@ async def triage_comb_photo(
         queenCropDataUrl=queen_crop_url,
         queenBox=queen_box_schema,
         queenCellCount=q_rep.queen_cell_count if q_rep else 0,
+        queenCupCount=q_rep.queen_cup_count if q_rep else 0,
+        queenCellType=queen_cell_type,  # type: ignore[arg-type]
         status=q_rep.status if q_rep else "not_visible_in_frame",  # type: ignore[arg-type]
         advisoryMessage=(
             q_rep.advisory_message
@@ -687,6 +781,107 @@ async def triage_comb_photo(
         varroaPer100VisibleBees=bc.varroa_per_100_visible_bees if bc else None,
     )
 
+    has_detector = svc.edge_runner.entrance_detector is not None
+    has_cell_det = callable(cell_predictor) or (
+        getattr(svc, "cell_analyzer", None) is not None
+        and svc.cell_analyzer.cell_tile_detector is not None
+    )
+    has_pathology_clf = svc.edge_runner.pathology_classifier is not None
+    has_brood_seg = svc.edge_runner.brood_segmenter is not None
+    abstained = not (has_detector or has_cell_det or has_pathology_clf or has_brood_seg)
+
+    conf_candidates = [d.score for d in comb_result.detections] + [
+        v for v in comb_result.pathology_probs.values() if v > 0.0
+    ]
+    if q_rep and q_rep.best_candidate is not None:
+        conf_candidates.append(q_rep.best_candidate.calibrated_prob)
+    peak_conf = max(conf_candidates, default=0.0)
+    in_uncertainty_band = 0.55 <= peak_conf < 0.85
+    queued_al = bool(
+        abstained or comb_result.queued_for_active_learning or in_uncertainty_band
+    )
+
+    overlay_b64: Optional[str] = None
+    if include_overlay:
+        fs_cells = [
+            CombCellDot(
+                x_norm=max(0.0, min(1.0, c.cx / max(img_w, 1))),
+                y_norm=max(0.0, min(1.0, c.cy / max(img_h, 1))),
+                radius_norm=max(0.004, c.radius_px / max(img_w, img_h, 1)),
+                cell_class=normalize_cell_label(c.label, target="pass1"),
+                confidence=c.prob,
+            )
+            for c in cell_predictions
+        ]
+        fs_bees = [
+            BeeCensusBox(
+                x1_norm=max(0.0, min(1.0, d.x1 / max(img_w, 1))),
+                y1_norm=max(0.0, min(1.0, d.y1 / max(img_h, 1))),
+                x2_norm=max(0.0, min(1.0, d.x2 / max(img_w, 1))),
+                y2_norm=max(0.0, min(1.0, d.y2 / max(img_h, 1))),
+                caste=(
+                    "queen"
+                    if d.class_name == "queen_bee"
+                    else ("drone" if d.class_name == "drone_bee" else "worker")
+                ),
+                confidence=d.score,
+            )
+            for d in comb_result.detections
+            if d.class_name in ("bee_body", "drone_bee", "queen_bee")
+        ]
+        fs_qcells = [
+            QueenCellDetection(
+                x1_norm=max(0.0, min(1.0, d.x1 / max(img_w, 1))),
+                y1_norm=max(0.0, min(1.0, d.y1 / max(img_h, 1))),
+                x2_norm=max(0.0, min(1.0, d.x2 / max(img_w, 1))),
+                y2_norm=max(0.0, min(1.0, d.y2 / max(img_h, 1))),
+                kind="queen_cup" if d.class_name == "queen_cup" else "queen_cell",
+                confidence=d.score,
+            )
+            for d in comb_result.detections
+            if d.class_name in ("queen_cell", "capped_queen_cell", "queen_cup")
+        ]
+        issue_boxes = [
+            {
+                "x1": d.x1,
+                "y1": d.y1,
+                "x2": d.x2,
+                "y2": d.y2,
+                "label": normalize_pass3_class_name(d.class_name),
+                "confidence": d.score,
+            }
+            for d in list(comb_result.detections) + verified_mite_boxes + verified_dwv_boxes
+            if (
+                normalize_pass3_class_name(d.class_name) in PASS3_PATHOLOGY_CLASSES
+                or d.class_name in ("small_hive_beetle", "ant", "wasp_predator", "dwv_bee")
+            )
+        ]
+        fs_res = FrameSenseResult(
+            comb_found=comb_found,
+            comb_area_fraction=comb_area_frac,
+            comb_polygon=comb_polygon,
+            total_cells_detected=len(fs_cells),
+            drone_brood_pct=drone_brood_pct,
+            cells=fs_cells,
+            queen_cells=fs_qcells,
+            queen_cell_count=q_rep.queen_cell_count if q_rep else 0,
+            queen_cup_count=q_rep.queen_cup_count if q_rep else 0,
+            bee_boxes=fs_bees,
+            total_bees=bc.total_visible_bees if bc else len(fs_bees),
+            workers_count=bc.worker_count if bc else 0,
+            drones_count=bc.drone_count if bc else 0,
+            queen_detected=bool(q_rep and q_rep.queen_detected),
+        )
+        overlay_bytes = render_framesense_overlay(
+            comb_rgb,
+            fs_res,
+            issues=issue_boxes,
+            occluded_mask=(~comb_mask if comb_found else None),
+            max_dim=1920,
+            pipeline_mode=eff_mode,
+        )
+        overlay_b64 = base64.b64encode(overlay_bytes).decode("ascii")
+
     sample_id = f"smp-{hive_id}-{hive_type}-{lighting_bucket}-{uuid.uuid4().hex[:8]}"
 
     return CombTriageApiResponseSchema(
@@ -695,6 +890,7 @@ async def triage_comb_photo(
         tileCount=comb_result.tile_count,
         imageWidth=img_w,
         imageHeight=img_h,
+        opticalGate=optical_gate_schema,
         detections=[
             DetectionBoxSchema(
                 x1=d.x1,
@@ -714,8 +910,23 @@ async def triage_comb_photo(
         queenAnalysis=queen_schema,
         beeCount=bee_count_schema,
         framesenseDots=framesense_schema,
-        queuedForActiveLearning=comb_result.queued_for_active_learning,
+        combPolygon=[[float(x), float(y)] for x, y in comb_polygon],
+        droneBroodPct=drone_brood_pct,
+        pass1CellCensus=pass1_census,
+        overlayImageB64=overlay_b64,
+        queuedForActiveLearning=queued_al,
         requiresClinicalDisclosure=requires_disclosure,
+        clinicalDisclosure=CLINICAL_DISCLOSURE,
+        abstained=abstained,
+        modelInfo={
+            "detectorLoaded": has_detector,
+            "microClassifierLoaded": svc.edge_runner.micro_classifier is not None,
+            "pathologyClassifierLoaded": has_pathology_clf,
+            "broodSegmenterLoaded": has_brood_seg,
+            "cellAnalyzerLoaded": has_cell_det,
+            "pipelineMode": eff_mode,
+            "pass3TargetStatus": comb_result.pass3_target_status,
+        },
     )
 
 
@@ -884,33 +1095,46 @@ async def submit_active_learning_verification(
     rw_db: Optional[AsyncSession] = Depends(get_optional_rw_db_session),
     actor: str = Depends(require_authenticated_actor),
 ) -> ActiveLearningVerifyResponse:
+    resolved = svc.resolve_verification_fields(request)
+    if not resolved["sample_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Either 'sample_id' or 'item_id' is required.",
+        )
+
     ver_id, stratum_key, wash_pct, risk_band = svc.store_verification(request)
     if rw_db is not None:
+        captured_iso = (
+            request.captured_at.isoformat() if request.captured_at is not None else None
+        )
         await upsert_active_learning_verification(
             rw_db,
-            sample_id=request.sample_id,
-            hive_id=request.hive_id,
-            hive_type=request.hive_type,
-            lighting_bucket=request.lighting_bucket,
+            sample_id=resolved["sample_id"],
+            hive_id=resolved["hive_id"],
+            hive_type=resolved["hive_type"],
+            lighting_bucket=resolved["lighting_bucket"],
             stratum_key=stratum_key,
-            verdict=request.verdict,
+            verdict=resolved["verdict"],
             wash_mites_per_300_bees=request.wash_mites_per_300_bees,
             coloss_wash_infestation_pct=wash_pct,
             coloss_risk_band=risk_band,
             queen_or_eggs_seen=request.queen_or_eggs_seen,
-            notes=request.notes,
+            notes=resolved["notes"],
             verified_by_actor=actor,
-            captured_at_iso=request.captured_at,
+            captured_at_iso=captured_iso,
+            apiary_id=request.apiary_id,
         )
         await rw_db.commit()
     return ActiveLearningVerifyResponse(
+        success=True,
         verification_id=ver_id,
-        sample_id=request.sample_id,
-        hive_id=request.hive_id,
+        sample_id=resolved["sample_id"],
+        hive_id=resolved["hive_id"],
         stratum_key=stratum_key,
         coloss_wash_infestation_pct=wash_pct,
         coloss_risk_band=risk_band,  # type: ignore[arg-type]
         stored_for_hive_disjoint_export=True,
+        item=svc.get_verification_record(ver_id),
     )
 
 

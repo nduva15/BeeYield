@@ -893,8 +893,10 @@ class TestPRD05QueenSuppressionAndQueenCellSwarm:
         assert cells_only.severity == AlertSeverity.WATCH_LIST
         assert cells_only.evidence["active_queen_cells"] == 3
 
-        # Day 2 (camera off): Persisted queen cells lift 0.78 audio surge -> SWARM_URGENT
-        swarm_dec = engine.evaluate(
+        # Day 2 (camera off): Persisted queen cells lift 0.78 audio surge strictly
+        # above baseline into the calibrated [0.55, 0.85) watch/AL band (without
+        # phantom prior=0.05 inflation), and corroborate >=0.85 surge into SWARM_URGENT.
+        lifted_watch = engine.evaluate(
             hive_id="KBZ-KTBH-051",
             timestamp_s=t0 + 2.0 * SECONDS_PER_DAY,
             vision=VisionObservation(available=False),
@@ -905,11 +907,28 @@ class TestPRD05QueenSuppressionAndQueenCellSwarm:
             weight=w_nom,
             state=state,
         )
+        assert lifted_watch.status == EventDecisionStatus.WATCH_LIST
+        assert lifted_watch.fused_probability > baseline_dec.fused_probability
+        assert 0.55 <= lifted_watch.fused_probability < 0.85
+        assert "vision_queen_cells" in lifted_watch.active_modalities
+        assert lifted_watch.evidence["active_queen_cells"] == 3
+
+        swarm_dec = engine.evaluate(
+            hive_id="KBZ-KTBH-051",
+            timestamp_s=t0 + 2.0 * SECONDS_PER_DAY + 600.0,
+            vision=VisionObservation(available=False),
+            sound=SoundObservation(
+                available=True, quality_score=0.90, prime_swarm_500_600hz_prob=0.86
+            ),
+            thermal=t_nom,
+            weight=w_nom,
+            state=state,
+        )
         assert swarm_dec.status == EventDecisionStatus.SWARM_URGENT
         assert swarm_dec.severity == AlertSeverity.URGENT_SMS
         assert swarm_dec.corroborated is True
         assert "vision_queen_cells" in swarm_dec.active_modalities
-        assert swarm_dec.fused_probability > baseline_dec.fused_probability
+        assert swarm_dec.fused_probability > lifted_watch.fused_probability
         assert swarm_dec.fused_probability >= 0.85
         assert swarm_dec.evidence["active_queen_cells"] == 3
 

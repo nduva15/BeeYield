@@ -636,8 +636,36 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
         }
 
     # 5b. Multimodal vision / acoustic / media diagnostics
+    # Do not intercept quantitative threshold or FrameSense metric NL rules so step 5d compiles their JsonLogic AST.
+    has_quant_or_framesense_expr = bool(
+        re.search(
+            r"(?:>=|<=|>|<|%|\bper\s+100\b|\bexceeds?\b|\babove\b|\bover\b|\breaches?\b|\bbelow\b|\bunder\b|\bless\s+than\b|\bdrops?\b|\bat\s+least\b)",
+            low,
+        )
+        or any(
+            term in low
+            for term in (
+                "queen cup",
+                "queen cell",
+                "food store",
+                "honey store",
+                "brood solidity",
+                "deformed wing",
+                "deformed_wing",
+                "dwv",
+                "swarm signal",
+                "swarm_signal_active",
+                "visual swarm",
+                "drone brood",
+                "block ",
+                "kitalu ",
+            )
+        )
+    )
     inferred_action = "escalate_agronomist" if ("agronomist" in low or "escalate" in low) else "send_template"
-    if any(k in low for k in ("varroa", "brood disease", "framesense", "chalkbrood", "afb", "efb", "vision pathology")):
+    if not has_quant_or_framesense_expr and any(
+        k in low for k in ("varroa", "brood disease", "framesense", "chalkbrood", "afb", "efb", "vision pathology")
+    ):
         action_payload.setdefault("category", "hive_alert")
         action_payload.setdefault("template_name", "ceba_hive_critical_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
@@ -655,7 +683,9 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 180,
         }
 
-    if any(k in low for k in ("swarming", "queenless", "edgesound", "acoustic anomaly", "piping", "buzz anomaly")):
+    if not has_quant_or_framesense_expr and any(
+        k in low for k in ("swarming", "queenless", "edgesound", "acoustic anomaly", "piping", "buzz anomaly")
+    ):
         action_payload.setdefault("category", "hive_alert")
         action_payload.setdefault("template_name", "ceba_hive_critical_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
@@ -673,7 +703,7 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "cooldown_minutes": 180,
         }
 
-    if any(k in low for k in ("media diagnostic", "hive anomaly", "multimodal")):
+    if not has_quant_or_framesense_expr and any(k in low for k in ("media diagnostic", "hive anomaly", "multimodal")):
         action_payload.setdefault("category", "hive_alert")
         action_payload.setdefault("template_name", "ceba_media_diagnostic_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
@@ -733,6 +763,13 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "brood_temp_high",
             "farm_block",
             "crop_filter",
+            "capped_queen_cells",
+            "queen_cups",
+            "food_stores",
+            "brood_solidity",
+            "deformed_wing",
+            "varroa",
+            "swarm_signal",
         }:
             jl_ast = jl_compiled.get("jsonlogic_json") or jl_compiled.get("jsonlogic")
             jl_cond = dict(jl_compiled.get("condition_json") or {})
@@ -1108,16 +1145,60 @@ def _build_briefing_text(ctx: Dict[str, Any], lang: str = "en", category: str = 
     return _build_user_daily_briefing_text(ctx, language=lang, category=category)
 
 
+_FRAMESENSE_DIAG_KEYS = frozenset(
+    {
+        "tier",
+        "pest_screening_status",
+        "cell_counts",
+        "swarm_visual_signals",
+        "adult_bees",
+        "issues",
+        "food_stores_pct",
+        "brood_solidity_pct",
+        "varroa_per_100_bees",
+    }
+)
+
+
+def _is_framesense_diagnostic(val: Dict[str, Any]) -> bool:
+    return any(k in val for k in ("pest_screening_status", "cell_counts", "swarm_visual_signals", "adult_bees", "issues"))
+
+
+def _normalize_framesense_diagnostic(val: Dict[str, Any]) -> Dict[str, Any]:
+    if not _is_framesense_diagnostic(val):
+        return val
+    try:
+        try:
+            from api._ceba_jsonlogic import build_framesense_rule_context
+        except ImportError:
+            from _ceba_jsonlogic import build_framesense_rule_context  # type: ignore
+        fs_ctx = build_framesense_rule_context(val)
+    except Exception:
+        return val
+    normalized = dict(val)
+    for k, v in fs_ctx.items():
+        if k == "diagnostics":
+            continue
+        if k not in normalized or normalized.get(k) is None:
+            normalized[k] = v
+    if not normalized.get("label") and isinstance(fs_ctx.get("pathology"), list) and fs_ctx["pathology"]:
+        normalized["label"] = fs_ctx["pathology"][0]
+    return normalized
+
+
 def _resolve_media_diagnostic(ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Extract grounded multimodal diagnostic payload from per-user context without fabricating."""
     for key in ("mediaDiagnostic", "diagnosticPayload", "latestDiagnostic"):
         val = ctx.get(key)
         if isinstance(val, dict) and val:
-            return val
+            return _normalize_framesense_diagnostic(val)
+    diag_dict = ctx.get("diagnostics")
+    if isinstance(diag_dict, dict) and diag_dict:
+        return _normalize_framesense_diagnostic(diag_dict)
     for list_key in ("recentDiagnostics", "diagnostics"):
         items = ctx.get(list_key)
         if isinstance(items, list) and items and isinstance(items[0], dict):
-            return items[0]
+            return _normalize_framesense_diagnostic(items[0])
     ev = ctx.get("eventPayload")
     if isinstance(ev, dict) and ev:
         diag_keys = {
@@ -1131,9 +1212,10 @@ def _resolve_media_diagnostic(ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "modality",
             "engine",
             "diagnostic_type",
+            *_FRAMESENSE_DIAG_KEYS,
         }
         if any(k in ev for k in diag_keys):
-            return ev
+            return _normalize_framesense_diagnostic(ev)
     return None
 
 
@@ -1383,6 +1465,15 @@ def _build_jsonlogic_eval_data(
             }
         )
     if diag:
+        if _is_framesense_diagnostic(diag):
+            try:
+                try:
+                    from api._ceba_jsonlogic import build_framesense_rule_context
+                except ImportError:
+                    from _ceba_jsonlogic import build_framesense_rule_context  # type: ignore
+                flat.update(build_framesense_rule_context(diag))
+            except Exception:
+                pass
         diag_label = (
             diag.get("label")
             or diag.get("pathology")
@@ -1392,15 +1483,27 @@ def _build_jsonlogic_eval_data(
         )
         flat.update(
             {
-                "pathology": diag.get("pathology") or diag_label,
+                "pathology": diag.get("pathology") or flat.get("pathology") or diag_label,
                 "anomaly": diag.get("anomaly") or diag_label,
                 "label": diag_label,
                 "severity": diag.get("severity") or diag.get("risk_level"),
                 "confidence": diag.get("confidence"),
                 "modality": diag.get("modality") or diag.get("source") or diag.get("engine"),
-                "varroa_mites_per_100": diag.get("varroa_mites_per_100") if diag.get("varroa_mites_per_100") is not None else diag.get("varroa_ile_pct"),
-                "queen_cell_count": diag.get("queen_cell_count"),
-                "hive_name": diag.get("hive_code") or diag.get("hive_name") or diag.get("hive_id"),
+                "varroa_mites_per_100": (
+                    diag.get("varroa_mites_per_100")
+                    if diag.get("varroa_mites_per_100") is not None
+                    else (
+                        flat.get("varroa_mites_per_100")
+                        if "varroa_mites_per_100" in flat
+                        else diag.get("varroa_ile_pct")
+                    )
+                ),
+                "queen_cell_count": (
+                    diag.get("queen_cell_count")
+                    if diag.get("queen_cell_count") is not None
+                    else flat.get("capped_queen_cell_count")
+                ),
+                "hive_name": diag.get("hive_code") or diag.get("hive_name") or diag.get("hive_id") or flat.get("hive_name"),
             }
         )
     if raw_tasks is not None:
@@ -1416,6 +1519,46 @@ def _build_jsonlogic_eval_data(
         if v is not None or k not in flat:
             flat[k] = v
     return flat
+
+
+def _is_optical_gate_rejected(eval_data: Optional[Dict[str, Any]]) -> bool:
+    """Return True if FrameSense optical gate status indicates REJECTED (fail-closed)."""
+    if not isinstance(eval_data, dict):
+        return False
+    candidates = [eval_data]
+    nested_diag = eval_data.get("diagnostics")
+    if isinstance(nested_diag, dict):
+        candidates.append(nested_diag)
+    for obj in candidates:
+        if str(obj.get("tier") or "").strip().upper() == "REJECTED":
+            return True
+        if str(obj.get("pest_screening_status") or "").strip().upper() == "REJECTED":
+            return True
+        if str(obj.get("resolution_mode") or "").strip().lower() == "rejected":
+            return True
+        if obj.get("gate_passed") is False:
+            return True
+    return False
+
+
+def _is_insufficient_resolution_pest_blocked(
+    jl_rule: Optional[Dict[str, Any]],
+    flat_data: Dict[str, Any],
+) -> bool:
+    """Fail closed when `INSUFFICIENT_RESOLUTION` meets a JsonLogic rule referencing pest vars."""
+    if jl_rule is None:
+        return False
+    pest_status = str(flat_data.get("pest_screening_status") or "").strip().upper()
+    if pest_status != "INSUFFICIENT_RESOLUTION":
+        return False
+    try:
+        try:
+            from api._ceba_jsonlogic import FRAMESENSE_PEST_SCREENING_VARS, rule_references_vars
+        except ImportError:
+            from _ceba_jsonlogic import FRAMESENSE_PEST_SCREENING_VARS, rule_references_vars  # type: ignore
+        return bool(rule_references_vars(jl_rule, FRAMESENSE_PEST_SCREENING_VARS))
+    except Exception:
+        return False
 
 
 def _evaluate_recipe_jsonlogic(
@@ -1481,13 +1624,21 @@ def evaluate_recipe_against_context(
         pressure_hpa = _safe_float(wx.get("pressureHpa") if wx.get("pressureHpa") is not None else (hourly.get("latestPressureMslHpa") if hourly.get("latestPressureMslHpa") is not None else ev.get("pressure_msl_hpa")))
         pressure_atm = _safe_float(wx.get("pressureAtm") if wx.get("pressureAtm") is not None else (hourly.get("latestPressureAtm") if hourly.get("latestPressureAtm") is not None else ev.get("pressure_atm")))
 
-        if temp is None and wind is None and precip is None and pressure_hpa is None and pressure_atm is None:
-            return False, "missing_ground_truth", ""
-
         apiary_name = wx.get("apiaryName") or (
             (ctx.get("apiaries") or [{}])[0].get("name") if ctx.get("apiaries") else "Primary Apiary"
         )
         if jl_rule is not None:
+            if (
+                temp is None
+                and wind is None
+                and precip is None
+                and pressure_hpa is None
+                and pressure_atm is None
+                and not wx
+                and not hourly
+                and not ev
+            ):
+                return False, "missing_ground_truth", ""
             flat_data = _build_jsonlogic_eval_data(ctx)
             matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
             if not matched_jl:
@@ -1515,6 +1666,9 @@ def evaluate_recipe_against_context(
                     "• *IoT Hardware Sensors*: Not linked yet (live weather grounded)."
                 )
             return True, "jsonlogic_matched", msg
+
+        if temp is None and wind is None and precip is None and pressure_hpa is None and pressure_atm is None:
+            return False, "missing_ground_truth", ""
 
         reasons: List[str] = []
         w_gte = _safe_float(cond.get("wind_kph_gte"))
@@ -1576,9 +1730,16 @@ def evaluate_recipe_against_context(
         return True, "weather_threshold_matched", msg
 
     if trigger == "forage_dearth":
+        resolved_diag = _resolve_media_diagnostic(ctx)
+        if _is_optical_gate_rejected(resolved_diag) or _is_optical_gate_rejected(ev):
+            return False, "optical_gate_rejected", ""
         # Evaluate JsonLogic rules across forage_dearth whenever `cond["jsonlogic"]` / `jsonlogic_json` is defined
         if jl_rule is not None:
             flat_data = _build_jsonlogic_eval_data(ctx)
+            if _is_optical_gate_rejected(flat_data):
+                return False, "optical_gate_rejected", ""
+            if _is_insufficient_resolution_pest_blocked(jl_rule, flat_data):
+                return False, "insufficient_resolution", ""
             has_forage_data = bool(ev) or any(
                 flat_data.get(k) is not None
                 for k in ("ndvi", "forage_dearth_risk", "bloom_stage", "weight_delta_24h_kg", "weight_drop_24h_kg", "foraging_activity_index")
@@ -1740,14 +1901,27 @@ def evaluate_recipe_against_context(
         return True, "hourly_datapoint_matched", msg
 
     if trigger == "webhook_event":
-        if not ev:
+        resolved_diag = _resolve_media_diagnostic(ctx)
+        if not ev and not resolved_diag:
             return False, "no_webhook_event", ""
+        if _is_optical_gate_rejected(resolved_diag) or _is_optical_gate_rejected(ev):
+            return False, "optical_gate_rejected", ""
         if jl_rule is not None:
             flat_data = _build_jsonlogic_eval_data(ctx)
+            if _is_optical_gate_rejected(flat_data):
+                return False, "optical_gate_rejected", ""
+            if _is_insufficient_resolution_pest_blocked(jl_rule, flat_data):
+                return False, "insufficient_resolution", ""
             matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
             if not matched_jl:
                 return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
-            summary = str(ev.get("message") or ev.get("summary") or ev.get("event_type") or "JsonLogic rule matched").strip()
+            summary = str(
+                ev.get("message")
+                or ev.get("summary")
+                or ev.get("event_type")
+                or (resolved_diag or {}).get("pest_screening_status")
+                or "JsonLogic rule matched"
+            ).strip()
             msg = (
                 f"⚡ *CEBA Recipe Triggered — {recipe.get('name', 'Automation')}*\n"
                 f"• *Event*: {summary}\n"
@@ -1772,6 +1946,8 @@ def evaluate_recipe_against_context(
         diag = _resolve_media_diagnostic(ctx)
         if not diag:
             return False, "missing_ground_truth", ""
+        if _is_optical_gate_rejected(diag):
+            return False, "optical_gate_rejected", ""
 
         modality = str(diag.get("modality") or diag.get("source") or diag.get("engine") or "").strip().lower()
         if trigger == "vision_pathology" and any(k in modality for k in ("audio", "acoustic", "edgesound")):
@@ -1792,10 +1968,19 @@ def evaluate_recipe_against_context(
 
         if jl_rule is not None:
             flat_data = _build_jsonlogic_eval_data(ctx)
+            if _is_optical_gate_rejected(flat_data):
+                return False, "optical_gate_rejected", ""
+            if _is_insufficient_resolution_pest_blocked(jl_rule, flat_data):
+                return False, "insufficient_resolution", ""
             matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
             if not matched_jl:
                 return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
         else:
+            if (
+                str(diag.get("pest_screening_status") or "").strip().upper() == "INSUFFICIENT_RESOLUTION"
+                and cond.get("pathologies")
+            ):
+                return False, "insufficient_resolution", ""
             if "min_confidence" in cond and confidence is not None:
                 try:
                     if float(confidence) < float(cond["min_confidence"]):
