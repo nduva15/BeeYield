@@ -1,0 +1,42 @@
+# =============================================================================
+# FrameSense v2 Pass 1 — 8-Class Comb Cells Dataset & Training Config
+# Architecture: YOLO11n-P2 at imgsz=1280 on original RGB (CLAHE disabled to
+# preserve natural honey/nectar/larvae color-luminance cues).
+# =============================================================================
+
+path: data/framesense_cells
+train: images/train
+val: images/val
+test: images/test
+model: ml/configs/yolo11n-p2.yaml
+
+nc: 8
+names:
+  0: capped_worker_brood
+  1: capped_honey
+  2: open_larvae
+  3: nectar
+  4: eggs
+  5: bee_bread_pollen
+  6: drone_brood
+  7: empty_cell
+
+imgsz: 1280
+conf: 0.30
+iou: 0.50
+clahe: false
+
+split_governance:
+  strategy: hive_grouped_stratified_721
+  group_keys:
+    - hive_id
+    - inspection_date
+  ratios:
+    train: 0.70
+    val: 0.20
+    test: 0.10
+
+export:
+  format: onnx
+  opset: 17
+  simplify: true

@@ -5478,14 +5478,15 @@ async def process_inbound_whatsapp_message(
             outbound_meta["triage_ref_id"] = ref_id
         try:
             try:
-                from api._active_learning_edge import record_whatsapp_triage_verdict
+                from api._active_learning_edge import _is_valid_uuid, record_whatsapp_triage_verdict
             except ImportError:
-                from _active_learning_edge import record_whatsapp_triage_verdict  # type: ignore
+                from _active_learning_edge import _is_valid_uuid, record_whatsapp_triage_verdict  # type: ignore
+            triage_decision_id = ref_id if (ref_id and _is_valid_uuid(ref_id)) else None
             triage_receipt = await record_whatsapp_triage_verdict(
                 user_id=user_id,
                 phone=phone,
                 verdict=triage_verdict,
-                decision_id=ref_id,
+                decision_id=triage_decision_id,
                 sample_id=ref_id,
                 has_acoustic=(triage_verdict in ("swarm_confirmed", "abscond_confirmed")),
                 verified_label=triage_label,

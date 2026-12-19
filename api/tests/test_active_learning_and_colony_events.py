@@ -12,7 +12,8 @@ from __future__ import annotations
 import ast
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Set, Tuple
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -37,8 +38,62 @@ from api._whatsapp_ceba import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+MIGRATION_PRD15_16 = (
+    REPO_ROOT
+    / "supabase"
+    / "migrations"
+    / "20261219180000_prd15_prd16_framesense_swarm_shadow_triage.sql"
+)
 TEST_USER_ID = "11111111-1111-4111-8111-111111111111"
+TEST_DECISION_UUID = "22222222-2222-4222-8222-222222222222"
 SPOOFED_USER_ID = "99999999-9999-4999-8999-999999999999"
+
+
+def _parse_colony_event_logs_ddl() -> Tuple[Set[str], Set[str], Dict[str, Set[str]]]:
+    """Parse columns, NOT NULL cols without DEFAULT, and CHECK enums directly from SQL DDL."""
+    sql = MIGRATION_PRD15_16.read_text(encoding="utf-8")
+    m = re.search(
+        r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.colony_event_logs\s*\((.*?)\);\s*\n",
+        sql,
+        re.DOTALL | re.IGNORECASE,
+    )
+    assert m is not None, "Could not locate CREATE TABLE public.colony_event_logs in migration"
+    block = m.group(1)
+
+    # Split top-level comma-separated definitions (respecting parentheses)
+    items: List[str] = []
+    depth = 0
+    buf: List[str] = []
+    for ch in block:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            items.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    if "".join(buf).strip():
+        items.append("".join(buf).strip())
+
+    columns: Set[str] = set()
+    required_not_null: Set[str] = set()
+    check_enums: Dict[str, Set[str]] = {}
+    for raw_item in items:
+        item = " ".join(raw_item.split())
+        if not item or item.upper().startswith(("CONSTRAINT ", "PRIMARY KEY", "UNIQUE ", "CHECK ")):
+            continue
+        col_name = item.split()[0]
+        columns.add(col_name)
+        item_up = item.upper()
+        if "NOT NULL" in item_up and "DEFAULT " not in item_up:
+            required_not_null.add(col_name)
+        cm = re.search(r"CHECK\s*\(\s*" + re.escape(col_name) + r"\s+IN\s*\(([^)]+)\)\s*\)", item, re.IGNORECASE)
+        if cm:
+            vals = set(re.findall(r"'([^']+)'", cm.group(1)))
+            check_enums[col_name] = vals
+    return columns, required_not_null, check_enums
 
 
 class _FakeResponse:
@@ -60,10 +115,12 @@ class _FakeAsyncClient:
         *,
         get_rows: List[Dict[str, Any]] | None = None,
         status_by_table: Dict[str, int] | None = None,
+        patch_response_override: Any = ...,
     ):
         self._calls = calls
         self._get_rows = get_rows if get_rows is not None else []
         self._status_by_table = status_by_table or {}
+        self._patch_response_override = patch_response_override
 
     async def __aenter__(self) -> "_FakeAsyncClient":
         return self
@@ -89,6 +146,8 @@ class _FakeAsyncClient:
     ) -> _FakeResponse:
         self._calls.append({"method": "PATCH", "url": url, "headers": headers or {}, "json": json})
         code = self._status_for(url)
+        if self._patch_response_override is not ...:
+            return _FakeResponse(code, self._patch_response_override if 200 <= code < 300 else {"error": "err"})
         return _FakeResponse(code, [json] if 200 <= code < 300 and json else {"error": "err"})
 
     async def post(
@@ -257,6 +316,60 @@ def test_verify_blocks_auto_promote_from_untrusted_sources(monkeypatch: pytest.M
     assert "PRD-08" in resp.json()["detail"]
 
 
+def test_verify_cross_tenant_empty_patch_returns_404(monkeypatch: pytest.MonkeyPatch):
+    calls: List[Dict[str, Any]] = []
+    monkeypatch.setattr(al_mod, "_beeyield_supabase_creds", lambda: ("https://sb.test", "anon", "service"))
+    monkeypatch.setattr(
+        al_mod.httpx,
+        "AsyncClient",
+        lambda timeout=10.0: _FakeAsyncClient(calls, patch_response_override=[]),
+    )
+    client = _make_al_client(monkeypatch, authed=True)
+    resp = client.post(
+        "/api/v1/active-learning/verify",
+        json={"sample_id": "other-users-sample", "verdict": "confirmed"},
+    )
+    assert resp.status_code == 404
+    assert "not found" in resp.json()["detail"].lower()
+    assert len(calls) == 1
+    assert f"user_id=eq.{TEST_USER_ID}" in calls[0]["url"]
+
+
+@pytest.mark.parametrize("falsy_val", ["false", "0", "no", "", None, False, 0])
+def test_verify_strict_bool_auto_promote_falsy_allowed(monkeypatch: pytest.MonkeyPatch, falsy_val: Any):
+    calls: List[Dict[str, Any]] = []
+    monkeypatch.setattr(al_mod, "_beeyield_supabase_creds", lambda: ("https://sb.test", "anon", "service"))
+    monkeypatch.setattr(al_mod.httpx, "AsyncClient", lambda timeout=10.0: _FakeAsyncClient(calls))
+    client = _make_al_client(monkeypatch, authed=True)
+    resp = client.post(
+        "/api/v1/active-learning/verify",
+        json={
+            "sample_id": "s-ok",
+            "verdict": "confirmed",
+            "source": "framesense",
+            "auto_promote": falsy_val,
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["persisted"] is True
+
+
+@pytest.mark.parametrize("truthy_val", ["true", "1", "yes", True, 1])
+def test_verify_strict_bool_auto_promote_truthy_blocked(monkeypatch: pytest.MonkeyPatch, truthy_val: Any):
+    client = _make_al_client(monkeypatch, authed=True)
+    resp = client.post(
+        "/api/v1/active-learning/verify",
+        json={
+            "sample_id": "s-block",
+            "verdict": "confirmed",
+            "source": "framesense",
+            "auto_promote": truthy_val,
+        },
+    )
+    assert resp.status_code == 400
+    assert "PRD-08" in resp.json()["detail"]
+
+
 def test_enqueue_ignores_spoofed_user_id_and_respects_uncertainty_band(monkeypatch: pytest.MonkeyPatch):
     calls: List[Dict[str, Any]] = []
     monkeypatch.setattr(al_mod, "_beeyield_supabase_creds", lambda: ("https://sb.test", "anon", "service"))
@@ -325,7 +438,7 @@ async def test_record_whatsapp_triage_verdict_updates_all_tables_and_handles_par
         user_id=TEST_USER_ID,
         phone="+254700000001",
         verdict="swarm_confirmed",
-        decision_id="dec-1",
+        decision_id=TEST_DECISION_UUID,
         sample_id="samp-1",
         hive_id=TEST_USER_ID,
         hive_name="KIB-001",
@@ -344,6 +457,90 @@ async def test_record_whatsapp_triage_verdict_updates_all_tables_and_handles_par
     assert "active_learning_samples" in res["tables_updated"]
     assert "acoustic_ground_truth_labels" in res["tables_updated"]
     assert any("colony_event_logs:HTTP 404" in e for e in res["errors"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict,expected_event_type", [("swarm_confirmed", "swarm_departed"), ("abscond_confirmed", "absconding_event")])
+async def test_record_whatsapp_triage_verdict_colony_event_logs_matches_sql_ddl(
+    monkeypatch: pytest.MonkeyPatch,
+    verdict: str,
+    expected_event_type: str,
+):
+    columns, required_not_null, check_enums = _parse_colony_event_logs_ddl()
+    calls: List[Dict[str, Any]] = []
+    monkeypatch.setattr(al_mod, "_beeyield_supabase_creds", lambda: ("https://sb.test", "anon", "service"))
+    monkeypatch.setattr(al_mod.httpx, "AsyncClient", lambda timeout=8.0: _FakeAsyncClient(calls))
+
+    res = await record_whatsapp_triage_verdict(
+        user_id=TEST_USER_ID,
+        phone="+254700000001",
+        verdict=verdict,
+        decision_id=TEST_DECISION_UUID,
+        sample_id="samp-ddl-1",
+        hive_id=None,
+        apiary_id=None,
+        hive_name="KIB-007",
+        has_acoustic=False,
+        notes="DDL parity test",
+    )
+    assert res["ok"] is True
+    assert "colony_event_logs" in res["tables_updated"]
+    cel_calls = [c for c in calls if "/rest/v1/colony_event_logs" in c["url"]]
+    assert len(cel_calls) == 1
+    payload = cel_calls[0]["json"]
+
+    unknown_keys = set(payload.keys()) - columns
+    assert not unknown_keys, f"Non-existent colony_event_logs columns emitted: {unknown_keys}"
+    missing_required = {col for col in required_not_null if payload.get(col) is None or payload.get(col) == ""}
+    assert not missing_required, f"Missing required NOT NULL columns: {missing_required}"
+    assert payload["event_type"] == expected_event_type
+    assert payload["event_type"] in check_enums["event_type"]
+    assert payload["capture_channel"] in check_enums["capture_channel"]
+    if expected_event_type == "absconding_event":
+        assert payload.get("absconding_trigger") in check_enums["absconding_trigger"]
+    assert "KIB-007" in payload["notes"]
+    assert verdict in payload["notes"]
+    assert TEST_DECISION_UUID in payload["notes"]
+
+
+@pytest.mark.asyncio
+async def test_non_uuid_ref_id_skips_fusion_decisions_patch(monkeypatch: pytest.MonkeyPatch):
+    calls: List[Dict[str, Any]] = []
+    monkeypatch.setattr(al_mod, "_beeyield_supabase_creds", lambda: ("https://sb.test", "anon", "service"))
+    monkeypatch.setattr(al_mod.httpx, "AsyncClient", lambda timeout=8.0: _FakeAsyncClient(calls))
+
+    res = await record_whatsapp_triage_verdict(
+        user_id=TEST_USER_ID,
+        phone="+254700000001",
+        verdict="false_alarm",
+        decision_id="sample-abc-123",
+        sample_id="sample-abc-123",
+    )
+    assert res["ok"] is True
+    assert "fusion_decisions" not in res["tables_attempted"]
+    assert "active_learning_samples" in res["tables_updated"]
+    assert not any("/rest/v1/fusion_decisions" in c["url"] for c in calls)
+
+    # Also test end-to-end WhatsApp callback with non-UUID ref_id
+    phone = "+254712345680"
+    _MEM_SETTINGS_BY_USER[TEST_USER_ID] = {
+        "user_id": TEST_USER_ID,
+        "phone_e164": phone,
+        "enabled": True,
+        "phone_verified": True,
+        "preferred_language": "en",
+    }
+    calls.clear()
+    monkeypatch.setattr(wa_mod, "send_whatsapp_text", lambda *args, **kwargs: _async_ok())
+    out = await process_inbound_whatsapp_message(
+        phone_raw=phone,
+        text="False Alarm",
+        provider="meta",
+        interactive_id="triage_false_alarm:sample-abc-123",
+    )
+    assert out["ok"] is True
+    assert not any("/rest/v1/fusion_decisions" in c["url"] for c in calls)
+    assert any("/rest/v1/active_learning_samples?sample_id=eq.sample-abc-123" in c["url"] for c in calls)
 
 
 # ---------------------------------------------------------------------------
@@ -377,17 +574,31 @@ def test_parse_compound_field_log_colony_events_en_and_sw():
     res_en_swarm = parse_compound_field_log("Swarm left Hive 6 at noon")
     assert any(e["event_type"] == "swarm_departed" for e in res_en_swarm["colony_events"])
 
-    # Absconding triggers: ants, dearth, heat, predator
-    for text, expected_trigger in [
-        ("Hive 2 absconded due to siafu ants", "ants"),
-        ("Bees abandoned Hive 7 because of dearth and drought", "dearth"),
-        ("Hive 8 absconded from extreme heat", "heat"),
-        ("Nyuki wamehama mzinga 9 kwa sababu ya nyegere predator", "predator"),
+    # Absconding triggers mapped strictly to public.colony_event_logs.absconding_trigger CHECK enum
+    _, _, check_enums = _parse_colony_event_logs_ddl()
+    valid_sql_triggers = check_enums["absconding_trigger"]
+    for text, expected_trigger, expected_raw_kw in [
+        ("Hive 2 absconded due to siafu ants", "ants", "siafu"),
+        ("Bees abandoned Hive 7 because of dearth and drought", "dearth", "dearth"),
+        ("Hive 8 absconded from extreme heat", "heat_stress", "heat"),
+        ("Nyuki wamehama mzinga 8 kwa sababu ya joto", "heat_stress", "joto"),
+        ("Nyuki wamehama mzinga 9 kwa sababu ya nyegere predator", "honey_badger", "nyegere"),
+        ("Hive 10 absconded due to wasps", "wasp_hornet", "wasps"),
+        ("Hive 11 absconded because of lack of water", "water_deficit", "water"),
+        ("Hive 12 absconded due to small hive beetle", "shb", "small hive beetle"),
+        ("Hive 13 absconded after pesticide spray", "pesticide", "pesticide"),
+        ("Hive 14 absconded after disturbance during inspection", "disturbance_inspection", "disturbance"),
+        ("Hive 15 absconded because of wax moth", "unknown", "wax moth"),
+        ("Hive 16 absconded due to varroa mites", "unknown", "varroa"),
+        ("Hive 17 absconded due to predator attack", "unknown", "predator"),
     ]:
         parsed = parse_compound_field_log(text)
         abs_events = [e for e in parsed["colony_events"] if e["event_type"] == "absconding_event"]
         assert abs_events, f"Expected absconding_event for: {text}"
-        assert abs_events[0]["absconding_trigger"] == expected_trigger
+        trig = abs_events[0]["absconding_trigger"]
+        assert trig in valid_sql_triggers, f"Trigger {trig!r} violates SQL CHECK enum {valid_sql_triggers}"
+        assert trig == expected_trigger, f"For {text!r}, expected {expected_trigger!r}, got {trig!r}"
+        assert abs_events[0].get("raw_trigger_keyword") == expected_raw_kw
 
 
 # ---------------------------------------------------------------------------
@@ -397,11 +608,11 @@ def test_parse_compound_field_log_colony_events_en_and_sw():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "interactive_id,expected_verdict,expected_substr",
+    "interactive_id,expected_verdict,expected_substr,expected_decision_id,expected_sample_id",
     [
-        ("triage_swarm_ok:dec-101", "swarm_confirmed", "swarm"),
-        ("triage_abscond_ok:dec-102", "abscond_confirmed", "absconding"),
-        ("triage_false_alarm:dec-103", "false_alarm", "false alarm"),
+        (f"triage_swarm_ok:{TEST_DECISION_UUID}", "swarm_confirmed", "swarm", TEST_DECISION_UUID, TEST_DECISION_UUID),
+        ("triage_abscond_ok:sample-abs-102", "abscond_confirmed", "absconding", None, "sample-abs-102"),
+        ("triage_false_alarm:dec-103", "false_alarm", "false alarm", None, "dec-103"),
     ],
 )
 async def test_whatsapp_triage_buttons_invoke_record_verdict(
@@ -409,6 +620,8 @@ async def test_whatsapp_triage_buttons_invoke_record_verdict(
     interactive_id: str,
     expected_verdict: str,
     expected_substr: str,
+    expected_decision_id: str | None,
+    expected_sample_id: str,
 ):
     phone = "+254712345678"
     _MEM_SETTINGS_BY_USER[TEST_USER_ID] = {
@@ -439,7 +652,8 @@ async def test_whatsapp_triage_buttons_invoke_record_verdict(
     assert len(captured) == 1
     assert captured[0]["verdict"] == expected_verdict
     assert captured[0]["user_id"] == TEST_USER_ID
-    assert captured[0]["decision_id"] == interactive_id.split(":", 1)[1]
+    assert captured[0]["decision_id"] == expected_decision_id
+    assert captured[0]["sample_id"] == expected_sample_id
     outbound_rows = [m for m in _MEM_MESSAGES if m.get("direction") == "outbound"]
     assert outbound_rows, "Expected outbound WhatsApp message recorded"
     assert outbound_rows[-1]["metadata"]["triage_persistence"]["ok"] is True
@@ -514,6 +728,7 @@ def test_apisense_sync_manager_has_no_hardcoded_dates_or_tz_stripping():
     "rel_path",
     [
         "api/_active_learning_edge.py",
+        "api/_ceba_field_scheduler.py",
         "api/_whatsapp_ceba.py",
     ],
 )

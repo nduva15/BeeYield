@@ -161,15 +161,22 @@ def _coerce_dhash_int(raw: Any) -> Optional[int]:
     if raw is None or isinstance(raw, bool):
         return None
     if isinstance(raw, int):
-        return int(raw)
+        val = int(raw)
+        return val if 0 <= val < (1 << 64) else None
     if isinstance(raw, str):
         text = raw.strip().lower()
         if not text:
             return None
         try:
-            return int(text, 16) if text.startswith("0x") or any(c in text for c in "abcdef") else int(text)
+            is_hex = (
+                text.startswith("0x")
+                or (len(text) == 16 and all(c in "0123456789abcdef" for c in text))
+                or any(c in text for c in "abcdef")
+            )
+            val = int(text, 16) if is_hex else int(text, 10)
         except ValueError:
             return None
+        return val if 0 <= val < (1 << 64) else None
     return None
 
 

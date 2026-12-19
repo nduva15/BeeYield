@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: framesense-v2
+  namespace: beeyield
+  labels:
+    app: framesense-v2
+    tier: vision
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: framesense-v2
+  template:
+    metadata:
+      labels:
+        app: framesense-v2
+        tier: vision
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: framesense-v2
+        image: beeyield-backend:latest
+        imagePullPolicy: IfNotPresent
+        command:
+        - uvicorn
+        - app.vision.service:app
+        - --host
+        - "0.0.0.0"
+        - --port
+        - "8000"
+        ports:
+        - containerPort: 8000
+          name: http
+          protocol: TCP
+        env:
+        - name: PYTHONPATH
+          value: "/app"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: FRAMESENSE_CACHE_DIR
+          value: "/var/cache/framesense"
+        - name: FRAMESENSE_INTERNAL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: framesense-secrets
+              key: FRAMESENSE_INTERNAL_TOKEN
+              optional: true
+        - name: FRAMESENSE_S3_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: beeyield-config
+              key: FRAMESENSE_S3_BUCKET
+              optional: true
+        volumeMounts:
+        - name: framesense-cache
+          mountPath: /var/cache/framesense
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: framesense-cache
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: framesense-v2
+  namespace: beeyield
+  labels:
+    app: framesense-v2
+    tier: vision
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: framesense-v2

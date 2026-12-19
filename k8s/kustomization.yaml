@@ -17,6 +17,8 @@ resources:
 - redis-deployment.yaml
 - frontend-deployment.yaml
 - backend-deployment.yaml
+- framesense-deployment.yaml
+- framesense-apisix-route.yaml
 - services.yaml
 - ingress.yaml
 - hpa.yaml

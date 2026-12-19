@@ -1,0 +1,52 @@
+# =============================================================================
+# FrameSense v2 Pass 3 — 6-Class Issues, Pests & Queen Markers Config
+# Architecture: YOLO11n-P2 at imgsz=640 on 20%-overlapping 640x640 SAHI tiles
+# with hybrid raw+CLAHE training and CLAHE-only val/test evaluation.
+# =============================================================================
+
+path: data/framesense_issues
+train: images/train
+val: images/val
+test: images/test
+model: ml/configs/yolo11n-p2.yaml
+
+nc: 6
+names:
+  0: varroa_mite
+  1: deformed_wing_bee
+  2: abnormal_larva
+  3: queen_cup
+  4: capped_queen_cell
+  5: queen_bee
+
+imgsz: 640
+conf: 0.35
+iou: 0.45
+clahe: true
+tile_size: 640
+overlap_ratio: 0.20
+
+split_governance:
+  strategy: hive_grouped_stratified_721
+  group_keys:
+    - hive_id
+    - inspection_date
+  ratios:
+    train: 0.70
+    val: 0.20
+    test: 0.10
+  stratify_priority_labels:
+    - varroa_mite
+    - deformed_wing_bee
+    - capped_queen_cell
+
+tiling:
+  tile_size: 640
+  overlap_ratio: 0.20
+  empty_tile_keep_prob: 0.15
+  min_box_overlap_ratio: 0.40
+
+export:
+  format: onnx
+  opset: 17
+  simplify: true

@@ -84,6 +84,19 @@ def _sanitize_text(value: Any, max_len: int = 500) -> str:
     return str(value).strip()[:max_len]
 
 
+def _parse_strict_bool(value: Any) -> bool:
+    """Parse boolean strictly so strings like 'false', '0', 'no', '' evaluate to False."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            return False
+        return value == 1
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return False
+
+
 def _parse_finite_float(value: Any) -> Tuple[Optional[float], bool]:
     """Parse value into a finite float. Returns (None, True) for None, (None, False) for NaN/Inf/invalid."""
     if value is None or value == "":
@@ -214,6 +227,7 @@ async def record_whatsapp_triage_verdict(
     sample_id: Optional[str] = None,
     hive_id: Optional[str] = None,
     hive_name: Optional[str] = None,
+    apiary_id: Optional[str] = None,
     has_acoustic: bool = False,
     verified_label: Optional[str] = None,
     notes: Optional[str] = None,
@@ -233,6 +247,7 @@ async def record_whatsapp_triage_verdict(
     clean_sample_id = _sanitize_text(sample_id, 128) if sample_id else ""
     clean_hive_id = _sanitize_text(hive_id, 128) if hive_id else ""
     clean_hive_name = _sanitize_text(hive_name, 128) if hive_name else ""
+    clean_apiary_id = _sanitize_text(apiary_id, 128) if apiary_id else ""
     now_iso = datetime.now(timezone.utc).isoformat()
 
     tables_attempted: List[str] = []
@@ -257,7 +272,8 @@ async def record_whatsapp_triage_verdict(
 
     async with httpx.AsyncClient(timeout=8.0) as client:
         # 1. fusion_decisions (farmer_verdict, verdict_source="whatsapp", verdict_at)
-        if clean_decision_id:
+        # Guard UUID syntax to avoid Postgres 22P02 when ref_id is a TEXT sample_id.
+        if clean_decision_id and _is_valid_uuid(clean_decision_id):
             tables_attempted.append("fusion_decisions")
             try:
                 resp = await client.patch(
@@ -331,24 +347,33 @@ async def record_whatsapp_triage_verdict(
                 errors.append(f"acoustic_ground_truth_labels:{type(exc).__name__}")
 
         # 4. colony_event_logs (for swarm_confirmed / abscond_confirmed)
+        # Strictly aligned with public.colony_event_logs DDL in
+        # supabase/migrations/20261219180000_prd15_prd16_framesense_swarm_shadow_triage.sql
         if norm_verdict in ("swarm_confirmed", "abscond_confirmed"):
             tables_attempted.append("colony_event_logs")
             try:
                 event_type = "swarm_departed" if norm_verdict == "swarm_confirmed" else "absconding_event"
+                note_parts: List[str] = [clean_notes or f"Confirmed via WhatsApp triage ({norm_verdict})"]
+                if clean_hive_name:
+                    note_parts.append(f"hive_name={clean_hive_name}")
+                note_parts.append(f"verdict={norm_verdict}")
+                if resolved_label:
+                    note_parts.append(f"label={resolved_label}")
+                if clean_decision_id:
+                    note_parts.append(f"decision_id={clean_decision_id}")
+                if clean_sample_id and clean_sample_id != clean_decision_id:
+                    note_parts.append(f"sample_id={clean_sample_id}")
                 event_payload: Dict[str, Any] = {
                     "user_id": clean_uid,
-                    "hive_id": clean_hive_id or None,
-                    "hive_name": clean_hive_name or clean_hive_id or "Apiary",
+                    "hive_id": clean_hive_id or "unassigned",
+                    "apiary_id": clean_apiary_id or "unassigned",
                     "event_type": event_type,
-                    "source": "whatsapp_triage",
-                    "verdict": norm_verdict,
-                    "verified_label": resolved_label,
-                    "notes": clean_notes or f"Confirmed via WhatsApp triage ({norm_verdict})",
-                    "phone_e164": _sanitize_text(phone, 32) or None,
-                    "decision_id": clean_decision_id or None,
-                    "sample_id": clean_sample_id or None,
-                    "occurred_at": now_iso,
+                    "capture_channel": "whatsapp_button",
+                    "observed_at": now_iso,
+                    "notes": " | ".join(note_parts)[:1000],
                 }
+                if event_type == "absconding_event":
+                    event_payload["absconding_trigger"] = "unknown"
                 resp = await client.post(
                     f"{base_url}/rest/v1/colony_event_logs",
                     headers=headers,
@@ -483,7 +508,7 @@ def register_active_learning_routes(app: FastAPI) -> None:
             )
 
         source = _sanitize_text(body.get("source"), 64).lower()
-        auto_promote = bool(body.get("auto_promote") or body.get("autoPromote"))
+        auto_promote = _parse_strict_bool(body.get("auto_promote")) or _parse_strict_bool(body.get("autoPromote"))
         if auto_promote and (not source or source in UNTRUSTED_AUTO_PROMOTION_SOURCES):
             return JSONResponse(
                 status_code=400,
@@ -555,6 +580,16 @@ def register_active_learning_routes(app: FastAPI) -> None:
                         json=patch_payload,
                     )
                 if 200 <= resp.status_code < 300:
+                    try:
+                        rows = resp.json()
+                    except Exception:
+                        rows = None
+                    if not isinstance(rows, list) or len(rows) == 0:
+                        return JSONResponse(
+                            status_code=404,
+                            content={"detail": "Active learning sample not found for this account"},
+                            headers=cors,
+                        )
                     persisted = True
                     storage_status = "persisted"
                 else:

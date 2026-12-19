@@ -1,0 +1,40 @@
+apiVersion: apisix.apache.org/v2
+kind: ApisixTls
+metadata:
+  name: framesense-v2-tls
+  namespace: beeyield
+  labels:
+    app: framesense-v2
+spec:
+  hosts:
+  - vision.beeyield.com
+  secret:
+    name: framesense-v2-tls
+    namespace: beeyield
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata:
+  name: framesense-v2-route
+  namespace: beeyield
+  labels:
+    app: framesense-v2
+spec:
+  http:
+  - name: framesense-analyze-comb
+    match:
+      hosts:
+      - vision.beeyield.com
+      paths:
+      - /v1/analyze/comb
+      - /v1/inspections/*
+      methods:
+      - GET
+      - POST
+    backends:
+    - serviceName: framesense-v2
+      servicePort: 80
+    timeout:
+      connect: "5s"
+      send: "15s"
+      read: "15s"

@@ -18,7 +18,7 @@ import logging
 import math
 import re
 import secrets
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
 import uuid
 
@@ -81,6 +81,27 @@ SWARMING_ACOUSTIC_EVENTS: List[str] = [
     "swarm_prep",
     "prime_swarm_excitation",
 ]
+
+FRAMESENSE_PEST_SCREENING_VARS = frozenset(
+    {
+        "varroa_per_100_bees",
+        "varroa_mites_per_100",
+        "varroa_mite_count",
+        "deformed_wing_bee_count",
+        "abnormal_larva_count",
+        "pathology",
+        "eggs",
+    }
+)
+
+_FRAMESENSE_DOTTED_PEST_SUFFIXES: Tuple[Tuple[str, str], ...] = (
+    ("issues.varroa_mite.per_100_bees", "varroa_per_100_bees"),
+    ("issues.varroa_mite.count", "varroa_mite_count"),
+    ("issues.counts.varroa_mite", "varroa_mite_count"),
+    ("issues.counts.deformed_wing_bee", "deformed_wing_bee_count"),
+    ("issues.counts.abnormal_larva", "abnormal_larva_count"),
+    ("cell_counts.eggs", "eggs"),
+)
 
 _MEM_SHARED_PACKS: Dict[str, Dict[str, Any]] = {}
 _MEM_STARTER_CLONE_COUNTS: Dict[str, int] = {}
@@ -1039,21 +1060,108 @@ def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
 
     # 6. Varroa mites
     varroa_m = re.search(
-        r"varroa(?:\s+mites?)?(?:\s+per\s+100(?:\s+bees)?)?\s*(?:exceeds?|above|over|reaches?|>=|>)\s*(\d+(?:\.\d+)?)",
+        r"varroa(?:_per_100_bees|_mites_per_100|\s+mites?)?(?:\s+per\s+100(?:\s+bees)?)?\s*(?:exceeds?|above|over|reaches?|>=|>)\s*(\d+(?:\.\d+)?)",
         low,
     )
     if varroa_m or "varroa" in low:
         v_val = float(varroa_m.group(1)) if varroa_m else 3.0
-        event_clauses.append(
-            {
-                "or": [
-                    {">=": [{"var": "varroa_mites_per_100"}, v_val]},
-                    {"in": [{"var": "pathology"}, ["varroa", "varroa_mite"]]},
-                ]
-            }
-        )
+        if varroa_m:
+            event_clauses.append(
+                {
+                    "or": [
+                        {">=": [{"var": "varroa_per_100_bees"}, v_val]},
+                        {">=": [{"var": "varroa_mites_per_100"}, v_val]},
+                    ]
+                }
+            )
+        else:
+            event_clauses.append(
+                {
+                    "or": [
+                        {">=": [{"var": "varroa_mites_per_100"}, v_val]},
+                        {">=": [{"var": "varroa_per_100_bees"}, v_val]},
+                        {"in": [{"var": "pathology"}, ["varroa", "varroa_mite"]]},
+                    ]
+                }
+            )
         condition_json["varroa_mites_per_100_gte"] = v_val
+        condition_json["varroa_per_100_bees_gte"] = v_val
         detected_signals.append("varroa")
+
+    # 6b. FrameSense comb / swarm / brood / food store signals
+    queen_cup_m = re.search(
+        r"queen\s+cups?(?:\s*(?:>=|>|exceeds?|above|over|reaches?|at\s+least)\s*(\d+(?:\.\d+)?))?",
+        low,
+    )
+    if queen_cup_m:
+        cup_val = int(float(queen_cup_m.group(1))) if queen_cup_m.group(1) else 1
+        event_clauses.append({">=": [{"var": "queen_cup_count"}, cup_val]})
+        condition_json["queen_cup_count_gte"] = cup_val
+        detected_signals.append("queen_cups")
+
+    capped_qc_m = re.search(
+        r"capped\s+queen\s+cells?(?:\s*(?:>=|>|exceeds?|above|over|reaches?|at\s+least)\s*(\d+(?:\.\d+)?))?",
+        low,
+    )
+    if not capped_qc_m and "queen cup" not in low:
+        capped_qc_m = re.search(
+            r"(?:(\d+)\s*(?:\+|or\s+more)?\s+)?queen\s+cells?(?:\s*(?:>=|>|exceeds?|above|over|reaches?|at\s+least)\s*(\d+(?:\.\d+)?))?",
+            low,
+        )
+    if capped_qc_m:
+        raw_num = next((g for g in capped_qc_m.groups() if g), None)
+        qc_val = int(float(raw_num)) if raw_num else 1
+        event_clauses.append({">=": [{"var": "capped_queen_cell_count"}, qc_val]})
+        condition_json["capped_queen_cell_count_gte"] = qc_val
+        detected_signals.append("capped_queen_cells")
+
+    food_low_m = re.search(
+        r"(?:food|honey)\s+stores?\s*(?:drops?\s+below|below|under|less\s+than|<|<=)\s*(\d+(?:\.\d+)?)\s*%?",
+        low,
+    )
+    food_high_m = re.search(
+        r"(?:food|honey)\s+stores?\s*(?:exceeds?|above|over|>=|>)\s*(\d+(?:\.\d+)?)\s*%?",
+        low,
+    )
+    if food_low_m:
+        fs_val = float(food_low_m.group(1))
+        event_clauses.append({"<": [{"var": "food_stores_pct"}, fs_val]})
+        condition_json["food_stores_pct_lt"] = fs_val
+        detected_signals.append("food_stores")
+    elif food_high_m:
+        fs_hi = float(food_high_m.group(1))
+        event_clauses.append({">=": [{"var": "food_stores_pct"}, fs_hi]})
+        condition_json["food_stores_pct_gte"] = fs_hi
+        detected_signals.append("food_stores")
+
+    brood_sol_low_m = re.search(
+        r"brood\s+solidity\s*(?:drops?\s+below|below|under|less\s+than|<|<=)\s*(\d+(?:\.\d+)?)\s*%?",
+        low,
+    )
+    brood_sol_high_m = re.search(
+        r"brood\s+solidity\s*(?:exceeds?|above|over|>=|>)\s*(\d+(?:\.\d+)?)\s*%?",
+        low,
+    )
+    if brood_sol_low_m:
+        bs_val = float(brood_sol_low_m.group(1))
+        event_clauses.append({"<": [{"var": "brood_solidity_pct"}, bs_val]})
+        condition_json["brood_solidity_pct_lt"] = bs_val
+        detected_signals.append("brood_solidity")
+    elif brood_sol_high_m:
+        bs_hi = float(brood_sol_high_m.group(1))
+        event_clauses.append({">=": [{"var": "brood_solidity_pct"}, bs_hi]})
+        condition_json["brood_solidity_pct_gte"] = bs_hi
+        detected_signals.append("brood_solidity")
+
+    dwv_m = re.search(
+        r"(?:deformed[\s_]+wing(?:\s+bees?)?|dwv)(?:\s*(?:>=|>|exceeds?|above|reaches?|at\s+least)\s*(\d+(?:\.\d+)?))?",
+        low,
+    )
+    if dwv_m:
+        dwv_val = int(float(dwv_m.group(1))) if dwv_m.group(1) else 1
+        event_clauses.append({">=": [{"var": "deformed_wing_bee_count"}, dwv_val]})
+        condition_json["deformed_wing_bee_count_gte"] = dwv_val
+        detected_signals.append("deformed_wing")
 
     # 7. NDVI / Forage dearth
     ndvi_low_m = re.search(r"\bndvi\s*(?:drops?\s+below|below|under|chini\s+ya|<|<=)\s*(0\.\d+|\d+(?:\.\d+)?)", low)
@@ -1135,12 +1243,26 @@ def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
         raise ValueError(f"Compiled JsonLogic failed validation: {err}")
 
     # Determine DB-safe trigger_type & action_type
+    framesense_signals = {
+        "varroa",
+        "deformed_wing",
+        "capped_queen_cells",
+        "queen_cups",
+        "food_stores",
+        "brood_solidity",
+    }
     if any(s in detected_signals for s in ("wind_kph", "temp_high", "temp_low", "precip_mm")) and not any(
-        s in detected_signals for s in ("weight_drop", "acoustic_swarming", "acoustic_queenless", "varroa")
+        s in detected_signals
+        for s in ("weight_drop", "acoustic_swarming", "acoustic_queenless", *framesense_signals)
     ):
         trigger_type = "weather_threshold"
     elif any(s in detected_signals for s in ("forage_dearth", "ndvi_high", "foraging_drop")):
         trigger_type = "forage_dearth"
+    elif any(s in detected_signals for s in framesense_signals) and not any(
+        s in detected_signals
+        for s in ("weight_drop", "acoustic_swarming", "acoustic_queenless", "soil_moisture")
+    ):
+        trigger_type = "vision_pathology"
     elif detected_signals == ["schedule"]:
         trigger_type = "schedule"
     else:
@@ -1167,6 +1289,524 @@ def compile_nl_to_jsonlogic(rule_text: str) -> Dict[str, Any]:
         "human_summary": human_summary,
         "detected_signals": detected_signals,
         "language": language,
+    }
+
+
+# ============================================================================
+# 2b. FrameSense v2 Diagnostic Context Builder, Guardrails & Recipe Evaluator
+# ============================================================================
+
+_FRAMESENSE_PASS3_PEST_LABELS = frozenset(
+    {
+        "varroa_mite",
+        "varroa",
+        "deformed_wing_bee",
+        "abnormal_larva",
+        "queen_cup",
+        "capped_queen_cell",
+        "queen_bee",
+    }
+)
+
+
+def _var_path_matches_set(path: str, vars_set: Collection[str]) -> bool:
+    if path in vars_set:
+        return True
+    parts = path.split(".")
+    if any(part in vars_set for part in parts):
+        return True
+    for suffix, flat_alias in _FRAMESENSE_DOTTED_PEST_SUFFIXES:
+        if flat_alias in vars_set and (path == suffix or path.endswith(f".{suffix}")):
+            return True
+    return False
+
+
+def rule_references_vars(rule: Any, vars_set: Collection[str]) -> bool:
+    """Return True if a JsonLogic AST references any variable name in `vars_set`."""
+    if not vars_set:
+        return False
+    if isinstance(rule, list):
+        return any(rule_references_vars(item, vars_set) for item in rule)
+    if not isinstance(rule, dict):
+        return False
+
+    if "var" in rule:
+        raw_arg = rule["var"]
+        if isinstance(raw_arg, list):
+            path = raw_arg[0] if raw_arg else None
+            if isinstance(path, str) and path and _var_path_matches_set(path, vars_set):
+                return True
+            if len(raw_arg) > 1 and rule_references_vars(raw_arg[1], vars_set):
+                return True
+        elif isinstance(raw_arg, str) and raw_arg:
+            if _var_path_matches_set(raw_arg, vars_set):
+                return True
+
+    if "missing" in rule:
+        raw_missing = rule["missing"]
+        keys = [raw_missing] if isinstance(raw_missing, str) else (raw_missing if isinstance(raw_missing, list) else [])
+        for key in keys:
+            if isinstance(key, str) and key and _var_path_matches_set(key, vars_set):
+                return True
+
+    for key, val in rule.items():
+        if key in ("var", "missing"):
+            continue
+        if rule_references_vars(val, vars_set):
+            return True
+    return False
+
+
+def build_framesense_rule_context(
+    diagnostics: Mapping[str, Any],
+    *,
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    block: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Flatten FrameSense v2 `diagnostics` into top-level JsonLogic variables while preserving `diagnostics`."""
+    diag = dict(diagnostics or {})
+    issues = diag.get("issues") if isinstance(diag.get("issues"), Mapping) else {}
+    issue_counts = issues.get("counts") if isinstance(issues.get("counts"), Mapping) else {}
+    issue_detections = issues.get("detections") if isinstance(issues.get("detections"), list) else []
+    varroa_info = issues.get("varroa_mite") if isinstance(issues.get("varroa_mite"), Mapping) else {}
+    adult_bees = diag.get("adult_bees") if isinstance(diag.get("adult_bees"), Mapping) else {}
+    swarm_signals = (
+        diag.get("swarm_visual_signals")
+        if isinstance(diag.get("swarm_visual_signals"), Mapping)
+        else {}
+    )
+    cell_counts = diag.get("cell_counts") if isinstance(diag.get("cell_counts"), Mapping) else {}
+
+    tier = str(diag.get("tier") or "").strip()
+    resolution_mode = str(diag.get("resolution_mode") or "").strip()
+    pest_status = str(diag.get("pest_screening_status") or "").strip().upper()
+    insufficient_res = pest_status in ("INSUFFICIENT_RESOLUTION", "REJECTED")
+
+    raw_varroa_per_100 = varroa_info.get("per_100_bees")
+    if raw_varroa_per_100 is None and not insufficient_res:
+        raw_varroa_per_100 = (
+            diag.get("varroa_per_100_bees")
+            if diag.get("varroa_per_100_bees") is not None
+            else diag.get("varroa_mites_per_100")
+        )
+    varroa_per_100 = None if insufficient_res else _to_number(raw_varroa_per_100)
+
+    varroa_count = int(
+        _to_number(
+            varroa_info.get("count")
+            if varroa_info.get("count") is not None
+            else (issue_counts.get("varroa_mite") if issue_counts.get("varroa_mite") is not None else diag.get("varroa_mite_count"))
+        )
+        or 0
+    )
+    deformed_wing_count = int(
+        _to_number(
+            issue_counts.get("deformed_wing_bee")
+            if issue_counts.get("deformed_wing_bee") is not None
+            else diag.get("deformed_wing_bee_count")
+        )
+        or 0
+    )
+    abnormal_larva_count = int(
+        _to_number(
+            issue_counts.get("abnormal_larva")
+            if issue_counts.get("abnormal_larva") is not None
+            else diag.get("abnormal_larva_count")
+        )
+        or 0
+    )
+    queen_cup_count = int(
+        _to_number(
+            swarm_signals.get("queen_cup_count")
+            if swarm_signals.get("queen_cup_count") is not None
+            else (issue_counts.get("queen_cup") if issue_counts.get("queen_cup") is not None else diag.get("queen_cup_count"))
+        )
+        or 0
+    )
+    capped_queen_cell_count = int(
+        _to_number(
+            swarm_signals.get("capped_queen_cell_count")
+            if swarm_signals.get("capped_queen_cell_count") is not None
+            else (
+                issue_counts.get("capped_queen_cell")
+                if issue_counts.get("capped_queen_cell") is not None
+                else diag.get("capped_queen_cell_count")
+            )
+        )
+        or 0
+    )
+    queen_present = bool(
+        swarm_signals.get(
+            "queen_present",
+            diag.get("queen_present", bool((_to_number(issue_counts.get("queen_bee")) or 0) > 0)),
+        )
+    )
+    drone_brood_pct = float(
+        _to_number(
+            swarm_signals.get("drone_brood_pct")
+            if swarm_signals.get("drone_brood_pct") is not None
+            else diag.get("drone_brood_pct")
+        )
+        or 0.0
+    )
+    swarm_signal_active = bool(
+        swarm_signals.get(
+            "swarm_signal_active",
+            diag.get("swarm_signal_active", capped_queen_cell_count > 0 or queen_cup_count >= 2),
+        )
+    )
+    food_stores_pct = float(_to_number(diag.get("food_stores_pct")) or 0.0)
+    brood_solidity_pct = float(_to_number(diag.get("brood_solidity_pct")) or 0.0)
+    adult_bee_count = int(
+        _to_number(
+            adult_bees.get("count") if adult_bees.get("count") is not None else diag.get("adult_bee_count")
+        )
+        or 0
+    )
+    bee_coverage_pct = float(
+        _to_number(
+            adult_bees.get("bee_coverage_pct")
+            if adult_bees.get("bee_coverage_pct") is not None
+            else diag.get("bee_coverage_pct")
+        )
+        or 0.0
+    )
+    triage_required = bool(diag.get("triage_required", False))
+    eggs_val = int(_to_number(cell_counts.get("eggs") if cell_counts else diag.get("eggs")) or 0)
+
+    pathology: List[str] = []
+    if not insufficient_res:
+        for label, count in issue_counts.items():
+            if (_to_number(count) or 0) > 0 and str(label) not in pathology:
+                pathology.append(str(label))
+        for det in issue_detections:
+            if isinstance(det, Mapping):
+                lbl = str(det.get("label") or "").strip()
+                if lbl and lbl not in pathology:
+                    pathology.append(lbl)
+        raw_path = diag.get("pathology")
+        if isinstance(raw_path, list):
+            for item in raw_path:
+                s = str(item or "").strip()
+                if s and s not in pathology:
+                    pathology.append(s)
+        elif isinstance(raw_path, str) and raw_path.strip() and raw_path.strip() not in pathology:
+            pathology.append(raw_path.strip())
+    else:
+        raw_path = diag.get("pathology")
+        if isinstance(raw_path, list):
+            for item in raw_path:
+                s = str(item or "").strip()
+                if s and s.lower() not in _FRAMESENSE_PASS3_PEST_LABELS and s not in pathology:
+                    pathology.append(s)
+
+    resolved_hive_id = hive_id or diag.get("hive_id")
+    resolved_hive_name = hive_name or diag.get("hive_name") or diag.get("hive_code")
+    resolved_block = block or diag.get("block") or diag.get("farm_block")
+
+    ctx: Dict[str, Any] = {
+        "tier": tier,
+        "resolution_mode": resolution_mode,
+        "pest_screening_status": pest_status,
+        "varroa_per_100_bees": varroa_per_100,
+        "varroa_mites_per_100": varroa_per_100,
+        "varroa_mite_count": varroa_count,
+        "deformed_wing_bee_count": deformed_wing_count,
+        "abnormal_larva_count": abnormal_larva_count,
+        "queen_cup_count": queen_cup_count,
+        "capped_queen_cell_count": capped_queen_cell_count,
+        "queen_present": queen_present,
+        "drone_brood_pct": drone_brood_pct,
+        "swarm_signal_active": swarm_signal_active,
+        "food_stores_pct": food_stores_pct,
+        "brood_solidity_pct": brood_solidity_pct,
+        "adult_bee_count": adult_bee_count,
+        "bee_coverage_pct": bee_coverage_pct,
+        "triage_required": triage_required,
+        "eggs": eggs_val,
+        "pathology": pathology,
+        "diagnostics": diag,
+    }
+    if resolved_hive_id is not None:
+        ctx["hive_id"] = resolved_hive_id
+    if resolved_hive_name is not None:
+        ctx["hive_name"] = resolved_hive_name
+    if resolved_block is not None:
+        ctx["block"] = resolved_block
+    return ctx
+
+
+def _format_framesense_whatsapp_alert(
+    recipe: Mapping[str, Any],
+    ctx: Mapping[str, Any],
+    *,
+    language: str = "en",
+) -> str:
+    lang = "sw" if str(language or "en").lower().startswith("sw") else "en"
+    recipe_name = str(recipe.get("name") or "FrameSense Alert").strip()
+    hive_label = str(ctx.get("hive_name") or ctx.get("hive_id") or "Primary Hive")
+    block_label = str(ctx.get("block") or "").strip()
+    loc_str = f"{hive_label} ({block_label})" if block_label else hive_label
+
+    facts: List[str] = []
+    v_100 = ctx.get("varroa_per_100_bees")
+    if v_100 is not None and float(v_100) > 0:
+        facts.append(f"Varroa {v_100}/100 bees")
+    if int(ctx.get("deformed_wing_bee_count") or 0) > 0:
+        facts.append(f"DWV={ctx['deformed_wing_bee_count']}")
+    if int(ctx.get("capped_queen_cell_count") or 0) > 0:
+        facts.append(f"Capped Queen Cells={ctx['capped_queen_cell_count']}")
+    if int(ctx.get("queen_cup_count") or 0) > 0:
+        facts.append(f"Queen Cups={ctx['queen_cup_count']}")
+    if ctx.get("food_stores_pct") is not None:
+        facts.append(f"Food Stores={ctx['food_stores_pct']}%")
+    if ctx.get("brood_solidity_pct") is not None:
+        facts.append(f"Brood Solidity={ctx['brood_solidity_pct']}%")
+    if ctx.get("triage_required"):
+        facts.append("Triage Review" if lang == "en" else "Ukaguzi wa Triage")
+    fact_line = ", ".join(facts) if facts else "FrameSense condition matched"
+
+    if lang == "sw":
+        return (
+            f"🐝 *Tahadhari ya FrameSense — {recipe_name}*\n"
+            f"• *Mzinga*: {loc_str}\n"
+            f"• *Vipimo*: {fact_line}\n"
+            "• *Hatua*: Kagua mzinga mapema na uthibitishe matokeo."
+        )
+    return (
+        f"🐝 *FrameSense Alert — {recipe_name}*\n"
+        f"• *Hive*: {loc_str}\n"
+        f"• *Metrics*: {fact_line}\n"
+        "• *Action*: Inspect the hive promptly and log follow-up."
+    )
+
+
+def evaluate_framesense_recipes(
+    recipes: Sequence[Mapping[str, Any]],
+    diagnostics: Mapping[str, Any],
+    *,
+    language: str = "en",
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    block: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Evaluate active farmer-created JsonLogic recipes against FrameSense v2 `diagnostics`."""
+    eval_ctx = build_framesense_rule_context(
+        diagnostics,
+        hive_id=hive_id,
+        hive_name=hive_name,
+        block=block,
+    )
+    pest_status = str(eval_ctx.get("pest_screening_status") or "").upper()
+    tier = str(eval_ctx.get("tier") or "").upper()
+
+    evaluations: List[Dict[str, Any]] = []
+    for recipe in recipes:
+        if not isinstance(recipe, Mapping):
+            continue
+        if recipe.get("enabled") is False:
+            continue
+
+        rid = str(recipe.get("id") or recipe.get("slug") or "")
+        rname = str(recipe.get("name") or "FrameSense Recipe")
+        act_pay = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), Mapping) else {}
+        rec_lang = str(act_pay.get("language") or language or "en")
+
+        cond = recipe.get("condition_json") if isinstance(recipe.get("condition_json"), Mapping) else {}
+        jl_rule = recipe.get("jsonlogic_json") or cond.get("jsonlogic")
+        if not isinstance(jl_rule, dict) or not jl_rule:
+            nl_text = str(recipe.get("natural_language_rule") or "").strip()
+            if nl_text:
+                try:
+                    jl_rule = compile_nl_to_jsonlogic(nl_text).get("jsonlogic_json")
+                except Exception:
+                    jl_rule = None
+
+        if not isinstance(jl_rule, dict) or not jl_rule:
+            evaluations.append(
+                {
+                    "recipe_id": rid,
+                    "name": rname,
+                    "matched": False,
+                    "reason": "missing_jsonlogic",
+                    "message": "",
+                    "whatsapp_message": "",
+                    "language": rec_lang,
+                }
+            )
+            continue
+
+        if tier == "REJECTED" or pest_status == "REJECTED":
+            evaluations.append(
+                {
+                    "recipe_id": rid,
+                    "name": rname,
+                    "matched": False,
+                    "reason": "optical_gate_rejected",
+                    "message": "",
+                    "whatsapp_message": "",
+                    "language": rec_lang,
+                }
+            )
+            continue
+
+        if pest_status == "INSUFFICIENT_RESOLUTION" and rule_references_vars(
+            jl_rule, FRAMESENSE_PEST_SCREENING_VARS
+        ):
+            evaluations.append(
+                {
+                    "recipe_id": rid,
+                    "name": rname,
+                    "matched": False,
+                    "reason": "insufficient_resolution",
+                    "message": "",
+                    "whatsapp_message": "",
+                    "language": rec_lang,
+                }
+            )
+            continue
+
+        try:
+            matched = bool(_truthy(evaluate_jsonlogic(jl_rule, eval_ctx)))
+        except Exception:
+            evaluations.append(
+                {
+                    "recipe_id": rid,
+                    "name": rname,
+                    "matched": False,
+                    "reason": "jsonlogic_error",
+                    "message": "",
+                    "whatsapp_message": "",
+                    "language": rec_lang,
+                }
+            )
+            continue
+
+        if not matched:
+            evaluations.append(
+                {
+                    "recipe_id": rid,
+                    "name": rname,
+                    "matched": False,
+                    "reason": "jsonlogic_not_matched",
+                    "message": "",
+                    "whatsapp_message": "",
+                    "language": rec_lang,
+                }
+            )
+            continue
+
+        wa_msg = _format_framesense_whatsapp_alert(recipe, eval_ctx, language=rec_lang)
+        evaluations.append(
+            {
+                "recipe_id": rid,
+                "name": rname,
+                "matched": True,
+                "reason": "matched",
+                "message": wa_msg,
+                "whatsapp_message": wa_msg,
+                "language": "sw" if rec_lang.lower().startswith("sw") else "en",
+                "pest_screening_status": pest_status,
+                "tier": tier,
+            }
+        )
+
+    return evaluations
+
+
+async def dispatch_framesense_recipe_alerts(
+    user_id: str,
+    diagnostics: Mapping[str, Any],
+    *,
+    recipes: Optional[Sequence[Mapping[str, Any]]] = None,
+    language: str = "en",
+    hive_id: Optional[str] = None,
+    hive_name: Optional[str] = None,
+    block: Optional[str] = None,
+    dry_run: bool = True,
+    phone_e164: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Evaluate recipes against FrameSense v2 `diagnostics` and format/dispatch WhatsApp alerts."""
+    uid = str(user_id or "").strip()
+    active_recipes = list(recipes) if recipes is not None else await list_recipes(uid)
+    evaluations = evaluate_framesense_recipes(
+        active_recipes,
+        diagnostics,
+        language=language,
+        hive_id=hive_id,
+        hive_name=hive_name,
+        block=block,
+    )
+    matched = [ev for ev in evaluations if ev.get("matched")]
+
+    if dry_run:
+        alerts = [
+            {
+                **item,
+                "channel": "whatsapp",
+                "address": phone_e164 or "",
+                "status": "dry_run",
+            }
+            for item in matched
+        ]
+        return {
+            "ok": True,
+            "user_id": uid,
+            "dry_run": True,
+            "dispatched": len(alerts),
+            "matched_count": len(matched),
+            "alerts": alerts,
+            "evaluations": evaluations,
+            "sensors_connected": False,
+        }
+
+    try:
+        from api._ceba_recipes import _resolve_user_bindings_and_fallback
+        from api._messaging_channels import send_channel_message
+    except ImportError:
+        from _ceba_recipes import _resolve_user_bindings_and_fallback  # type: ignore
+        from _messaging_channels import send_channel_message  # type: ignore
+
+    channel = "whatsapp"
+    address = str(phone_e164 or "").strip()
+    if not address and uid:
+        bindings = await _resolve_user_bindings_and_fallback(uid)
+        wa_binding = next((b for b in bindings if b.get("channel") == "whatsapp"), None)
+        target_binding = wa_binding or (bindings[0] if bindings else None)
+        if target_binding:
+            channel = str(target_binding.get("channel") or "whatsapp")
+            address = str(target_binding.get("address") or "").strip()
+
+    alerts_out: List[Dict[str, Any]] = []
+    dispatched = 0
+    for item in matched:
+        if not address:
+            alerts_out.append({**item, "channel": channel, "address": "", "status": "no_verified_channel"})
+            continue
+        delivery = await send_channel_message(channel, address, item["whatsapp_message"])
+        status = str(delivery.get("status") or ("dry_run" if delivery.get("dry_run") else "failed"))
+        if status in ("sent", "delivered", "dry_run"):
+            dispatched += 1
+        alerts_out.append(
+            {
+                **item,
+                "channel": channel,
+                "address": address,
+                "status": status,
+                "delivery": delivery,
+            }
+        )
+
+    return {
+        "ok": True,
+        "user_id": uid,
+        "dry_run": False,
+        "dispatched": dispatched,
+        "matched_count": len(matched),
+        "alerts": alerts_out,
+        "evaluations": evaluations,
+        "sensors_connected": False,
     }
 
 

@@ -24,6 +24,7 @@ for _p in (str(_REPO_ROOT), str(_BEEHEALTH_ROOT), str(_SCRIPTS_DIR)):
 
 from split_hive_stratified_721 import (  # noqa: E402
     APPROVED_LICENSES,
+    _coerce_dhash_int,
     assert_zero_leakage,
     compute_cielab_hedges_g,
     compute_dhash_64,
@@ -34,7 +35,9 @@ from split_hive_stratified_721 import (  # noqa: E402
     main as splitter_main,
     split_hive_grouped_stratified_721,
 )
+import train_yolo_p2_focal as _trainer_mod  # noqa: E402
 from train_yolo_p2_focal import (  # noqa: E402
+    _HybridClaheDatasetWrapper,
     apply_hybrid_clahe_augmentation,
     build_trainer_overrides,
     compute_rare_class_image_weights,
@@ -442,3 +445,127 @@ def test_dynamic_yaml_sampler_weights_and_release_gates() -> None:
     )
     legacy_rep = evaluate_release_gates(legacy_metrics, legacy_vq["release_gates"])
     assert legacy_rep.passed_all_gates is True
+
+
+def test_coerce_dhash_int_all_digit_hex_and_dedup() -> None:
+    assert _coerce_dhash_int("1234567890123456") == 0x1234567890123456
+    assert _coerce_dhash_int("1234567890123456") != 1234567890123456
+    assert _coerce_dhash_int("0x1234567890123456") == 0x1234567890123456
+    assert _coerce_dhash_int("abcdef") == 0xABCDEF
+    assert _coerce_dhash_int("12345") == 12345
+    assert _coerce_dhash_int(True) is None
+    assert _coerce_dhash_int(False) is None
+    assert _coerce_dhash_int(-1) is None
+    assert _coerce_dhash_int(1 << 64) is None
+    assert _coerce_dhash_int("0x10000000000000000") is None
+    assert _coerce_dhash_int("123456789012345g") is None
+    assert _coerce_dhash_int("") is None
+
+    # All-digit 16-char hex dHashes differing by 1 bit must be caught as near-duplicates
+    kept, dropped = deduplicate_records(
+        [
+            {"image_id": "d1", "sha256": "s1", "dhash": "1234567890123456"},
+            {"image_id": "d2", "sha256": "s2", "dhash": "1234567890123457"},
+            {"image_id": "d3", "sha256": "s3", "dhash": "1234567890123459"},
+            {"image_id": "d4", "sha256": "s4", "dhash": "0x123456789012345a"},
+            {"image_id": "d5", "sha256": "s5", "dhash": "fedcba9876543210"},
+        ],
+        max_hamming=4,
+    )
+    assert [r["image_id"] for r in kept] == ["d1", "d5"]
+    assert [r["image_id"] for r in dropped] == ["d2", "d3", "d4"]
+    assert all(r["reject_reason"] == "near_duplicate_dhash_le_4" for r in dropped)
+
+
+def test_hybrid_clahe_wrapper_uint8_float_bgr_and_worker_rng(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg_zero = {"aug": {"clahe_aug_prob": 0.0, "clahe_clip_range": [1.5, 3.0], "clahe_grid_size": 8}}
+    cfg_one = {"aug": {"clahe_aug_prob": 1.0, "clahe_clip_range": [2.0, 2.0], "clahe_grid_size": 8}}
+    cfg_one_g1 = {"aug": {"clahe_aug_prob": 1.0, "clahe_clip_range": [1.0, 1.0], "clahe_grid_size": 1}}
+
+    # 1. Dark uint8 tensor/array with max pixel 1 must NOT be exploded to 255
+    dark_hwc = np.zeros((32, 32, 3), dtype=np.uint8)
+    dark_hwc[::2, ::2, 0] = 1
+    assert dark_hwc.max() == 1
+
+    dark_arr_out = _HybridClaheDatasetWrapper([{"img": dark_hwc}], cfg_one, seed=7)[0]["img"]
+    assert dark_arr_out.dtype == np.uint8
+    assert int(dark_arr_out.max()) <= 2
+
+    dark_all_one = np.ones((32, 32, 3), dtype=np.uint8)
+    dark_all_one_noop = _HybridClaheDatasetWrapper([{"img": dark_all_one}], cfg_zero, seed=7)[0]["img"]
+    assert dark_all_one_noop.dtype == np.uint8
+    assert int(dark_all_one_noop.max()) == 1
+
+    dark_all_one_g1 = _HybridClaheDatasetWrapper([{"img": dark_all_one}], cfg_one_g1, seed=7)[0]["img"]
+    assert dark_all_one_g1.dtype == np.uint8
+    assert int(dark_all_one_g1.max()) <= 2
+
+    torch = _trainer_mod.torch
+    if torch is not None:
+        dark_chw_t = torch.from_numpy(np.transpose(dark_hwc, (2, 0, 1)).copy())
+        dark_t_out = _HybridClaheDatasetWrapper([{"img": dark_chw_t}], cfg_one, seed=7)[0]["img"]
+        assert dark_t_out.dtype == torch.uint8
+        assert int(dark_t_out.max().item()) <= 2
+
+        dark_all_one_t = torch.from_numpy(np.transpose(dark_all_one, (2, 0, 1)).copy())
+        dark_all_one_t_noop = _HybridClaheDatasetWrapper([{"img": dark_all_one_t}], cfg_zero, seed=7)[0]["img"]
+        assert dark_all_one_t_noop.dtype == torch.uint8
+        assert int(dark_all_one_t_noop.max().item()) == 1
+
+    # 2. Textured float [0, 1] np.ndarray preserves dtype and [0.0, 1.0] range
+    yy, xx = np.mgrid[0:64, 0:64]
+    wave = (np.sin(xx * 0.4) * np.sin(yy * 0.4) * 18.0 + 95.0).astype(np.uint8)
+    rgb_u8 = np.stack(
+        [
+            wave,
+            np.clip(wave.astype(np.int16) - 22, 0, 255).astype(np.uint8),
+            np.clip(wave.astype(np.int16) + 35, 0, 255).astype(np.uint8),
+        ],
+        axis=2,
+    )
+    rgb_f32 = (rgb_u8.astype(np.float32) / 255.0)
+    out_f32 = _HybridClaheDatasetWrapper([{"img": rgb_f32}], cfg_one, seed=11)[0]["img"]
+    assert out_f32.dtype == np.float32
+    assert float(out_f32.min()) >= 0.0
+    assert float(out_f32.max()) <= 1.0
+    assert not np.array_equal(out_f32, rgb_f32)
+
+    rgb_f64 = (rgb_u8.astype(np.float64) / 255.0)
+    out_f64 = _HybridClaheDatasetWrapper([{"img": rgb_f64}], cfg_one, seed=11)[0]["img"]
+    assert out_f64.dtype == np.float64
+    assert 0.0 <= float(out_f64.min()) and float(out_f64.max()) <= 1.0
+
+    # 3. bgr_input=True produces exact channel-reversed-equivalent output vs RGB input
+    bgr_u8 = rgb_u8[..., ::-1].copy()
+    out_rgb = _HybridClaheDatasetWrapper([{"img": rgb_u8}], cfg_one, seed=99, bgr_input=False)[0]["img"]
+    out_bgr = _HybridClaheDatasetWrapper([{"img": bgr_u8}], cfg_one, seed=99, bgr_input=True)[0]["img"]
+    assert np.array_equal(out_bgr[..., ::-1], out_rgb)
+    assert out_bgr.flags["C_CONTIGUOUS"]
+
+    if torch is not None:
+        rgb_t = torch.from_numpy(np.transpose(rgb_u8, (2, 0, 1)).copy())
+        bgr_t = torch.from_numpy(np.transpose(bgr_u8, (2, 0, 1)).copy())
+        out_rgb_t = _HybridClaheDatasetWrapper([{"img": rgb_t}], cfg_one, seed=99, bgr_input=False)[0]["img"]
+        out_bgr_t = _HybridClaheDatasetWrapper([{"img": bgr_t}], cfg_one, seed=99, bgr_input=True)[0]["img"]
+        assert np.array_equal(out_bgr_t.numpy()[::-1], out_rgb_t.numpy())
+
+    # 4. _get_rng() produces distinct RNG streams for distinct (pid, worker_id) tuples
+    wrapper = _HybridClaheDatasetWrapper([], cfg_one, seed=42)
+    streams: dict[tuple[int, int], tuple[float, ...]] = {}
+    for pid, wid in ((1001, 0), (1001, 1), (1002, 0)):
+        monkeypatch.setattr(_trainer_mod.os, "getpid", lambda p=pid: p)
+        if torch is not None:
+            monkeypatch.setattr(
+                torch.utils.data,
+                "get_worker_info",
+                lambda w=wid: SimpleNamespace(id=w),
+            )
+            rng_a = wrapper._get_rng()
+            rng_b = wrapper._get_rng()
+            assert rng_a is rng_b
+            streams[(pid, wid)] = tuple(float(v) for v in rng_a.random(4))
+        else:
+            streams[(pid, 0)] = tuple(float(v) for v in wrapper._get_rng().random(4))
+
+    assert len(set(streams.values())) == len(streams)
+

@@ -34,6 +34,7 @@ import argparse
 from dataclasses import asdict, dataclass, field
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
@@ -555,10 +556,38 @@ class DistributedWeightedSampler(Sampler):  # type: ignore[misc]
 class _HybridClaheDatasetWrapper:
     """Thin dataset wrapper applying deterministic hybrid luminance CLAHE on train samples."""
 
-    def __init__(self, base_dataset: Any, cfg: Dict[str, Any], seed: int = 42) -> None:
+    def __init__(
+        self,
+        base_dataset: Any,
+        cfg: Dict[str, Any],
+        seed: int = 42,
+        bgr_input: bool = False,
+    ) -> None:
         self._base = base_dataset
         self._cfg = cfg
-        self._rng = np.random.default_rng(seed)
+        self._seed = int(seed)
+        self._bgr_input = bool(bgr_input)
+        self._rng: Optional[np.random.Generator] = None
+        self._rng_key: Optional[Tuple[int, int]] = None
+
+    def _get_rng(self) -> np.random.Generator:
+        pid = os.getpid()
+        worker_id = 0
+        if torch is not None:
+            try:
+                worker_info = torch.utils.data.get_worker_info()
+            except (AttributeError, RuntimeError):
+                worker_info = None
+            if worker_info is not None:
+                worker_id = int(worker_info.id)
+        key = (pid, worker_id)
+        if self._rng is None or self._rng_key != key:
+            seed_u64 = self._seed % (1 << 64)
+            self._rng = np.random.default_rng(
+                np.random.SeedSequence([seed_u64, pid, worker_id])
+            )
+            self._rng_key = key
+        return self._rng
 
     def __len__(self) -> int:
         return len(self._base)
@@ -572,17 +601,64 @@ class _HybridClaheDatasetWrapper:
             img = sample["img"]
             if torch is not None and isinstance(img, torch.Tensor) and img.ndim == 3:
                 chw = img.detach().cpu().numpy()
-                is_unit = float(chw.max()) <= 1.0 if chw.size > 0 else False
+                is_unit = bool(
+                    img.is_floating_point() and chw.size > 0 and float(chw.max()) <= 1.0
+                )
                 hwc = np.transpose(chw, (1, 2, 0))
-                hwc_u8 = np.clip(np.round(hwc * 255.0), 0, 255).astype(np.uint8) if is_unit else np.clip(hwc, 0, 255).astype(np.uint8)
-                aug_u8 = apply_hybrid_clahe_augmentation(hwc_u8, self._cfg, rng=self._rng)
-                aug_chw = np.transpose(aug_u8.astype(np.float32) / (255.0 if is_unit else 1.0), (2, 0, 1))
+                if self._bgr_input and hwc.shape[2] == 3:
+                    hwc = hwc[..., ::-1]
+                hwc_u8 = (
+                    np.clip(np.round(hwc * 255.0), 0, 255).astype(np.uint8)
+                    if is_unit
+                    else np.clip(hwc, 0, 255).astype(np.uint8)
+                )
+                aug_u8 = apply_hybrid_clahe_augmentation(
+                    hwc_u8, self._cfg, rng=self._get_rng()
+                )
+                if self._bgr_input and aug_u8.ndim == 3 and aug_u8.shape[2] == 3:
+                    aug_u8 = aug_u8[..., ::-1]
+                work_dtype = np.float64 if img.dtype == torch.float64 else np.float32
+                aug_chw = np.ascontiguousarray(
+                    np.transpose(
+                        aug_u8.astype(work_dtype) / (255.0 if is_unit else 1.0),
+                        (2, 0, 1),
+                    )
+                )
                 updated = dict(sample)
-                updated["img"] = torch.from_numpy(aug_chw).to(dtype=img.dtype)
+                updated["img"] = torch.from_numpy(aug_chw).to(
+                    device=img.device, dtype=img.dtype
+                )
                 return updated
             if isinstance(img, np.ndarray) and img.ndim == 3:
+                is_float = bool(np.issubdtype(img.dtype, np.floating))
+                is_unit = bool(is_float and img.size > 0 and float(img.max()) <= 1.0)
+                hwc = (
+                    img[..., ::-1]
+                    if (self._bgr_input and img.shape[2] == 3)
+                    else img
+                )
+                hwc_u8 = (
+                    np.clip(np.round(hwc * 255.0), 0, 255).astype(np.uint8)
+                    if is_unit
+                    else np.clip(hwc, 0, 255).astype(np.uint8)
+                )
+                aug_u8 = apply_hybrid_clahe_augmentation(
+                    hwc_u8, self._cfg, rng=self._get_rng()
+                )
+                aug_hwc = (
+                    aug_u8[..., ::-1]
+                    if (self._bgr_input and aug_u8.ndim == 3 and aug_u8.shape[2] == 3)
+                    else aug_u8
+                )
+                if is_unit:
+                    work_dtype = np.float64 if img.dtype == np.float64 else np.float32
+                    aug_out = np.ascontiguousarray(
+                        (aug_hwc.astype(work_dtype) / 255.0).astype(img.dtype, copy=False)
+                    )
+                else:
+                    aug_out = np.ascontiguousarray(aug_hwc.astype(img.dtype, copy=False))
                 updated = dict(sample)
-                updated["img"] = apply_hybrid_clahe_augmentation(img, self._cfg, rng=self._rng)
+                updated["img"] = aug_out
                 return updated
         return sample
 
@@ -684,7 +760,12 @@ if DetectionTrainer is not None:
                 sampler = None
 
             wrapped_dataset = (
-                _HybridClaheDatasetWrapper(dataset, self.beevision_cfg, seed=seed + max(rank, 0))
+                _HybridClaheDatasetWrapper(
+                    dataset,
+                    self.beevision_cfg,
+                    seed=seed + max(rank, 0),
+                    bgr_input=True,
+                )
                 if use_clahe
                 else dataset
             )

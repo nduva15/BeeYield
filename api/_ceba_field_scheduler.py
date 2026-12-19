@@ -166,15 +166,35 @@ _QUEEN_CELL_COUNT_RE = re.compile(
     re.IGNORECASE,
 )
 
+VALID_ABSCONDING_TRIGGERS = frozenset(
+    {
+        "dearth",
+        "water_deficit",
+        "ants",
+        "shb",
+        "honey_badger",
+        "wasp_hornet",
+        "heat_stress",
+        "pesticide",
+        "disturbance_inspection",
+        "unknown",
+    }
+)
+
+# Strictly aligned with public.colony_event_logs.absconding_trigger CHECK enum in
+# supabase/migrations/20261219180000_prd15_prd16_framesense_swarm_shadow_triage.sql.
+# Specific triggers (honey_badger, wasp_hornet) precede generic predator fallback.
 _ABSCONDING_TRIGGER_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:ants?|siafu|mchwa)\b", re.IGNORECASE), "ants"),
-    (re.compile(r"\b(?:heat|hot|joto|overheat(?:ed|ing)?)\b", re.IGNORECASE), "heat"),
+    (re.compile(r"\b(?:honey\s+badger|badger|nyegere|ratel)\b", re.IGNORECASE), "honey_badger"),
+    (re.compile(r"\b(?:wasps?|hornets?|nyigu)\b", re.IGNORECASE), "wasp_hornet"),
+    (re.compile(r"\b(?:water(?:\s+deficit|\s+shortage)?|no\s+water|thirst|maji|ukosefu\s+wa\s+maji)\b", re.IGNORECASE), "water_deficit"),
+    (re.compile(r"\b(?:heat(?:\s+stress)?|hot|joto|overheat(?:ed|ing)?)\b", re.IGNORECASE), "heat_stress"),
     (re.compile(r"\b(?:dearth|drought|ukame|kiangazi|no\s+forage|starv(?:ed|ation))\b", re.IGNORECASE), "dearth"),
     (re.compile(r"\b(?:shb|small\s+hive\s+beetle|hive\s+beetle|beetles?|mbawakawa)\b", re.IGNORECASE), "shb"),
-    (re.compile(r"\b(?:wax\s+moth|moths?|nondo)\b", re.IGNORECASE), "wax_moth"),
     (re.compile(r"\b(?:pesticides?|spray(?:ed|ing)?|chemical(?:s)?|dawa|sumu)\b", re.IGNORECASE), "pesticide"),
-    (re.compile(r"\b(?:predators?|honey\s+badger|badger|nyegere|ratel|skunk|birds?)\b", re.IGNORECASE), "predator"),
-    (re.compile(r"\b(?:varroa|mites?|utitiri)\b", re.IGNORECASE), "varroa"),
+    (re.compile(r"\b(?:disturbance|disturbed|inspection|inspected|kagua|usumbufu)\b", re.IGNORECASE), "disturbance_inspection"),
+    (re.compile(r"\b(?:wax\s+moth|moths?|nondo|varroa|mites?|utitiri|predators?|skunk|birds?)\b", re.IGNORECASE), "unknown"),
 ]
 
 _SPLIT_EVENT_RE = re.compile(
@@ -205,11 +225,17 @@ _WEEKLY_INSPECTION_RE = re.compile(
 )
 
 
-def _extract_absconding_trigger(text: str) -> str:
+def _extract_absconding_trigger_detail(text: str) -> Tuple[str, Optional[str]]:
     for pat, label in _ABSCONDING_TRIGGER_PATTERNS:
-        if pat.search(text or ""):
-            return label
-    return "unknown"
+        m = pat.search(text or "")
+        if m:
+            return label, m.group(0).strip().lower()
+    return "unknown", None
+
+
+def _extract_absconding_trigger(text: str) -> str:
+    label, _ = _extract_absconding_trigger_detail(text)
+    return label
 
 
 def _extract_queen_cell_details(clause: str) -> Tuple[Optional[int], Optional[str]]:
@@ -265,14 +291,16 @@ def _extract_colony_events_from_clause(clause: str, hive_name: str) -> List[Dict
         )
 
     if _ABSCOND_EVENT_RE.search(clause):
-        events.append(
-            {
-                "hive_name": hive_name,
-                "event_type": "absconding_event",
-                "absconding_trigger": _extract_absconding_trigger(clause),
-                "summary": clause,
-            }
-        )
+        trigger, raw_keyword = _extract_absconding_trigger_detail(clause)
+        abs_event: Dict[str, Any] = {
+            "hive_name": hive_name,
+            "event_type": "absconding_event",
+            "absconding_trigger": trigger,
+            "summary": clause,
+        }
+        if raw_keyword:
+            abs_event["raw_trigger_keyword"] = raw_keyword
+        events.append(abs_event)
 
     if _QUEEN_CELL_COUNT_RE.search(clause) or re.search(r"\b(?:seli\s+za\s+malkia|queen\s+cells?)\b", low):
         qc_count, capped_state = _extract_queen_cell_details(clause)
