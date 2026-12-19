@@ -46,7 +46,12 @@ from ml.beesound_ai.beesound import (
     validate_manifest_corpora,
 )
 from ml.beesound_ai.beesound.dataset_registry import DATASET_BY_ID
-from ml.beesound_ai.beesound.pipeline_v5 import _hz_to_mel, _mel_to_hz
+from ml.beesound_ai.beesound.pipeline_v5 import (
+    _detect_narrowband_pulses,
+    _hz_to_mel,
+    _mel_to_hz,
+    get_subspecies_profile,
+)
 
 
 def _make_time(duration_s: float = 4.0, sr: int = 16000) -> np.ndarray:
@@ -815,3 +820,96 @@ class TestCrossLanguageDspParityAndTrainers:
         unlabeled_dir.mkdir()
         wavfile.write(str(unlabeled_dir / "mystery_sound.wav"), sr, (buzz * 32767.0).astype(np.int16))
         assert colab.extract_kaggle_dataset(unlabeled_dir, max_windows_per_file=1) == []
+
+
+class TestHotfixSquadAEdgeAudioPhysics:
+    def test_sustained_2p5s_toot_in_5s_clip_not_self_cancelled(self) -> None:
+        cfg = AcousticConfig(sample_rate=16000)
+        pipe = EdgeSoundPipelineV5(config=cfg)
+        baseline = CircadianAcousticBaseline()
+        t = _make_time(5.0, cfg.sample_rate)
+
+        sig = _make_harmonic_buzz(f0_hz=210.0, duration_s=5.0, sr=cfg.sample_rate, amp=0.15, noise_std=0.004, seed=41)
+        # Sustained 2.5 s queen toot at 440 Hz (exact 50% clip duration)
+        toot_mask = (t >= 1.0) & (t < 3.5)
+        sig[toot_mask] += 0.30 * np.sin(2.0 * math.pi * 440.0 * t[toot_mask])
+
+        res = pipe.process_window("HIVE-TOOT-5S", sig, 1700000000.0, 11.0, 28.0, baseline)
+        assert res.quality.passed is True
+        assert res.features.tooting_pulse_count >= 1
+        assert res.queen_tooting_prob > 0.5
+
+    def test_scutellata_profile_detects_540hz_virgin_queen_toot(self) -> None:
+        assert get_subspecies_profile("scutellata").tooting_band == (340.0, 580.0)
+        assert get_subspecies_profile("european").tooting_band == (350.0, 500.0)
+
+        cfg = AcousticConfig(sample_rate=16000, subspecies="scutellata")
+        pipe = EdgeSoundPipelineV5(config=cfg)
+        baseline = CircadianAcousticBaseline()
+        t = _make_time(5.0, cfg.sample_rate)
+
+        sig = _make_harmonic_buzz(f0_hz=240.0, duration_s=5.0, sr=cfg.sample_rate, amp=0.15, noise_std=0.004, seed=42)
+        toot_mask = (t >= 1.5) & (t < 3.0)
+        sig[toot_mask] += 0.32 * np.sin(2.0 * math.pi * 540.0 * t[toot_mask])
+
+        res = pipe.process_window("HIVE-SCUT-540", sig, 1700000000.0, 11.0, 30.0, baseline)
+        assert res.quality.passed is True
+        assert res.features.tooting_pulse_count >= 1
+        assert res.queen_tooting_prob > 0.5
+
+        cls_out = classify_bioacoustic_state(sig, sr=cfg.sample_rate, config=cfg)
+        assert cls_out["state"] in ("queen_tooting", "queen_tooting_quacking")
+
+    def test_require_harmonic_rejects_pure_tone_and_accepts_overtone(self) -> None:
+        cfg = AcousticConfig(sample_rate=16000)
+        t = _make_time(5.0, cfg.sample_rate)
+        hop_sec = cfg.narrow_hop / cfg.sample_rate
+
+        base = _make_harmonic_buzz(f0_hz=200.0, duration_s=5.0, sr=cfg.sample_rate, amp=0.12, noise_std=0.004, seed=43)
+        pulse_mask = (t >= 1.5) & (t < 2.8)
+
+        # Pure single-tone whistle / motorbike at 430 Hz (no 860 Hz harmonic)
+        pure = base.copy()
+        pure[pulse_mask] += 0.35 * np.sin(2.0 * math.pi * 430.0 * t[pulse_mask])
+        mag_pure, freqs = compute_stft_magnitude(pure, cfg.sample_rate, cfg.narrow_n_fft, cfg.narrow_hop)
+
+        # Harmonic queen toot at 430 Hz + 860 Hz (2*f0) overtone
+        harmonic = pure.copy()
+        harmonic[pulse_mask] += 0.18 * np.sin(2.0 * math.pi * 860.0 * t[pulse_mask])
+        mag_harm, _ = compute_stft_magnitude(harmonic, cfg.sample_rate, cfg.narrow_n_fft, cfg.narrow_hop)
+
+        pure_no_gate, _ = _detect_narrowband_pulses(
+            mag_pure * mag_pure, freqs, hop_sec, 350.0, 500.0, 0.45, 2.85, prominence_db=9.0, require_harmonic=False
+        )
+        pure_gated, _ = _detect_narrowband_pulses(
+            mag_pure * mag_pure, freqs, hop_sec, 350.0, 500.0, 0.45, 2.85, prominence_db=9.0, require_harmonic=True
+        )
+        harm_gated, _ = _detect_narrowband_pulses(
+            mag_harm * mag_harm, freqs, hop_sec, 350.0, 500.0, 0.45, 2.85, prominence_db=9.0, require_harmonic=True
+        )
+        assert pure_no_gate >= 1
+        assert pure_gated == 0
+        assert harm_gated >= 1
+
+    def test_fusion_observation_kwargs_emits_low_freq_200hz_prob(self) -> None:
+        cfg = AcousticConfig(sample_rate=16000)
+        pipe = EdgeSoundPipelineV5(config=cfg)
+        sig = _make_harmonic_buzz(f0_hz=165.0, duration_s=4.0, sr=cfg.sample_rate, amp=0.30, noise_std=0.003, seed=44)
+        res = pipe.process_window("HIVE-DRONE", sig, 1700000000.0, 14.0, 29.0, CircadianAcousticBaseline())
+        assert res.features.drone_band_ratio > 0.0
+        kwargs = res.to_fusion_observation_kwargs(is_daytime=True)
+        assert "low_freq_200hz_prob" in kwargs
+        assert 0.0 <= kwargs["low_freq_200hz_prob"] <= 1.0
+        assert kwargs["low_freq_200hz_prob"] == res.low_freq_200hz_prob
+
+    def test_sample_rate_4000_supported_and_1000_rejected(self) -> None:
+        with pytest.raises(ValueError):
+            AcousticConfig(sample_rate=1000)
+
+        cfg_4k = AcousticConfig(sample_rate=4000)
+        pipe_4k = EdgeSoundPipelineV5(config=cfg_4k)
+        sig_4k = _make_harmonic_buzz(f0_hz=210.0, duration_s=5.0, sr=4000, amp=0.25, noise_std=0.004, seed=45)
+        res_4k = pipe_4k.process_window("HIVE-IOT-4K", sig_4k, 1700000000.0, 12.0, 28.0, CircadianAcousticBaseline())
+        assert res_4k.quality.passed is True
+        assert 0.0 <= res_4k.low_freq_200hz_prob <= 1.0
+        assert res_4k.features.drone_band_ratio >= 0.0

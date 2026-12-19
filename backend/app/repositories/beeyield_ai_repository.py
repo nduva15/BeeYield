@@ -173,8 +173,29 @@ async def upsert_hive_persistence_state(
     circadian_baseline: Optional[Dict[str, Any]] = None,
     propolis_monitor: Optional[Dict[str, Any]] = None,
     last_sms_by_status: Optional[Dict[str, float]] = None,
+    last_queen_confirmed_epoch_s: Optional[float] = None,
+    last_queen_cell_epoch_s: Optional[float] = None,
+    recent_queen_cell_count: int = 0,
+    recent_queen_cell_quality: float = 0.0,
 ) -> None:
     """Upserts per-hive rolling persistence & SMS cooldown state into `hive_persistence_state`."""
+    # Mirror queen persistence anchors into circadian_baseline_json["_queen_persistence"]
+    # so zero queen state is lost and no non-existent SQL columns are referenced.
+    baseline_payload: Dict[str, Any] = dict(circadian_baseline) if circadian_baseline else {}
+    baseline_payload["_queen_persistence"] = {
+        "last_queen_confirmed_epoch_s": (
+            float(last_queen_confirmed_epoch_s)
+            if last_queen_confirmed_epoch_s is not None
+            else None
+        ),
+        "last_queen_cell_epoch_s": (
+            float(last_queen_cell_epoch_s)
+            if last_queen_cell_epoch_s is not None
+            else None
+        ),
+        "recent_queen_cell_count": max(0, int(recent_queen_cell_count)),
+        "recent_queen_cell_quality": max(0.0, min(1.0, float(recent_queen_cell_quality))),
+    }
     stmt = text(
         """
         INSERT INTO hive_persistence_state (
@@ -213,7 +234,7 @@ async def upsert_hive_persistence_state(
             "absconding_agitation_hours": float(absconding_agitation_hours),
             "consecutive_varroa_alerts": int(consecutive_varroa_alerts),
             "last_eval_at": _utc_from_epoch(last_eval_epoch_s) if last_eval_epoch_s else None,
-            "circadian_baseline_json": json.dumps(circadian_baseline or {}),
+            "circadian_baseline_json": json.dumps(baseline_payload),
             "propolis_monitor_json": json.dumps(propolis_monitor or {}),
             "last_sms_by_status_json": json.dumps(last_sms_by_status or {}),
         },

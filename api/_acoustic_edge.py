@@ -322,9 +322,8 @@ def _get_gemini_audio_models() -> List[str]:
     if env_model:
         models.append(env_model)
     for m in (
-        "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
         "gemini-flash-lite-latest",
     ):
         if m not in models:
@@ -495,6 +494,21 @@ def _compute_wav_dsp_metrics(audio_bytes: bytes) -> Optional[Dict[str, Any]]:
             s_ratio = 0.0
             a_ratio = 0.0
 
+        flat_mask = (freqs >= 50.0) & (freqs <= 3500.0)
+        is_silent = rms_dbfs <= -55.0 or total_bee_power <= 1e-18
+        if np.any(flat_mask) and not is_silent:
+            flat_mag = np.sqrt(np.maximum(psd[flat_mask], 0.0))
+            arith_mean = float(np.mean(flat_mag))
+            if arith_mean > 1e-15:
+                rel_eps = max(arith_mean * 1e-12, 1e-30)
+                geom_mean = float(np.exp(np.mean(np.log(flat_mag + rel_eps))))
+                spectral_flatness = round(float(np.clip(geom_mean / arith_mean, 0.0, 1.0)), 4)
+            else:
+                spectral_flatness = 0.0
+        else:
+            spectral_flatness = 0.0
+        wind_or_noise_suspect = bool(is_silent or spectral_flatness >= 0.45)
+
         return {
             "sample_rate_hz": framerate,
             "channels": nchannels,
@@ -505,6 +519,8 @@ def _compute_wav_dsp_metrics(audio_bytes: bytes) -> Optional[Dict[str, Any]]:
             "piping_300_550hz_ratio": p_ratio,
             "swarm_500_600hz_ratio": s_ratio,
             "agitation_600_2000hz_ratio": a_ratio,
+            "spectral_flatness": spectral_flatness,
+            "wind_or_noise_suspect": wind_or_noise_suspect,
             "dsp_backend": "wave+numpy",
         }
     except ImportError:
@@ -530,6 +546,8 @@ def _compute_wav_dsp_metrics(audio_bytes: bytes) -> Optional[Dict[str, Any]]:
             "piping_300_550hz_ratio": None,
             "swarm_500_600hz_ratio": None,
             "agitation_600_2000hz_ratio": None,
+            "spectral_flatness": None,
+            "wind_or_noise_suspect": bool(rms_dbfs is not None and rms_dbfs <= -55.0),
             "dsp_backend": "wave_stdlib_only",
         }
     except Exception as exc:

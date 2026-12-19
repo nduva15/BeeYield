@@ -275,3 +275,99 @@ def test_backward_compatibility_without_new_optional_fields() -> None:
     assert isinstance(decision.evidence, dict)
     assert decision.swarm_track is not None and decision.swarm_track.stage == TrackStage.NONE
     assert decision.absconding_track is not None and decision.absconding_track.stage == TrackStage.NONE
+
+
+def test_fusion_decision_track_probability_properties_decoupled() -> None:
+    engine = MultimodalFusionEngine()
+    state = HivePersistenceState(low_ti_hours=30.0, absconding_agitation_hours=50.0)
+    decision = engine.evaluate(
+        hive_id="hive-prop-01",
+        timestamp_s=1_700_000_000.0,
+        vision=_baseline_vision(
+            forager_flux_ratio=0.30,
+            nectar_cell_pct=8.0,
+            open_brood_pct=5.0,
+            bee_coverage_pct=55.0,
+        ),
+        sound=_baseline_sound(absconding_agitation_prob=0.84, low_freq_200hz_prob=0.05),
+        thermal=_baseline_thermal(
+            ta_internal_c=4.2,
+            ta_external_c=12.0,
+            thermoregulation_index=0.65,
+        ),
+        weight=_baseline_weight(
+            wcraw_g_per_day=-140.0,
+            wcraw_kg_per_week=-0.98,
+            negative_wcraw_days=16,
+        ),
+        state=state,
+    )
+    assert decision.swarm_track is not None
+    assert decision.absconding_track is not None
+    assert decision.p_swarm_reproductive == decision.swarm_track.probability
+    assert decision.p_abscond_stress == decision.absconding_track.probability
+    assert decision.p_abscond_stress > decision.p_swarm_reproductive
+
+
+def test_upsert_hive_persistence_state_persists_queen_anchors_in_baseline_json(
+    monkeypatch,
+) -> None:
+    import asyncio
+    import importlib.util
+    import json
+    import types
+
+    if importlib.util.find_spec("sqlalchemy") is None:
+        fake_sa = types.ModuleType("sqlalchemy")
+        fake_sa.text = lambda sql: sql  # type: ignore[attr-defined]
+        fake_sa_ext = types.ModuleType("sqlalchemy.ext")
+        fake_sa_asyncio = types.ModuleType("sqlalchemy.ext.asyncio")
+        fake_sa_asyncio.AsyncSession = object  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "sqlalchemy", fake_sa)
+        monkeypatch.setitem(sys.modules, "sqlalchemy.ext", fake_sa_ext)
+        monkeypatch.setitem(sys.modules, "sqlalchemy.ext.asyncio", fake_sa_asyncio)
+
+    from app.repositories.beeyield_ai_repository import upsert_hive_persistence_state
+
+    class _FakeSession:
+        def __init__(self) -> None:
+            self.captured_sql: str = ""
+            self.captured_params: dict = {}
+
+        async def execute(self, stmt, params) -> None:
+            self.captured_sql = str(stmt)
+            self.captured_params = dict(params)
+
+    fake_session = _FakeSession()
+    original_baseline = {"band_mean": 220.0}
+    asyncio.run(
+        upsert_hive_persistence_state(
+            fake_session,  # type: ignore[arg-type]
+            hive_id="hive-queen-01",
+            consecutive_piping_windows=1,
+            queenless_roaring_hours=0.0,
+            low_ti_hours=0.0,
+            absconding_agitation_hours=0.0,
+            consecutive_varroa_alerts=0,
+            last_eval_epoch_s=1_765_270_000.0,
+            circadian_baseline=original_baseline,
+            last_queen_confirmed_epoch_s=1_765_260_000.0,
+            last_queen_cell_epoch_s=1_765_265_000.0,
+            recent_queen_cell_count=4,
+            recent_queen_cell_quality=0.91,
+        )
+    )
+    # Must not mutate caller dict
+    assert "_queen_persistence" not in original_baseline
+    # Must not reference non-existent SQL column names
+    assert "last_queen_confirmed_epoch_s" not in fake_session.captured_sql
+    assert "last_queen_cell_epoch_s" not in fake_session.captured_sql
+
+    payload = json.loads(fake_session.captured_params["circadian_baseline_json"])
+    assert payload["band_mean"] == 220.0
+    qp = payload["_queen_persistence"]
+    assert qp["last_queen_confirmed_epoch_s"] == 1_765_260_000.0
+    assert qp["last_queen_cell_epoch_s"] == 1_765_265_000.0
+    assert qp["recent_queen_cell_count"] == 4
+    assert qp["recent_queen_cell_quality"] == 0.91
+

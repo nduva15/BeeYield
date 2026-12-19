@@ -139,6 +139,8 @@ class VisionObservation:
     nectar_cell_pct: Optional[float] = None
     pollen_cell_pct: Optional[float] = None
     bee_coverage_pct: Optional[float] = None
+    drone_brood_pct: Optional[float] = None
+    readable_comb_pct: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -249,6 +251,18 @@ class FusionDecision:
     clinical_disclosure: Optional[str] = None
     swarm_track: Optional[TrackAssessment] = None
     absconding_track: Optional[TrackAssessment] = None
+
+    @property
+    def p_swarm_reproductive(self) -> float:
+        return float(self.swarm_track.probability) if self.swarm_track is not None else 0.0
+
+    @property
+    def p_abscond_stress(self) -> float:
+        return (
+            float(self.absconding_track.probability)
+            if self.absconding_track is not None
+            else 0.0
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -476,6 +490,8 @@ class ModalityEvidence:
     probability: float
     quality: float  # Real-time quality gate score [0.0, 1.0]
     weight: float = 1.0  # Domain-calibrated reliability weight
+    training_prior: Optional[float] = None
+    block: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -496,6 +512,7 @@ class BayesianLogOddsFuser:
         self,
         prior: float,
         evidences: Sequence[ModalityEvidence],
+        block_tempering: Optional[Dict[str, Tuple[float, float]]] = None,
     ) -> BayesianFusionResult:
         safe_prior = prior if math.isfinite(prior) else 0.5
         prior_logit = _logit(safe_prior)
@@ -509,6 +526,8 @@ class BayesianLogOddsFuser:
         fused_logit = prior_logit
         active: List[ModalityEvidence] = []
         effective_weight = 0.0
+        block_llrs: Dict[str, float] = {}
+        unblocked_llr = 0.0
 
         for ev in evidences:
             if (
@@ -521,9 +540,25 @@ class BayesianLogOddsFuser:
                 continue
             p = min(max(ev.probability, 0.0), 1.0)
             q = min(max(ev.quality, 0.0), 1.0)
-            fused_logit += ev.weight * q * (_logit(p) - prior_logit)
+            ref_prior = (
+                ev.training_prior
+                if (ev.training_prior is not None and math.isfinite(ev.training_prior))
+                else safe_prior
+            )
+            delta_llr = ev.weight * q * (_logit(p) - _logit(ref_prior))
+            if ev.block is not None and block_tempering is not None and ev.block in block_tempering:
+                block_llrs[ev.block] = block_llrs.get(ev.block, 0.0) + delta_llr
+            else:
+                unblocked_llr += delta_llr
             effective_weight += ev.weight * q
             active.append(ev)
+
+        if block_tempering is not None:
+            for blk, blk_sum in block_llrs.items():
+                tau_g, max_abs_llr_g = block_tempering[blk]
+                tempered = max(-max_abs_llr_g, min(max_abs_llr_g, tau_g * blk_sum))
+                fused_logit += tempered
+        fused_logit += unblocked_llr
 
         fused_prob = _sigmoid(fused_logit)
 
@@ -1076,10 +1111,14 @@ class MultimodalFusionEngine:
         silent_retrain_on_queen_suppression = False
 
         # 1. Robbing / Predator Attack
+        robbing_early_signal = (
+            (sound.available and sound.robbing_agitation_600_2000hz_prob >= 0.50)
+            or (vision.available and vision.robbing_fighting_prob >= 0.50)
+        )
         rob_weight_prob = (
             0.88
             if (weight.available and weight.robbing_weight_rate_g_per_hr <= -150.0)
-            else 0.08
+            else (self.EVENT_PRIORS["robbing"] if robbing_early_signal else 0.08)
         )
         rob_fusion = self.fuser.fuse(
             prior=self.EVENT_PRIORS["robbing"],
@@ -1231,8 +1270,15 @@ class MultimodalFusionEngine:
             )
 
         # 3. Prime Swarm Imminent / Departed (Ferrari + Queen-Cell Weighting)
+        swarm_early_buildup = (
+            (sound.available and sound.low_freq_200hz_prob >= 0.50)
+            or active_queen_cells > 0
+            or (vision.available and vision.queen_cell_count > 0)
+        )
         swarm_thermal_prob = (
-            0.90 if (thermal.available and thermal.ferrari_swarm_signature) else 0.06
+            0.90
+            if (thermal.available and thermal.ferrari_swarm_signature)
+            else (self.EVENT_PRIORS["prime_swarm"] if swarm_early_buildup else 0.06)
         )
         swarm_evidences: List[ModalityEvidence] = [
             ModalityEvidence(
@@ -1533,12 +1579,29 @@ class MultimodalFusionEngine:
         )
         sustained_restlessness = state.absconding_agitation_hours >= 48.0
 
+        dearth_early_buildup = (
+            (weight.available and weight.negative_wcraw_days >= 7)
+            or (
+                vision.available
+                and vision.nectar_cell_pct is not None
+                and vision.nectar_cell_pct < 15.0
+            )
+            or (
+                vision.available
+                and vision.open_brood_pct is not None
+                and vision.open_brood_pct < 10.0
+            )
+            or (sound.available and sound.absconding_agitation_prob >= 0.50)
+        )
+        dearth_prior = self.EVENT_PRIORS["dearth_absconding"]
         dearth_fusion = self.fuser.fuse(
-            prior=self.EVENT_PRIORS["dearth_absconding"],
+            prior=dearth_prior,
             evidences=[
                 ModalityEvidence(
                     "weight_wcraw",
-                    0.88 if dearth_weight_hit else 0.10,
+                    0.88
+                    if dearth_weight_hit
+                    else (dearth_prior if dearth_early_buildup else 0.10),
                     weight.quality_score if weight.available else 0.0,
                     weight=1.1,
                 ),
@@ -1556,7 +1619,9 @@ class MultimodalFusionEngine:
                 ),
                 ModalityEvidence(
                     "vision_flux",
-                    0.82 if low_flux_hit else 0.12,
+                    0.82
+                    if low_flux_hit
+                    else (dearth_prior if dearth_early_buildup else 0.12),
                     vision.quality_score
                     if (vision.available and vision.forager_flux_ratio is not None)
                     else 0.0,

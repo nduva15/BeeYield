@@ -7,6 +7,7 @@ Comprehensive Unit & Integration Tests for BeeYield WhatsApp CEBA AI:
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -532,3 +533,163 @@ async def test_download_whatsapp_media_enforces_12mb_limit() -> None:
                 media_url="https://media.twiliocdn.com/AC123/huge.jpg",
                 client=mock_client,
             )
+
+
+# ---------------------------------------------------------------------------
+# 6. Hotfix Squad C Regressions: Mode A Button, GA Gemini 2.5 Audio,
+#    Watchdog Swahili Swarm/Absconding Separation & hd_resend_guide Handler
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("lang,expected_title", [("en", "How to Send HD"), ("sw", "Tuma Picha HD")])
+def test_mode_a_returns_hd_resend_guide_and_insufficient_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+    lang: str,
+    expected_title: str,
+) -> None:
+    import api._whatsapp_media_pipeline as media_pipe
+
+    def _fake_opt_gate(_img_bytes: bytes, mime_type: str = "image/jpeg"):
+        return {
+            "tier": "optimal",
+            "passed": True,
+            "quality_score": 0.90,
+            "cause_code": "ok",
+            "coaching_en": "ok",
+            "coaching_sw": "sawa",
+            "resolution_mode": "standard",
+            "degraded_resolution": True,
+            "varroa_egg_confidence": "low",
+        }
+
+    async def _fake_gemini_vision(_img_bytes: bytes, _mime: str):
+        return (
+            {
+                "bee_count": 12,
+                "predicted_health_class": "healthy",
+                "health_status": "Healthy",
+                "health_score": 86,
+                "confidence": 0.88,
+                "detections": [],
+                "recommendations": ["Frame looks active."],
+            },
+            "gemini-2.5-flash",
+            None,
+        )
+
+    monkeypatch.setattr(media_pipe, "_evaluate_edge_optical_quality", _fake_opt_gate)
+    monkeypatch.setattr(media_pipe, "_analyze_with_gemini_vision", _fake_gemini_vision)
+    monkeypatch.setattr(media_pipe._image_edge, "_get_image_dimensions", lambda _b: (800, 600))
+
+    res = asyncio.run(
+        media_pipe.analyze_whatsapp_hive_image(
+            b"\xff\xd8\xffFAKE_SMALL_JPEG",
+            mime_type="image/jpeg",
+            hive_name="Test Hive",
+            preferred_language=lang,
+        )
+    )
+    assert res["status"] == "completed"
+    assert res["pipeline_mode"] == "mode_a"
+    assert res["target_status"]["varroa_mite"] == "INSUFFICIENT_RESOLUTION"
+    assert res["target_status"]["eggs"] == "INSUFFICIENT_RESOLUTION"
+    assert res["target_status"]["abnormal_larva"] == "INSUFFICIENT_RESOLUTION"
+    btns = res["quick_reply_buttons"]
+    assert 1 <= len(btns) <= 3
+    assert all(len(b["title"]) <= 20 for b in btns)
+    assert any(b["id"] == "hd_resend_guide" and b["title"] == expected_title for b in btns)
+
+
+def test_screen_audio_with_gemini_uses_ga_25_models_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import api._whatsapp_media_pipeline as media_pipe
+
+    called_models: List[str] = []
+    monkeypatch.delenv("GEMINI_AUDIO_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setattr(media_pipe._image_edge, "_get_gemini_keys", lambda: ["fake-key"])
+
+    async def _fake_native(**kwargs):
+        called_models.append(str(kwargs.get("model") or ""))
+        return '{"audio_kind":"voice_note","transcript":"test","detected_language":"en","acoustic_state_hint":"voice_note_speech","confidence":0.9,"biological_interpretation":"speech"}'
+
+    monkeypatch.setattr(media_pipe._beegpt, "_call_gemini_native", _fake_native)
+
+    parsed, used_model, err = asyncio.run(
+        media_pipe._screen_audio_with_gemini(
+            b"OggSFAKE",
+            "audio/ogg",
+            preferred_language="en",
+        )
+    )
+    assert err is None
+    assert isinstance(parsed, dict)
+    assert used_model == "gemini-2.5-flash-lite"
+    assert called_models
+    for m in called_models:
+        assert "gemini-3.5" not in m
+        assert "gemini-3.1" not in m
+
+
+def test_swahili_watchdog_swarming_separates_from_absconding_and_shadow_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import api._ceba_watchdog as wd_mod
+
+    monkeypatch.delenv("SWARM_ALERT_SHADOW_MODE", raising=False)
+    res = asyncio.run(
+        wd_mod.evaluate_colony_watchdog(
+            "user-sw-wd-test",
+            {
+                "hive_name": "KIB-07",
+                "acoustic_peak_hz": 550.0,
+                "acoustic_event": "swarming",
+            },
+            dispatch=True,
+            force=True,
+            lang="sw",
+        )
+    )
+    assert res["alert_count"] >= 1
+    assert "kugawanyika" in res["message"]
+    assert "kuhama/swarming" not in res["message"]
+    assert res["dispatched"] is False
+    assert isinstance(res["delivery"], dict)
+    assert res["delivery"]["shadow_mode"] is True
+
+
+@pytest.mark.parametrize(
+    "lang_pref,expected_phrase",
+    [
+        ("en", "How to Send an HD Comb Photo"),
+        ("sw", "Jinsi ya Kutuma Picha ya HD"),
+        ("sheng", "How Kutuma Picha ya HD"),
+    ],
+)
+def test_hd_resend_guide_button_reply_en_sw_sheng(
+    monkeypatch: pytest.MonkeyPatch,
+    lang_pref: str,
+    expected_phrase: str,
+) -> None:
+    client = _make_client()
+    app_secret = "meta-hd-secret"
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", app_secret)
+    _seed_linked_user(f"user-hd-{lang_pref}", "+254712345678", preferred_language=lang_pref)
+
+    resp = _post_meta_message(
+        client,
+        app_secret,
+        {
+            "id": f"wamid-hd-{lang_pref}",
+            "from": "254712345678",
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": "hd_resend_guide", "title": "How to Send HD"},
+            },
+        },
+    )
+    assert resp.status_code == 200
+    proc = resp.json()["processed"][0]
+    assert expected_phrase in proc["reply"]
+    assert "~30 cm" in proc["reply"]
+    assert "HD" in proc["reply"]

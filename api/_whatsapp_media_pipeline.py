@@ -85,8 +85,14 @@ except ImportError:  # pragma: no cover
     _OpticalQualityGate = None  # type: ignore
 
 try:
-    from ml.beehealth_ai.beehealth.framesense import analyze_frame_sense as _analyze_frame_sense  # type: ignore
+    from ml.beehealth_ai.beehealth.framesense import (  # type: ignore
+        BeeCensusBox as _BeeCensusBox,
+        QueenCellDetection as _QueenCellDetection,
+        analyze_frame_sense as _analyze_frame_sense,
+    )
 except ImportError:  # pragma: no cover
+    _BeeCensusBox = None  # type: ignore
+    _QueenCellDetection = None  # type: ignore
     _analyze_frame_sense = None  # type: ignore
 
 try:
@@ -955,6 +961,137 @@ def _is_queen_bee_detection(det: Dict[str, Any]) -> bool:
     return ("queen" in text) and ("cell" not in text) and ("cup" not in text) and ("missing" not in text)
 
 
+def _is_pest_or_issue_detection(det: Dict[str, Any]) -> bool:
+    if _image_edge._is_varroa_detection(det) or _is_queen_cell_detection(det):
+        return True
+    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    return any(
+        tok in text
+        for tok in (
+            "mite",
+            "varroa",
+            "beetle",
+            "shb",
+            "wax moth",
+            "ant",
+            "chalkbrood",
+            "foulbrood",
+            "afb",
+            "efb",
+            "dwv",
+            "deformed wing",
+            "nosema",
+            "queen_cup",
+            "queen cup",
+            "sacbrood",
+        )
+    )
+
+
+def _det_to_norm_xyxy(
+    det: Any,
+    img_w: int,
+    img_h: int,
+) -> Optional[Tuple[float, float, float, float]]:
+    """Normalize Gemini (`box_2d`), Roboflow (`x,y,w,h` or `bbox` dict), or xyxy detections to [0, 1]."""
+    if not isinstance(det, dict):
+        return None
+    w_f = float(max(img_w, 1))
+    h_f = float(max(img_h, 1))
+
+    # 1. Explicit normalized coords
+    if all(det.get(k) is not None for k in ("x1_norm", "y1_norm", "x2_norm", "y2_norm")):
+        try:
+            x1, y1, x2, y2 = (
+                float(det["x1_norm"]),
+                float(det["y1_norm"]),
+                float(det["x2_norm"]),
+                float(det["y2_norm"]),
+            )
+            return (
+                max(0.0, min(1.0, min(x1, x2))),
+                max(0.0, min(1.0, min(y1, y2))),
+                max(0.0, min(1.0, max(x1, x2))),
+                max(0.0, min(1.0, max(y1, y2))),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    # 2. `bbox` dict ({x, y, width, height} in pixels) or sequence ([x1, y1, x2, y2])
+    bbox = det.get("bbox")
+    if isinstance(bbox, dict) and all(bbox.get(k) is not None for k in ("x", "y", "width", "height")):
+        try:
+            bx = float(bbox["x"])
+            by = float(bbox["y"])
+            bw = float(bbox["width"])
+            bh = float(bbox["height"])
+            if img_w <= 0 or img_h <= 0:
+                return None
+            x1, y1, x2, y2 = bx / w_f, by / h_f, (bx + bw) / w_f, (by + bh) / h_f
+            return (
+                max(0.0, min(1.0, min(x1, x2))),
+                max(0.0, min(1.0, min(y1, y2))),
+                max(0.0, min(1.0, max(x1, x2))),
+                max(0.0, min(1.0, max(y1, y2))),
+            )
+        except (TypeError, ValueError):
+            return None
+    if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+        try:
+            bx1, by1, bx2, by2 = (float(v) for v in bbox)
+            if max(abs(bx1), abs(by1), abs(bx2), abs(by2)) <= 1.5:
+                x1, y1, x2, y2 = bx1, by1, bx2, by2
+            elif img_w > 0 and img_h > 0:
+                x1, y1, x2, y2 = bx1 / w_f, by1 / h_f, bx2 / w_f, by2 / h_f
+            else:
+                return None
+            return (
+                max(0.0, min(1.0, min(x1, x2))),
+                max(0.0, min(1.0, min(y1, y2))),
+                max(0.0, min(1.0, max(x1, x2))),
+                max(0.0, min(1.0, max(y1, y2))),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    # 3. Gemini Vision `box_2d`: [ymin, xmin, ymax, xmax] scaled 0..1000
+    box_2d = det.get("box_2d")
+    if isinstance(box_2d, (list, tuple)) and len(box_2d) == 4:
+        try:
+            ymin, xmin, ymax, xmax = (float(v) for v in box_2d)
+            scale = 1000.0 if max(abs(ymin), abs(xmin), abs(ymax), abs(xmax)) > 1.5 else 1.0
+            x1, y1, x2, y2 = xmin / scale, ymin / scale, xmax / scale, ymax / scale
+            return (
+                max(0.0, min(1.0, min(x1, x2))),
+                max(0.0, min(1.0, min(y1, y2))),
+                max(0.0, min(1.0, max(x1, x2))),
+                max(0.0, min(1.0, max(y1, y2))),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    # 4. Raw Roboflow center-(x, y, width, height) in pixels
+    if all(det.get(k) is not None for k in ("x", "y", "width", "height")):
+        try:
+            cx, cy, pw, ph = float(det["x"]), float(det["y"]), float(det["width"]), float(det["height"])
+            if img_w <= 0 or img_h <= 0:
+                return None
+            x1 = (cx - pw * 0.5) / w_f
+            y1 = (cy - ph * 0.5) / h_f
+            x2 = (cx + pw * 0.5) / w_f
+            y2 = (cy + ph * 0.5) / h_f
+            return (
+                max(0.0, min(1.0, min(x1, x2))),
+                max(0.0, min(1.0, min(y1, y2))),
+                max(0.0, min(1.0, max(x1, x2))),
+                max(0.0, min(1.0, max(y1, y2))),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    return None
+
+
 def _format_image_whatsapp_summary(
     *,
     lang: str,
@@ -1179,7 +1316,44 @@ async def analyze_whatsapp_hive_image(
                 resolution_mode = "standard" if degraded_resolution else "hd"
                 varroa_egg_confidence = "low" if degraded_resolution else "normal"
             try:
-                fs_res = _analyze_frame_sense(rgb)
+                pre_dets: List[Dict[str, Any]] = []
+                if rf_detections:
+                    pre_dets.extend(d for d in rf_detections if isinstance(d, dict))
+                if isinstance(gemini_parsed, dict) and isinstance(gemini_parsed.get("detections"), list):
+                    pre_dets.extend(d for d in gemini_parsed["detections"] if isinstance(d, dict))
+
+                fs_bee_boxes: List[Any] = []
+                fs_queen_cells: List[Any] = []
+                if _BeeCensusBox is not None or _QueenCellDetection is not None:
+                    for det in pre_dets:
+                        xyxy = _det_to_norm_xyxy(det, orig_w, orig_h)
+                        if xyxy is None:
+                            continue
+                        x1n, y1n, x2n, y2n = xyxy
+                        if x2n <= x1n or y2n <= y1n:
+                            continue
+                        try:
+                            conf = max(0.0, min(1.0, float(det.get("confidence") or 0.7)))
+                        except (TypeError, ValueError):
+                            conf = 0.7
+                        det_txt = f"{det.get('label', '')} {det.get('health', '')}".lower()
+                        if _QueenCellDetection is not None and (_is_queen_cell_detection(det) or "queen cup" in det_txt or "queen_cup" in det_txt):
+                            q_kind = "queen_cup" if "cup" in det_txt else "queen_cell"
+                            fs_queen_cells.append(_QueenCellDetection(x1n, y1n, x2n, y2n, q_kind, conf))
+                        elif _BeeCensusBox is not None and (_is_queen_bee_detection(det) or _image_edge._is_bee_detection(det)):
+                            if _is_queen_bee_detection(det):
+                                caste = "queen"
+                            elif "drone" in det_txt:
+                                caste = "drone"
+                            else:
+                                caste = "worker"
+                            fs_bee_boxes.append(_BeeCensusBox(x1n, y1n, x2n, y2n, caste, conf))
+
+                fs_res = _analyze_frame_sense(
+                    rgb,
+                    bee_boxes=fs_bee_boxes or None,
+                    queen_cells=fs_queen_cells or None,
+                )
                 framesense_ran = True
                 if fs_res.comb_found:
                     brood_area_pct = round(float(fs_res.brood_area_pct), 1)
@@ -1485,6 +1659,21 @@ async def analyze_whatsapp_hive_image(
         whatsapp_summary = f"{whatsapp_summary}\n\n{res_note}"
 
     # Step 5: Optional FrameSense overlay image rendering
+    pipeline_mode = "mode_a" if degraded_resolution else "mode_b"
+    target_status: Dict[str, str] = (
+        {
+            "varroa_mite": "INSUFFICIENT_RESOLUTION",
+            "eggs": "INSUFFICIENT_RESOLUTION",
+            "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+        }
+        if degraded_resolution
+        else {
+            "varroa_mite": "evaluated",
+            "eggs": "evaluated",
+            "abnormal_larva": "evaluated",
+        }
+    )
+
     overlay_image_bytes: Optional[bytes] = None
     overlay_mime_type: Optional[str] = None
     overlay_caption: Optional[str] = None
@@ -1496,15 +1685,78 @@ async def analyze_whatsapp_hive_image(
         and _render_framesense_overlay is not None
     ):
         try:
-            raw_issues = getattr(fs_res, "issues", ()) or ()
-            rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
+            raw_issues: List[Dict[str, Any]] = []
+            seen_issue_keys: set[Tuple[str, float, float, float, float]] = set()
+
+            def _append_issue_item(item: Any) -> None:
+                if isinstance(item, dict):
+                    lbl = str(item.get("label") or item.get("type") or item.get("kind") or item.get("category") or "issue").strip()
+                    xyxy = _det_to_norm_xyxy(item, orig_w, orig_h)
+                    if xyxy is None:
+                        raw_issues.append(item)
+                        return
+                    x1n, y1n, x2n, y2n = xyxy
+                    if x2n <= x1n or y2n <= y1n:
+                        return
+                    key = (lbl.lower(), round(x1n, 3), round(y1n, 3), round(x2n, 3), round(y2n, 3))
+                    if key in seen_issue_keys:
+                        return
+                    seen_issue_keys.add(key)
+                    norm_item: Dict[str, Any] = {
+                        "bbox": [x1n, y1n, x2n, y2n],
+                        "label": lbl,
+                    }
+                    if item.get("confidence") is not None:
+                        try:
+                            norm_item["confidence"] = round(float(item["confidence"]), 3)
+                        except (TypeError, ValueError):
+                            pass
+                    raw_issues.append(norm_item)
+                elif item is not None:
+                    raw_issues.append(item)
+
+            for fs_iss in (getattr(fs_res, "issues", ()) or ()):
+                _append_issue_item(fs_iss)
+
+            fs_qc_keys: set[Tuple[float, float, float, float]] = set()
+            for q_obj in (getattr(fs_res, "queen_cells", ()) or ()):
+                qx1 = getattr(q_obj, "x1_norm", None)
+                qy1 = getattr(q_obj, "y1_norm", None)
+                qx2 = getattr(q_obj, "x2_norm", None)
+                qy2 = getattr(q_obj, "y2_norm", None)
+                if None not in (qx1, qy1, qx2, qy2):
+                    fs_qc_keys.add((round(float(qx1), 3), round(float(qy1), 3), round(float(qx2), 3), round(float(qy2), 3)))
+
+            for rf_det in (rf_detections or []):
+                if not isinstance(rf_det, dict) or not _is_pest_or_issue_detection(rf_det):
+                    continue
+                xyxy = _det_to_norm_xyxy(rf_det, orig_w, orig_h)
+                if xyxy is None:
+                    continue
+                if _is_queen_cell_detection(rf_det):
+                    rk = (round(xyxy[0], 3), round(xyxy[1], 3), round(xyxy[2], 3), round(xyxy[3], 3))
+                    if rk in fs_qc_keys:
+                        continue
+                _append_issue_item(rf_det)
+
+            try:
+                rendered_overlay = _render_framesense_overlay(
+                    fs_rgb,
+                    fs_res,
+                    issues=raw_issues,
+                    pipeline_mode=pipeline_mode,
+                )
+            except TypeError:
+                rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
             if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
                 overlay_image_bytes = bytes(rendered_overlay)
                 overlay_mime_type = "image/jpeg"
                 cap_bits: List[str] = [f"FrameSense ({hive_label}): {health_status}"]
                 if bee_count is not None:
                     cap_bits.append(f"{bee_count} bees")
-                cell_total = getattr(fs_res, "total_cells", None)
+                cell_total = getattr(fs_res, "total_cells_detected", None)
+                if cell_total is None:
+                    cell_total = getattr(fs_res, "total_cells", None)
                 if cell_total is not None:
                     cap_bits.append(f"{int(cell_total)} cells")
                 if brood_area_pct is not None:
@@ -1521,22 +1773,39 @@ async def analyze_whatsapp_hive_image(
         except Exception as exc:
             logger.warning("FrameSense overlay render skipped: %s", exc)
 
+    hd_resend_btn = {
+        "id": "hd_resend_guide",
+        "title": "Tuma Picha HD" if lang in ("sw", "sheng") else "How to Send HD",
+    }
     if should_escalate:
-        buttons = validate_quick_reply_buttons(
+        raw_buttons = (
             [
+                {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+                {"id": "coloss_wash", "title": "300-Bee Wash"},
+                hd_resend_btn,
+            ]
+            if degraded_resolution
+            else [
                 {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
                 {"id": "send_audio", "title": "Add Hive Audio"},
                 {"id": "coloss_wash", "title": "300-Bee Wash"},
             ]
         )
     else:
-        buttons = validate_quick_reply_buttons(
+        raw_buttons = (
             [
+                hd_resend_btn,
+                {"id": "send_audio", "title": "Add Hive Audio"},
+                {"id": "hive_summary", "title": "Hive Status"},
+            ]
+            if degraded_resolution
+            else [
                 {"id": "send_audio", "title": "Add Hive Audio"},
                 {"id": "log_inspection", "title": "Log Inspection"},
                 {"id": "hive_summary", "title": "Hive Status"},
             ]
         )
+    buttons = validate_quick_reply_buttons(raw_buttons)
 
     result_payload: Dict[str, Any] = {
         "status": "completed",
@@ -1570,6 +1839,8 @@ async def analyze_whatsapp_hive_image(
         "resolution_mode": resolution_mode,
         "degraded_resolution": degraded_resolution,
         "varroa_egg_confidence": varroa_egg_confidence,
+        "pipeline_mode": pipeline_mode,
+        "target_status": target_status,
     }
     if overlay_image_bytes is not None:
         result_payload["overlay_image_bytes"] = overlay_image_bytes
@@ -1728,8 +1999,6 @@ async def _screen_audio_with_gemini(
         if val and val not in models:
             models.append(val)
     for fallback in (
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
         "gemini-2.5-flash-lite",
         "gemini-2.5-flash",
         "gemini-flash-lite-latest",

@@ -119,6 +119,51 @@ class TestFrameSenseRenderer:
     def test_composite_alias_matches_overlay_function(self) -> None:
         assert render_framesense_composite is render_framesense_overlay
 
+    def test_overlay_centroid_style_and_mode_a_badge(self) -> None:
+        raw = _make_synthetic_comb(900, 1200)
+        result = FrameSenseResult(
+            comb_found=True,
+            comb_area_fraction=0.90,
+            readable_pct=85.0,
+            unread_pct=15.0,
+            reshoot_recommended=False,
+            total_cells_detected=1,
+            cells=[CombCellDot(0.30, 0.40, 0.012, "capped_worker_brood", 0.92)],
+            bee_boxes=[
+                BeeCensusBox(0.18, 0.50, 0.26, 0.62, "worker", 0.95),
+                BeeCensusBox(0.32, 0.52, 0.42, 0.65, "drone", 0.88),
+                BeeCensusBox(0.50, 0.48, 0.62, 0.68, "queen", 0.97),
+            ],
+            total_bees=3,
+            workers_count=1,
+            drones_count=1,
+            queen_detected=True,
+        )
+
+        jpeg_bytes = render_framesense_overlay(
+            raw,
+            result,
+            bee_render_style="centroid",
+            pipeline_mode="mode_a",
+            max_dim=1024,
+            quality=85,
+        )
+
+        assert isinstance(jpeg_bytes, bytes)
+        assert 0 < len(jpeg_bytes) < 5 * 1024 * 1024
+        with Image.open(io.BytesIO(jpeg_bytes)) as img:
+            assert img.format == "JPEG"
+            assert img.mode == "RGB"
+            w, h = img.size
+            assert max(w, h) <= 1024
+            rendered = np.asarray(img, dtype=np.uint8)
+            raw_resized = np.asarray(
+                Image.fromarray(raw, mode="RGB").resize((w, h), Image.Resampling.LANCZOS),
+                dtype=np.uint8,
+            )
+            diff = np.mean(np.abs(rendered.astype(np.float32) - raw_resized.astype(np.float32)))
+            assert diff > 2.0
+
 
 class TestOpticalGateResolutionMode:
     def test_standard_resolution_800x600_flags_degraded_and_low_confidence(self) -> None:
@@ -129,6 +174,10 @@ class TestOpticalGateResolutionMode:
         assert report.resolution_mode == "standard"
         assert report.degraded_resolution is True
         assert report.varroa_egg_confidence == "low"
+        assert report.pipeline_mode == "mode_a"
+        assert report.target_status["varroa_mite"] == "INSUFFICIENT_RESOLUTION"
+        assert report.target_status["eggs"] == "INSUFFICIENT_RESOLUTION"
+        assert report.target_status["abnormal_larva"] == "INSUFFICIENT_RESOLUTION"
         assert report.resolution_advisory is not None
         assert "1,600 px" in report.resolution_advisory
 
@@ -136,6 +185,8 @@ class TestOpticalGateResolutionMode:
         assert fe["resolution_mode"] == "standard"
         assert fe["degraded_resolution"] is True
         assert fe["varroa_egg_confidence"] == "low"
+        assert fe["pipeline_mode"] == "mode_a"
+        assert fe["target_status"]["varroa_mite"] == "INSUFFICIENT_RESOLUTION"
         assert fe["resolution_advisory"] == report.resolution_advisory
         # Existing keys stay intact
         assert "tenengradScore" in fe and "tier" in fe and "coaching" in fe
@@ -148,12 +199,18 @@ class TestOpticalGateResolutionMode:
         assert report.resolution_mode == "hd"
         assert report.degraded_resolution is False
         assert report.varroa_egg_confidence == "normal"
+        assert report.pipeline_mode == "mode_b"
+        assert report.target_status["varroa_mite"] == "evaluated"
+        assert report.target_status["eggs"] == "evaluated"
+        assert report.target_status["abnormal_larva"] == "evaluated"
         assert report.resolution_advisory is None
 
         fe = report.to_frontend_dict()
         assert fe["resolution_mode"] == "hd"
         assert fe["degraded_resolution"] is False
         assert fe["varroa_egg_confidence"] == "normal"
+        assert fe["pipeline_mode"] == "mode_b"
+        assert fe["target_status"]["varroa_mite"] == "evaluated"
         assert fe["resolution_advisory"] is None
 
 

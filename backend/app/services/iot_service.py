@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from app.db.supabase_db import db_select, db_insert
 
 async def get_devices(farmer_id: Optional[str] = None, token: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -51,7 +51,7 @@ async def get_dashboard_stats(user_id: str, token: Optional[str] = None) -> Dict
         "totalDevices": len(devices),
         "activeDevices": len(active_devices),
         "totalReadings": len(readings),
-        "lastUpdate": readings[0].get("timestamp") if readings else datetime.utcnow().isoformat(),
+        "lastUpdate": readings[0].get("timestamp") if readings else datetime.now(timezone.utc).isoformat(),
         "avgTemperature": round(avg_temp, 1),
         "avgHumidity": round(avg_hum, 1),
         "avgHiveWeight": round(avg_weight, 1),
@@ -66,7 +66,7 @@ async def create_device(data: Dict[str, Any], token: Optional[str] = None) -> Di
     if "firmware_version" not in data:
         data["firmware_version"] = "1.0.0"
     if "last_ping" not in data:
-        data["last_ping"] = datetime.utcnow().isoformat()
+        data["last_ping"] = datetime.now(timezone.utc).isoformat()
         
     result = await db_insert("iot_devices", data, token=token)
     if result.get("success"):
@@ -77,12 +77,12 @@ async def check_sensor_health(token: Optional[str] = None) -> Dict[str, Any]:
     """
     Automated health scan for sensors. Generates alerts in sensor_alerts table.
     """
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     from app.db.supabase_db import db_select, db_insert
     
     # 1. Fetch active devices and latest readings
     devices = await db_select("iot_devices", filters={"status": "active"}, token=token)
-    since_24h = (datetime.utcnow() - timedelta(hours=24)).isoformat()
+    since_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     raw_readings = await db_select("sensor_readings", limit=200, order_by="recorded_at", ascending=False, token=token)
     
     alerts_spawned = 0

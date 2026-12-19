@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 import ipaddress
 import logging
 import math
+import os
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import quote, urlparse
@@ -698,6 +699,15 @@ async def _is_user_in_quiet_hours(binding: Optional[Dict[str, Any]], now_utc: da
         return False
 
 
+def _is_swarm_shadow_mode() -> bool:
+    """Shadow-mode gate for `swarming_risk` farmer dispatches (defaults to True)."""
+    return os.environ.get("SWARM_ALERT_SHADOW_MODE", "true").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
 async def _dispatch_watchdog_message(
     user_id: str,
     body: str,
@@ -705,7 +715,25 @@ async def _dispatch_watchdog_message(
     *,
     category: str = "hive_alert",
     metadata: Optional[Dict[str, Any]] = None,
+    last_inbound_at: Optional[Any] = None,
 ) -> Dict[str, Any]:
+    meta_dict = dict(metadata or {})
+    alert_types = [str(a).lower() for a in (meta_dict.get("alert_types") or ())]
+    if "swarming_risk" in alert_types and _is_swarm_shadow_mode():
+        logger.info("Watchdog swarming_risk alert held in shadow mode for user=%s", user_id)
+        return {
+            "ok": True,
+            "sent": False,
+            "dispatched": False,
+            "shadow_mode": True,
+            "dry_run": True,
+            "status": "shadow_suppressed",
+            "reason": "swarm_alert_shadow_mode",
+            "alert_types": alert_types,
+            "formatted_body": body,
+            "buttons": buttons,
+        }
+
     binding = await _resolve_user_channel(user_id)
     if not binding or not binding.get("address"):
         return {
@@ -722,11 +750,44 @@ async def _dispatch_watchdog_message(
     address = str(binding["address"])
 
     if ch == "whatsapp":
-        try:
-            from api._whatsapp_ceba import send_whatsapp_interactive_buttons
-        except ImportError:
-            from _whatsapp_ceba import send_whatsapp_interactive_buttons  # type: ignore
-        delivery = await send_whatsapp_interactive_buttons(address, body, buttons)
+        window_closed = False
+        if last_inbound_at is not None:
+            try:
+                try:
+                    from api._whatsapp_media_pipeline import is_within_whatsapp_24h_window
+                except ImportError:
+                    from _whatsapp_media_pipeline import is_within_whatsapp_24h_window  # type: ignore
+                win = is_within_whatsapp_24h_window(last_inbound_at)
+                window_closed = not bool(win.get("open"))
+            except Exception as win_exc:
+                logger.warning("24h WhatsApp window check failed: %s", win_exc)
+
+        if window_closed:
+            template_name = (
+                "swarm_reproductive_alert"
+                if "swarming_risk" in alert_types and meta_dict.get("allow_swarm_template")
+                else "hive_critical_alert"
+            )
+            try:
+                from api._whatsapp_ceba import send_whatsapp_template
+            except ImportError:
+                from _whatsapp_ceba import send_whatsapp_template  # type: ignore
+            hive_label = str(meta_dict.get("hive_name") or "Hive")
+            alert_label = ", ".join(alert_types) if alert_types else "colony_alert"
+            delivery = await send_whatsapp_template(
+                address,
+                template_name,
+                language_code=str(meta_dict.get("lang") or "en"),
+                body_params=[hive_label, alert_label, body[:180], "Inspect colony today"],
+                quick_reply_buttons=buttons,
+            )
+            delivery = {**dict(delivery or {}), "template_fallback": True, "template_name": template_name}
+        else:
+            try:
+                from api._whatsapp_ceba import send_whatsapp_interactive_buttons
+            except ImportError:
+                from _whatsapp_ceba import send_whatsapp_interactive_buttons  # type: ignore
+            delivery = await send_whatsapp_interactive_buttons(address, body, buttons)
     else:
         try:
             from api._messaging_channels import send_channel_message
@@ -749,8 +810,8 @@ async def _dispatch_watchdog_message(
             provider=str(delivery.get("provider") or "dry_run"),
             status=str(delivery.get("status") or "dry_run"),
             provider_message_id=delivery.get("provider_message_id"),
-            media_type="interactive",
-            metadata={"buttons": buttons, **(metadata or {})},
+            media_type="template" if delivery.get("template_fallback") else "interactive",
+            metadata={"buttons": buttons, **meta_dict},
         )
     except Exception as exc:
         logger.warning("Watchdog insert_channel_message failed: %s", exc)
@@ -1034,7 +1095,7 @@ async def evaluate_colony_watchdog(
         qc_note_sw = f" (seli {active_queen_cells_5d} za malkia zilionekana ndani ya siku 5)" if active_queen_cells_5d > 0 else ""
         hz_txt = f" ({acoustic_peak_hz:.0f} Hz)" if acoustic_peak_hz is not None else ""
         msg = (
-            f"{hive_name} inaonyesha dalili za sauti ya kuhama/swarming{hz_txt}{qc_note_sw}. Kagua seli za malkia na ongeza super au gawa mzinga."
+            f"{hive_name} inaonyesha dalili za sauti ya kugawanyika kwa kundi (swarming){hz_txt}{qc_note_sw}. Kagua seli za malkia na ongeza super au gawa mzinga."
             if resolved_lang == "sw"
             else f"{hive_name} shows swarming acoustic activity{hz_txt}{qc_note_en}. Inspect for queen cells and split or super today."
         )
@@ -1254,6 +1315,7 @@ async def evaluate_colony_watchdog(
         if not force and not has_critical and in_qh:
             suppressed_quiet_hours = True
         else:
+            last_inbound_at = tel.get("last_inbound_at") or (binding.get("last_inbound_at") if isinstance(binding, dict) else None)
             delivery = await _dispatch_watchdog_message(
                 uid,
                 combined_message,
@@ -1263,9 +1325,14 @@ async def evaluate_colony_watchdog(
                     "hive_name": hive_name,
                     "alert_types": [a["alert_type"] for a in active_alerts],
                     "sensors_connected": sensors_connected,
+                    "lang": resolved_lang,
                 },
+                last_inbound_at=last_inbound_at,
             )
-            dispatched = bool(delivery.get("ok"))
+            if delivery.get("shadow_mode"):
+                dispatched = False
+            else:
+                dispatched = bool(delivery.get("ok"))
 
     status = "suppressed_quiet_hours" if suppressed_quiet_hours else ("dispatched" if dispatched else "alert")
     return {

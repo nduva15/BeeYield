@@ -265,6 +265,8 @@ def render_framesense_overlay(
     quality: int = 85,
     show_badge: bool = True,
     show_legend: bool = True,
+    bee_render_style: str = "box",
+    pipeline_mode: Optional[str] = None,
 ) -> bytes:
     """
     Renders a 3-layer FrameSense composite onto an 8-bit RGB copy of `frame_rgb`
@@ -333,14 +335,22 @@ def render_framesense_overlay(
         d_bees = ImageDraw.Draw(layer_bees, "RGBA")
         cyan_rgba = _hex_to_rgba(_BEE_CYAN, alpha=235)
         white_rgba = _hex_to_rgba(_BEE_WHITE, alpha=220)
+        use_centroid_style = str(bee_render_style or "box").strip().lower() == "centroid"
         for b in bee_boxes:
             extracted = _extract_box_px(b, orig_w, orig_h, dst_w, dst_h)
             if extracted is None:
                 continue
             (x1, y1, x2, y2), centroid = extracted
-            if centroid is not None:
-                cx, cy = centroid
-                r = max(7.0, (x2 - x1) * 0.5)
+            caste = str(_get_field(b, "caste", "label", "class_name", default="worker")).strip().lower()
+            is_queen = caste in ("queen", "queen_bee")
+            if centroid is not None or (use_centroid_style and not is_queen):
+                if centroid is not None:
+                    cx, cy = centroid
+                    r = max(7.0, (x2 - x1) * 0.5)
+                else:
+                    cx = (x1 + x2) * 0.5
+                    cy = (y1 + y2) * 0.5
+                    r = max(7.0, min(x2 - x1, y2 - y1) * 0.28)
                 d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=white_rgba, width=stroke_bee + 1)
                 d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=cyan_rgba, width=stroke_bee)
                 d_bees.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill=white_rgba)
@@ -420,10 +430,23 @@ def render_framesense_overlay(
         d_ui = ImageDraw.Draw(layer_ui, "RGBA")
 
         if show_badge:
-            badge_font = _load_font(max(14, int(round(dst_w / 36.0))))
-            badge_text = f"Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: {issue_count}"
-            tw, th = _text_size(d_ui, badge_text, badge_font)
+            mode_key = str(pipeline_mode or "").strip().lower()
+            core_badge = f"Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: {issue_count}"
+            if mode_key == "mode_a":
+                badge_text = f"Mode A Std (<1600px) | Varroa/Eggs: LOW RES | {core_badge}"
+            elif mode_key == "mode_b":
+                badge_text = f"Mode B HD | {core_badge}"
+            else:
+                badge_text = core_badge
+
+            target_font_sz = max(14, int(round(dst_w / 36.0)))
             pad_x = max(12, int(round(dst_w * 0.018)))
+            badge_font = _load_font(target_font_sz)
+            tw, th = _text_size(d_ui, badge_text, badge_font)
+            while target_font_sz > 11 and tw + pad_x * 2 > dst_w - 16:
+                target_font_sz -= 2
+                badge_font = _load_font(target_font_sz)
+                tw, th = _text_size(d_ui, badge_text, badge_font)
             pad_y = max(7, int(round(th * 0.42)))
             bx1 = max(8, (dst_w - (tw + pad_x * 2)) // 2)
             by1 = 8

@@ -4052,6 +4052,33 @@ async def _download_whatsapp_media(
             await http_client.aclose()
 
 
+def _hd_resend_guide_text(lang: str) -> str:
+    """Concise 3-step EN/SW/Sheng instructions for sending a WhatsApp HD comb photo."""
+    if lang == "sw":
+        return (
+            "📸 *Jinsi ya Kutuma Picha ya HD (Hatua 3)*\n"
+            "1. Shika simu *~30 cm* sawa na fremu ya sega (gusa skrini kulenga).\n"
+            "2. Piga kwenye *kivuli* — zima tochi na epuka jua la moja kwa moja.\n"
+            "3. Kabla ya kutuma WhatsApp, gusa aikoni ya *HD* juu ya picha kisha tuma.\n"
+            "_Hii huwezesha ukaguzi sahihi wa Varroa, mayai, na lava._"
+        )
+    if lang == "sheng":
+        return (
+            "📸 *How Kutuma Picha ya HD (3 Steps)*\n"
+            "1. Hold simu *~30 cm* from comb frame na u-tap kufocus.\n"
+            "2. Piga kwa *shade* — zima flash na avoid jua direct.\n"
+            "3. Before kutuma kwa WhatsApp, tap icon ya *HD* hapo juu then send.\n"
+            "_Hiyo inatusaidia kuona Varroa, mayai, na larvae poa._"
+        )
+    return (
+        "📸 *How to Send an HD Comb Photo (3 Steps)*\n"
+        "1. Hold your phone *~30 cm* parallel to the comb frame and tap to focus.\n"
+        "2. Shoot in even *shade* — turn off flash and avoid direct noon glare.\n"
+        "3. Before sending on WhatsApp, tap the *HD* icon at the top, then send.\n"
+        "_HD resolution unlocks reliable Varroa mite, egg, and larva checks._"
+    )
+
+
 async def _analyze_whatsapp_media(
     *,
     media: Dict[str, Any],
@@ -4273,6 +4300,11 @@ async def _analyze_whatsapp_media(
                 combined_summary = "\n\n".join(p for p in summary_parts if p) or "📸 *Hive Photo Scan Complete*."
                 chunks = format_for_whatsapp(combined_summary)
                 formatted = "\n\n".join(chunks) if chunks else combined_summary
+                dynamic_analysis_btns = (
+                    analysis.get("quick_reply_buttons")
+                    if isinstance(analysis, dict)
+                    else None
+                )
                 meta_out: Dict[str, Any] = {
                     "media_scan": True,
                     "media_type": "image",
@@ -4282,7 +4314,11 @@ async def _analyze_whatsapp_media(
                     "analysis": analysis,
                     "fusion": fusion,
                     "media_analysis_json": {"analysis": analysis, "fusion": fusion},
-                    "quick_reply_buttons": list(_IMAGE_DIAGNOSTIC_BUTTONS),
+                    "quick_reply_buttons": (
+                        list(dynamic_analysis_btns)
+                        if isinstance(dynamic_analysis_btns, list) and dynamic_analysis_btns
+                        else list(_IMAGE_DIAGNOSTIC_BUTTONS)
+                    ),
                     "escalated": escalated,
                     "escalation_id": escalation_id,
                     "overlay_mime_type": overlay_mime_type,
@@ -5033,6 +5069,21 @@ async def process_inbound_whatsapp_message(
             )
 
     if not settings:
+        if clean_interactive_id == "hd_resend_guide":
+            guest_lang = _resolve_lang("auto", effective_text)
+            hd_reply = _hd_resend_guide_text(guest_lang)
+            send_res = await send_whatsapp_text(phone, hd_reply)
+            return {
+                "ok": True,
+                "linked": False,
+                "action": "hd_resend_guide",
+                "category": "system",
+                "ceba_provider": "system",
+                "reply": hd_reply,
+                "delivery": send_res,
+                "metadata": {"interactive_id": "hd_resend_guide"},
+                "sensors_connected": False,
+            }
         if media:
             guest_lang = _resolve_lang("auto", effective_text)
             scan_reply, scan_cat, scan_provider, scan_meta = await _analyze_whatsapp_media(
@@ -5239,7 +5290,16 @@ async def process_inbound_whatsapp_message(
         media_escalated = bool(media_out_meta.get("escalated"))
         media_escalation_id = media_out_meta.get("escalation_id")
         if media_out_meta.get("media_type") == "image":
-            outbound_buttons = list(_IMAGE_DIAGNOSTIC_BUTTONS)
+            dynamic_btns = media_out_meta.get("quick_reply_buttons") or (
+                media_analysis.get("quick_reply_buttons")
+                if isinstance(media_analysis, dict)
+                else None
+            )
+            outbound_buttons = (
+                list(dynamic_btns)
+                if isinstance(dynamic_btns, list) and dynamic_btns
+                else list(_IMAGE_DIAGNOSTIC_BUTTONS)
+            )
 
         # Route voice-note transcripts seamlessly through process_inbound_whatsapp_message
         audio_kind = str(media_out_meta.get("audio_kind") or "").lower()
@@ -5313,6 +5373,7 @@ async def process_inbound_whatsapp_message(
         "confirm_alert",
         "deny_hapana",
         "false_alarm",
+        "hd_resend_guide",
     ):
         outbound_meta["interactive_id"] = clean_interactive_id
         outbound_meta["interactive_title"] = cleaned
@@ -5382,6 +5443,11 @@ async def process_inbound_whatsapp_message(
             else:
                 reply_text = "🔕 Non-critical alerts snoozed for 24 hours. Reply *START* anytime to resume earlier."
             outbound_cat = "system"
+        elif clean_interactive_id == "hd_resend_guide":
+            reply_text = _hd_resend_guide_text(lang)
+            outbound_cat = "system"
+            ceba_provider = "system"
+            outbound_meta["interactive_action"] = "hd_resend_guide"
         elif clean_interactive_id in ("confirm_kweli", "confirm_alert"):
             outbound_meta["verdict"] = "confirmed"
             reply_text = (

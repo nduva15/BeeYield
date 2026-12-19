@@ -594,3 +594,67 @@ class TestEnsembleSchemaAndParity:
         logits = _run_cnn2d_logits(data["cnn2d"], mel_patch)
         assert logits.shape == (4,)
         assert np.all(np.isfinite(logits))
+
+
+class TestHotfixSquadAEdgeAudioGuards:
+    def test_gemini_audio_models_use_valid_model_ids(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("GEMINI_AUDIO_MODEL", raising=False)
+        models = acoustic_edge._get_gemini_audio_models()
+        assert "gemini-2.5-flash" in models
+        assert "gemini-2.5-flash-lite" in models
+        assert "gemini-flash-lite-latest" in models
+        for model_id in models:
+            assert "gemini-3.5" not in model_id
+            assert "gemini-3.1" not in model_id
+
+    def test_compute_wav_dsp_metrics_flags_white_noise_and_silence(self) -> None:
+        import io
+        import wave
+
+        sr = 8000
+        dur_s = 2.0
+        n = int(sr * dur_s)
+
+        def _encode_wav(samples: np.ndarray) -> bytes:
+            pcm = (np.clip(samples, -1.0, 1.0) * 32767.0).astype("<i2")
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(pcm.tobytes())
+            return buf.getvalue()
+
+        # Broadband white noise -> high Wiener flatness >= 0.45 and wind_or_noise_suspect=True
+        noise = np.random.default_rng(7).normal(0.0, 0.25, size=n)
+        dsp_noise = acoustic_edge._compute_wav_dsp_metrics(_encode_wav(noise))
+        assert dsp_noise is not None
+        assert "spectral_flatness" in dsp_noise
+        assert dsp_noise["spectral_flatness"] >= 0.45
+        assert dsp_noise["wind_or_noise_suspect"] is True
+        # Existing keys preserved
+        assert {
+            "sample_rate_hz",
+            "channels",
+            "duration_s",
+            "rms_dbfs",
+            "dominant_freq_hz",
+            "queenless_150_280hz_ratio",
+            "piping_300_550hz_ratio",
+            "swarm_500_600hz_ratio",
+            "agitation_600_2000hz_ratio",
+            "dsp_backend",
+        }.issubset(dsp_noise.keys())
+
+        # Clean tonal bee buzz -> low flatness and wind_or_noise_suspect=False
+        t = np.arange(n, dtype=np.float64) / float(sr)
+        buzz = 0.25 * np.sin(2.0 * math.pi * 210.0 * t) + 0.10 * np.sin(2.0 * math.pi * 420.0 * t)
+        dsp_buzz = acoustic_edge._compute_wav_dsp_metrics(_encode_wav(buzz))
+        assert dsp_buzz is not None
+        assert dsp_buzz["spectral_flatness"] < 0.45
+        assert dsp_buzz["wind_or_noise_suspect"] is False
+
+        # Silence -> wind_or_noise_suspect=True
+        dsp_silent = acoustic_edge._compute_wav_dsp_metrics(_encode_wav(np.zeros(n, dtype=np.float64)))
+        assert dsp_silent is not None
+        assert dsp_silent["wind_or_noise_suspect"] is True

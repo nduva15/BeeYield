@@ -2,7 +2,7 @@
 Acoustic Analysis Endpoints
 Embedded local inference using BEE-SOUND-ANALYSIS logic.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 import logging
 import uuid
@@ -84,7 +84,7 @@ async def analyze_audio_direct(
             "confidence": result["confidence"],
             "segments_analyzed": result.get("segments_analyzed", 0),
             "piping_detected": result.get("alert", False),
-            "completed_at": datetime.utcnow().isoformat(),
+            "completed_at": datetime.now(timezone.utc).isoformat(),
         }
 
         try:
@@ -165,7 +165,7 @@ async def trigger_acoustic_inference(
         "audio_url": trigger.audio_url,
         "model_type": trigger.model_type,
         "status": "downloading",
-        "triggered_at": datetime.utcnow().isoformat(),
+        "triggered_at": datetime.now(timezone.utc).isoformat(),
     }
 
     await db_insert("acoustic_inferences", inference_record, token=token)
@@ -195,7 +195,7 @@ async def trigger_acoustic_inference(
                 "confidence": result["confidence"],
                 "segments_analyzed": result.get("segments_analyzed", 0),
                 "piping_detected": result.get("alert", False),
-                "completed_at": datetime.utcnow().isoformat(),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
             },
             {"id": job_id},
             token=token,

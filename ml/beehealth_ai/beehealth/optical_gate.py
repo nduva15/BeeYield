@@ -24,7 +24,7 @@ Implements:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import math
 from pathlib import Path
@@ -200,6 +200,8 @@ class OpticalGateReport:
     degraded_resolution: bool = False
     varroa_egg_confidence: str = "normal"
     resolution_advisory: Optional[str] = None
+    pipeline_mode: str = "mode_b"
+    target_status: Dict[str, str] = field(default_factory=dict)
 
     def to_frontend_dict(self) -> Dict[str, Any]:
         """Serializes directly into `OpticalGateReport` in beevision-offline-db.ts."""
@@ -222,6 +224,8 @@ class OpticalGateReport:
             "degraded_resolution": self.degraded_resolution,
             "varroa_egg_confidence": self.varroa_egg_confidence,
             "resolution_advisory": self.resolution_advisory,
+            "pipeline_mode": self.pipeline_mode,
+            "target_status": dict(self.target_status),
         }
 
 
@@ -509,6 +513,8 @@ class OpticalQualityGate:
         degraded_resolution: bool = False,
         varroa_egg_confidence: str = "normal",
         resolution_advisory: Optional[str] = None,
+        pipeline_mode: str = "mode_b",
+        target_status: Optional[Dict[str, str]] = None,
     ) -> OpticalGateReport:
         coaching = COACHING_MESSAGES[cause]
         return OpticalGateReport(
@@ -534,6 +540,8 @@ class OpticalQualityGate:
             degraded_resolution=degraded_resolution,
             varroa_egg_confidence=varroa_egg_confidence,
             resolution_advisory=resolution_advisory,
+            pipeline_mode=pipeline_mode,
+            target_status=dict(target_status) if target_status is not None else {},
         )
 
     def _compute_continuous_quality(
@@ -591,6 +599,12 @@ class OpticalQualityGate:
             resolution_mode = "standard"
             degraded_resolution = True
             varroa_egg_confidence = "low"
+            pipeline_mode = "mode_a"
+            target_status: Dict[str, str] = {
+                "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                "eggs": "INSUFFICIENT_RESOLUTION",
+                "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+            }
             resolution_advisory: Optional[str] = (
                 "Standard-resolution photo detected (<1,600 px long edge). "
                 "Cell composition and adult bee counts are available, but send "
@@ -600,6 +614,12 @@ class OpticalQualityGate:
             resolution_mode = "hd"
             degraded_resolution = False
             varroa_egg_confidence = "normal"
+            pipeline_mode = "mode_b"
+            target_status = {
+                "varroa_mite": "evaluated",
+                "eggs": "evaluated",
+                "abnormal_larva": "evaluated",
+            }
             resolution_advisory = None
 
         rgb_512 = normalize_short_edge(rgb, short_edge=self.cfg.reference_short_edge)
@@ -683,6 +703,8 @@ class OpticalQualityGate:
             degraded_resolution=degraded_resolution,
             varroa_egg_confidence=varroa_egg_confidence,
             resolution_advisory=resolution_advisory,
+            pipeline_mode=pipeline_mode,
+            target_status=target_status,
         )
 
     def evaluate_file(self, image_path: str | Path) -> OpticalGateReport:

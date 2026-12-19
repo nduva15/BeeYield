@@ -1363,5 +1363,71 @@ def test_shadow_pilot_and_calibrate_fusion_fail_closed_and_filter_unverified(tmp
     }
 
 
+def test_bayesian_fuser_balanced_prior_and_block_tempering() -> None:
+    from fusion.multimodal_fusion import _logit, _sigmoid
+
+    fuser = BayesianLogOddsFuser()
+
+    # 1. Balanced-prior classifier uncertainty (p=0.5, training_prior=0.5) must NOT inflate prior=0.05
+    res_neutral = fuser.fuse(
+        prior=0.05,
+        evidences=[
+            ModalityEvidence(
+                "balanced_cls",
+                probability=0.5,
+                quality=1.0,
+                weight=1.0,
+                training_prior=0.5,
+            )
+        ],
+    )
+    assert res_neutral.fused_prob == pytest.approx(0.05, abs=1e-6)
+
+    # 2. Block tempering caps correlated acoustic evidences at tau * sum clamped to [-max_abs_llr, +max_abs_llr]
+    res_tempered = fuser.fuse(
+        prior=0.05,
+        evidences=[
+            ModalityEvidence("ac_1", probability=0.98, quality=1.0, weight=1.0, block="acoustic"),
+            ModalityEvidence("ac_2", probability=0.98, quality=1.0, weight=1.0, block="acoustic"),
+            ModalityEvidence("ac_3", probability=0.98, quality=1.0, weight=1.0, block="acoustic"),
+        ],
+        block_tempering={"acoustic": (0.65, 2.8)},
+    )
+    cap_prob = _sigmoid(_logit(0.05) + 2.8)
+    assert res_tempered.fused_prob <= cap_prob + 1e-6
+
+
+def test_fusion_state_store_round_trips_queen_persistence(tmp_path: Path) -> None:
+    import importlib.util
+
+    store_path = REPO_ROOT / "services" / "ml-api" / "app" / "fusion_store.py"
+    spec = importlib.util.spec_from_file_location("_ml_api_fusion_store", store_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    FusionStateStore = mod.FusionStateStore
+
+    store = FusionStateStore(tmp_path / "fusion_state_test.db")
+    original = HivePersistenceState(
+        consecutive_piping_windows=2,
+        queenless_roaring_hours=1.5,
+        low_ti_hours=3.0,
+        absconding_agitation_hours=0.5,
+        consecutive_varroa_alerts=1,
+        last_eval_epoch_s=1765270000.0,
+        last_queen_confirmed_epoch_s=1765260000.0,
+        last_queen_cell_epoch_s=1765265000.0,
+        recent_queen_cell_count=3,
+        recent_queen_cell_quality=0.88,
+    )
+    store.save("KBZ-QTEST-01", original, timestamp_s=1765270000.0)
+    loaded = store.load("KBZ-QTEST-01")
+    assert loaded.last_queen_confirmed_epoch_s == 1765260000.0
+    assert loaded.last_queen_cell_epoch_s == 1765265000.0
+    assert loaded.recent_queen_cell_count == 3
+    assert loaded.recent_queen_cell_quality == pytest.approx(0.88, abs=1e-6)
+
+
+
 
 

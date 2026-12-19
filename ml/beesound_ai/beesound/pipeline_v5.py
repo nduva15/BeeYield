@@ -44,11 +44,52 @@ class VadState(str, Enum):
 
 
 @dataclass(frozen=True)
+class SubspeciesAcousticProfile:
+    name: str
+    hum_band: Tuple[float, float]
+    drone_band: Tuple[float, float]
+    tooting_band: Tuple[float, float]
+    quacking_band: Tuple[float, float]
+    swarm_surge_band: Tuple[float, float]
+
+
+SUBSPECIES_PROFILES: Dict[str, SubspeciesAcousticProfile] = {
+    "european": SubspeciesAcousticProfile(
+        name="european",
+        hum_band=(100.0, 250.0),
+        drone_band=(120.0, 180.0),
+        tooting_band=(350.0, 500.0),
+        quacking_band=(200.0, 350.0),
+        swarm_surge_band=(500.0, 600.0),
+    ),
+    "scutellata": SubspeciesAcousticProfile(
+        name="scutellata",
+        hum_band=(215.0, 300.0),
+        drone_band=(170.0, 215.0),
+        tooting_band=(340.0, 580.0),
+        quacking_band=(220.0, 380.0),
+        swarm_surge_band=(520.0, 640.0),
+    ),
+}
+
+
+def get_subspecies_profile(subspecies: str = "european") -> SubspeciesAcousticProfile:
+    """Returns acoustic frequency-band profile for the requested subspecies."""
+    key = (subspecies or "european").strip().lower()
+    if key in SUBSPECIES_PROFILES:
+        return SUBSPECIES_PROFILES[key]
+    if "scutellata" in key:
+        return SUBSPECIES_PROFILES["scutellata"]
+    return SUBSPECIES_PROFILES["european"]
+
+
+@dataclass(frozen=True)
 class AcousticConfig:
     sample_rate: int = 16000
     n_mels: int = 64
     mel_fmin: float = 30.0
     mel_fmax: float = 4000.0
+    subspecies: str = "european"
 
     # Dual-Resolution STFT
     narrow_n_fft: int = 1024  # 15.625 Hz/bin at 16 kHz
@@ -75,6 +116,12 @@ class AcousticConfig:
     required_drift_windows: int = 3
     nominal_duty_cycle_min: int = 10
     escalated_duty_cycle_min: int = 2
+
+    def __post_init__(self) -> None:
+        if int(self.sample_rate) < 4000:
+            raise ValueError(
+                f"sample_rate must be >= 4000 Hz (Nyquist >= 2000 Hz), got {self.sample_rate}"
+            )
 
 
 @dataclass(frozen=True)
@@ -124,6 +171,7 @@ class BioacousticFeatures:
     varroa_band_122_396_ratio: float = 0.0
     hornet_band_80_125_db: float = -100.0
     hornet_hover_prominence_db: float = 0.0
+    drone_band_ratio: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -161,6 +209,7 @@ class SoundAnalysisResult:
     varroa_evidence_tier: str = "correlative-advisory"
     varroa_requires_physical_check: bool = True
     hornet_predator_hover_100hz_prob: float = 0.0
+    low_freq_200hz_prob: float = 0.0
 
     def to_fusion_observation_kwargs(self, is_daytime: bool = True) -> Dict[str, Any]:
         """
@@ -178,6 +227,7 @@ class SoundAnalysisResult:
             "robbing_agitation_600_2000hz_prob": self.robbing_agitation_600_2000hz_prob,
             "robbing_z_score": self.drift.robbing_z,
             "absconding_agitation_prob": self.absconding_agitation_prob,
+            "low_freq_200hz_prob": self.low_freq_200hz_prob,
             "is_daytime": is_daytime,
         }
 
@@ -258,12 +308,17 @@ def build_mel_filterbank(
     fmax: float = 4000.0,
 ) -> np.ndarray:
     """Constructs an area-normalized triangular Mel filterbank [n_mels, n_bins]."""
+    if int(sample_rate) < 4000:
+        raise ValueError(
+            f"sample_rate must be >= 4000 Hz (Nyquist >= 2000 Hz), got {sample_rate}"
+        )
+    effective_fmax = min(float(fmax), 0.48 * float(sample_rate))
     n_bins = n_fft // 2 + 1
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / sample_rate)
 
     mel_points = np.linspace(
         _hz_to_mel(np.array([fmin]))[0],
-        _hz_to_mel(np.array([fmax]))[0],
+        _hz_to_mel(np.array([effective_fmax]))[0],
         n_mels + 2,
     )
     hz_points = _mel_to_hz(mel_points)
@@ -607,11 +662,18 @@ def _detect_narrowband_pulses(
     min_dur_s: float,
     max_dur_s: float,
     prominence_db: float = 9.0,
+    require_harmonic: bool = False,
 ) -> Tuple[int, float]:
     """
     Detects narrowband harmonic pulses (Michelsen et al., 1986 queen piping)
-    in [f_lo, f_hi] by measuring frame-wise peak-to-median spectral prominence
+    in [f_lo, f_hi] by measuring frame-wise peak-to-minimum-statistics prominence
     and grouping contiguous tonal runs matching biological pulse durations.
+
+    Uses the 15th-percentile temporal noise floor per frequency bin so sustained
+    toots occupying up to ~50-80% of a short clip (e.g., 2.5 s inside a 5 s clip)
+    do not cancel themselves. When `require_harmonic=True`, active frames must
+    also exhibit a 2*f0 overtone >= 4.0 dB above the 1.5*f0 trough (when 2*f0
+    lies below Nyquist) to reject pure-tone mechanical whistles/motorbikes.
     """
     band_mask = (freqs >= f_lo) & (freqs <= f_hi)
     ref_mask = (freqs >= 120.0) & (freqs <= 900.0)
@@ -619,9 +681,9 @@ def _detect_narrowband_pulses(
         return 0, 0.0
 
     band_db = 10.0 * np.log10(np.maximum(power_spec[band_mask, :], 1e-12))
-    # Subtract each frequency bin's temporal median so steady colony hum and
-    # exponential STFT noise-floor jitter cancel out, leaving intermittent piping pulses.
-    bin_floor_db = np.percentile(band_db, 50, axis=1, keepdims=True)
+    # Use minimum-statistics noise floor (15th percentile) so a 2.5 s toot
+    # inside a 5 s clip never cancels itself while steady hum still cancels.
+    bin_floor_db = np.percentile(band_db, 15, axis=1, keepdims=True)
     temporal_excess = np.max(band_db - bin_floor_db, axis=0)
 
     ref_median_db = 10.0 * np.log10(
@@ -631,7 +693,31 @@ def _detect_narrowband_pulses(
     frame_prominence = np.minimum(temporal_excess, spectral_prominence)
     max_prom = float(np.max(frame_prominence)) if frame_prominence.size else 0.0
 
-    active = frame_prominence >= max(prominence_db, 12.0)
+    active = frame_prominence >= prominence_db
+
+    if require_harmonic and np.any(active) and freqs.size > 0:
+        band_freqs = freqs[band_mask]
+        nyquist = float(freqs[-1])
+        df = float(freqs[1] - freqs[0]) if freqs.size > 1 else 15.625
+        for frame_idx in np.flatnonzero(active):
+            peak_bin = int(np.argmax(band_db[:, frame_idx]))
+            f0 = float(band_freqs[peak_bin])
+            h2 = 2.0 * f0
+            if h2 <= nyquist:
+                half_w = max(df, 0.05 * f0)
+                h2_mask = (freqs >= h2 - half_w) & (freqs <= h2 + half_w)
+                trough_f = 1.5 * f0
+                trough_mask = (freqs >= trough_f - half_w) & (freqs <= trough_f + half_w)
+                if np.any(h2_mask) and np.any(trough_mask):
+                    h2_db = 10.0 * math.log10(
+                        max(float(np.max(power_spec[h2_mask, frame_idx])), 1e-12)
+                    )
+                    trough_db = 10.0 * math.log10(
+                        max(float(np.median(power_spec[trough_mask, frame_idx])), 1e-12)
+                    )
+                    if (h2_db - trough_db) < 4.0:
+                        active[frame_idx] = False
+
     if active.size >= 3:
         for i in range(1, active.size - 1):
             if not active[i] and active[i - 1] and active[i + 1]:
@@ -671,8 +757,11 @@ def extract_bioacoustic_features(
     narrow_power = narrow_mag * narrow_mag
     transient_power = transient_mag * transient_mag
 
-    aci = compute_aci(narrow_mag, narrow_freqs, cfg.mel_fmin, cfg.mel_fmax)
-    adi = compute_adi(narrow_power, narrow_freqs, cfg.mel_fmin, cfg.mel_fmax)
+    profile = get_subspecies_profile(cfg.subspecies)
+    eff_fmax = min(float(cfg.mel_fmax), 0.48 * float(cfg.sample_rate))
+
+    aci = compute_aci(narrow_mag, narrow_freqs, cfg.mel_fmin, eff_fmax)
+    adi = compute_adi(narrow_power, narrow_freqs, cfg.mel_fmin, eff_fmax)
 
     b_100_250 = _band_db(narrow_power, narrow_freqs, 100.0, 250.0)
     b_250_450 = _band_db(narrow_power, narrow_freqs, 250.0, 450.0)
@@ -681,6 +770,12 @@ def extract_bioacoustic_features(
     b_600_2000 = _band_db(narrow_power, narrow_freqs, 600.0, 2000.0)
     b_hf_1500_3000 = _band_db(narrow_power, narrow_freqs, 1500.0, 3000.0)
 
+    hum_mask = (narrow_freqs >= profile.hum_band[0]) & (narrow_freqs <= profile.hum_band[1])
+    drone_mask = (narrow_freqs >= profile.drone_band[0]) & (narrow_freqs <= profile.drone_band[1])
+    hum_power = float(np.mean(narrow_power[hum_mask, :])) if np.any(hum_mask) else 0.0
+    drone_power = float(np.mean(narrow_power[drone_mask, :])) if np.any(drone_mask) else 0.0
+    drone_band_ratio = float(drone_power / max(hum_power, 1e-12)) if hum_power > 0.0 else 0.0
+
     bio_mask = (narrow_freqs >= 50.0) & (narrow_freqs <= 2000.0)
     mean_mag = np.mean(narrow_mag[bio_mask, :], axis=1) + EPSILON
     centroid_hz = float(np.sum(narrow_freqs[bio_mask] * mean_mag) / np.sum(mean_mag))
@@ -688,25 +783,31 @@ def extract_bioacoustic_features(
     b_110 = _band_db(narrow_power, narrow_freqs, 95.0, 130.0)
     b_300 = _band_db(narrow_power, narrow_freqs, 270.0, 330.0)
     ferrari_broadening = float(0.5 * (b_110 + b_300) - b_100_250)
-    ferrari_surge_ratio = float(10.0 ** ((b_500_600 - b_100_250) / 10.0))
+    swarm_surge_db = _band_db(
+        narrow_power,
+        narrow_freqs,
+        profile.swarm_surge_band[0],
+        profile.swarm_surge_band[1],
+    )
+    ferrari_surge_ratio = float(10.0 ** ((swarm_surge_db - b_100_250) / 10.0))
 
     hop_sec = cfg.narrow_hop / cfg.sample_rate
     toot_count, toot_prom = _detect_narrowband_pulses(
         narrow_power,
         narrow_freqs,
         hop_sec=hop_sec,
-        f_lo=350.0,
-        f_hi=500.0,
+        f_lo=profile.tooting_band[0],
+        f_hi=profile.tooting_band[1],
         min_dur_s=0.45,
-        max_dur_s=2.50,
+        max_dur_s=2.85,
         prominence_db=9.0,
     )
     quack_count, quack_prom = _detect_narrowband_pulses(
         narrow_power,
         narrow_freqs,
         hop_sec=hop_sec,
-        f_lo=200.0,
-        f_hi=350.0,
+        f_lo=profile.quacking_band[0],
+        f_hi=profile.quacking_band[1],
         min_dur_s=0.06,
         max_dur_s=0.35,
         prominence_db=8.5,
@@ -773,6 +874,7 @@ def extract_bioacoustic_features(
         varroa_band_122_396_ratio=varroa_ratio,
         hornet_band_80_125_db=b_hornet_80_125,
         hornet_hover_prominence_db=hornet_prom_db,
+        drone_band_ratio=drone_band_ratio,
     )
 
 
@@ -1003,12 +1105,13 @@ class EdgeSoundPipelineV5:
         self.temperature_scales = temperature_scales or {
             label: 1.0 for label in self.ONNX_LABELS
         }
+        effective_fmax = min(float(self.cfg.mel_fmax), 0.48 * float(self.cfg.sample_rate))
         self._mel_fb = build_mel_filterbank(
             sample_rate=self.cfg.sample_rate,
             n_fft=self.cfg.narrow_n_fft,
             n_mels=self.cfg.n_mels,
             fmin=self.cfg.mel_fmin,
-            fmax=self.cfg.mel_fmax,
+            fmax=effective_fmax,
         )
 
     def _run_onnx_logits(self, pcen: np.ndarray) -> Optional[Dict[str, float]]:
@@ -1155,6 +1258,7 @@ class EdgeSoundPipelineV5:
             probs = {label: 0.0 for label in self.ONNX_LABELS}
             varroa_prob = 0.0
             hornet_prob = 0.0
+            low_freq_200hz_prob = 0.0
         else:
             phys_probs = self._physics_probabilities(features, drift)
             onnx_probs = self._run_onnx_logits(pcen)
@@ -1182,6 +1286,14 @@ class EdgeSoundPipelineV5:
                 hornet_logit = 0.45 * (features.hornet_hover_prominence_db - 4.0) - 1.5
                 hornet_prob = float(_sigmoid(hornet_logit))
 
+            low_freq_logit = (
+                1.2 * (features.drone_band_ratio - 0.85)
+                + 0.45 * (features.band_100_250_db - features.band_250_450_db - 1.5)
+                + 0.30 * max(drift.overall_z, 0.0)
+                - 0.6
+            )
+            low_freq_200hz_prob = float(np.clip(_sigmoid(low_freq_logit), 0.0, 1.0))
+
         return SoundAnalysisResult(
             hive_id=hive_id,
             timestamp_s=timestamp_s,
@@ -1199,6 +1311,7 @@ class EdgeSoundPipelineV5:
             varroa_evidence_tier="correlative-advisory",
             varroa_requires_physical_check=True,
             hornet_predator_hover_100hz_prob=hornet_prob,
+            low_freq_200hz_prob=low_freq_200hz_prob,
         )
 
 
@@ -1312,17 +1425,23 @@ def classify_bioacoustic_state(
         peak_db = 10.0 * math.log10(max(float(np.max(mean_psd[m])), 1e-12))
         return float(peak_db - ref_med_db)
 
-    toot_spec_prom = _band_peak_prom_db(350.0, 500.0)
-    quack_spec_prom = _band_peak_prom_db(200.0, 350.0)
-    swarm_spec_prom = _band_peak_prom_db(500.0, 600.0)
+    profile = get_subspecies_profile(cfg.subspecies)
+    toot_spec_prom = _band_peak_prom_db(*profile.tooting_band)
+    quack_spec_prom = _band_peak_prom_db(*profile.quacking_band)
+    swarm_spec_prom = _band_peak_prom_db(*profile.swarm_surge_band)
 
     has_toot = features.tooting_pulse_count > 0 or toot_spec_prom >= 15.0
     has_quack = features.quacking_pulse_count > 0 or quack_spec_prom >= 15.0
 
-    # Prime swarm surge (Ferrari 500-600 Hz) dominates over 350-500 Hz piping
+    # Prime swarm surge (Ferrari 500-600 Hz) dominates over steady piping;
+    # for scutellata where tooting_band (340-580 Hz) overlaps swarm_surge_band (520-640 Hz),
+    # discrete pulsed toots take precedence when peak prominence is tied.
     if (
         features.ferrari_500_600_surge_ratio >= 1.0
-        and swarm_spec_prom >= toot_spec_prom
+        and (
+            swarm_spec_prom > toot_spec_prom
+            or (swarm_spec_prom >= toot_spec_prom and features.tooting_pulse_count == 0)
+        )
         and features.band_500_600_db > features.band_250_450_db
     ):
         return {
