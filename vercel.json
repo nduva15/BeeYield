@@ -21,6 +21,36 @@
           "value": "beeyield.com"
         }
       ]
+    },
+    {
+      "source": "/ourstory",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
+      "source": "/pandamiti",
+      "destination": "/panda-miti",
+      "permanent": true
+    },
+    {
+      "source": "/tools",
+      "destination": "/technology",
+      "permanent": true
+    },
+    {
+      "source": "/commitment",
+      "destination": "/esg",
+      "permanent": true
+    },
+    {
+      "source": "/sdg",
+      "destination": "/esg",
+      "permanent": true
+    },
+    {
+      "source": "/learn",
+      "destination": "/blogs",
+      "permanent": true
     }
   ],
   "rewrites": [

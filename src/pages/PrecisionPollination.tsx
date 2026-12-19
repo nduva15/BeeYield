@@ -6,6 +6,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -104,6 +110,21 @@ const SectionHeader = ({ badge, title, highlight, intro }: { badge: string; titl
   </div>
 );
 
+const FAQS = [
+  {
+    question: "Why does counting frames per acre work better than counting hive boxes?",
+    answer: "A strong 16-frame colony delivers roughly 30% more foraging bees than two weak 8-frame hives. Measuring active frames of bees and brood guarantees real pollination power on your crop.",
+  },
+  {
+    question: "What do BeeYield's in-hive sensors measure during bloom?",
+    answer: "Each connected hive tracks brood temperature (optimal 34–36 °C), humidity, colony weight, sound patterns, GPS location, and theft/movement alerts so weak or stressed hives are fixed immediately.",
+  },
+  {
+    question: "How accurate are BeeYield's Image and Sound Analysis models?",
+    answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur/noise/lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks.",
+  },
+];
+
 const PrecisionPollination = () => {
   const scrollToForm = () => document.getElementById("in-hive-form")?.scrollIntoView({ behavior: "smooth" });
 
@@ -120,20 +141,7 @@ const PrecisionPollination = () => {
           { name: "Pollination Services", path: "/pollination-services" },
           { name: "Precision Pollination", path: "/precision-pollination" },
         ]}
-        faqs={[
-          {
-            question: "Why does counting frames per acre work better than counting hive boxes?",
-            answer: "A strong 16-frame colony delivers roughly 30% more foraging bees than two weak 8-frame hives. Measuring active frames of bees and brood guarantees real pollination power on your crop."
-          },
-          {
-            question: "What do BeeYield's in-hive sensors measure during bloom?",
-            answer: "Each connected hive tracks brood temperature (optimal 34–36 °C), humidity, colony weight, sound patterns, GPS location, and theft/movement alerts so weak or stressed hives are fixed immediately."
-          },
-          {
-            question: "How accurate are BeeYield's Image and Sound Analysis models?",
-            answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur/noise/lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks."
-          }
-        ]}
+        faqs={FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
@@ -425,6 +433,34 @@ const PrecisionPollination = () => {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* ═══ FAQ ═══ */}
+      <section className="py-20 bg-white border-b border-neutral-100" aria-labelledby="precision-pollination-faq">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <SectionHeader
+            badge="FAQ"
+            title="Frequently Asked"
+            highlight="Questions"
+            intro="Straight answers on frames per acre, Apisense in-hive sensors, and our screening models."
+          />
+          <Accordion type="single" collapsible className="w-full space-y-3">
+            {FAQS.map((faq, index) => (
+              <AccordionItem
+                key={faq.question}
+                value={`faq-${index}`}
+                className="border border-neutral-200/80 rounded-2xl px-6 overflow-hidden bg-neutral-50/70"
+              >
+                <AccordionTrigger className="text-left font-bold text-base text-neutral-900 py-5 hover:no-underline">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="text-neutral-600 leading-relaxed text-sm md:text-base pb-5">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
         </div>
       </section>
 

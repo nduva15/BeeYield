@@ -2,6 +2,12 @@ import { useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
   Quote, ArrowRight,
@@ -17,6 +23,21 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { BiologicalIntelligenceSection } from "@/components/beeyield/BiologicalIntelligenceSection";
 
+
+const FAQS = [
+  {
+    question: "How many beehives per acre do mangoes need in Kenya?",
+    answer: "Mango orchards (such as Apple and Ngowe varieties) typically need 1 to 2 strong beehives per acre placed just as 10–15% of panicles open to maximize fruit set.",
+  },
+  {
+    question: "Which Kenyan crops benefit most from honey bee pollination?",
+    answer: "Avocados (2–4 hives/acre), sunflowers (1.5–3 hives/acre), macadamia and citrus (2–3 hives/acre), watermelon and beans (1.5–2.5 hives/acre), and mangoes (1–2 hives/acre) all show major fruit-set and weight gains with strong managed colonies.",
+  },
+  {
+    question: "When should hives arrive in my orchard?",
+    answer: "Deliver hives at 10–20% crop bloom. Bringing them too early locks bees onto competing weeds; bringing them too late misses peak king-bloom flowers.",
+  },
+];
 
 const CropsWePollinate = () => {
   const pollinationCrops = dashboardPollinationCropDetails;
@@ -47,20 +68,7 @@ const CropsWePollinate = () => {
           { name: "Pollination Services", path: "/pollination-services" },
           { name: "Crops We Pollinate", path: "/crops-we-pollinate" },
         ]}
-        faqs={[
-          {
-            question: "How many beehives per acre do mangoes need in Kenya?",
-            answer: "Mango orchards (such as Apple and Ngowe varieties) typically need 1 to 2 strong beehives per acre placed just as 10–15% of panicles open to maximize fruit set."
-          },
-          {
-            question: "Which Kenyan crops benefit most from honey bee pollination?",
-            answer: "Avocados (2–4 hives/acre), sunflowers (1.5–3 hives/acre), macadamia and citrus (2–3 hives/acre), watermelon and beans (1.5–2.5 hives/acre), and mangoes (1–2 hives/acre) all show major fruit-set and weight gains with strong managed colonies."
-          },
-          {
-            question: "When should hives arrive in my orchard?",
-            answer: "Deliver hives at 10–20% crop bloom. Bringing them too early locks bees onto competing weeds; bringing them too late misses peak king-bloom flowers."
-          }
-        ]}
+        faqs={FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
@@ -508,6 +516,39 @@ const CropsWePollinate = () => {
         </div>
       </section>
 
+
+      {/* FAQ Section */}
+      <section className="py-20 bg-[#F9F7F2] border-t border-neutral-200/60" aria-labelledby="crops-faq-heading">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <div className="text-center mb-12">
+            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-5 py-2 font-semibold text-xs uppercase tracking-wider rounded-full">
+              FAQ
+            </Badge>
+            <h2 id="crops-faq-heading" className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 mb-3">
+              Frequently Asked <span className="text-beeyield-green">Questions</span>
+            </h2>
+            <p className="text-muted-foreground leading-relaxed">
+              Practical answers on hive stocking rates, responsive crops, and bloom delivery timing in Kenya.
+            </p>
+          </div>
+          <Accordion type="single" collapsible className="w-full space-y-3">
+            {FAQS.map((faq, index) => (
+              <AccordionItem
+                key={faq.question}
+                value={`faq-${index}`}
+                className="border border-neutral-200/80 rounded-2xl px-6 overflow-hidden bg-white shadow-sm"
+              >
+                <AccordionTrigger className="text-left font-bold text-base text-neutral-900 py-5 hover:no-underline">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="text-neutral-600 leading-relaxed text-sm md:text-base pb-5">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      </section>
 
     </BeeYieldPageShell>
   );

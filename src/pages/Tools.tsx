@@ -19,8 +19,29 @@ import {
 } from "lucide-react";
 import { QuickLink as Link } from "@/components/QuickLink";
 import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+
+const FAQS = [
+  {
+    question: "What technology does BeeYield use inside beehives?",
+    answer: "BeeYield deploys 20 Apisense VitalSensors (under our East Africa Global Field Partner agreement) alongside BeeYield's own PLIP cellular hive scale to measure brood temperature, humidity, sound, and weight 24/7.",
+  },
+  {
+    question: "How does BeeYield's smartphone Bee Health AI work?",
+    answer: "Beekeepers upload a frame photo to BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound in BeeSound to screen for Varroa mites, brood stress, swarming, and queenlessness—always backed by physical confirmation.",
+  },
+  {
+    question: "What is Ceba AI?",
+    answer: "Ceba AI is BeeYield's apicultural copilot in English, Kiswahili, and Finnish. It combines your live hive sensors, local weather flight windows, and COLOSS BEEBOOK organic IPM guidelines into plain-language daily actions.",
+  },
+];
 
 const WORKFLOW_STEPS = [
   {
@@ -119,20 +140,7 @@ const Tools = () => {
           { name: "Home", path: "/" },
           { name: "Technology", path: "/technology" },
         ]}
-        faqs={[
-          {
-            question: "What technology does BeeYield use inside beehives?",
-            answer: "BeeYield deploys 20 Apisense VitalSensors (under our East Africa Global Field Partner agreement) alongside BeeYield's own PLIP cellular hive scale to measure brood temperature, humidity, sound, and weight 24/7."
-          },
-          {
-            question: "How does BeeYield's smartphone Bee Health AI work?",
-            answer: "Beekeepers upload a frame photo to BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound in BeeSound to screen for Varroa mites, brood stress, swarming, and queenlessness—always backed by physical confirmation."
-          },
-          {
-            question: "What is Ceba AI?",
-            answer: "Ceba AI is BeeYield's apicultural copilot in English, Kiswahili, and Finnish. It combines your live hive sensors, local weather flight windows, and COLOSS BEEBOOK organic IPM guidelines into plain-language daily actions."
-          }
-        ]}
+        faqs={FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
@@ -1136,6 +1144,48 @@ const Tools = () => {
               </Button>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ═══ FAQ SECTION (1:1 parity with FAQPage JSON-LD) ═══ */}
+      <section
+        id="faq"
+        aria-labelledby="technology-faq-heading"
+        className="bg-[#F9F7F2] border-t border-neutral-200/80 py-16 md:py-20"
+      >
+        <div className="container mx-auto max-w-3xl px-4 sm:px-6">
+          <div className="text-center mb-10">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              Frequently Asked Questions
+            </p>
+            <h2
+              id="technology-faq-heading"
+              className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900"
+            >
+              Technology &amp; AI FAQs
+            </h2>
+          </div>
+
+          <Accordion
+            type="single"
+            collapsible
+            className="w-full space-y-3"
+          >
+            {FAQS.map((faq, idx) => (
+              <AccordionItem
+                key={faq.question}
+                value={`faq-${idx}`}
+                className="rounded-2xl border border-amber-200/70 bg-white px-5 shadow-sm"
+              >
+                <AccordionTrigger className="text-left text-base font-semibold text-neutral-900 hover:text-beeyield-green hover:no-underline py-5">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="text-sm sm:text-base text-neutral-600 leading-relaxed pb-5">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
         </div>
       </section>
     </BeeYieldPageShell>
