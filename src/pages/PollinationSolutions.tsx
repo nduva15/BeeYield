@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  ArrowRight, Activity, Sprout, BarChart3,
-  Cpu, Wifi, Check, Shield, Globe,
-  BookOpen, Heart, AlertTriangle, MapPin, Mail,
-  ChevronLeft, ChevronRight, Play, Pause, ExternalLink, Handshake
+  ArrowRight, Activity, Sprout,
+  Cpu, Check, Globe,
+  Heart, AlertTriangle, MapPin, Mail,
+  ExternalLink, Handshake
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

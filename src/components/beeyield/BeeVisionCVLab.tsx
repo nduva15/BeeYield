@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -6,8 +6,6 @@ import {
   Camera,
   CheckCircle2,
   Cpu,
-  Eye,
-  EyeOff,
   FileVideo,
   Loader2,
   MessageSquare,
@@ -23,7 +21,6 @@ import {
 import {
   imageAnalysisService,
   type AnalysisHistoryItem,
-  type BeeDetection,
   type CropClassificationResponse,
   type CropExplanationResponse,
   type EntranceTrackResponse,

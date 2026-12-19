@@ -1,7 +1,6 @@
 import { memo, useMemo, useState, startTransition } from "react";
-import { Search, X, PanelLeftClose } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import beeyieldLogo from "@/assets/Logo.png";
 import { cn } from "@/lib/utils";
 
 export type ToolItem = { label: string; icon: LucideIcon; onClick: () => void; id?: string };

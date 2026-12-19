@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { beeyieldService, Inspection } from '@/services/beeyieldService';
+import { beeyieldService } from '@/services/beeyieldService';
 
 export const inspectionKeys = {
     all: ['inspections'] as const,

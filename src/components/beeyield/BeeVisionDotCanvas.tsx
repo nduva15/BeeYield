@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { BeeDetection, ImageAnalysisResponse, ScientificMetrics } from '@/services/imageAnalysisService';
 import { CLINICAL_DISCLOSURE } from '@/lib/beevision-offline-db';
 import {

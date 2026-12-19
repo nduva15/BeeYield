@@ -10,9 +10,7 @@ import {
     SortingState,
 } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ArrowUpDown, Battery, Thermometer, Weight, Activity, Search, Scale, Droplets, ChevronLeft, ChevronRight, Hash, Binary, SearchCode, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowUpDown, Battery, Thermometer, Activity, Search, Scale, ChevronLeft, ChevronRight, Hash, Binary, SearchCode } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Hive } from '@/services/beeyieldService';
 import { glass } from './GlassTheme';

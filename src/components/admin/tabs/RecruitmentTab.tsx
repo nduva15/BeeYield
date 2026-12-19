@@ -1,17 +1,17 @@
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { adminService } from '@/services/adminService';
 import { toast } from "sonner";
-import { Loader2, Search, Filter, Briefcase, Users, Plus, Edit, Trash2, Download, ExternalLink, Calendar, CheckCircle2, RefreshCw, Globe, MapPin, Building2, UserCheck, ShieldCheck } from "lucide-react";
+import { Loader2, Briefcase, Users, Plus, Edit, Trash2, Download, ExternalLink, Calendar, RefreshCw, MapPin, Building2, ShieldCheck } from "lucide-react";
 import { format } from 'date-fns';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
 import { cn } from '@/lib/utils';

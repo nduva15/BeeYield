@@ -1,28 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import SEO from "@/components/SEO";
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import {
     ArrowLeft,
     Lock as LockIcon,
-    User,
-    UserPlus,
-    LogIn,
     Shield,
     CheckCircle2,
     ShoppingBag,
-    ArrowRight,
-    Hexagon
 } from "lucide-react";
 import ShopLoginForm from '@/components/auth/shop/ShopLoginForm';
 import { isEmailVerifiedUser } from '@/lib/emailVerification';
 import ShopRegisterForm from '@/components/auth/shop/ShopRegisterForm';
 import ShopForgotPasswordForm from '@/components/auth/shop/ShopForgotPasswordForm';
-import Logo from '@/assets/Logo.png';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 
 type AuthMode = 'login' | 'register' | 'forgot-password';

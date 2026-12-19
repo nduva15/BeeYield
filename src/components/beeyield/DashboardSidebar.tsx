@@ -1,30 +1,13 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import {
-    Home,
-    Smartphone,
-    MapPin,
-    Hexagon,
-    Activity,
-    FileText,
-    HelpCircle,
-    ClipboardList,
-    Cpu,
-    LayoutList,
-    Receipt,
-    LifeBuoy,
     Settings,
     ChevronDown,
-    ChevronRight,
     LogOut,
     Menu,
     X,
-    Database,
-    Zap
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import beeyieldLogo from '@/assets/Logo.png';
 
 export interface NavGroup {
     title: string;

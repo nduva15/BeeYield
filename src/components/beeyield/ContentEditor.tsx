@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-    Save, ArrowLeft, Wand2, Plus, GripVertical, Trash2,
-    RefreshCcw, Eye, Download, LayoutTemplate, Sparkles,
+    Save, ArrowLeft, Wand2, Plus,
+    RefreshCcw, Eye, LayoutTemplate, Sparkles,
     CheckCircle2, AlertCircle
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,9 +15,6 @@ import { toast } from "sonner";
 import {
     Sheet,
     SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
     SheetTrigger,
 } from "@/components/ui/sheet";
 import ReactMarkdown from 'react-markdown';

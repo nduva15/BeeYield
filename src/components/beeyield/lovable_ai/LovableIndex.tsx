@@ -22,7 +22,6 @@ import {
   Moon,
   History,
   ChevronDown,
-  Info,
   Download,
   Bug,
   HeartPulse,
@@ -34,8 +33,6 @@ import {
   Plane,
   Sprout,
   Menu,
-  Layers,
-  Cpu,
   LogIn,
   LogOut,
   ClipboardList,
@@ -44,21 +41,12 @@ import {
   LifeBuoy,
   Settings as SettingsIcon,
   Package,
-  Trees,
   CheckSquare,
   Compass,
   Camera,
   Sparkles,
   MessageCircle,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import beeyieldLogo from "@/assets/Logo.png";
 import { useTheme } from "@/hooks/use-theme";

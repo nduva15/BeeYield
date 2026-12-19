@@ -24,11 +24,9 @@ import {
   CloudLightning,
   CloudDrizzle,
   CloudFog,
-  Wind,
   Droplets,
   ShieldCheck,
   ClipboardCheck,
-  Navigation,
   Compass,
   Box,
   ChevronRight,
@@ -39,14 +37,12 @@ import {
   FileText,
   CheckCircle2,
   AlertCircle,
-  ExternalLink,
   Pencil,
   ArrowRight,
   Shield,
   Activity,
   Award,
   Download,
-  UserCheck,
   Check,
   Info,
   ScanLine,
@@ -55,7 +51,6 @@ import {
   Crown,
   Cpu,
   Radio,
-  Wifi,
   Bug,
   Thermometer,
   ArrowUp,
@@ -64,10 +59,7 @@ import {
   CheckSquare,
   LayoutGrid,
   Coffee,
-  Heart,
-  Share2,
   MoreVertical,
-  Bell,
   ChevronDown,
   ChevronUp,
   ArrowLeft,
@@ -77,7 +69,6 @@ import {
   Calculator,
   Clock,
   Loader2,
-  HeartPulse,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,14 +93,12 @@ import {
   deleteAndSyncSensor,
   removeAllSensorsFully,
   subscribeToSensorSync,
-  SyncedSensorDevice,
   DeviceStatus,
 } from "@/services/sensorSyncService";
 import { DeviceQrCameraScanner } from "@/components/common/DeviceQrCameraScanner";
 import { RecentDeviceReadingsView } from "@/components/common/RecentDeviceReadingsView";
 import {
   resolveDeviceReadings,
-  persistScannedDeviceTelemetry,
   extractCleanSerial,
   validateSensorDeviceSerial,
   type DeviceTelemetryReading,
@@ -117,7 +106,6 @@ import {
 import {
   fetchLiveWeather,
   getDynamicFallbackWeather,
-  getWeatherMeta as getServiceWeatherMeta,
   type LiveWeatherData,
 } from "@/services/weatherService";
 export type { LiveWeatherData };

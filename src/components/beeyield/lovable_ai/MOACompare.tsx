@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { X, Layers, ArrowLeftRight, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
-import { toast } from "sonner";
 
 type Run = { id: string; crop: string; region: string; acres: number; hives: number; created_at: string };
 type Version = {

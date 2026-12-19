@@ -1,19 +1,11 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Scale,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
-  Info,
   Calendar,
-  Sparkles,
   Check,
-  Layers,
-  Droplets,
-  ArrowDownRight,
   X,
-  FileCheck,
-  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 

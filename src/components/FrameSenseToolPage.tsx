@@ -5,38 +5,25 @@ import {
   Layers,
   Sparkles,
   Camera,
-  Upload,
   CheckCircle2,
   AlertTriangle,
   RotateCw,
-  FileDown,
   Trash2,
-  Eye,
-  Info,
   ChevronLeft,
   ChevronDown,
   ArrowRight,
-  ShieldCheck,
-  HeartPulse,
-  Grid,
-  ImagePlus,
   Clock,
-  Hexagon,
   RefreshCw,
   Check,
   Activity,
   Droplets,
   FileText,
   ClipboardList,
-  MoreVertical,
-  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import {
   resolveUserHives,
-  UnifiedHive,
-  CANONICAL_TIMOTHY_HIVES,
 } from "@/lib/user-hives";
 import { CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 import SyrupFeedingToolPage from "./SyrupFeedingToolPage";

@@ -95,7 +95,6 @@ import {
   Calculator,
   ChevronDown,
   ChevronUp,
-  Hexagon,
   Layers,
   Leaf,
   Loader2,

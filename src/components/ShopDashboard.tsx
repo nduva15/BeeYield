@@ -14,10 +14,10 @@ import {
   X, ShoppingBag, Plus, Search, Trash2, CreditCard, Package, Truck,
   Loader2, Save, MapPin, RefreshCw,
   CheckCircle2, Clock, ChevronRight, ChevronDown, Layers, FileDown,
-  ExternalLink, User, Heart, HelpCircle, Tag,
-  Eye, ArrowRight, ArrowLeft, Home, Lock, ShieldCheck, MessageSquare, Send, Edit3,
-  SlidersHorizontal, Sparkles, Check, AlertCircle,
-  LogIn, LogOut, Database, UserCheck,
+  User, Heart, HelpCircle, Tag,
+  ArrowRight, ArrowLeft, Home, ShieldCheck, MessageSquare, Send, Edit3,
+  Sparkles, AlertCircle,
+  LogIn, LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";

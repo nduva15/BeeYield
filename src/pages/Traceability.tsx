@@ -30,7 +30,7 @@ import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
-import { beeyieldService, ApiaryWeatherSummary } from "@/services/beeyieldService";
+import { ApiaryWeatherSummary } from "@/services/beeyieldService";
 import { getCompanyStory, CompanyStory } from "@/services/companyService";
 import { getESGMetrics, ESGMetric } from "@/services/servicesService";
 import {

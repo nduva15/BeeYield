@@ -9,21 +9,11 @@ import {
   ChevronLeft,
   ChevronDown,
   ChevronUp,
-  Info,
   Clock,
-  CheckCircle2,
-  Calendar,
   AlertCircle,
-  FileDown,
-  Sparkles,
-  ArrowRight,
-  ShieldAlert,
-  Flame,
-  Heart,
   Layers,
   FileText,
   ClipboardList,
-  MoreVertical,
   Activity,
   RefreshCw,
   Save,
@@ -32,8 +22,6 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import {
   resolveUserHives,
-  UnifiedHive,
-  CANONICAL_TIMOTHY_HIVES,
 } from "@/lib/user-hives";
 import { CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 import FrameSenseToolPage from "./FrameSenseToolPage";

@@ -4,22 +4,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { BEEYIELD_NAV_GROUPS, resolveCanonicalTab } from '@/config/beeyieldNavigation';
 import { BeeYieldWorkspaceProvider } from '@/contexts/BeeYieldWorkspaceContext';
-import { beeyieldService, IoTDevice, SensorReading, Apiary, Hive } from '@/services/beeyieldService';
 import { useApiaries, useHives } from '@/hooks/useApiaries';
 import { useDevices } from '@/hooks/useDevices';
 import { useSensorReadings } from '@/hooks/useSensorReadings';
-import { useSensorAlerts } from '@/hooks/useSensorAlerts';
-import { 
-    LayoutGrid, MessageSquare, Box, LineChart, Signal, Bluetooth, Cpu, Usb, FileText, HelpCircle,
-    Plus, Filter, SlidersHorizontal, MoreHorizontal, Battery, Wifi, Clock, AlertTriangle, CheckCircle2,
-    X, ChevronDown, MapPin, Search, ClipboardList, Calculator, LifeBuoy, Settings,
-    Hand, Map, TrendingUp, Volume2, Camera, BookOpen, Droplet, Flame, Zap, Building2, Home, PieChart,
-    ArrowRightLeft, FileInput, Bot, Activity, Gauge, List, Layers, BarChart3, Upload, LayoutList, Hexagon, Puzzle,
-    LogIn, UserPlus, Loader2, ArrowLeft, Shield, Lock as LockIcon, Bell, Banknote, Globe, Tag, ShieldCheck, Server,
-    Navigation, FileBarChart, Brain, Crosshair, Scale, FileCheck, Bug, Calendar, Heart, Award, Sparkles, ScanEye
+import {
+    Home,
+    Loader2, Lock as LockIcon
 } from "lucide-react";
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
 import { trackEvent, trackPageView } from '@/lib/analytics';
 import DashboardLayout from '@/components/beeyield/DashboardLayout';
 import DashboardSwahiliTranslator from '@/components/beeyield/DashboardSwahiliTranslator';
@@ -27,7 +19,7 @@ import { NavItem } from '@/components/beeyield/DashboardSidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { useSettings } from '@/contexts/SettingsContext';
-import { SUPER_ADMIN_EMAIL, isSoleAdminEmail } from '@/config/constants';
+import { isSoleAdminEmail } from '@/config/constants';
 import { ShopAccountBeeYieldNotice } from '@/components/auth/ProtectedRoute';
 import {
     clearBeeYieldPendingOnboarding,

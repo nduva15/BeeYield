@@ -13,19 +13,10 @@ import {
     CheckCircle2,
     Sparkles,
     Leaf,
-    Globe,
-    Zap,
-    Smartphone,
     Wifi,
     Thermometer,
     Cpu,
     Mic,
-    Scale,
-    Radio,
-    HelpCircle,
-    Mail,
-    Phone,
-    LayoutDashboard,
     MapPin,
     AlertTriangle,
     BarChart3,
@@ -35,25 +26,16 @@ import {
     Target,
     HeartPulse,
     Microscope,
-    FlaskConical,
-    Handshake,
     Bug,
-    TrendingDown,
     Eye,
     BookOpen,
     Expand,
     BadgeDollarSign,
-    ChevronLeft,
-    ChevronRight,
-    Play,
-    Pause,
-    ExternalLink,
     Camera,
     Brain,
     Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

@@ -16,10 +16,7 @@ import {
   Sprout,
   Check,
   RefreshCw,
-  Sparkles,
   Mountain,
-  Sun,
-  Activity,
 } from "lucide-react";
 import { toast } from "sonner";
 import { syncGpsCoordinates } from "@/services/gpsSyncService";

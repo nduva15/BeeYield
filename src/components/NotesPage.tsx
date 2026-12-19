@@ -17,19 +17,13 @@ import {
   Loader2,
   Save,
   MapPin,
-  Calendar,
   Tag,
-  CheckCircle2,
-  AlertCircle,
   X,
   RefreshCw,
   Droplets,
   Mic,
   MicOff,
-  CloudCheck,
-  Database as DatabaseIcon,
   ImagePlus,
-  Clock,
   ChevronUp,
 } from "lucide-react";
 import {
@@ -48,14 +42,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { toast } from "sonner";
-import { downloadReportPdf, safeName } from "@/lib/report-pdf";
+import { downloadReportPdf } from "@/lib/report-pdf";
 import { autoSyncRecord } from "@/lib/integration-sync";
-import { syncScanWithBeeYieldAi } from "@/lib/beeyield-ai-scan-sync";
 import { normalizeApiaryName, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 import {
   isTimothyUser,
   CANONICAL_TIMOTHY_HIVES,
-  CANONICAL_TIMOTHY_APIARY,
 } from "@/lib/user-hives";
 import FrameSenseToolPage from "./FrameSenseToolPage";
 import SyrupFeedingToolPage from "./SyrupFeedingToolPage";

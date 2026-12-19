@@ -1,24 +1,14 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import {
-    Flame,
     Zap,
     ShieldCheck,
-    Activity,
-    Scale,
-    ArrowRight,
-    Search,
-    AlertTriangle,
     Save,
     History,
-    RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { glass } from '../beeyield/GlassTheme';
-import { motion } from 'framer-motion';
 
 const VarroaWashInterpreter: React.FC = () => {
     const [miteCount, setMiteCount] = React.useState('4');

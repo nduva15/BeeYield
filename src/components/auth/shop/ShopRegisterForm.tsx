@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { Loader2, Mail, Lock as LockIcon, User, Sparkles, UserPlus } from "lucide-react";
+import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey, validateNistPassword } from '@/services/backendAuth';
 import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';

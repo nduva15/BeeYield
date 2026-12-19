@@ -2,10 +2,10 @@ import beeyieldLogo from "@/assets/Logo.png";
 import { Link, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  X, Settings as SettingsIcon, Info, Database, Globe, Microscope, Heart, Zap, User, Blocks, BellRing, ShieldCheck, Wifi,
-  Loader2, Save, Link2, Trash2, Copy, CheckCircle2, Shield, AlertCircle, Sparkles, Check, RefreshCw,
-  CreditCard, Clock, Plus, Lock, Calendar, FileText, Download, CheckCircle, ArrowUpRight, TrendingUp,
-  TrendingDown, Wallet, ExternalLink, ShieldAlert, Camera, Upload, LogIn, MessageCircle, ArrowRight
+  X, Settings as SettingsIcon, Info, Database, Globe, Microscope, Heart, Zap, User, Blocks, BellRing, ShieldCheck,
+  Loader2, Save, Link2, Trash2, Copy, CheckCircle2, Shield, Sparkles, Check, RefreshCw,
+  CreditCard, Clock, Plus, Lock, FileText, Download,
+  ExternalLink, Camera, MessageCircle, ArrowRight
 } from "lucide-react";
 import {
   Dialog,

@@ -8,11 +8,9 @@ import {
   Loader2,
   Trash2,
   ShieldCheck,
-  User,
-  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PRESET_AVATARS, type PresetAvatar, TIMOTHY_DEFAULT_AVATAR } from "@/lib/preset-avatars";
+import { PRESET_AVATARS, type PresetAvatar } from "@/lib/preset-avatars";
 import { uploadAvatar, saveUserAvatar } from "@/services/beeyieldService";
 import { useAuth } from "@/hooks/use-auth";
 

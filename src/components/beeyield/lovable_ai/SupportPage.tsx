@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  X, LifeBuoy, Plus, Search, Mail, Phone, MapPin, Activity, Printer, Send,
-  Loader2, Trash2, ChevronRight, CheckCircle2, Pencil, Save, AlertCircle, ShieldCheck
+  X, Plus, Search, Mail, Phone, MapPin, Activity, Printer, Send,
+  Loader2, Trash2, ChevronRight, CheckCircle2, Pencil, Save, AlertCircle
 } from "lucide-react";
 import { supportTicketService, type Ticket } from "@/services/supportTicketService";
 import { useDeviceId } from "@/hooks/use-device-id";

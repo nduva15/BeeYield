@@ -4,18 +4,14 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
     adminService,
     HoneyBatchInput,
-    ProductInput,
-    ApiaryInput,
-    HiveInput,
     FarmerInput
 } from '@/services/adminService';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminDailyDataPointsPanel } from "@/components/admin/AdminDailyDataPointsPanel";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +20,7 @@ import {
     Database, Trash2, Edit, Shield, Crown, UserMinus,
     CheckCircle2, XCircle, Clock, AlertTriangle, LayoutDashboard,
     MessageSquare, Bug, Mail, History, TrendingUp, ChevronRight,
-    LogOut, Search, MapPin, Eye, Phone, Leaf, Building2, Share2, CreditCard, FileText, Maximize2, Minus,
+    Search, MapPin, Eye, Phone, Leaf, CreditCard, FileText,
     Briefcase, Globe, ChevronDown, Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,9 +28,7 @@ import { cn } from '@/lib/utils';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import AdminLayout from '@/components/admin/AdminLayout';
-import AdminMetricCard from '@/components/admin/AdminMetricCard';
 import AdminRevenueDistribution from '@/components/admin/AdminRevenueDistribution';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 import { ActivityLogTab } from '@/components/admin/tabs/ActivityLogTab';
 import { TracingHistoryTab } from '@/components/admin/tabs/TracingHistoryTab';
@@ -44,14 +38,12 @@ import { AccountsTab } from '@/components/admin/tabs/AccountsTab';
 import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { AdminCebaAITab } from '@/components/admin/tabs/AdminCebaAITab';
-import { Container, Grid, Col, Section } from '@/components/ui/layout';
 import { SUPER_ADMIN_EMAIL, PRIVATE_ADMIN_PATH } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
-import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { supabaseBeeYield } from '@/lib/supabase';
-import { formatBeeYieldOccupation, normalizeBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
+import { formatBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
 import { FarmerProfileDrawer } from '@/components/admin/FarmerProfileDrawer';
 import { FarmerHarvestsBatchesDialog, FarmerSplitModalTarget } from '@/components/admin/FarmerHarvestsBatchesDialog';
 import {

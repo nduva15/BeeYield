@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { beeyieldService, GeneratedReport, ScheduledReport } from '@/services/beeyieldService';
+import { beeyieldService } from '@/services/beeyieldService';
 import { toast } from 'sonner';
 
 export const reportKeys = {

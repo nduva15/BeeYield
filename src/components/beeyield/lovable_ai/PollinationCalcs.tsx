@@ -3,7 +3,6 @@ import {
   X,
   Calculator,
   Truck,
-  Sprout,
   Calendar,
   Sparkles,
   Loader2,

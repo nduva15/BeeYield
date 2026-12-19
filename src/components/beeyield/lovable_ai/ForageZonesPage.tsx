@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Flower2,
   Sparkles,
@@ -32,7 +32,7 @@ import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
-import { normalizeApiaryName, deduplicateApiaries, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
+import { normalizeApiaryName, deduplicateApiaries } from "@/lib/apiary-normalization";
 import {
   ensureApiaryForageZones,
   getCustomerForageZonesStorageKey,

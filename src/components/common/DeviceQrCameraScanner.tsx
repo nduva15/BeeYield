@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState, useId, useCallback } from "react";
 import { Html5Qrcode, CameraDevice } from "html5-qrcode";
 import {
-  Camera,
   RefreshCw,
   Zap,
   ZapOff,

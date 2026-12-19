@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { beeyieldService, IoTDevice } from '@/services/beeyieldService';
+import { beeyieldService } from '@/services/beeyieldService';
 import { useAuth } from '@/hooks/useAuth';
 
 export const deviceKeys = {

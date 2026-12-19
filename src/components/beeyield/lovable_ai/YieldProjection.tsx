@@ -4,7 +4,6 @@ import {
   TrendingUp,
   Save,
   Trash2,
-  Calendar,
   Cpu,
   Thermometer,
   Droplets,
@@ -14,17 +13,13 @@ import {
   ShieldCheck,
   RefreshCw,
   Clock,
-  Info,
   AlertCircle,
   AlertTriangle,
   MapPin,
   Boxes,
-  Wifi,
   WifiOff,
-  BatteryCharging,
   Battery,
   Search,
-  ArrowUpRight,
   ChevronDown,
   ChevronUp,
   Package,
@@ -53,7 +48,6 @@ import {
   type PestPressureLevel,
 } from "@/lib/realisticHarvestModel";
 import { normalizeApiaryName, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
-import { isTimothyUser, CANONICAL_TIMOTHY_HIVES } from "@/lib/user-hives";
 import {
   loadSharedPollinationContext,
   subscribePollinationContext,

@@ -3,57 +3,23 @@ import React from 'react';
 import {
     Plus,
     MapPin,
-    Trash2,
-    Edit,
     Thermometer,
     LayoutGrid,
     List as ListIcon,
     Hexagon,
     ShieldCheck,
-    ArrowRight,
-    ChevronLeft,
-    SearchX,
-    RefreshCw,
-    Wind,
-    Sun,
     Sprout,
     Activity,
-    Cpu,
     Target,
-    Layers,
-    Navigation,
-    Search,
     ChevronRight,
     Box,
-    ExternalLink,
-    AlertCircle,
-    Info,
-    Calendar,
-    Settings,
-    Binary,
-    Shield,
     Database,
-    TrendingUp,
-    ShieldCheck as ShieldCheckIcon
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
     Apiary,
-    ApiaryCreateInput,
     Hive
 } from '@/services/beeyieldService';
 import {
@@ -69,12 +35,11 @@ import { HivesTable } from './HivesTable';
 import HiveFormModal from './HiveFormModal';
 import { ApiaryForm } from './ApiaryForm';
 import OrchardDashboardView from './OrchardDashboardView';
-import WeatherTelemetryPanel from './WeatherTelemetryPanel';
-import { glass, GlassStatCard, GlassConfirmModal, GlassModal } from './GlassTheme';
-import { BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
+import { glass, GlassModal } from './GlassTheme';
+import { BeeYieldPageHeader } from '@/components/beeyield/BeeYieldUI';
 import { useAuth } from '@/hooks/useAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 

@@ -19,7 +19,6 @@ import {
     MapPin,
     Maximize2,
     Navigation,
-    PieChart,
     RefreshCw,
     Route,
     ShieldAlert,
@@ -31,7 +30,6 @@ import {
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';

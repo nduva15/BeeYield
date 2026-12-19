@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import SEO from "@/components/SEO";
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { isSoleAdminEmail } from '@/config/constants';
@@ -9,16 +8,8 @@ import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { BeeYieldPageShell as BeeYieldShell } from "@/components/beeyield/BeeYieldUI";
 import {
-    Shield,
-    Lock as LockIcon,
-    Cpu,
-    Hexagon,
-    ChevronRight,
     ArrowLeft,
-    Terminal,
-    Database,
     Activity,
-    Bot,
     Sprout,
     LineChart,
     Layers

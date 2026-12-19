@@ -1,18 +1,8 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   X, CheckSquare, Plus, Search, Trash2, Clock, CheckCircle2, AlertCircle,
   Sparkles, Loader2, Save, CalendarDays, MapPin, Layers, Pencil, RefreshCw,
-  Tag, ArrowUpDown, ChevronRight, Check
+  Tag, Check
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { beeyieldService } from "@/services/beeyieldService";

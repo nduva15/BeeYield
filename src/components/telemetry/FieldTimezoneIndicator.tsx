@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Globe, Sun } from 'lucide-react';
+import { Sun } from 'lucide-react';
 import {
     CANONICAL_FIELD_TIMEZONES,
     getSelectedFieldTimezone,

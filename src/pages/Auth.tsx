@@ -27,7 +27,6 @@ import {
   Eye,
   EyeOff,
   Mail,
-  CheckCircle2,
   AlertCircle,
   UserCheck,
   ShieldCheck,

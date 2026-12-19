@@ -14,11 +14,8 @@ import {
     Clock,
     Mail,
     CheckCircle2,
-    AlertCircle,
-    Layers,
     MapPin,
     SlidersHorizontal,
-    Bot,
     Table,
 } from 'lucide-react';
 import { toast } from 'sonner';

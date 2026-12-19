@@ -23,7 +23,6 @@ import {
     MessageSquare,
     Mail,
     MapPin,
-    Leaf,
     Database,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';

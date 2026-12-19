@@ -6,9 +6,6 @@ import {
     ArrowRight,
     TrendingUp,
     ShieldAlert,
-    HelpCircle,
-    Layers,
-    Plus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ActionableInsight, evaluateAgronomicInsights, AgronomicTelemetryInputs } from '@/lib/agronomicInsights';

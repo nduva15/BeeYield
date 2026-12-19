@@ -3,8 +3,7 @@
  * Features: background refetching, caching, optimistic updates, mutation handling
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { beeyieldService, Apiary, ApiaryCreateInput, Hive } from '@/services/beeyieldService';
-import { toast } from 'sonner';
+import { beeyieldService, Apiary, ApiaryCreateInput } from '@/services/beeyieldService';
 import { useAuth } from '@/hooks/useAuth';
 import { notifyBeeYieldDataUpdated } from '@/lib/beeyield-data-sync';
 

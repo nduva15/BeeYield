@@ -1,18 +1,8 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   X, ClipboardList, Plus, Search, Trash2, HeartPulse, AlertTriangle, Activity,
   Sparkles, Loader2, Save, CalendarDays, MapPin, Crown, Bug, FileDown, Layers, Pencil,
-  User, RefreshCw, Thermometer, Droplets, Scale, ShieldCheck, Sun, CheckCircle2,
+  RefreshCw, Thermometer, Droplets, Scale, Sun,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { beeyieldService } from "@/services/beeyieldService";

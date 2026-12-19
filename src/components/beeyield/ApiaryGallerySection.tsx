@@ -1,16 +1,13 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { 
   Camera, 
   MapPin, 
-  Tag, 
   ChevronLeft, 
   ChevronRight, 
-  X, 
   Maximize2, 
   Sparkles,
   ShieldCheck,
-  Layers,
   Trees,
   Cpu,
   BookOpen,

@@ -1,7 +1,6 @@
 /**
  * CMS/Blog Service - Connects to Python Backend
  */
-import { API_V1_URL } from "./api";
 import { blogs as localBlogs } from "@/data/blogPosts";
 
 export interface BlogPost {

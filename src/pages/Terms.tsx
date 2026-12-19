@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Section } from '@/components/ui/layout';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';

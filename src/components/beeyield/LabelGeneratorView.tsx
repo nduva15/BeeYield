@@ -1,9 +1,6 @@
 import React from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -14,20 +11,16 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import {
   Tag,
   Download,
-  Printer,
   Save,
   Eye,
   Palette,
-  Type,
   Image as ImageIcon,
   Grid,
-  AlignJustify,
   FileText,
   ChevronRight,
   Plus,
@@ -36,12 +29,9 @@ import {
   Hexagon,
   Droplet,
   Calendar,
-  MapPin,
   Shield,
   ShieldCheck,
-  Award,
   Sparkles,
-  RotateCcw,
   Upload,
   Link as LinkIcon,
   Activity,
@@ -54,7 +44,7 @@ const EMPTY_HARVESTS: any[] = [];
 import beeyieldService from "@/services/beeyieldService";
 import { labelService, LabelDesign as ILabelDesign } from "@/services/labelService";
 import { Loader2 } from "lucide-react";
-import { glass, GlassStatCard } from "./GlassTheme";
+import { glass } from "./GlassTheme";
 import { useApiaries, useHives } from "@/hooks/useApiaries";
 import { useHarvests, useBatches } from "@/hooks/useHarvests";
 import { useAuth } from "@/contexts/AuthContext";
@@ -67,7 +57,6 @@ import {
   BeeYieldPageShell,
   BeeYieldTextInput,
 } from "@/components/beeyield/BeeYieldUI";
-import BEEYIELD_LOGO from "@/assets/Logo.png";
 
 const SIZE_PRESETS = [
   {

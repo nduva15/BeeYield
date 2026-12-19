@@ -30,7 +30,6 @@ import type {
 } from '@/services/cebaMessagingService';
 import {
   CHANNEL_META,
-  MESSAGING_CHANNELS,
   formatRelativeTime,
   getCategoryLabel,
   isActionCategory,

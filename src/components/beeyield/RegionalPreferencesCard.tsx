@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, Check, Globe, Thermometer, Scale, Sparkles } from 'lucide-react';
+import { ChevronRight, Check, Globe, Thermometer, Scale } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useUnits, TempUnit, WeightUnit } from '@/contexts/UnitContext';
 import { LanguageCode } from '@/lib/translations';
