@@ -491,6 +491,7 @@ const AdminDashboard: React.FC = () => {
             let farmersData: any[] = [];
             let usersData: any[] = [];
 
+            let syncedAt = '';
             if (overview && overview.configured) {
                 usersData = Array.isArray(overview.users) ? overview.users : [];
                 farmersData = Array.isArray(overview.farmers) ? overview.farmers : [];
@@ -498,7 +499,7 @@ const AdminDashboard: React.FC = () => {
                 hivesData = Array.isArray(overview.hives) ? overview.hives : [];
                 harvestsData = Array.isArray(overview.harvests) ? overview.harvests : [];
                 batchesData = Array.isArray(overview.batches) ? overview.batches : [];
-                setLastSyncedAt(overview.synced_at || new Date().toISOString());
+                syncedAt = overview.synced_at || new Date().toISOString();
             } else {
                 const [bRes, aRes, hRes, hrRes, fRes] = await Promise.allSettled([
                     adminService.getBatches(),
@@ -512,24 +513,10 @@ const AdminDashboard: React.FC = () => {
                 hivesData = hRes.status === 'fulfilled' && Array.isArray(hRes.value) ? hRes.value : [];
                 harvestsData = hrRes.status === 'fulfilled' && Array.isArray(hrRes.value) ? hrRes.value : [];
                 farmersData = fRes.status === 'fulfilled' && Array.isArray(fRes.value) ? fRes.value : [];
-                setLastSyncedAt(new Date().toISOString());
+                syncedAt = new Date().toISOString();
             }
 
-            setOrders(ordersData);
-            setPayments(paymentsData);
-            setProducts(productsData);
-            setPollinationRequests(pollinationData);
-            setContacts(contactsData);
-            setSubscribers(subscribersData);
-            setStockMovements(stockData);
-            setBatches(enrichAndSortBatches(batchesData, harvestsData));
-            setApiaries(apiariesData);
-            setHives(hivesData);
-            setHarvests(harvestsData);
-            setFarmers(farmersData);
-            if (usersData.length > 0) {
-                setSystemUsers(usersData);
-            }
+            const sortedBatches = enrichAndSortBatches(batchesData, harvestsData);
 
             const ovStats = overview?.stats;
             const harvestedKgTotal = harvestsData.reduce(
@@ -570,27 +557,45 @@ const AdminDashboard: React.FC = () => {
                 0,
             );
 
-            setDashboardStats({
-                totalRevenue: reconciledRevenue,
-                pendingOrders: computedPendingOrders,
-                totalHoneyKg: Number(Number(totalHoneyKg || 0).toFixed(1)),
-                totalAcres: Math.max(Number(ovStats?.total_acres || 0), computedPollinationAcres),
-                totalUsers: ovStats?.total_users ?? usersData.length,
-                totalApiaries: ovStats?.total_apiaries ?? apiariesData.length,
-                totalHives: ovStats?.total_hives ?? hivesData.length,
-                totalFarmers: ovStats?.total_farmers ?? farmersData.length,
-                totalHarvests: ovStats?.total_harvests ?? harvestsData.length,
-                categoryCounts: {
-                    honey: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('honey')).length,
-                    learn: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('learn')).length,
-                    sensors: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('sensor') || String(p?.category || '').toLowerCase().includes('iot')).length,
+            startTransition(() => {
+                setLastSyncedAt(syncedAt);
+                setOrders(ordersData);
+                setPayments(paymentsData);
+                setProducts(productsData);
+                setPollinationRequests(pollinationData);
+                setContacts(contactsData);
+                setSubscribers(subscribersData);
+                setStockMovements(stockData);
+                setBatches(sortedBatches);
+                setApiaries(apiariesData);
+                setHives(hivesData);
+                setHarvests(harvestsData);
+                setFarmers(farmersData);
+                if (usersData.length > 0) {
+                    setSystemUsers(usersData);
                 }
-            });
+                setDashboardStats({
+                    totalRevenue: reconciledRevenue,
+                    pendingOrders: computedPendingOrders,
+                    totalHoneyKg: Number(Number(totalHoneyKg || 0).toFixed(1)),
+                    totalAcres: Math.max(Number(ovStats?.total_acres || 0), computedPollinationAcres),
+                    totalUsers: ovStats?.total_users ?? usersData.length,
+                    totalApiaries: ovStats?.total_apiaries ?? apiariesData.length,
+                    totalHives: ovStats?.total_hives ?? hivesData.length,
+                    totalFarmers: ovStats?.total_farmers ?? farmersData.length,
+                    totalHarvests: ovStats?.total_harvests ?? harvestsData.length,
+                    categoryCounts: {
+                        honey: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('honey')).length,
+                        learn: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('learn')).length,
+                        sensors: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('sensor') || String(p?.category || '').toLowerCase().includes('iot')).length,
+                    }
+                });
 
-            setLoadedTabs(prev => {
-                const next = new Set(prev);
-                ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches', 'pollination', 'contact', 'newsletter', 'team'].forEach(t => next.add(t));
-                return next;
+                setLoadedTabs(prev => {
+                    const next = new Set(prev);
+                    ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches', 'pollination', 'contact', 'newsletter', 'team'].forEach(t => next.add(t));
+                    return next;
+                });
             });
         } catch (error) {
             console.error("Failed to load initial stats:", error);
@@ -1427,6 +1432,7 @@ const AdminDashboard: React.FC = () => {
                         </div>
 
                         <TabsContent value="ceba-ai" className="space-y-5">
+                            {activeTab === 'ceba-ai' && (<>
                             <AdminDailyDataPointsPanel
                                 registeredUsers={systemUsers}
                                 farmers={farmers}
@@ -1440,9 +1446,11 @@ const AdminDashboard: React.FC = () => {
                                 pollinationRequests={pollinationRequests}
                                 onNavigateTab={setActiveTab}
                             />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="overview" className="space-y-5">
+                            {activeTab === 'overview' && (<>
                             <PageHeader
                                 icon={LayoutDashboard}
                                 label="Management Console"
@@ -1946,10 +1954,12 @@ const AdminDashboard: React.FC = () => {
                                 </div>
                             </div>
 
+                            </>)}
                         </TabsContent>
 
                         {/* --- ORDERS TAB --- */}
                         <TabsContent value="orders" className="space-y-5">
+                            {activeTab === 'orders' && (<>
                             <PageHeader
                                 icon={Package}
                                 label="Store Management"
@@ -2175,10 +2185,12 @@ const AdminDashboard: React.FC = () => {
                                     )}
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- PRODUCTS TAB --- */}
                         <TabsContent value="products" className="space-y-6">
+                            {activeTab === 'products' && (<>
                             <PageHeader
                                 icon={ShoppingBag}
                                 label="Product Catalog"
@@ -2458,10 +2470,12 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- BATCHES TAB --- */}
                         <TabsContent value="batches" className="space-y-5">
+                            {activeTab === 'batches' && (<>
                             {(() => {
                                 const q = batchSearch.trim().toLowerCase();
                                 const selectedFarmerObj = batchFarmerFilter !== 'all'
@@ -3100,10 +3114,12 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- FARMERS TAB --- */}
                         <TabsContent value="farmers" className="space-y-5">
+                            {activeTab === 'farmers' && (<>
                             <PageHeader
                                 icon={Users}
                                 label="Partner Directory"
@@ -3439,10 +3455,12 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- APIARIES TAB --- */}
                         <TabsContent value="apiaries" className="space-y-5">
+                            {activeTab === 'apiaries' && (<>
                             <PageHeader
                                 icon={MapPin}
                                 label="Production Sites"
@@ -3714,10 +3732,12 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- HIVES TAB --- */}
                         <TabsContent value="hives" className="space-y-5">
+                            {activeTab === 'hives' && (<>
                             <PageHeader
                                 icon={Leaf}
                                 label="Colony Assets"
@@ -4100,10 +4120,12 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- HARVESTS TAB --- */}
                         <TabsContent value="harvests" className="space-y-5">
+                            {activeTab === 'harvests' && (<>
                             <PageHeader
                                 icon={History}
                                 label="Production Yield"
@@ -4448,12 +4470,14 @@ const AdminDashboard: React.FC = () => {
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- TEAM MANAGEMENT (SUPER ADMIN ONLY) --- */}
                         {
                             isSuperAdmin && (
                                 <TabsContent value="team" className="space-y-6 animate-in fade-in duration-300">
+                                    {activeTab === 'team' && (<>
                                     <PageHeader
                                         icon={Shield}
                                         label="Administrative Control"
@@ -4625,12 +4649,14 @@ const AdminDashboard: React.FC = () => {
                                         </DialogContent>
                                     </Dialog>
 
+                                    </>)}
                                 </TabsContent>
                             )
                         }
 
                         {/* --- POLLINATION REQUESTS TAB --- */}
                         <TabsContent value="pollination" className="space-y-6">
+                            {activeTab === 'pollination' && (<>
                             <PageHeader
                                 icon={Bug}
                                 label="Ecosystem Services"
@@ -4759,10 +4785,12 @@ const AdminDashboard: React.FC = () => {
                                     )}
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- CONTACT REQUESTS TAB --- */}
                         <TabsContent value="contact" className="space-y-6">
+                            {activeTab === 'contact' && (<>
                             <PageHeader
                                 icon={MessageSquare}
                                 label="Public Relations"
@@ -4955,10 +4983,12 @@ const AdminDashboard: React.FC = () => {
                                     )}
                                 </DialogContent>
                             </Dialog>
+                            </>)}
                         </TabsContent>
 
                         {/* --- NEWSLETTER TAB --- */}
                         <TabsContent value="newsletter" className="space-y-6">
+                            {activeTab === 'newsletter' && (<>
                             <PageHeader
                                 icon={Mail}
                                 label="Audience Growth"
@@ -5002,39 +5032,54 @@ const AdminDashboard: React.FC = () => {
                                     </TableBody>
                                 </Table>
                             </div>
+                            </>)}
                         </TabsContent>
 
                         {/* --- NEW EXTENDED TABS --- */}
                         <TabsContent value="activity">
+                            {activeTab === 'activity' && (<>
                             <ActivityLogTab />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="tracing">
+                            {activeTab === 'tracing' && (<>
                             <TracingHistoryTab />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="documents">
+                            {activeTab === 'documents' && (<>
                             <DocumentsRegistryTab />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="payments">
+                            {activeTab === 'payments' && (<>
                             <PaymentsTab />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="accounts">
+                            {activeTab === 'accounts' && (<>
                             <AccountsTab
                                 linkedDirectory={linkedFarmerDirectory}
                                 onSelectFarmer={openFarmerDrawer}
                                 onRefreshParent={loadAllData}
                             />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="invoices">
+                            {activeTab === 'invoices' && (<>
                             <InvoicesTab />
+                            </>)}
                         </TabsContent>
 
                         <TabsContent value="recruitment">
+                            {activeTab === 'recruitment' && (<>
                             <RecruitmentTab />
+                            </>)}
                         </TabsContent>
                     </Tabs>
                 </div>

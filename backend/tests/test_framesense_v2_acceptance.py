@@ -427,13 +427,8 @@ class TestK8sAndServiceManifestConsistency:
             assert required_env in env_names
             assert required_env in service_src
 
-        # Collect actual FastAPI routes from service.app
-        route_methods_by_path: Dict[str, set[str]] = {}
-        for r in framesense_app.routes:
-            path = getattr(r, "path", None)
-            methods = getattr(r, "methods", None)
-            if path and methods:
-                route_methods_by_path.setdefault(path, set()).update(methods)
+        # Collect actual FastAPI routes from service.app (including FastAPI >= 0.168 _IncludedRouter wrappers)
+        route_methods_by_path = self._collect_route_methods(framesense_app.routes)
 
         live_probe_path = container["livenessProbe"]["httpGet"]["path"]
         ready_probe_path = container["readinessProbe"]["httpGet"]["path"]
@@ -458,3 +453,76 @@ class TestK8sAndServiceManifestConsistency:
         # Kustomization wires both new manifests
         assert "framesense-deployment.yaml" in kustomization["resources"]
         assert "framesense-apisix-route.yaml" in kustomization["resources"]
+
+    @staticmethod
+    def _collect_route_methods(routes: Any, prefix: str = "") -> Dict[str, set[str]]:
+        collected: Dict[str, set[str]] = {}
+        for route in routes:
+            path = getattr(route, "path", None)
+            methods = getattr(route, "methods", None)
+            if isinstance(path, str) and path and methods:
+                collected.setdefault(f"{prefix}{path}", set()).update(
+                    str(m).upper() for m in methods
+                )
+
+            # FastAPI >= 0.168 keeps included routers as `_IncludedRouter` wrappers
+            # instead of flattening their routes directly into `app.routes`.
+            found_in_contexts = False
+            if hasattr(route, "effective_route_contexts"):
+                for ctx in route.effective_route_contexts():
+                    ctx_path = getattr(ctx, "path", None)
+                    ctx_methods = getattr(ctx, "methods", None) or getattr(
+                        getattr(ctx, "route", None), "methods", None
+                    )
+                    if isinstance(ctx_path, str) and ctx_path and ctx_methods:
+                        collected.setdefault(f"{prefix}{ctx_path}", set()).update(
+                            str(m).upper() for m in ctx_methods
+                        )
+                        found_in_contexts = True
+
+            if not found_in_contexts and hasattr(route, "original_router"):
+                include_ctx = getattr(route, "include_context", None)
+                sub_prefix = f"{prefix}{getattr(include_ctx, 'prefix', '') or ''}"
+                for sub_path, sub_methods in TestK8sAndServiceManifestConsistency._collect_route_methods(
+                    route.original_router.routes, sub_prefix
+                ).items():
+                    collected.setdefault(sub_path, set()).update(sub_methods)
+            elif not found_in_contexts and hasattr(route, "routes"):
+                mount_prefix = f"{prefix}{path}" if isinstance(path, str) and path else prefix
+                for sub_path, sub_methods in TestK8sAndServiceManifestConsistency._collect_route_methods(
+                    route.routes, mount_prefix
+                ).items():
+                    collected.setdefault(sub_path, set()).update(sub_methods)
+
+        return collected
+
+    def test_collect_route_methods_handles_included_router_wrappers(self) -> None:
+        from types import SimpleNamespace
+
+        # 1. Mock FastAPI >= 0.168 wrapper whose effective_route_contexts() exposes .methods
+        ctx_with_methods = SimpleNamespace(
+            effective_route_contexts=lambda: [
+                SimpleNamespace(path="/health", methods={"get"}),
+                SimpleNamespace(path="/v1/analyze/comb", methods=None, route=SimpleNamespace(methods={"post"})),
+            ]
+        )
+        collected_ctx = self._collect_route_methods([ctx_with_methods])
+        assert collected_ctx == {
+            "/health": {"GET"},
+            "/v1/analyze/comb": {"POST"},
+        }
+
+        # 2. Mock wrapper whose effective_route_contexts() lacks .methods and falls through to original_router
+        ctx_without_methods = SimpleNamespace(
+            effective_route_contexts=lambda: [SimpleNamespace(path="/health")],
+            include_context=SimpleNamespace(prefix="/v1"),
+            original_router=SimpleNamespace(
+                routes=[
+                    SimpleNamespace(path="/inspections/{inspection_id}/overlay.jpg", methods={"get"}),
+                ]
+            ),
+        )
+        collected_fallback = self._collect_route_methods([ctx_without_methods])
+        assert collected_fallback == {
+            "/v1/inspections/{inspection_id}/overlay.jpg": {"GET"},
+        }

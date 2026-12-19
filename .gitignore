@@ -92,6 +92,7 @@ release/
 # Sensitive Scripts and Dumps (Project Hardening)
 *.sql
 !supabase/migrations/*.sql
+!backend/migrations/*.sql
 *.py
 !api/**/*.py
 !backend/main.py
