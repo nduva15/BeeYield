@@ -142,7 +142,7 @@ export default function BlogsPage() {
       />
       {/* ARTICLE READER VIEW */}
       {activePost ? (
-        <main className="container mx-auto px-4 py-5 sm:py-10 max-w-4xl animate-in fade-in-50 duration-300">
+        <div className="container mx-auto px-4 py-5 sm:py-10 max-w-4xl animate-in fade-in-50 duration-300">
           {/* Breadcrumb and Back button */}
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <button
@@ -370,10 +370,10 @@ export default function BlogsPage() {
               ))}
             </div>
           </section>
-        </main>
+        </div>
       ) : (
         /* BLOG INDEX LIST VIEW */
-        <main className="container mx-auto px-4 py-5 sm:py-10 max-w-6xl space-y-6 sm:space-y-10">
+        <div className="container mx-auto px-4 py-5 sm:py-10 max-w-6xl space-y-6 sm:space-y-10">
           {/* Hero Header */}
           <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-neutral-200/70 py-8 sm:py-14 px-4 sm:px-6">
             <StoryHeroBackground />
@@ -608,7 +608,7 @@ export default function BlogsPage() {
               © {new Date().getFullYear()} BeeYield. Precision pollination and apiculture intelligence.
             </p>
           </footer>
-        </main>
+        </div>
       )}
     </div>
   );

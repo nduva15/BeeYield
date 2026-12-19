@@ -464,17 +464,22 @@ const Shop = () => {
   return (
     <BeeYieldPageShell className="bg-background">
       <SEO
-        title="Traceable Honey | BeeYield Shop"
-        description="Shop 100% pure raw traceable honey from hive to jar, IoT in-hive pollination sensors, and beekeeping supplies supporting Kenya apiary yards and protecting bees."
+        title="Traceable Honey Shop"
+        description="Shop 100% pure raw traceable honey from hive to jar, IoT in-hive pollination sensors, and beekeeping supplies supporting Kenya apiaries and bee health."
         keywords="shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
         image="/images/products/beeyield_honey_500g.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Traceable Honey", path: "/honey" },
+          { name: "Shop", path: "/shop" },
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "Store",
           "name": "BeeYield Official Store",
           "description": "Pure traceable Kenyan honey, in-hive monitoring equipment, and sustainable apiary supplies.",
-          "url": "https://beeyield.com/shop",
+          "url": "https://www.beeyield.com/shop",
           "currenciesAccepted": "KES, USD",
           "paymentAccepted": "M-Pesa, Credit Card"
         }}

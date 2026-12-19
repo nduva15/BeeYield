@@ -584,8 +584,8 @@ const Media: React.FC = () => {
   return (
     <BeeYieldPageShell>
       <SEO
-        title="Media & Field Dispatches | BeeYield Makueni County Operations"
-        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 21 live IoT devices (20 Apisense + 1 PLIP), PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
+        title="Field Media & Makueni Apiary Dispatches"
+        description="2026 field media from Makueni County, Kenya: 21 live IoT hive devices, PLIP scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
         keywords="BeeYield media, Makueni County pollination, Apisense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
         image="/images/story/apisense-bees-closeup-2.png"

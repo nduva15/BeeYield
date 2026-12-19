@@ -260,8 +260,8 @@ const WhatsAppOnboarding: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-stone-900">
       <SEO
-        title="CEBA AI on WhatsApp | 5-Pillar Apiary & Pollination Copilot · BeeYield"
-        description="Get CEBA AI right inside WhatsApp—5-pillar proactive apiary copilot with voice-to-log field scheduling, colony acoustic watchdog, co-op recipes, and LoRaWAN/M-Pesa kitchen hooks."
+        title="CEBA AI on WhatsApp — Apiary Copilot"
+        description="Get CEBA AI inside WhatsApp: voice-to-log apiary scheduling, colony acoustic alerts, co-op recipes, and LoRaWAN/M-Pesa tools for Kenyan beekeepers."
         url="/whatsapp"
       />
 

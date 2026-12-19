@@ -216,29 +216,33 @@ const Contact = () => {
   return (
     <BeeYieldPageShell className="min-h-screen py-20 bg-background">
       <SEO 
-        title="Contact BeeYield | Precision Pollination & Apiary Inquiries"
-        description="Get in touch with BeeYield. Contact us for commercial precision pollination, calibrated hives per acre models, pure honey orders, and apiary support protecting bees across Kenya."
+        title="Contact Us — Pollination & Honey Orders"
+        description="Contact BeeYield in Kibwezi, Kenya for commercial precision pollination, frames-per-acre plans, pure honey orders, and apiary sensor partnerships."
         keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, contact BeeYield, Kenya pollination service"
         url="/contact"
         image="/og-image.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Contact", path: "/contact" },
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "LocalBusiness",
           "name": "BeeYield Kibwezi HQ",
-          "image": "/og-image.png",
+          "image": "https://www.beeyield.com/og-image.png",
           "telephone": "+254 742 004 187",
           "email": "info@beeyield.com",
           "address": {
             "@type": "PostalAddress",
             "streetAddress": "Kibwezi Farm",
             "addressLocality": "Kibwezi",
-            "addressRegion": "Makueni",
+            "addressRegion": "Makueni County",
             "addressCountry": "KE"
           },
           "geo": {
             "@type": "GeoCoordinates",
-            "latitude": "-2.4167",
-            "longitude": "37.9667"
+            "latitude": "-2.4214",
+            "longitude": "37.9545"
           },
           "url": "https://www.beeyield.com/contact"
         }}

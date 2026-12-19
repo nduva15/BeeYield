@@ -254,7 +254,7 @@ const InLandPollination = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
-                title="In-Land Pollination Platform & Live Field Coverage"
+                title="In-Land Pollination Platform & Field Maps"
                 description="Track where bees fly across your farm, spot pollination cold spots early, and monitor hive weight and weather live with BeeYield's In-Land Pollination Platform."
                 keywords="in-land pollination, bee flight map, PLIP hive scale, orchard coverage mapping, precision pollination platform Kenya, BeeYield"
                 url="/in-land-pollination"

@@ -6,7 +6,7 @@ const HoneyLanding = () => {
   return (
     <BeeYieldPageShell className="bg-[#FFF9F0] text-neutral-900 selection:bg-beeyield-gold/30 overflow-x-clip p-0 md:p-0 -m-4 md:-m-6">
       <SEO
-        title="Traceable Kenyan Raw Honey & Branded Hive Programmes"
+        title="Traceable Kenyan Raw Honey & Hive Shares"
         description="100% pure raw Kenyan honey—cold-extracted below 35 °C under our 50/50 ethical harvest rule and QR-verified from Kibwezi hive to jar."
         keywords="traceable raw honey Kenya, pure Kenyan honey, HoneyTrace QR, Kibwezi acacia honey, 50/50 ethical honey harvest, branded hive programme, BeeYield"
         url="/honey"

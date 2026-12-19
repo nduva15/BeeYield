@@ -22,7 +22,7 @@
 Instead of guessing box counts, BeeYield counts **active frames of bees and brood per acre** and matches colony placement to each crop's bloom window and weather. A strong 16-frame hive delivers roughly **30% more foraging force** than two weak 8-frame hives.
 - **105+ acres pollinated** across mangoes (Apple & Ngowe), avocado, citrus, oranges, sunflower, beans, maize, and vegetables.
 - **9–18% observed crop yield increase** on partner farms (results vary by crop and weather).
-- **184+ managed Langstroth hives** operated by our Kibwezi & Makueni field teams.
+- **140+ managed Langstroth hives** operated by our Kibwezi & Makueni field teams (plus partner hives across Kenya).
 
 ### 2. Connected Hives & Smartphone Bee Health AI
 - **21 live IoT units in Makueni:** 20 **Apisense VitalSensors** (under our June 2026 East Africa Global Field Partner agreement) + 1 **BeeYield PLIP** cellular hive scale monitoring brood temperature (34–36 °C), humidity, weight, and hive sound 24/7.

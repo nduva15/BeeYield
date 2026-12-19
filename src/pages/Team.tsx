@@ -176,7 +176,7 @@ const Team = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO 
-                title="Meet the Team | Protecting Bees & Precision Pollination"
+                title="Meet Our Agronomists & Apiary Team"
                 description="Meet the agronomists, apiary stewards, and engineers at BeeYield developing precision pollination models, in-hive monitoring, and protecting bees across Africa."
                 keywords="protecting bees, precision pollination, apiary, bees, hives per acre model, in hive pollination, in land pollination, BeeYield team, Kenya agriculture experts"
                 url="/team"

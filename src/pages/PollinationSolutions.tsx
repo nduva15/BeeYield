@@ -105,7 +105,7 @@ const PollinationSolutions = () => {
   return (
     <BeeYieldPageShell className="pt-8 p-0">
       <SEO
-        title="Partners — Apisense, Intelligent Hives & Kenyan Farmers"
+        title="Our Partners — Apisense & Kenyan Growers"
         description="How BeeYield teams up with Apisense (in-hive disease sensors), Intelligent Hives (field hardware), and Kenyan farmers to protect bees and grow better harvests."
         keywords="BeeYield partners, Apisense Kenya, Intelligent Hives, Kenyan farmers, precision pollination partners, smart beekeeping East Africa"
         url="/partners"
@@ -732,7 +732,7 @@ const PollinationSolutions = () => {
                 With over 75% of leading food crops relying on insect pollination, protecting African bees is not just an environmental ideal—it is the bedrock of agricultural stability, commercial yields, and rural economic survival.
               </p>
               <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs" asChild>
-                <Link to="/ourstory">Learn More <ArrowRight className="h-4 w-4" /></Link>
+                <Link to="/our-story">Read Our Story on Protecting African Bees <ArrowRight className="h-4 w-4" /></Link>
               </Button>
             </div>
           </div>

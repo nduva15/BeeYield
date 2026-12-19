@@ -68,11 +68,17 @@ const Layout = ({ children }: LayoutProps) => {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F9F7F2] text-neutral-900" style={{ colorScheme: 'light only' }}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <OfflineStatusBanner />
       <CartDrawer />
       <Header />
 
-      <main className="flex-1 overflow-x-hidden bg-[#F9F7F2] text-neutral-900 animate-in fade-in duration-500">
+      <main id="main-content" className="flex-1 overflow-x-hidden bg-[#F9F7F2] text-neutral-900 animate-in fade-in duration-500">
         {children}
       </main>
 

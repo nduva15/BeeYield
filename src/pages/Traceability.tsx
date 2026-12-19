@@ -461,7 +461,7 @@ const Traceability = () => {
     <BeeYieldPageShell className="bg-background">
       <SEO
         title="HoneyTrace QR — Verify Pure Kenyan Honey Batch"
-        description="Scan your jar's QR code or enter a batch code to prove your honey is 100% pure raw Kenyan honey—with Kibwezi apiary origin, floral source, moisture (<18%), and harvest date."
+        description="Scan your jar's QR code or enter a batch code to verify 100% pure raw Kenyan honey—origin, floral source, moisture (<18%), and harvest date included."
         keywords="HoneyTrace QR, verify Kenyan honey, honey traceability Kenya, pure raw honey verification, Kibwezi apiary honey, BeeYield trace"
         url="/traceability"
         image="/og-image.png"

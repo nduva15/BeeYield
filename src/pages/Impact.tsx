@@ -60,7 +60,7 @@ const Impact = () => {
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
         title="2020–2026 Impact Report — Verified Field Proof"
-        description="Real 2020–2026 BeeYield results in Makueni County, Kenya: 140+ managed hives, 105+ pollinated acres (9–18% observed yield lift), 21 live IoT units, 50+ farmers trained, and 2,500+ native trees planted."
+        description="2020–2026 BeeYield results in Makueni, Kenya: 140+ hives, 105+ pollinated acres (9–18% yield lift), 21 live IoT units, 50+ farmers, 2,500+ trees."
         keywords="BeeYield impact report, Kenya precision pollination results, 50/50 honey harvest, Project Panda Miti, Apisense IoT Makueni, protecting African bees"
         url="/impact"
         image="/images/story/apisense-bees-cluster-1.png"

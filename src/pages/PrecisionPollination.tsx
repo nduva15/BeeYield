@@ -110,7 +110,7 @@ const PrecisionPollination = () => {
     <BeeYieldPageShell className="bg-background text-foreground">
       <SEO
         title="Precision Pollination & Frames-Per-Acre Model"
-        description="Stop renting blind hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors so Kenyan farms get stronger pollination and 9–18% higher yields."
+        description="Stop renting empty hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors for stronger pollination and 9–18% higher crop yields."
         keywords="precision pollination Kenya, frames per acre model, hives per acre, in-hive sensors, Apisense VitalSensor, commercial orchard pollination, BeeYield"
         url="/precision-pollination"
         image="/images/pollination/gateway-solar-node.png"

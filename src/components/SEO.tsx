@@ -47,7 +47,9 @@ function clamp(text: string, max: number): string {
 
 /** Longest brand form that fits in 60 chars: tagline > brand > bare title. */
 function buildTitle(title: string): string {
-  const base = title.replace(/\s*\|\s*BeeYield.*$/i, "").trim();
+  const base = title
+    .replace(/\s*[\|·—-]\s*BeeYield(?:\s*-\s*Your Partner in Pollination)?\s*$/i, "")
+    .trim();
   const withTagline = `${base} | ${BRAND} - ${TAGLINE}`;
   if (withTagline.length <= MAX_TITLE) return withTagline;
   const withBrand = `${base} | ${BRAND}`;
@@ -148,7 +150,7 @@ const SEO = ({
     });
 
     upsertMeta('meta[property="og:type"]', { property: "og:type", content: type });
-    upsertMeta('meta[property="og:url"]', { property: "og:url", content: fullUrl });
+    upsertMeta('meta[property="og:url"]', { property: "og:url", content: canonicalUrl });
     upsertMeta('meta[property="og:title"]', { property: "og:title", content: fullTitle });
     upsertMeta('meta[property="og:description"]', { property: "og:description", content: clampedDescription });
     upsertMeta('meta[property="og:image"]', { property: "og:image", content: fullImage });
@@ -158,13 +160,17 @@ const SEO = ({
 
     if (publishedTime) {
       upsertMeta('meta[property="article:published_time"]', { property: "article:published_time", content: publishedTime });
+    } else {
+      document.head.querySelector('meta[property="article:published_time"]')?.remove();
     }
     if (modifiedTime) {
       upsertMeta('meta[property="article:modified_time"]', { property: "article:modified_time", content: modifiedTime });
+    } else {
+      document.head.querySelector('meta[property="article:modified_time"]')?.remove();
     }
 
     upsertMeta('meta[name="twitter:card"]', { name: "twitter:card", content: "summary_large_image" });
-    upsertMeta('meta[name="twitter:url"]', { name: "twitter:url", content: fullUrl });
+    upsertMeta('meta[name="twitter:url"]', { name: "twitter:url", content: canonicalUrl });
     upsertMeta('meta[name="twitter:title"]', { name: "twitter:title", content: fullTitle });
     upsertMeta('meta[name="twitter:description"]', { name: "twitter:description", content: clampedDescription });
     upsertMeta('meta[name="twitter:image"]', { name: "twitter:image", content: fullImage });
@@ -271,6 +277,11 @@ const SEO = ({
       });
       document.head.appendChild(script);
     }
+
+    document.documentElement.setAttribute("data-seo-ready", "1");
+    return () => {
+      document.documentElement.removeAttribute("data-seo-ready");
+    };
   }, [
     breadcrumbs,
     canonical,

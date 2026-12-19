@@ -334,7 +334,7 @@ export default function PandaMitiPage() {
   return (
     <BeeYieldPageShell>
       <SEO
-        title="Project Panda Miti — Planting 45,000 Native Bee Trees"
+        title="Project Panda Miti — 45,000 Bee Trees"
         description="Ending dry-season bee famine and heat stress in Makueni County, Kenya by planting 45,000 drought-hardy native bee-forage trees (2,500+ planted, ~3.0 t CO2/yr)."
         keywords="Project Panda Miti, planting bee forage trees Kenya, Makueni County reforestation, Acacia tortilis, Melia volkensii, dryland agroforestry, BeeYield"
         url="/panda-miti"

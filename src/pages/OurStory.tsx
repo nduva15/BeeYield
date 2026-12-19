@@ -254,8 +254,8 @@ const OurStory = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
-        title="Our Story — From 4 Hives in Kibwezi to 140+ Connected Colonies"
-        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 inherited hives in Kibwezi, Kenya. Now 140+ hives, 21 live IoT sensors, 105+ pollinated acres, and 843 kg traceable honey."
+        title="Our Story — 4 Hives to 140+ Colonies"
+        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 hives in Kibwezi. Now 140+ hives, 21 IoT sensors, 105+ acres, and 843 kg traceable honey."
         keywords="BeeYield story, Timothy Nduva, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest, protecting African bees"
         url="/our-story"
         image="/images/story/deployed-hive-antenna-1.png"

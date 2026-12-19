@@ -254,7 +254,7 @@ Connecting pollinator telemetry to fruit-set outcomes turns pollination from a b
 
 Whether you manage export orchards, berry blocks, or smallholder fruit cooperatives, **BeeYield** delivers the field hardware, bioacoustic intelligence, and live analytics required to turn pollinator activity into predictable harvest performance.
 
-- Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land).
+- Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land-pollination).
 - Inspect live colony telemetry and foraging analytics inside the [BeeYield Dashboard](/beeyield-dashboard).
 - See real field deployments in the [BeeYield Media Gallery](/media) or [Contact Our Agronomy Team](/contact) to schedule a bloom-season rollout.`,
   },
@@ -493,7 +493,7 @@ Scaling precision pollination is not without hurdles: hardware cost, rural conne
 
 That is why **BeeYield** is built **offline-first, solar-ready, and mobile-accessible**:
 - Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
-- Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](https://www.beeyield.com/in-land) and [Precision Pollination](https://www.beeyield.com/precision-pollination).
+- Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](/in-land-pollination) and [Precision Pollination](/precision-pollination).
 
 > *Precision pollination is where technology meets nature—ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
 
@@ -618,7 +618,7 @@ No. It equips beekeepers and growers with continuous visibility so colonies stay
 Pollinator-dependent orchards and seed crops—including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
 
 **4. How does BeeYield help farmers get started?**  
-Through our [Precision Pollination Platform](https://www.beeyield.com/precision-pollination), [In-Land Pollination Services](https://www.beeyield.com/in-land), and private [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard) with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](https://www.beeyield.com/media) or reach our team via [Contact Us](https://www.beeyield.com/contact).
+Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [Contact Us](/contact).
 `,
   },
   {
@@ -730,7 +730,7 @@ Across Kenya and East Africa—from semi-arid mango orchards in Makueni to highl
 
 Ready to turn pollination from guesswork into measurable performance?
 
-- Explore our [Precision Pollination Platform](https://www.beeyield.com/precision-pollination) and [In-Land Pollination Services](https://www.beeyield.com/in-land).
+- Explore our [Precision Pollination Platform](/precision-pollination) and [In-Land Pollination Services](/in-land-pollination).
 - Browse live field deployments in our [BeeYield Media Gallery](https://www.beeyield.com/media).
 - Launch your private apiary workspace in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard) or reach our agronomy team at [Contact Us](https://www.beeyield.com/contact).
 `,
@@ -3010,7 +3010,7 @@ As bees search for sugar-rich nectar and protein-packed pollen, they methodicall
 
 1. **Pollen Adhesion**: Electrostatic charges on the branched hairs covering the bee's thorax and abdomen attract sticky pollen grains from dehiscing anthers.
 2. **Inter-Floret Movement**: The bee moves briskly from blossom to blossom on the same panicle and between neighboring trees.
-3. **Nectar Probing & Stigma Deposition**: As the bee IoT devices the five-lobed nectar disc at the center of the blossom, its pollen-dusted body brushes directly against the prominent sticky stigma.
+3. **Nectar Probing & Stigma Deposition**: As the bee probes the five-lobed nectar disc at the center of the blossom, its pollen-dusted body brushes directly against the prominent sticky stigma.
 4. **Pollen Tube Elongation**: Within hours of deposition, viable pollen grains germinate and grow a microscopic pollen tube down the style, fertilizing the ovule and setting fruit development in motion.
 
 A single honey bee can visit **over 300 to 500 flowers in a single foraging trip**, making a colony of 40,000 worker bees an unmatched biological fertilization engine.

@@ -19,7 +19,7 @@ const STATIC_ROUTES = [
     '/', '/about', '/our-story', '/team', '/careers', '/impact', '/esg', '/technology', '/tools',
     '/pollination-services', '/precision-pollination', '/pollination-solutions', '/partners',
     '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
-    '/contact', '/traceability', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
+    '/contact', '/traceability', '/verify', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
 ];
 
 async function resolveAllRoutes() {
@@ -123,9 +123,12 @@ async function main() {
             const page = await browser.newPage();
             try {
                 await page.goto(base + route, { waitUntil: 'networkidle2', timeout: 20000 });
-                // Wait until the splash is gone and the app has rendered real content.
+                // Wait until the splash is gone, SEO tags are updated, and the app has rendered real content.
                 await page.waitForFunction(
-                    () => !document.getElementById('splash') && document.body.innerText.trim().split(/\s+/).length > 50,
+                    () =>
+                        !document.getElementById('splash') &&
+                        document.documentElement.getAttribute('data-seo-ready') === '1' &&
+                        document.body.innerText.trim().split(/\s+/).length > 50,
                     { timeout: 10000 },
                 );
                 const html = '<!DOCTYPE html>' + (await page.evaluate(() => document.documentElement.outerHTML));

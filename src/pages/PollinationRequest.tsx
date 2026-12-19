@@ -113,7 +113,7 @@ const PollinationRequest = () => {
   return (
     <BeeYieldPageShell className="min-h-screen py-20 p-0">
       <SEO
-        title="Request Pollination — Get Your Frames-Per-Acre Plan"
+        title="Request Precision Pollination"
         description="Book sensor-verified precision pollination for your Kenyan farm. Tell us your crop, acreage, and bloom date to get a custom frames-per-acre hive plan."
         keywords="book pollination services Kenya, request beehives for farm, frames per acre calculator, mango avocado sunflower pollination quote, BeeYield"
         url="/pollination-request"

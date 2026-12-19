@@ -519,7 +519,7 @@ const Diseases = () => {
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
                 title="Bee Diseases, Varroa & Early Colony Health AI"
-                description="Stop silent colony collapse. Spot Varroa mites, Foulbrood, Chalkbrood, Nosema, ants, and queen loss early using in-hive sensors, smartphone BeeVision AI, and organic IPM."
+                description="Spot Varroa mites, Foulbrood, Chalkbrood, Nosema, ants, and queen loss early using in-hive sensors, BeeVision AI, and organic IPM. Protect your hives."
                 keywords="bee diseases Kenya, Varroa mite detection, foulbrood treatment, chalkbrood Nosema hive air, BeeHealthAI v2.0, Apisense VitalSensor, protecting honey bees Africa, BeeYield"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"

@@ -220,7 +220,7 @@ const ESG = () => {
     <BeeYieldPageShell className="bg-white">
       <SEO
         title="2026 ESG Report & UN SDG Commitments"
-        description="See how BeeYield backs every ESG promise with real Makueni field data: 140+ hives, 21 live IoT devices, 105+ pollinated acres, 2,500+ native trees, and the 50/50 honey rule."
+        description="Verified Makueni field data behind every ESG claim: 140+ hives, 21 live IoT devices, 105+ pollinated acres, 2,500+ native trees, and 50/50 honey rule."
         keywords="BeeYield ESG report, UN SDGs Kenya agriculture, pollinator conservation ESG, 50/50 honey rule, Project Panda Miti carbon sequestration"
         url="/esg"
         image="/images/story/apisense-bees-cluster-2.png"

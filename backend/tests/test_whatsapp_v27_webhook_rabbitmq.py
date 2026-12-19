@@ -707,8 +707,27 @@ def test_backend_apps_mount_whatsapp_webhook_route() -> None:
     import backend.main as root_backend_main
     import backend.app.main as inner_backend_main
 
+    def _collect_route_paths(routes: Any, prefix: str = "") -> set[str]:
+        collected: set[str] = set()
+        for route in routes:
+            path = getattr(route, "path", None)
+            if isinstance(path, str) and path:
+                collected.add(f"{prefix}{path}")
+            # FastAPI >= 0.168 keeps included routers as `_IncludedRouter` wrappers
+            # instead of flattening their routes directly into `app.routes`.
+            if hasattr(route, "effective_route_contexts"):
+                for ctx in route.effective_route_contexts():
+                    ctx_path = getattr(ctx, "path", None)
+                    if isinstance(ctx_path, str) and ctx_path:
+                        collected.add(f"{prefix}{ctx_path}")
+            elif hasattr(route, "original_router"):
+                include_ctx = getattr(route, "include_context", None)
+                sub_prefix = f"{prefix}{getattr(include_ctx, 'prefix', '')}"
+                collected.update(_collect_route_paths(route.original_router.routes, sub_prefix))
+        return collected
+
     for app_obj in (root_backend_main.app, inner_backend_main.app):
-        paths = {getattr(r, "path", "") for r in app_obj.routes}
+        paths = _collect_route_paths(app_obj.routes)
         assert "/whatsapp/webhook" in paths
 
 

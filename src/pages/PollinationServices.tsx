@@ -26,7 +26,7 @@ const PollinationServices = () => {
         <BeeYieldPageShell className="bg-background">
             <SEO
                 title="Precision Pollination & Traceable Honey"
-                description="Stop paying for empty hive boxes. BeeYield delivers sensor-verified precision pollination (9–18% crop yield lift), protects bee colonies with IoT & AI, and traces every jar of raw Kenyan honey."
+                description="Sensor-verified precision pollination (9–18% yield lift), 24/7 IoT & AI bee health monitoring, and QR-traceable raw Kenyan honey. Book a farm plan today."
                 keywords="precision pollination Kenya, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
                 url={typeof window !== "undefined" && window.location.pathname === "/pollination-services" ? "/pollination-services" : "/"}
                 image="/og-image.png"
@@ -985,39 +985,7 @@ const PollinationServices = () => {
                     </div>
                 </div>
 
-                {/* JSON-LD FAQ Schema */}
-                <script type="application/ld+json">
-                    {JSON.stringify({
-                        "@context": "https://schema.org",
-                        "@type": "FAQPage",
-                        "mainEntity": [
-                            {
-                                "@type": "Question",
-                                "name": "How does precision pollination differ from traditional beekeeping?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Precision pollination uses sensors in hives and data-informed placement to monitor colony strength, bee activity, and weather during bloom. Unlike traditional beekeeping that relies on proximity alone, it helps you see performance across the field and respond quickly when conditions change."
-                                }
-                            },
-                            {
-                                "@type": "Question",
-                                "name": "What results can farmers expect with BeeYield?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Results vary by crop and conditions. Partner farms observe a 9–18% increase in crop yield. We also provide verifiable field and hive data so you can quantify pollination activity instead of relying on estimates."
-                                }
-                            },
-                            {
-                                "@type": "Question",
-                                "name": "Is BeeYield available in my region?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "BeeYield is currently active across East Africa, primarily in Kenya, and is expanding. If you're outside the region, contact us and we'll share availability and rollout timelines."
-                                }
-                            }
-                        ]
-                    })}
-                </script>
+                {/* FAQPage JSON-LD is emitted centrally via <SEO faqs={...} /> to prevent duplicate schemas */}
             </section>
 
             <section className="py-12 sm:py-24 lg:py-32 relative overflow-hidden bg-[#F0F7F0] text-neutral-900 rounded-3xl sm:rounded-[5rem] mx-2 sm:mx-4 mb-8 border border-green-100">

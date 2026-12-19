@@ -111,8 +111,8 @@ const Tools = () => {
   return (
     <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900">
       <SEO
-        title="Technology — Smart Hives, Bee Health AI & HoneyTrace QR"
-        description="See how BeeYield works in plain English: ApiSense in-hive sensors, PLIP hive scales, BeeHealthAI v2.0 photo & sound checks, Ceba AI (EN/SW/FI), and HoneyTrace QR."
+        title="Smart Hives, Bee Health AI & HoneyTrace"
+        description="Explore BeeYield tech: ApiSense in-hive sensors, PLIP hive scales, BeeHealthAI v2.0 photo & sound checks, Ceba AI (EN/SW/FI), and HoneyTrace QR."
         keywords="BeeYield technology, ApiSense IoT Kenya, PLIP hive scale, BeeHealthAI v2.0, BeeVision, FrameSense, BeeSound acoustics, Ceba AI, HoneyTrace QR, smart beekeeping Africa"
         url="/technology"
         breadcrumbs={[
