@@ -29,6 +29,8 @@ import ShopCardWidget from "@/components/ShopCardWidget";
 import { StripeCardForm } from "@/components/payments/StripeCardForm";
 import { StripeEmbeddedCheckoutForm } from "@/components/payments/StripeEmbeddedCheckoutForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import ShopCebaAssistant from "@/components/shop/ShopCebaAssistant";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -90,7 +92,8 @@ type TabType =
   | "payments"
   | "wishlist"
   | "profile"
-  | "support";
+  | "support"
+  | "assistant";
 
 const VALID_TABS = new Set<TabType>([
   "overview",
@@ -102,6 +105,7 @@ const VALID_TABS = new Set<TabType>([
   "wishlist",
   "profile",
   "support",
+  "assistant",
 ]);
 
 function formatSafeEstimatedDelivery(value?: string): string {
@@ -134,6 +138,7 @@ function ShopDashboardInner({
   const { user: beeyieldUser, profile: beeyieldProfile } = useAuth();
   const {
     shopUser,
+    shopSession,
     isShopAuthenticated,
     signOut: shopSignOut,
     isDedicatedBackend,
@@ -159,6 +164,15 @@ function ShopDashboardInner({
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">("signin");
   const [viewsSearchQuery, setViewsSearchQuery] = useState("");
+  const [isCebaDrawerOpen, setIsCebaDrawerOpen] = useState(false);
+  const [cebaInitialPrompt, setCebaInitialPrompt] = useState<string | null>(null);
+
+  const openCebaDrawer = useCallback((prompt?: string) => {
+    if (prompt) {
+      setCebaInitialPrompt(prompt);
+    }
+    setIsCebaDrawerOpen(true);
+  }, []);
 
   // Clean out legacy demo account or fake cards from localStorage on mount
   useEffect(() => {
@@ -962,6 +976,7 @@ function ShopDashboardInner({
     { id: "wishlist", label: "Wishlist", badge: wishlist.length, icon: Heart, description: "Saved apiary products & quick move to cart" },
     { id: "profile", label: "Customer Profile", icon: User, description: "Account info & customer statistics" },
     { id: "support", label: "Help & Support", badge: supportTickets.length, icon: HelpCircle, description: "Inquiries & support tickets" },
+    { id: "assistant", label: "CEBA AI Assistant", icon: Sparkles, description: "Orders, delivery tracking & payment help" },
   ], [orders.length, products.length, cart.length, addresses.length, paymentMethods.length, wishlist.length, supportTickets.length]);
 
   const shopCategories = useMemo(
@@ -987,6 +1002,7 @@ function ShopDashboardInner({
         title: "ACCOUNT & SUPPORT",
         items: [
           { id: "profile" as TabType, label: "Customer Profile", icon: User, description: "Account info & customer statistics" },
+          { id: "assistant" as TabType, label: "CEBA AI Assistant", icon: Sparkles, description: "Orders, delivery tracking & payment help" },
           { id: "support" as TabType, label: "Help & Support", badge: supportTickets.length, icon: HelpCircle, description: "Inquiries & support tickets" },
         ],
       },
@@ -1175,6 +1191,17 @@ function ShopDashboardInner({
                 {cart.length}
               </span>
             )}
+          </button>
+
+          {/* Compact Ask CEBA AI Slide-Over Trigger */}
+          <button
+            type="button"
+            onClick={() => openCebaDrawer()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            title="Ask CEBA AI about your orders, tracking & payments"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span>Ask CEBA</span>
           </button>
 
           {/* Shop Customer Account Bar (Separate from BeeYield Beekeeper Session) */}
@@ -3297,6 +3324,19 @@ function ShopDashboardInner({
         </div>
       )}
 
+      {/* ========== TAB: CEBA AI ASSISTANT ========== */}
+      {activeTab === "assistant" && (
+        <ShopCebaAssistant
+          accessToken={shopSession?.access_token ?? null}
+          isAuthenticated={isShopAuthenticated && Boolean(shopSession?.access_token)}
+          customerName={shopUser?.full_name ?? customerProfile?.full_name ?? null}
+          onRequireSignIn={() => {
+            setAuthModalTab("signin");
+            setIsAuthModalOpen(true);
+          }}
+        />
+      )}
+
       {/* ========== MODAL: EDIT CUSTOMER PROFILE ========== */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -3663,11 +3703,25 @@ function ShopDashboardInner({
               </div>
             )}
 
-            <div className="flex justify-end pt-3 border-t border-border">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => {
+                  const ref = liveTrackingModalOrder.order_number || liveTrackingModalOrder.id;
+                  setLiveTrackingModalOrder(null);
+                  openCebaDrawer(
+                    `Where is my order ${ref} and what is its payment & delivery status?`
+                  );
+                }}
+                className="px-3.5 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>Ask CEBA about this order</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setLiveTrackingModalOrder(null)}
-                className="px-4 py-2 rounded-lg bg-honey hover:bg-honey-dark text-black font-bold text-xs shadow-sm"
+                className="px-4 py-2 rounded-lg bg-honey hover:bg-honey-dark text-black font-bold text-xs shadow-sm cursor-pointer"
               >
                 Close Tracking
               </button>
@@ -3758,6 +3812,33 @@ function ShopDashboardInner({
     </Dialog>
   );
 
+  const cebaDrawer = (
+    <Sheet open={isCebaDrawerOpen} onOpenChange={setIsCebaDrawerOpen}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-md p-0 flex flex-col gap-0 border-l border-border bg-card"
+      >
+        <SheetTitle className="sr-only">CEBA AI Shop Assistant</SheetTitle>
+        <SheetDescription className="sr-only">
+          Private shop assistant for your orders, delivery tracking, and payments.
+        </SheetDescription>
+        <ShopCebaAssistant
+          compact
+          accessToken={shopSession?.access_token ?? null}
+          isAuthenticated={isShopAuthenticated && Boolean(shopSession?.access_token)}
+          customerName={shopUser?.full_name ?? customerProfile?.full_name ?? null}
+          initialPrompt={cebaInitialPrompt}
+          onInitialPromptConsumed={() => setCebaInitialPrompt(null)}
+          onRequireSignIn={() => {
+            setIsCebaDrawerOpen(false);
+            setAuthModalTab("signin");
+            setIsAuthModalOpen(true);
+          }}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+
   if (embedded) {
     return (
       <div className="w-full space-y-6">
@@ -3766,6 +3847,7 @@ function ShopDashboardInner({
         {authModal}
         {mpesaModal}
         {stripeModal}
+        {cebaDrawer}
       </div>
     );
   }
@@ -3778,6 +3860,7 @@ function ShopDashboardInner({
         {authModal}
         {mpesaModal}
         {stripeModal}
+        {cebaDrawer}
       </div>
     </div>
   );

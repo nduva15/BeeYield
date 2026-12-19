@@ -4053,13 +4053,14 @@ async def _download_whatsapp_media(
 
 
 def _hd_resend_guide_text(lang: str) -> str:
-    """Concise 3-step EN/SW/Sheng instructions for sending a WhatsApp HD comb photo."""
+    """Concise EN/SW/Sheng instructions for sending a WhatsApp HD comb photo."""
     if lang == "sw":
         return (
             "📸 *Jinsi ya Kutuma Picha ya HD (Hatua 3)*\n"
             "1. Shika simu *~30 cm* sawa na fremu ya sega (gusa skrini kulenga).\n"
             "2. Piga kwenye *kivuli* — zima tochi na epuka jua la moja kwa moja.\n"
             "3. Kabla ya kutuma WhatsApp, gusa aikoni ya *HD* juu ya picha kisha tuma.\n"
+            "4. Njia mbadala (bila kubana): tuma kama *Document → Gallery*.\n"
             "_Hii huwezesha ukaguzi sahihi wa Varroa, mayai, na lava._"
         )
     if lang == "sheng":
@@ -4068,6 +4069,7 @@ def _hd_resend_guide_text(lang: str) -> str:
             "1. Hold simu *~30 cm* from comb frame na u-tap kufocus.\n"
             "2. Piga kwa *shade* — zima flash na avoid jua direct.\n"
             "3. Before kutuma kwa WhatsApp, tap icon ya *HD* hapo juu then send.\n"
+            "4. Backup (lossless): tuma kama *Document → Gallery* ndio WhatsApp isi-compress.\n"
             "_Hiyo inatusaidia kuona Varroa, mayai, na larvae poa._"
         )
     return (
@@ -4075,6 +4077,7 @@ def _hd_resend_guide_text(lang: str) -> str:
         "1. Hold your phone *~30 cm* parallel to the comb frame and tap to focus.\n"
         "2. Shoot in even *shade* — turn off flash and avoid direct noon glare.\n"
         "3. Before sending on WhatsApp, tap the *HD* icon at the top, then send.\n"
+        "4. Lossless fallback: send via *Document → Gallery* to skip WhatsApp compression.\n"
         "_HD resolution unlocks reliable Varroa mite, egg, and larva checks._"
     )
 

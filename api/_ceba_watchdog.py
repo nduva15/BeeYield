@@ -719,24 +719,40 @@ async def _dispatch_watchdog_message(
 ) -> Dict[str, Any]:
     meta_dict = dict(metadata or {})
     alert_types = [str(a).lower() for a in (meta_dict.get("alert_types") or ())]
-    if "swarming_risk" in alert_types and _is_swarm_shadow_mode():
-        logger.info("Watchdog swarming_risk alert held in shadow mode for user=%s", user_id)
-        return {
-            "ok": True,
-            "sent": False,
-            "dispatched": False,
-            "shadow_mode": True,
-            "dry_run": True,
-            "status": "shadow_suppressed",
-            "reason": "swarm_alert_shadow_mode",
-            "alert_types": alert_types,
-            "formatted_body": body,
-            "buttons": buttons,
-        }
+    shadow_suppressed_types: List[str] = [
+        str(t).lower() for t in (meta_dict.get("shadow_suppressed_types") or ())
+    ]
+    if _is_swarm_shadow_mode() and "swarming_risk" in alert_types:
+        non_swarm_types = [t for t in alert_types if t != "swarming_risk"]
+        if not non_swarm_types:
+            logger.info("Watchdog swarming_risk alert held in shadow mode for user=%s", user_id)
+            return {
+                "ok": True,
+                "sent": False,
+                "dispatched": False,
+                "shadow_mode": True,
+                "dry_run": True,
+                "status": "shadow_suppressed",
+                "reason": "swarm_alert_shadow_mode",
+                "alert_types": alert_types,
+                "shadow_suppressed_types": list(dict.fromkeys([*shadow_suppressed_types, "swarming_risk"])),
+                "formatted_body": body,
+                "buttons": buttons,
+            }
+        # Never mask critical/non-swarm alerts when swarming_risk is co-present in shadow mode.
+        logger.info(
+            "Watchdog suppressing swarming_risk while dispatching non-swarm alerts=%s for user=%s",
+            non_swarm_types,
+            user_id,
+        )
+        alert_types = non_swarm_types
+        meta_dict["alert_types"] = non_swarm_types
+        shadow_suppressed_types = list(dict.fromkeys([*shadow_suppressed_types, "swarming_risk"]))
+        meta_dict["shadow_suppressed_types"] = shadow_suppressed_types
 
     binding = await _resolve_user_channel(user_id)
     if not binding or not binding.get("address"):
-        return {
+        out_dry: Dict[str, Any] = {
             "ok": True,
             "sent": False,
             "dry_run": True,
@@ -745,6 +761,9 @@ async def _dispatch_watchdog_message(
             "formatted_body": body,
             "buttons": buttons,
         }
+        if shadow_suppressed_types:
+            out_dry["shadow_suppressed_types"] = shadow_suppressed_types
+        return out_dry
 
     ch = str(binding.get("channel") or "whatsapp").lower()
     address = str(binding["address"])
@@ -763,11 +782,12 @@ async def _dispatch_watchdog_message(
                 logger.warning("24h WhatsApp window check failed: %s", win_exc)
 
         if window_closed:
-            template_name = (
-                "swarm_reproductive_alert"
-                if "swarming_risk" in alert_types and meta_dict.get("allow_swarm_template")
-                else "hive_critical_alert"
-            )
+            if "swarming_risk" in alert_types and meta_dict.get("allow_swarm_template"):
+                template_name = "swarm_reproductive_alert"
+            elif "absconding_risk" in alert_types:
+                template_name = "abscond_stress_alert"
+            else:
+                template_name = "hive_critical_alert"
             try:
                 from api._whatsapp_ceba import send_whatsapp_template
             except ImportError:
@@ -816,7 +836,10 @@ async def _dispatch_watchdog_message(
     except Exception as exc:
         logger.warning("Watchdog insert_channel_message failed: %s", exc)
 
-    return {"channel": ch, "address": address, **dict(delivery or {})}
+    out_delivery: Dict[str, Any] = {"channel": ch, "address": address, **dict(delivery or {})}
+    if shadow_suppressed_types:
+        out_delivery["shadow_suppressed_types"] = shadow_suppressed_types
+    return out_delivery
 
 
 # ---------------------------------------------------------------------------
@@ -1302,20 +1325,32 @@ async def evaluate_colony_watchdog(
             except Exception as exc:
                 logger.warning("Auto-record episode failed: %s", exc)
 
-    combined_message = "\n\n".join(str(a["message"]) for a in active_alerts)
-    has_critical = any(str(a.get("severity")) == "critical" for a in active_alerts)
+    # Partition alerts so shadow-mode `swarming_risk` never masks non-swarm emergencies
+    shadow_suppressed_alerts: List[Dict[str, Any]] = []
+    dispatchable_alerts: List[Dict[str, Any]] = []
+    if _is_swarm_shadow_mode():
+        for al in active_alerts:
+            if str(al.get("alert_type") or "").lower() == "swarming_risk":
+                shadow_suppressed_alerts.append(al)
+            else:
+                dispatchable_alerts.append(al)
+    else:
+        dispatchable_alerts = list(active_alerts)
+    shadow_suppressed_types = [str(a.get("alert_type") or "").lower() for a in shadow_suppressed_alerts]
+
+    if dispatchable_alerts:
+        combined_message = "\n\n".join(str(a["message"]) for a in dispatchable_alerts)
+        has_critical = any(str(a.get("severity")) == "critical" for a in dispatchable_alerts)
+    else:
+        combined_message = "\n\n".join(str(a["message"]) for a in active_alerts)
+        has_critical = any(str(a.get("severity")) == "critical" for a in active_alerts)
 
     dispatched = False
     suppressed_quiet_hours = False
     delivery: Optional[Dict[str, Any]] = None
 
     if dispatch:
-        binding = await _resolve_user_channel(uid)
-        in_qh = await _is_user_in_quiet_hours(binding, now_dt)
-        if not force and not has_critical and in_qh:
-            suppressed_quiet_hours = True
-        else:
-            last_inbound_at = tel.get("last_inbound_at") or (binding.get("last_inbound_at") if isinstance(binding, dict) else None)
+        if shadow_suppressed_alerts and not dispatchable_alerts:
             delivery = await _dispatch_watchdog_message(
                 uid,
                 combined_message,
@@ -1324,18 +1359,40 @@ async def evaluate_colony_watchdog(
                 metadata={
                     "hive_name": hive_name,
                     "alert_types": [a["alert_type"] for a in active_alerts],
+                    "shadow_suppressed_types": shadow_suppressed_types,
                     "sensors_connected": sensors_connected,
                     "lang": resolved_lang,
                 },
-                last_inbound_at=last_inbound_at,
             )
-            if delivery.get("shadow_mode"):
-                dispatched = False
+            dispatched = False
+        else:
+            binding = await _resolve_user_channel(uid)
+            in_qh = await _is_user_in_quiet_hours(binding, now_dt)
+            if not force and not has_critical and in_qh:
+                suppressed_quiet_hours = True
             else:
-                dispatched = bool(delivery.get("ok"))
+                last_inbound_at = tel.get("last_inbound_at") or (binding.get("last_inbound_at") if isinstance(binding, dict) else None)
+                delivery = await _dispatch_watchdog_message(
+                    uid,
+                    combined_message,
+                    buttons,
+                    category="hive_alert",
+                    metadata={
+                        "hive_name": hive_name,
+                        "alert_types": [a["alert_type"] for a in dispatchable_alerts],
+                        "shadow_suppressed_types": shadow_suppressed_types,
+                        "sensors_connected": sensors_connected,
+                        "lang": resolved_lang,
+                    },
+                    last_inbound_at=last_inbound_at,
+                )
+                if delivery.get("shadow_mode"):
+                    dispatched = False
+                else:
+                    dispatched = bool(delivery.get("ok"))
 
     status = "suppressed_quiet_hours" if suppressed_quiet_hours else ("dispatched" if dispatched else "alert")
-    return {
+    result_payload: Dict[str, Any] = {
         "ok": True,
         "user_id": uid,
         "hive_name": hive_name,
@@ -1357,6 +1414,9 @@ async def evaluate_colony_watchdog(
         "ml_bridge": ml_bridge,
         "sensors_connected": sensors_connected,
     }
+    if shadow_suppressed_types:
+        result_payload["shadow_suppressed_types"] = shadow_suppressed_types
+    return result_payload
 
 
 # ---------------------------------------------------------------------------

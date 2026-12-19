@@ -144,6 +144,8 @@ def test_meta_utility_templates_schema_and_button_limits() -> None:
         "harvest_readiness",
         "sensor_offline_warning",
         "media_diagnostic_alert",
+        "swarm_reproductive_alert",
+        "abscond_stress_alert",
     }
     assert set(META_UTILITY_TEMPLATES.keys()) == expected
     for name, tpl in META_UTILITY_TEMPLATES.items():
@@ -800,6 +802,7 @@ def test_ceba_media_test_image_and_audio_success(monkeypatch: pytest.MonkeyPatch
     assert body_img["ok"] is True
     assert body_img["media_type"] == "image"
     assert body_img["analysis"]["status"] == "completed"
+    assert "overlay_image_bytes" not in body_img["analysis"]
     assert "BeeVision" in body_img["reply"]
 
     wav_b64 = base64.b64encode(_make_wav_bytes(freq_hz=550.0, duration_s=1.0)).decode("ascii")
@@ -858,6 +861,20 @@ def test_ceba_media_test_tolerates_db_persistence_failure(monkeypatch: pytest.Mo
     )
     assert resp.status_code == 200
     assert resp.json()["ok"] is True
+
+
+def test_json_safe_handles_bytes_and_bytearray_without_crashing() -> None:
+    sanitized = mc_mod._json_safe(
+        {
+            "ok": True,
+            "overlay_image_bytes": b"\xff\xd8\xff\xe0abc",
+            "nested": [bytearray(b"12345"), memoryview(b"xy")],
+        }
+    )
+    assert sanitized["ok"] is True
+    assert sanitized["overlay_image_bytes"] == {"_omitted_bytes": 7}
+    assert sanitized["nested"] == [{"_omitted_bytes": 5}, {"_omitted_bytes": 2}]
+    assert json.dumps(sanitized)
 
 
 def test_ceba_media_test_unhandled_pipeline_error_returns_503_with_cors_and_no_leak(

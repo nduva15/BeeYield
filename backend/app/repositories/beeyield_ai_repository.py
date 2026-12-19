@@ -17,11 +17,61 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 from typing import Any, Dict, List, Optional
 import uuid
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+_UNSET: Any = object()
+
+
+def _as_finite_float(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        parsed = float(val)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def extract_queen_persistence(
+    circadian_baseline: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Extracts and normalizes `_queen_persistence` anchors from `circadian_baseline_json`."""
+    defaults: Dict[str, Any] = {
+        "last_queen_confirmed_epoch_s": None,
+        "last_queen_cell_epoch_s": None,
+        "recent_queen_cell_count": 0,
+        "recent_queen_cell_quality": 0.0,
+    }
+    if not isinstance(circadian_baseline, dict):
+        return defaults
+    raw_qp = circadian_baseline.get("_queen_persistence")
+    if not isinstance(raw_qp, dict):
+        return defaults
+
+    confirmed = _as_finite_float(raw_qp.get("last_queen_confirmed_epoch_s"))
+    cell_epoch = _as_finite_float(raw_qp.get("last_queen_cell_epoch_s"))
+    raw_count = raw_qp.get("recent_queen_cell_count", 0)
+    if raw_count is None or isinstance(raw_count, bool):
+        cell_count = 0
+    else:
+        try:
+            cell_count = max(0, int(raw_count))
+        except (TypeError, ValueError):
+            cell_count = 0
+    raw_quality = _as_finite_float(raw_qp.get("recent_queen_cell_quality"))
+    cell_quality = max(0.0, min(1.0, raw_quality)) if raw_quality is not None else 0.0
+
+    return {
+        "last_queen_confirmed_epoch_s": confirmed,
+        "last_queen_cell_epoch_s": cell_epoch,
+        "recent_queen_cell_count": cell_count,
+        "recent_queen_cell_quality": cell_quality,
+    }
 
 
 def _coerce_uuid(raw: Optional[str]) -> str:
@@ -173,29 +223,54 @@ async def upsert_hive_persistence_state(
     circadian_baseline: Optional[Dict[str, Any]] = None,
     propolis_monitor: Optional[Dict[str, Any]] = None,
     last_sms_by_status: Optional[Dict[str, float]] = None,
-    last_queen_confirmed_epoch_s: Optional[float] = None,
-    last_queen_cell_epoch_s: Optional[float] = None,
-    recent_queen_cell_count: int = 0,
-    recent_queen_cell_quality: float = 0.0,
+    last_queen_confirmed_epoch_s: Any = _UNSET,
+    last_queen_cell_epoch_s: Any = _UNSET,
+    recent_queen_cell_count: Any = _UNSET,
+    recent_queen_cell_quality: Any = _UNSET,
 ) -> None:
     """Upserts per-hive rolling persistence & SMS cooldown state into `hive_persistence_state`."""
     # Mirror queen persistence anchors into circadian_baseline_json["_queen_persistence"]
     # so zero queen state is lost and no non-existent SQL columns are referenced.
     baseline_payload: Dict[str, Any] = dict(circadian_baseline) if circadian_baseline else {}
-    baseline_payload["_queen_persistence"] = {
-        "last_queen_confirmed_epoch_s": (
-            float(last_queen_confirmed_epoch_s)
-            if last_queen_confirmed_epoch_s is not None
-            else None
-        ),
-        "last_queen_cell_epoch_s": (
-            float(last_queen_cell_epoch_s)
-            if last_queen_cell_epoch_s is not None
-            else None
-        ),
-        "recent_queen_cell_count": max(0, int(recent_queen_cell_count)),
-        "recent_queen_cell_quality": max(0.0, min(1.0, float(recent_queen_cell_quality))),
-    }
+    existing_qp = extract_queen_persistence(circadian_baseline)
+    has_existing_qp = isinstance(baseline_payload.get("_queen_persistence"), dict)
+    any_queen_kwarg_provided = any(
+        val is not _UNSET
+        for val in (
+            last_queen_confirmed_epoch_s,
+            last_queen_cell_epoch_s,
+            recent_queen_cell_count,
+            recent_queen_cell_quality,
+        )
+    )
+    if any_queen_kwarg_provided or has_existing_qp:
+        confirmed = (
+            existing_qp["last_queen_confirmed_epoch_s"]
+            if last_queen_confirmed_epoch_s is _UNSET
+            else _as_finite_float(last_queen_confirmed_epoch_s)
+        )
+        cell_epoch = (
+            existing_qp["last_queen_cell_epoch_s"]
+            if last_queen_cell_epoch_s is _UNSET
+            else _as_finite_float(last_queen_cell_epoch_s)
+        )
+        if recent_queen_cell_count is _UNSET:
+            cell_count = existing_qp["recent_queen_cell_count"]
+        elif recent_queen_cell_count is None or isinstance(recent_queen_cell_count, bool):
+            cell_count = 0
+        else:
+            cell_count = max(0, int(recent_queen_cell_count))
+        if recent_queen_cell_quality is _UNSET:
+            cell_quality = existing_qp["recent_queen_cell_quality"]
+        else:
+            parsed_q = _as_finite_float(recent_queen_cell_quality)
+            cell_quality = max(0.0, min(1.0, parsed_q)) if parsed_q is not None else 0.0
+        baseline_payload["_queen_persistence"] = {
+            "last_queen_confirmed_epoch_s": confirmed,
+            "last_queen_cell_epoch_s": cell_epoch,
+            "recent_queen_cell_count": cell_count,
+            "recent_queen_cell_quality": cell_quality,
+        }
     stmt = text(
         """
         INSERT INTO hive_persistence_state (

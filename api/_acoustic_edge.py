@@ -237,7 +237,7 @@ VALID_WHATSAPP_ACOUSTIC_STATES = (
 _ACOUSTIC_STATE_LABELS: Dict[str, Tuple[str, str]] = {
     "healthy": ("Healthy Colony Hum", "Koloni yenye Afya Njema"),
     "queenless": ("Queenless Roar Suspected", "Dalili za Kukosa Malkia"),
-    "swarming": ("Swarming / Queen Piping Alert", "Tahadhari ya Kuhama (Swarming)"),
+    "swarming": ("Swarming / Queen Piping Alert", "Tahadhari ya Kugawanyika kwa Kundi (Swarming)"),
     "robbing": ("Robbing / Defensive Agitation", "Mzinga Unaporwa / Hasira"),
     "stressed": ("Colony Stress / Agitation", "Msongo wa Koloni"),
     "fanning": ("Thermoregulation / Fanning", "Nyuki Wanapepea (Kupooza/Kukausha Asali)"),
@@ -285,8 +285,8 @@ _ACOUSTIC_DEFAULT_ACTIONS_SW: Dict[str, List[str]] = {
         "Iwapo malkia hayupo na hakuna seli za malkia, weka fremu yenye mayai mapya kutoka mzinga wenye nguvu.",
     ],
     "swarming": [
-        "Kagua kingo za chini za fremu mara moja kutafuta seli za malkia za kuhama (swarm cells).",
-        "Punguza msongamano kwa kuongeza sanduku la juu (super) au gawanya koloni kabla ya nyuki kuhama.",
+        "Kagua kingo za chini za fremu mara moja kutafuta seli za malkia za kugawanyika (swarm cells).",
+        "Punguza msongamano kwa kuongeza sanduku la juu (super) au gawanya koloni kabla ya kundi kugawanyika.",
     ],
     "robbing": [
         "Punguza mlango wa mzinga mara moja hadi mm 6–8 na ondoa asali au maji ya sukari yaliyo wazi.",

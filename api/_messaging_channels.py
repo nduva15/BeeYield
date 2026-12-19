@@ -180,9 +180,11 @@ _is_valid_cron_or_admin = _default_is_valid_cron_or_admin
 
 
 def _json_safe(val: Any) -> Any:
-    """Recursively sanitize numpy scalars and non-finite floats before DB/JSON serialization."""
+    """Recursively sanitize raw bytes, numpy scalars, and non-finite floats before DB/JSON serialization."""
     if val is None or isinstance(val, (bool, str, int)):
         return val
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        return {"_omitted_bytes": len(val)}
     if isinstance(val, float):
         return val if math.isfinite(val) else None
     item_fn = getattr(val, "item", None)
@@ -2938,6 +2940,14 @@ def register_messaging_routes(app: FastAPI) -> None:
                     ):
                         summary_parts.append(str(fusion.get("whatsapp_summary") or "").strip())
                     reply = "\n\n".join(p for p in summary_parts if p) or "🎙️ Hive audio scan completed."
+
+            if isinstance(analysis, dict) and "overlay_image_bytes" in analysis:
+                raw_overlay = analysis.pop("overlay_image_bytes", None)
+                if isinstance(raw_overlay, (bytes, bytearray, memoryview)) and raw_overlay:
+                    analysis["overlay_rendered"] = True
+                    analysis["overlay_bytes_len"] = len(raw_overlay)
+                else:
+                    analysis.setdefault("overlay_rendered", False)
 
             analysis_safe = _json_safe(analysis)
             fusion_safe = _json_safe(fusion) if fusion is not None else None

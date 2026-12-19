@@ -4,7 +4,7 @@ BeeYield WhatsApp CEBA Multimodal Media Pipeline, Vision/Sound Parity & Meta 202
 
 Provides:
   1. Meta 2026 Compliance & 24-Hour Customer Service Window:
-     - `META_UTILITY_TEMPLATES`: 6 Meta-approved Utility templates (Kenya rate $0.0040/msg)
+     - `META_UTILITY_TEMPLATES`: 8 Meta-approved Utility templates (Kenya rate $0.0040/msg)
      - `is_within_whatsapp_24h_window(...)`: deterministic 24h session checker
      - `check_meta_2026_domain_scope(...)`: EN/SW/Sheng off-domain guardrail
   2. Meta Cloud API & Twilio Media Downloaders:
@@ -315,6 +315,56 @@ META_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
             {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
             {"id": "send_audio", "title": "Send Hive Audio"},
             {"id": "coloss_wash", "title": "300-Bee Wash"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "swarm_reproductive_alert": {
+        "name": "swarm_reproductive_alert",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "SWARM ALERT ({{1}}): Reproductive swarming signal detected ({{2}}). "
+            "Details: {{3}}. Action: {{4}}."
+        ),
+        "body_preview_sw": (
+            "TAHADHARI YA KUGAWANYIKA ({{1}}): Dalili za Kugawanyika kwa Kundi "
+            "zimeonekana ({{2}}). Maelezo: {{3}}. Hatua: {{4}}."
+        ),
+        "variables": [
+            "hive_name",
+            "alert_type",
+            "evidence_summary",
+            "recommended_action",
+        ],
+        "quick_reply_buttons": [
+            {"id": "inspect_cells", "title": "Inspect Queen Cells"},
+            {"id": "split_guide", "title": "Split Hive Guide"},
+            {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
+        ],
+        "kenya_rate_usd": 0.0040,
+    },
+    "abscond_stress_alert": {
+        "name": "abscond_stress_alert",
+        "category": "UTILITY",
+        "language_codes": ["en", "sw"],
+        "body_preview": (
+            "STRESS ALERT ({{1}}): Absconding/stress risk detected ({{2}}). "
+            "DO NOT split the hive. Details: {{3}}. Action: {{4}}."
+        ),
+        "body_preview_sw": (
+            "TAHADHARI YA KUHAMA ({{1}}): Hatari ya Kuhama kwa Msongo ({{2}}). "
+            "USIGAWE mzinga! Maelezo: {{3}}. Hatua: {{4}}."
+        ),
+        "variables": [
+            "hive_name",
+            "alert_type",
+            "evidence_summary",
+            "recommended_action",
+        ],
+        "quick_reply_buttons": [
+            {"id": "check_threats", "title": "Check Ants & Heat"},
+            {"id": "shade_feed", "title": "Shade & Feed Hive"},
+            {"id": "confirm_kweli", "title": "1/Kweli Confirmed"},
         ],
         "kenya_rate_usd": 0.0040,
     },

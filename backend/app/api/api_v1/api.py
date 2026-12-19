@@ -9,7 +9,7 @@ from app.api.api_v1.endpoints import (
     admin_extended, meters, beeyield, pollination, inspections, reports, harvests, tasks,
     settings, payments, labels, bluetooth, measurements,
     requests, image_analysis, acoustic, routing, forage, ai, integrations, usb_hub, reference_library,
-    yield_forecast, sensors, ceba_ai, dashboard_command, whatsapp_ceba_ai
+    yield_forecast, sensors, ceba_ai, dashboard_command, whatsapp_ceba_ai, shop_ceba
 )
 
 
@@ -18,6 +18,7 @@ api_router = APIRouter()
 
 # CEBA AI Multi-Tenant Scoped Context Engine (PRD v2.4)
 api_router.include_router(ceba_ai.router, prefix="/ceba", tags=["CEBA AI Multi-Tenant"])
+api_router.include_router(shop_ceba.router, prefix="/shop/ceba", tags=["Shop CEBA AI"])
 api_router.include_router(whatsapp_ceba_ai.router, tags=["WhatsApp CEBA AI"])
 api_router.include_router(dashboard_command.router, prefix="/dashboard", tags=["BeeYield Dashboard Command Center"])
 

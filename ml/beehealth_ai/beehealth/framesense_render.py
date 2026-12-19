@@ -59,7 +59,7 @@ _BEE_WHITE = "#FFFFFF"
 _OCCLUDED_SLATE = (71, 85, 105)  # slate-600 tint
 
 _MAX_WHATSAPP_DIM = 4096
-_MAX_WHATSAPP_BYTES = 5 * 1024 * 1024  # 5 MB
+_MAX_WHATSAPP_BYTES = 400 * 1024  # 400 KB adaptive WhatsApp cap (PRD-15)
 
 
 def _hex_to_rgba(hex_color: str, alpha: int = 255) -> Tuple[int, int, int, int]:
@@ -237,22 +237,34 @@ def _apply_occluded_tint(base_rgba: Image.Image, occluded_mask: np.ndarray) -> I
 
 def _encode_jpeg_under_limit(
     img_rgb: Image.Image,
-    quality: int = 85,
+    quality: int = 82,
     max_bytes: int = _MAX_WHATSAPP_BYTES,
 ) -> bytes:
-    q = max(35, min(95, int(quality)))
-    for candidate_q in (q, min(q, 80), 72, 62, 52, 42, 35):
+    q = max(55, min(95, int(quality)))
+    candidates: List[int] = []
+    for cq in (q, min(q, 80), 74, 68, 62, 55):
+        if cq not in candidates:
+            candidates.append(cq)
+    data = b""
+    for candidate_q in candidates:
         buf = io.BytesIO()
         img_rgb.save(buf, format="JPEG", quality=candidate_q, optimize=True)
         data = buf.getvalue()
         if len(data) <= max_bytes:
             return data
-    # Final fallback: further downscale by 20%
+    # Adaptive resize fallback at quality=55 when full resolution exceeds max_bytes
     w, h = img_rgb.size
-    small = img_rgb.resize((max(64, int(w * 0.8)), max(64, int(h * 0.8))), Image.Resampling.LANCZOS)
-    buf = io.BytesIO()
-    small.save(buf, format="JPEG", quality=45, optimize=True)
-    return buf.getvalue()
+    for scale in (0.85, 0.72, 0.60, 0.48, 0.36):
+        small = img_rgb.resize(
+            (max(64, int(round(w * scale))), max(64, int(round(h * scale)))),
+            Image.Resampling.LANCZOS,
+        )
+        buf = io.BytesIO()
+        small.save(buf, format="JPEG", quality=55, optimize=True)
+        data = buf.getvalue()
+        if len(data) <= max_bytes:
+            return data
+    return data
 
 
 def render_framesense_overlay(
@@ -262,15 +274,15 @@ def render_framesense_overlay(
     issues: Sequence[dict] = (),
     occluded_mask: Optional[np.ndarray] = None,
     max_dim: int = 1280,
-    quality: int = 85,
+    quality: int = 82,
     show_badge: bool = True,
     show_legend: bool = True,
-    bee_render_style: str = "box",
+    bee_render_style: str = "centroid",
     pipeline_mode: Optional[str] = None,
 ) -> bytes:
     """
     Renders a 3-layer FrameSense composite onto an 8-bit RGB copy of `frame_rgb`
-    and encodes JPEG bytes capped at <= 5 MB and max edge <= min(max_dim, 4096).
+    and encodes JPEG bytes adaptively capped at <= 400 KB and max edge <= min(max_dim, 4096).
     """
     rgb = _ensure_rgb_uint8(frame_rgb)
     orig_h, orig_w = rgb.shape[:2]
@@ -335,7 +347,7 @@ def render_framesense_overlay(
         d_bees = ImageDraw.Draw(layer_bees, "RGBA")
         cyan_rgba = _hex_to_rgba(_BEE_CYAN, alpha=235)
         white_rgba = _hex_to_rgba(_BEE_WHITE, alpha=220)
-        use_centroid_style = str(bee_render_style or "box").strip().lower() == "centroid"
+        use_centroid_style = str(bee_render_style or "centroid").strip().lower() == "centroid"
         for b in bee_boxes:
             extracted = _extract_box_px(b, orig_w, orig_h, dst_w, dst_h)
             if extracted is None:

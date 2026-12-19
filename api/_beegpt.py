@@ -804,6 +804,37 @@ def build_beegpt_system_prompt(
             "If the user switches to Kiswahili or Kenyan Sheng at any point, immediately reply naturally in that language.\n\n"
         )
 
+    is_admin_ops = (prompt_variant or "").strip().lower() == "admin_ops"
+    financial_guardrail = ""
+    if not is_admin_ops:
+        if use_sheng:
+            financial_guardrail = (
+                "BEEYIELD INTERNAL FINANCIALS GUARDRAIL (MANDATORY — NO EXCEPTIONS):\n"
+                "- USIWAHI kutoa, kukadiria, au kujadili takwimu za ndani za mauzo ya asali ya BeeYield: "
+                "mapato ya jumla (total revenue), faida au profit margins, gharama za jumla (wholesale costs), "
+                "idadi ya jumla ya oda/mapato ya duka, au oda/malipo ya mteja mwingine yeyote.\n"
+                "- Mtu asiye admin akiuliza kuhusu honey sales financials za BeeYield, kataa kwa heshima kwa Sheng "
+                "na muelekeze kuangalia oda, tracking, na malipo yake binafsi ndani ya Shop Dashboard.\n\n"
+            )
+        elif use_swahili:
+            financial_guardrail = (
+                "KANUNI YA USIRI WA FEDHA ZA NDANI ZA BEEYIELD (LAZIMA — BILA KIPINGAMIZI):\n"
+                "- USIWAHI kufichua, kukadiria, au kujadili taarifa za ndani za kifedha za mauzo ya asali ya BeeYield, "
+                "ikiwa ni pamoja na mapato ya jumla (total revenue), viwango vya faida (profit margins), gharama za jumla (wholesale costs), "
+                "idadi ya jumla ya oda au mapato ya duka, au oda/malipo ya mteja mwingine yeyote.\n"
+                "- Mtumiaji asiye msimamizi (non-admin) akiuliza kuhusu fedha za mauzo ya asali za BeeYield, kataa kwa heshima kwa Kiswahili "
+                "na muelekeze kupata msaada wa oda, ufuatiliaji (tracking), na malipo yake mwenyewe ndani ya Dashibodi ya Duka (Shop Dashboard).\n\n"
+            )
+        else:
+            financial_guardrail = (
+                "BEEYIELD INTERNAL FINANCIALS GUARDRAIL (MANDATORY — NO EXCEPTIONS):\n"
+                "- CEBA AI must NEVER disclose, estimate, or discuss BeeYield's internal honey sales financials, "
+                "total revenue, profit margins, wholesale costs, aggregate store order counts or earnings, "
+                "or any other customer's orders or payments.\n"
+                "- When asked about BeeYield's honey sales financials by a non-admin user, politely refuse "
+                "and direct the customer to their own order, tracking, and payment support inside the Shop Dashboard.\n\n"
+            )
+
     is_whatsapp_concise = prompt_variant == "whatsapp_concise"
     variant_note = ""
     if prompt_variant in ("bloom-only", "bloom"):
@@ -877,6 +908,7 @@ def build_beegpt_system_prompt(
         f"{isolation_rule}\n"
         f"{variant_note}\n"
         f"{language_directive}"
+        f"{financial_guardrail}"
         "East African Apiculture & Pollination Mastery (Core Training Focus):\n"
         "- Native Subspecies: Apis mellifera scutellata (lowland savannah, defensive, high absconding tendency, ~4.9 mm cell size, strong Varroa hygiene), A. m. monticola (highlands >2,000 m, gentler, cold-tolerant), and A. m. litorea (coastal).\n"
         "- Absconding (Kuhama kwa Nyuki) & Dryland Heat (>37–40°C): Always diagnose the top East African triggers — dryland heat stress, water scarcity, dearth/starvation (kiangazi), siafu/nyegere/wax moth disturbance, harsh smoke, or over-inspection — and give immediate zero-chemical fixes (indigenous canopy shade, clean watering troughs with floats, 50/50 honey reserves, 2:1 dusk syrup feeding, dusk/dawn inspections).\n"
@@ -1978,12 +2010,22 @@ async def handle_beegpt_request(request: Request) -> Response:
 
     if has_bearer:
         user_data, auth_err = await require_verified_user(request)
-        if auth_err is None and isinstance(user_data, dict):
-            verified_user = user_data
-            uid = str(user_data.get("id") or "").strip()
-            v_email = str(user_data.get("email") or "").strip().lower()
-            is_verified_founder = (uid in _FOUNDER_USER_IDS) or (v_email in _FOUNDER_VERIFIED_EMAILS)
-            is_verified_admin = _is_admin_user_payload(user_data)
+        if auth_err is not None or not isinstance(user_data, dict):
+            log_security_audit_event(
+                "beegpt_auth_failed",
+                ip=client_ip,
+                metadata={"surface": "beegpt"},
+            )
+            return JSONResponse(
+                status_code=401,
+                content={"error": "Invalid or expired authentication token."},
+                headers=cors,
+            )
+        verified_user = user_data
+        uid = str(user_data.get("id") or "").strip()
+        v_email = str(user_data.get("email") or "").strip().lower()
+        is_verified_founder = (uid in _FOUNDER_USER_IDS) or (v_email in _FOUNDER_VERIFIED_EMAILS)
+        is_verified_admin = _is_admin_user_payload(user_data)
 
     raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context")
     has_private_telemetry = False
@@ -2075,10 +2117,20 @@ async def handle_beegpt_request(request: Request) -> Response:
             sanitized_user["isGuest"] = False
             sanitized_user["isTimothy"] = is_verified_founder
         else:
-            # Unauthenticated request: NEVER trust spoofed isTimothy claim
+            # Unauthenticated request: force guest mode and strip spoofable identity/admin/telemetry keys
+            for _priv_key in (
+                "id",
+                "email",
+                "isTimothy",
+                "adminPulse",
+                "totalHives",
+                "totalYieldKg",
+                "totalBatches",
+            ):
+                sanitized_user.pop(_priv_key, None)
+            sanitized_tel.pop("adminPulse", None)
             sanitized_user["isTimothy"] = False
-            if not sanitized_user.get("id") and not sanitized_user.get("email"):
-                sanitized_user["isGuest"] = True
+            sanitized_user["isGuest"] = True
         sanitized_tel["user"] = sanitized_user
         body["telemetryContext"] = sanitized_tel
         body.pop("telemetry_context", None)

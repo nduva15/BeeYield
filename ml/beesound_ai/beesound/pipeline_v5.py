@@ -117,6 +117,11 @@ class AcousticConfig:
     nominal_duty_cycle_min: int = 10
     escalated_duty_cycle_min: int = 2
 
+    # Harmonic overtone verification (2*f0 >= 4 dB over 1.5*f0 trough) for queen piping.
+    # Defaults to False so legacy pure-sine synthetic test fixtures remain compatible;
+    # field/IoT deployments should pass require_piping_harmonic=True to reject pure-tone whistles.
+    require_piping_harmonic: bool = False
+
     def __post_init__(self) -> None:
         if int(self.sample_rate) < 4000:
             raise ValueError(
@@ -681,9 +686,12 @@ def _detect_narrowband_pulses(
         return 0, 0.0
 
     band_db = 10.0 * np.log10(np.maximum(power_spec[band_mask, :], 1e-12))
-    # Use minimum-statistics noise floor (15th percentile) so a 2.5 s toot
-    # inside a 5 s clip never cancels itself while steady hum still cancels.
-    bin_floor_db = np.percentile(band_db, 15, axis=1, keepdims=True)
+    # Use minimum-statistics noise floor (15th percentile) with exact Rayleigh /
+    # Exp(1) median-to-p15 bias correction (+6.299 dB) so a sustained 2.5 s toot
+    # inside a 5 s clip never cancels itself without collapsing the noise floor
+    # on short-pulse quacking bands.
+    rayleigh_p15_to_median_db = 10.0 * math.log10((-math.log(0.5)) / (-math.log(0.85)))
+    bin_floor_db = np.percentile(band_db, 15, axis=1, keepdims=True) + rayleigh_p15_to_median_db
     temporal_excess = np.max(band_db - bin_floor_db, axis=0)
 
     ref_median_db = 10.0 * np.log10(
@@ -783,13 +791,19 @@ def extract_bioacoustic_features(
     b_110 = _band_db(narrow_power, narrow_freqs, 95.0, 130.0)
     b_300 = _band_db(narrow_power, narrow_freqs, 270.0, 330.0)
     ferrari_broadening = float(0.5 * (b_110 + b_300) - b_100_250)
+    hum_db = _band_db(
+        narrow_power,
+        narrow_freqs,
+        profile.hum_band[0],
+        profile.hum_band[1],
+    )
     swarm_surge_db = _band_db(
         narrow_power,
         narrow_freqs,
         profile.swarm_surge_band[0],
         profile.swarm_surge_band[1],
     )
-    ferrari_surge_ratio = float(10.0 ** ((swarm_surge_db - b_100_250) / 10.0))
+    ferrari_surge_ratio = float(10.0 ** ((swarm_surge_db - hum_db) / 10.0))
 
     hop_sec = cfg.narrow_hop / cfg.sample_rate
     toot_count, toot_prom = _detect_narrowband_pulses(
@@ -801,6 +815,7 @@ def extract_bioacoustic_features(
         min_dur_s=0.45,
         max_dur_s=2.85,
         prominence_db=9.0,
+        require_harmonic=cfg.require_piping_harmonic,
     )
     quack_count, quack_prom = _detect_narrowband_pulses(
         narrow_power,
@@ -810,7 +825,8 @@ def extract_bioacoustic_features(
         f_hi=profile.quacking_band[1],
         min_dur_s=0.06,
         max_dur_s=0.35,
-        prominence_db=8.5,
+        prominence_db=10.0,
+        require_harmonic=cfg.require_piping_harmonic,
     )
 
     t_mask = (transient_freqs >= 600.0) & (transient_freqs <= 2000.0)
@@ -1286,9 +1302,12 @@ class EdgeSoundPipelineV5:
                 hornet_logit = 0.45 * (features.hornet_hover_prominence_db - 4.0) - 1.5
                 hornet_prob = float(_sigmoid(hornet_logit))
 
+            profile = get_subspecies_profile(self.cfg.subspecies)
+            hum_db = _band_db(narrow_power, narrow_freqs, *profile.hum_band)
+            drone_db = _band_db(narrow_power, narrow_freqs, *profile.drone_band)
             low_freq_logit = (
                 1.2 * (features.drone_band_ratio - 0.85)
-                + 0.45 * (features.band_100_250_db - features.band_250_450_db - 1.5)
+                + 0.45 * (drone_db - hum_db - 1.5)
                 + 0.30 * max(drift.overall_z, 0.0)
                 - 0.6
             )
@@ -1429,20 +1448,24 @@ def classify_bioacoustic_state(
     toot_spec_prom = _band_peak_prom_db(*profile.tooting_band)
     quack_spec_prom = _band_peak_prom_db(*profile.quacking_band)
     swarm_spec_prom = _band_peak_prom_db(*profile.swarm_surge_band)
+    hum_db = _band_db(narrow_power, narrow_freqs, *profile.hum_band)
+    quacking_db = _band_db(narrow_power, narrow_freqs, *profile.quacking_band)
+    swarm_surge_db = _band_db(narrow_power, narrow_freqs, *profile.swarm_surge_band)
 
     has_toot = features.tooting_pulse_count > 0 or toot_spec_prom >= 15.0
     has_quack = features.quacking_pulse_count > 0 or quack_spec_prom >= 15.0
 
-    # Prime swarm surge (Ferrari 500-600 Hz) dominates over steady piping;
-    # for scutellata where tooting_band (340-580 Hz) overlaps swarm_surge_band (520-640 Hz),
-    # discrete pulsed toots take precedence when peak prominence is tied.
+    # Prime swarm surge (Ferrari 500-600 Hz / subspecies swarm_surge_band) dominates
+    # over steady piping; for scutellata where tooting_band (340-580 Hz) overlaps
+    # swarm_surge_band (520-640 Hz), discrete pulsed toots take precedence when peak
+    # prominence is tied.
     if (
         features.ferrari_500_600_surge_ratio >= 1.0
         and (
             swarm_spec_prom > toot_spec_prom
             or (swarm_spec_prom >= toot_spec_prom and features.tooting_pulse_count == 0)
         )
-        and features.band_500_600_db > features.band_250_450_db
+        and swarm_surge_db > max(hum_db, quacking_db)
     ):
         return {
             "state": "prime_swarm_excitation",

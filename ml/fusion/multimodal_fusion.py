@@ -542,7 +542,11 @@ class BayesianLogOddsFuser:
             q = min(max(ev.quality, 0.0), 1.0)
             ref_prior = (
                 ev.training_prior
-                if (ev.training_prior is not None and math.isfinite(ev.training_prior))
+                if (
+                    ev.training_prior is not None
+                    and math.isfinite(ev.training_prior)
+                    and 0.0 <= ev.training_prior <= 1.0
+                )
                 else safe_prior
             )
             delta_llr = ev.weight * q * (_logit(p) - _logit(ref_prior))
@@ -554,7 +558,19 @@ class BayesianLogOddsFuser:
             active.append(ev)
 
         if block_tempering is not None:
+            for blk, (tau_g, max_abs_llr_g) in block_tempering.items():
+                if (
+                    not math.isfinite(tau_g)
+                    or tau_g < 0.0
+                    or not math.isfinite(max_abs_llr_g)
+                    or max_abs_llr_g < 0.0
+                ):
+                    raise ValueError(
+                        f"Invalid block_tempering for block {blk!r}: {(tau_g, max_abs_llr_g)}"
+                    )
             for blk, blk_sum in block_llrs.items():
+                if not math.isfinite(blk_sum):
+                    continue
                 tau_g, max_abs_llr_g = block_tempering[blk]
                 tempered = max(-max_abs_llr_g, min(max_abs_llr_g, tau_g * blk_sum))
                 fused_logit += tempered
@@ -604,12 +620,29 @@ class MultimodalFusionEngine:
         "varroa": 0.12,
     }
 
+    DEFAULT_BLOCK_TEMPERING: Dict[str, Tuple[float, float]] = {
+        "acoustic": (0.65, 2.8),
+        "vision": (0.60, 3.0),
+        "plip_weight": (0.85, 2.6),
+        "apisense_env": (0.80, 2.4),
+        "entrance": (0.75, 2.2),
+    }
+
     DISAGREEMENT_THRESHOLD = 0.35
     BORDERLINE_LOW = 0.55
     BORDERLINE_HIGH = 0.85
 
-    def __init__(self, fuser: Optional[BayesianLogOddsFuser] = None) -> None:
+    def __init__(
+        self,
+        fuser: Optional[BayesianLogOddsFuser] = None,
+        block_tempering: Optional[Dict[str, Tuple[float, float]]] = None,
+    ) -> None:
         self.fuser = fuser or BayesianLogOddsFuser()
+        self.block_tempering = (
+            dict(self.DEFAULT_BLOCK_TEMPERING)
+            if block_tempering is None
+            else dict(block_tempering)
+        )
 
     def _update_persistence(
         self,
@@ -724,6 +757,7 @@ class MultimodalFusionEngine:
             probability=prob,
             quality=eff_quality,
             weight=weight,
+            block="vision",
         )
 
     @staticmethod
@@ -1128,20 +1162,24 @@ class MultimodalFusionEngine:
                     sound.robbing_agitation_600_2000hz_prob,
                     sound.quality_score if sound.available else 0.0,
                     weight=1.0,
+                    block="acoustic",
                 ),
                 ModalityEvidence(
                     "vision",
                     vision.robbing_fighting_prob,
                     vision.quality_score if vision.available else 0.0,
                     weight=1.0,
+                    block="vision",
                 ),
                 ModalityEvidence(
                     "weight",
                     rob_weight_prob,
                     weight.quality_score if weight.available else 0.0,
                     weight=0.8,
+                    block="plip_weight",
                 ),
             ],
+            block_tempering=self.block_tempering,
         )
         sound_robbing_hit = (
             sound.available
@@ -1202,18 +1240,21 @@ class MultimodalFusionEngine:
                 max(vision.ant_intrusion_prob, vision.shb_prob, vision.predator_wasp_prob),
                 vision.quality_score if vision.available else 0.0,
                 weight=1.1,
+                block="vision",
             ),
             ModalityEvidence(
                 "thermal_heat",
                 heat_prob,
                 thermal.quality_score if thermal.available else 0.0,
                 weight=1.0,
+                block="apisense_env",
             ),
             ModalityEvidence(
                 "sound_agitation",
                 sound.robbing_agitation_600_2000hz_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=0.9,
+                block="acoustic",
             ),
         ]
         if entrance is not None and entrance.available and entrance.quality_score > 0.0:
@@ -1223,11 +1264,13 @@ class MultimodalFusionEngine:
                     entrance.predator_prob,
                     entrance.quality_score,
                     weight=1.1,
+                    block="entrance",
                 )
             )
         dist_fusion = self.fuser.fuse(
             prior=self.EVENT_PRIORS["disturbance_absconding"],
             evidences=dist_evidences,
+            block_tempering=self.block_tempering,
         )
         pest_trigger = (vision.available and max(vision.ant_intrusion_prob, vision.shb_prob, vision.predator_wasp_prob) >= 0.80) or (
             entrance is not None
@@ -1286,18 +1329,21 @@ class MultimodalFusionEngine:
                 sound.prime_swarm_500_600hz_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.1,
+                block="acoustic",
             ),
             ModalityEvidence(
                 "thermal",
                 swarm_thermal_prob,
                 thermal.quality_score if thermal.available else 0.0,
                 weight=1.0,
+                block="apisense_env",
             ),
             ModalityEvidence(
                 "vision",
                 vision.bearding_turbulence_prob,
                 vision.quality_score if vision.available else 0.0,
                 weight=0.8,
+                block="vision",
             ),
         ]
         if queen_cell_ev is not None:
@@ -1314,6 +1360,7 @@ class MultimodalFusionEngine:
                         0.08,
                         entrance.quality_score,
                         weight=1.0,
+                        block="entrance",
                     )
                 )
             elif (
@@ -1327,12 +1374,14 @@ class MultimodalFusionEngine:
                         max(entrance.swarm_outflow_prob, 0.86),
                         entrance.quality_score,
                         weight=1.05,
+                        block="entrance",
                     )
                 )
 
         swarm_fusion = self.fuser.fuse(
             prior=self.EVENT_PRIORS["prime_swarm"],
             evidences=swarm_evidences,
+            block_tempering=self.block_tempering,
         )
 
         queen_cell_swarm_hit = active_queen_cells >= 2
@@ -1477,6 +1526,7 @@ class MultimodalFusionEngine:
                 piping_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.15,
+                block="acoustic",
             )
         ]
         if queen_cell_ev is not None:
@@ -1484,6 +1534,7 @@ class MultimodalFusionEngine:
         cast_fusion = self.fuser.fuse(
             prior=self.EVENT_PRIORS["cast_swarm"],
             evidences=cast_evidences,
+            block_tempering=self.block_tempering,
         )
 
         piping_temporal_hit = (
@@ -1604,18 +1655,21 @@ class MultimodalFusionEngine:
                     else (dearth_prior if dearth_early_buildup else 0.10),
                     weight.quality_score if weight.available else 0.0,
                     weight=1.1,
+                    block="plip_weight",
                 ),
                 ModalityEvidence(
                     "thermal_ti",
                     self._thermal_queenless_prob(thermal),
                     thermal.quality_score if thermal.available else 0.0,
                     weight=0.9,
+                    block="apisense_env",
                 ),
                 ModalityEvidence(
                     "sound_restless",
                     sound.absconding_agitation_prob,
                     sound.quality_score if sound.available else 0.0,
                     weight=0.9,
+                    block="acoustic",
                 ),
                 ModalityEvidence(
                     "vision_flux",
@@ -1626,8 +1680,10 @@ class MultimodalFusionEngine:
                     if (vision.available and vision.forager_flux_ratio is not None)
                     else 0.0,
                     weight=0.8,
+                    block="vision",
                 ),
             ],
+            block_tempering=self.block_tempering,
         )
         dearth_corroborators = sum(
             [int(falling_ti_hit), int(low_flux_hit), int(sustained_restlessness)]
@@ -1696,6 +1752,7 @@ class MultimodalFusionEngine:
                 sound.queenless_roaring_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.0,
+                block="acoustic",
             ),
             ModalityEvidence(
                 "thermal",
@@ -1704,12 +1761,14 @@ class MultimodalFusionEngine:
                 if (thermal.available and thermal.thermoregulation_index is not None)
                 else 0.0,
                 weight=1.1,
+                block="apisense_env",
             ),
             ModalityEvidence(
                 "vision",
                 vision_queen_cue_prob,
                 vision.quality_score if vision.available else 0.0,
                 weight=0.7,
+                block="vision",
             ),
         ]
         if queen_suppressed:
@@ -1719,12 +1778,14 @@ class MultimodalFusionEngine:
                     0.02,
                     quality=0.95,
                     weight=1.35,
+                    block="vision",
                 )
             )
 
         queen_fusion = self.fuser.fuse(
             prior=self.EVENT_PRIORS["queenless"],
             evidences=queen_evidences,
+            block_tempering=self.block_tempering,
         )
 
         if queen_suppressed:

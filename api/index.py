@@ -1040,6 +1040,49 @@ async def beegpt_endpoint(request: Request):
     return await handle_beegpt_request(request)
 
 
+# ==========================================
+# SHOP CEBA AI (SECURE, PER-USER ASSISTANT + 3-LAYER FINANCIAL FIREWALL)
+# ==========================================
+try:
+    from api._shop_ceba import (  # noqa: E402
+        handle_shop_ceba_chat,
+        handle_shop_ceba_context,
+        handle_shop_ceba_feedback,
+        handle_shop_ceba_options,
+    )
+except ImportError:
+    from _shop_ceba import (  # type: ignore # noqa: E402
+        handle_shop_ceba_chat,
+        handle_shop_ceba_context,
+        handle_shop_ceba_feedback,
+        handle_shop_ceba_options,
+    )
+
+@app.options("/api/v1/shop/ceba/context")
+@app.options("/api/v1/shop/ceba/context/")
+@app.options("/api/v1/shop/ceba/chat")
+@app.options("/api/v1/shop/ceba/chat/")
+@app.options("/api/v1/shop/ceba/feedback")
+@app.options("/api/v1/shop/ceba/feedback/")
+async def shop_ceba_options_endpoint(request: Request):
+    return handle_shop_ceba_options(request)
+
+@app.get("/api/v1/shop/ceba/context")
+@app.get("/api/v1/shop/ceba/context/")
+async def shop_ceba_context_endpoint(request: Request):
+    return await handle_shop_ceba_context(request)
+
+@app.post("/api/v1/shop/ceba/chat")
+@app.post("/api/v1/shop/ceba/chat/")
+async def shop_ceba_chat_endpoint(request: Request):
+    return await handle_shop_ceba_chat(request)
+
+@app.post("/api/v1/shop/ceba/feedback")
+@app.post("/api/v1/shop/ceba/feedback/")
+async def shop_ceba_feedback_endpoint(request: Request):
+    return await handle_shop_ceba_feedback(request)
+
+
 # Register BeeYield Vercel-Native Public Forms Endpoints (contact, pollination, newsletter, impact-report, careers)
 # Registered BEFORE api_router so forms always work cleanly on Vercel even when _api_router_loaded is False,
 # while leaving admin GET/PATCH /api/v1/contact/messages routes intact on api_router.

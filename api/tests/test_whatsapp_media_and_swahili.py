@@ -693,3 +693,71 @@ def test_hd_resend_guide_button_reply_en_sw_sheng(
     assert expected_phrase in proc["reply"]
     assert "~30 cm" in proc["reply"]
     assert "HD" in proc["reply"]
+    assert "Document" in proc["reply"]
+
+
+def test_watchdog_mixed_overheating_and_swarming_does_not_mask_emergency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import api._ceba_watchdog as wd_mod
+
+    monkeypatch.setenv("SWARM_ALERT_SHADOW_MODE", "true")
+    res = asyncio.run(
+        wd_mod.evaluate_colony_watchdog(
+            "user-mixed-wd-01",
+            {
+                "hive_name": "KIB-09",
+                "brood_temp_c": 39.8,
+                "weight_drop_kg": 1.6,
+                "acoustic_peak_hz": 550.0,
+                "acoustic_event": "swarming",
+            },
+            dispatch=True,
+            force=True,
+            lang="sw",
+        )
+    )
+    assert res["dispatched"] is True
+    assert res["status"] == "dispatched"
+    assert res["shadow_suppressed_types"] == ["swarming_risk"]
+    assert isinstance(res["delivery"], dict)
+    assert res["delivery"].get("shadow_mode") is not True
+    assert res["delivery"]["shadow_suppressed_types"] == ["swarming_risk"]
+    assert "kugawanyika" not in res["message"].lower()
+    assert "swarming" not in res["message"].lower()
+    assert "joto" in res["message"].lower() or "kilo" in res["message"].lower()
+
+    # Direct call to _dispatch_watchdog_message with mixed alert_types must also not mask
+    direct = asyncio.run(
+        wd_mod._dispatch_watchdog_message(
+            "user-mixed-wd-02",
+            "KIB-09 overheating emergency!",
+            [{"id": "ack", "title": "Ack"}],
+            metadata={"alert_types": ["overheating", "swarming_risk"], "hive_name": "KIB-09"},
+        )
+    )
+    assert direct["ok"] is True
+    assert direct.get("shadow_mode") is not True
+    assert direct["shadow_suppressed_types"] == ["swarming_risk"]
+
+
+def test_utility_templates_swarm_and_abscond_separation() -> None:
+    from api._whatsapp_media_pipeline import META_UTILITY_TEMPLATES
+
+    for key in ("swarm_reproductive_alert", "abscond_stress_alert"):
+        assert key in META_UTILITY_TEMPLATES
+        tpl = META_UTILITY_TEMPLATES[key]
+        assert tpl["category"] == "UTILITY"
+        assert tpl["kenya_rate_usd"] == pytest.approx(0.0040)
+        assert "en" in tpl["language_codes"] and "sw" in tpl["language_codes"]
+        assert 1 <= len(tpl["quick_reply_buttons"]) <= 3
+        for btn in tpl["quick_reply_buttons"]:
+            assert 1 <= len(btn["title"]) <= 20
+
+    swarm_sw = META_UTILITY_TEMPLATES["swarm_reproductive_alert"]["body_preview_sw"].lower()
+    abscond_sw = META_UTILITY_TEMPLATES["abscond_stress_alert"]["body_preview_sw"].lower()
+    assert "kugawanyika" in swarm_sw
+    assert "kuhama" not in swarm_sw
+    assert "kuhama" in abscond_sw
+    assert "usigawe" in abscond_sw
+    assert "kugawanyika" not in abscond_sw
