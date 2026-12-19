@@ -378,6 +378,32 @@ async def verify_whatsapp_webhook(request: Request):
     return JSONResponse(status_code=403, content={"detail": "Webhook verification failed"})
 
 
+async def _publish_batch_with_tracking(
+    publisher: Any,
+    repo: Any,
+    queued_events: List[Dict[str, Any]],
+) -> None:
+    """Publish queued webhook events and mark `wamid` failed on broker failure."""
+    try:
+        published_count = await publisher.publish_batch(queued_events)
+    except Exception as exc:
+        logger.error("Background RabbitMQ publish_batch failed: %s", type(exc).__name__)
+        published_count = 0
+
+    if isinstance(published_count, int) and published_count == 0 and queued_events:
+        for ev in queued_events:
+            wamid = ev.get("wamid")
+            if wamid and hasattr(repo, "update_wamid_status"):
+                try:
+                    await repo.update_wamid_status(str(wamid), "failed")
+                except Exception as exc:
+                    logger.warning(
+                        "Failed marking wamid=%s status=failed: %s",
+                        wamid,
+                        type(exc).__name__,
+                    )
+
+
 @router.post("/whatsapp/webhook")
 @router.post("/whatsapp/webhook/")
 async def ingest_whatsapp_webhook(request: Request, background_tasks: BackgroundTasks):
@@ -436,7 +462,9 @@ async def ingest_whatsapp_webhook(request: Request, background_tasks: Background
         queued_events.append(event)
 
     if queued_events:
-        background_tasks.add_task(publisher.publish_batch, queued_events)
+        background_tasks.add_task(
+            _publish_batch_with_tracking, publisher, repo, queued_events
+        )
 
     return JSONResponse(
         status_code=200,

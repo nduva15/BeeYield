@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: beeyield-ai
+
+resources:
+  - 01-rabbitmq.yaml
+  - 02-ml-api-gpu.yaml
+  - 03-media-worker.yaml
+  - 04-proactive-worker.yaml
+  - 05-worker-networkpolicy.yaml

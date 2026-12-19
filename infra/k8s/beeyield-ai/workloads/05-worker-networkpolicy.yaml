@@ -1,0 +1,117 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: beeyield-worker-egress
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  podSelector:
+    matchLabels:
+      beeyield-ai/db-access: "true"
+  policyTypes:
+    - Egress
+  egress:
+    # DNS resolution inside cluster
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # RabbitMQ AMQP broker
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rabbitmq
+      ports:
+        - protocol: TCP
+          port: 5672
+    # FrameSense / Bioacoustics ML-API inference service
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ml-api
+      ports:
+        - protocol: TCP
+          port: 8001
+    # CloudNativePG cluster & PgBouncer poolers (port 5432)
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: beeyield-pg
+      ports:
+        - protocol: TCP
+          port: 5432
+    # Public HTTPS egress (Meta Graph API v27.0 & Supabase PostgREST), blocking RFC1918/link-local
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: beeyield-rabbitmq-ingress
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: beeyield-api
+        - podSelector:
+            matchLabels:
+              beeyield-ai/db-access: "true"
+      ports:
+        - protocol: TCP
+          port: 5672
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 15692
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: beeyield-ml-api-ingress
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ml-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: beeyield-api
+        - podSelector:
+            matchLabels:
+              beeyield-ai/db-access: "true"
+      ports:
+        - protocol: TCP
+          port: 8001

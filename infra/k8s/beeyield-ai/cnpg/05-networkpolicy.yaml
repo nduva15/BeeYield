@@ -18,6 +18,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: beeyield-api
+        - podSelector:
+            matchLabels:
+              beeyield-ai/db-access: "true"
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cnpg-system

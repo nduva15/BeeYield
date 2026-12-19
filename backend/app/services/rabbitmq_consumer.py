@@ -26,7 +26,7 @@ import inspect
 import json
 import logging
 import os
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 from app.core.config import settings
 from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository

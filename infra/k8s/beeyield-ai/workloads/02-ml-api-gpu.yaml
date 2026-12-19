@@ -1,0 +1,114 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-api
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/name: ml-api
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ml-api
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-api
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/name: ml-api
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ml-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ml-api
+        app.kubernetes.io/part-of: beeyield-ai
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ml-api
+          image: ghcr.io/beeyield/ml-api:v2
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - app.main:app
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8001"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: PORT
+              value: "8001"
+            - name: FRAMESENSE_OVERLAY_MAX_DIM
+              value: "1920"
+            - name: ML_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: beeyield-ml-api-secrets
+                  key: ML_API_KEY
+                  optional: true
+          volumeMounts:
+            - name: ml-weights-cache
+              mountPath: /app/weights
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "2Gi"
+            limits:
+              cpu: "4000m"
+              memory: "6Gi"
+              # Enable on GPU-equipped k3s worker nodes:
+              # nvidia.com/gpu: "1"
+      volumes:
+        - name: ml-weights-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

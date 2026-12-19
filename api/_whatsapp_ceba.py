@@ -3,7 +3,7 @@ BeeYield WhatsApp Messaging, Notifications & CEBA AI Bot (Vercel-Native).
 
 Self-contained inside `api/` (zero imports from `/backend`).
 Supports:
-  - Meta WhatsApp Cloud API (Graph API v21.0+) with X-Hub-Signature-256 HMAC-SHA256 verification
+  - Meta WhatsApp Cloud API (Graph API v27.0+) with X-Hub-Signature-256 HMAC-SHA256 verification
   - Twilio WhatsApp Business API with X-Twilio-Signature HMAC-SHA1 verification
   - Honest `dry_run` mode when provider credentials are not configured
   - OTP phone linking & verification, STOP/START opt-out/in, 1/Kweli & 2/Sio Kweli ground-truth verdicts,
@@ -19,13 +19,14 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import inspect
+import ipaddress
 import json
 import logging
 import os
 import re
 import secrets
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 import uuid
 
 from fastapi import FastAPI, Request
@@ -106,6 +107,12 @@ _ALLOWED_MEDIA_EXACT_HOSTS = frozenset(
         "lookaside.fbsbx.com",
         "api.twilio.com",
         "media.twiliocdn.com",
+    }
+)
+_ALLOWED_META_MEDIA_EXACT_HOSTS = frozenset(
+    {
+        "graph.facebook.com",
+        "lookaside.fbsbx.com",
     }
 )
 _SWAHILI_SINGLE_WORDS = frozenset(
@@ -1051,7 +1058,7 @@ def detect_whatsapp_provider() -> Dict[str, Any]:
     """Detect configured WhatsApp provider (Meta Cloud API -> Twilio -> dry_run)."""
     meta_token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
     meta_phone_id = (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
-    api_version = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip() or "v21.0"
+    api_version = (os.environ.get("WHATSAPP_API_VERSION") or "v27.0").strip() or "v27.0"
     display_phone = (os.environ.get("WHATSAPP_DISPLAY_PHONE") or "").strip() or None
 
     if meta_token and meta_phone_id:
@@ -2254,7 +2261,7 @@ async def send_whatsapp_document(
 
     access_token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
     phone_number_id = (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
-    api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip()
+    api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v27.0").strip() or "v27.0"
     url = f"https://graph.facebook.com/{api_ver}/{phone_number_id}/messages"
     owns_client = client is None
     http_client = client or httpx.AsyncClient(timeout=15.0)
@@ -3871,10 +3878,10 @@ def _build_whatsapp_help_text(language: str = "en") -> str:
     )
 
 
-def _is_allowed_whatsapp_media_url(url: str) -> bool:
-    """Strict SSRF allowlist for Meta & Twilio WhatsApp media URLs."""
+def _is_allowed_whatsapp_media_url(url: str, *, meta_only: bool = False) -> bool:
+    """Strict SSRF allowlist for Meta (& optionally Twilio) WhatsApp media URLs."""
     raw = (url or "").strip()
-    if not raw:
+    if not raw or any(ch in raw for ch in ("\r", "\n", "\x00")):
         return False
     try:
         parsed = urlparse(raw)
@@ -3882,16 +3889,38 @@ def _is_allowed_whatsapp_media_url(url: str) -> bool:
         return False
     if parsed.scheme.lower() != "https":
         return False
-    if parsed.username is not None or parsed.password is not None:
+    if parsed.username is not None or parsed.password is not None or "@" in (parsed.netloc or ""):
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if port is not None and port != 443:
         return False
     host = (parsed.hostname or "").strip().lower().rstrip(".")
-    if not host:
+    if not host or host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         return False
-    if host in _ALLOWED_MEDIA_EXACT_HOSTS:
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    if host in _ALLOWED_META_MEDIA_EXACT_HOSTS:
         return True
-    if host.endswith(".fbsbx.com") and len(host) > len(".fbsbx.com"):
+    if (
+        host.endswith(".fbsbx.com")
+        and len(host) > len(".fbsbx.com")
+        and all(lbl and all(c.isalnum() or c == "-" for c in lbl) for lbl in host.split("."))
+    ):
+        return True
+    if not meta_only and host in _ALLOWED_MEDIA_EXACT_HOSTS:
         return True
     return False
+
+
+def _is_allowed_meta_media_url(url: str) -> bool:
+    """Strict SSRF allowlist restricted to Meta WhatsApp Cloud API hosts only."""
+    return _is_allowed_whatsapp_media_url(url, meta_only=True)
 
 
 def _guess_media_filename(mime_type: str, media_type: str) -> str:
@@ -3958,11 +3987,12 @@ async def _download_whatsapp_media(
     """
     prov = (provider or "").strip().lower()
     target_url = (media_url or "").strip()
-    if target_url and not _is_allowed_whatsapp_media_url(target_url):
+    allow_fn = _is_allowed_meta_media_url if prov == "meta_cloud" else _is_allowed_whatsapp_media_url
+    if target_url and not allow_fn(target_url):
         raise ValueError(f"Disallowed WhatsApp media URL host: {target_url}")
 
     meta_token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
-    meta_api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip() or "v21.0"
+    meta_api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v27.0").strip() or "v27.0"
     tw_sid = (os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
     tw_token = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
 
@@ -3978,20 +4008,22 @@ async def _download_whatsapp_media(
             if not meta_token:
                 raise RuntimeError("WHATSAPP_ACCESS_TOKEN not configured for Meta media download")
             lookup_url = f"https://graph.facebook.com/{meta_api_ver}/{mid}"
-            if not _is_allowed_whatsapp_media_url(lookup_url):
+            if not _is_allowed_meta_media_url(lookup_url):
                 raise ValueError("Disallowed Meta lookup URL")
             meta_resp = await http_client.get(
                 lookup_url,
                 headers={"Authorization": f"Bearer {meta_token}"},
                 follow_redirects=False,
             )
+            if meta_resp.status_code in (301, 302, 303, 307, 308):
+                raise ValueError("Disallowed redirect during Meta media lookup")
             if meta_resp.status_code >= 400:
                 raise RuntimeError(f"Meta media lookup failed with HTTP {meta_resp.status_code}")
             meta_json = meta_resp.json() if meta_resp.content else {}
             target_url = str((meta_json or {}).get("url") or "").strip()
             if not resolved_mime and isinstance(meta_json, dict) and meta_json.get("mime_type"):
                 resolved_mime = str(meta_json["mime_type"]).split(";")[0].strip().lower()
-            if not _is_allowed_whatsapp_media_url(target_url):
+            if not _is_allowed_meta_media_url(target_url):
                 raise ValueError("Disallowed Meta media download URL")
 
         if not target_url:
@@ -3999,13 +4031,14 @@ async def _download_whatsapp_media(
 
         current_url = target_url
         resp: Optional[httpx.Response] = None
-        for _ in range(4):
-            if not _is_allowed_whatsapp_media_url(current_url):
+        max_redirects = 3
+        for hop in range(max_redirects + 1):
+            if not allow_fn(current_url):
                 raise ValueError(f"Blocked disallowed media redirect URL: {current_url}")
             host = (urlparse(current_url).hostname or "").strip().lower().rstrip(".")
             headers: Dict[str, str] = {}
             auth: Optional[Tuple[str, str]] = None
-            if prov == "meta_cloud" and meta_token and (host == "graph.facebook.com" or host == "lookaside.fbsbx.com" or host.endswith(".fbsbx.com")):
+            if prov == "meta_cloud" and meta_token and _is_allowed_meta_media_url(current_url):
                 headers["Authorization"] = f"Bearer {meta_token}"
             elif prov == "twilio" and host == "api.twilio.com" and tw_sid and tw_token:
                 auth = (tw_sid, tw_token)
@@ -4017,10 +4050,13 @@ async def _download_whatsapp_media(
                 follow_redirects=False,
             )
             if resp.status_code in (301, 302, 303, 307, 308):
+                if hop >= max_redirects:
+                    raise ValueError("Too many WhatsApp media redirects")
                 loc = (resp.headers.get("location") or "").strip()
-                if not loc or not _is_allowed_whatsapp_media_url(loc):
+                next_url = urljoin(current_url, loc) if loc else ""
+                if not next_url or not allow_fn(next_url):
                     raise ValueError("Blocked redirect to disallowed media host")
-                current_url = loc
+                current_url = next_url
                 continue
             break
 
@@ -4729,22 +4765,52 @@ async def _fetch_meta_media_base64(media_id: str) -> Tuple[Optional[str], Option
     token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
     if not token or not media_id:
         return None, None
-    api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v21.0").strip() or "v21.0"
+    api_ver = (os.environ.get("WHATSAPP_API_VERSION") or "v27.0").strip() or "v27.0"
+    lookup_url = f"https://graph.facebook.com/{api_ver}/{quote(media_id, safe='')}"
+    if not _is_allowed_meta_media_url(lookup_url):
+        return None, None
     try:
         async with httpx.AsyncClient(timeout=12.0) as client:
             meta_resp = await client.get(
-                f"https://graph.facebook.com/{api_ver}/{quote(media_id, safe='')}",
+                lookup_url,
                 headers={"Authorization": f"Bearer {token}"},
+                follow_redirects=False,
             )
-            if meta_resp.status_code >= 400:
+            if meta_resp.status_code in (301, 302, 303, 307, 308) or meta_resp.status_code >= 400:
                 return None, None
             meta_json = meta_resp.json() if meta_resp.content else {}
             media_url = str(meta_json.get("url") or "").strip()
             mime_type = str(meta_json.get("mime_type") or "image/jpeg").strip()
-            if not media_url:
+            if not media_url or not _is_allowed_meta_media_url(media_url):
+                logger.warning("Blocked disallowed Meta media URL (%s)", media_id)
                 return None, None
-            bin_resp = await client.get(media_url, headers={"Authorization": f"Bearer {token}"})
-            if bin_resp.status_code >= 400 or not bin_resp.content:
+
+            current_url = media_url
+            bin_resp: Optional[httpx.Response] = None
+            max_redirects = 3
+            for hop in range(max_redirects + 1):
+                if not _is_allowed_meta_media_url(current_url):
+                    logger.warning("Blocked disallowed Meta media redirect (%s)", media_id)
+                    return None, None
+                bin_resp = await client.get(
+                    current_url,
+                    headers={"Authorization": f"Bearer {token}"},
+                    follow_redirects=False,
+                )
+                if bin_resp.status_code in (301, 302, 303, 307, 308):
+                    if hop >= max_redirects:
+                        logger.warning("Too many Meta media redirects (%s)", media_id)
+                        return None, None
+                    loc = (bin_resp.headers.get("location") or "").strip()
+                    next_url = urljoin(current_url, loc) if loc else ""
+                    if not next_url or not _is_allowed_meta_media_url(next_url):
+                        logger.warning("Blocked Meta media redirect host (%s)", media_id)
+                        return None, None
+                    current_url = next_url
+                    continue
+                break
+
+            if bin_resp is None or bin_resp.status_code >= 400 or not bin_resp.content:
                 return None, None
             if len(bin_resp.content) > _MAX_BEE_PHOTO_BYTES:
                 return None, None
@@ -5072,6 +5138,37 @@ async def process_inbound_whatsapp_message(
             )
 
     if not settings:
+        if clean_interactive_id and clean_interactive_id.startswith(
+            ("shadow_approve:", "shadow_false_pos:")
+        ):
+            raw_cb = str(interactive_id or clean_interactive_id).strip()
+            try:
+                try:
+                    from api._ceba_watchdog import handle_shadow_mode_officer_callback
+                except ImportError:
+                    from _ceba_watchdog import handle_shadow_mode_officer_callback  # type: ignore
+                cb_res = await handle_shadow_mode_officer_callback(phone, raw_cb)
+            except Exception as cb_exc:
+                logger.warning("Shadow officer callback failed (unlinked): %s", cb_exc)
+                cb_res = {
+                    "ok": False,
+                    "authorized": False,
+                    "reply": "⚠️ Could not verify shadow alert action right now.",
+                }
+            cb_reply = str(cb_res.get("reply") or "Shadow alert action processed.")
+            send_res = await send_whatsapp_text(phone, cb_reply)
+            return {
+                "ok": bool(cb_res.get("ok")),
+                "linked": False,
+                "action": "shadow_officer_callback",
+                "authorized": bool(cb_res.get("authorized")),
+                "category": "hive_alert",
+                "ceba_provider": "ceba_watchdog",
+                "reply": cb_reply,
+                "delivery": send_res,
+                "metadata": {"interactive_id": clean_interactive_id, "shadow_callback": cb_res},
+                "sensors_connected": False,
+            }
         if clean_interactive_id == "hd_resend_guide":
             guest_lang = _resolve_lang("auto", effective_text)
             hd_reply = _hd_resend_guide_text(guest_lang)
@@ -5400,6 +5497,29 @@ async def process_inbound_whatsapp_message(
             outbound_meta["triage_persistence"] = {"ok": False, "error": type(triage_exc).__name__}
         outbound_cat = "hive_alert"
         ceba_provider = "active_learning_triage"
+    elif clean_interactive_id and clean_interactive_id.startswith(
+        ("shadow_approve:", "shadow_false_pos:")
+    ):
+        outbound_meta["interactive_id"] = clean_interactive_id
+        outbound_meta["interactive_title"] = cleaned
+        try:
+            try:
+                from api._ceba_watchdog import handle_shadow_mode_officer_callback
+            except ImportError:
+                from _ceba_watchdog import handle_shadow_mode_officer_callback  # type: ignore
+            cb_res = await handle_shadow_mode_officer_callback(
+                phone,
+                str(interactive_id or clean_interactive_id).strip(),
+            )
+            reply_text = str(cb_res.get("reply") or "Shadow alert action processed.")
+            outbound_cat = "hive_alert"
+            ceba_provider = "ceba_watchdog"
+            outbound_meta["shadow_callback"] = cb_res
+        except Exception as cb_exc:
+            logger.warning("Shadow officer callback failed: %s", cb_exc)
+            reply_text = "⚠️ Could not verify shadow alert action right now."
+            outbound_cat = "hive_alert"
+            ceba_provider = "ceba_watchdog"
     elif clean_interactive_id and clean_interactive_id.startswith(
         ("wd_full_metrics:", "wd_log_inspection:", "wd_call_officer:")
     ):
