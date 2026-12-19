@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 
@@ -191,6 +192,25 @@ const INLAND_DASHBOARD_SCREENS = [
     },
 ];
 
+const PAGE_FAQS = [
+    {
+        question: "What is In-Land Pollination?",
+        answer: "In-Land Pollination tracks bee flight coverage, weather flight windows, and hive weight across your actual orchard blocks so no corner of the farm is left under-pollinated."
+    },
+    {
+        question: "What does the BeeYield PLIP device measure?",
+        answer: "PLIP is BeeYield's cellular hive scale with 0.1 kg weight resolution, internal temperature and humidity, hive acoustics, and GPS—sending live data automatically to the BeeYield Dashboard."
+    },
+    {
+        question: "How do coverage maps and weather-adjusted bloom tracking help eliminate cold spots?",
+        answer: "Spatial overlays combine acoustic bee-visit data with live Open-Meteo microclimate forecasts to flag under-visited orchard zones and optimal flight windows. Growers can reposition hives mid-season and time sprays around peak foraging."
+    },
+    {
+        question: "Where is BeeYield's In-Land Pollination Platform available?",
+        answer: "BeeYield operates out of Kibwezi in Makueni County, Kenya, supporting 140+ hives across 105+ acres with 21 live IoT units and measurable 9–18% yield lifts on partner orchards."
+    }
+];
+
 const InLandPollination = () => {
     const [activeInlandScreenIdx, setActiveInlandScreenIdx] = useState(0);
     const currentInlandScreen = INLAND_DASHBOARD_SCREENS[activeInlandScreenIdx];
@@ -263,16 +283,7 @@ const InLandPollination = () => {
                     { name: "Home", path: "/" },
                     { name: "In-Land Pollination", path: "/in-land-pollination" },
                 ]}
-                faqs={[
-                    {
-                        question: "What is In-Land Pollination?",
-                        answer: "In-Land Pollination tracks bee flight coverage, weather flight windows, and hive weight across your actual orchard blocks so no corner of the farm is left under-pollinated."
-                    },
-                    {
-                        question: "What does the BeeYield PLIP device measure?",
-                        answer: "PLIP is BeeYield's cellular hive scale with 0.1 kg weight resolution, internal temperature and humidity, hive acoustics, and GPS—sending live data automatically to the BeeYield Dashboard."
-                    }
-                ]}
+                faqs={PAGE_FAQS}
                 schema={{
                     "@context": "https://schema.org",
                     "@type": "SoftwareApplication",
@@ -815,6 +826,7 @@ const InLandPollination = () => {
                     </div>
                 </div>
             </section>
+            <PageFaqSection faqs={PAGE_FAQS} />
         </BeeYieldPageShell>
     );
 };

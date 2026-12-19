@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import Logo from "@/assets/Logo.png";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { AudienceSegmentsSection } from "@/components/AudienceSegmentsSection";
 import { GlobalPartnerNetworkSection } from "@/components/beeyield/GlobalPartnerNetworkSection";
@@ -249,6 +250,29 @@ const fadeUp = {
   transition: { duration: 0.6, ease: "easeOut" as const },
 };
 
+const PAGE_FAQS = [
+  {
+    question: "Who founded BeeYield and when did it start?",
+    answer:
+      "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva—starting with just 4 inherited hives on half an acre.",
+  },
+  {
+    question: "How big is BeeYield today?",
+    answer:
+      "Between 2020 and 2026, BeeYield grew from 4 hives to 140+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted.",
+  },
+  {
+    question: "Why did BeeYield pivot from honey-only to precision pollination in 2025?",
+    answer:
+      "In 2025, nearby pesticide spraying began killing BeeYield colonies. To protect African honey bees and help farmers achieve stronger yields, Timothy transitioned full time, launched precision pollination on July 28, 2025, and in 2026 partnered with Apisense and Intelligent Hives to deploy in-hive and in-land IoT monitoring.",
+  },
+  {
+    question: "What is BeeYield's mission for protecting African bees and beekeepers?",
+    answer:
+      "BeeYield's mission is to make beekeeping a sustainable, data-backed business worth staying in—pairing chemical-free apiaries, the 50/50 ethical honey harvest rule, live colony monitoring, and fair pollination income so both African honey bees and rural beekeepers thrive.",
+  },
+];
+
 const OurStory = () => {
   const [activeTimelineYear, setActiveTimelineYear] = useState<string | null>("2026");
   return (
@@ -263,16 +287,7 @@ const OurStory = () => {
           { name: "Home", path: "/" },
           { name: "Our Story", path: "/our-story" },
         ]}
-        faqs={[
-          {
-            question: "Who founded BeeYield and when did it start?",
-            answer: "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva—starting with just 4 inherited hives on half an acre."
-          },
-          {
-            question: "How big is BeeYield today?",
-            answer: "Between 2020 and 2026, BeeYield grew from 4 hives to 140+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted."
-          }
-        ]}
+        faqs={PAGE_FAQS}
       />
       {/* ═══════════════════════════════════════════════════════════════
           1. HERO — The Story Behind BeeYield
@@ -669,6 +684,7 @@ const OurStory = () => {
         </div>
       </section>
 
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };

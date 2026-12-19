@@ -18,6 +18,7 @@ import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import {
   FORM_CARD_CLASS,
@@ -34,6 +35,25 @@ const PARTNER_TYPES = [
   "Research & University",
   "Investor / ESG",
 ] as const;
+
+const PAGE_FAQS = [
+  {
+    question: "What is the BeeYield and Apisense partnership?",
+    answer: "Signed in June 2026, BeeYield is an official East African Global Field Partner of Apisense (Poland). Apisense supplies VitalSensor in-hive hardware and Biological Intelligence, while BeeYield deploys 20 Apisense devices in Kenyan hives alongside BeeYield's PLIP scale, Ceba AI, and HoneyTrace."
+  },
+  {
+    question: "How can farms, researchers, or hardware companies partner with BeeYield?",
+    answer: "Growers can host precision pollination colonies, researchers can co-validate bee health and crop yield studies in Makueni, and hardware or ESG partners can co-deploy IoT sensors and tree planting through our partner form."
+  },
+  {
+    question: "What does Intelligent Hives contribute to BeeYield's field network?",
+    answer: "Intelligent Hives supplies rugged precision beekeeping hardware including under-hive load-cell scales (up to 150 kg at 0.1 kg resolution), brood temperature and humidity sensors, solar-backed LTE-M / NB-IoT connectivity, and IP66 weather-resistant enclosures."
+  },
+  {
+    question: "How does BeeYield's Kenyan farmer network benefit from partner colonies?",
+    answer: "Across Kibwezi, Kibarani, and Kiunduani in Makueni County, partner farms host sensor-monitored hives across 105+ acres and 140+ hives—recording 9–18% observed yield lifts on mango, stronger fruit set on citrus and vegetables, and verified honey harvests of 843.0 kg across 423 batches."
+  }
+];
 
 const PollinationSolutions = () => {
   const { toast } = useToast();
@@ -114,16 +134,7 @@ const PollinationSolutions = () => {
           { name: "Home", path: "/" },
           { name: "Partners", path: "/partners" },
         ]}
-        faqs={[
-          {
-            question: "What is the BeeYield and Apisense partnership?",
-            answer: "Signed in June 2026, BeeYield is an official East African Global Field Partner of Apisense (Poland). Apisense supplies VitalSensor in-hive hardware and Biological Intelligence, while BeeYield deploys 20 Apisense devices in Kenyan hives alongside BeeYield's PLIP scale, Ceba AI, and HoneyTrace."
-          },
-          {
-            question: "How can farms, researchers, or hardware companies partner with BeeYield?",
-            answer: "Growers can host precision pollination colonies, researchers can co-validate bee health and crop yield studies in Makueni, and hardware or ESG partners can co-deploy IoT sensors and tree planting through our partner form."
-          }
-        ]}
+        faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "WebPage",
@@ -859,6 +870,7 @@ const PollinationSolutions = () => {
           </Button>
         </div>
       </section>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };

@@ -83,6 +83,16 @@ const STATIC_ROUTES = [
   { path: "/contact", changefreq: "monthly", priority: "0.6" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
+  // Programmatic SEO Hubs (PRD_SEO_02)
+  ...[
+    "mangoes", "avocados", "citrus", "sunflower", "maize",
+    "beans", "tomatoes", "onions", "sisal", "vegetables",
+  ].map((slug) => ({ path: `/crops/${slug}`, changefreq: "monthly", priority: "0.8" })),
+  ...[
+    "varroa-destructor", "american-foulbrood", "european-foulbrood", "chalkbrood",
+    "stonebrood", "nosema-ceranae", "small-hive-beetle", "wax-moth",
+    "deformed-wing-virus", "sacbrood-virus",
+  ].map((slug) => ({ path: `/diseases/${slug}`, changefreq: "monthly", priority: "0.8" })),
 ];
 
 async function loadBlogPosts() {

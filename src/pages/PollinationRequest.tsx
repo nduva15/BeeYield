@@ -11,6 +11,7 @@ import { Calendar, Loader2, MapPin, Send, Sprout } from "lucide-react";
 import { submitPollinationRequest, PollinationRequest as IPollinationRequest } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import {
   FORM_CARD_CLASS,
   FORM_INPUT_CLASS,
@@ -19,6 +20,25 @@ import {
   FORM_TEXTAREA_CLASS,
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
+
+const PAGE_FAQS = [
+  {
+    question: "How far in advance should I book BeeYield pollination hives?",
+    answer: "Submit your crop, acreage, and expected bloom window 3 to 6 weeks before flowering so our team can inspect, grade, and stage strong colonies ready for 10–15% bloom delivery."
+  },
+  {
+    question: "What information do growers need to submit a pollination request?",
+    answer: "Provide your contact details, farm name and location, crop type (such as mango, citrus, oranges, beans, sunflower, maize, or vegetables), total acreage to pollinate, and your preferred pollination start date."
+  },
+  {
+    question: "Why does BeeYield use frames-per-acre instead of a flat hive box count?",
+    answer: "Box counts do not reflect true colony strength. Grading active frames of bees lets BeeYield match exact pollination power to your crop and acreage so you pay for real foraging strength rather than empty supers."
+  },
+  {
+    question: "What happens after I submit my pollination booking request?",
+    answer: "Our Kibwezi field team reviews your crop plan and contacts you within 24 hours to confirm colony availability from our 140+ hive network across 105+ acres, deployment timing, and sensor-verified monitoring options."
+  }
+];
 
 const PollinationRequest = () => {
   const { toast } = useToast();
@@ -121,12 +141,7 @@ const PollinationRequest = () => {
           { name: "Home", path: "/" },
           { name: "Request Pollination", path: "/pollination-request" },
         ]}
-        faqs={[
-          {
-            question: "How far in advance should I book BeeYield pollination hives?",
-            answer: "Submit your crop, acreage, and expected bloom window 3 to 6 weeks before flowering so our team can inspect, grade, and stage strong colonies ready for 10–15% bloom delivery."
-          }
-        ]}
+        faqs={PAGE_FAQS}
       />
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-3xl">
@@ -326,6 +341,7 @@ const PollinationRequest = () => {
           </Card>
         </div>
       </div>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };

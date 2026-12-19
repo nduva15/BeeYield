@@ -83,6 +83,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/crops/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/diseases/:slug",
+      "destination": "/index.html"
+    },
+    {
       "source": "/trace/:code",
       "destination": "/index.html"
     },

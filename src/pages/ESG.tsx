@@ -27,6 +27,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import type { ImpactLiveStats } from "@/lib/impact-report";
 import beeyieldService from "@/services/beeyieldService";
@@ -64,6 +65,29 @@ const FUTURE_2030_TARGETS = [
     pillar: "Social & Farmer Prosperity",
     description:
       "Partner with 200+ rural beekeepers, youth nurseries, and commercial farms through fair pollination and 50/50 honey commerce.",
+  },
+];
+
+const PAGE_FAQS = [
+  {
+    question: "How does BeeYield verify its Environmental, Social, and Governance (ESG) metrics?",
+    answer:
+      "Every BeeYield ESG figure ties directly to logged field records: 140+ managed hives, 21 live IoT sensors, 423 QR-traced honey batches under the 50/50 harvest rule, 105+ pollinated acres, and 2,500+ planted native trees in Makueni County.",
+  },
+  {
+    question: "Which UN Sustainable Development Goals (SDGs) does BeeYield align with?",
+    answer:
+      "BeeYield aligns directly with 8 UN SDGs: SDG 1 (No Poverty), SDG 2 (Zero Hunger), SDG 6 (Clean Water & Sanitation), SDG 7 (Affordable & Clean Energy), SDG 8 (Decent Work & Economic Growth), SDG 13 (Climate Action), SDG 15 (Life on Land), and SDG 17 (Partnerships for the Goals).",
+  },
+  {
+    question: "What is BeeYield's 50/50 Ethical Harvest Rule?",
+    answer:
+      "Under the 50/50 Ethical Harvest Rule, BeeYield harvests only half of the honey from a colony and leaves the other 50% inside the hive so African honey bees stay nourished and resilient through dry seasons.",
+  },
+  {
+    question: "How do BeeYield's native forage trees support carbon removal and ESG reporting?",
+    answer:
+      "Through Project Panda Miti, BeeYield has established 2,500+ drought-hardy native trees toward a 45,000-tree goal in Kibwezi and Makueni County—sequestering an estimated 3.0 tons of CO₂ per year, cooling apiary microclimates by up to 6 °C, and supplying overlapping bee forage.",
   },
 ];
 
@@ -228,12 +252,7 @@ const ESG = () => {
           { name: "Home", path: "/" },
           { name: "ESG & Commitments", path: "/esg" },
         ]}
-        faqs={[
-          {
-            question: "How does BeeYield verify its Environmental, Social, and Governance (ESG) metrics?",
-            answer: "Every BeeYield ESG figure ties directly to logged field records: 140+ managed hives, 21 live IoT sensors, 423 QR-traced honey batches under the 50/50 harvest rule, 105+ pollinated acres, and 2,500+ planted native trees in Makueni County."
-          }
-        ]}
+        faqs={PAGE_FAQS}
       />
 
       {/* ═══ HERO ═══ */}
@@ -793,6 +812,7 @@ const ESG = () => {
         </div>
       </section>
 
+      <PageFaqSection faqs={PAGE_FAQS} />
       <ImpactReportModal
         open={reportModalOpen}
         onOpenChange={setReportModalOpen}

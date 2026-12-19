@@ -22,7 +22,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import {
   ShoppingCart,
   Star,
@@ -271,6 +272,29 @@ const ProductCard = memo(({
 
 ProductCard.displayName = "ProductCard";
 
+const PAGE_FAQS: SEOFaqItem[] = [
+  {
+    question: "Is BeeYield honey 100% pure, raw Kenyan honey?",
+    answer:
+      "Yes. BeeYield sells 100% pure, raw, unheated single-origin honey harvested in Kibwezi and Makueni County, Kenya. Every batch is cold-extracted below 35 °C with natural moisture verified below 18% and zero added sugar, syrup, or artificial dilution.",
+  },
+  {
+    question: "How do I verify my jar of honey with HoneyTrace QR?",
+    answer:
+      "Every sealed BeeYield honey jar carries a unique QR batch code. Scan the code or enter it on the Verify or Traceability page to view the hive origin, floral source, harvest date, moisture reading, and 50/50 bee-first reserve record—no app download required.",
+  },
+  {
+    question: "What payment methods does the BeeYield Shop accept?",
+    answer:
+      "The BeeYield Official Store accepts M-Pesa and credit cards in KES (with USD supported as listed). You can check live stock availability, select jar sizes or editions, and complete checkout directly online.",
+  },
+  {
+    question: "What else can I buy besides traceable honey?",
+    answer:
+      "Alongside traceable honey jars, the BeeYield Shop includes Sensors & Tech (in-hive monitoring equipment and precision hardware) and Bee Academy (educational beekeeping resources).",
+  },
+];
+
 const Shop = () => {
   const navigate = useNavigate();
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
@@ -469,6 +493,7 @@ const Shop = () => {
         keywords="shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
         image="/images/products/beeyield_honey_500g.png"
+        faqs={PAGE_FAQS}
         breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "Traceable Honey", path: "/honey" },
@@ -1063,6 +1088,8 @@ const Shop = () => {
           </Dialog>
         );
       })()}
+
+      <PageFaqSection faqs={PAGE_FAQS} />
 
       {/* Sticky Bottom Cart & Checkout Bar (accessible while browsing Shop) */}
       {totalItems > 0 && (

@@ -20,6 +20,12 @@ const STATIC_ROUTES = [
     '/pollination-services', '/precision-pollination', '/pollination-solutions', '/partners',
     '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
     '/contact', '/traceability', '/verify', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
+    // Programmatic SEO Hubs (PRD_SEO_02)
+    '/crops/mangoes', '/crops/avocados', '/crops/citrus', '/crops/sunflower', '/crops/maize',
+    '/crops/beans', '/crops/tomatoes', '/crops/onions', '/crops/sisal', '/crops/vegetables',
+    '/diseases/varroa-destructor', '/diseases/american-foulbrood', '/diseases/european-foulbrood',
+    '/diseases/chalkbrood', '/diseases/stonebrood', '/diseases/nosema-ceranae',
+    '/diseases/small-hive-beetle', '/diseases/wax-moth', '/diseases/deformed-wing-virus', '/diseases/sacbrood-virus',
 ];
 
 async function resolveAllRoutes() {

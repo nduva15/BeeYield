@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { submitContactForm } from "@/services/contactService";
 import {
   FORM_CARD_CLASS,
@@ -271,6 +272,29 @@ const MILESTONES = [
   },
 ];
 
+const PAGE_FAQS = [
+  {
+    question: "What problem does Project Panda Miti solve?",
+    answer:
+      "Deforestation and long dry seasons in Makueni County leave bees without shade or nectar, triggering colony starvation and absconding. Project Panda Miti plants 45,000 drought-hardy native trees (2,500+ planted so far) to restore year-round forage and cool apiaries.",
+  },
+  {
+    question: "How many trees has Project Panda Miti planted toward its 45,000-tree goal?",
+    answer:
+      "BeeYield has established 2,500+ native dryland trees in Phase 1 (5.6% of the 45,000-tree target) across Kibwezi and Makueni corridors, currently offsetting an estimated 3.0 tons of CO₂ per year and cooling apiary surfaces by up to 6 °C.",
+  },
+  {
+    question: "Which native bee-forage tree species are planted in Makueni County?",
+    answer:
+      "Project Panda Miti plants 100% native, drought-adapted species with overlapping bloom calendars, including Acacia tortilis & Acacia senegal, Melia volkensii (Mukau), Moringa oleifera, Adansonia digitata (African Baobab), Tamarindus indica (Tamarind), and Balanites aegyptiaca (Desert Date).",
+  },
+  {
+    question: "How can partners and individuals support Project Panda Miti?",
+    answer:
+      "Supporters and corporate partners can pledge native seedlings directly on the Panda Miti page—at a benchmark of KES 250 per seedling for nursery propagation and field care—tended by local youth and women nurseries around Kibwezi and Makueni apiaries.",
+  },
+];
+
 export default function PandaMitiPage() {
   const [pledgeTrees, setPledgeTrees] = useState<number>(10);
   const [donorName, setDonorName] = useState("");
@@ -343,12 +367,7 @@ export default function PandaMitiPage() {
           { name: "Home", path: "/" },
           { name: "Project Panda Miti", path: "/panda-miti" },
         ]}
-        faqs={[
-          {
-            question: "What problem does Project Panda Miti solve?",
-            answer: "Deforestation and long dry seasons in Makueni County leave bees without shade or nectar, triggering colony starvation and absconding. Project Panda Miti plants 45,000 drought-hardy native trees (2,500+ planted so far) to restore year-round forage and cool apiaries."
-          }
-        ]}
+        faqs={PAGE_FAQS}
       />
 
       {/* Hero Section */}
@@ -1060,6 +1079,7 @@ export default function PandaMitiPage() {
           </div>
         </div>
       </section>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 }

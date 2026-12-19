@@ -33,7 +33,8 @@ import {
 import { BLOG_POSTS } from "@/data/blogPosts";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { HowWeDoItSection } from "@/components/media/HowWeDoItSection";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { cn } from "@/lib/utils";
 
 type MediaTab = "bee" | "honey";
@@ -525,6 +526,29 @@ const CATEGORY_FILTERS: { id: FieldCategory; label: string }[] = [
   { id: "dashboards", label: "Dashboards & Ceba AI" },
 ];
 
+const PAGE_FAQS: SEOFaqItem[] = [
+  {
+    question: "Are the photos on BeeYield's Media page real field assets from Makueni County?",
+    answer:
+      "Yes. All field media showcases real BeeYield operations in Kibwezi and Makueni County, Kenya—including 20 live Apisense VitalSensor in-hive devices, 1 PLIP in-land station with Intelligent Hives load-cell scales, solar LTE gateways, 140+ QR-tagged hives, partner mango and citrus orchards, and Ceba AI dashboards.",
+  },
+  {
+    question: "How does BeeYield verify its field hardware and honey traceability media?",
+    answer:
+      "BeeYield pairs biocompatible in-hive sensors from Apisense (Poland) and load-cell scales from Intelligent Hives (Poland) with BeeYield Cloud and Ceba AI. Honey batches are cold-extracted below 35 °C with moisture below 18%, harvested under the 50/50 bee-first rule, and linked to scannable QR batch codes you can verify online.",
+  },
+  {
+    question: "How can journalists or partners send press and media inquiries?",
+    answer:
+      "Journalists, researchers, and prospective partners can reach out via the BeeYield Contact page or email timothy@beeyield.com for interviews, field verification details, and press materials from Makueni County.",
+  },
+  {
+    question: "Can I license or republish BeeYield field photography?",
+    answer:
+      "Yes, BeeYield welcomes responsible editorial and educational use with proper attribution. Please contact BeeYield before republishing or licensing field photography, hardware images, or dashboard screenshots for commercial or press use.",
+  },
+];
+
 const Media: React.FC = () => {
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
@@ -589,6 +613,7 @@ const Media: React.FC = () => {
         keywords="BeeYield media, Makueni County pollination, Apisense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
         image="/images/story/apisense-bees-closeup-2.png"
+        faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "ImageGallery",
@@ -1708,6 +1733,7 @@ const Media: React.FC = () => {
           </div>
         </div>
       </section>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };

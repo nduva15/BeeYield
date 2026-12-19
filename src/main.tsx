@@ -136,8 +136,10 @@ const PrecisionPollination = lazy(() => retryLazyImport(() => import('@/pages/Pr
 const PollinationSolutions = lazy(() => retryLazyImport(() => import('@/pages/PollinationSolutions')))
 const InLandPollination = lazy(() => retryLazyImport(() => import('@/pages/InLandPollinationPlatform')))
 const CropsWePollinate = lazy(() => retryLazyImport(() => import('@/pages/CropsWePollinate')))
+const CropPollinationGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/CropPollinationGuide')))
 const PollinationRequest = lazy(() => retryLazyImport(() => import('@/pages/PollinationRequest')))
 const Diseases = lazy(() => retryLazyImport(() => import('@/pages/Diseases')))
+const DiseaseGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/DiseaseGuide')))
 const Media = lazy(() => retryLazyImport(() => import('@/pages/Media')))
 const BeeYieldDashboard = lazy(() => retryLazyImport(() => import('@/pages/BeeYieldDashboard')))
 const BeeCalculatorSuite = lazy(() => retryLazyImport(() => import('@/pages/BeeCalculatorSuite')))
@@ -266,8 +268,10 @@ root.render(
                                                         <Route path="/partners" element={<PollinationSolutions />} />
                                                         <Route path="/in-land-pollination" element={<InLandPollination />} />
                                                         <Route path="/crops-we-pollinate" element={<CropsWePollinate />} />
+                                                        <Route path="/crops/:slug" element={<CropPollinationGuide />} />
                                                         <Route path="/pollination-request" element={<PollinationRequest />} />
                                                         <Route path="/diseases" element={<Diseases />} />
+                                                        <Route path="/diseases/:slug" element={<DiseaseGuide />} />
                                                         <Route path="/media" element={<Media />} />
                                                         <Route path="/whatsapp" element={<WhatsAppOnboarding />} />
                                                         <Route path="/shared-run/:id" element={<SharedRun />} />

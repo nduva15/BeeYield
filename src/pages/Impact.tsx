@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
   IMPACT_PROBLEM_PILLARS,
@@ -35,6 +36,29 @@ const IMPACT_IMAGES = {
   canopyLogHive: '/images/apiary/beeyield-apiary-04.jpg',
   beekeeperInspection: '/images/apiary/beeyield-apiary-41.jpg',
 };
+
+const PAGE_FAQS = [
+  {
+    question: "What measurable impact has BeeYield delivered from 2020 to 2026?",
+    answer:
+      "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 140+ managed hives, pollinated 105+ farm acres across 7 crops with 9–18% observed yield lift, trained 50+ farmers and beekeepers, deployed 21 live IoT units, and planted 2,500+ native trees under Project Panda Miti.",
+  },
+  {
+    question: "How does BeeYield measure crop pollination lift in Makueni County?",
+    answer:
+      "Across 105+ pollinated acres of mango, citrus, sunflower, beans, maize, vegetables, and agroforestry blocks, BeeYield uses calibrated hives-per-acre placement and field tracking—recording a 9–18% observed yield lift for partner farms.",
+  },
+  {
+    question: "What IoT hardware powers BeeYield's live impact tracking?",
+    answer:
+      "Through official partnerships with Apisense and Intelligent Hives (Poland), BeeYield operates 21 live IoT devices in the field (20 Apisense in-hive devices monitoring temperature, humidity, and acoustics plus 1 PLIP in-land field station), alongside solar LTE gateways with offline buffering.",
+  },
+  {
+    question: "How does BeeYield support local farmers and reforestation?",
+    answer:
+      "BeeYield has trained 50+ local farmers and beekeepers in modern beekeeping and pollinator-safe practices, and has planted 2,500+ native dryland trees toward a 45,000-tree goal under Project Panda Miti—offsetting an estimated 3.0 tons of CO₂ per year.",
+  },
+];
 
 const Impact = () => {
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -68,12 +92,7 @@ const Impact = () => {
           { name: "Home", path: "/" },
           { name: "Impact Report", path: "/impact" },
         ]}
-        faqs={[
-          {
-            question: "What measurable impact has BeeYield delivered from 2020 to 2026?",
-            answer: "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 140+ managed hives, pollinated 105+ farm acres across 7 crops with 9–18% observed yield lift, trained 50+ farmers and beekeepers, deployed 21 live IoT units, and planted 2,500+ native trees under Project Panda Miti."
-          }
-        ]}
+        faqs={PAGE_FAQS}
       />
 
       {/* ═══════════════════════════════════════════════════════════════
@@ -391,6 +410,7 @@ const Impact = () => {
         </div>
       </section>
 
+      <PageFaqSection faqs={PAGE_FAQS} />
       <ImpactReportModal open={reportModalOpen} onOpenChange={setReportModalOpen} liveStats={liveStats} />
     </BeeYieldPageShell>
   );

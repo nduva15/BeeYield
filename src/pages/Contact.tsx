@@ -21,6 +21,7 @@ import {
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import {
   FORM_CARD_CLASS,
   FORM_INPUT_CLASS,
@@ -29,6 +30,25 @@ import {
   FORM_TEXTAREA_CLASS,
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
+
+const PAGE_FAQS = [
+  {
+    question: "How can I reach BeeYield's headquarters in Kibwezi, Kenya?",
+    answer: "Contact BeeYield's Kibwezi HQ in Makueni County, Kenya by emailing info@beeyield.com, calling +254 742 004 187, or submitting an inquiry through any tab on this page."
+  },
+  {
+    question: "How quickly does BeeYield respond to inquiries?",
+    answer: "Our team responds to quick messages, pollination quotes, honey orders, and partnership inquiries at our earliest convenience—typically within 24 hours for booking requests."
+  },
+  {
+    question: "How do I inquire about commercial pollination or pure honey orders?",
+    answer: "Use the Grower Inquiries tab for commercial pollination across mango, citrus, avocado, and field crops (140+ hives serving 105+ acres with 9–18% yield lifts), or email info@beeyield.com for traceable pure honey batches (843.0 kg / 423 batches recorded)."
+  },
+  {
+    question: "Can beekeepers or researchers contact BeeYield about hive sensors and partnerships?",
+    answer: "Yes. Select the Beekeeper Inquiries or Diseases Inquiry tab to ask about our 21 live IoT units, PLIP hive scales, disease monitoring, or collaboration with our Makueni County apiary network."
+  }
+];
 
 const Contact = () => {
   const { toast } = useToast();
@@ -225,6 +245,7 @@ const Contact = () => {
           { name: "Home", path: "/" },
           { name: "Contact", path: "/contact" },
         ]}
+        faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "LocalBusiness",
@@ -779,6 +800,7 @@ const Contact = () => {
         </div>
 
       </div>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };

@@ -27,12 +27,36 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { cn } from "@/lib/utils";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import LOGO from "@/assets/Logo.png";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
+
+const PAGE_FAQS: SEOFaqItem[] = [
+    {
+        question: "Who leads BeeYield?",
+        answer:
+            "BeeYield is led by three co-founders: Timothy Nduva (CEO & Co-Founder), Carole Mumbe (Co-Founder & Chief Operating Officer), and Agatha Ndinda (Co-Founder & Chief Technology Officer). Together they guide a multidisciplinary team of beekeepers, engineers, data scientists, programmers, researchers, and agriculturalists.",
+    },
+    {
+        question: "How did BeeYield start in Kibwezi, Makueni County?",
+        answer:
+            "Timothy Nduva started BeeYield in December 2020 with 4 traditional log hives inherited from his father in Kibwezi, Makueni County. His sisters Agatha and Carole joined in 2022, and the team has since expanded to 140+ modern hives, 21+ live IoT stations, and 105+ pollinated acres across Makueni County.",
+    },
+    {
+        question: "What does the BeeYield Kibwezi field team do?",
+        answer:
+            "The Kibwezi field team handles frontline apiary stewardship using protective gear tailored for African honeybees (Apis mellifera scutellata). They inspect colony health, maintain predator barriers and anti-termite stands, operate modern Langstroth hives with IoT sensors, and manage ethical honey harvesting.",
+    },
+    {
+        question: "How can I partner with or join the BeeYield team?",
+        answer:
+            "You can connect with BeeYield leadership via LinkedIn or email (timothy@beeyield.com for executive inquiries), explore partnership opportunities on our Partners page, or apply for open roles in Kenya directly on the Careers page.",
+    },
+];
 
 const Team = () => {
     const [selectedMember, setSelectedMember] = useState<any | null>(null);
@@ -180,6 +204,7 @@ const Team = () => {
                 description="Meet the agronomists, apiary stewards, and engineers at BeeYield developing precision pollination models, in-hive monitoring, and protecting bees across Africa."
                 keywords="protecting bees, precision pollination, apiary, bees, hives per acre model, in hive pollination, in land pollination, BeeYield team, Kenya agriculture experts"
                 url="/team"
+                faqs={PAGE_FAQS}
                 breadcrumbs={[
                     { name: "Home", path: "/" },
                     { name: "About BeeYield", path: "/about" },
@@ -827,6 +852,7 @@ const Team = () => {
                     </AnimatePresence>
                 </DialogContent>
             </Dialog>
+            <PageFaqSection faqs={PAGE_FAQS} />
         </BeeYieldPageShell>
     );
 };

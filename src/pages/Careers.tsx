@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { submitCareerApplication } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import {
   FORM_CARD_CLASS,
@@ -33,6 +34,29 @@ interface Job {
   is_active: boolean;
   posted_at: string;
 }
+
+const PAGE_FAQS: SEOFaqItem[] = [
+  {
+    question: "Where are BeeYield roles located?",
+    answer:
+      "BeeYield careers are currently available only in Kenya, centered around our field operations in Makueni County (Kibwezi). Each job listing specifies whether a role is on-site, hybrid, or remote within Kenya.",
+  },
+  {
+    question: "What kind of work do teams do at BeeYield?",
+    answer:
+      "BeeYield combines ag-tech engineering with hands-on apiculture. Teams work on sensor-verified precision pollination, in-hive IoT monitoring data, colony health analytics and AI, mobile beekeeping tools, and QR-traceable honey supply chains.",
+  },
+  {
+    question: "How do I apply for an open position at BeeYield?",
+    answer:
+      "Select any active role on this page to view its details and requirements, then complete the application form with your full name, email, phone number, optional LinkedIn URL, and a PDF resume (maximum 5 MB).",
+  },
+  {
+    question: "What if there are no open positions listed right now?",
+    answer:
+      "Active roles are loaded live from BeeYield's hiring board. If no openings are listed right now, check back regularly as we grow in Makueni County, or follow updates on The Buzz Blog.",
+  },
+];
 
 const Careers = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -140,6 +164,7 @@ const Careers = () => {
       title="Careers in Precision Pollination & AgTech"
       description="Join BeeYield in Kenya to build sensor-verified precision pollination, bee health AI, and traceable honey supply chains."
       url="/careers"
+      faqs={PAGE_FAQS}
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "About BeeYield", path: "/about" },
@@ -545,6 +570,7 @@ const Careers = () => {
           </div>
         </div>
       </section>
+      <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );
 };
