@@ -271,7 +271,12 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     phone: user.phone || null,
     country: null
   } : null);
-  const signOut = globalAuth?.signOut || localAuth?.signOut || (async () => {});
+  const globalSignOut = globalAuth?.signOut;
+  const localSignOut = localAuth?.signOut;
+  const signOut = useCallback(async () => {
+    const fn = globalSignOut || localSignOut;
+    if (fn) await fn();
+  }, [globalSignOut, localSignOut]);
   const navigate = useNavigate();
 
   // Conversation state
