@@ -584,7 +584,8 @@ class BayesianLogOddsFuser:
             and math.isfinite(e.probability)
         )
         fused_logit = prior_logit
-        active: List[Tuple[ModalityEvidence, float]] = []
+        active: List[ModalityEvidence] = []
+        active_llrs: List[float] = []
         effective_weight = 0.0
         block_llrs: Dict[str, float] = {}
         unblocked_llr = 0.0
@@ -621,7 +622,8 @@ class BayesianLogOddsFuser:
             else:
                 unblocked_llr += delta_llr
             effective_weight += ev.weight * q
-            active.append((ev, _sigmoid(llr_raw) if raw_source_prior is not None else p))
+            active.append(ev)
+            active_llrs.append(llr_raw)
 
         if block_tempering is not None:
             for blk, (tau_g, max_abs_llr_g) in block_tempering.items():
@@ -644,8 +646,8 @@ class BayesianLogOddsFuser:
 
         fused_prob = _sigmoid(fused_logit)
 
-        if len(active) >= 2:
-            probs = [p_disp for _, p_disp in active]
+        if len(active) >= 2 and any(abs(val) > 1e-6 for val in active_llrs):
+            probs = [min(max(e.probability, 0.0), 1.0) for e in active]
             disagreement = float(max(probs) - min(probs))
         else:
             disagreement = 0.0
@@ -658,7 +660,7 @@ class BayesianLogOddsFuser:
 
         return BayesianFusionResult(
             fused_prob=fused_prob,
-            active_modalities=tuple(e.name for e, _ in active),
+            active_modalities=tuple(e.name for e in active),
             disagreement_score=disagreement,
             effective_weight_ratio=float(min(weight_ratio, 1.0)),
         )
