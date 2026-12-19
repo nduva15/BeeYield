@@ -1738,6 +1738,39 @@ async def send_whatsapp_template(
             await http_client.aclose()
 
 
+_MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+_MAX_IMAGE_CAPTION_CHARS = 1024
+_ALLOWED_UPLOAD_IMAGE_MIME_TYPES = frozenset({"image/jpeg", "image/png"})
+
+
+async def _upload_meta_media(
+    http_client: httpx.AsyncClient,
+    *,
+    api_ver: str,
+    phone_id: str,
+    token: str,
+    media_bytes: bytes,
+    mime_type: str,
+    filename: str,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Upload binary media to Meta WhatsApp Cloud API; returns `(media_id, error)`."""
+    upload_url = f"https://graph.facebook.com/{api_ver}/{phone_id}/media"
+    auth_headers = {"Authorization": f"Bearer {token}"}
+    up_resp = await http_client.post(
+        upload_url,
+        headers=auth_headers,
+        data={"messaging_product": "whatsapp", "type": mime_type},
+        files={"file": (filename, media_bytes, mime_type)},
+    )
+    if up_resp.status_code >= 400:
+        return None, f"Meta media upload HTTP {up_resp.status_code}"
+    up_data = up_resp.json() if up_resp.content else {}
+    media_id = str(up_data.get("id") or "").strip() if isinstance(up_data, dict) else ""
+    if not media_id:
+        return None, "Meta media upload did not return an id"
+    return media_id, None
+
+
 async def send_whatsapp_audio(
     phone_e164: str,
     audio_url: Optional[str] = None,
@@ -1841,26 +1874,16 @@ async def send_whatsapp_audio(
         audio_payload: Dict[str, Any]
 
         if audio_bytes and not clean_url:
-            upload_url = f"https://graph.facebook.com/{api_ver}/{phone_id}/media"
             filename = _guess_media_filename(clean_mime, "audio")
-            up_resp = await http_client.post(
-                upload_url,
-                headers=auth_headers,
-                data={"messaging_product": "whatsapp", "type": clean_mime},
-                files={"file": (filename, audio_bytes, clean_mime)},
+            media_id, up_err = await _upload_meta_media(
+                http_client,
+                api_ver=api_ver,
+                phone_id=phone_id,
+                token=token,
+                media_bytes=audio_bytes,
+                mime_type=clean_mime,
+                filename=filename,
             )
-            if up_resp.status_code >= 400:
-                return {
-                    "ok": False,
-                    "sent": False,
-                    "provider": "meta_cloud",
-                    "status": "failed",
-                    "phone_e164": phone,
-                    "type": "audio",
-                    "error": f"Meta media upload HTTP {up_resp.status_code}",
-                }
-            up_data = up_resp.json() if up_resp.content else {}
-            media_id = str(up_data.get("id") or "").strip() if isinstance(up_data, dict) else ""
             if not media_id:
                 return {
                     "ok": False,
@@ -1869,7 +1892,7 @@ async def send_whatsapp_audio(
                     "status": "failed",
                     "phone_e164": phone,
                     "type": "audio",
-                    "error": "Meta media upload did not return an id",
+                    "error": up_err or "Meta media upload failed",
                 }
             audio_payload = {"id": media_id}
         else:
@@ -1922,6 +1945,223 @@ async def send_whatsapp_audio(
             "phone_e164": phone,
             "type": "audio",
             "error": "Upstream WhatsApp audio delivery failed",
+        }
+    finally:
+        if owns_client:
+            await http_client.aclose()
+
+
+async def send_whatsapp_image(
+    phone_e164: str,
+    image_bytes: Optional[bytes] = None,
+    image_url: Optional[str] = None,
+    mime_type: str = "image/jpeg",
+    caption: str = "",
+    client: Optional[httpx.AsyncClient] = None,
+) -> Dict[str, Any]:
+    """Send an image message (e.g. FrameSense overlay) via Meta Cloud API, Twilio (URL), or dry_run."""
+    phone = normalize_whatsapp_phone(phone_e164)
+    provider_info = detect_whatsapp_provider()
+    provider = provider_info["provider"]
+    clean_mime = (mime_type or "image/jpeg").split(";")[0].strip().lower() or "image/jpeg"
+    clean_url = (image_url or "").strip() or None
+    clean_caption = (caption or "").strip()[:_MAX_IMAGE_CAPTION_CHARS]
+
+    if not phone:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "type": "image",
+            "error": "Invalid E.164 phone number",
+        }
+    if not clean_url and not image_bytes:
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "type": "image",
+            "error": "image_url or image_bytes is required",
+        }
+    if image_bytes is not None and not clean_url:
+        if len(image_bytes) > _MAX_IMAGE_UPLOAD_BYTES:
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": provider,
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "image",
+                "error": f"Image size ({len(image_bytes)} bytes) exceeds 5 MB WhatsApp limit",
+            }
+        if clean_mime not in _ALLOWED_UPLOAD_IMAGE_MIME_TYPES:
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": provider,
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "image",
+                "error": f"Unsupported image MIME type: {clean_mime}",
+            }
+
+    if provider == "dry_run":
+        return {
+            "ok": True,
+            "sent": False,
+            "dry_run": True,
+            "provider": "dry_run",
+            "status": "dry_run",
+            "phone_e164": phone,
+            "type": "image",
+            "image_url": clean_url,
+            "mime_type": clean_mime,
+            "caption": clean_caption,
+            "byte_length": len(image_bytes) if image_bytes else None,
+            "provider_message_id": None,
+        }
+
+    owns_client = client is None
+    http_client = client or httpx.AsyncClient(timeout=20.0)
+    try:
+        if provider == "twilio":
+            if not clean_url:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "twilio",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "image",
+                    "error": "Twilio WhatsApp image delivery requires a public image_url",
+                }
+            sid = (os.environ.get("TWILIO_ACCOUNT_SID") or "").strip()
+            token = (os.environ.get("TWILIO_AUTH_TOKEN") or "").strip()
+            tw_from = (os.environ.get("TWILIO_WHATSAPP_FROM") or "").strip()
+            if not tw_from.lower().startswith("whatsapp:"):
+                tw_from = f"whatsapp:{tw_from}"
+            url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
+            form_data: Dict[str, str] = {
+                "From": tw_from,
+                "To": f"whatsapp:{phone}",
+                "MediaUrl": clean_url,
+            }
+            if clean_caption:
+                form_data["Body"] = clean_caption
+            resp = await http_client.post(url, auth=(sid, token), data=form_data)
+            if resp.status_code >= 400:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "twilio",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "image",
+                    "error": f"Twilio API HTTP {resp.status_code}",
+                }
+            data = resp.json() if resp.content else {}
+            return {
+                "ok": True,
+                "sent": True,
+                "dry_run": False,
+                "provider": "twilio",
+                "status": "sent",
+                "phone_e164": phone,
+                "type": "image",
+                "image_url": clean_url,
+                "mime_type": clean_mime,
+                "caption": clean_caption,
+                "provider_message_id": str(data.get("sid")) if isinstance(data, dict) and data.get("sid") else None,
+            }
+
+        # Meta Cloud API
+        token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+        phone_id = provider_info["phone_number_id"]
+        api_ver = provider_info["api_version"]
+        auth_headers = {"Authorization": f"Bearer {token}"}
+        image_payload: Dict[str, Any]
+        uploaded_media_id: Optional[str] = None
+
+        if image_bytes and not clean_url:
+            filename = _guess_media_filename(clean_mime, "image")
+            media_id, up_err = await _upload_meta_media(
+                http_client,
+                api_ver=api_ver,
+                phone_id=phone_id,
+                token=token,
+                media_bytes=image_bytes,
+                mime_type=clean_mime,
+                filename=filename,
+            )
+            if not media_id:
+                return {
+                    "ok": False,
+                    "sent": False,
+                    "provider": "meta_cloud",
+                    "status": "failed",
+                    "phone_e164": phone,
+                    "type": "image",
+                    "error": up_err or "Meta media upload failed",
+                }
+            uploaded_media_id = media_id
+            image_payload = {"id": media_id}
+        else:
+            image_payload = {"link": clean_url}
+
+        if clean_caption:
+            image_payload["caption"] = clean_caption
+
+        msg_url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
+        resp = await http_client.post(
+            msg_url,
+            headers={**auth_headers, "Content-Type": "application/json"},
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": phone.lstrip("+"),
+                "type": "image",
+                "image": image_payload,
+            },
+        )
+        if resp.status_code >= 400:
+            return {
+                "ok": False,
+                "sent": False,
+                "provider": "meta_cloud",
+                "status": "failed",
+                "phone_e164": phone,
+                "type": "image",
+                "error": f"Meta Graph API HTTP {resp.status_code}",
+            }
+        data = resp.json() if resp.content else {}
+        msgs = data.get("messages") if isinstance(data, dict) else None
+        msg_id = str(msgs[0]["id"]) if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("id") else None
+        return {
+            "ok": True,
+            "sent": True,
+            "dry_run": False,
+            "provider": "meta_cloud",
+            "status": "sent",
+            "phone_e164": phone,
+            "type": "image",
+            "image_url": clean_url,
+            "media_id": uploaded_media_id,
+            "mime_type": clean_mime,
+            "caption": clean_caption,
+            "provider_message_id": msg_id,
+        }
+    except Exception as exc:
+        logger.warning("WhatsApp image send failed: %s", exc)
+        return {
+            "ok": False,
+            "sent": False,
+            "provider": provider,
+            "status": "failed",
+            "phone_e164": phone,
+            "type": "image",
+            "error": "Upstream WhatsApp image delivery failed",
         }
     finally:
         if owns_client:
@@ -4007,6 +4247,12 @@ async def _analyze_whatsapp_media(
                             )
                         except Exception as ep_exc:
                             logger.warning("Failed to record Varroa episode: %s", ep_exc)
+                overlay_image_bytes = analysis.pop("overlay_image_bytes", None)
+                overlay_mime_type = analysis.get("overlay_mime_type")
+                overlay_caption = analysis.get("overlay_caption")
+                resolution_mode = analysis.get("resolution_mode")
+                varroa_egg_confidence = analysis.get("varroa_egg_confidence")
+
                 escalated, escalation_id = await _maybe_auto_escalate(
                     m_type="image",
                     analysis_dict=analysis,
@@ -4027,7 +4273,7 @@ async def _analyze_whatsapp_media(
                 combined_summary = "\n\n".join(p for p in summary_parts if p) or "📸 *Hive Photo Scan Complete*."
                 chunks = format_for_whatsapp(combined_summary)
                 formatted = "\n\n".join(chunks) if chunks else combined_summary
-                return formatted, "hive_alert", f"beevision:{analysis.get('pipeline', 'edge')}", {
+                meta_out: Dict[str, Any] = {
                     "media_scan": True,
                     "media_type": "image",
                     "mime_type": resolved_mime,
@@ -4039,7 +4285,14 @@ async def _analyze_whatsapp_media(
                     "quick_reply_buttons": list(_IMAGE_DIAGNOSTIC_BUTTONS),
                     "escalated": escalated,
                     "escalation_id": escalation_id,
+                    "overlay_mime_type": overlay_mime_type,
+                    "overlay_caption": overlay_caption,
+                    "resolution_mode": resolution_mode,
+                    "varroa_egg_confidence": varroa_egg_confidence,
                 }
+                if overlay_image_bytes is not None:
+                    meta_out["overlay_image_bytes"] = overlay_image_bytes
+                return formatted, "hive_alert", f"beevision:{analysis.get('pipeline', 'edge')}", meta_out
             except Exception as exc:
                 logger.warning("WhatsApp multimodal image pipeline failed: %s", exc)
 
@@ -4788,6 +5041,19 @@ async def process_inbound_whatsapp_message(
                 lang=guest_lang,
                 caption=effective_text,
             )
+            guest_overlay_bytes = scan_meta.pop("overlay_image_bytes", None)
+            guest_overlay_mime = str(scan_meta.get("overlay_mime_type") or "image/jpeg")
+            guest_overlay_caption = str(scan_meta.get("overlay_caption") or "")
+            if guest_overlay_bytes:
+                try:
+                    await send_whatsapp_image(
+                        phone,
+                        image_bytes=guest_overlay_bytes,
+                        mime_type=guest_overlay_mime,
+                        caption=guest_overlay_caption,
+                    )
+                except Exception as ov_exc:
+                    logger.warning("Guest FrameSense overlay send failed: %s", ov_exc)
             guest_buttons = scan_meta.get("quick_reply_buttons")
             if isinstance(guest_buttons, list) and guest_buttons and scan_meta.get("media_type") == "image":
                 send_res = await send_whatsapp_interactive_buttons(phone, scan_reply, guest_buttons)
@@ -5445,6 +5711,9 @@ async def process_inbound_whatsapp_message(
                     reply_text = "\n\n".join(chunks) if chunks else raw_reply
                     outbound_cat = "ceba_chat"
 
+    linked_overlay_bytes = outbound_meta.pop("overlay_image_bytes", None)
+    linked_overlay_mime = str(outbound_meta.get("overlay_mime_type") or "image/jpeg")
+    linked_overlay_caption = str(outbound_meta.get("overlay_caption") or "")
     resolved_sensors_connected = bool((ctx or {}).get("sensors_connected", False))
     if _suppress_outbound_send:
         return {
@@ -5458,6 +5727,16 @@ async def process_inbound_whatsapp_message(
             "sensors_connected": resolved_sensors_connected,
         }
 
+    if linked_overlay_bytes:
+        try:
+            await send_whatsapp_image(
+                phone,
+                image_bytes=linked_overlay_bytes,
+                mime_type=linked_overlay_mime,
+                caption=linked_overlay_caption,
+            )
+        except Exception as ov_exc:
+            logger.warning("Linked FrameSense overlay send failed: %s", ov_exc)
     if outbound_buttons:
         delivery = await send_whatsapp_interactive_buttons(phone, reply_text, outbound_buttons)
     else:

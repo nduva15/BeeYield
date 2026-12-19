@@ -21,7 +21,7 @@ Implements:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 import math
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -84,6 +84,28 @@ class EventDecisionStatus(str, Enum):
     ACTIVE_LEARNING_QUEUE = "active_learning_queue"
 
 
+class TrackStage(str, Enum):
+    NONE = "none"
+    WATCH = "watch"
+    PREPARE = "prepare"
+    IMMINENT = "imminent"
+    DEPARTED = "departed"
+
+
+@dataclass
+class TrackAssessment:
+    """Independent parallel risk-tier assessment for swarm or absconding track."""
+
+    track: str  # "swarm" or "absconding"
+    stage: TrackStage
+    probability: float
+    pathway: str  # "prime_swarm" | "cast_swarm" | "dearth_absconding" | "disturbance_absconding" | "none"
+    active_modalities: List[str]
+    corroborated: bool
+    reasons: List[str]
+    action_playbook: str
+
+
 # ---------------------------------------------------------------------------
 # Input Signal Schemas (Calibrated Modalities & Raw Telemetry)
 # ---------------------------------------------------------------------------
@@ -111,6 +133,12 @@ class VisionObservation:
     queen_status: Optional[str] = None  # "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame"
     queen_confirmed_prob: Optional[float] = None
     queen_cell_count: int = 0
+    # Layer-2 comb composition & adult coverage metrics (optional, backward-compatible)
+    capped_brood_pct: Optional[float] = None
+    open_brood_pct: Optional[float] = None
+    nectar_cell_pct: Optional[float] = None
+    pollen_cell_pct: Optional[float] = None
+    bee_coverage_pct: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -126,6 +154,7 @@ class SoundObservation:
     robbing_agitation_600_2000hz_prob: float = 0.0
     robbing_z_score: float = 0.0
     absconding_agitation_prob: float = 0.0
+    low_freq_200hz_prob: float = 0.0  # 0..1 acoustic energy/probability rise near ~200 Hz
     is_daytime: bool = True
 
 
@@ -218,6 +247,8 @@ class FusionDecision:
     recommended_action: str
     evidence: Dict[str, object] = field(default_factory=dict)
     clinical_disclosure: Optional[str] = None
+    swarm_track: Optional[TrackAssessment] = None
+    absconding_track: Optional[TrackAssessment] = None
 
 
 # ---------------------------------------------------------------------------
@@ -670,6 +701,354 @@ class MultimodalFusionEngine:
         if ti <= 0.45:
             return 0.92
         return float(0.05 + (0.85 - ti) / 0.40 * 0.87)
+
+    @staticmethod
+    def _classify_swarm_track(
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+        weight: WeightPhenology,
+        swarm_fusion: BayesianFusionResult,
+        cast_fusion: BayesianFusionResult,
+        active_queen_cells: int,
+        decision_status: Optional[EventDecisionStatus] = None,
+        entrance: Optional[EntranceTrafficObservation] = None,
+    ) -> TrackAssessment:
+        """
+        Classifies the independent reproductive Swarm track into
+        NONE / WATCH / PREPARE / IMMINENT / DEPARTED.
+        """
+        prime_prob = float(swarm_fusion.fused_prob)
+        cast_prob = float(cast_fusion.fused_prob)
+        if cast_prob > prime_prob:
+            best_prob = cast_prob
+            best_pathway = "cast_swarm"
+            active_mods = list(cast_fusion.active_modalities)
+        else:
+            best_prob = prime_prob
+            best_pathway = "prime_swarm"
+            active_mods = list(swarm_fusion.active_modalities)
+
+        def _add_mod(name: str) -> None:
+            if name not in active_mods:
+                active_mods.append(name)
+
+        reasons: List[str] = []
+
+        piping_prob = (
+            max(sound.queen_tooting_prob, sound.queen_quacking_prob)
+            if sound.available
+            else 0.0
+        )
+        low_200hz = sound.low_freq_200hz_prob if sound.available else 0.0
+        swarm_500_600 = sound.prime_swarm_500_600hz_prob if sound.available else 0.0
+        ferrari_drop = thermal.available and thermal.ferrari_swarm_signature
+        bee_cov = (
+            vision.bee_coverage_pct
+            if (vision.available and vision.bee_coverage_pct is not None)
+            else None
+        )
+        exodus = weight.available and weight.sudden_exodus_detected
+        entrance_swarm = (
+            entrance is not None
+            and entrance.available
+            and (
+                entrance.behavior_state == "swarm_or_absconding_outflow"
+                or entrance.swarm_outflow_prob >= 0.70
+            )
+        )
+
+        # Collect descriptive reasons and supplemental active modalities
+        if low_200hz >= 0.50:
+            _add_mod("sound_200hz")
+            reasons.append(f"Pre-swarm ~200 Hz acoustic rise ({low_200hz:.2f})")
+        if swarm_500_600 >= 0.50:
+            _add_mod("sound")
+            reasons.append(f"Elevated 500-600 Hz swarm buzz ({swarm_500_600:.2f})")
+        if piping_prob >= 0.70:
+            _add_mod("sound")
+            reasons.append(f"Queen piping/tooting detected ({piping_prob:.2f})")
+            best_pathway = "cast_swarm"
+            best_prob = max(best_prob, piping_prob)
+        if ferrari_drop:
+            _add_mod("thermal")
+            reasons.append(
+                f"Ferrari thermal pre-swarm drop ({thermal.ferrari_swarm_temp_drop_c:.1f} C)"
+            )
+        if active_queen_cells >= 1:
+            _add_mod("vision_queen_cells")
+            reasons.append(f"{active_queen_cells} active queen cell(s) on comb")
+        if bee_cov is not None and bee_cov >= 80.0:
+            _add_mod("vision")
+            reasons.append(f"High adult bee coverage / crowding ({bee_cov:.1f}%)")
+        if entrance_swarm:
+            _add_mod("entrance_traffic")
+            reasons.append("Elevated entrance swarm outflow")
+        if exodus:
+            _add_mod("weight")
+            reasons.append(
+                f"Sudden biomass drop ({weight.delta_60m_kg:.2f} kg / 60m)"
+            )
+
+        distinct_mod_count = len(active_mods)
+        corroborated = distinct_mod_count >= 2
+
+        # Stage precedence: DEPARTED > IMMINENT > PREPARE > WATCH > NONE
+        if exodus and (
+            decision_status == EventDecisionStatus.SWARM_DEPARTED
+            or best_prob >= 0.55
+            or swarm_500_600 >= 0.65
+            or ferrari_drop
+            or active_queen_cells >= 1
+            or entrance_swarm
+        ):
+            stage = TrackStage.DEPARTED
+            corroborated = True
+            best_prob = max(best_prob, 0.90)
+            playbook = (
+                "Swarm departed: inspect nearby branches and bait hives immediately, "
+                "then verify remaining queen cells and brood coverage."
+            )
+        elif (
+            piping_prob >= 0.70
+            or ferrari_drop
+            or (best_prob >= 0.80 and distinct_mod_count >= 2)
+        ):
+            stage = TrackStage.IMMINENT
+            corroborated = distinct_mod_count >= 2 or ferrari_drop or piping_prob >= 0.80
+            playbook = (
+                "Swarm imminent: split colony or add super immediately; "
+                "if cast-swarm piping is active, cull surplus queen cells within 24-48h."
+            )
+        elif (
+            best_prob >= 0.55
+            or (
+                active_queen_cells >= 1
+                and (low_200hz >= 0.45 or swarm_500_600 >= 0.45 or (bee_cov is not None and bee_cov >= 75.0))
+            )
+        ):
+            stage = TrackStage.PREPARE
+            playbook = (
+                "Swarm preparation underway: schedule daytime frame inspection, "
+                "prepare nucleus split equipment, and expand brood/super space."
+            )
+        elif (
+            low_200hz >= 0.50
+            or swarm_500_600 >= 0.50
+            or (bee_cov is not None and bee_cov >= 80.0)
+            or best_prob >= 0.25
+        ):
+            stage = TrackStage.WATCH
+            playbook = (
+                "Early swarm watch: monitor ~200 Hz / 500-600 Hz acoustics and "
+                "comb crowding closely over the next 48-72h; avoid unnecessary openings."
+            )
+        else:
+            stage = TrackStage.NONE
+            best_pathway = "none"
+            corroborated = False
+            playbook = "No swarm-track intervention required."
+
+        return TrackAssessment(
+            track="swarm",
+            stage=stage,
+            probability=round(float(min(max(best_prob, 0.0), 1.0)), 4),
+            pathway=best_pathway,
+            active_modalities=active_mods,
+            corroborated=corroborated,
+            reasons=reasons,
+            action_playbook=playbook,
+        )
+
+    @staticmethod
+    def _classify_absconding_track(
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+        weight: WeightPhenology,
+        state: HivePersistenceState,
+        dearth_fusion: BayesianFusionResult,
+        dist_fusion: BayesianFusionResult,
+        pest_trigger: bool,
+        entrance: Optional[EntranceTrafficObservation] = None,
+    ) -> TrackAssessment:
+        """
+        Classifies the independent Absconding (A. m. scutellata dearth or
+        disturbance migration) track into NONE / WATCH / PREPARE / IMMINENT / DEPARTED.
+        """
+        dearth_prob = float(dearth_fusion.fused_prob)
+        dist_prob = float(dist_fusion.fused_prob)
+        if dist_prob > dearth_prob:
+            best_prob = dist_prob
+            best_pathway = "disturbance_absconding"
+            active_mods = list(dist_fusion.active_modalities)
+        else:
+            best_prob = dearth_prob
+            best_pathway = "dearth_absconding"
+            active_mods = list(dearth_fusion.active_modalities)
+
+        def _add_mod(name: str) -> None:
+            if name not in active_mods:
+                active_mods.append(name)
+
+        reasons: List[str] = []
+
+        neg_days = weight.negative_wcraw_days if weight.available else 0
+        exodus = weight.available and weight.sudden_exodus_detected
+        nectar_pct = (
+            vision.nectar_cell_pct
+            if (vision.available and vision.nectar_cell_pct is not None)
+            else None
+        )
+        open_brood_pct = (
+            vision.open_brood_pct
+            if (vision.available and vision.open_brood_pct is not None)
+            else None
+        )
+        nectar_low = nectar_pct is not None and nectar_pct < 15.0
+        open_brood_low = open_brood_pct is not None and open_brood_pct < 10.0
+
+        heat_stress = thermal.available and thermal.heat_stress_active
+        widening_ta = (
+            thermal.available
+            and (
+                (thermal.ta_internal_c >= 3.5)
+                or (
+                    thermal.thermoregulation_index is not None
+                    and thermal.thermoregulation_index < 0.72
+                )
+            )
+        )
+        thermal_abandonment = (
+            thermal.available
+            and thermal.thermoregulation_index is not None
+            and thermal.thermoregulation_index < 0.50
+            and state.low_ti_hours >= 24.0
+        )
+        abs_agitation = sound.absconding_agitation_prob if sound.available else 0.0
+        sustained_agitation = (
+            abs_agitation >= 0.70 or state.absconding_agitation_hours >= 24.0
+        )
+
+        # Collect reasons & active modalities
+        if neg_days >= 7:
+            _add_mod("weight_wcraw")
+            reasons.append(f"Negative WCRAW streak ({neg_days} days)")
+        if nectar_low:
+            _add_mod("vision")
+            reasons.append(f"Declining nectar stores ({nectar_pct:.1f}%)")
+        if open_brood_low:
+            _add_mod("vision")
+            reasons.append(f"Declining open brood ({open_brood_pct:.1f}%)")
+        if widening_ta:
+            _add_mod("thermal")
+            if thermal.thermoregulation_index is not None:
+                reasons.append(
+                    f"Weakened brood thermoregulation (TI={thermal.thermoregulation_index:.2f}, Ta={thermal.ta_internal_c:.1f} C)"
+                )
+            else:
+                reasons.append(
+                    f"Widening internal thermal amplitude (Ta={thermal.ta_internal_c:.1f} C)"
+                )
+        if heat_stress:
+            _add_mod("thermal_heat")
+            reasons.append(
+                f"Interior heat stress ({thermal.current_brood_temp_c:.1f} C >= 37.5 C)"
+            )
+            best_pathway = "disturbance_absconding"
+        if pest_trigger:
+            _add_mod("vision_pest")
+            reasons.append("Predator/ant/SHB disturbance detected")
+            best_pathway = "disturbance_absconding"
+        if sustained_agitation:
+            _add_mod("sound_restless")
+            reasons.append(
+                f"Sustained absconding agitation (prob={abs_agitation:.2f}, hrs={state.absconding_agitation_hours:.1f})"
+            )
+        if exodus:
+            _add_mod("weight")
+            reasons.append(
+                f"Sudden biomass drop ({weight.delta_60m_kg:.2f} kg / 60m)"
+            )
+
+        distinct_mod_count = len(active_mods)
+        corroborated = distinct_mod_count >= 2
+        dearth_stress_context = (
+            neg_days >= 7 or nectar_low or open_brood_low or sustained_agitation
+        )
+        disturbance_context = pest_trigger or heat_stress or thermal_abandonment
+
+        # Stage precedence: DEPARTED > IMMINENT > PREPARE > WATCH > NONE
+        if exodus and (dearth_stress_context or disturbance_context or best_prob >= 0.55):
+            stage = TrackStage.DEPARTED
+            corroborated = True
+            best_prob = max(best_prob, 0.90)
+            if disturbance_context:
+                best_pathway = "disturbance_absconding"
+            else:
+                best_pathway = "dearth_absconding"
+            playbook = (
+                "Colony absconding departure detected: secure empty comb against wax moth/SHB, "
+                "remediate predators/heat exposure, and log cause for apiary mitigation."
+            )
+        elif (
+            (best_prob >= 0.80 and distinct_mod_count >= 2)
+            or pest_trigger
+            or (heat_stress and abs_agitation >= 0.65)
+            or thermal_abandonment
+        ):
+            stage = TrackStage.IMMINENT
+            corroborated = distinct_mod_count >= 2 or pest_trigger or heat_stress
+            if dist_prob >= dearth_prob or pest_trigger or heat_stress:
+                best_pathway = "disturbance_absconding"
+            else:
+                best_pathway = "dearth_absconding"
+            playbook = (
+                "Absconding imminent: do NOT open the brood box unnecessarily. "
+                "Grease ant guards, add canopy shade and clean water, and narrow entrance."
+            )
+        elif (
+            best_prob >= 0.55
+            or (neg_days >= 14 and (nectar_low or open_brood_low))
+            or (sustained_agitation and (neg_days >= 7 or widening_ta or nectar_low))
+        ):
+            stage = TrackStage.PREPARE
+            if dist_prob > dearth_prob:
+                best_pathway = "disturbance_absconding"
+            else:
+                best_pathway = "dearth_absconding"
+            playbook = (
+                "Elevated absconding risk: provide clean water source, shade, and "
+                "supplemental carbohydrate/protein feeding while checking stand barriers."
+            )
+        elif (
+            widening_ta
+            or nectar_low
+            or open_brood_low
+            or neg_days >= 7
+            or best_prob >= 0.25
+        ):
+            stage = TrackStage.WATCH
+            playbook = (
+                "Early absconding watch: track WCRAW trend, nectar/open-brood reserves, "
+                "and thermal amplitude over the next 7 days; plan preventative water/shade."
+            )
+        else:
+            stage = TrackStage.NONE
+            best_pathway = "none"
+            corroborated = False
+            playbook = "No absconding-track intervention required."
+
+        return TrackAssessment(
+            track="absconding",
+            stage=stage,
+            probability=round(float(min(max(best_prob, 0.0), 1.0)), 4),
+            pathway=best_pathway,
+            active_modalities=active_mods,
+            corroborated=corroborated,
+            reasons=reasons,
+            action_playbook=playbook,
+        )
 
     def evaluate(
         self,
@@ -1489,7 +1868,32 @@ class MultimodalFusionEngine:
 
         if candidates:
             candidates.sort(key=lambda pair: pair[0], reverse=True)
-            return candidates[0][1]
+            chosen = candidates[0][1]
+            return replace(
+                chosen,
+                swarm_track=self._classify_swarm_track(
+                    vision=vision,
+                    sound=sound,
+                    thermal=thermal,
+                    weight=weight,
+                    swarm_fusion=swarm_fusion,
+                    cast_fusion=cast_fusion,
+                    active_queen_cells=active_queen_cells,
+                    decision_status=chosen.status,
+                    entrance=entrance,
+                ),
+                absconding_track=self._classify_absconding_track(
+                    vision=vision,
+                    sound=sound,
+                    thermal=thermal,
+                    weight=weight,
+                    state=state,
+                    dearth_fusion=dearth_fusion,
+                    dist_fusion=dist_fusion,
+                    pest_trigger=pest_trigger,
+                    entrance=entrance,
+                ),
+            )
 
         all_fusions = [
             ("robbing", rob_fusion),
@@ -1512,7 +1916,7 @@ class MultimodalFusionEngine:
                 borderline or active_learning_flags,
                 key=lambda item: max(item[1].fused_prob, item[1].disagreement_score),
             )
-            return FusionDecision(
+            chosen = FusionDecision(
                 hive_id=hive_id,
                 timestamp_s=timestamp_s,
                 status=EventDecisionStatus.ACTIVE_LEARNING_QUEUE,
@@ -1530,6 +1934,31 @@ class MultimodalFusionEngine:
                     "flagged_pathway": target_name,
                     "disagreement_score": round(target_res.disagreement_score, 3),
                 },
+            )
+            return replace(
+                chosen,
+                swarm_track=self._classify_swarm_track(
+                    vision=vision,
+                    sound=sound,
+                    thermal=thermal,
+                    weight=weight,
+                    swarm_fusion=swarm_fusion,
+                    cast_fusion=cast_fusion,
+                    active_queen_cells=active_queen_cells,
+                    decision_status=chosen.status,
+                    entrance=entrance,
+                ),
+                absconding_track=self._classify_absconding_track(
+                    vision=vision,
+                    sound=sound,
+                    thermal=thermal,
+                    weight=weight,
+                    state=state,
+                    dearth_fusion=dearth_fusion,
+                    dist_fusion=dist_fusion,
+                    pest_trigger=pest_trigger,
+                    entrance=entrance,
+                ),
             )
 
         nominal_modalities = tuple(
@@ -1558,7 +1987,7 @@ class MultimodalFusionEngine:
             healthy_evidence["queenless_suppressed_by_visual_queen"] = True
             healthy_evidence["suppression_days_remaining"] = queen_suppression_days_left
 
-        return FusionDecision(
+        chosen = FusionDecision(
             hive_id=hive_id,
             timestamp_s=timestamp_s,
             status=EventDecisionStatus.HEALTHY,
@@ -1576,4 +2005,29 @@ class MultimodalFusionEngine:
                 else "Nominal colony telemetry logged."
             ),
             evidence=healthy_evidence,
+        )
+        return replace(
+            chosen,
+            swarm_track=self._classify_swarm_track(
+                vision=vision,
+                sound=sound,
+                thermal=thermal,
+                weight=weight,
+                swarm_fusion=swarm_fusion,
+                cast_fusion=cast_fusion,
+                active_queen_cells=active_queen_cells,
+                decision_status=chosen.status,
+                entrance=entrance,
+            ),
+            absconding_track=self._classify_absconding_track(
+                vision=vision,
+                sound=sound,
+                thermal=thermal,
+                weight=weight,
+                state=state,
+                dearth_fusion=dearth_fusion,
+                dist_fusion=dist_fusion,
+                pest_trigger=pest_trigger,
+                entrance=entrance,
+            ),
         )

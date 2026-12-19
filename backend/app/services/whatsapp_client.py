@@ -54,6 +54,9 @@ MAX_TEXT_BODY_CHARS = 4096
 MAX_INTERACTIVE_BODY_CHARS = 1024
 MAX_INTERACTIVE_HEADER_FOOTER_CHARS = 60
 MAX_MEDIA_REDIRECT_HOPS = 3
+MAX_IMAGE_CAPTION_CHARS = 1024
+MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+ALLOWED_UPLOAD_IMAGE_MIME_TYPES: frozenset[str] = frozenset({"image/jpeg", "image/png"})
 
 VALID_MEDIA_MIME_PREFIXES: Tuple[str, ...] = ("image/", "audio/")
 _EXACT_ALLOWED_MEDIA_HOSTS = frozenset({"graph.facebook.com", "lookaside.fbsbx.com"})
@@ -295,6 +298,11 @@ class WhatsAppClient:
         phone_segment = self.phone_number_id or "unconfigured"
         return f"{self.base_url}/{phone_segment}/messages"
 
+    @property
+    def media_url(self) -> str:
+        phone_segment = self.phone_number_id or "unconfigured"
+        return f"{self.base_url}/{phone_segment}/media"
+
     async def aclose(self) -> None:
         """No-op unless an external caller invokes close on an owned client."""
         return None
@@ -487,6 +495,107 @@ class WhatsAppClient:
         }
         return await self._post_message(payload)
 
+    async def upload_media(
+        self,
+        image_bytes: bytes,
+        mime_type: str = "image/jpeg",
+        filename: str = "framesense_overlay.jpg",
+    ) -> str:
+        """
+        Upload an image binary to Meta WhatsApp Cloud API (`POST /{version}/{phone_number_id}/media`).
+
+        Validates `mime_type` in `{"image/jpeg", "image/png"}` and `len(image_bytes) <= 5 MB`.
+        Returns the uploaded Meta media `id`.
+        """
+        if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+            raise ValueError("image_bytes must be non-empty bytes")
+        raw_bytes = bytes(image_bytes)
+        if len(raw_bytes) > MAX_IMAGE_UPLOAD_BYTES:
+            raise ValueError(
+                f"Media size ({len(raw_bytes)} bytes) exceeds WhatsApp 5 MB image upload limit"
+            )
+        clean_mime = _normalize_mime_type(mime_type)
+        if clean_mime not in ALLOWED_UPLOAD_IMAGE_MIME_TYPES:
+            raise ValueError(
+                f"Unsupported image MIME type {mime_type!r}; expected one of {sorted(ALLOWED_UPLOAD_IMAGE_MIME_TYPES)}"
+            )
+        clean_filename = (filename or "framesense_overlay.jpg").strip() or "framesense_overlay.jpg"
+
+        if self.dry_run:
+            return "dry_run_media_id"
+
+        if not self.access_token or not self.phone_number_id:
+            raise ValueError(
+                "WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID are required when dry_run=False"
+            )
+
+        headers = {"Authorization": f"Bearer {self.access_token}"}
+        form_data = {"messaging_product": "whatsapp", "type": clean_mime}
+        files = {"file": (clean_filename, raw_bytes, clean_mime)}
+        url = self.media_url
+
+        try:
+            if self._http_client is not None:
+                resp = await self._http_client.post(url, headers=headers, data=form_data, files=files)
+            else:
+                async with httpx.AsyncClient(timeout=self._timeout) as local_client:
+                    resp = await local_client.post(url, headers=headers, data=form_data, files=files)
+        except httpx.HTTPError as exc:
+            logger.warning("WhatsApp Cloud API media upload transport error: %s", type(exc).__name__)
+            raise RuntimeError("Meta Graph API media upload request failed") from exc
+
+        resp_data: Dict[str, Any] = {}
+        if resp.content:
+            try:
+                parsed_json = resp.json()
+                if isinstance(parsed_json, dict):
+                    resp_data = parsed_json
+            except ValueError:
+                resp_data = {}
+
+        if resp.status_code >= 400:
+            logger.warning("WhatsApp Cloud API media upload HTTP %s", resp.status_code)
+            raise RuntimeError(f"Meta Graph API media upload HTTP {resp.status_code}")
+
+        media_id = str(resp_data.get("id") or "").strip()
+        if not media_id:
+            raise RuntimeError("Meta Graph API media upload did not return an id")
+        return media_id
+
+    async def send_image(
+        self,
+        to_wa_id: str,
+        *,
+        media_id: Optional[str] = None,
+        link: Optional[str] = None,
+        caption: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Send a WhatsApp image message using exactly one of `media_id` or `link`.
+
+        Truncates optional `caption` to 1024 characters per Meta Cloud API limits.
+        """
+        digits = normalize_wa_id(to_wa_id)
+        clean_media_id = (media_id or "").strip() or None
+        clean_link = (link or "").strip() or None
+        if bool(clean_media_id) == bool(clean_link):
+            raise ValueError("send_image requires exactly one of media_id or link")
+
+        image_payload: Dict[str, Any] = (
+            {"id": clean_media_id} if clean_media_id else {"link": clean_link}
+        )
+        if caption is not None and str(caption).strip():
+            image_payload["caption"] = str(caption).strip()[:MAX_IMAGE_CAPTION_CHARS]
+
+        payload: Dict[str, Any] = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": digits,
+            "type": "image",
+            "image": image_payload,
+        }
+        return await self._post_message(payload)
+
     async def download_media(
         self,
         media_id: str,
@@ -634,7 +743,10 @@ class WhatsAppClient:
 
 
 __all__ = [
+    "ALLOWED_UPLOAD_IMAGE_MIME_TYPES",
     "DEFAULT_META_GRAPH_API_VERSION",
+    "MAX_IMAGE_CAPTION_CHARS",
+    "MAX_IMAGE_UPLOAD_BYTES",
     "MAX_INTERACTIVE_BUTTONS",
     "MAX_INTERACTIVE_BUTTON_ID_CHARS",
     "MAX_INTERACTIVE_BUTTON_TITLE_CHARS",

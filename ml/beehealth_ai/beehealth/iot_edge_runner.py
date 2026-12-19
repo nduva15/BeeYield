@@ -334,6 +334,102 @@ def evaluate_k_of_n_consensus(
     }
 
 
+def apply_clahe_luminance(
+    rgb: np.ndarray,
+    *,
+    clip_limit: float = 2.0,
+    grid_size: int = 8,
+) -> np.ndarray:
+    """
+    Pure-NumPy tile-based Contrast Limited Adaptive Histogram Equalization (CLAHE)
+    operating on Rec.601 luminance with bilinear tile-LUT interpolation.
+    Never mutates the caller's array and requires no OpenCV (`cv2`) dependency.
+    """
+    arr = np.asarray(rgb)
+    if arr.ndim != 3 or arr.shape[2] != 3 or arr.size == 0:
+        return arr.copy().astype(np.uint8)
+
+    src = np.clip(arr, 0, 255).astype(np.uint8)
+    h, w, _ = src.shape
+    f_rgb = src.astype(np.float32)
+    lum = 0.299 * f_rgb[:, :, 0] + 0.587 * f_rgb[:, :, 1] + 0.114 * f_rgb[:, :, 2]
+    lum_u8 = np.clip(np.round(lum), 0, 255).astype(np.uint8)
+
+    gy = max(1, min(int(grid_size), h))
+    gx = max(1, min(int(grid_size), w))
+
+    y_edges = np.linspace(0, h, gy + 1, dtype=np.int32)
+    x_edges = np.linspace(0, w, gx + 1, dtype=np.int32)
+
+    luts = np.zeros((gy, gx, 256), dtype=np.float32)
+    for ty in range(gy):
+        y0, y1 = int(y_edges[ty]), int(y_edges[ty + 1])
+        for tx in range(gx):
+            x0, x1 = int(x_edges[tx]), int(x_edges[tx + 1])
+            tile = lum_u8[y0:y1, x0:x1]
+            n_px = float(max(tile.size, 1))
+            hist = np.bincount(tile.ravel(), minlength=256).astype(np.float32)
+
+            if clip_limit > 0.0:
+                clip_val = max(1.0, float(clip_limit) * (n_px / 256.0))
+                excess = float(np.sum(np.maximum(hist - clip_val, 0.0)))
+                hist = np.minimum(hist, clip_val)
+                redistrib = excess / 256.0
+                hist += redistrib
+
+            cdf = np.cumsum(hist)
+            cdf_min = float(cdf[np.nonzero(cdf)[0][0]]) if np.any(cdf > 0) else 0.0
+            denom = max(float(cdf[-1]) - cdf_min, 1.0)
+            luts[ty, tx] = np.clip(((cdf - cdf_min) / denom) * 255.0, 0.0, 255.0)
+
+    # Bilinear interpolation across tile centers
+    if gy == 1 and gx == 1:
+        lum_eq = luts[0, 0, lum_u8]
+    else:
+        y_centers = 0.5 * (y_edges[:-1] + y_edges[1:] - 1)
+        x_centers = 0.5 * (x_edges[:-1] + x_edges[1:] - 1)
+
+        ys = np.arange(h, dtype=np.float32)
+        xs = np.arange(w, dtype=np.float32)
+
+        # Normalized tile coordinate indices clamped to [0, g - 1]
+        if gy == 1:
+            fy = np.zeros(h, dtype=np.float32)
+        else:
+            fy = np.interp(ys, y_centers, np.arange(gy, dtype=np.float32))
+        if gx == 1:
+            fx = np.zeros(w, dtype=np.float32)
+        else:
+            fx = np.interp(xs, x_centers, np.arange(gx, dtype=np.float32))
+
+        y_lo = np.floor(fy).astype(np.int32)
+        y_hi = np.minimum(y_lo + 1, gy - 1)
+        wy = (fy - y_lo)[:, None]
+
+        x_lo = np.floor(fx).astype(np.int32)
+        x_hi = np.minimum(x_lo + 1, gx - 1)
+        wx = (fx - x_lo)[None, :]
+
+        v00 = luts[y_lo[:, None], x_lo[None, :], lum_u8]
+        v01 = luts[y_lo[:, None], x_hi[None, :], lum_u8]
+        v10 = luts[y_hi[:, None], x_lo[None, :], lum_u8]
+        v11 = luts[y_hi[:, None], x_hi[None, :], lum_u8]
+
+        top = v00 * (1.0 - wx) + v01 * wx
+        bot = v10 * (1.0 - wx) + v11 * wx
+        lum_eq = top * (1.0 - wy) + bot * wy
+
+    # Apply luminance ratio back to RGB while avoiding blow-up on near-black pixels
+    ratio = np.where(lum > 4.0, lum_eq / np.maximum(lum, 1.0), 1.0)
+    out = f_rgb * ratio[:, :, None]
+    near_black = lum <= 4.0
+    if np.any(near_black):
+        delta = (lum_eq - lum)
+        out[near_black] = f_rgb[near_black] + delta[near_black, None]
+
+    return np.clip(np.round(out), 0.0, 255.0).astype(np.uint8)
+
+
 def evaluate_thermal_duty_policy(
     soc_temp_c: float,
     was_paused: bool = False,
@@ -538,6 +634,8 @@ class EdgeRunnerConfig:
     sahi_conf_threshold: float = 0.45
     sahi_nms_iou: float = 0.45
     pathology_input_hw: Tuple[int, int] = (384, 384)
+    enable_dual_pass: bool = False
+    enable_clahe: bool = False
 
     # PRD-03 Thermal & Solar Governor Thresholds
     throttle_temp_c: float = 72.0
@@ -1859,7 +1957,12 @@ class IoTEdgeRunner:
         tile_count = 0
 
         if self.entrance_detector is not None:
-            h, w = comb_rgb.shape[:2]
+            detect_rgb = (
+                apply_clahe_luminance(comb_rgb)
+                if self.cfg.enable_clahe
+                else comb_rgb
+            )
+            h, w = detect_rgb.shape[:2]
             if gov.allow_sahi:
                 tiles = generate_sahi_tiles(
                     h,
@@ -1867,13 +1970,15 @@ class IoTEdgeRunner:
                     tile_size=self.cfg.sahi_tile_size,
                     overlap_ratio=self.cfg.sahi_overlap_ratio,
                 )
+                if self.cfg.enable_dual_pass:
+                    tiles = [(0, 0, w, h)] + list(tiles)
             else:
                 tiles = [(0, 0, w, h)]
 
             tile_count = len(tiles)
             raw_global_dets: List[DetectionBox] = []
             for x1, y1, x2, y2 in tiles:
-                tile_img = comb_rgb[y1:y2, x1:x2]
+                tile_img = detect_rgb[y1:y2, x1:x2]
                 tile_dets = self.entrance_detector(tile_img)
                 for d in tile_dets:
                     if d.score < self.cfg.sahi_conf_threshold:

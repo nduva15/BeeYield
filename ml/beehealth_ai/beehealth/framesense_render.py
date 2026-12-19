@@ -1,0 +1,500 @@
+"""
+FrameSense 3-Layer Annotated Composite Renderer (Pure NumPy + Pillow)
+=====================================================================
+Renders mobile-readable, WhatsApp-safe 8-bit RGB JPEG overlays combining:
+  - Layer 1 (Cells): Semi-transparent colored dots for the 8 comb cell classes
+    plus an optional subtle slate-gray occlusion mask tint.
+  - Layer 2 (Adult Bees): Crisp cyan/white bounding boxes or rounded rings for
+    detected adult bees (`result.bee_boxes`).
+  - Layer 3 (Issues): High-contrast `#FF2E2E` red bounding boxes + pill labels
+    for Varroa/disease/pest `issues`, and `#FFB800` amber boxes + pill labels
+    for `result.queen_cells` (`queen_cell` / `queen_cup`).
+
+Also draws a top summary badge bar (`Cells: X | Bees: Y | Issues: Z`) and a
+compact bottom legend strip. Zero dependency on OpenCV (`cv2`).
+"""
+
+from __future__ import annotations
+
+import io
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+try:
+    from ml.beehealth_ai.beehealth.framesense import CELL_CLASS_COLORS as _FS_COLORS
+except ImportError:  # pragma: no cover
+    _FS_COLORS = {}
+
+FALLBACK_CELL_CLASS_COLORS: Dict[str, str] = {
+    "capped_worker_brood": "#ec4899",  # Magenta / pink
+    "open_larvae": "#a855f7",          # Purple
+    "eggs": "#3b82f6",                 # Blue
+    "drone_brood": "#f97316",          # Orange
+    "capped_honey": "#eab308",         # Amber gold
+    "nectar": "#fde047",               # Bright yellow
+    "bee_bread_pollen": "#22c55e",     # Green
+    "empty_cell": "#06b6d4",           # Cyan / teal
+    "unread": "#64748b",               # Slate gray
+}
+
+CELL_CLASS_COLORS: Dict[str, str] = {**FALLBACK_CELL_CLASS_COLORS, **_FS_COLORS}
+
+_LEGEND_CELL_ITEMS: Tuple[Tuple[str, str], ...] = (
+    ("capped_worker_brood", "Brood"),
+    ("open_larvae", "Larvae"),
+    ("eggs", "Eggs"),
+    ("drone_brood", "Drone"),
+    ("capped_honey", "Honey"),
+    ("nectar", "Nectar"),
+    ("bee_bread_pollen", "Pollen"),
+    ("empty_cell", "Empty"),
+)
+
+_ISSUE_RED = "#FF2E2E"
+_QUEEN_AMBER = "#FFB800"
+_BEE_CYAN = "#00E5FF"
+_BEE_WHITE = "#FFFFFF"
+_OCCLUDED_SLATE = (71, 85, 105)  # slate-600 tint
+
+_MAX_WHATSAPP_DIM = 4096
+_MAX_WHATSAPP_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _hex_to_rgba(hex_color: str, alpha: int = 255) -> Tuple[int, int, int, int]:
+    h = str(hex_color or "#ffffff").lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) != 6:
+        return (255, 255, 255, alpha)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(max(0, min(255, alpha))))
+
+
+def _load_font(size: int) -> ImageFont.ImageFont:
+    size = max(10, int(size))
+    for name in ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "arialbd.ttf", "arial.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Older Pillow fallback
+        return ImageFont.load_default()
+
+
+def _text_size(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) -> Tuple[int, int]:
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return int(bbox[2] - bbox[0]), int(bbox[3] - bbox[1])
+
+
+def _get_field(item: Any, *names: str, default: Any = None) -> Any:
+    if isinstance(item, dict):
+        for n in names:
+            if n in item and item[n] is not None:
+                return item[n]
+        return default
+    for n in names:
+        val = getattr(item, n, None)
+        if val is not None:
+            return val
+    return default
+
+
+def _ensure_rgb_uint8(frame_rgb: np.ndarray) -> np.ndarray:
+    arr = np.asarray(frame_rgb)
+    if arr.ndim == 2:
+        arr = np.repeat(arr[:, :, None], 3, axis=2)
+    elif arr.ndim == 3 and arr.shape[2] == 4:
+        arr = arr[:, :, :3]
+    elif arr.ndim != 3 or arr.shape[2] != 3:
+        raise ValueError(f"Expected HxW or HxWx3/4 image array, got shape {arr.shape}")
+
+    if np.issubdtype(arr.dtype, np.floating):
+        max_val = float(np.nanmax(arr)) if arr.size else 0.0
+        if max_val <= 1.0:
+            arr = arr * 255.0
+        arr = np.clip(np.nan_to_num(arr, nan=0.0), 0.0, 255.0).astype(np.uint8)
+    else:
+        arr = np.clip(arr, 0, 255).astype(np.uint8)
+    return arr.copy()
+
+
+def _extract_box_px(
+    item: Any,
+    orig_w: int,
+    orig_h: int,
+    dst_w: int,
+    dst_h: int,
+) -> Optional[Tuple[Tuple[float, float, float, float], Optional[Tuple[float, float]]]]:
+    """
+    Returns ((x1, y1, x2, y2), centroid_or_none) in destination canvas coordinates.
+    Handles normalized `*_norm` coords, pixel `x1,y1,x2,y2`, `bbox` tuples/lists,
+    and center-only `cx,cy` points.
+    """
+    sx = dst_w / float(max(orig_w, 1))
+    sy = dst_h / float(max(orig_h, 1))
+
+    # 1. Normalized box coords (e.g. BeeCensusBox / QueenCellDetection)
+    x1n = _get_field(item, "x1_norm")
+    y1n = _get_field(item, "y1_norm")
+    x2n = _get_field(item, "x2_norm")
+    y2n = _get_field(item, "y2_norm")
+    if None not in (x1n, y1n, x2n, y2n):
+        x1, y1 = float(x1n) * dst_w, float(y1n) * dst_h
+        x2, y2 = float(x2n) * dst_w, float(y2n) * dst_h
+        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+
+    # 2. `bbox` sequence (x1, y1, x2, y2) — detect normalized if all <= 1.5
+    bbox = _get_field(item, "bbox", "box_xyxy")
+    if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+        bx1, by1, bx2, by2 = (float(v) for v in bbox)
+        if max(abs(bx1), abs(by1), abs(bx2), abs(by2)) <= 1.5 and orig_w > 4 and orig_h > 4:
+            x1, y1, x2, y2 = bx1 * dst_w, by1 * dst_h, bx2 * dst_w, by2 * dst_h
+        else:
+            x1, y1, x2, y2 = bx1 * sx, by1 * sy, bx2 * sx, by2 * sy
+        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+
+    # 3. Pixel `x1, y1, x2, y2`
+    x1p = _get_field(item, "x1")
+    y1p = _get_field(item, "y1")
+    x2p = _get_field(item, "x2")
+    y2p = _get_field(item, "y2")
+    if None not in (x1p, y1p, x2p, y2p):
+        x1, y1 = float(x1p) * sx, float(y1p) * sy
+        x2, y2 = float(x2p) * sx, float(y2p) * sy
+        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+
+    # 4. Normalized center point (`x_norm`, `y_norm`)
+    cxn = _get_field(item, "x_norm", "cx_norm")
+    cyn = _get_field(item, "y_norm", "cy_norm")
+    if cxn is not None and cyn is not None:
+        cx, cy = float(cxn) * dst_w, float(cyn) * dst_h
+        rn = _get_field(item, "radius_norm")
+        r = max(6.0, float(rn) * max(dst_w, dst_h)) if rn is not None else max(8.0, min(dst_w, dst_h) * 0.015)
+        return (cx - r, cy - r, cx + r, cy + r), (cx, cy)
+
+    # 5. Pixel center point (`cx`, `cy` or `x`, `y`)
+    cxp = _get_field(item, "cx", "x", "x_px")
+    cyp = _get_field(item, "cy", "y", "y_px")
+    if cxp is not None and cyp is not None:
+        cx, cy = float(cxp) * sx, float(cyp) * sy
+        rp = _get_field(item, "radius", "radius_px")
+        r = max(6.0, float(rp) * (sx + sy) * 0.5) if rp is not None else max(8.0, min(dst_w, dst_h) * 0.015)
+        return (cx - r, cy - r, cx + r, cy + r), (cx, cy)
+
+    return None
+
+
+def _draw_pill_label(
+    draw: ImageDraw.ImageDraw,
+    x: float,
+    y: float,
+    text: str,
+    bg_rgba: Tuple[int, int, int, int],
+    fg_rgba: Tuple[int, int, int, int],
+    font: ImageFont.ImageFont,
+    canvas_w: int,
+    canvas_h: int,
+) -> None:
+    if not text:
+        return
+    tw, th = _text_size(draw, text, font)
+    pad_x = max(4, int(round(tw * 0.12)))
+    pad_y = max(2, int(round(th * 0.20)))
+    pill_w = tw + pad_x * 2
+    pill_h = th + pad_y * 2
+
+    px1 = max(2, min(canvas_w - pill_w - 2, int(round(x))))
+    py1 = int(round(y - pill_h - 2))
+    if py1 < 2:
+        py1 = min(canvas_h - pill_h - 2, int(round(y + 4)))
+    px2 = px1 + pill_w
+    py2 = py1 + pill_h
+
+    radius = max(3, min(8, pill_h // 3))
+    draw.rounded_rectangle([px1, py1, px2, py2], radius=radius, fill=bg_rgba)
+    draw.text((px1 + pad_x, py1 + pad_y - 1), text, fill=fg_rgba, font=font)
+
+
+def _apply_occluded_tint(base_rgba: Image.Image, occluded_mask: np.ndarray) -> Image.Image:
+    mask_arr = np.asarray(occluded_mask)
+    if mask_arr.ndim == 3:
+        mask_arr = mask_arr[:, :, 0]
+    mask_bool = mask_arr.astype(bool)
+    mask_img = Image.fromarray((mask_bool.astype(np.uint8) * 255), mode="L")
+    if mask_img.size != base_rgba.size:
+        mask_img = mask_img.resize(base_rgba.size, Image.Resampling.NEAREST)
+    alpha_arr = (np.asarray(mask_img, dtype=np.uint8) > 127).astype(np.uint8) * 115  # ~45% tint
+    tint = np.zeros((base_rgba.size[1], base_rgba.size[0], 4), dtype=np.uint8)
+    tint[:, :, 0] = _OCCLUDED_SLATE[0]
+    tint[:, :, 1] = _OCCLUDED_SLATE[1]
+    tint[:, :, 2] = _OCCLUDED_SLATE[2]
+    tint[:, :, 3] = alpha_arr
+    return Image.alpha_composite(base_rgba, Image.fromarray(tint, mode="RGBA"))
+
+
+def _encode_jpeg_under_limit(
+    img_rgb: Image.Image,
+    quality: int = 85,
+    max_bytes: int = _MAX_WHATSAPP_BYTES,
+) -> bytes:
+    q = max(35, min(95, int(quality)))
+    for candidate_q in (q, min(q, 80), 72, 62, 52, 42, 35):
+        buf = io.BytesIO()
+        img_rgb.save(buf, format="JPEG", quality=candidate_q, optimize=True)
+        data = buf.getvalue()
+        if len(data) <= max_bytes:
+            return data
+    # Final fallback: further downscale by 20%
+    w, h = img_rgb.size
+    small = img_rgb.resize((max(64, int(w * 0.8)), max(64, int(h * 0.8))), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    small.save(buf, format="JPEG", quality=45, optimize=True)
+    return buf.getvalue()
+
+
+def render_framesense_overlay(
+    frame_rgb: np.ndarray,
+    result: Any,
+    *,
+    issues: Sequence[dict] = (),
+    occluded_mask: Optional[np.ndarray] = None,
+    max_dim: int = 1280,
+    quality: int = 85,
+    show_badge: bool = True,
+    show_legend: bool = True,
+) -> bytes:
+    """
+    Renders a 3-layer FrameSense composite onto an 8-bit RGB copy of `frame_rgb`
+    and encodes JPEG bytes capped at <= 5 MB and max edge <= min(max_dim, 4096).
+    """
+    rgb = _ensure_rgb_uint8(frame_rgb)
+    orig_h, orig_w = rgb.shape[:2]
+    cap_dim = max(128, min(int(max_dim), _MAX_WHATSAPP_DIM))
+
+    base_img = Image.fromarray(rgb, mode="RGB")
+    if max(orig_w, orig_h) > cap_dim:
+        scale = cap_dim / float(max(orig_w, orig_h))
+        dst_w = max(1, int(round(orig_w * scale)))
+        dst_h = max(1, int(round(orig_h * scale)))
+        base_img = base_img.resize((dst_w, dst_h), Image.Resampling.LANCZOS)
+    else:
+        dst_w, dst_h = orig_w, orig_h
+
+    canvas = base_img.convert("RGBA")
+
+    # ------------------------------------------------------------------
+    # Layer 1: Optional Occluded Mask Tint + Semi-Transparent Cell Dots
+    # ------------------------------------------------------------------
+    if occluded_mask is not None:
+        canvas = _apply_occluded_tint(canvas, occluded_mask)
+
+    cells = list(_get_field(result, "cells", default=()) or ())
+    if cells:
+        layer_cells = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
+        d_cells = ImageDraw.Draw(layer_cells, "RGBA")
+        sx = dst_w / float(max(orig_w, 1))
+        sy = dst_h / float(max(orig_h, 1))
+        for c in cells:
+            cls_name = str(_get_field(c, "cell_class", "label", "category", default="empty_cell"))
+            hex_col = CELL_CLASS_COLORS.get(cls_name, "#94a3b8")
+            fill_rgba = _hex_to_rgba(hex_col, alpha=145)
+            outline_rgba = _hex_to_rgba(hex_col, alpha=215)
+
+            cxn = _get_field(c, "x_norm", "cx_norm")
+            cyn = _get_field(c, "y_norm", "cy_norm")
+            if cxn is not None and cyn is not None:
+                cx = float(cxn) * dst_w
+                cy = float(cyn) * dst_h
+                rn = _get_field(c, "radius_norm")
+                r = max(3.0, float(rn) * max(dst_w, dst_h)) if rn is not None else max(3.0, min(dst_w, dst_h) * 0.006)
+            else:
+                cxp = _get_field(c, "cx", "x", "x_px")
+                cyp = _get_field(c, "cy", "y", "y_px")
+                if cxp is None or cyp is None:
+                    continue
+                cx = float(cxp) * sx
+                cy = float(cyp) * sy
+                rp = _get_field(c, "radius", "radius_px")
+                r = max(3.0, float(rp) * (sx + sy) * 0.5) if rp is not None else max(3.0, min(dst_w, dst_h) * 0.006)
+
+            d_cells.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill_rgba, outline=outline_rgba, width=1)
+        canvas = Image.alpha_composite(canvas, layer_cells)
+
+    # ------------------------------------------------------------------
+    # Layer 2: Adult Bees (Crisp Cyan / White Boxes or Rounded Rings)
+    # ------------------------------------------------------------------
+    bee_boxes = list(_get_field(result, "bee_boxes", default=()) or ())
+    stroke_bee = max(2, int(round(min(dst_w, dst_h) / 360.0)))
+    if bee_boxes:
+        layer_bees = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
+        d_bees = ImageDraw.Draw(layer_bees, "RGBA")
+        cyan_rgba = _hex_to_rgba(_BEE_CYAN, alpha=235)
+        white_rgba = _hex_to_rgba(_BEE_WHITE, alpha=220)
+        for b in bee_boxes:
+            extracted = _extract_box_px(b, orig_w, orig_h, dst_w, dst_h)
+            if extracted is None:
+                continue
+            (x1, y1, x2, y2), centroid = extracted
+            if centroid is not None:
+                cx, cy = centroid
+                r = max(7.0, (x2 - x1) * 0.5)
+                d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=white_rgba, width=stroke_bee + 1)
+                d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=cyan_rgba, width=stroke_bee)
+                d_bees.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill=white_rgba)
+            else:
+                rad = max(3, int(round(min(x2 - x1, y2 - y1) * 0.14)))
+                d_bees.rounded_rectangle([x1 - 1, y1 - 1, x2 + 1, y2 + 1], radius=rad, outline=white_rgba, width=stroke_bee)
+                d_bees.rounded_rectangle([x1, y1, x2, y2], radius=rad, outline=cyan_rgba, width=stroke_bee)
+        canvas = Image.alpha_composite(canvas, layer_bees)
+
+    # ------------------------------------------------------------------
+    # Layer 3: Issues (#FF2E2E red) & Queen Cells (#FFB800 amber)
+    # ------------------------------------------------------------------
+    queen_cells = list(_get_field(result, "queen_cells", default=()) or ())
+    issue_list = list(issues or ())
+    stroke_issue = max(2, int(round(min(dst_w, dst_h) / 280.0)))
+    pill_font = _load_font(max(12, int(round(min(dst_w, dst_h) / 44.0))))
+
+    if queen_cells or issue_list:
+        layer_issues = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
+        d_issues = ImageDraw.Draw(layer_issues, "RGBA")
+
+        amber_rgba = _hex_to_rgba(_QUEEN_AMBER, alpha=255)
+        amber_fill = _hex_to_rgba(_QUEEN_AMBER, alpha=40)
+        red_rgba = _hex_to_rgba(_ISSUE_RED, alpha=255)
+        red_fill = _hex_to_rgba(_ISSUE_RED, alpha=45)
+
+        for q in queen_cells:
+            extracted = _extract_box_px(q, orig_w, orig_h, dst_w, dst_h)
+            if extracted is None:
+                continue
+            (x1, y1, x2, y2), _ = extracted
+            kind = str(_get_field(q, "kind", "label", "type", default="queen_cell")).replace("_", " ").title()
+            d_issues.rectangle([x1, y1, x2, y2], fill=amber_fill, outline=amber_rgba, width=stroke_issue)
+            _draw_pill_label(
+                d_issues,
+                x1,
+                y1,
+                kind,
+                bg_rgba=_hex_to_rgba(_QUEEN_AMBER, alpha=240),
+                fg_rgba=(15, 23, 42, 255),
+                font=pill_font,
+                canvas_w=dst_w,
+                canvas_h=dst_h,
+            )
+
+        for iss in issue_list:
+            extracted = _extract_box_px(iss, orig_w, orig_h, dst_w, dst_h)
+            if extracted is None:
+                continue
+            (x1, y1, x2, y2), _ = extracted
+            raw_label = str(_get_field(iss, "label", "type", "kind", "name", "category", default="Issue"))
+            label = raw_label.replace("_", " ").title()
+            d_issues.rectangle([x1, y1, x2, y2], fill=red_fill, outline=red_rgba, width=stroke_issue + 1)
+            _draw_pill_label(
+                d_issues,
+                x1,
+                y1,
+                label,
+                bg_rgba=_hex_to_rgba(_ISSUE_RED, alpha=245),
+                fg_rgba=(255, 255, 255, 255),
+                font=pill_font,
+                canvas_w=dst_w,
+                canvas_h=dst_h,
+            )
+
+        canvas = Image.alpha_composite(canvas, layer_issues)
+
+    # ------------------------------------------------------------------
+    # Chrome: Top Summary Badge Bar & Bottom Compact Legend Strip
+    # ------------------------------------------------------------------
+    cell_count = int(_get_field(result, "total_cells_detected", default=len(cells)))
+    bee_count = int(_get_field(result, "total_bees", default=len(bee_boxes)))
+    issue_count = len(issue_list) + len(queen_cells)
+
+    if show_badge or show_legend:
+        layer_ui = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
+        d_ui = ImageDraw.Draw(layer_ui, "RGBA")
+
+        if show_badge:
+            badge_font = _load_font(max(14, int(round(dst_w / 36.0))))
+            badge_text = f"Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: {issue_count}"
+            tw, th = _text_size(d_ui, badge_text, badge_font)
+            pad_x = max(12, int(round(dst_w * 0.018)))
+            pad_y = max(7, int(round(th * 0.42)))
+            bx1 = max(8, (dst_w - (tw + pad_x * 2)) // 2)
+            by1 = 8
+            bx2 = min(dst_w - 8, bx1 + tw + pad_x * 2)
+            by2 = min(dst_h - 8, by1 + th + pad_y * 2)
+            d_ui.rounded_rectangle(
+                [bx1, by1, bx2, by2],
+                radius=max(8, (by2 - by1) // 3),
+                fill=(15, 23, 42, 215),
+                outline=(255, 255, 255, 70),
+                width=1,
+            )
+            tx = bx1 + max(4, (bx2 - bx1 - tw) // 2)
+            ty = by1 + max(2, (by2 - by1 - th) // 2 - 1)
+            d_ui.text((tx, ty), badge_text, fill=(255, 255, 255, 255), font=badge_font)
+
+        if show_legend:
+            legend_items: List[Tuple[str, str]] = [
+                (CELL_CLASS_COLORS[k], lbl) for k, lbl in _LEGEND_CELL_ITEMS
+            ] + [
+                (_BEE_CYAN, "Bees"),
+                (_ISSUE_RED, "Issue"),
+                (_QUEEN_AMBER, "Queen"),
+            ]
+            leg_font = _load_font(max(11, int(round(dst_w / 62.0))))
+            swatch_sz = max(9, int(round(leg_font.size * 0.85 if hasattr(leg_font, "size") else 10)))
+            item_gap = max(8, int(round(dst_w * 0.014)))
+            row_h = max(swatch_sz + 8, 18)
+
+            # Lay out items across 1 or 2 rows inside the bottom strip
+            rows: List[List[Tuple[str, str, int]]] = [[]]
+            cur_w = 0
+            avail_w = max(100, dst_w - 24)
+            for col_hex, label in legend_items:
+                lw, _ = _text_size(d_ui, label, leg_font)
+                entry_w = swatch_sz + 5 + lw
+                if rows[-1] and cur_w + item_gap + entry_w > avail_w:
+                    rows.append([])
+                    cur_w = 0
+                rows[-1].append((col_hex, label, entry_w))
+                cur_w = entry_w if cur_w == 0 else cur_w + item_gap + entry_w
+
+            strip_h = len(rows) * row_h + 10
+            sy1 = max(0, dst_h - strip_h)
+            d_ui.rectangle([0, sy1, dst_w, dst_h], fill=(15, 23, 42, 205))
+            for r_idx, row in enumerate(rows):
+                total_rw = sum(e[2] for e in row) + item_gap * max(0, len(row) - 1)
+                cx = max(10, (dst_w - total_rw) // 2)
+                cy = sy1 + 5 + r_idx * row_h
+                for col_hex, label, entry_w in row:
+                    sy_box = cy + (row_h - swatch_sz) // 2
+                    d_ui.rectangle(
+                        [cx, sy_box, cx + swatch_sz, sy_box + swatch_sz],
+                        fill=_hex_to_rgba(col_hex, alpha=245),
+                        outline=(255, 255, 255, 160),
+                        width=1,
+                    )
+                    _, lh = _text_size(d_ui, label, leg_font)
+                    d_ui.text(
+                        (cx + swatch_sz + 4, cy + (row_h - lh) // 2 - 1),
+                        label,
+                        fill=(241, 245, 249, 255),
+                        font=leg_font,
+                    )
+                    cx += entry_w + item_gap
+
+        canvas = Image.alpha_composite(canvas, layer_ui)
+
+    out_rgb = canvas.convert("RGB")
+    return _encode_jpeg_under_limit(out_rgb, quality=quality, max_bytes=_MAX_WHATSAPP_BYTES)
+
+
+# Alias for callers referencing the composite renderer name
+render_framesense_composite = render_framesense_overlay

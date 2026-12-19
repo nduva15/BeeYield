@@ -90,6 +90,13 @@ except ImportError:  # pragma: no cover
     _analyze_frame_sense = None  # type: ignore
 
 try:
+    from ml.beehealth_ai.beehealth.framesense_render import (  # type: ignore
+        render_framesense_overlay as _render_framesense_overlay,
+    )
+except ImportError:  # pragma: no cover
+    _render_framesense_overlay = None  # type: ignore
+
+try:
     from ml.beesound_ai.beesound.pipeline_v5 import (  # type: ignore
         AcousticConfig as _AcousticConfig,
         CircadianAcousticBaseline as _CircadianAcousticBaseline,
@@ -1135,6 +1142,11 @@ async def analyze_whatsapp_hive_image(
         }
 
     image_size = _image_edge._get_image_dimensions(image_bytes)
+    orig_w = int(image_size[0]) if image_size and len(image_size) >= 2 and image_size[0] else 0
+    orig_h = int(image_size[1]) if image_size and len(image_size) >= 2 and image_size[1] else 0
+    degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
+    resolution_mode = "standard" if degraded_resolution else "hd"
+    varroa_egg_confidence = "low" if degraded_resolution else "normal"
 
     # Step 2: Gemini Vision + optional Roboflow Serverless
     has_roboflow = bool((os.environ.get("ROBOFLOW_API_KEY") or "").strip()) and (
@@ -1154,10 +1166,18 @@ async def analyze_whatsapp_hive_image(
     reserves_area_pct: Optional[float] = None
     brood_solidity_pct: Optional[float] = None
     fs_queen_cells: Optional[int] = None
+    fs_res: Any = None
+    fs_rgb: Any = None
     framesense_ran = False
     if _analyze_frame_sense is not None and _np is not None and _PILImage is not None:
         rgb = _decode_image_rgb_array(image_bytes)
         if rgb is not None:
+            fs_rgb = rgb
+            if orig_w <= 0 or orig_h <= 0:
+                orig_h, orig_w = int(rgb.shape[0]), int(rgb.shape[1])
+                degraded_resolution = bool(orig_w > 0 and orig_h > 0 and max(orig_w, orig_h) < 1600)
+                resolution_mode = "standard" if degraded_resolution else "hd"
+                varroa_egg_confidence = "low" if degraded_resolution else "normal"
             try:
                 fs_res = _analyze_frame_sense(rgb)
                 framesense_ran = True
@@ -1442,6 +1462,65 @@ async def analyze_whatsapp_hive_image(
         top_action=top_action,
     )
 
+    varroa_or_egg_mentioned = bool(
+        varroa_count is not None
+        or re.search(r"\b(varroa|mite|mites|egg|eggs|kupe|mayai)\b", f"{caption} {whatsapp_summary}", re.IGNORECASE)
+    )
+    if degraded_resolution and varroa_or_egg_mentioned:
+        if lang == "sw":
+            res_note = (
+                "📸 *Kidokezo cha Ubora*: Picha hii ni ya kawaida (<1600 px). "
+                "Kwa ukaguzi sahihi wa *Varroa* au *mayai*, tuma picha ya **HD karibu (~30 cm)**."
+            )
+        elif lang == "sheng":
+            res_note = (
+                "📸 *Quality tip*: Picha iko standard res (<1600 px). "
+                "Kucheck *Varroa* ama *mayai* poa, tuma **HD close-up (~30 cm)**."
+            )
+        else:
+            res_note = (
+                "📸 *Resolution tip*: Standard photo (<1600 px) — cell/bee screening succeeded, "
+                "but please send an **HD close-up (~30 cm)** for reliable Varroa or egg checks."
+            )
+        whatsapp_summary = f"{whatsapp_summary}\n\n{res_note}"
+
+    # Step 5: Optional FrameSense overlay image rendering
+    overlay_image_bytes: Optional[bytes] = None
+    overlay_mime_type: Optional[str] = None
+    overlay_caption: Optional[str] = None
+    if (
+        framesense_ran
+        and fs_res is not None
+        and getattr(fs_res, "comb_found", False)
+        and fs_rgb is not None
+        and _render_framesense_overlay is not None
+    ):
+        try:
+            raw_issues = getattr(fs_res, "issues", ()) or ()
+            rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
+            if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
+                overlay_image_bytes = bytes(rendered_overlay)
+                overlay_mime_type = "image/jpeg"
+                cap_bits: List[str] = [f"FrameSense ({hive_label}): {health_status}"]
+                if bee_count is not None:
+                    cap_bits.append(f"{bee_count} bees")
+                cell_total = getattr(fs_res, "total_cells", None)
+                if cell_total is not None:
+                    cap_bits.append(f"{int(cell_total)} cells")
+                if brood_area_pct is not None:
+                    cap_bits.append(f"Brood {brood_area_pct:.0f}%")
+                if reserves_area_pct is not None:
+                    cap_bits.append(f"Reserves {reserves_area_pct:.0f}%")
+                if queen_cells_count:
+                    cap_bits.append(f"Queen cells {queen_cells_count}")
+                if raw_issues:
+                    cap_bits.append(f"{len(raw_issues)} issue(s)")
+                if degraded_resolution:
+                    cap_bits.append("Std res — send HD close-up (~30 cm) for Varroa/eggs")
+                overlay_caption = " | ".join(cap_bits)[:1024]
+        except Exception as exc:
+            logger.warning("FrameSense overlay render skipped: %s", exc)
+
     if should_escalate:
         buttons = validate_quick_reply_buttons(
             [
@@ -1459,7 +1538,7 @@ async def analyze_whatsapp_hive_image(
             ]
         )
 
-    return {
+    result_payload: Dict[str, Any] = {
         "status": "completed",
         "media_type": "image",
         "pipeline": pipeline_tag,
@@ -1488,7 +1567,15 @@ async def analyze_whatsapp_hive_image(
         "vision_observation": vision_observation,
         "whatsapp_summary": whatsapp_summary,
         "quick_reply_buttons": buttons,
+        "resolution_mode": resolution_mode,
+        "degraded_resolution": degraded_resolution,
+        "varroa_egg_confidence": varroa_egg_confidence,
     }
+    if overlay_image_bytes is not None:
+        result_payload["overlay_image_bytes"] = overlay_image_bytes
+        result_payload["overlay_mime_type"] = overlay_mime_type
+        result_payload["overlay_caption"] = overlay_caption
+    return result_payload
 
 
 # ---------------------------------------------------------------------------

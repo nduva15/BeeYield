@@ -173,6 +173,7 @@ class OpticalGateConfig:
     optimal_ood_min: float = 0.75
     fair_ood_min: float = 0.65
     ood_input_hw: Tuple[int, int] = (224, 224)
+    hd_min_long_edge: int = 1600
 
 
 @dataclass(frozen=True)
@@ -195,6 +196,10 @@ class OpticalGateReport:
     coaching_en: str
     coaching_sw: str
     latency_ms: float
+    resolution_mode: str = "hd"
+    degraded_resolution: bool = False
+    varroa_egg_confidence: str = "normal"
+    resolution_advisory: Optional[str] = None
 
     def to_frontend_dict(self) -> Dict[str, Any]:
         """Serializes directly into `OpticalGateReport` in beevision-offline-db.ts."""
@@ -213,6 +218,10 @@ class OpticalGateReport:
                 "en": self.coaching_en,
                 "sw": self.coaching_sw,
             },
+            "resolution_mode": self.resolution_mode,
+            "degraded_resolution": self.degraded_resolution,
+            "varroa_egg_confidence": self.varroa_egg_confidence,
+            "resolution_advisory": self.resolution_advisory,
         }
 
 
@@ -496,6 +505,10 @@ class OpticalQualityGate:
         ood_prob: float,
         ood_source: str,
         latency_ms: float,
+        resolution_mode: str = "hd",
+        degraded_resolution: bool = False,
+        varroa_egg_confidence: str = "normal",
+        resolution_advisory: Optional[str] = None,
     ) -> OpticalGateReport:
         coaching = COACHING_MESSAGES[cause]
         return OpticalGateReport(
@@ -517,6 +530,10 @@ class OpticalQualityGate:
             coaching_en=coaching["en"],
             coaching_sw=coaching["sw"],
             latency_ms=latency_ms,
+            resolution_mode=resolution_mode,
+            degraded_resolution=degraded_resolution,
+            varroa_egg_confidence=varroa_egg_confidence,
+            resolution_advisory=resolution_advisory,
         )
 
     def _compute_continuous_quality(
@@ -568,6 +585,22 @@ class OpticalQualityGate:
                 ood_source=self._ood_source,
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
             )
+
+        orig_h, orig_w = rgb.shape[:2]
+        if max(orig_w, orig_h) < self.cfg.hd_min_long_edge:
+            resolution_mode = "standard"
+            degraded_resolution = True
+            varroa_egg_confidence = "low"
+            resolution_advisory: Optional[str] = (
+                "Standard-resolution photo detected (<1,600 px long edge). "
+                "Cell composition and adult bee counts are available, but send "
+                "as an HD close-up (~30 cm) for reliable Varroa mite or egg checks."
+            )
+        else:
+            resolution_mode = "hd"
+            degraded_resolution = False
+            varroa_egg_confidence = "normal"
+            resolution_advisory = None
 
         rgb_512 = normalize_short_edge(rgb, short_edge=self.cfg.reference_short_edge)
         gray = (
@@ -646,6 +679,10 @@ class OpticalQualityGate:
             ood_prob=ood_prob,
             ood_source=self._ood_source,
             latency_ms=latency_ms,
+            resolution_mode=resolution_mode,
+            degraded_resolution=degraded_resolution,
+            varroa_egg_confidence=varroa_egg_confidence,
+            resolution_advisory=resolution_advisory,
         )
 
     def evaluate_file(self, image_path: str | Path) -> OpticalGateReport:

@@ -3,7 +3,7 @@ BeeYield Honey Blockchain - Complete Traceability Chain
 A custom blockchain implementation for tracking honey from hive to jar
 """
 from typing import Any, Optional
-from datetime import datetime, timedelta
+from datetime import datetime
 import json
 import threading
 from .honey_block import HoneyBlock, BlockType
