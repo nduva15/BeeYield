@@ -17,6 +17,7 @@ compact bottom legend strip. Zero dependency on OpenCV (`cv2`).
 from __future__ import annotations
 
 import io
+import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -121,6 +122,56 @@ def _ensure_rgb_uint8(frame_rgb: np.ndarray) -> np.ndarray:
     return arr.copy()
 
 
+def _to_finite_float(value: Any) -> Optional[float]:
+    """Safely convert `value` to a finite float, rejecting bool/None/NaN/Inf."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return num
+
+
+def _is_finite_num(value: Any) -> bool:
+    """Return True iff `value` converts to a finite float (rejects bool/None/NaN/Inf)."""
+    return _to_finite_float(value) is not None
+
+
+def _format_label_with_confidence(label: str, item: Any) -> str:
+    """Append rounded confidence percentage when `confidence` is finite in (0.0, 1.0]."""
+    conf = _to_finite_float(_get_field(item, "confidence"))
+    if conf is not None and 0.0 < conf <= 1.0:
+        return f"{label} {int(round(conf * 100.0))}%"
+    return label
+
+
+def _clamp_box_to_canvas(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    dst_w: int,
+    dst_h: int,
+) -> Optional[Tuple[float, float, float, float]]:
+    """Order, clamp box coordinates to [0, dst_w] x [0, dst_h], and reject degenerate boxes."""
+    if not all(math.isfinite(v) for v in (x1, y1, x2, y2)):
+        return None
+    lo_x, hi_x = min(x1, x2), max(x1, x2)
+    lo_y, hi_y = min(y1, y2), max(y1, y2)
+    fw = float(max(dst_w, 0))
+    fh = float(max(dst_h, 0))
+    cx1 = max(0.0, min(fw, lo_x))
+    cy1 = max(0.0, min(fh, lo_y))
+    cx2 = max(0.0, min(fw, hi_x))
+    cy2 = max(0.0, min(fh, hi_y))
+    if (cx2 - cx1) < 1.0 or (cy2 - cy1) < 1.0:
+        return None
+    return (cx1, cy1, cx2, cy2)
+
+
 def _extract_box_px(
     item: Any,
     orig_w: int,
@@ -131,8 +182,10 @@ def _extract_box_px(
     """
     Returns ((x1, y1, x2, y2), centroid_or_none) in destination canvas coordinates.
     Handles normalized `*_norm` coords, pixel `x1,y1,x2,y2`, `bbox` tuples/lists,
-    and center-only `cx,cy` points.
+    and center-only `cx,cy` points. Validates finiteness and clamps to canvas bounds.
     """
+    if dst_w <= 0 or dst_h <= 0:
+        return None
     sx = dst_w / float(max(orig_w, 1))
     sy = dst_h / float(max(orig_h, 1))
 
@@ -142,19 +195,26 @@ def _extract_box_px(
     x2n = _get_field(item, "x2_norm")
     y2n = _get_field(item, "y2_norm")
     if None not in (x1n, y1n, x2n, y2n):
-        x1, y1 = float(x1n) * dst_w, float(y1n) * dst_h
-        x2, y2 = float(x2n) * dst_w, float(y2n) * dst_h
-        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+        vals = [_to_finite_float(v) for v in (x1n, y1n, x2n, y2n)]
+        if any(v is None for v in vals):
+            return None
+        fx1, fy1, fx2, fy2 = vals  # type: ignore[misc]
+        clamped = _clamp_box_to_canvas(fx1 * dst_w, fy1 * dst_h, fx2 * dst_w, fy2 * dst_h, dst_w, dst_h)
+        return (clamped, None) if clamped is not None else None
 
     # 2. `bbox` sequence (x1, y1, x2, y2) — detect normalized if all <= 1.5
     bbox = _get_field(item, "bbox", "box_xyxy")
     if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
-        bx1, by1, bx2, by2 = (float(v) for v in bbox)
+        vals = [_to_finite_float(v) for v in bbox]
+        if any(v is None for v in vals):
+            return None
+        bx1, by1, bx2, by2 = vals  # type: ignore[misc]
         if max(abs(bx1), abs(by1), abs(bx2), abs(by2)) <= 1.5 and orig_w > 4 and orig_h > 4:
             x1, y1, x2, y2 = bx1 * dst_w, by1 * dst_h, bx2 * dst_w, by2 * dst_h
         else:
             x1, y1, x2, y2 = bx1 * sx, by1 * sy, bx2 * sx, by2 * sy
-        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+        clamped = _clamp_box_to_canvas(x1, y1, x2, y2, dst_w, dst_h)
+        return (clamped, None) if clamped is not None else None
 
     # 3. Pixel `x1, y1, x2, y2`
     x1p = _get_field(item, "x1")
@@ -162,27 +222,60 @@ def _extract_box_px(
     x2p = _get_field(item, "x2")
     y2p = _get_field(item, "y2")
     if None not in (x1p, y1p, x2p, y2p):
-        x1, y1 = float(x1p) * sx, float(y1p) * sy
-        x2, y2 = float(x2p) * sx, float(y2p) * sy
-        return (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)), None
+        vals = [_to_finite_float(v) for v in (x1p, y1p, x2p, y2p)]
+        if any(v is None for v in vals):
+            return None
+        fx1, fy1, fx2, fy2 = vals  # type: ignore[misc]
+        clamped = _clamp_box_to_canvas(fx1 * sx, fy1 * sy, fx2 * sx, fy2 * sy, dst_w, dst_h)
+        return (clamped, None) if clamped is not None else None
 
     # 4. Normalized center point (`x_norm`, `y_norm`)
     cxn = _get_field(item, "x_norm", "cx_norm")
     cyn = _get_field(item, "y_norm", "cy_norm")
     if cxn is not None and cyn is not None:
-        cx, cy = float(cxn) * dst_w, float(cyn) * dst_h
-        rn = _get_field(item, "radius_norm")
-        r = max(6.0, float(rn) * max(dst_w, dst_h)) if rn is not None else max(8.0, min(dst_w, dst_h) * 0.015)
-        return (cx - r, cy - r, cx + r, cy + r), (cx, cy)
+        fcx = _to_finite_float(cxn)
+        fcy = _to_finite_float(cyn)
+        if fcx is None or fcy is None:
+            return None
+        cx, cy = fcx * dst_w, fcy * dst_h
+        rn_raw = _get_field(item, "radius_norm")
+        if rn_raw is not None:
+            rn = _to_finite_float(rn_raw)
+            if rn is None or rn <= 0.0:
+                return None
+            r = max(1.0, rn * max(dst_w, dst_h))
+        else:
+            r = max(8.0, min(dst_w, dst_h) * 0.015)
+        clamped = _clamp_box_to_canvas(cx - r, cy - r, cx + r, cy + r, dst_w, dst_h)
+        if clamped is None:
+            return None
+        ccx = max(0.0, min(float(dst_w), cx))
+        ccy = max(0.0, min(float(dst_h), cy))
+        return clamped, (ccx, ccy)
 
     # 5. Pixel center point (`cx`, `cy` or `x`, `y`)
     cxp = _get_field(item, "cx", "x", "x_px")
     cyp = _get_field(item, "cy", "y", "y_px")
     if cxp is not None and cyp is not None:
-        cx, cy = float(cxp) * sx, float(cyp) * sy
-        rp = _get_field(item, "radius", "radius_px")
-        r = max(6.0, float(rp) * (sx + sy) * 0.5) if rp is not None else max(8.0, min(dst_w, dst_h) * 0.015)
-        return (cx - r, cy - r, cx + r, cy + r), (cx, cy)
+        fcx = _to_finite_float(cxp)
+        fcy = _to_finite_float(cyp)
+        if fcx is None or fcy is None:
+            return None
+        cx, cy = fcx * sx, fcy * sy
+        rp_raw = _get_field(item, "radius", "radius_px")
+        if rp_raw is not None:
+            rp = _to_finite_float(rp_raw)
+            if rp is None or rp <= 0.0:
+                return None
+            r = max(1.0, rp * (sx + sy) * 0.5)
+        else:
+            r = max(8.0, min(dst_w, dst_h) * 0.015)
+        clamped = _clamp_box_to_canvas(cx - r, cy - r, cx + r, cy + r, dst_w, dst_h)
+        if clamped is None:
+            return None
+        ccx = max(0.0, min(float(dst_w), cx))
+        ccy = max(0.0, min(float(dst_h), cy))
+        return clamped, (ccx, ccy)
 
     return None
 
@@ -198,30 +291,44 @@ def _draw_pill_label(
     canvas_w: int,
     canvas_h: int,
 ) -> None:
-    if not text:
+    if not text or canvas_w < 8 or canvas_h < 8:
+        return
+    if not (_is_finite_num(x) and _is_finite_num(y)):
         return
     tw, th = _text_size(draw, text, font)
+    if tw <= 0 or th <= 0:
+        return
     pad_x = max(4, int(round(tw * 0.12)))
     pad_y = max(2, int(round(th * 0.20)))
-    pill_w = tw + pad_x * 2
-    pill_h = th + pad_y * 2
+    pill_w = min(max(4, canvas_w - 4), tw + pad_x * 2)
+    pill_h = min(max(4, canvas_h - 4), th + pad_y * 2)
 
-    px1 = max(2, min(canvas_w - pill_w - 2, int(round(x))))
+    px1 = max(2, min(max(2, canvas_w - pill_w - 2), int(round(x))))
     py1 = int(round(y - pill_h - 2))
     if py1 < 2:
-        py1 = min(canvas_h - pill_h - 2, int(round(y + 4)))
-    px2 = px1 + pill_w
-    py2 = py1 + pill_h
+        py1 = max(2, min(max(2, canvas_h - pill_h - 2), int(round(y + 4))))
+    px2 = min(canvas_w - 1, px1 + pill_w)
+    py2 = min(canvas_h - 1, py1 + pill_h)
+    if px2 <= px1 or py2 <= py1:
+        return
 
-    radius = max(3, min(8, pill_h // 3))
+    radius = max(0, min(8, (py2 - py1) // 3))
     draw.rounded_rectangle([px1, py1, px2, py2], radius=radius, fill=bg_rgba)
-    draw.text((px1 + pad_x, py1 + pad_y - 1), text, fill=fg_rgba, font=font)
+    draw.text((px1 + min(pad_x, max(0, (px2 - px1) // 4)), py1 + max(0, pad_y - 1)), text, fill=fg_rgba, font=font)
 
 
 def _apply_occluded_tint(base_rgba: Image.Image, occluded_mask: np.ndarray) -> Image.Image:
+    if base_rgba.size[0] <= 0 or base_rgba.size[1] <= 0:
+        return base_rgba
     mask_arr = np.asarray(occluded_mask)
+    if mask_arr.size == 0 or mask_arr.ndim not in (2, 3):
+        return base_rgba
     if mask_arr.ndim == 3:
+        if mask_arr.shape[2] == 0:
+            return base_rgba
         mask_arr = mask_arr[:, :, 0]
+    if mask_arr.shape[0] <= 0 or mask_arr.shape[1] <= 0:
+        return base_rgba
     mask_bool = mask_arr.astype(bool)
     mask_img = Image.fromarray((mask_bool.astype(np.uint8) * 255), mode="L")
     if mask_img.size != base_rgba.size:
@@ -320,19 +427,44 @@ def render_framesense_overlay(
             cxn = _get_field(c, "x_norm", "cx_norm")
             cyn = _get_field(c, "y_norm", "cy_norm")
             if cxn is not None and cyn is not None:
-                cx = float(cxn) * dst_w
-                cy = float(cyn) * dst_h
-                rn = _get_field(c, "radius_norm")
-                r = max(3.0, float(rn) * max(dst_w, dst_h)) if rn is not None else max(3.0, min(dst_w, dst_h) * 0.006)
+                fcx = _to_finite_float(cxn)
+                fcy = _to_finite_float(cyn)
+                if fcx is None or fcy is None:
+                    continue
+                cx = fcx * dst_w
+                cy = fcy * dst_h
+                rn_raw = _get_field(c, "radius_norm")
+                if rn_raw is not None:
+                    rn = _to_finite_float(rn_raw)
+                    if rn is None or rn <= 0.0:
+                        continue
+                    r = max(3.0, rn * max(dst_w, dst_h))
+                else:
+                    r = max(3.0, min(dst_w, dst_h) * 0.006)
             else:
                 cxp = _get_field(c, "cx", "x", "x_px")
                 cyp = _get_field(c, "cy", "y", "y_px")
                 if cxp is None or cyp is None:
                     continue
-                cx = float(cxp) * sx
-                cy = float(cyp) * sy
-                rp = _get_field(c, "radius", "radius_px")
-                r = max(3.0, float(rp) * (sx + sy) * 0.5) if rp is not None else max(3.0, min(dst_w, dst_h) * 0.006)
+                fcx = _to_finite_float(cxp)
+                fcy = _to_finite_float(cyp)
+                if fcx is None or fcy is None:
+                    continue
+                cx = fcx * sx
+                cy = fcy * sy
+                rp_raw = _get_field(c, "radius", "radius_px")
+                if rp_raw is not None:
+                    rp = _to_finite_float(rp_raw)
+                    if rp is None or rp <= 0.0:
+                        continue
+                    r = max(3.0, rp * (sx + sy) * 0.5)
+                else:
+                    r = max(3.0, min(dst_w, dst_h) * 0.006)
+
+            if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(r) and r >= 1.0):
+                continue
+            if cx + r < 0.0 or cx - r > dst_w or cy + r < 0.0 or cy - r > dst_h:
+                continue
 
             d_cells.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill_rgba, outline=outline_rgba, width=1)
         canvas = Image.alpha_composite(canvas, layer_cells)
@@ -353,6 +485,10 @@ def render_framesense_overlay(
             if extracted is None:
                 continue
             (x1, y1, x2, y2), centroid = extracted
+            if not all(math.isfinite(v) for v in (x1, y1, x2, y2)):
+                continue
+            if (x2 - x1) < 1.0 or (y2 - y1) < 1.0:
+                continue
             caste = str(_get_field(b, "caste", "label", "class_name", default="worker")).strip().lower()
             is_queen = caste in ("queen", "queen_bee")
             if centroid is not None or (use_centroid_style and not is_queen):
@@ -363,12 +499,17 @@ def render_framesense_overlay(
                     cx = (x1 + x2) * 0.5
                     cy = (y1 + y2) * 0.5
                     r = max(7.0, min(x2 - x1, y2 - y1) * 0.28)
+                if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(r) and r >= 1.0):
+                    continue
                 d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=white_rgba, width=stroke_bee + 1)
                 d_bees.ellipse([cx - r, cy - r, cx + r, cy + r], outline=cyan_rgba, width=stroke_bee)
                 d_bees.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill=white_rgba)
             else:
                 rad = max(3, int(round(min(x2 - x1, y2 - y1) * 0.14)))
-                d_bees.rounded_rectangle([x1 - 1, y1 - 1, x2 + 1, y2 + 1], radius=rad, outline=white_rgba, width=stroke_bee)
+                ox1, oy1 = max(0.0, x1 - 1.0), max(0.0, y1 - 1.0)
+                ox2, oy2 = min(float(dst_w), x2 + 1.0), min(float(dst_h), y2 + 1.0)
+                if ox2 - ox1 >= 1.0 and oy2 - oy1 >= 1.0:
+                    d_bees.rounded_rectangle([ox1, oy1, ox2, oy2], radius=rad, outline=white_rgba, width=stroke_bee)
                 d_bees.rounded_rectangle([x1, y1, x2, y2], radius=rad, outline=cyan_rgba, width=stroke_bee)
         canvas = Image.alpha_composite(canvas, layer_bees)
 
@@ -394,7 +535,10 @@ def render_framesense_overlay(
             if extracted is None:
                 continue
             (x1, y1, x2, y2), _ = extracted
-            kind = str(_get_field(q, "kind", "label", "type", default="queen_cell")).replace("_", " ").title()
+            kind = _format_label_with_confidence(
+                str(_get_field(q, "kind", "label", "type", default="queen_cell")).replace("_", " ").title(),
+                q,
+            )
             d_issues.rectangle([x1, y1, x2, y2], fill=amber_fill, outline=amber_rgba, width=stroke_issue)
             _draw_pill_label(
                 d_issues,
@@ -414,7 +558,7 @@ def render_framesense_overlay(
                 continue
             (x1, y1, x2, y2), _ = extracted
             raw_label = str(_get_field(iss, "label", "type", "kind", "name", "category", default="Issue"))
-            label = raw_label.replace("_", " ").title()
+            label = _format_label_with_confidence(raw_label.replace("_", " ").title(), iss)
             d_issues.rectangle([x1, y1, x2, y2], fill=red_fill, outline=red_rgba, width=stroke_issue + 1)
             _draw_pill_label(
                 d_issues,

@@ -14,6 +14,7 @@ Implements R2:
 
 from __future__ import annotations
 
+import copy
 from dataclasses import is_dataclass
 from datetime import datetime, timedelta, timezone
 import logging
@@ -48,6 +49,13 @@ _SEVERITY_RANK = {
     "ADVISORY": 3,
     "MEDIUM": 2,
     "LOW": 1,
+}
+
+_DUAL_TRACK_TIER_MAP: Dict[str, Optional[str]] = {
+    "none": None,
+    "watch": "MEDIUM",
+    "prepare": "HIGH",
+    "imminent": "CRITICAL",
 }
 
 
@@ -172,11 +180,121 @@ def _format_evidence_summary(evidence: Any, fused_prob: Any) -> str:
     return _sanitize_factual_text(summary, "sensor corroboration active", max_len=140)
 
 
+def _normalize_dual_track_token(raw: Any, prefix: str, default: str) -> str:
+    val = getattr(raw, "value", raw)
+    text_val = str(val if val is not None else default).strip()
+    if text_val.lower().startswith(prefix):
+        text_val = text_val.split(".", 1)[1].strip()
+    return (text_val or default).upper()
+
+
+def _is_dual_track_object(event: Any) -> bool:
+    if isinstance(event, dict):
+        return False
+    if callable(getattr(event, "to_contract_dict", None)):
+        return True
+    return hasattr(event, "track") and hasattr(event, "tier") and hasattr(event, "shadow_mode")
+
+
 def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
+    if _is_dual_track_object(event) or (
+        isinstance(event, dict) and "track" in event and "tier" in event
+    ):
+        if isinstance(event, dict):
+            contract_payload = copy.deepcopy(event)
+        elif callable(getattr(event, "to_contract_dict", None)):
+            contract_payload = copy.deepcopy(event.to_contract_dict())
+        else:
+            p_swarm_attr = getattr(event, "p_swarm_reproductive", None)
+            p_abscond_attr = getattr(event, "p_abscond_stress", None)
+            posteriors_attr = getattr(event, "posteriors", None)
+            if not isinstance(posteriors_attr, dict):
+                posteriors_attr = {
+                    "p_swarm_reproductive": p_swarm_attr,
+                    "p_abscond_stress": p_abscond_attr,
+                }
+            contract_payload = {
+                "event_id": getattr(event, "event_id", None),
+                "timestamp_utc": getattr(event, "timestamp_utc", None),
+                "farmer_id": getattr(event, "farmer_id", None),
+                "hive_id": getattr(event, "hive_id", ""),
+                "track": getattr(event, "track", "NORMAL"),
+                "tier": getattr(event, "tier", "NONE"),
+                "shadow_mode": bool(getattr(event, "shadow_mode", False)),
+                "posteriors": copy.deepcopy(posteriors_attr),
+                "evidence": copy.deepcopy(dict(getattr(event, "evidence", {}) or {})),
+                "llr_breakdown": copy.deepcopy(dict(getattr(event, "llr_breakdown", {}) or {})),
+                "recommended_action_en": getattr(event, "recommended_action_en", None),
+                "recommended_action_sw": getattr(event, "recommended_action_sw", None),
+            }
+
+        track = _normalize_dual_track_token(contract_payload.get("track"), "risktrack.", "NORMAL")
+        tier = _normalize_dual_track_token(contract_payload.get("tier"), "alerttier.", "NONE")
+        contract_payload["track"] = track
+        contract_payload["tier"] = tier
+        shadow_mode = bool(contract_payload.get("shadow_mode", False))
+        contract_payload["shadow_mode"] = shadow_mode
+
+        posteriors = (
+            contract_payload.get("posteriors")
+            if isinstance(contract_payload.get("posteriors"), dict)
+            else {}
+        )
+        p_swarm = posteriors.get("p_swarm_reproductive")
+        p_abscond = posteriors.get("p_abscond_stress")
+        if track == "SWARM_REPRODUCTIVE" and isinstance(p_swarm, (int, float)):
+            fused_probability: Optional[float] = float(p_swarm)
+        elif track == "ABSCOND_STRESS" and isinstance(p_abscond, (int, float)):
+            fused_probability = float(p_abscond)
+        elif isinstance(p_swarm, (int, float)) or isinstance(p_abscond, (int, float)):
+            fused_probability = max(
+                float(p_swarm) if isinstance(p_swarm, (int, float)) else 0.0,
+                float(p_abscond) if isinstance(p_abscond, (int, float)) else 0.0,
+            )
+        else:
+            fused_probability = None
+
+        mapped_severity = _DUAL_TRACK_TIER_MAP.get(tier.lower(), "ADVISORY")
+        severity_val = "NONE" if mapped_severity is None else mapped_severity
+        action_en = contract_payload.get("recommended_action_en")
+        action_sw = contract_payload.get("recommended_action_sw")
+        hive_id = str(contract_payload.get("hive_id") or "")
+        evidence = (
+            copy.deepcopy(contract_payload.get("evidence"))
+            if isinstance(contract_payload.get("evidence"), dict)
+            else {}
+        )
+        return {
+            "is_dual_track": True,
+            "contract_payload": contract_payload,
+            "event_id": contract_payload.get("event_id"),
+            "track": track,
+            "tier": tier,
+            "shadow_mode": shadow_mode,
+            "hive_id": hive_id,
+            "hive_name": str(
+                contract_payload.get("hive_name")
+                or contract_payload.get("hive_code")
+                or hive_id
+            ),
+            "status": track.lower(),
+            "severity": severity_val,
+            "fused_probability": fused_probability,
+            "recommended_action_en": action_en,
+            "recommended_action_sw": action_sw,
+            "recommended_action": action_en or contract_payload.get("recommended_action"),
+            "evidence": evidence,
+            "wa_id": contract_payload.get("wa_id"),
+            "farmer_id": contract_payload.get("farmer_id"),
+            "preferred_language": contract_payload.get("preferred_language"),
+            "occurrence_count": contract_payload.get("occurrence_count", 1),
+        }
+
     if is_dataclass(event):
         status_val = getattr(event, "status", "alert")
         severity_val = getattr(event, "severity", None)
         return {
+            "is_dual_track": False,
             "hive_id": str(getattr(event, "hive_id", "") or ""),
             "hive_name": str(getattr(event, "hive_id", "") or ""),
             "status": str(getattr(status_val, "value", status_val) or "alert"),
@@ -191,6 +309,7 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
         severity_val = event.get("severity")
         hive_id = str(event.get("hive_id") or "")
         return {
+            "is_dual_track": False,
             "hive_id": hive_id,
             "hive_name": str(event.get("hive_name") or event.get("hive_code") or hive_id),
             "status": str(getattr(status_val, "value", status_val) or "alert"),
@@ -203,7 +322,7 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "preferred_language": event.get("preferred_language"),
             "occurrence_count": event.get("occurrence_count", 1),
         }
-    raise TypeError("event must be a FusionDecision or dict")
+    raise TypeError("event must be a FusionDecision, FusionEvent, or dict")
 
 
 async def _default_hive_owner_resolver(hive_id: str) -> Tuple[Optional[str], Optional[str]]:
@@ -414,15 +533,35 @@ class ProactiveWorker:
         preferred_language: Optional[str] = None,
         now_utc: Optional[datetime] = None,
     ) -> Dict[str, Any]:
-        """Process a `FusionDecision` or dict event with cooldown, quiet-hours, and 24h routing."""
+        """Process a `FusionDecision`, dual-track `FusionEvent`, or dict event."""
         now = _ensure_utc(now_utc)
         norm = _normalize_fusion_event(event)
         hive_id = norm["hive_id"]
         alert_type = str(norm["status"] or "alert").strip().lower()
+        is_dual_track = bool(norm.get("is_dual_track"))
+
+        if is_dual_track and hasattr(self.repo, "save_fusion_event"):
+            await self.repo.save_fusion_event(norm["contract_payload"])
+
         canonical_severity = classify_alert_severity(norm.get("severity"))
 
         if canonical_severity is None:
-            return {"status": "ignored_none", "hive_id": hive_id}
+            ignored: Dict[str, Any] = {"status": "ignored_none", "hive_id": hive_id}
+            if is_dual_track:
+                ignored["event_id"] = norm.get("event_id")
+            return ignored
+
+        if is_dual_track and norm.get("shadow_mode") is True:
+            if hasattr(self.repo, "enqueue_officer_shadow_alert"):
+                await self.repo.enqueue_officer_shadow_alert(norm["contract_payload"])
+            return {
+                "status": "shadow_queued",
+                "shadow_mode": True,
+                "hive_id": hive_id,
+                "track": norm.get("track"),
+                "tier": norm.get("tier"),
+                "event_id": norm.get("event_id"),
+            }
 
         effective_wa_id = wa_id or norm.get("wa_id")
         effective_farmer_id = farmer_id or norm.get("farmer_id")
@@ -439,6 +578,7 @@ class ProactiveWorker:
         resolved_farmer_id = str(session["farmer_id"])
         resolved_user_id = str(session["user_id"]) if session.get("user_id") else None
         resolved_wa_id = str(session["wa_id"])
+        lang = self._template_lang(session, effective_lang)
 
         in_cooldown = await self.repo.is_in_cooldown(
             farmer_id=resolved_farmer_id,
@@ -455,8 +595,16 @@ class ProactiveWorker:
             }
 
         evidence_summary = _format_evidence_summary(norm.get("evidence"), norm.get("fused_probability"))
+        if is_dual_track:
+            raw_action = (
+                norm.get("recommended_action_sw")
+                if lang == "sw" and norm.get("recommended_action_sw")
+                else (norm.get("recommended_action_en") or norm.get("recommended_action"))
+            )
+        else:
+            raw_action = norm.get("recommended_action")
         recommended_action = _sanitize_factual_text(
-            norm.get("recommended_action"),
+            raw_action,
             "Inspect brood frames and confirm status",
         )
 
@@ -469,7 +617,7 @@ class ProactiveWorker:
                 "severity": canonical_severity,
                 "evidence_summary": evidence_summary,
                 "recommended_action": recommended_action,
-                "preferred_language": self._template_lang(session, effective_lang),
+                "preferred_language": lang,
                 "fused_probability": norm.get("fused_probability"),
                 "evidence": norm.get("evidence") or {},
             }

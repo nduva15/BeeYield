@@ -913,3 +913,66 @@ class TestHotfixSquadAEdgeAudioPhysics:
         assert res_4k.quality.passed is True
         assert 0.0 <= res_4k.low_freq_200hz_prob <= 1.0
         assert res_4k.features.drone_band_ratio >= 0.0
+
+
+class TestSquad4V2AudioPhysicsRegressions:
+    def test_pipeline_require_piping_harmonic_rejects_pure_440hz_whistle_accepts_overtone(self) -> None:
+        cfg_strict = AcousticConfig(sample_rate=16000, require_piping_harmonic=True)
+        pipe_strict = EdgeSoundPipelineV5(config=cfg_strict)
+        t = _make_time(5.0, cfg_strict.sample_rate)
+
+        base = _make_harmonic_buzz(
+            f0_hz=200.0, duration_s=5.0, sr=cfg_strict.sample_rate, amp=0.12, noise_std=0.004, seed=51
+        )
+        pulse_mask = (t >= 1.5) & (t < 2.8)
+
+        pure_whistle = base.copy()
+        pure_whistle[pulse_mask] += 0.35 * np.sin(2.0 * math.pi * 440.0 * t[pulse_mask])
+        res_pure = pipe_strict.process_window(
+            "HIVE-WHISTLE", pure_whistle, 1700000000.0, 11.0, 28.0, CircadianAcousticBaseline()
+        )
+        assert res_pure.quality.passed is True
+        assert res_pure.features.tooting_pulse_count == 0
+        assert res_pure.queen_tooting_prob < 0.35
+
+        harmonic_toot = pure_whistle.copy()
+        harmonic_toot[pulse_mask] += 0.18 * np.sin(2.0 * math.pi * 880.0 * t[pulse_mask])
+        res_harm = pipe_strict.process_window(
+            "HIVE-TOOT-HARM", harmonic_toot, 1700000000.0, 11.0, 28.0, CircadianAcousticBaseline()
+        )
+        assert res_harm.quality.passed is True
+        assert res_harm.features.tooting_pulse_count >= 1
+        assert res_harm.queen_tooting_prob > 0.50
+
+    def test_scutellata_ferrari_surge_ratio_and_low_freq_use_profile_bands(self) -> None:
+        cfg_sc = AcousticConfig(sample_rate=16000, subspecies="scutellata")
+        pipe_sc = EdgeSoundPipelineV5(config=cfg_sc)
+        t = _make_time(4.0, cfg_sc.sample_rate)
+        rng = np.random.default_rng(52)
+
+        # 615 Hz swarm surge (inside scutellata 520-640 Hz, outside European 500-600 Hz)
+        # over a 250 Hz scutellata hum baseline (inside 215-300 Hz, outside European 100-250 Hz core)
+        scut_swarm = (
+            0.12 * np.sin(2.0 * math.pi * 250.0 * t)
+            + 0.38 * np.sin(2.0 * math.pi * 615.0 * t)
+            + 0.008 * rng.normal(size=t.size)
+        )
+        res_swarm = pipe_sc.process_window(
+            "HIVE-SC-SWARM", scut_swarm, 1700000000.0, 11.0, 30.0, CircadianAcousticBaseline()
+        )
+        assert res_swarm.quality.passed is True
+        assert res_swarm.features.ferrari_500_600_surge_ratio > 1.0
+        cls_sc = classify_bioacoustic_state(scut_swarm, sr=cfg_sc.sample_rate, config=cfg_sc)
+        assert cls_sc["state"] == "prime_swarm_excitation"
+
+        # Healthy scutellata hum (250 Hz) vs scutellata drone shift (190 Hz)
+        scut_healthy = _make_harmonic_buzz(f0_hz=250.0, duration_s=4.0, sr=16000, amp=0.25, noise_std=0.004, seed=53)
+        scut_drone = _make_harmonic_buzz(f0_hz=190.0, duration_s=4.0, sr=16000, amp=0.25, noise_std=0.004, seed=54)
+        res_h = pipe_sc.process_window(
+            "HIVE-SC-OK", scut_healthy, 1700000000.0, 11.0, 30.0, CircadianAcousticBaseline()
+        )
+        res_d = pipe_sc.process_window(
+            "HIVE-SC-DRN", scut_drone, 1700000000.0, 11.0, 30.0, CircadianAcousticBaseline()
+        )
+        assert res_h.low_freq_200hz_prob < 0.25
+        assert res_d.low_freq_200hz_prob > 0.75

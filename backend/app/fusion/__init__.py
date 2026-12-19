@@ -1,6 +1,6 @@
-"""Stdlib-only Dual-Track Bayesian Multimodal Fusion package."""
+"""Stdlib-only dual-track multimodal Bayesian fusion package."""
 
-from .multimodal_fusion import (
+from app.fusion.multimodal_fusion import (
     MODALITY_LLR_CAP,
     SEASONAL_PRIORS,
     TOTAL_LOGIT_CAP,

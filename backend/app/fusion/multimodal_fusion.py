@@ -1,23 +1,34 @@
-"""
-Dual-Track Bayesian Multimodal Fusion Engine (`app.fusion.multimodal_fusion`).
+"""Stdlib-only Dual-Track Multimodal Bayesian Fusion Engine.
 
-Decouples reproductive swarming (`SWARM_REPRODUCTIVE`) from stress-induced
-absconding (`ABSCOND_STRESS`) using two independent bounded log-odds
-accumulators parameterized for East African *Apis mellifera scutellata*.
+Separates reproductive swarming (`SWARM_REPRODUCTIVE`) from stress-driven
+absconding (`ABSCOND_STRESS`) by fusing three asynchronous modalities in
+log-odds space with seasonal priors, reliability attenuation, exponential
+vision decay, and strict non-finite/timezone guards:
 
-Uses only the Python standard library so it can run inside the RabbitMQ
-worker, FastAPI service, or edge gateway without extra numerical dependencies.
+1. Acoustics (`AcousticSnapshot`): 14d STFT slope, 7d mel probability,
+   queen piping detection, circadian agitation z-score, spectral flatness
+   shift, and microphone contact-artifact gating.
+2. PLIP telemetry (`PlipTelemetryWindow`): Meikle 25-hour moving-average
+   weight detrending (`WCRAW`, diurnal `Wa`, acute 2h drop) and brood
+   thermoregulation metrics (`Ta`, RMS instability `TI`, ambient heat ceiling,
+   acute pre-swarm brood spike).
+3. FrameSense vision (`FrameSenseSnapshot`): capped queen cells, queen cups,
+   drone brood share, adult bee coverage, food stores, brood pattern score,
+   HD diagnostic varroa gating, and pest flags with exponential freshness decay.
+
+This module intentionally uses ONLY the Python standard library so it can run
+in lightweight backend/worker runtimes without numpy or scipy.
 """
 
 from __future__ import annotations
 
-import math
-import statistics
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+import math
+import statistics
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+import uuid
 
 
 # ---------------------------------------------------------------------------
@@ -26,211 +37,154 @@ from typing import Any
 
 
 class RiskTrack(str, Enum):
+    """Primary colony event track."""
+
     NORMAL = "NORMAL"
     SWARM_REPRODUCTIVE = "SWARM_REPRODUCTIVE"
     ABSCOND_STRESS = "ABSCOND_STRESS"
 
 
 class AlertTier(str, Enum):
+    """Action urgency tier for an evaluated risk track."""
+
     NONE = "NONE"
-    WATCH = "WATCH"        # 7-28d -> Morning Apiary Brief
-    PREPARE = "PREPARE"    # 3-7d  -> Utility Template + Comb Photo Prompt
-    IMMINENT = "IMMINENT"  # 0-72h -> Critical Alert bypassing quiet hours
+    WATCH = "WATCH"
+    PREPARE = "PREPARE"
+    IMMINENT = "IMMINENT"
 
 
 class ForageSeason(str, Enum):
+    """Seasonal forage regime governing base-rate priors."""
+
     NECTAR_FLOW = "NECTAR_FLOW"
     TRANSITION = "TRANSITION"
     DRYLAND_DEARTH = "DRYLAND_DEARTH"
 
 
-# Base daily priors for East African Apis mellifera scutellata
-SEASONAL_PRIORS: dict[ForageSeason, dict[str, float]] = {
+SEASONAL_PRIORS: Dict[ForageSeason, Dict[str, float]] = {
     ForageSeason.NECTAR_FLOW: {"swarm": 0.14, "abscond": 0.04},
     ForageSeason.TRANSITION: {"swarm": 0.08, "abscond": 0.08},
     ForageSeason.DRYLAND_DEARTH: {"swarm": 0.03, "abscond": 0.16},
 }
 
-# Clamping bounds prevent any single noisy modality from saturating a posterior
 MODALITY_LLR_CAP = 3.2
 TOTAL_LOGIT_CAP = 5.5
-VISION_DECAY_TAU_DAYS = 7.0  # Queen-cell & crowding relevance decay window
+VISION_DECAY_TAU_DAYS = 7.0
 
 
 # ---------------------------------------------------------------------------
-# Math Utilities
+# Math & Datetime Utilities
 # ---------------------------------------------------------------------------
 
 
 def clamp(value: float, low: float, high: float) -> float:
+    """Clamp `value` to the closed interval `[low, high]`."""
     return max(low, min(high, value))
 
 
 def sigmoid(x: float) -> float:
-    x = clamp(x, -20.0, 20.0)
-    return 1.0 / (1.0 + math.exp(-x))
+    """Numerically safe logistic sigmoid with input clamped to `[-20, 20]`."""
+    if math.isnan(x):
+        return 0.5
+    clamped = clamp(x, -20.0, 20.0)
+    return 1.0 / (1.0 + math.exp(-clamped))
 
 
 def logit(p: float) -> float:
-    p_safe = clamp(p, 1e-5, 1.0 - 1e-5)
-    return math.log(p_safe / (1.0 - p_safe))
+    """Numerically safe log-odds transform with `p` clamped to `[1e-5, 1-1e-5]`."""
+    if math.isnan(p):
+        return 0.0
+    clamped = clamp(p, 1e-5, 1.0 - 1e-5)
+    return math.log(clamped / (1.0 - clamped))
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    """Normalize naive datetimes to UTC and convert aware datetimes to UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _is_finite(value: Optional[float]) -> bool:
+    """Return True when `value` is a finite float/int."""
+    return value is not None and math.isfinite(value)
 
 
 # ---------------------------------------------------------------------------
-# Input Telemetry Contracts
+# Frozen Input & Derived Metric Dataclasses
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class AcousticSnapshot:
-    """Outputs produced by pipeline_v5.py + multi-horizon acoustic models."""
+    """Summarized acoustic features from continuous hive audio."""
 
     timestamp_utc: datetime
-    # Multi-horizon swarm classifiers
-    stft_14d_slope: float = 0.0            # Normalized upward slope in ~200 Hz STFT band [-1.0, +1.5]
-    mel_7d_prob: float | None = None       # Calibrated 3-7d Mel/MFCC swarm classifier probability [0, 1]
-    piping_prob: float = 0.0               # GAN-augmented LSTM queen piping probability [0, 1]
+    stft_14d_slope: float = 0.0
+    mel_7d_prob: Optional[float] = None
+    piping_prob: float = 0.0
     piping_detected: bool = False
-    # Circadian-normalized general acoustic health (PCEN / ACI / HNR / flatness)
-    circadian_agitation_z: float = 0.0     # Z-score vs hive's own circadian baseline
-    spectral_flatness_delta: float = 0.0   # Elevated flatness -> broadband stress/disturbance
-    # Hardware quality guard (bee-contact artifact suppression)
-    mic_contact_artifact_ratio: float = 0.0  # 0.0 (clean) -> 1.0 (fully corrupted by bees on mic)
+    circadian_agitation_z: float = 0.0
+    spectral_flatness_delta: float = 0.0
+    mic_contact_artifact_ratio: float = 0.0
 
 
 @dataclass(frozen=True)
 class PlipTelemetryWindow:
-    """Hourly PLIP weight and ApiSense brood/ambient thermal arrays (oldest -> newest)."""
+    """Hourly scale and temperature telemetry window from PLIP sensors."""
 
     timestamp_utc: datetime
-    hourly_weights_kg: list[float] = field(default_factory=list)
-    hourly_brood_temps_c: list[float] = field(default_factory=list)
-    hourly_ambient_temps_c: list[float] = field(default_factory=list)
-    harvest_logged_24h: bool = False  # Suppresses false absconding drop right after honey harvest
+    hourly_weights_kg: List[float] = field(default_factory=list)
+    hourly_brood_temps_c: List[float] = field(default_factory=list)
+    hourly_ambient_temps_c: List[float] = field(default_factory=list)
+    harvest_logged_24h: bool = False
 
 
 @dataclass(frozen=True)
 class FrameSenseSnapshot:
-    """Latest FrameSense v2 inspection output from /v1/analyze/comb."""
+    """Computer-vision frame inspection metrics from FrameSense."""
 
     inspected_at_utc: datetime
-    capture_mode: str = "HD_DIAGNOSTIC"    # "STANDARD" | "HD_DIAGNOSTIC"
+    capture_mode: str = "HD_DIAGNOSTIC"
     adult_bee_count: int = 0
-    bee_coverage_pct: float | None = None  # 0-100%
-    crowding_index: float | None = None    # 0.0-1.0 normalized colony density
-    drone_brood_pct: float = 0.0           # % of visible cells that are drone brood
-    food_stores_pct: float | None = None   # (capped_honey + nectar + bee_bread) / visible_cells * 100
-    brood_pattern_score: float | None = None  # 0.0 (spotty/failing) -> 1.0 (solid brood slab)
+    bee_coverage_pct: Optional[float] = None
+    crowding_index: Optional[float] = None
+    drone_brood_pct: float = 0.0
+    food_stores_pct: Optional[float] = None
+    brood_pattern_score: Optional[float] = None
     queen_cups: int = 0
     capped_queen_cells: int = 0
-    varroa_per_100_bees: float | None = None
-    pest_flags: list[str] = field(default_factory=list)  # e.g. ["wax_moth_gallery", "chalkbrood_mummy"]
+    varroa_per_100_bees: Optional[float] = None
+    pest_flags: List[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class MeikleWeightMetrics:
+    """Derived Meikle 25-hour moving-average weight features."""
+
     valid: bool
-    wcraw_latest_kg: float | None = None
-    wcraw_delta_7d_kg: float | None = None
-    wa_amplitude_24h_kg: float | None = None
-    acute_drop_2h_kg: float | None = None
+    wcraw_latest_kg: Optional[float] = None
+    wcraw_delta_7d_kg: Optional[float] = None
+    wa_amplitude_24h_kg: Optional[float] = None
+    acute_drop_2h_kg: Optional[float] = None
 
 
 @dataclass(frozen=True)
 class ThermalMetrics:
+    """Derived brood and ambient thermoregulation features."""
+
     valid: bool
-    brood_mean_24h_c: float | None = None
-    brood_amplitude_ta_c: float | None = None
-    thermal_instability_ti: float | None = None
-    ambient_max_24h_c: float | None = None
-    acute_brood_spike_c: float | None = None
+    brood_mean_24h_c: Optional[float] = None
+    brood_amplitude_ta_c: Optional[float] = None
+    thermal_instability_ti: Optional[float] = None
+    ambient_max_24h_c: Optional[float] = None
+    acute_brood_spike_c: Optional[float] = None
 
 
-# ---------------------------------------------------------------------------
-# Signal Extraction: Meikle 25h Weight Detrending & Brood Thermoregulation
-# ---------------------------------------------------------------------------
-
-
-def compute_meikle_metrics(hourly_weights: list[float]) -> MeikleWeightMetrics:
-    """
-    Implements Meikle 25-hour running average detrending:
-      - WCRAW(t): 25h moving average removing diurnal foraging oscillation
-      - Wa: 24h peak-to-trough amplitude of detrended residual (foraging flight pulse)
-      - wcraw_delta_7d_kg: multi-day mass gain/loss trend (up to 168h lookback)
-      - acute_drop_2h_kg: abrupt short-term mass drop (swarm departure / abscond / theft)
-    """
-    n = len(hourly_weights)
-    if n < 25:
-        return MeikleWeightMetrics(valid=False)
-
-    # Trailing 25-hour moving average series (WCRAW)
-    wcraw_series: list[float] = []
-    for idx in range(24, n):
-        window = hourly_weights[idx - 24 : idx + 1]
-        wcraw_series.append(sum(window) / 25.0)
-
-    # Detrended residuals over the most recent 24h window
-    recent_len = min(24, len(wcraw_series))
-    residuals = [
-        hourly_weights[n - recent_len + i] - wcraw_series[-recent_len + i]
-        for i in range(recent_len)
-    ]
-    wa_amp = max(residuals) - min(residuals) if residuals else 0.0
-
-    # Multi-day WCRAW trend (ideally 7d = 168h, gracefully adapts to available history >= 24h)
-    lookback_idx = max(0, len(wcraw_series) - min(len(wcraw_series), 144))
-    wcraw_delta = wcraw_series[-1] - wcraw_series[lookback_idx]
-
-    acute_drop = hourly_weights[-1] - hourly_weights[-3] if n >= 3 else 0.0
-
-    return MeikleWeightMetrics(
-        valid=True,
-        wcraw_latest_kg=round(wcraw_series[-1], 3),
-        wcraw_delta_7d_kg=round(wcraw_delta, 3),
-        wa_amplitude_24h_kg=round(wa_amp, 3),
-        acute_drop_2h_kg=round(acute_drop, 3),
-    )
-
-
-def compute_thermal_metrics(
-    hourly_brood_temps: list[float],
-    hourly_ambient_temps: list[float],
-) -> ThermalMetrics:
-    """Computes brood temperature amplitude (Ta), instability (TI), and pre-takeoff spike."""
-    if len(hourly_brood_temps) < 12:
-        return ThermalMetrics(valid=False)
-
-    recent = hourly_brood_temps[-24:]
-    brood_mean = statistics.fmean(recent)
-    brood_ta = max(recent) - min(recent)
-    # TI: RMS deviation from optimal 34.5C honeybee brood setpoint
-    ti = math.sqrt(sum((t - 34.5) ** 2 for t in recent) / len(recent))
-
-    ambient_max = max(hourly_ambient_temps[-24:]) if hourly_ambient_temps else None
-
-    # Pre-swarm takeoff signature: brief +1.0 to +2.5C brood spike above prior 12h mean
-    acute_spike = 0.0
-    if len(recent) >= 6:
-        baseline = statistics.fmean(recent[:-2])
-        acute_spike = max(recent[-2:]) - baseline
-
-    return ThermalMetrics(
-        valid=True,
-        brood_mean_24h_c=round(brood_mean, 2),
-        brood_amplitude_ta_c=round(brood_ta, 2),
-        thermal_instability_ti=round(ti, 2),
-        ambient_max_24h_c=round(ambient_max, 2) if ambient_max is not None else None,
-        acute_brood_spike_c=round(acute_spike, 2),
-    )
-
-
-# ---------------------------------------------------------------------------
-# Output Contract (Matches CEBA AI v2 PRD Section 6.2)
-# ---------------------------------------------------------------------------
-
-
-@dataclass
+@dataclass(frozen=True)
 class FusionEvent:
+    """Evaluated dual-track fusion event emitted by `DualTrackFusionEngine`."""
+
     event_id: str
     timestamp_utc: str
     farmer_id: str
@@ -240,12 +194,13 @@ class FusionEvent:
     shadow_mode: bool
     p_swarm_reproductive: float
     p_abscond_stress: float
-    evidence: dict[str, Any]
-    llr_breakdown: dict[str, dict[str, float]]
+    evidence: Dict[str, Any]
+    llr_breakdown: Dict[str, Dict[str, float]]
     recommended_action_en: str
     recommended_action_sw: str
 
-    def to_contract_dict(self) -> dict[str, Any]:
+    def to_contract_dict(self) -> Dict[str, Any]:
+        """Serialize to the canonical downstream API/event contract dict."""
         return {
             "event_id": self.event_id,
             "timestamp_utc": self.timestamp_utc,
@@ -266,23 +221,95 @@ class FusionEvent:
 
 
 # ---------------------------------------------------------------------------
-# Dual-Track Bayesian Multimodal Fusion Engine
+# Signal Extraction
+# ---------------------------------------------------------------------------
+
+
+def compute_meikle_metrics(hourly_weights: Sequence[float]) -> MeikleWeightMetrics:
+    """Compute trailing 25-hour Meikle weight metrics from hourly readings.
+
+    Returns `valid=False` when fewer than 25 readings are supplied or when any
+    reading is non-finite (`NaN`/`Inf`).
+    """
+    if len(hourly_weights) < 25 or not all(math.isfinite(w) for w in hourly_weights):
+        return MeikleWeightMetrics(valid=False)
+
+    wcraw_series: List[float] = [
+        statistics.fmean(hourly_weights[idx - 24 : idx + 1])
+        for idx in range(24, len(hourly_weights))
+    ]
+
+    start_idx = max(24, len(hourly_weights) - 24)
+    residuals = [
+        hourly_weights[idx] - wcraw_series[idx - 24]
+        for idx in range(start_idx, len(hourly_weights))
+    ]
+    wa_amp = max(residuals) - min(residuals) if residuals else 0.0
+
+    lookback_idx = max(0, len(wcraw_series) - min(len(wcraw_series), 144))
+    wcraw_delta_7d = wcraw_series[-1] - wcraw_series[lookback_idx]
+
+    acute_drop_2h = (
+        hourly_weights[-1] - hourly_weights[-3] if len(hourly_weights) >= 3 else 0.0
+    )
+
+    return MeikleWeightMetrics(
+        valid=True,
+        wcraw_latest_kg=round(wcraw_series[-1], 3),
+        wcraw_delta_7d_kg=round(wcraw_delta_7d, 3),
+        wa_amplitude_24h_kg=round(wa_amp, 3),
+        acute_drop_2h_kg=round(acute_drop_2h, 3),
+    )
+
+
+def compute_thermal_metrics(
+    hourly_brood_temps: Sequence[float],
+    hourly_ambient_temps: Sequence[float],
+) -> ThermalMetrics:
+    """Compute 24-hour brood thermoregulation metrics from hourly temperatures.
+
+    Returns `valid=False` when fewer than 12 brood temperature readings are
+    supplied or when any brood temperature reading is non-finite (`NaN`/`Inf`).
+    Non-finite ambient readings are filtered out before computing `ambient_max_24h_c`.
+    """
+    if len(hourly_brood_temps) < 12 or not all(
+        math.isfinite(t) for t in hourly_brood_temps
+    ):
+        return ThermalMetrics(valid=False)
+
+    recent = hourly_brood_temps[-24:]
+    brood_mean = statistics.fmean(recent)
+    brood_amp = max(recent) - min(recent)
+    ti = math.sqrt(statistics.fmean([(t - 34.5) ** 2 for t in recent]))
+
+    finite_ambient = [t for t in hourly_ambient_temps[-24:] if math.isfinite(t)]
+    ambient_max: Optional[float] = max(finite_ambient) if finite_ambient else None
+
+    acute_spike: Optional[float] = None
+    if len(recent) >= 6:
+        baseline = statistics.fmean(recent[:-2])
+        peak_last_2 = max(recent[-2:])
+        acute_spike = peak_last_2 - baseline
+
+    return ThermalMetrics(
+        valid=True,
+        brood_mean_24h_c=round(brood_mean, 2),
+        brood_amplitude_ta_c=round(brood_amp, 2),
+        thermal_instability_ti=round(ti, 2),
+        ambient_max_24h_c=round(ambient_max, 2) if ambient_max is not None else None,
+        acute_brood_spike_c=round(acute_spike, 2) if acute_spike is not None else None,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Dual-Track Fusion Engine
 # ---------------------------------------------------------------------------
 
 
 class DualTrackFusionEngine:
-    """
-    Computes independent Bayesian log-odds posteriors for:
-      1. SWARM_REPRODUCTIVE (strong colony preparing to split)
-      2. ABSCOND_STRESS (A. m. scutellata colony abandoning nest under stress)
-
-    Enforces modality reliability weights, temporal decay on FrameSense vision,
-    multi-modality corroboration gates, and PRD shadow-mode governance.
-    """
+    """Bayesian log-odds fusion engine separating swarming from absconding."""
 
     def __init__(self, swarm_shadow_mode: bool = True) -> None:
-        # Per PRD v2 release gate: SWARM_REPRODUCTIVE stays in shadow mode
-        # until cohort proves >=70% recall at 5-7d lead time and <=1 FP/hive/month.
         self.swarm_shadow_mode = swarm_shadow_mode
 
     def evaluate(
@@ -290,116 +317,238 @@ class DualTrackFusionEngine:
         farmer_id: str,
         hive_id: str,
         season: ForageSeason = ForageSeason.TRANSITION,
-        acoustics: AcousticSnapshot | None = None,
-        plip: PlipTelemetryWindow | None = None,
-        framesense: FrameSenseSnapshot | None = None,
-        now_utc: datetime | None = None,
+        acoustics: Optional[AcousticSnapshot] = None,
+        plip: Optional[PlipTelemetryWindow] = None,
+        framesense: Optional[FrameSenseSnapshot] = None,
+        now_utc: Optional[datetime] = None,
     ) -> FusionEvent:
-        now = now_utc or datetime.now(timezone.utc)
+        """Fuse available modalities into a dual-track `FusionEvent`."""
+        eval_time = _ensure_utc(now_utc) if now_utc is not None else datetime.now(timezone.utc)
         priors = SEASONAL_PRIORS[season]
+        prior_swarm_logit = logit(priors["swarm"])
+        prior_abscond_logit = logit(priors["abscond"])
 
-        swarm_prior_logit = logit(priors["swarm"])
-        abscond_prior_logit = logit(priors["abscond"])
+        ac_s, ac_a, ac_r = (0.0, 0.0, 0.0)
+        if acoustics is not None:
+            ac_s, ac_a, ac_r = self._score_acoustics(acoustics)
 
-        # 1. Extract deterministic physical telemetry metrics
-        weight_m = compute_meikle_metrics(plip.hourly_weights_kg) if plip else MeikleWeightMetrics(valid=False)
-        thermal_m = (
-            compute_thermal_metrics(plip.hourly_brood_temps_c, plip.hourly_ambient_temps_c)
-            if plip
+        weight_metrics = (
+            compute_meikle_metrics(plip.hourly_weights_kg)
+            if plip is not None
+            else MeikleWeightMetrics(valid=False)
+        )
+        thermal_metrics = (
+            compute_thermal_metrics(
+                plip.hourly_brood_temps_c,
+                plip.hourly_ambient_temps_c,
+            )
+            if plip is not None
             else ThermalMetrics(valid=False)
         )
+        harvest_logged = plip.harvest_logged_24h if plip is not None else False
 
-        # 2. Compute per-modality LLRs with reliability / freshness weights
-        ac_swarm, ac_abscond, ac_weight = self._score_acoustics(acoustics)
-        pl_swarm, pl_abscond, pl_weight = self._score_plip(
-            weight_m,
-            thermal_m,
-            harvest_logged=plip.harvest_logged_24h if plip else False,
-        )
-        vs_swarm, vs_abscond, vs_weight, photo_age_days = self._score_framesense(framesense, now)
+        pl_s, pl_a, pl_r = (0.0, 0.0, 0.0)
+        if plip is not None:
+            pl_s, pl_a, pl_r = self._score_plip(
+                weight_metrics, thermal_metrics, harvest_logged
+            )
 
-        # 3. Accumulate bounded log-odds posteriors
-        swarm_logit = clamp(
-            swarm_prior_logit + ac_weight * ac_swarm + pl_weight * pl_swarm + vs_weight * vs_swarm,
+        fs_s, fs_a, fs_r, fs_age_days = (0.0, 0.0, 0.0, 0.0)
+        if framesense is not None:
+            fs_s, fs_a, fs_r, fs_age_days = self._score_framesense(
+                framesense, eval_time
+            )
+
+        w_ac_s, w_ac_a = ac_s * ac_r, ac_a * ac_r
+        w_pl_s, w_pl_a = pl_s * pl_r, pl_a * pl_r
+        w_fs_s, w_fs_a = fs_s * fs_r, fs_a * fs_r
+
+        total_swarm_logit = clamp(
+            prior_swarm_logit + w_ac_s + w_pl_s + w_fs_s,
             -TOTAL_LOGIT_CAP,
             TOTAL_LOGIT_CAP,
         )
-        abscond_logit = clamp(
-            abscond_prior_logit + ac_weight * ac_abscond + pl_weight * pl_abscond + vs_weight * vs_abscond,
+        total_abscond_logit = clamp(
+            prior_abscond_logit + w_ac_a + w_pl_a + w_fs_a,
             -TOTAL_LOGIT_CAP,
             TOTAL_LOGIT_CAP,
         )
 
-        p_swarm = sigmoid(swarm_logit)
-        p_abscond = sigmoid(abscond_logit)
+        p_swarm = sigmoid(total_swarm_logit)
+        p_abscond = sigmoid(total_abscond_logit)
 
-        # 4. Count corroborating modalities pushing positive evidence (>= +0.35 weighted LLR)
-        swarm_corroborators = sum(
-            1
-            for val in (ac_weight * ac_swarm, pl_weight * pl_swarm, vs_weight * vs_swarm)
-            if val >= 0.35
-        )
-        abscond_corroborators = sum(
-            1
-            for val in (ac_weight * ac_abscond, pl_weight * pl_abscond, vs_weight * vs_abscond)
-            if val >= 0.35
-        )
+        swarm_corroborators = sum(1 for val in (w_ac_s, w_pl_s, w_fs_s) if val >= 0.35)
+        abscond_corroborators = sum(1 for val in (w_ac_a, w_pl_a, w_fs_a) if val >= 0.35)
 
-        # 5. Resolve primary track, alert tier, and shadow-mode governance
+        piping_active = bool(
+            acoustics is not None
+            and ac_r >= 0.15
+            and (
+                acoustics.piping_detected
+                or (_is_finite(acoustics.piping_prob) and acoustics.piping_prob >= 0.75)
+            )
+        )
+        thermal_spike = bool(
+            thermal_metrics.valid
+            and _is_finite(thermal_metrics.acute_brood_spike_c)
+            and thermal_metrics.acute_brood_spike_c >= 1.1  # type: ignore[operator]
+        )
+        acute_drop = bool(
+            weight_metrics.valid
+            and not harvest_logged
+            and _is_finite(weight_metrics.acute_drop_2h_kg)
+            and weight_metrics.acute_drop_2h_kg <= -0.75  # type: ignore[operator]
+        )
+        acute_chilling = bool(
+            thermal_metrics.valid
+            and _is_finite(thermal_metrics.brood_mean_24h_c)
+            and thermal_metrics.brood_mean_24h_c < 31.8  # type: ignore[operator]
+        )
+        acute_chilling_or_drop = acute_drop or acute_chilling
+
         track, tier = self._classify_track_and_tier(
             p_swarm=p_swarm,
             p_abscond=p_abscond,
             swarm_corroborators=swarm_corroborators,
             abscond_corroborators=abscond_corroborators,
-            acoustics=acoustics,
-            weight_m=weight_m,
-            thermal_m=thermal_m,
+            piping_active=piping_active,
+            thermal_spike=thermal_spike,
+            acute_chilling_or_drop=acute_chilling_or_drop,
         )
 
-        shadow_mode = self.swarm_shadow_mode if track == RiskTrack.SWARM_REPRODUCTIVE else False
+        shadow_mode = (
+            self.swarm_shadow_mode if track == RiskTrack.SWARM_REPRODUCTIVE else False
+        )
 
-        evidence = {
+        stressors = self._collect_stressors(
+            weight_metrics=weight_metrics,
+            thermal_metrics=thermal_metrics,
+            harvest_logged=harvest_logged,
+            framesense=framesense,
+            fs_r=fs_r,
+        )
+        queen_cells = framesense.capped_queen_cells if framesense is not None else 0
+
+        action_en, action_sw = self._build_actions(
+            track=track,
+            tier=tier,
+            queen_cells=queen_cells,
+            stressors=stressors,
+        )
+
+        evidence: Dict[str, Any] = {
             "season": season.value,
-            "acoustic_weight": round(ac_weight, 3),
-            "acoustic_stft_14d_slope": acoustics.stft_14d_slope if acoustics else None,
-            "acoustic_mel_7d_prob": acoustics.mel_7d_prob if acoustics else None,
-            "piping_detected": acoustics.piping_detected if acoustics else False,
-            "weight_7d_wcraw_delta_kg": weight_m.wcraw_delta_7d_kg,
-            "weight_24h_wa_kg": weight_m.wa_amplitude_24h_kg,
-            "weight_acute_drop_2h_kg": weight_m.acute_drop_2h_kg,
-            "brood_temp_mean_c": thermal_m.brood_mean_24h_c,
-            "brood_temp_ta_c": thermal_m.brood_amplitude_ta_c,
-            "brood_temp_ti": thermal_m.thermal_instability_ti,
-            "framesense_age_days": round(photo_age_days, 2) if photo_age_days is not None else None,
-            "framesense_weight": round(vs_weight, 3),
-            "latest_framesense_queen_cells": framesense.capped_queen_cells if framesense else 0,
-            "latest_framesense_bee_coverage_pct": framesense.bee_coverage_pct if framesense else None,
-            "swarm_corroborating_modalities": swarm_corroborators,
-            "abscond_corroborating_modalities": abscond_corroborators,
+            "swarm_corroborators": swarm_corroborators,
+            "abscond_corroborators": abscond_corroborators,
+            "piping_active": piping_active,
+            "thermal_spike": thermal_spike,
+            "acute_chilling_or_drop": acute_chilling_or_drop,
+            "stressors": stressors,
+            "acoustics": (
+                {
+                    "reliability": round(ac_r, 4),
+                    "mic_contact_artifact_ratio": (
+                        round(acoustics.mic_contact_artifact_ratio, 4)
+                        if math.isfinite(acoustics.mic_contact_artifact_ratio)
+                        else None
+                    ),
+                    "piping_detected": acoustics.piping_detected,
+                    "piping_prob": (
+                        round(acoustics.piping_prob, 4)
+                        if math.isfinite(acoustics.piping_prob)
+                        else None
+                    ),
+                    "stft_14d_slope": (
+                        round(acoustics.stft_14d_slope, 4)
+                        if math.isfinite(acoustics.stft_14d_slope)
+                        else None
+                    ),
+                    "mel_7d_prob": (
+                        round(acoustics.mel_7d_prob, 4)
+                        if _is_finite(acoustics.mel_7d_prob)
+                        else None
+                    ),
+                }
+                if acoustics is not None
+                else None
+            ),
+            "plip": (
+                {
+                    "reliability": round(pl_r, 4),
+                    "harvest_logged_24h": harvest_logged,
+                    "weight": {
+                        "valid": weight_metrics.valid,
+                        "wcraw_latest_kg": weight_metrics.wcraw_latest_kg,
+                        "wcraw_delta_7d_kg": weight_metrics.wcraw_delta_7d_kg,
+                        "wa_amplitude_24h_kg": weight_metrics.wa_amplitude_24h_kg,
+                        "acute_drop_2h_kg": weight_metrics.acute_drop_2h_kg,
+                    },
+                    "thermal": {
+                        "valid": thermal_metrics.valid,
+                        "brood_mean_24h_c": thermal_metrics.brood_mean_24h_c,
+                        "brood_amplitude_ta_c": thermal_metrics.brood_amplitude_ta_c,
+                        "thermal_instability_ti": thermal_metrics.thermal_instability_ti,
+                        "ambient_max_24h_c": thermal_metrics.ambient_max_24h_c,
+                        "acute_brood_spike_c": thermal_metrics.acute_brood_spike_c,
+                    },
+                }
+                if plip is not None
+                else None
+            ),
+            "framesense": (
+                {
+                    "freshness": round(fs_r, 4),
+                    "age_days": round(fs_age_days, 2),
+                    "capture_mode": framesense.capture_mode,
+                    "capped_queen_cells": framesense.capped_queen_cells,
+                    "queen_cups": framesense.queen_cups,
+                    "drone_brood_pct": (
+                        round(framesense.drone_brood_pct, 2)
+                        if math.isfinite(framesense.drone_brood_pct)
+                        else None
+                    ),
+                    "bee_coverage_pct": (
+                        round(framesense.bee_coverage_pct, 2)
+                        if _is_finite(framesense.bee_coverage_pct)
+                        else None
+                    ),
+                    "food_stores_pct": (
+                        round(framesense.food_stores_pct, 2)
+                        if _is_finite(framesense.food_stores_pct)
+                        else None
+                    ),
+                    "varroa_per_100_bees": (
+                        round(framesense.varroa_per_100_bees, 2)
+                        if _is_finite(framesense.varroa_per_100_bees)
+                        else None
+                    ),
+                    "pest_flags": list(framesense.pest_flags),
+                }
+                if framesense is not None
+                else None
+            ),
         }
 
-        llr_breakdown = {
-            "swarm_reproductive": {
-                "prior_logit": round(swarm_prior_logit, 3),
-                "acoustics": round(ac_weight * ac_swarm, 3),
-                "plip_weight_thermal": round(pl_weight * pl_swarm, 3),
-                "framesense_vision": round(vs_weight * vs_swarm, 3),
-                "final_logit": round(swarm_logit, 3),
+        llr_breakdown: Dict[str, Dict[str, float]] = {
+            "swarm": {
+                "prior_logit": round(prior_swarm_logit, 4),
+                "acoustics_weighted": round(w_ac_s, 4),
+                "plip_weighted": round(w_pl_s, 4),
+                "framesense_weighted": round(w_fs_s, 4),
+                "total_logit": round(total_swarm_logit, 4),
             },
-            "abscond_stress": {
-                "prior_logit": round(abscond_prior_logit, 3),
-                "acoustics": round(ac_weight * ac_abscond, 3),
-                "plip_weight_thermal": round(pl_weight * pl_abscond, 3),
-                "framesense_vision": round(vs_weight * vs_abscond, 3),
-                "final_logit": round(abscond_logit, 3),
+            "abscond": {
+                "prior_logit": round(prior_abscond_logit, 4),
+                "acoustics_weighted": round(w_ac_a, 4),
+                "plip_weighted": round(w_pl_a, 4),
+                "framesense_weighted": round(w_fs_a, 4),
+                "total_logit": round(total_abscond_logit, 4),
             },
         }
-
-        action_en, action_sw = self._build_actions(track, tier, evidence, framesense)
 
         return FusionEvent(
-            event_id=f"fus_{uuid.uuid4().hex[:12].upper()}",
-            timestamp_utc=now.isoformat().replace("+00:00", "Z"),
+            event_id=str(uuid.uuid4()),
+            timestamp_utc=eval_time.isoformat(),
             farmer_id=farmer_id,
             hive_id=hive_id,
             track=track,
@@ -413,41 +562,41 @@ class DualTrackFusionEngine:
             recommended_action_sw=action_sw,
         )
 
-    # -----------------------------------------------------------------------
-    # Modality 1: Multi-Horizon Acoustics
-    # -----------------------------------------------------------------------
+    def _score_acoustics(
+        self, ac: AcousticSnapshot
+    ) -> Tuple[float, float, float]:
+        if not math.isfinite(ac.mic_contact_artifact_ratio):
+            return (0.0, 0.0, 0.0)
 
-    def _score_acoustics(self, ac: AcousticSnapshot | None) -> tuple[float, float, float]:
-        if ac is None:
-            return 0.0, 0.0, 0.0
-
-        # Suppress acoustic trust when bees crawl directly on microphone mesh
         reliability = clamp(1.0 - 1.25 * ac.mic_contact_artifact_ratio, 0.0, 1.0)
         if reliability < 0.15:
-            return 0.0, 0.0, 0.0
+            return (0.0, 0.0, 0.0)
 
         swarm_llr = 0.0
         abscond_llr = 0.0
 
-        # 14-28d long-horizon STFT ~200 Hz ramp
-        if ac.stft_14d_slope >= 0.25:
-            swarm_llr += clamp((ac.stft_14d_slope - 0.15) * 2.2, 0.0, 1.3)
+        if math.isfinite(ac.stft_14d_slope) and ac.stft_14d_slope >= 0.25:
+            swarm_llr += clamp((ac.stft_14d_slope - 0.15) * 1.4, 0.0, 1.2)
+            abscond_llr -= 0.15
 
-        # 3-7d Mel/MFCC calibrated swarm classifier (dampened log-odds)
-        if ac.mel_7d_prob is not None:
-            mel_llr = clamp(logit(ac.mel_7d_prob) * 0.55, -1.4, 1.8)
-            swarm_llr += mel_llr
+        if ac.mel_7d_prob is not None and math.isfinite(ac.mel_7d_prob):
+            swarm_llr += clamp(logit(ac.mel_7d_prob) * 0.55, -1.4, 1.8)
 
-        # 0-72h GAN-augmented LSTM queen piping / tooting (highly specific to swarming)
-        if ac.piping_detected or ac.piping_prob >= 0.75:
+        if ac.piping_detected or (
+            math.isfinite(ac.piping_prob) and ac.piping_prob >= 0.75
+        ):
             swarm_llr += 2.1
-            abscond_llr -= 0.7  # Active queen piping argues against stress abandonment
+            abscond_llr -= 0.7
 
-        # General circadian agitation (PCEN / ACI / HNR anomaly)
-        if ac.circadian_agitation_z >= 2.0:
-            # Broadband noisy agitation without harmonic swarm progression leans toward stress
-            if ac.spectral_flatness_delta >= 0.15 and not ac.piping_detected:
-                abscond_llr += clamp((ac.circadian_agitation_z - 1.5) * 0.65, 0.0, 1.6)
+        if math.isfinite(ac.circadian_agitation_z) and ac.circadian_agitation_z >= 2.0:
+            flatness_high = (
+                math.isfinite(ac.spectral_flatness_delta)
+                and ac.spectral_flatness_delta >= 0.15
+            )
+            if flatness_high and not ac.piping_detected:
+                abscond_llr += clamp(
+                    (ac.circadian_agitation_z - 1.5) * 0.65, 0.0, 1.6
+                )
             else:
                 swarm_llr += 0.35
                 abscond_llr += 0.35
@@ -458,67 +607,73 @@ class DualTrackFusionEngine:
             reliability,
         )
 
-    # -----------------------------------------------------------------------
-    # Modality 2: PLIP Weight (Meikle 25h) + ApiSense Brood Thermoregulation
-    # -----------------------------------------------------------------------
-
     def _score_plip(
         self,
         w: MeikleWeightMetrics,
         t: ThermalMetrics,
         harvest_logged: bool,
-    ) -> tuple[float, float, float]:
+    ) -> Tuple[float, float, float]:
         if not w.valid and not t.valid:
-            return 0.0, 0.0, 0.0
+            return (0.0, 0.0, 0.0)
 
+        reliability = 1.0 if (w.valid and t.valid) else 0.75
         swarm_llr = 0.0
         abscond_llr = 0.0
-        reliability = 1.0 if (w.valid and t.valid) else 0.75
 
-        if w.valid and w.wcraw_delta_7d_kg is not None and w.wa_amplitude_24h_kg is not None:
-            # Strong nectar gain + vigorous foraging pulse -> reproductive capacity
-            if w.wcraw_delta_7d_kg >= 1.2:
+        if w.valid:
+            if w.wcraw_delta_7d_kg is not None and math.isfinite(w.wcraw_delta_7d_kg):
+                if w.wcraw_delta_7d_kg >= 1.2:
+                    swarm_llr += 0.9
+                    abscond_llr -= 0.7
+                elif w.wcraw_delta_7d_kg <= -0.8 and not harvest_logged:
+                    abscond_llr += 1.25
+                    swarm_llr -= 0.7
+
+            if w.wa_amplitude_24h_kg is not None and math.isfinite(w.wa_amplitude_24h_kg):
+                if w.wa_amplitude_24h_kg >= 0.35:
+                    swarm_llr += 0.45
+                    abscond_llr -= 0.25
+                elif w.wa_amplitude_24h_kg <= 0.08:
+                    abscond_llr += 0.55
+
+            if (
+                w.acute_drop_2h_kg is not None
+                and math.isfinite(w.acute_drop_2h_kg)
+                and w.acute_drop_2h_kg <= -0.75
+                and not harvest_logged
+            ):
+                abscond_llr += 1.4
+
+        if t.valid:
+            if (
+                t.brood_amplitude_ta_c is not None
+                and math.isfinite(t.brood_amplitude_ta_c)
+                and t.brood_mean_24h_c is not None
+                and math.isfinite(t.brood_mean_24h_c)
+            ):
+                if t.brood_amplitude_ta_c <= 1.2 and 33.2 <= t.brood_mean_24h_c <= 35.8:
+                    swarm_llr += 0.55
+                    abscond_llr -= 0.45
+                elif t.brood_amplitude_ta_c >= 2.2 or t.brood_mean_24h_c < 31.8:
+                    abscond_llr += 1.35
+                    swarm_llr -= 0.8
+
+            if (
+                t.acute_brood_spike_c is not None
+                and math.isfinite(t.acute_brood_spike_c)
+                and t.acute_brood_spike_c >= 1.1
+            ):
                 swarm_llr += 0.9
-                abscond_llr -= 0.8
-            elif w.wcraw_delta_7d_kg <= -0.8 and not harvest_logged:
-                # Sustained food/mass depletion -> A. m. scutellata absconding pressure
-                swarm_llr -= 1.0
-                abscond_llr += clamp(abs(w.wcraw_delta_7d_kg) * 0.75, 0.5, 1.8)
 
-            # Active diurnal flight pulse (Wa)
-            if w.wa_amplitude_24h_kg >= 0.35:
-                swarm_llr += 0.35
-            elif w.wa_amplitude_24h_kg <= 0.08:
-                # Collapsed foraging activity
-                swarm_llr -= 0.45
+            if (
+                t.ambient_max_24h_c is not None
+                and math.isfinite(t.ambient_max_24h_c)
+                and t.brood_mean_24h_c is not None
+                and math.isfinite(t.brood_mean_24h_c)
+                and t.ambient_max_24h_c >= 37.5
+                and t.brood_mean_24h_c >= 36.8
+            ):
                 abscond_llr += 0.75
-
-            # Acute mass drop over 2h (unlogged by harvest)
-            if w.acute_drop_2h_kg is not None and w.acute_drop_2h_kg <= -0.75 and not harvest_logged:
-                # Differentiate acute drop using thermal stability below
-                if t.valid and t.brood_amplitude_ta_c is not None and t.brood_amplitude_ta_c >= 2.2:
-                    abscond_llr += 1.4
-                else:
-                    swarm_llr += 0.6
-                    abscond_llr += 0.6
-
-        if t.valid and t.brood_amplitude_ta_c is not None and t.brood_mean_24h_c is not None:
-            # Tight brood thermoregulation (Ta <= 1.2C around 34.5C) -> strong, healthy brood nest
-            if t.brood_amplitude_ta_c <= 1.2 and 33.2 <= t.brood_mean_24h_c <= 35.8:
-                swarm_llr += 0.45
-                abscond_llr -= 0.65
-            # Widening Ta or brood chilling -> brood abandonment / queenlessness / absconding
-            elif t.brood_amplitude_ta_c >= 2.2 or t.brood_mean_24h_c < 31.8:
-                swarm_llr -= 1.2
-                abscond_llr += 1.55
-
-            # Brief thermal spike immediately preceding swarm takeoff
-            if t.acute_brood_spike_c is not None and t.acute_brood_spike_c >= 1.1:
-                swarm_llr += 0.85
-
-            # Severe dryland heat stress on hive
-            if t.ambient_max_24h_c is not None and t.ambient_max_24h_c >= 37.5 and t.brood_mean_24h_c >= 36.8:
-                abscond_llr += 0.9
 
         return (
             clamp(swarm_llr, -MODALITY_LLR_CAP, MODALITY_LLR_CAP),
@@ -526,67 +681,62 @@ class DualTrackFusionEngine:
             reliability,
         )
 
-    # -----------------------------------------------------------------------
-    # Modality 3: FrameSense v2 Visual Priors (With Exponential Age Decay)
-    # -----------------------------------------------------------------------
-
     def _score_framesense(
         self,
-        fs: FrameSenseSnapshot | None,
+        fs: FrameSenseSnapshot,
         now_utc: datetime,
-    ) -> tuple[float, float, float, float | None]:
-        if fs is None:
-            return 0.0, 0.0, 0.0, None
-
-        age_seconds = max(0.0, (now_utc - fs.inspected_at_utc).total_seconds())
-        age_days = age_seconds / 86400.0
+    ) -> Tuple[float, float, float, float]:
+        age_seconds = (_ensure_utc(now_utc) - _ensure_utc(fs.inspected_at_utc)).total_seconds()
+        age_days = max(0.0, age_seconds / 86400.0)
         freshness = math.exp(-age_days / VISION_DECAY_TAU_DAYS)
-
         if freshness < 0.08:
-            return 0.0, 0.0, 0.0, age_days
+            return (0.0, 0.0, 0.0, age_days)
 
         swarm_llr = 0.0
         abscond_llr = 0.0
 
-        # Direct visual swarm confirmation: queen cups and capped queen cells
         if fs.capped_queen_cells >= 1:
-            swarm_llr += min(2.4, 1.5 + 0.45 * (fs.capped_queen_cells - 1))
-            abscond_llr -= 0.6
+            swarm_llr += 1.75
+            abscond_llr -= 0.65
         elif fs.queen_cups >= 2:
             swarm_llr += 0.85
 
-        # Reproductive build-up: drone brood expansion & high adult bee crowding
-        if fs.drone_brood_pct >= 4.0:
-            swarm_llr += clamp((fs.drone_brood_pct - 3.0) * 0.22, 0.2, 0.9)
+        if math.isfinite(fs.drone_brood_pct) and fs.drone_brood_pct >= 4.0:
+            swarm_llr += 0.55
 
-        if fs.bee_coverage_pct is not None:
+        if fs.bee_coverage_pct is not None and math.isfinite(fs.bee_coverage_pct):
             if fs.bee_coverage_pct >= 75.0:
-                swarm_llr += 0.95
-                abscond_llr -= 0.7
+                swarm_llr += 0.65
+                abscond_llr -= 0.35
             elif fs.bee_coverage_pct <= 25.0:
-                swarm_llr -= 1.1
-                abscond_llr += 0.95
+                abscond_llr += 0.9
+                swarm_llr -= 0.6
 
-        # Food store depletion strongly drives dryland absconding
-        if fs.food_stores_pct is not None:
+        if fs.food_stores_pct is not None and math.isfinite(fs.food_stores_pct):
             if fs.food_stores_pct <= 15.0:
-                swarm_llr -= 0.95
-                abscond_llr += 1.35
+                abscond_llr += 0.95
+                swarm_llr -= 0.5
             elif fs.food_stores_pct >= 45.0:
                 swarm_llr += 0.35
-                abscond_llr -= 0.5
+                abscond_llr -= 0.35
 
-        # Spotty brood pattern & pest pressure (HD mode only for Varroa)
-        if fs.brood_pattern_score is not None and fs.brood_pattern_score <= 0.55:
-            swarm_llr -= 0.5
-            abscond_llr += 0.85
+        if (
+            fs.brood_pattern_score is not None
+            and math.isfinite(fs.brood_pattern_score)
+            and fs.brood_pattern_score <= 0.55
+        ):
+            abscond_llr += 0.65
 
-        if fs.capture_mode == "HD_DIAGNOSTIC" and fs.varroa_per_100_bees is not None:
-            if fs.varroa_per_100_bees >= 3.0:
-                abscond_llr += clamp((fs.varroa_per_100_bees - 2.0) * 0.35, 0.4, 1.2)
+        if (
+            fs.capture_mode == "HD_DIAGNOSTIC"
+            and fs.varroa_per_100_bees is not None
+            and math.isfinite(fs.varroa_per_100_bees)
+            and fs.varroa_per_100_bees >= 3.0
+        ):
+            abscond_llr += 0.8
 
         if fs.pest_flags:
-            abscond_llr += min(1.3, 0.65 * len(fs.pest_flags))
+            abscond_llr += min(1.2, 0.5 * len(fs.pest_flags))
 
         return (
             clamp(swarm_llr, -MODALITY_LLR_CAP, MODALITY_LLR_CAP),
@@ -595,112 +745,158 @@ class DualTrackFusionEngine:
             age_days,
         )
 
-    # -----------------------------------------------------------------------
-    # Decision Logic: Track Resolution & Corroboration-Gated Tiers
-    # -----------------------------------------------------------------------
-
     def _classify_track_and_tier(
         self,
         p_swarm: float,
         p_abscond: float,
         swarm_corroborators: int,
         abscond_corroborators: int,
-        acoustics: AcousticSnapshot | None,
-        weight_m: MeikleWeightMetrics,
-        thermal_m: ThermalMetrics,
-    ) -> tuple[RiskTrack, AlertTier]:
-        # Select dominant risk track if either exceeds Watch threshold (0.45)
+        piping_active: bool,
+        thermal_spike: bool,
+        acute_chilling_or_drop: bool,
+    ) -> Tuple[RiskTrack, AlertTier]:
         if max(p_swarm, p_abscond) < 0.45:
             return RiskTrack.NORMAL, AlertTier.NONE
 
         if p_swarm >= p_abscond:
-            track = RiskTrack.SWARM_REPRODUCTIVE
-            piping_active = bool(acoustics and (acoustics.piping_detected or acoustics.piping_prob >= 0.75))
-            thermal_spike = bool(
-                thermal_m.valid
-                and thermal_m.acute_brood_spike_c is not None
-                and thermal_m.acute_brood_spike_c >= 1.1
-            )
-
-            # IMMINENT requires high posterior + either active queen piping or multi-modality + takeoff cue
-            if p_swarm >= 0.85 and (piping_active or (swarm_corroborators >= 2 and thermal_spike)):
-                return track, AlertTier.IMMINENT
-            # PREPARE requires >=0.70 and at least 2 modalities (or >=0.82 single strong modality)
+            if p_swarm >= 0.85 and (
+                piping_active or (swarm_corroborators >= 2 and thermal_spike)
+            ):
+                return RiskTrack.SWARM_REPRODUCTIVE, AlertTier.IMMINENT
             if (p_swarm >= 0.70 and swarm_corroborators >= 2) or p_swarm >= 0.82:
-                return track, AlertTier.PREPARE
-            return track, AlertTier.WATCH
-
-        # ABSCOND_STRESS track
-        track = RiskTrack.ABSCOND_STRESS
-        acute_chilling_or_drop = bool(
-            (thermal_m.valid and thermal_m.brood_mean_24h_c is not None and thermal_m.brood_mean_24h_c < 31.5)
-            or (weight_m.valid and weight_m.acute_drop_2h_kg is not None and weight_m.acute_drop_2h_kg <= -0.8)
-        )
+                return RiskTrack.SWARM_REPRODUCTIVE, AlertTier.PREPARE
+            return RiskTrack.SWARM_REPRODUCTIVE, AlertTier.WATCH
 
         if p_abscond >= 0.82 and (abscond_corroborators >= 2 or acute_chilling_or_drop):
-            return track, AlertTier.IMMINENT
+            return RiskTrack.ABSCOND_STRESS, AlertTier.IMMINENT
         if (p_abscond >= 0.68 and abscond_corroborators >= 2) or p_abscond >= 0.80:
-            return track, AlertTier.PREPARE
-        return track, AlertTier.WATCH
+            return RiskTrack.ABSCOND_STRESS, AlertTier.PREPARE
+        return RiskTrack.ABSCOND_STRESS, AlertTier.WATCH
 
-    # -----------------------------------------------------------------------
-    # Grounded EN / SW Field Action Generator
-    # -----------------------------------------------------------------------
+    def _collect_stressors(
+        self,
+        weight_metrics: MeikleWeightMetrics,
+        thermal_metrics: ThermalMetrics,
+        harvest_logged: bool,
+        framesense: Optional[FrameSenseSnapshot],
+        fs_r: float,
+    ) -> List[str]:
+        stressors: List[str] = []
+        if weight_metrics.valid and not harvest_logged:
+            if (
+                weight_metrics.wcraw_delta_7d_kg is not None
+                and weight_metrics.wcraw_delta_7d_kg <= -0.8
+            ):
+                stressors.append("sustained_weight_loss")
+            if (
+                weight_metrics.acute_drop_2h_kg is not None
+                and weight_metrics.acute_drop_2h_kg <= -0.75
+            ):
+                stressors.append("acute_weight_drop")
+
+        if thermal_metrics.valid:
+            if (
+                thermal_metrics.brood_amplitude_ta_c is not None
+                and thermal_metrics.brood_amplitude_ta_c >= 2.2
+            ) or (
+                thermal_metrics.brood_mean_24h_c is not None
+                and thermal_metrics.brood_mean_24h_c < 31.8
+            ):
+                stressors.append("thermal_instability")
+            if (
+                thermal_metrics.ambient_max_24h_c is not None
+                and thermal_metrics.brood_mean_24h_c is not None
+                and thermal_metrics.ambient_max_24h_c >= 37.5
+                and thermal_metrics.brood_mean_24h_c >= 36.8
+            ):
+                stressors.append("heat_stress")
+
+        if framesense is not None and fs_r >= 0.08:
+            if (
+                framesense.food_stores_pct is not None
+                and math.isfinite(framesense.food_stores_pct)
+                and framesense.food_stores_pct <= 15.0
+            ):
+                stressors.append("low_food_stores")
+            if (
+                framesense.capture_mode == "HD_DIAGNOSTIC"
+                and framesense.varroa_per_100_bees is not None
+                and math.isfinite(framesense.varroa_per_100_bees)
+                and framesense.varroa_per_100_bees >= 3.0
+            ):
+                stressors.append("high_varroa_load")
+            if framesense.pest_flags:
+                stressors.append(f"pests:{','.join(framesense.pest_flags)}")
+
+        return stressors
 
     def _build_actions(
         self,
         track: RiskTrack,
         tier: AlertTier,
-        evidence: dict[str, Any],
-        fs: FrameSenseSnapshot | None,
-    ) -> tuple[str, str]:
+        queen_cells: int,
+        stressors: Sequence[str],
+    ) -> Tuple[str, str]:
         if track == RiskTrack.NORMAL:
             return (
-                "Colony metrics look steady. Continue routine weekly checks.",
-                "Vipimo vya kundi viko sawa. Endelea na ukaguzi wa kawaida wa kila wiki.",
+                "Colony signals are within normal operating bounds. Maintain routine monitoring.",
+                "Viashiria vya mzinga viko katika hali ya kawaida. Endelea na ufuatiliaji wa kawaida.",
             )
 
         if track == RiskTrack.SWARM_REPRODUCTIVE:
-            q_cells = evidence["latest_framesense_queen_cells"]
+            cell_note_en = (
+                f" ({queen_cells} capped queen cell(s) observed)."
+                if queen_cells >= 1
+                else "."
+            )
+            cell_note_sw = (
+                f" (selu {queen_cells} za malkia zilizofungwa zimeonekana)."
+                if queen_cells >= 1
+                else "."
+            )
             if tier == AlertTier.IMMINENT:
                 return (
-                    "Imminent swarm signal (queen piping/takeoff surge). Split colony immediately, remove excess queen cells, or position a bait hive.",
-                    "Dalili za karibu za kundi kugawanyika. Gawanya kundi mara moja, punguza seli za ziada za malkia, au weka mzinga wa kunasa kundi.",
+                    f"Imminent reproductive swarm risk{cell_note_en} Inspect immediately, "
+                    "prepare a bait/catch hive, and split strong brood frames if needed.",
+                    f"Hatari kubwa ya nyuki kugawanyika na kuhama kwa uzazi{cell_note_sw} Kagua "
+                    "mzinga mara moja, andaa mzinga wa kunasa kundi, na gawanya fremu zenye vifaranga.",
                 )
             if tier == AlertTier.PREPARE:
-                qc_note_en = f" with {q_cells} capped queen cells" if q_cells > 0 else ""
-                qc_note_sw = f" na seli {q_cells} za malkia" if q_cells > 0 else ""
                 return (
-                    f"Strong pre-swarm signal{qc_note_en}. Inspect brood frames today, add a honey super, or plan a controlled split.",
-                    f"Dalili kali za kundi kujiandaa kugawanyika{qc_note_sw}. Kagua fremu za watoto leo, ongeza boksi la juu, au panga kugawanya kundi.",
+                    f"Elevated reproductive swarm risk{cell_note_en} Add super space, "
+                    "inspect for queen cells within 48 hours, and stage a split plan.",
+                    f"Hatari inayoongezeka ya nyuki kugawanyika{cell_note_sw} Ongeza nafasi ya "
+                    "sanduku la juu, kagua selu za malkia ndani ya saa 48, na panga kugawanya kundi.",
                 )
             return (
-                "Early swarm buildup detected (rising 200 Hz acoustics/crowding). Send an HD comb photo on your next inspection to check for queen cups.",
-                "Dalili za awali za kundi kuongezeka. Tuma picha ya HD ya sega ukikagua ili tuangalie vikombe vya malkia.",
+                f"Early swarm watch{cell_note_en} Monitor acoustic trend and brood crowding closely.",
+                f"Uangalizi wa awali wa mgawanyiko{cell_note_sw} Fuatilia kwa karibu sauti za mzinga na msongamano.",
             )
 
-        # ABSCOND_STRESS actions tailored to observed stressors
-        stressors_en: list[str] = []
-        stressors_sw: list[str] = []
-        if evidence["brood_temp_ta_c"] is not None and evidence["brood_temp_ta_c"] >= 2.2:
-            stressors_en.append("check brood/queen status and add hive shade")
-            stressors_sw.append("kagua hali ya malkia/watoto na ongeza kivuli")
-        if (evidence["weight_7d_wcraw_delta_kg"] is not None and evidence["weight_7d_wcraw_delta_kg"] <= -0.8) or (
-            fs and fs.food_stores_pct is not None and fs.food_stores_pct <= 15.0
-        ):
-            stressors_en.append("provide sugar syrup and clean water")
-            stressors_sw.append("wape shira ya sukari na maji safi")
-        if fs and (fs.pest_flags or (fs.varroa_per_100_bees or 0) >= 3.0):
-            stressors_en.append("inspect for safari ants, wax moth, and Varroa")
-            stressors_sw.append("kagua siafu, nondo wa nta, na wadudu wa Varroa")
-
-        if not stressors_en:
-            stressors_en.append("inspect stand for ants, shade hive, and check food stores")
-            stressors_sw.append("kagua siafu kwenye stendi, ongeza kivuli, na angalia chakula")
-
-        urgency_en = "Urgent absconding risk: " if tier == AlertTier.IMMINENT else "Elevated absconding stress: "
-        urgency_sw = "Hatari ya haraka ya nyuki kuhama: " if tier == AlertTier.IMMINENT else "Dalili za msongo wa nyuki kuhama: "
+        # ABSCOND_STRESS
+        stressor_str_en = (
+            f" Observed stressors: {', '.join(stressors)}." if stressors else ""
+        )
+        stressor_str_sw = (
+            f" Sababu zilizoonekana: {', '.join(stressors)}." if stressors else ""
+        )
+        if tier == AlertTier.IMMINENT:
+            return (
+                f"Imminent stress-driven absconding risk.{stressor_str_en} Inspect immediately "
+                "for predators/pests, provide shade and water/supplemental feed, and reduce entrance size.",
+                f"Hatari kubwa ya nyuki kutoroka kutokana na msongo.{stressor_str_sw} Kagua mara moja "
+                "wadudu/maadui, weka kivuli na maji au chakula cha ziada, na punguza ukubwa wa mlango.",
+            )
+        if tier == AlertTier.PREPARE:
+            return (
+                f"Elevated absconding stress risk.{stressor_str_en} Stabilize hive shade, verify "
+                "food stores, and perform a confirmatory inspection (e.g., Varroa wash or pest check).",
+                f"Hatari kubwa ya msongo wa kutoroka.{stressor_str_sw} Imarisha kivuli, hakikisha "
+                "akiba ya chakula, na fanya ukaguzi wa kuthibitisha (kama kipimo cha Varroa au wadudu).",
+            )
         return (
-            urgency_en + "; ".join(stressors_en) + ".",
-            urgency_sw + "; ".join(stressors_sw) + ".",
+            f"Early absconding stress watch.{stressor_str_en} Monitor hive weight, brood temperature, "
+            "and entrance defense over the next 24-48 hours.",
+            f"Uangalizi wa awali wa msongo wa kutoroka.{stressor_str_sw} Fuatilia uzito wa mzinga, "
+            "joto la vifaranga, na ulinzi wa mlango kwa saa 24-48 zijazo.",
         )

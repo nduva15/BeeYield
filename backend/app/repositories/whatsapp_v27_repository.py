@@ -36,6 +36,7 @@ _ALLOWED_MESSAGE_TYPES = frozenset(
     {"text", "audio", "image", "interactive", "button", "location", "unknown"}
 )
 _ALLOWED_SEVERITIES = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW", "ADVISORY"})
+_ALLOWED_WAMID_STATUSES = frozenset({"accepted", "published", "processed", "failed"})
 _SEVERITY_RANK: Dict[str, int] = {
     "LOW": 1,
     "MEDIUM": 2,
@@ -188,6 +189,8 @@ class WhatsAppV27Repository:
         self._mem_sessions: Dict[str, Dict[str, Any]] = {}
         self._mem_dedup: Dict[str, Dict[str, Any]] = {}
         self._mem_cooldowns: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        self._mem_fusion_events: List[Dict[str, Any]] = []
+        self._mem_officer_shadow_alerts: List[Dict[str, Any]] = []
 
         if session_factory is not None:
             self._mode = "sql"
@@ -785,6 +788,79 @@ class WhatsAppV27Repository:
         rows = resp.json()
         return len(rows) > 0
 
+    async def update_wamid_status(
+        self,
+        wamid: str,
+        status: str,
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> bool:
+        """Update status (and `processed_at` for terminal states) for a claimed `wamid`."""
+        clean_wamid = str(wamid or "").strip()
+        if not clean_wamid:
+            raise ValueError("wamid must be non-empty")
+
+        clean_status = str(status or "").strip().lower()
+        if clean_status not in _ALLOWED_WAMID_STATUSES:
+            raise ValueError(
+                f"status must be one of {sorted(_ALLOWED_WAMID_STATUSES)}, got {status!r}"
+            )
+
+        processed_at = (
+            _ensure_utc(now_utc) if clean_status in {"processed", "failed"} else None
+        )
+
+        if self._mode == "memory":
+            async with self._lock:
+                row = self._mem_dedup.get(clean_wamid)
+                if row is None:
+                    return False
+                row["status"] = clean_status
+                if processed_at is not None:
+                    row["processed_at"] = processed_at
+                return True
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                UPDATE public.wa_message_dedup
+                SET status = :status, processed_at = :processed_at
+                WHERE wamid = :wamid
+                RETURNING wamid
+                """
+            )
+
+            async def _op(session: Any) -> bool:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "wamid": clean_wamid,
+                        "status": clean_status,
+                        "processed_at": processed_at,
+                    },
+                )
+                return res.first() is not None
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "PATCH",
+            "wa_message_dedup",
+            params={"wamid": f"eq.{clean_wamid}"},
+            json_body={
+                "status": clean_status,
+                "processed_at": (
+                    processed_at.isoformat() if processed_at is not None else None
+                ),
+            },
+            prefer="return=representation",
+        )
+        if resp.status_code >= 400:
+            logger.warning("Supabase update_wamid_status error: %s", resp.status_code)
+            return False
+        rows = resp.json()
+        return bool(rows)
+
     # ------------------------------------------------------------------
     # 3. wa_alert_cooldowns
     # ------------------------------------------------------------------
@@ -1287,3 +1363,309 @@ class WhatsAppV27Repository:
             if patch_resp.status_code < 400 and patch_resp.json():
                 popped.append(self._normalize_cooldown_record(candidate))
         return popped
+
+    # ------------------------------------------------------------------
+    # 4. fusion_events & officer_shadow_alerts
+    # ------------------------------------------------------------------
+
+    async def save_fusion_event(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Persist a dual-track fusion event contract payload (best-effort in SQL/Supabase)."""
+        record = copy.deepcopy(dict(payload or {}))
+        if not record.get("persisted_at"):
+            record["persisted_at"] = _ensure_utc().isoformat()
+
+        if self._mode == "memory":
+            async with self._lock:
+                stored = copy.deepcopy(record)
+                stored["persisted"] = True
+                self._mem_fusion_events.append(stored)
+                return copy.deepcopy(stored)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.fusion_events (
+                    event_id, farmer_id, hive_id, track, tier, shadow_mode,
+                    payload, persisted_at
+                ) VALUES (
+                    :event_id, :farmer_id, :hive_id, :track, :tier, :shadow_mode,
+                    CAST(:payload AS jsonb), :persisted_at
+                )
+                """
+            )
+            try:
+                async def _op(session: Any) -> None:
+                    await session.execute(
+                        stmt,
+                        {
+                            "event_id": record.get("event_id"),
+                            "farmer_id": record.get("farmer_id"),
+                            "hive_id": record.get("hive_id"),
+                            "track": record.get("track"),
+                            "tier": record.get("tier"),
+                            "shadow_mode": bool(record.get("shadow_mode", False)),
+                            "payload": json.dumps(record),
+                            "persisted_at": _parse_dt(record.get("persisted_at"))
+                            or _ensure_utc(),
+                        },
+                    )
+
+                await self._run_sql(_op)
+                out = copy.deepcopy(record)
+                out["persisted"] = True
+                return out
+            except Exception as exc:
+                logger.warning("SQL save_fusion_event failed (best-effort): %s", exc)
+                out = copy.deepcopy(record)
+                out["persisted"] = False
+                return out
+
+        try:
+            resp = await self._supabase_request(
+                "POST",
+                "fusion_events",
+                json_body=record,
+                prefer="return=representation",
+            )
+            out = copy.deepcopy(record)
+            if resp.status_code >= 400:
+                logger.warning("Supabase save_fusion_event error: %s", resp.status_code)
+                out["persisted"] = False
+            else:
+                out["persisted"] = True
+            return out
+        except Exception as exc:
+            logger.warning("Supabase save_fusion_event failed (best-effort): %s", exc)
+            out = copy.deepcopy(record)
+            out["persisted"] = False
+            return out
+
+    async def enqueue_officer_shadow_alert(
+        self, payload: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Enqueue a shadow-mode alert for field officer review (never crashes on missing table)."""
+        record = copy.deepcopy(dict(payload or {}))
+        if not record.get("queued_at"):
+            record["queued_at"] = _ensure_utc().isoformat()
+        if not record.get("queue_status"):
+            record["queue_status"] = "pending_review"
+
+        if self._mode == "memory":
+            async with self._lock:
+                stored = copy.deepcopy(record)
+                stored["persisted"] = True
+                self._mem_officer_shadow_alerts.append(stored)
+                return copy.deepcopy(stored)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.officer_shadow_alerts (
+                    event_id, farmer_id, hive_id, track, tier, queue_status,
+                    payload, queued_at
+                ) VALUES (
+                    :event_id, :farmer_id, :hive_id, :track, :tier, :queue_status,
+                    CAST(:payload AS jsonb), :queued_at
+                )
+                """
+            )
+            try:
+                async def _op(session: Any) -> None:
+                    await session.execute(
+                        stmt,
+                        {
+                            "event_id": record.get("event_id"),
+                            "farmer_id": record.get("farmer_id"),
+                            "hive_id": record.get("hive_id"),
+                            "track": record.get("track"),
+                            "tier": record.get("tier"),
+                            "queue_status": record.get("queue_status"),
+                            "payload": json.dumps(record),
+                            "queued_at": _parse_dt(record.get("queued_at"))
+                            or _ensure_utc(),
+                        },
+                    )
+
+                await self._run_sql(_op)
+                out = copy.deepcopy(record)
+                out["persisted"] = True
+                return out
+            except Exception as exc:
+                logger.warning(
+                    "SQL enqueue_officer_shadow_alert failed (best-effort): %s", exc
+                )
+                out = copy.deepcopy(record)
+                out["persisted"] = False
+                return out
+
+        try:
+            resp = await self._supabase_request(
+                "POST",
+                "officer_shadow_alerts",
+                json_body=record,
+                prefer="return=representation",
+            )
+            out = copy.deepcopy(record)
+            if resp.status_code >= 400:
+                logger.warning(
+                    "Supabase enqueue_officer_shadow_alert error: %s", resp.status_code
+                )
+                out["persisted"] = False
+            else:
+                out["persisted"] = True
+            return out
+        except Exception as exc:
+            logger.warning(
+                "Supabase enqueue_officer_shadow_alert failed (best-effort): %s", exc
+            )
+            out = copy.deepcopy(record)
+            out["persisted"] = False
+            return out
+
+    async def list_fusion_events(
+        self,
+        *,
+        hive_id: Optional[str] = None,
+        farmer_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List persisted fusion events with optional `hive_id` / `farmer_id` filters."""
+        if self._mode == "memory":
+            async with self._lock:
+                results: List[Dict[str, Any]] = []
+                for row in self._mem_fusion_events:
+                    if hive_id is not None and str(row.get("hive_id") or "") != str(hive_id):
+                        continue
+                    if farmer_id is not None and str(row.get("farmer_id") or "") != str(farmer_id):
+                        continue
+                    results.append(copy.deepcopy(row))
+                return results
+
+        if self._mode == "sql":
+            if hive_id is not None and farmer_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.fusion_events "
+                    "WHERE hive_id = :hive_id AND farmer_id = :farmer_id"
+                )
+                params: Dict[str, Any] = {
+                    "hive_id": str(hive_id),
+                    "farmer_id": str(farmer_id),
+                }
+            elif hive_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.fusion_events WHERE hive_id = :hive_id"
+                )
+                params = {"hive_id": str(hive_id)}
+            elif farmer_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.fusion_events WHERE farmer_id = :farmer_id"
+                )
+                params = {"farmer_id": str(farmer_id)}
+            else:
+                stmt = text("SELECT * FROM public.fusion_events")
+                params = {}
+            try:
+                async def _op(session: Any) -> List[Dict[str, Any]]:
+                    res = await session.execute(stmt, params)
+                    return [
+                        copy.deepcopy(_row_mapping_to_dict(m))
+                        for m in res.mappings().all()
+                    ]
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL list_fusion_events failed (best-effort): %s", exc)
+                return []
+
+        params_sb: Dict[str, str] = {"select": "*"}
+        if hive_id is not None:
+            params_sb["hive_id"] = f"eq.{hive_id}"
+        if farmer_id is not None:
+            params_sb["farmer_id"] = f"eq.{farmer_id}"
+        try:
+            resp = await self._supabase_request("GET", "fusion_events", params=params_sb)
+            if resp.status_code >= 400:
+                logger.warning("Supabase list_fusion_events error: %s", resp.status_code)
+                return []
+            rows = resp.json()
+            return copy.deepcopy(rows) if isinstance(rows, list) else []
+        except Exception as exc:
+            logger.warning("Supabase list_fusion_events failed (best-effort): %s", exc)
+            return []
+
+    async def list_officer_shadow_alerts(
+        self,
+        *,
+        hive_id: Optional[str] = None,
+        farmer_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List queued officer shadow alerts with optional `hive_id` / `farmer_id` filters."""
+        if self._mode == "memory":
+            async with self._lock:
+                results: List[Dict[str, Any]] = []
+                for row in self._mem_officer_shadow_alerts:
+                    if hive_id is not None and str(row.get("hive_id") or "") != str(hive_id):
+                        continue
+                    if farmer_id is not None and str(row.get("farmer_id") or "") != str(farmer_id):
+                        continue
+                    results.append(copy.deepcopy(row))
+                return results
+
+        if self._mode == "sql":
+            if hive_id is not None and farmer_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.officer_shadow_alerts "
+                    "WHERE hive_id = :hive_id AND farmer_id = :farmer_id"
+                )
+                params: Dict[str, Any] = {
+                    "hive_id": str(hive_id),
+                    "farmer_id": str(farmer_id),
+                }
+            elif hive_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.officer_shadow_alerts WHERE hive_id = :hive_id"
+                )
+                params = {"hive_id": str(hive_id)}
+            elif farmer_id is not None:
+                stmt = text(
+                    "SELECT * FROM public.officer_shadow_alerts WHERE farmer_id = :farmer_id"
+                )
+                params = {"farmer_id": str(farmer_id)}
+            else:
+                stmt = text("SELECT * FROM public.officer_shadow_alerts")
+                params = {}
+            try:
+                async def _op(session: Any) -> List[Dict[str, Any]]:
+                    res = await session.execute(stmt, params)
+                    return [
+                        copy.deepcopy(_row_mapping_to_dict(m))
+                        for m in res.mappings().all()
+                    ]
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning(
+                    "SQL list_officer_shadow_alerts failed (best-effort): %s", exc
+                )
+                return []
+
+        params_sb: Dict[str, str] = {"select": "*"}
+        if hive_id is not None:
+            params_sb["hive_id"] = f"eq.{hive_id}"
+        if farmer_id is not None:
+            params_sb["farmer_id"] = f"eq.{farmer_id}"
+        try:
+            resp = await self._supabase_request(
+                "GET", "officer_shadow_alerts", params=params_sb
+            )
+            if resp.status_code >= 400:
+                logger.warning(
+                    "Supabase list_officer_shadow_alerts error: %s", resp.status_code
+                )
+                return []
+            rows = resp.json()
+            return copy.deepcopy(rows) if isinstance(rows, list) else []
+        except Exception as exc:
+            logger.warning(
+                "Supabase list_officer_shadow_alerts failed (best-effort): %s", exc
+            )
+            return []

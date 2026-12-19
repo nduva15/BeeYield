@@ -658,3 +658,16 @@ class TestHotfixSquadAEdgeAudioGuards:
         dsp_silent = acoustic_edge._compute_wav_dsp_metrics(_encode_wav(np.zeros(n, dtype=np.float64)))
         assert dsp_silent is not None
         assert dsp_silent["wind_or_noise_suspect"] is True
+
+
+class TestSquad4V2SwahiliSwarmingLabels:
+    def test_swahili_swarming_labels_use_kugawanyika_not_kuhama(self) -> None:
+        _en_label, sw_label = acoustic_edge._ACOUSTIC_STATE_LABELS["swarming"]
+        assert "Kugawanyika" in sw_label
+        assert "kuhama" not in sw_label.lower()
+
+        sw_actions = acoustic_edge._ACOUSTIC_DEFAULT_ACTIONS_SW["swarming"]
+        assert len(sw_actions) >= 2
+        assert "kugawanyika" in sw_actions[0].lower()
+        for line in sw_actions:
+            assert "kuhama" not in line.lower()
