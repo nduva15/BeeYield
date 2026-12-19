@@ -149,6 +149,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         }
     ], [onTabChange, currentUser, onLogout, t]);
 
+    const closeToolsDrawer = React.useCallback(() => {
+        setToolsDrawerOpen(false);
+    }, []);
+
     return (
         <div className="flex h-[100dvh] min-h-[100dvh] w-full bg-background overflow-hidden font-sans text-foreground selection:bg-primary/30 selection:text-foreground">
             {/* Sidebar */}
@@ -167,7 +171,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             <ToolSidebar
                 groups={toolGroups}
                 open={toolsDrawerOpen}
-                onClose={() => setToolsDrawerOpen(false)}
+                onClose={closeToolsDrawer}
                 activeTab={activeTab}
             />
 

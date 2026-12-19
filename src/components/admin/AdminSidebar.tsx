@@ -1,4 +1,4 @@
-import React, { useMemo, useState, startTransition } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import {
     LucideIcon, Search, X, LogOut, Compass
@@ -34,7 +34,7 @@ interface AdminNavGroup {
  * theme-reactive `bg-sidebar` / `border-border`, live search filter, flat grouped
  * amber-accented rows (no buried dropdowns), and responsive mobile slide-over drawer.
  */
-const AdminSidebar: React.FC<AdminSidebarProps> = ({
+const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
     className,
     activeTab,
     onTabChange,
@@ -95,26 +95,57 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
     const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
     const effectiveActiveTab = optimisticTab ?? activeTab;
+    const raf1Ref = useRef<number | null>(null);
+    const raf2Ref = useRef<number | null>(null);
+    const timerRef = useRef<number | null>(null);
 
-    const handleSelect = (id: string) => {
+    const cancelPendingNav = useCallback(() => {
+        if (raf1Ref.current !== null) {
+            window.cancelAnimationFrame(raf1Ref.current);
+            raf1Ref.current = null;
+        }
+        if (raf2Ref.current !== null) {
+            window.cancelAnimationFrame(raf2Ref.current);
+            raf2Ref.current = null;
+        }
+        if (timerRef.current !== null) {
+            window.clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => cancelPendingNav, [cancelPendingNav]);
+
+    useEffect(() => {
+        if (optimisticTab && optimisticTab === activeTab) {
+            setOptimisticTab(null);
+        }
+    }, [activeTab, optimisticTab]);
+
+    const handleSelect = useCallback((id: string) => {
+        cancelPendingNav();
         setOptimisticTab(id);
         const runTransition = () => {
+            timerRef.current = null;
             startTransition(() => {
                 if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
                     onClose();
                 }
                 onTabChange(id);
-                setOptimisticTab(null);
             });
         };
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-            window.requestAnimationFrame(() => {
-                window.setTimeout(runTransition, 0);
+            raf1Ref.current = window.requestAnimationFrame(() => {
+                raf1Ref.current = null;
+                raf2Ref.current = window.requestAnimationFrame(() => {
+                    raf2Ref.current = null;
+                    timerRef.current = window.setTimeout(runTransition, 0);
+                });
             });
         } else {
-            setTimeout(runTransition, 0);
+            timerRef.current = window.setTimeout(runTransition, 0);
         }
-    };
+    }, [cancelPendingNav, onClose, onTabChange]);
 
     return (
         <>
@@ -197,7 +228,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
                                             type="button"
                                             onClick={() => handleSelect(item.id)}
                                             className={cn(
-                                                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-all duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]',
+                                                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]',
                                                 isActive
                                                     ? 'bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs'
                                                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
@@ -249,6 +280,8 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </aside>
         </>
     );
-};
+});
+
+AdminSidebar.displayName = 'AdminSidebar';
 
 export default AdminSidebar;

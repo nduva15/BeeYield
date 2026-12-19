@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, startTransition } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,32 @@ const ToolSidebar = memo(function ToolSidebar({
   const [query, setQuery] = useState("");
   const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
   const effectiveActiveTab = optimisticTab ?? activeTab;
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  const cancelPendingNav = useCallback(() => {
+    if (raf1Ref.current !== null) {
+      window.cancelAnimationFrame(raf1Ref.current);
+      raf1Ref.current = null;
+    }
+    if (raf2Ref.current !== null) {
+      window.cancelAnimationFrame(raf2Ref.current);
+      raf2Ref.current = null;
+    }
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelPendingNav, [cancelPendingNav]);
+
+  useEffect(() => {
+    if (optimisticTab && activeTab && optimisticTab === activeTab) {
+      setOptimisticTab(null);
+    }
+  }, [activeTab, optimisticTab]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -34,7 +60,37 @@ const ToolSidebar = memo(function ToolSidebar({
       .filter((g) => g.items.length > 0);
   }, [groups, query]);
 
-  const total = useMemo(() => groups.reduce((n, g) => n + g.items.length, 0), [groups]);
+  const triggerItem = useCallback(
+    (item: ToolItem) => {
+      cancelPendingNav();
+      if (item.id) {
+        setOptimisticTab(item.id);
+      }
+      const runTransition = () => {
+        timerRef.current = null;
+        startTransition(() => {
+          if (typeof window !== "undefined" && window.innerWidth < 1024) {
+            onClose();
+          }
+          item.onClick();
+        });
+      };
+      // Yield across two animation frames + macrotask so Chromium commits the pressed/active paint
+      // (INP < 32ms) before mounting the next lazy dashboard view.
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        raf1Ref.current = window.requestAnimationFrame(() => {
+          raf1Ref.current = null;
+          raf2Ref.current = window.requestAnimationFrame(() => {
+            raf2Ref.current = null;
+            timerRef.current = window.setTimeout(runTransition, 0);
+          });
+        });
+      } else {
+        timerRef.current = window.setTimeout(runTransition, 0);
+      }
+    },
+    [cancelPendingNav, onClose],
+  );
 
   return (
     <>
@@ -92,38 +148,17 @@ const ToolSidebar = memo(function ToolSidebar({
                       ((effectiveActiveTab === 'beeyield' || effectiveActiveTab === 'hives') && (item.id === 'beeyield' || item.id === 'hives'))
                     )
                   );
-                  const handleItemClick = (e: React.MouseEvent) => {
-                    e.preventDefault();
-                    // Instant lightweight highlight (<8ms) with ZERO synchronous parent re-render
-                    if (item.id) {
-                      setOptimisticTab(item.id);
-                    }
-                    // Yield across rAF -> macrotask so the browser paints before closing drawer & mounting the new view
-                    const runTransition = () => {
-                      startTransition(() => {
-                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                          onClose();
-                        }
-                        item.onClick();
-                        setOptimisticTab(null);
-                      });
-                    };
-                    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-                      window.requestAnimationFrame(() => {
-                        window.setTimeout(runTransition, 0);
-                      });
-                    } else {
-                      setTimeout(runTransition, 0);
-                    }
-                  };
 
                   return (
                     <button
                       key={item.label}
                       type="button"
-                      onClick={handleItemClick}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        triggerItem(item);
+                      }}
                       className={cn(
-                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-all duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]", 
+                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]",
                         isActive
                           ? "bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/60"

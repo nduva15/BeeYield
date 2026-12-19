@@ -212,11 +212,11 @@ const BeeYieldDashboard: React.FC = () => {
         });
     }, [setSearchParams]);
 
-    const handleLogout = async () => {
+    const handleLogout = React.useCallback(async () => {
         await signOut('beeyield');
         navigate('/shop');
         toast.success(t('disconnected_success'));
-    };
+    }, [signOut, navigate, t]);
 
     const refreshTelemetryData = React.useCallback(async () => {}, []);
 
@@ -225,13 +225,15 @@ const BeeYieldDashboard: React.FC = () => {
         const message = searchParams.get('message');
         const action = searchParams.get('action');
         const resolved = tab ? resolveCanonicalTab(tab) : (isDirectAiRoute ? 'assistant' : 'home');
-        setActiveTab((prev) => (prev === resolved ? prev : resolved));
-        if (message || action) {
-            setViewParams({ message: message || undefined, action: action || undefined });
-        }
-        if (message) {
-            setAiInitialMessage(message);
-        }
+        React.startTransition(() => {
+            setActiveTab((prev) => (prev === resolved ? prev : resolved));
+            if (message || action) {
+                setViewParams({ message: message || undefined, action: action || undefined });
+            }
+            if (message) {
+                setAiInitialMessage(message);
+            }
+        });
     }, [searchParams, isDirectAiRoute]);
 
     React.useEffect(() => {

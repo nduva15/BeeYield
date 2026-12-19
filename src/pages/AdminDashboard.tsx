@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -1336,7 +1336,13 @@ const AdminDashboard: React.FC = () => {
 
 
 
-    const navItems = [
+    const handleAdminTabChange = useCallback((tab: string) => {
+        startTransition(() => {
+            setActiveTab(tab);
+        });
+    }, []);
+
+    const navItems = useMemo(() => [
         {
             id: 'dashboard',
             label: 'Dashboard',
@@ -1392,18 +1398,18 @@ const AdminDashboard: React.FC = () => {
         },
         { id: 'batches', label: 'Traceability Batches', icon: Database },
         ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
-    ];
+    ], [isSuperAdmin]);
 
     return (
         <AdminLayout
             activeTab={activeTab}
-            onTabChange={setActiveTab}
+            onTabChange={handleAdminTabChange}
             onLogout={handleAdminLogout}
             navItems={navItems}
             onRefresh={loadAllData}
         >
                 <div className="space-y-5 animate-in fade-in duration-500">
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+                    <Tabs value={activeTab} onValueChange={handleAdminTabChange} className="w-full space-y-6">
                         {/* Hide original TabsList as we use Sidebar */}
                         <div className="hidden">
                             <TabsList>

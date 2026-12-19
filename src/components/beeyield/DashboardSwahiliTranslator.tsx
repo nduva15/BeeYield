@@ -171,18 +171,23 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     }
 
     let rafId = 0;
+    let timerId = 0;
     const pendingNodes = new Set<Node>();
 
     const flush = () => {
-      rafId = 0;
+      timerId = 0;
       pendingNodes.forEach((n) => walkSubtree(n, true));
       pendingNodes.clear();
     };
 
     const schedule = (node: Node) => {
       pendingNodes.add(node);
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(flush);
+      if (!rafId && !timerId) {
+        // Yield past the paint frame so DOM translation never stalls interaction INP
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          timerId = window.setTimeout(flush, 0);
+        });
       }
     };
 
@@ -225,6 +230,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       observer.disconnect();
       bodyObserver.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
     };
   }, [language]);
 
