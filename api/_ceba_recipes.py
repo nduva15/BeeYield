@@ -1055,17 +1055,52 @@ async def update_recipe(
     if "condition_json" in clean_patch:
         clean_patch["condition_json"] = _validate_condition_json(clean_patch["condition_json"])
 
-    if "jsonlogic_json" in clean_patch:
-        if clean_patch["jsonlogic_json"] is not None:
-            validated_jl = _validate_jsonlogic_in_recipe(
-                clean_patch.get("condition_json") if isinstance(clean_patch.get("condition_json"), dict) else {},
-                clean_patch["jsonlogic_json"],
-            )
+    raw_jl_override = clean_patch.get("jsonlogic_json") if "jsonlogic_json" in clean_patch else patch.get("jsonlogic")
+    has_jl_override = ("jsonlogic_json" in clean_patch) or ("jsonlogic" in patch)
+
+    async def _load_existing_condition_json() -> Dict[str, Any]:
+        for row in _MEM_AUTOMATIONS_BY_USER.get(uid, []):
+            if str(row.get("id") or "") == rid or (row.get("slug") and str(row["slug"]) == rid):
+                existing_cond = row.get("condition_json")
+                if isinstance(existing_cond, dict):
+                    return dict(existing_cond)
+        sb_u, sb_k = _sb_creds()
+        if sb_u and sb_k:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    r_existing = await client.get(
+                        f"{sb_u}/rest/v1/ceba_automations?id=eq.{quote(rid, safe='')}&user_id=eq.{quote(uid, safe='')}&select=condition_json&limit=1",
+                        headers=_sb_headers(sb_k),
+                    )
+                    if r_existing.status_code < 400:
+                        rows_ex = r_existing.json() if r_existing.content else []
+                        if isinstance(rows_ex, list) and rows_ex and isinstance(rows_ex[0].get("condition_json"), dict):
+                            return dict(rows_ex[0]["condition_json"])
+            except Exception as exc:
+                logger.warning("Failed to load existing condition_json during update_recipe: %s", exc)
+        return {}
+
+    if has_jl_override:
+        base_cond = (
+            dict(clean_patch["condition_json"])
+            if isinstance(clean_patch.get("condition_json"), dict)
+            else await _load_existing_condition_json()
+        )
+        if raw_jl_override is not None:
+            validated_jl = _validate_jsonlogic_in_recipe({}, raw_jl_override)
             clean_patch["jsonlogic_json"] = validated_jl
-            if isinstance(clean_patch.get("condition_json"), dict) and "jsonlogic" not in clean_patch["condition_json"]:
-                clean_patch["condition_json"]["jsonlogic"] = validated_jl
-    elif isinstance(clean_patch.get("condition_json"), dict) and isinstance(clean_patch["condition_json"].get("jsonlogic"), dict):
-        clean_patch["jsonlogic_json"] = clean_patch["condition_json"]["jsonlogic"]
+            base_cond["jsonlogic"] = validated_jl
+        else:
+            clean_patch["jsonlogic_json"] = None
+            base_cond.pop("jsonlogic", None)
+        clean_patch["condition_json"] = base_cond
+    elif isinstance(clean_patch.get("condition_json"), dict):
+        if isinstance(clean_patch["condition_json"].get("jsonlogic"), dict):
+            validated_jl = _validate_jsonlogic_in_recipe(clean_patch["condition_json"], None)
+            clean_patch["condition_json"]["jsonlogic"] = validated_jl
+            clean_patch["jsonlogic_json"] = validated_jl
+        elif "jsonlogic" in clean_patch["condition_json"] and clean_patch["condition_json"].get("jsonlogic") is None:
+            clean_patch["jsonlogic_json"] = None
 
     if "action_payload" in clean_patch and clean_patch["action_payload"] is not None:
         if not isinstance(clean_patch["action_payload"], dict):
@@ -1593,7 +1628,8 @@ def evaluate_recipe_against_context(
     eval_hour = local_hour if local_hour is not None else now.hour
     trigger = str(recipe.get("trigger_type") or "").strip().lower()
     cond = recipe.get("condition_json") if isinstance(recipe.get("condition_json"), dict) else {}
-    raw_jl_rule = cond.get("jsonlogic") if isinstance(cond.get("jsonlogic"), dict) else recipe.get("jsonlogic_json")
+    raw_jl_top = recipe.get("jsonlogic_json")
+    raw_jl_rule = raw_jl_top if isinstance(raw_jl_top, dict) and raw_jl_top else cond.get("jsonlogic")
     jl_rule = raw_jl_rule if isinstance(raw_jl_rule, dict) and raw_jl_rule else None
     action_payload = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), dict) else {}
     lang = "sw" if str(action_payload.get("language") or "en").lower().startswith("sw") else "en"

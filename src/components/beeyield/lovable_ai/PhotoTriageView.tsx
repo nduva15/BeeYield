@@ -188,7 +188,7 @@ async function evaluateClientOpticalGate(
       }
     : {
         varroa_mite: "evaluated",
-        eggs: "evaluated",
+        eggs: "INSUFFICIENT_RESOLUTION",
         abnormal_larva: "evaluated",
       };
   const resolutionAdvisory: string | null = degradedResolution

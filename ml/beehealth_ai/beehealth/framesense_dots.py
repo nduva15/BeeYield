@@ -346,6 +346,7 @@ def build_framesense_dots(
     verified_dwv_boxes: Sequence[DetectionBox] = (),
     cell_predictions: Sequence[CellPrediction] = (),
     explicit_px_per_mm: Optional[float] = None,
+    pipeline_mode: Optional[str] = None,
 ) -> FrameSenseDotPayload:
     """
     Converts localized SAHI detections, Stage-2 verified mite/DWV boxes, and
@@ -353,16 +354,20 @@ def build_framesense_dots(
     """
     img_h, img_w = max(image_hw[0], 1), max(image_hw[1], 1)
     scale = estimate_px_per_mm(detections, cell_predictions, explicit_px_per_mm)
+    is_mode_a = str(pipeline_mode or "").strip().lower() == "mode_a"
 
     raw_dots: List[FrameSenseDot] = []
     suppressed: set[str] = set()
     seq = 0
 
     def _allowed(category: str) -> bool:
+        if is_mode_a and category in ("egg", "varroa_mite", "dwv_bee", "suspected_disease_cell", "healthy_larva"):
+            suppressed.add(category)
+            return False
         if scale.px_per_mm is None:
-            # Without scale calibration, only permit macro-visible bees/cells/pests, never eggs
-            if category == "egg":
-                suppressed.add("egg")
+            # Without scale calibration, suppress eggs, mites, DWV, and micro-lesions
+            if category in ("egg", "varroa_mite", "dwv_bee", "suspected_disease_cell", "healthy_larva"):
+                suppressed.add(category)
                 return False
             return True
         if scale.px_per_mm < MIN_PX_PER_MM.get(category, 1.8):

@@ -297,6 +297,59 @@ async def test_shadow_mode_routes_to_county_officer_and_enforces_fail_closed_ver
     assert fp_res["ground_truth_event"]["status"] == "marked_false_positive"
     assert len(client.templates) == 1
 
+    # 5. Cross-county officer rejected when officer_assignment_id=None (event county="Makueni")
+    await repo.upsert_extension_officer_assignment(
+        full_name="Cross County Officer",
+        county="Kitui",
+        whatsapp_e164="+254733333333",
+        active=True,
+    )
+    unassigned_county_gt = await repo.create_swarm_ground_truth_event(
+        farmer_id=farmer_id,
+        hive_id="KBZ-HIVE-02",
+        event_type="SWARM_REPRODUCTIVE",
+        p_swarm_reproductive=0.90,
+        p_abscond_stress=0.05,
+        p_nominal=0.05,
+        fused_prob=0.90,
+        officer_assignment_id=None,
+        evidence_json={"county": "Makueni"},
+    )
+    cross_res = await worker.handle_officer_shadow_verdict(
+        sender_wa_id="254733333333",
+        action_token=f"SHADOW_APPROVE:{unassigned_county_gt['id']}",
+    )
+    assert cross_res["status"] == "unauthorized_officer_assignment"
+    assert len(client.templates) == 1
+
+    # 6. Missing both officer_assignment_id and county fails closed
+    no_scope_gt = await repo.create_swarm_ground_truth_event(
+        farmer_id=farmer_id,
+        hive_id="KBZ-HIVE-03",
+        event_type="SWARM_REPRODUCTIVE",
+        p_swarm_reproductive=0.90,
+        p_abscond_stress=0.05,
+        p_nominal=0.05,
+        fused_prob=0.90,
+        officer_assignment_id=None,
+        evidence_json={},
+    )
+    no_scope_res = await worker.handle_officer_shadow_verdict(
+        sender_wa_id="254722222222",
+        action_token=f"SHADOW_APPROVE:{no_scope_gt['id']}",
+    )
+    assert no_scope_res["status"] == "unauthorized_officer_assignment"
+    assert len(client.templates) == 1
+
+
+@pytest.mark.asyncio
+async def test_claim_wamid_reclaims_failed_status() -> None:
+    repo = WhatsAppV27Repository(in_memory=True)
+    assert await repo.claim_wamid(wamid="wamid.retry.1", wa_id="254711111111", message_type="text") is True
+    assert await repo.claim_wamid(wamid="wamid.retry.1", wa_id="254711111111", message_type="text") is False
+    assert await repo.update_wamid_status("wamid.retry.1", "failed") is True
+    assert await repo.claim_wamid(wamid="wamid.retry.1", wa_id="254711111111", message_type="text") is True
+
 
 # ===========================================================================
 # 3. k3s Manifests, CNPG NetworkPolicy & backend/requirements.txt
@@ -343,3 +396,8 @@ def test_k3s_beeyield_ai_workloads_cnpg_netpol_and_aio_pika_pin() -> None:
                     assert sc["readOnlyRootFilesystem"] is True
                     assert "ALL" in sc["capabilities"]["drop"]
                     assert sc["seccompProfile"]["type"] == "RuntimeDefault"
+            if fname == "03-media-worker.yaml":
+                c0 = d["spec"]["template"]["spec"]["containers"][0]
+                assert "inbound" in c0["command"]
+                env_map = {e["name"]: e.get("value") for e in c0.get("env", [])}
+                assert env_map.get("CEBA_WORKER_ROLE") == "inbound"

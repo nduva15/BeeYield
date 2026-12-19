@@ -96,13 +96,60 @@ export interface DotFeedbackSubmission {
   cropDataUrl: string;
 }
 
+export interface FrameSenseIssueBox {
+  label: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  confidence?: number;
+  kind?: "issue" | "queen_cell" | "queen_cup" | "queen_bee";
+}
+
 export interface FrameSenseDotOverlayProps {
   imageSrc: string;
   payload: FrameSenseDotPayload;
   locale?: AppLocale;
   /** Optional handler to forward 1-tap dot verifications to active-learning API or IndexedDB */
   onDotVerify?: (feedback: DotFeedbackSubmission) => void | Promise<void>;
+  /** Visibility gate for comb mask, brood/store cell dots, and egg cone (default true) */
+  showCombLayer?: boolean;
+  /** Visibility gate for worker/drone bee markers (default true) */
+  showBeeCentroids?: boolean;
+  /** Visibility gate for issues, threats, queen cells/cups, and queen bee box (default true) */
+  showIssuesLayer?: boolean;
+  /** Render worker/drone bees as crisp cyan centroid rings or bounding boxes (default "centroid") */
+  beeRenderStyle?: "centroid" | "box";
+  /** Optional high-contrast issue and queen bounding boxes */
+  issues?: FrameSenseIssueBox[];
+  /** Optional normalized [x, y] comb boundary polygon */
+  combPolygon?: Array<[number, number]>;
+  /** Optional initial layer toggle overrides (preserves legacy defaults when omitted) */
+  defaultLayers?: Partial<Record<DotLayer, boolean>>;
   className?: string;
+}
+
+function resolveBoxToPixels(
+  box: { x1: number; y1: number; x2: number; y2: number },
+  imgW: number,
+  imgH: number
+): { x: number; y: number; w: number; h: number } {
+  const isNormalized =
+    box.x1 >= -0.01 &&
+    box.y1 >= -0.01 &&
+    box.x2 <= 1.01 &&
+    box.y2 <= 1.01 &&
+    Math.abs(box.x2 - box.x1) <= 1.01 &&
+    Math.abs(box.y2 - box.y1) <= 1.01;
+  const rx1 = isNormalized ? box.x1 * imgW : box.x1;
+  const ry1 = isNormalized ? box.y1 * imgH : box.y1;
+  const rx2 = isNormalized ? box.x2 * imgW : box.x2;
+  const ry2 = isNormalized ? box.y2 * imgH : box.y2;
+  const x = Math.max(0, Math.min(imgW, Math.min(rx1, rx2)));
+  const y = Math.max(0, Math.min(imgH, Math.min(ry1, ry2)));
+  const w = Math.max(6, Math.min(imgW - x, Math.abs(rx2 - rx1)));
+  const h = Math.max(6, Math.min(imgH - y, Math.abs(ry2 - ry1)));
+  return { x, y, w, h };
 }
 
 interface DotVisualSpec {
@@ -251,6 +298,13 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
   payload,
   locale = "en",
   onDotVerify,
+  showCombLayer = true,
+  showBeeCentroids = true,
+  showIssuesLayer = true,
+  beeRenderStyle = "centroid",
+  issues = [],
+  combPolygon,
+  defaultLayers,
   className = "",
 }) => {
   const t = I18N[locale];
@@ -259,10 +313,10 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
   // Default preset: Threats + Brood/Eggs + Stores ON for full-frame comb maps;
   // dense Bees OFF until toggled (Queen markers stay pinned when Threats or Bees is active).
   const [layers, setLayers] = useState<Record<DotLayer, boolean>>({
-    threats: true,
-    organisms: false,
-    brood_health: true,
-    stores: true,
+    threats: defaultLayers?.threats ?? true,
+    organisms: defaultLayers?.organisms ?? false,
+    brood_health: defaultLayers?.brood_health ?? true,
+    stores: defaultLayers?.stores ?? true,
   });
   const [overlayVisible, setOverlayVisible] = useState(true);
   const [viewMode, setViewMode] = useState<OverlayViewMode>("clean_dots");
@@ -296,13 +350,30 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
     if (!overlayVisible) return [];
     return payload.dots.filter((d) => {
       if (d.calibratedProb < minConfidence) return false;
-      // Pin spotted Queen marker whenever Threats or Bees is enabled
+      // Pin spotted Queen marker whenever Threats or Bees is enabled and issues layer is on
       if (d.category === "queen_bee") {
-        return layers.organisms || layers.threats;
+        return showIssuesLayer && (layers.organisms || layers.threats);
+      }
+      if (d.layer === "brood_health" || d.layer === "stores") {
+        return showCombLayer && layers[d.layer];
+      }
+      if (d.layer === "organisms") {
+        return showBeeCentroids && layers.organisms;
+      }
+      if (d.layer === "threats") {
+        return showIssuesLayer && layers.threats;
       }
       return layers[d.layer];
     });
-  }, [layers, minConfidence, overlayVisible, payload.dots]);
+  }, [
+    layers,
+    minConfidence,
+    overlayVisible,
+    payload.dots,
+    showBeeCentroids,
+    showCombLayer,
+    showIssuesLayer,
+  ]);
 
   const handleSelectDot = useCallback(
     (dot: FrameSenseDot) => {
@@ -511,8 +582,21 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
             className="absolute inset-0 h-full w-full"
             aria-label="FrameSense spatial dot overlay"
           >
+            {/* Optional Comb Polygon Mask (3-Pass Comb + Occlusion Layer) */}
+            {showCombLayer && combPolygon && combPolygon.length >= 3 && (
+              <polygon
+                pointerEvents="none"
+                points={combPolygon
+                  .map(([px, py]) => `${(px * imgW).toFixed(1)},${(py * imgH).toFixed(1)}`)
+                  .join(" ")}
+                fill="rgba(34, 197, 94, 0.18)"
+                stroke="#22c55e"
+                strokeWidth={Math.max(2, haloWidth * 1.1)}
+              />
+            )}
+
             {/* Central 60% Egg Parallax-Safe Viewing Cone (Macro Mode Only) */}
-            {payload.scale.canDetectEggs && layers.brood_health && (
+            {showCombLayer && payload.scale.canDetectEggs && layers.brood_health && (
               <g pointerEvents="none">
                 <circle
                   cx={imgW * 0.5}
@@ -559,15 +643,32 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                 payload.scale.pxPerMm != null
                   ? Math.max(8, payload.scale.pxPerMm * 4.9)
                   : Math.max(12, baseRadius * 2.4);
-              const boxX = dot.sourceBox ? dot.sourceBox.x1 : cx - fallbackSide * 0.5;
-              const boxY = dot.sourceBox ? dot.sourceBox.y1 : cy - fallbackSide * 0.5;
-              const boxW = dot.sourceBox
-                ? Math.max(6, dot.sourceBox.x2 - dot.sourceBox.x1)
-                : fallbackSide;
-              const boxH = dot.sourceBox
-                ? Math.max(6, dot.sourceBox.y2 - dot.sourceBox.y1)
-                : fallbackSide;
+              const resolvedDotBox = dot.sourceBox
+                ? resolveBoxToPixels(dot.sourceBox, imgW, imgH)
+                : {
+                    x: cx - fallbackSide * 0.5,
+                    y: cy - fallbackSide * 0.5,
+                    w: fallbackSide,
+                    h: fallbackSide,
+                  };
+              const boxX = resolvedDotBox.x;
+              const boxY = resolvedDotBox.y;
+              const boxW = resolvedDotBox.w;
+              const boxH = resolvedDotBox.h;
               const boxStroke = Math.max(1.2, haloWidth * 0.7);
+
+              const isAdultBee =
+                dot.category === "worker_bee" || dot.category === "drone_bee";
+              const isQueenBee = dot.category === "queen_bee";
+              const queenBoxSide = Math.max(baseRadius * 4.2, 26);
+              const qBox = dot.sourceBox
+                ? resolveBoxToPixels(dot.sourceBox, imgW, imgH)
+                : {
+                    x: Math.max(0, cx - queenBoxSide * 0.5),
+                    y: Math.max(0, cy - queenBoxSide * 0.5),
+                    w: Math.min(imgW, queenBoxSide),
+                    h: Math.min(imgH, queenBoxSide),
+                  };
 
               return (
                 <g
@@ -584,7 +685,91 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                   }}
                   className="cursor-pointer focus:outline-none"
                 >
-                  {viewMode === "cell_boxes" ? (
+                  {isQueenBee ? (
+                    <>
+                      {/* Queen always keeps a high-contrast bounding box */}
+                      <rect
+                        x={qBox.x}
+                        y={qBox.y}
+                        width={qBox.w}
+                        height={qBox.h}
+                        rx={Math.max(3, haloWidth * 1.4)}
+                        fill="rgba(255, 184, 0, 0.16)"
+                        stroke={isSelected ? "#ffffff" : "#FFB800"}
+                        strokeWidth={Math.max(2.4, haloWidth * 1.35)}
+                      />
+                      <rect
+                        x={qBox.x}
+                        y={Math.max(0, qBox.y - Math.max(16, baseRadius * 2.1))}
+                        width={Math.max(58, baseRadius * 8.2)}
+                        height={Math.max(16, baseRadius * 2)}
+                        rx={3}
+                        fill="#FFB800"
+                      />
+                      <text
+                        x={qBox.x + 5}
+                        y={Math.max(12, qBox.y - Math.max(4, baseRadius * 0.55))}
+                        fill="#0f172a"
+                        fontSize={Math.max(11, baseRadius * 1.25)}
+                        fontWeight="700"
+                      >
+                        {locale === "sw" ? "Malkia" : "Queen"}
+                      </text>
+                    </>
+                  ) : isAdultBee && beeRenderStyle === "centroid" ? (
+                    <>
+                      {/* Dense-frame readable bee marker: crisp cyan ring + white center dot */}
+                      <circle cx={cx} cy={cy} r={r * 2.2} fill="transparent" />
+                      {isSelected && (
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={r * 1.95}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth={haloWidth * 1.15}
+                          strokeDasharray={`${r * 0.6} ${r * 0.4}`}
+                        />
+                      )}
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={r * 1.1}
+                        fill="none"
+                        stroke="#0F172A"
+                        strokeOpacity={verdict === "wrong" ? 0.25 : 0.72}
+                        strokeWidth={haloWidth * 1.95}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={r * 1.1}
+                        fill="none"
+                        stroke="#00E5FF"
+                        strokeOpacity={verdict === "wrong" ? 0.3 : 0.98}
+                        strokeWidth={haloWidth * 1.05}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={Math.max(1.8, r * 0.42)}
+                        fill="#FFFFFF"
+                        fillOpacity={verdict === "wrong" ? 0.35 : 1}
+                      />
+                    </>
+                  ) : isAdultBee && beeRenderStyle === "box" ? (
+                    <rect
+                      x={boxX}
+                      y={boxY}
+                      width={boxW}
+                      height={boxH}
+                      rx={Math.min(boxW, boxH) * 0.14}
+                      fill="rgba(0, 229, 255, 0.12)"
+                      stroke={isSelected ? "#ffffff" : "#00E5FF"}
+                      strokeOpacity={verdict === "wrong" ? 0.3 : 0.92}
+                      strokeWidth={isSelected ? boxStroke * 1.8 : Math.max(1.5, boxStroke)}
+                    />
+                  ) : viewMode === "cell_boxes" ? (
                     <>
                       <rect
                         x={boxX}
@@ -713,6 +898,67 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                 </g>
               );
             })}
+
+            {/* High-Contrast Issues (#FF2E2E) and Queen Cells/Cups/Queen (#FFB800) */}
+            {showIssuesLayer &&
+              issues.map((issue, idx) => {
+                const isQueenKind =
+                  issue.kind === "queen_cell" ||
+                  issue.kind === "queen_cup" ||
+                  issue.kind === "queen_bee";
+                const stroke = isQueenKind ? "#FFB800" : "#FF2E2E";
+                const fill = isQueenKind
+                  ? "rgba(255, 184, 0, 0.14)"
+                  : "rgba(255, 46, 46, 0.16)";
+                const textColor = isQueenKind ? "#0f172a" : "#ffffff";
+                const rect = resolveBoxToPixels(issue, imgW, imgH);
+                const confStr =
+                  typeof issue.confidence === "number" &&
+                  Number.isFinite(issue.confidence)
+                    ? ` ${Math.round(
+                        issue.confidence <= 1
+                          ? issue.confidence * 100
+                          : issue.confidence
+                      )}%`
+                    : "";
+                const tagText = `${issue.label}${confStr}`;
+                const fontSize = Math.max(11, baseRadius * 1.25);
+                const tagH = Math.max(16, fontSize * 1.45);
+                const tagW = Math.max(54, tagText.length * fontSize * 0.62 + 12);
+                const tagY = Math.max(0, rect.y - tagH - 2);
+
+                return (
+                  <g key={`issue-${idx}-${issue.label}`} pointerEvents="none">
+                    <rect
+                      x={rect.x}
+                      y={rect.y}
+                      width={rect.w}
+                      height={rect.h}
+                      rx={Math.max(3, haloWidth * 1.2)}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth={Math.max(2.4, haloWidth * 1.35)}
+                    />
+                    <rect
+                      x={rect.x}
+                      y={tagY}
+                      width={Math.min(imgW - rect.x, tagW)}
+                      height={tagH}
+                      rx={3}
+                      fill={stroke}
+                    />
+                    <text
+                      x={rect.x + 6}
+                      y={tagY + tagH * 0.72}
+                      fill={textColor}
+                      fontSize={fontSize}
+                      fontWeight="700"
+                    >
+                      {tagText}
+                    </text>
+                  </g>
+                );
+              })}
           </svg>
         )}
       </div>

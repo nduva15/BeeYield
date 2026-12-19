@@ -737,7 +737,17 @@ class WhatsAppV27Repository:
 
         if self._mode == "memory":
             async with self._lock:
-                if clean_wamid in self._mem_dedup:
+                existing = self._mem_dedup.get(clean_wamid)
+                if existing is not None:
+                    if existing.get("status") == "failed":
+                        existing["wa_id"] = norm_wa
+                        existing["message_type"] = norm_type
+                        existing["status"] = "accepted"
+                        existing["payload_hash"] = payload_hash
+                        existing["received_at"] = now
+                        existing["processed_at"] = None
+                        existing["expires_at"] = now + timedelta(days=7)
+                        return True
                     return False
                 if len(self._mem_dedup) >= self._max_dedup_entries:
                     expired_keys = [
@@ -762,14 +772,23 @@ class WhatsAppV27Repository:
                 return True
 
         if self._mode == "sql":
+            expires_at = now + timedelta(days=7)
             stmt = text(
                 """
                 INSERT INTO public.wa_message_dedup (
-                    wamid, wa_id, message_type, status, payload_hash, received_at
+                    wamid, wa_id, message_type, status, payload_hash, received_at, expires_at
                 ) VALUES (
-                    :wamid, :wa_id, :message_type, 'accepted', :payload_hash, :received_at
+                    :wamid, :wa_id, :message_type, 'accepted', :payload_hash, :received_at, :expires_at
                 )
-                ON CONFLICT (wamid) DO NOTHING
+                ON CONFLICT (wamid) DO UPDATE SET
+                    wa_id = EXCLUDED.wa_id,
+                    message_type = EXCLUDED.message_type,
+                    status = 'accepted',
+                    payload_hash = EXCLUDED.payload_hash,
+                    received_at = EXCLUDED.received_at,
+                    processed_at = NULL,
+                    expires_at = EXCLUDED.expires_at
+                WHERE public.wa_message_dedup.status = 'failed'
                 RETURNING wamid
                 """
             )
@@ -783,12 +802,14 @@ class WhatsAppV27Repository:
                         "message_type": norm_type,
                         "payload_hash": payload_hash,
                         "received_at": now,
+                        "expires_at": expires_at,
                     },
                 )
                 return res.first() is not None
 
             return await self._run_sql(_op)
 
+        expires_iso = (now + timedelta(days=7)).isoformat()
         resp = await self._supabase_request(
             "POST",
             "wa_message_dedup",
@@ -800,13 +821,34 @@ class WhatsAppV27Repository:
                 "status": "accepted",
                 "payload_hash": payload_hash,
                 "received_at": now.isoformat(),
-                "expires_at": (now + timedelta(days=7)).isoformat(),
+                "expires_at": expires_iso,
             },
             prefer="return=representation,resolution=ignore-duplicates",
         )
         resp.raise_for_status()
         rows = resp.json()
-        return len(rows) > 0
+        if isinstance(rows, list) and len(rows) > 0:
+            return True
+
+        reclaim_resp = await self._supabase_request(
+            "PATCH",
+            "wa_message_dedup",
+            params={"wamid": f"eq.{clean_wamid}", "status": "eq.failed"},
+            json_body={
+                "wa_id": norm_wa,
+                "message_type": norm_type,
+                "status": "accepted",
+                "payload_hash": payload_hash,
+                "received_at": now.isoformat(),
+                "processed_at": None,
+                "expires_at": expires_iso,
+            },
+            prefer="return=representation",
+        )
+        if reclaim_resp.status_code < 400 and reclaim_resp.content:
+            reclaimed = reclaim_resp.json()
+            return isinstance(reclaimed, list) and len(reclaimed) > 0
+        return False
 
     async def update_wamid_status(
         self,

@@ -371,7 +371,7 @@ class TestCombPhotoTriageEndpoint:
 
         resp = client.post(
             "/api/v1/ai/triage/comb-photo",
-            files={"image": ("comb.png", _encode_png_bytes(1280, 960), "image/png")},
+            files={"image": ("comb.png", _encode_png_bytes(1600, 1200), "image/png")},
             data={
                 "hive_id": "KBZ-KTBH-042",
                 "hive_type": "ktbh",
@@ -379,14 +379,15 @@ class TestCombPhotoTriageEndpoint:
                 "optical_tier": "optimal",
                 "tenengrad_score": "74.5",
                 "ood_prob": "0.94",
+                "explicit_px_per_mm": "5.5",
             },
         )
         assert resp.status_code == 200
         body = resp.json()
 
         assert body["hiveId"] == "KBZ-KTBH-042"
-        assert body["imageWidth"] == 1280
-        assert body["imageHeight"] == 960
+        assert body["imageWidth"] == 1600
+        assert body["imageHeight"] == 1200
         assert body["tileCount"] >= 4
         assert body["queuedForActiveLearning"] is True
         assert body["requiresClinicalDisclosure"] is True
@@ -404,6 +405,103 @@ class TestCombPhotoTriageEndpoint:
         assert brood["broodSolidityPct"] == pytest.approx(68.0, abs=0.1)
         assert brood["status"] == "colony_comb_stress_advisory"
         assert "Do NOT requeen" in brood["advisoryMessage"]
+
+    def test_mode_a_and_low_pass1_scale_suppress_mite_crops_and_pass3_dots(
+        self,
+    ) -> None:
+        from ml.beehealth_ai.beehealth.framesense_dots import CellPrediction
+
+        seen_tiles = {"count": 0}
+
+        def mock_detector(tile: np.ndarray) -> List[DetectionBox]:
+            seen_tiles["count"] += 1
+            if seen_tiles["count"] > 1:
+                return []
+            return [
+                DetectionBox(100.0, 100.0, 180.0, 180.0, 0.92, 0, "bee_body"),
+                DetectionBox(120.0, 120.0, 145.0, 145.0, 0.89, 2, "varroa_mite"),
+                DetectionBox(210.0, 100.0, 290.0, 180.0, 0.88, 3, "dwv_bee"),
+            ]
+
+        def mock_micro(_crop: np.ndarray) -> MicroCropScore:
+            return MicroCropScore(
+                phoretic_varroa=0.90, deformed_wing=0.87, chalkbrood_debris=0.05
+            )
+
+        runner = IoTEdgeRunner(
+            cfg=EdgeRunnerConfig(active_learning_log_path=None),
+            entrance_detector=mock_detector,
+            micro_classifier=mock_micro,
+        )
+        client = _build_test_client(BeeYieldAIService(edge_runner=runner))
+
+        # 1. mode="mode_a" on >=1600px frame suppresses miteCrops, PASS3 detections, and dots
+        resp_mode_a = client.post(
+            "/api/v1/ai/triage/comb-photo",
+            files={"image": ("hd_comb.png", _encode_png_bytes(1600, 1200), "image/png")},
+            data={
+                "hive_id": "KBZ-KTBH-042",
+                "hive_type": "ktbh",
+                "lighting_bucket": "shade",
+                "optical_tier": "optimal",
+                "tenengrad_score": "74.5",
+                "ood_prob": "0.94",
+                "explicit_px_per_mm": "6.0",
+                "mode": "mode_a",
+            },
+        )
+        assert resp_mode_a.status_code == 200
+        body_a = resp_mode_a.json()
+        assert body_a["miteCrops"] == []
+        assert all(
+            d["className"] not in ("varroa_mite", "dwv_bee")
+            for d in body_a["detections"]
+        )
+        fs_a = body_a["framesenseDots"]
+        assert fs_a["countsByCategory"].get("varroa_mite", 0) == 0
+        assert fs_a["countsByCategory"].get("dwv_bee", 0) == 0
+        assert "varroa_mite" in fs_a["suppressedCategories"]
+        assert "dwv_bee" in fs_a["suppressedCategories"]
+
+        # 2. Pass-1 calibrates <4.5 px/mm with <3 bees -> suppresses miteCrops, PASS3 detections, and dots
+        seen_tiles["count"] = 0
+        small_cells = [
+            CellPrediction(
+                cx=300.0 + i * 24.0,
+                cy=300.0,
+                radius_px=9.0,
+                label="capped_worker_brood",
+                prob=0.91,
+            )
+            for i in range(8)
+        ]
+        runner.cell_predictor = lambda _rgb, **_kw: small_cells
+
+        resp_low_scale = client.post(
+            "/api/v1/ai/triage/comb-photo",
+            files={"image": ("hd_cells.png", _encode_png_bytes(1600, 1200), "image/png")},
+            data={
+                "hive_id": "KBZ-KTBH-042",
+                "hive_type": "ktbh",
+                "lighting_bucket": "shade",
+                "optical_tier": "optimal",
+                "tenengrad_score": "74.5",
+                "ood_prob": "0.94",
+            },
+        )
+        assert resp_low_scale.status_code == 200
+        body_ls = resp_low_scale.json()
+        assert body_ls["miteCrops"] == []
+        assert all(
+            d["className"] not in ("varroa_mite", "dwv_bee")
+            for d in body_ls["detections"]
+        )
+        fs_ls = body_ls["framesenseDots"]
+        assert fs_ls["scale"]["pxPerMm"] < 4.5
+        assert fs_ls["countsByCategory"].get("varroa_mite", 0) == 0
+        assert fs_ls["countsByCategory"].get("dwv_bee", 0) == 0
+        assert "varroa_mite" in fs_ls["suppressedCategories"]
+        assert "dwv_bee" in fs_ls["suppressedCategories"]
 
 
 class TestGroundedCopilotEndpoint:

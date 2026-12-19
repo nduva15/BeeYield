@@ -289,6 +289,116 @@ def _trim_mem_cooldowns() -> None:
         _MEM_WATCHDOG_COOLDOWNS.clear()
 
 
+_WATCHDOG_SEVERITY_DB_MAP: Dict[str, str] = {
+    "critical": "CRITICAL",
+    "high": "HIGH",
+    "medium": "MEDIUM",
+    "low": "LOW",
+}
+
+
+def _map_watchdog_severity_to_db(sev: str) -> str:
+    """Map watchdog lowercase severity to `wa_alert_cooldowns.severity` CHECK enum."""
+    return _WATCHDOG_SEVERITY_DB_MAP.get(str(sev or "").strip().lower(), "ADVISORY")
+
+
+def _is_valid_uuid_str(val: str) -> bool:
+    """Return True only when `val` is a valid UUID string (safe for uuid SQL columns)."""
+    text = str(val or "").strip()
+    if not text:
+        return False
+    try:
+        uuid.UUID(text)
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+async def _fetch_durable_cooldown_until_epoch(
+    uid: str,
+    hive_key: str,
+    alert_type: str,
+) -> Optional[float]:
+    """Fetch `wa_alert_cooldowns.cooldown_until` epoch seconds from Supabase (service-role REST)."""
+    if not _is_valid_uuid_str(uid):
+        return None
+    sb_url, sb_key = _sb_creds()
+    if not sb_url or not sb_key:
+        return None
+    q_uid = quote(str(uid).strip(), safe="")
+    q_hive = quote(str(hive_key).strip(), safe="")
+    q_type = quote(str(alert_type).strip(), safe="")
+    url = (
+        f"{sb_url.rstrip('/')}/rest/v1/wa_alert_cooldowns"
+        f"?farmer_id=eq.{q_uid}&hive_id=eq.{q_hive}&alert_type=eq.{q_type}"
+        "&select=last_sent_at,cooldown_until"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(url, headers=_sb_headers(sb_key))
+            if resp.status_code >= 400:
+                return None
+            rows = resp.json() if resp.content else []
+            if not isinstance(rows, list) or not rows:
+                return None
+            row = rows[0] if isinstance(rows[0], dict) else None
+            if not row:
+                return None
+            cd_until_dt = _parse_utc_dt(row.get("cooldown_until"), default=None)
+            return cd_until_dt.timestamp() if cd_until_dt is not None else None
+    except Exception as exc:
+        logger.warning("Durable cooldown GET failed for hive=%s type=%s: %s", hive_key, alert_type, exc)
+        return None
+
+
+async def _persist_durable_cooldown(
+    uid: str,
+    wa_id: str,
+    hive_key: str,
+    alert_type: str,
+    severity: str,
+    sent_dt: datetime,
+    cooldown_minutes: int,
+) -> bool:
+    """Upsert an alert cooldown row into `public.wa_alert_cooldowns`; returns True on 2xx."""
+    if not _is_valid_uuid_str(uid):
+        return False
+    sb_url, sb_key = _sb_creds()
+    if not sb_url or not sb_key:
+        return False
+    cd_min = max(0, int(cooldown_minutes))
+    if cd_min <= 0:
+        return False
+    sent_utc = _parse_utc_dt(sent_dt, default=datetime.now(timezone.utc)) or datetime.now(timezone.utc)
+    cooldown_until_dt = sent_utc + timedelta(minutes=cd_min)
+    raw_wa = str(wa_id or "").strip()
+    if raw_wa.lower().startswith("whatsapp:"):
+        raw_wa = raw_wa[9:].strip()
+    clean_wa_id = raw_wa.lstrip("+").strip() or "unknown"
+    payload: Dict[str, Any] = {
+        "user_id": str(uid).strip(),
+        "farmer_id": str(uid).strip(),
+        "wa_id": clean_wa_id,
+        "hive_id": str(hive_key).strip() or "unknown",
+        "alert_type": str(alert_type).strip() or "unknown",
+        "severity": _map_watchdog_severity_to_db(severity),
+        "last_sent_at": sent_utc.isoformat(),
+        "cooldown_until": cooldown_until_dt.isoformat(),
+    }
+    url = f"{sb_url.rstrip('/')}/rest/v1/wa_alert_cooldowns?on_conflict=farmer_id,hive_id,alert_type"
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.post(
+                url,
+                headers=_sb_headers(sb_key, prefer="resolution=merge-duplicates,return=minimal"),
+                json=payload,
+            )
+            return 200 <= resp.status_code < 300
+    except Exception as exc:
+        logger.warning("Durable cooldown upsert failed for hive=%s type=%s: %s", hive_key, alert_type, exc)
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Pure-Python Signal Processing & Bayesian Log-Odds Fusion
 # ---------------------------------------------------------------------------
@@ -1010,6 +1120,15 @@ async def handle_shadow_mode_officer_callback(
             "reply": "Unauthorized: only active assigned county extension officers can verify shadow alerts.",
         }
 
+    if not assigned_id and not event_county:
+        return {
+            "ok": False,
+            "authorized": False,
+            "event_id": eid,
+            "error": "Unauthorized: unassigned shadow event without county scope",
+            "reply": "Unauthorized: shadow alert has no assigned extension officer or county scope.",
+        }
+
     if assigned_id and str(officer.get("id") or "") != assigned_id:
         if not event_county or str(officer.get("county") or "").strip().lower() != event_county.lower():
             return {
@@ -1677,19 +1796,29 @@ async def evaluate_colony_watchdog(
             "sensors_connected": sensors_connected,
         }
 
-    # --- Cooldown Check ---
+    # --- Cooldown Check (L1 memory -> L2 Supabase on cache miss) ---
     cooldown_minutes = _to_int(tel.get("cooldown_minutes"))
     cd_min = WATCHDOG_COOLDOWN_MINUTES if cooldown_minutes is None or cooldown_minutes < 0 else cooldown_minutes
+    hive_key = hive_name.lower()
     active_alerts: List[Dict[str, Any]] = []
     cooled_down_alerts: List[Dict[str, Any]] = []
 
     for al in alerts:
-        cd_key = (uid, hive_name.lower(), str(al["alert_type"]))
-        last_ts = _MEM_WATCHDOG_COOLDOWNS.get(cd_key)
-        if not force and cd_min > 0 and last_ts is not None and (now_epoch_s - last_ts) < (cd_min * 60.0):
-            cooled_down_alerts.append(al)
-        else:
-            active_alerts.append(al)
+        al_type = str(al["alert_type"])
+        cd_key = (uid, hive_key, al_type)
+        if not force and cd_min > 0:
+            last_ts = _MEM_WATCHDOG_COOLDOWNS.get(cd_key)
+            if last_ts is not None and (now_epoch_s - last_ts) < (cd_min * 60.0):
+                cooled_down_alerts.append(al)
+                continue
+            if last_ts is None:
+                db_cd_until = await _fetch_durable_cooldown_until_epoch(uid, hive_key, al_type)
+                if db_cd_until is not None and db_cd_until > now_epoch_s:
+                    _MEM_WATCHDOG_COOLDOWNS[cd_key] = db_cd_until - (cd_min * 60.0)
+                    _trim_mem_cooldowns()
+                    cooled_down_alerts.append(al)
+                    continue
+        active_alerts.append(al)
 
     if not active_alerts:
         return {
@@ -1713,13 +1842,9 @@ async def evaluate_colony_watchdog(
             "sensors_connected": sensors_connected,
         }
 
-    # Record cooldown timestamps & auto-record significant episodic memories
+    # Auto-record significant episodic memories (cooldowns are written ONLY after actual non-shadow dispatch)
     recorded_episodes: List[Dict[str, Any]] = []
     for al in active_alerts:
-        cd_key = (uid, hive_name.lower(), str(al["alert_type"]))
-        _MEM_WATCHDOG_COOLDOWNS[cd_key] = now_epoch_s
-        _trim_mem_cooldowns()
-
         ep_type = str(al.get("episode_type") or "")
         if al.get("auto_record") and ep_type in SIGNIFICANT_AUTO_EPISODE_TYPES:
             try:
@@ -1765,6 +1890,7 @@ async def evaluate_colony_watchdog(
     dispatched = False
     suppressed_quiet_hours = False
     delivery: Optional[Dict[str, Any]] = None
+    binding: Optional[Dict[str, Any]] = None
     shadow_events: List[Dict[str, Any]] = []
 
     if dispatch:
@@ -1840,6 +1966,42 @@ async def evaluate_colony_watchdog(
                     dispatched = False
                 else:
                     dispatched = bool(delivery.get("ok"))
+
+    # Record L1 + L2 durable cooldowns ONLY for actually dispatched (non-shadow, non-failed) alerts
+    delivery_failed = isinstance(delivery, dict) and (
+        not bool(delivery.get("ok"))
+        or (delivery.get("sent") is False and not bool(delivery.get("dry_run")))
+    )
+    if (
+        dispatched
+        and not suppressed_quiet_hours
+        and not delivery_failed
+        and cd_min > 0
+        and dispatchable_alerts
+    ):
+        wa_id_val = (
+            str(
+                (binding.get("address") if isinstance(binding, dict) else None)
+                or tel.get("wa_id")
+                or tel.get("phone_e164")
+                or "unknown"
+            ).strip()
+            or "unknown"
+        )
+        for al in dispatchable_alerts:
+            al_type = str(al["alert_type"])
+            cd_key = (uid, hive_key, al_type)
+            _MEM_WATCHDOG_COOLDOWNS[cd_key] = now_epoch_s
+            _trim_mem_cooldowns()
+            await _persist_durable_cooldown(
+                uid,
+                wa_id_val,
+                hive_key,
+                al_type,
+                str(al.get("severity") or "medium"),
+                now_dt,
+                cd_min,
+            )
 
     status = "suppressed_quiet_hours" if suppressed_quiet_hours else ("dispatched" if dispatched else "alert")
     result_payload: Dict[str, Any] = {

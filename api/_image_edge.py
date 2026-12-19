@@ -987,8 +987,20 @@ _PRD01_EDGE_COACHING: Dict[str, Dict[str, str]] = {
 
 def _compute_resolution_gate_fields(
     dims: Optional[Tuple[int, int]],
+    px_per_mm: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Compute pure-stdlib resolution-tier & Pass-3 target status fields matching OpticalQualityGate."""
+    import math as _math
+
+    valid_px_mm: Optional[float] = None
+    if px_per_mm is not None and not isinstance(px_per_mm, bool):
+        try:
+            f_px = float(px_per_mm)
+            if _math.isfinite(f_px) and f_px > 0.0:
+                valid_px_mm = f_px
+        except (TypeError, ValueError):
+            valid_px_mm = None
+
     if dims is None or not dims[0] or not dims[1]:
         return {
             "resolution_mode": None,
@@ -997,7 +1009,7 @@ def _compute_resolution_gate_fields(
             "resolution_advisory": None,
             "pipeline_mode": None,
             "target_status": {},
-            "px_per_mm": None,
+            "px_per_mm": valid_px_mm,
             "egg_cone_eligible": False,
         }
     long_edge = max(int(dims[0]), int(dims[1]))
@@ -1017,22 +1029,54 @@ def _compute_resolution_gate_fields(
                 "eggs": "INSUFFICIENT_RESOLUTION",
                 "abnormal_larva": "INSUFFICIENT_RESOLUTION",
             },
-            "px_per_mm": None,
+            "px_per_mm": valid_px_mm,
             "egg_cone_eligible": False,
         }
+    if valid_px_mm is not None and valid_px_mm < 4.5:
+        return {
+            "resolution_mode": "hd",
+            "degraded_resolution": True,
+            "varroa_egg_confidence": "low",
+            "resolution_advisory": (
+                f"Spatial resolution {valid_px_mm:.1f} px/mm is below the 4.5 px/mm "
+                "Pass 3 threshold — re-shoot closer at 15-25 cm (~30 cm macro) "
+                "for reliable Varroa mite, lesion, and egg detection."
+            ),
+            "pipeline_mode": "mode_b",
+            "target_status": {
+                "varroa_mite": "INSUFFICIENT_RESOLUTION",
+                "eggs": "INSUFFICIENT_RESOLUTION",
+                "abnormal_larva": "INSUFFICIENT_RESOLUTION",
+            },
+            "px_per_mm": valid_px_mm,
+            "egg_cone_eligible": False,
+        }
+    eggs_eligible = valid_px_mm is not None and valid_px_mm >= 8.0
+    if valid_px_mm is not None and not eggs_eligible:
+        res_advisory: Optional[str] = (
+            f"Spatial scale {valid_px_mm:.1f} px/mm supports Varroa and brood lesions, "
+            "but egg checks require >= 8.0 px/mm (15-25 cm macro close-up)."
+        )
+    elif valid_px_mm is None:
+        res_advisory = (
+            "Spatial scale (px/mm) is uncalibrated — Varroa/lesion checks enabled, "
+            "but egg checks require calibrated scale >= 8.0 px/mm inside the central 60% cone."
+        )
+    else:
+        res_advisory = None
     return {
         "resolution_mode": "hd",
         "degraded_resolution": False,
         "varroa_egg_confidence": "normal",
-        "resolution_advisory": None,
+        "resolution_advisory": res_advisory,
         "pipeline_mode": "mode_b",
         "target_status": {
             "varroa_mite": "evaluated",
-            "eggs": "evaluated",
+            "eggs": "evaluated" if eggs_eligible else "INSUFFICIENT_RESOLUTION",
             "abnormal_larva": "evaluated",
         },
-        "px_per_mm": None,
-        "egg_cone_eligible": False,
+        "px_per_mm": valid_px_mm,
+        "egg_cone_eligible": eggs_eligible,
     }
 
 

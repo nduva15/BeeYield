@@ -12,7 +12,6 @@ Unit & isolation tests for Shop CEBA AI:
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -27,8 +26,8 @@ BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.api.api_v1.endpoints.shop_ceba import router as shop_ceba_router
-from app.services import shop_ceba_service as svc
+from app.api.api_v1.endpoints.shop_ceba import router as shop_ceba_router  # noqa: E402
+from app.services import shop_ceba_service as svc  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -424,3 +423,78 @@ def test_migration_sql_rls_and_no_pii_columns():
     col_block = match.group(1).lower()
     for forbidden_col in ("email", "phone", "full_name", "customer_name", "address", "card_number", "mpesa_code", "revenue", "profit"):
         assert re.search(rf"^\s*{forbidden_col}\b", col_block, re.M) is None, f"Forbidden column found: {forbidden_col}"
+
+
+# ---------------------------------------------------------------------------
+# 5. Vercel Cold-Start & Self-Contained Parity Regression Tests
+# ---------------------------------------------------------------------------
+
+def test_api_shop_ceba_has_no_cross_dir_imports_and_matches_exports():
+    import ast
+    import importlib
+
+    api_file = REPO_ROOT / "api" / "_shop_ceba.py"
+    assert api_file.exists()
+    tree = ast.parse(api_file.read_text(encoding="utf-8"))
+    forbidden_roots = {"app", "backend", "ml", "numpy", "scipy", "PIL", "sqlalchemy", "pydantic_settings", "aio_pika", "cv2", "soundfile"}
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                assert root not in forbidden_roots, f"Forbidden import {alias.name} in api/_shop_ceba.py"
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root = node.module.split(".")[0]
+            assert root not in forbidden_roots, f"Forbidden from-import {node.module} in api/_shop_ceba.py"
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    api_mod = importlib.import_module("api._shop_ceba")
+    for sym in api_mod.__all__:
+        assert hasattr(api_mod, sym), f"Missing {sym} on api._shop_ceba"
+        assert hasattr(svc, sym), f"Missing {sym} on backend/app/services/shop_ceba_service.py"
+
+
+def test_vercel_cold_start_imports_shop_ceba_and_api_index_cleanly():
+    import subprocess
+
+    probe = r"""
+import os, sys, importlib
+
+class BlockNonVercel:
+    BLOCKED = {
+        "app", "backend", "ml", "numpy", "scipy", "PIL",
+        "sqlalchemy", "pydantic_settings", "aio_pika", "cv2", "soundfile",
+    }
+    def find_spec(self, fullname, path, target=None):
+        if fullname.split(".")[0] in self.BLOCKED:
+            raise ModuleNotFoundError(f"Blocked on Vercel: {fullname}")
+        return None
+
+sys.meta_path.insert(0, BlockNonVercel())
+api_dir = os.path.abspath("api")
+sys.path.insert(0, api_dir)
+
+shop_mod = importlib.import_module("_shop_ceba")
+assert hasattr(shop_mod, "handle_shop_ceba_chat")
+
+idx = importlib.import_module("index")
+paths = {getattr(r, "path", "") for r in idx.app.routes}
+for expected in (
+    "/api/v1/shop/ceba/chat",
+    "/api/v1/shop/ceba/context",
+    "/api/v1/shop/ceba/feedback",
+):
+    assert expected in paths, f"Missing route {expected}"
+print("VERCEL_PROBE_OK")
+"""
+    proc = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", probe],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Vercel cold-start probe failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert "VERCEL_PROBE_OK" in proc.stdout

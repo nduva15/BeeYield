@@ -1504,8 +1504,28 @@ class ProactiveWorker:
         if not isinstance(gt_event, dict):
             return {"status": "shadow_event_not_found", "event_id": event_ref}
 
-        assigned_id = gt_event.get("officer_assignment_id")
-        if assigned_id and str(assigned_id) != str(officer.get("id") or ""):
+        assigned_id = str(gt_event.get("officer_assignment_id") or "").strip()
+        ev_meta = (
+            gt_event.get("evidence_json")
+            if isinstance(gt_event.get("evidence_json"), dict)
+            else {}
+        )
+        event_county = str(ev_meta.get("county") or "").strip()
+        officer_county = str(officer.get("county") or "").strip()
+
+        if not assigned_id and not event_county:
+            return {
+                "status": "unauthorized_officer_assignment",
+                "event_id": str(gt_event.get("id") or event_ref),
+            }
+        if assigned_id and assigned_id != str(officer.get("id") or "").strip():
+            return {
+                "status": "unauthorized_officer_assignment",
+                "event_id": str(gt_event.get("id") or event_ref),
+            }
+        if event_county and (
+            not officer_county or officer_county.lower() != event_county.lower()
+        ):
             return {
                 "status": "unauthorized_officer_assignment",
                 "event_id": str(gt_event.get("id") or event_ref),

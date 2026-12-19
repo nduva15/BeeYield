@@ -278,6 +278,8 @@ def test_backward_compatibility_without_new_optional_fields() -> None:
 
 
 def test_fusion_decision_track_probability_properties_decoupled() -> None:
+    import math
+
     engine = MultimodalFusionEngine()
     state = HivePersistenceState(low_ti_hours=30.0, absconding_agitation_hours=50.0)
     decision = engine.evaluate(
@@ -304,9 +306,25 @@ def test_fusion_decision_track_probability_properties_decoupled() -> None:
     )
     assert decision.swarm_track is not None
     assert decision.absconding_track is not None
-    assert decision.p_swarm_reproductive == decision.swarm_track.probability
-    assert decision.p_abscond_stress == decision.absconding_track.probability
+    for prob in (
+        decision.p_nominal,
+        decision.p_swarm_reproductive,
+        decision.p_abscond_stress,
+        decision.swarm_track.probability,
+        decision.absconding_track.probability,
+    ):
+        assert prob is not None and math.isfinite(prob)
+        assert 0.0 <= prob <= 1.0
+
+    # Competing-risk posteriors and heuristic track assessments stay strongly decoupled
+    assert decision.p_abscond_stress > 0.50
+    assert decision.p_swarm_reproductive < 0.25
+    assert decision.absconding_track.probability > 0.50
+    assert decision.swarm_track.probability < 0.25
+
+    # Exact track-polarity consistency
     assert decision.p_abscond_stress > decision.p_swarm_reproductive
+    assert decision.absconding_track.probability > decision.swarm_track.probability
 
 
 def test_upsert_hive_persistence_state_persists_queen_anchors_in_baseline_json(

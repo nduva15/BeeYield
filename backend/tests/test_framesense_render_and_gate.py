@@ -202,9 +202,14 @@ class TestOpticalGateResolutionMode:
         assert report.varroa_egg_confidence == "normal"
         assert report.pipeline_mode == "mode_b"
         assert report.target_status["varroa_mite"] == "evaluated"
-        assert report.target_status["eggs"] == "evaluated"
+        assert report.target_status["eggs"] == "INSUFFICIENT_RESOLUTION"
+        assert report.egg_cone_eligible is False
         assert report.target_status["abnormal_larva"] == "evaluated"
         assert report.resolution_advisory is None
+
+        report_eggs = gate.evaluate(frame, px_per_mm=8.5)
+        assert report_eggs.egg_cone_eligible is True
+        assert report_eggs.target_status["eggs"] == "evaluated"
 
         fe = report.to_frontend_dict()
         assert fe["resolution_mode"] == "hd"
@@ -212,6 +217,7 @@ class TestOpticalGateResolutionMode:
         assert fe["varroa_egg_confidence"] == "normal"
         assert fe["pipeline_mode"] == "mode_b"
         assert fe["target_status"]["varroa_mite"] == "evaluated"
+        assert fe["target_status"]["eggs"] == "INSUFFICIENT_RESOLUTION"
         assert fe["resolution_advisory"] is None
 
 

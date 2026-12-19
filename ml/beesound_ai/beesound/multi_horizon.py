@@ -399,13 +399,19 @@ class _DualTimescaleSeries:
             t_day = float(day_index)
             self.next_day_seq = max(self.next_day_seq, int(math.floor(t_day)) + 1)
 
-        if self.slow_ring and abs(self.slow_ring[-1][0] - t_day) < 1e-9:
-            # Update current day slot instead of inflating ring with duplicate day indices
-            self.slow_ring[-1][1] = value
-        else:
+        # Deduplicate matching day_index (preserving newer entry), sort chronologically
+        # by day_index, and trim oldest entries so out-of-order packets never evict newer days.
+        matched = False
+        for entry in self.slow_ring:
+            if abs(entry[0] - t_day) < 1e-9:
+                entry[1] = value
+                matched = True
+                break
+        if not matched:
             self.slow_ring.append([t_day, value])
-            if len(self.slow_ring) > max_days:
-                del self.slow_ring[:-max_days]
+        self.slow_ring.sort(key=lambda pair: pair[0])
+        if len(self.slow_ring) > max_days:
+            del self.slow_ring[:-max_days]
 
     def to_dict(self) -> Dict[str, Any]:
         return {

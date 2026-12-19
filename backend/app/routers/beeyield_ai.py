@@ -12,6 +12,7 @@ Endpoints:
 from __future__ import annotations
 
 import base64
+from dataclasses import replace as dataclass_replace
 from datetime import datetime, timezone
 import io
 import logging
@@ -93,17 +94,20 @@ from ml.beehealth_ai.beehealth.framesense_dots import (  # noqa: E402
     CellPrediction,
     DOT_CONF_THRESHOLDS,
     build_framesense_dots,
+    estimate_px_per_mm,
 )
 from ml.beehealth_ai.beehealth.framesense_render import (  # noqa: E402
     render_framesense_overlay,
 )
 from ml.beehealth_ai.beehealth.iot_edge_runner import (  # noqa: E402
     DetectionBox,
+    IoTEdgeRunner,
     PASS3_PATHOLOGY_CLASSES,
     extract_native_bee_crop,
     normalize_pass3_class_name,
 )
 from ml.beehealth_ai.beehealth.optical_gate import (  # noqa: E402
+    OpticalGateTier as OpticalGateTierEnum,
     OpticalQualityGate,
 )
 from ml.fusion.multimodal_fusion import (  # noqa: E402
@@ -546,16 +550,52 @@ async def triage_comb_photo(
     optical_gate_eval = OpticalQualityGate(
         custom_ood_fn=lambda _img: float(ood_prob),
     )
-    gate_report = optical_gate_eval.evaluate(comb_rgb, px_per_mm=explicit_px_per_mm)
+    forced_mode_arg = (
+        "mode_a" if (mode and mode.strip().lower() == "mode_a") else None
+    )
+    gate_report = optical_gate_eval.evaluate(
+        comb_rgb,
+        px_per_mm=explicit_px_per_mm,
+        force_mode=forced_mode_arg,
+    )
+    if gate_report.tier == OpticalGateTierEnum.REJECTED:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "message": "Optical quality gate rejected frame.",
+                "opticalGate": gate_report.to_frontend_dict(),
+            },
+        )
+
+    eff_mode = (
+        mode.strip().lower()
+        if mode and mode.strip().lower() in ("mode_a", "mode_b")
+        else str(gate_report.pipeline_mode)
+    )
 
     optical_quality = (
         min(1.0, max(0.75, ood_prob))
-        if optical_tier == "optimal"
+        if (optical_tier == "optimal" and gate_report.tier == OpticalGateTierEnum.OPTIMAL)
         else min(0.70, max(0.45, ood_prob * 0.75))
     )
 
+    runner = svc.edge_runner
+    enable_hybrid_clahe = eff_mode == "mode_b" and max(img_w, img_h) >= 1600
+    if runner.cfg.enable_clahe != enable_hybrid_clahe:
+        temp_runner = IoTEdgeRunner(
+            cfg=dataclass_replace(runner.cfg, enable_clahe=enable_hybrid_clahe),
+            entrance_detector=runner.entrance_detector,
+            micro_classifier=runner.micro_classifier,
+            pathology_classifier=runner.pathology_classifier,
+            brood_segmenter=runner.brood_segmenter,
+            optical_gate=runner.optical_gate,
+            cell_predictor=getattr(runner, "cell_predictor", None),
+        )
+        temp_runner._varroa_burst_history = runner._varroa_burst_history
+        runner = temp_runner
+
     comb_found, comb_area_frac, comb_polygon, comb_mask = segment_comb_area(comb_rgb)
-    comb_result = svc.edge_runner.run_comb_inspection(
+    comb_result = runner.run_comb_inspection(
         hive_id=hive_id,
         comb_rgb=comb_rgb,
         timestamp_s=time.time(),
@@ -564,69 +604,11 @@ async def triage_comb_photo(
         px_per_mm=explicit_px_per_mm,
     )
 
-    # Evaluate native 128x128 px bee crops for Stage-2 Varroa & DWV localization
-    mite_crops: List[MiteCropEvidenceSchema] = []
-    verified_mite_boxes: List[DetectionBox] = []
-    verified_dwv_boxes: List[DetectionBox] = []
-
-    bee_boxes = [d for d in comb_result.detections if d.class_name == "bee_body"]
-    for idx, box in enumerate(bee_boxes[:12]):
-        crop_arr = extract_native_bee_crop(comb_rgb, box, out_size=128)
-        if svc.edge_runner.micro_classifier is not None:
-            micro = svc.edge_runner.micro_classifier(crop_arr)
-            v_prob = float(micro.phoretic_varroa)
-            dwv_prob = float(micro.deformed_wing)
-            cb_prob = float(micro.chalkbrood_debris)
-        else:
-            v_prob = float(comb_result.pathology_probs.get("varroa_visible", 0.0))
-            dwv_prob = float(comb_result.pathology_probs.get("dwv_visible", 0.0))
-            cb_prob = float(comb_result.pathology_probs.get("brood_anomaly", 0.0))
-
-        # Only promote Stage-2 verified boxes above calibrated dot thresholds
-        if v_prob >= DOT_CONF_THRESHOLDS["varroa_mite"]:
-            verified_mite_boxes.append(
-                DetectionBox(
-                    x1=box.x1,
-                    y1=box.y1,
-                    x2=box.x2,
-                    y2=box.y2,
-                    score=v_prob,
-                    class_id=90,
-                    class_name="varroa_mite",
-                )
-            )
-        if dwv_prob >= DOT_CONF_THRESHOLDS["dwv_bee"]:
-            verified_dwv_boxes.append(
-                DetectionBox(
-                    x1=box.x1,
-                    y1=box.y1,
-                    x2=box.x2,
-                    y2=box.y2,
-                    score=dwv_prob,
-                    class_id=91,
-                    class_name="dwv_bee",
-                )
-            )
-
-        # Cap thumbnail gallery payload to top 6 crops for rural 3G bandwidth
-        if idx < 6:
-            mite_crops.append(
-                MiteCropEvidenceSchema(
-                    id=f"crop-{idx + 1}",
-                    imageDataUrl=_encode_rgb_data_url(crop_arr),
-                    phoreticVarroaProb=round(v_prob, 4),
-                    deformedWingProb=round(dwv_prob, 4),
-                    chalkbroodProb=round(cb_prob, 4),
-                    sourceBox=BoxCoordsSchema(
-                        x1=box.x1, y1=box.y1, x2=box.x2, y2=box.y2
-                    ),
-                )
-            )
-
     # Layer-2 hexagonal cell-grid analyzer (CombCellAnalyzer or custom cell_predictor hook)
     pass1_census: Dict[str, int] = {c: 0 for c in PASS1_CELL_CENSUS_CLASSES}
     drone_brood_pct = 0.0
-    cell_predictor = getattr(svc.edge_runner, "cell_predictor", None)
+    calibrated_px_per_mm: Optional[float] = explicit_px_per_mm
+    cell_predictor = getattr(runner, "cell_predictor", None)
     if callable(cell_predictor):
         try:
             cell_predictions: List[CellPrediction] = list(
@@ -645,6 +627,8 @@ async def triage_comb_photo(
         cell_predictions = list(cell_report.cells)
         pass1_census = dict(cell_report.pass1_census_counts)
         drone_brood_pct = float(cell_report.drone_brood_pct)
+        if explicit_px_per_mm is None and cell_report.calibrated_px_per_mm is not None:
+            calibrated_px_per_mm = cell_report.calibrated_px_per_mm
     else:
         cell_predictions = []
 
@@ -665,39 +649,174 @@ async def triage_comb_photo(
             else 0.0
         )
 
+    pre_scale = estimate_px_per_mm(
+        comb_result.detections, cell_predictions, calibrated_px_per_mm
+    )
+    eff_px_mm = pre_scale.px_per_mm
+    long_edge = max(img_w, img_h)
+    pass3_scale_ok = (
+        (eff_mode == "mode_b")
+        and (long_edge >= 1600)
+        and (eff_px_mm is not None)
+        and (eff_px_mm >= 4.5)
+    )
+
+    filtered_detections = (
+        list(comb_result.detections)
+        if pass3_scale_ok
+        else [
+            d
+            for d in comb_result.detections
+            if normalize_pass3_class_name(d.class_name) not in PASS3_PATHOLOGY_CLASSES
+        ]
+    )
+
+    # Evaluate native 128x128 px bee crops for Stage-2 Varroa & DWV localization (Mode B + >=4.5 px/mm only)
+    mite_crops: List[MiteCropEvidenceSchema] = []
+    candidate_mite_boxes: List[DetectionBox] = []
+    candidate_dwv_boxes: List[DetectionBox] = []
+
+    bee_boxes = [d for d in filtered_detections if d.class_name == "bee_body"]
+    for idx, box in enumerate(bee_boxes[:12]):
+        crop_arr = extract_native_bee_crop(comb_rgb, box, out_size=128)
+        if runner.micro_classifier is not None:
+            micro = runner.micro_classifier(crop_arr)
+            v_prob = float(micro.phoretic_varroa)
+            dwv_prob = float(micro.deformed_wing)
+            cb_prob = float(micro.chalkbrood_debris)
+        else:
+            v_prob = float(comb_result.pathology_probs.get("varroa_visible", 0.0))
+            dwv_prob = float(comb_result.pathology_probs.get("dwv_visible", 0.0))
+            cb_prob = float(comb_result.pathology_probs.get("brood_anomaly", 0.0))
+
+        # Only promote Stage-2 verified boxes above calibrated dot thresholds
+        if v_prob >= DOT_CONF_THRESHOLDS["varroa_mite"]:
+            candidate_mite_boxes.append(
+                DetectionBox(
+                    x1=box.x1,
+                    y1=box.y1,
+                    x2=box.x2,
+                    y2=box.y2,
+                    score=v_prob,
+                    class_id=90,
+                    class_name="varroa_mite",
+                )
+            )
+        if dwv_prob >= DOT_CONF_THRESHOLDS["dwv_bee"]:
+            candidate_dwv_boxes.append(
+                DetectionBox(
+                    x1=box.x1,
+                    y1=box.y1,
+                    x2=box.x2,
+                    y2=box.y2,
+                    score=dwv_prob,
+                    class_id=91,
+                    class_name="dwv_bee",
+                )
+            )
+
+        # Cap thumbnail gallery payload to top 6 crops for rural 3G bandwidth (Mode B + >=4.5 px/mm only)
+        if pass3_scale_ok and idx < 6:
+            mite_crops.append(
+                MiteCropEvidenceSchema(
+                    id=f"crop-{idx + 1}",
+                    imageDataUrl=_encode_rgb_data_url(crop_arr),
+                    phoreticVarroaProb=round(v_prob, 4),
+                    deformedWingProb=round(dwv_prob, 4),
+                    chalkbroodProb=round(cb_prob, 4),
+                    sourceBox=BoxCoordsSchema(
+                        x1=box.x1, y1=box.y1, x2=box.x2, y2=box.y2
+                    ),
+                )
+            )
+
+    verified_mite_boxes = candidate_mite_boxes if pass3_scale_ok else []
+    verified_dwv_boxes = candidate_dwv_boxes if pass3_scale_ok else []
+
     framesense_payload = build_framesense_dots(
         image_hw=(img_h, img_w),
-        detections=comb_result.detections,
+        detections=filtered_detections,
         verified_mite_boxes=verified_mite_boxes,
         verified_dwv_boxes=verified_dwv_boxes,
         cell_predictions=cell_predictions,
-        explicit_px_per_mm=explicit_px_per_mm,
+        explicit_px_per_mm=calibrated_px_per_mm,
+        pipeline_mode=eff_mode,
     )
-    framesense_schema = FrameSenseDotPayloadSchema.model_validate(
-        framesense_payload.to_frontend_dict()
-    )
+    framesense_dict = framesense_payload.to_frontend_dict()
+    if not pass3_scale_ok:
+        suppressed_set = set(framesense_dict.get("suppressedCategories") or [])
+        if candidate_mite_boxes:
+            suppressed_set.add("varroa_mite")
+        if candidate_dwv_boxes:
+            suppressed_set.add("dwv_bee")
+        pass3_to_dot_cat = {
+            "varroa_mite": "varroa_mite",
+            "deformed_wing_bee": "dwv_bee",
+            "abnormal_larva": "suspected_disease_cell",
+            "chalkbrood_mummy": "suspected_disease_cell",
+            "wax_moth_gallery": "hive_pest",
+        }
+        for d in comb_result.detections:
+            canon = normalize_pass3_class_name(d.class_name)
+            if canon in pass3_to_dot_cat:
+                suppressed_set.add(pass3_to_dot_cat[canon])
+        framesense_dict["suppressedCategories"] = sorted(suppressed_set)
+    framesense_schema = FrameSenseDotPayloadSchema.model_validate(framesense_dict)
 
     eff_px_mm = framesense_payload.scale.px_per_mm
     if eff_px_mm is not None:
-        gate_report = optical_gate_eval.evaluate(comb_rgb, px_per_mm=eff_px_mm)
+        gate_report = optical_gate_eval.evaluate(
+            comb_rgb,
+            px_per_mm=eff_px_mm,
+            force_mode=("mode_a" if eff_mode == "mode_a" else None),
+        )
+        if gate_report.tier == OpticalGateTierEnum.REJECTED:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "message": "Optical quality gate rejected frame.",
+                    "opticalGate": gate_report.to_frontend_dict(),
+                },
+            )
 
     gate_dict = gate_report.to_frontend_dict()
-    if optical_tier == "fair":
+    if optical_tier == "fair" and gate_dict.get("tier") == "optimal":
         gate_dict["tier"] = "fair"
         gate_dict["alertEligible"] = False
-    elif gate_dict.get("tier") == "rejected":
-        gate_dict["tier"] = optical_tier
-        gate_dict["alertEligible"] = optical_tier == "optimal"
 
-    eff_mode = (
-        mode.strip().lower()
-        if mode and mode.strip().lower() in ("mode_a", "mode_b")
-        else str(
-            gate_dict.get("pipeline_mode")
-            or ("mode_a" if max(img_w, img_h) < 1600 else "mode_b")
-        )
+    pass3_scale_ok = (
+        (eff_mode == "mode_b")
+        and (long_edge >= 1600)
+        and (eff_px_mm is not None)
+        and (eff_px_mm >= 4.5)
     )
+    eggs_scale_ok = (
+        (eff_mode == "mode_b")
+        and (long_edge >= 1600)
+        and (eff_px_mm is not None and eff_px_mm >= 8.0)
+        and bool(gate_report.egg_cone_eligible)
+    )
+    synced_pass3_status: Dict[str, str] = dict(comb_result.pass3_target_status)
+    for cls_name in PASS3_PATHOLOGY_CLASSES:
+        synced_pass3_status[cls_name] = (
+            "evaluated" if pass3_scale_ok else "INSUFFICIENT_RESOLUTION"
+        )
+    synced_pass3_status["eggs"] = (
+        "evaluated" if eggs_scale_ok else "INSUFFICIENT_RESOLUTION"
+    )
+
+    gate_target_status: Dict[str, str] = dict(gate_dict.get("target_status") or {})
+    gate_target_status["varroa_mite"] = synced_pass3_status["varroa_mite"]
+    gate_target_status["abnormal_larva"] = synced_pass3_status["abnormal_larva"]
+    gate_target_status["eggs"] = synced_pass3_status["eggs"]
+    gate_dict["target_status"] = gate_target_status
     gate_dict["pipeline_mode"] = eff_mode
+    if eff_mode == "mode_a":
+        gate_dict["resolution_mode"] = "standard"
+        gate_dict["degraded_resolution"] = True
+        gate_dict["varroa_egg_confidence"] = "low"
+    gate_dict["px_per_mm"] = round(eff_px_mm, 2) if eff_px_mm is not None else None
+    gate_dict["egg_cone_eligible"] = eggs_scale_ok
     optical_gate_schema = OpticalGateReportSchema.model_validate(gate_dict)
 
     brood_schema = (
@@ -790,7 +909,7 @@ async def triage_comb_photo(
     has_brood_seg = svc.edge_runner.brood_segmenter is not None
     abstained = not (has_detector or has_cell_det or has_pathology_clf or has_brood_seg)
 
-    conf_candidates = [d.score for d in comb_result.detections] + [
+    conf_candidates = [d.score for d in filtered_detections] + [
         v for v in comb_result.pathology_probs.values() if v > 0.0
     ]
     if q_rep and q_rep.best_candidate is not None:
@@ -826,7 +945,7 @@ async def triage_comb_photo(
                 ),
                 confidence=d.score,
             )
-            for d in comb_result.detections
+            for d in filtered_detections
             if d.class_name in ("bee_body", "drone_bee", "queen_bee")
         ]
         fs_qcells = [
@@ -838,7 +957,7 @@ async def triage_comb_photo(
                 kind="queen_cup" if d.class_name == "queen_cup" else "queen_cell",
                 confidence=d.score,
             )
-            for d in comb_result.detections
+            for d in filtered_detections
             if d.class_name in ("queen_cell", "capped_queen_cell", "queen_cup")
         ]
         issue_boxes = [
@@ -850,10 +969,14 @@ async def triage_comb_photo(
                 "label": normalize_pass3_class_name(d.class_name),
                 "confidence": d.score,
             }
-            for d in list(comb_result.detections) + verified_mite_boxes + verified_dwv_boxes
+            for d in list(filtered_detections) + verified_mite_boxes + verified_dwv_boxes
             if (
-                normalize_pass3_class_name(d.class_name) in PASS3_PATHOLOGY_CLASSES
-                or d.class_name in ("small_hive_beetle", "ant", "wasp_predator", "dwv_bee")
+                (
+                    pass3_scale_ok
+                    and normalize_pass3_class_name(d.class_name) in PASS3_PATHOLOGY_CLASSES
+                )
+                or d.class_name in ("small_hive_beetle", "ant", "wasp_predator")
+                or (pass3_scale_ok and d.class_name == "dwv_bee")
             )
         ]
         fs_res = FrameSenseResult(
@@ -900,7 +1023,7 @@ async def triage_comb_photo(
                 score=round(d.score, 4),
                 className=d.class_name,
             )
-            for d in comb_result.detections
+            for d in filtered_detections
         ],
         miteCrops=mite_crops,
         pathologyProbs={
@@ -920,12 +1043,12 @@ async def triage_comb_photo(
         abstained=abstained,
         modelInfo={
             "detectorLoaded": has_detector,
-            "microClassifierLoaded": svc.edge_runner.micro_classifier is not None,
+            "microClassifierLoaded": runner.micro_classifier is not None,
             "pathologyClassifierLoaded": has_pathology_clf,
             "broodSegmenterLoaded": has_brood_seg,
             "cellAnalyzerLoaded": has_cell_det,
             "pipelineMode": eff_mode,
-            "pass3TargetStatus": comb_result.pass3_target_status,
+            "pass3TargetStatus": synced_pass3_status,
         },
     )
 

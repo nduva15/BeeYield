@@ -27,6 +27,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import api._ceba_jsonlogic as jl_mod  # noqa: E402
 import api._ceba_recipes as rec_mod  # noqa: E402
+import api._ceba_watchdog as wd_mod  # noqa: E402
 import api._whatsapp_ceba as wa_ceba_mod  # noqa: E402
 
 
@@ -34,6 +35,8 @@ import api._whatsapp_ceba as wa_ceba_mod  # noqa: E402
 def _clean_mem(monkeypatch: pytest.MonkeyPatch):
     rec_mod._MEM_AUTOMATIONS_BY_USER.clear()
     rec_mod._MEM_PROACTIVE_RUNS.clear()
+    wd_mod._MEM_EXTENSION_OFFICERS.clear()
+    wd_mod._MEM_SWARM_GROUND_TRUTH_EVENTS.clear()
     for var in (
         "SUPABASE_URL",
         "SUPABASE_URL_BEEYIELD",
@@ -45,6 +48,8 @@ def _clean_mem(monkeypatch: pytest.MonkeyPatch):
     yield
     rec_mod._MEM_AUTOMATIONS_BY_USER.clear()
     rec_mod._MEM_PROACTIVE_RUNS.clear()
+    wd_mod._MEM_EXTENSION_OFFICERS.clear()
+    wd_mod._MEM_SWARM_GROUND_TRUTH_EVENTS.clear()
 
 
 def test_api_requirements_strict_bundle_cap() -> None:
@@ -87,7 +92,8 @@ async def test_meta_v27_default_and_ssrf_guard_in_whatsapp_ceba(monkeypatch: pyt
 
     class _MockAsyncClient:
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            follow_redirects_flags.append(bool(kwargs.get("follow_redirects", True)))
+            if "follow_redirects" in kwargs:
+                follow_redirects_flags.append(bool(kwargs["follow_redirects"]))
 
         async def __aenter__(self) -> "_MockAsyncClient":
             return self
@@ -95,8 +101,9 @@ async def test_meta_v27_default_and_ssrf_guard_in_whatsapp_ceba(monkeypatch: pyt
         async def __aexit__(self, *_args: Any) -> None:
             return None
 
-        async def get(self, url: str, **_kwargs: Any) -> httpx.Response:
+        async def get(self, url: str, **kwargs: Any) -> httpx.Response:
             captured_urls.append(url)
+            follow_redirects_flags.append(bool(kwargs.get("follow_redirects", True)))
             if "graph.facebook.com" in url:
                 return httpx.Response(
                     200,
@@ -109,6 +116,7 @@ async def test_meta_v27_default_and_ssrf_guard_in_whatsapp_ceba(monkeypatch: pyt
     assert b64_data is not None
     assert mime == "image/jpeg"
     assert any("https://graph.facebook.com/v27.0/media_123" in u for u in captured_urls)
+    assert len(follow_redirects_flags) >= 2
     assert all(flag is False for flag in follow_redirects_flags)
 
     # SSRF: Evil / metadata redirect target MUST be rejected
@@ -137,12 +145,21 @@ def test_jsonlogic_dos_guards_max_eval_steps_512_and_max_array_len_100() -> None
             max_array_len=100,
         )
 
-    # 2. Eval steps > 512 fails closed in evaluate_jsonlogic
-    expr: Dict[str, Any] = {"==": [{"var": "x"}, 1]}
-    for _ in range(10):
-        expr = {"and": [expr, expr]}
+    # 2. Eval steps > 512 fails closed in evaluate_jsonlogic (small static AST, large runtime loop)
+    expr: Dict[str, Any] = {
+        "some": [
+            {"var": "items"},
+            {
+                "and": [
+                    {">": [{"var": ""}, -1]},
+                    {"<": [{"var": ""}, 0]},
+                    {"==": [{"var": ""}, 999]},
+                ]
+            },
+        ]
+    }
     with pytest.raises(ValueError, match="max_eval_steps"):
-        jl_mod.evaluate_jsonlogic(expr, {"x": 1}, max_eval_steps=512)
+        jl_mod.evaluate_jsonlogic(expr, {"items": list(range(100))}, max_eval_steps=512)
 
 
 @pytest.mark.asyncio
@@ -242,8 +259,57 @@ def test_canonical_6_utility_templates_unified_across_api_and_backend() -> None:
 
     assert canonical_6 <= set(CEBA_UTILITY_TEMPLATES.keys())
     for name in canonical_6:
-        tpl = CEBA_UTILITY_TEMPLATES[name]
-        assert tpl.category == "UTILITY"
-        assert "en" in tpl.bodies and "sw" in tpl.bodies
-        assert "!" not in tpl.bodies["en"]
-        assert "!" not in tpl.bodies["sw"]
+        lang_map = CEBA_UTILITY_TEMPLATES[name]
+        assert "en" in lang_map and "sw" in lang_map
+        for lang in ("en", "sw"):
+            tpl = lang_map[lang]
+            assert tpl.category == "UTILITY"
+            assert "!" not in tpl.body
+            assert len(tpl.buttons) == 3
+
+
+@pytest.mark.asyncio
+async def test_update_recipe_jsonlogic_json_overrides_stale_condition_rule() -> None:
+    uid = "00000000-0000-4000-8000-00000000bb01"
+    created = await rec_mod.create_recipe(
+        uid,
+        {
+            "name": "Override Test",
+            "trigger_type": "webhook_event",
+            "condition_json": {"jsonlogic": {">=": [{"var": "varroa_mites_per_100"}, 10]}},
+        },
+    )
+    new_rule = {"<": [{"var": "varroa_mites_per_100"}, 5]}
+    updated = await rec_mod.update_recipe(uid, created["id"], {"jsonlogic_json": new_rule})
+    assert updated["jsonlogic_json"] == new_rule
+    assert updated["condition_json"]["jsonlogic"] == new_rule
+
+    now = datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc)
+    ctx = {"eventPayload": {"varroa_mites_per_100": 2.0}}
+    matched, reason, _msg = rec_mod.evaluate_recipe_against_context(
+        updated, ctx, now_utc=now, force_schedule=True
+    )
+    assert matched is True, f"Expected overridden jsonlogic_json rule to match, got {reason}"
+
+
+@pytest.mark.asyncio
+async def test_shadow_mode_unassigned_no_county_event_fails_closed_in_watchdog() -> None:
+    await wd_mod.register_extension_officer_assignment(
+        full_name="Grace Mwangi",
+        county="Makueni",
+        whatsapp_e164="+254722222222",
+        active=True,
+    )
+    eid = "00000000-0000-4000-8000-00000000ee01"
+    wd_mod._MEM_SWARM_GROUND_TRUTH_EVENTS[eid] = {
+        "id": eid,
+        "farmer_id": "00000000-0000-4000-8000-00000000ff01",
+        "hive_id": "KBZ-NOCOUNTY",
+        "event_type": "SWARM_REPRODUCTIVE",
+        "officer_assignment_id": None,
+        "evidence_json": {},
+        "status": "pending_officer_review",
+    }
+    res = await wd_mod.handle_shadow_mode_officer_callback("+254722222222", f"SHADOW_APPROVE:{eid}")
+    assert res["ok"] is False
+    assert res["authorized"] is False

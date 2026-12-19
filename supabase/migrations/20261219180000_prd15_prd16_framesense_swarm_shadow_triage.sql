@@ -267,32 +267,7 @@ CREATE INDEX IF NOT EXISTS idx_talq_user_hive
     ON public.triage_active_learning_queue (user_id, hive_id);
 
 -- -----------------------------------------------------------------------------
--- 8. New Table 6: public.alert_rollout_policies (Governance — Read-Only to Users)
---    user_id is nullable to support global default policy rows.
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.alert_rollout_policies (
-    policy_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id                 UUID REFERENCES auth.users(id) ON DELETE CASCADE,
-    apiary_id               TEXT,
-    track                   TEXT NOT NULL CHECK (track IN ('swarm_reproductive', 'abscond_stress')),
-    rollout_mode            TEXT NOT NULL DEFAULT 'shadow_field_officer' CHECK (rollout_mode IN (
-        'shadow_field_officer', 'pilot_opt_in', 'production_farmer_sms'
-    )),
-    min_lead_recall_gate    DOUBLE PRECISION NOT NULL DEFAULT 0.70,
-    max_fa_per_hive_mo_gate DOUBLE PRECISION NOT NULL DEFAULT 1.00,
-    max_ece_10bin_gate      DOUBLE PRECISION NOT NULL DEFAULT 0.04,
-    promoted_by_admin_id    UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-    promoted_gate_run_id    UUID,
-    promotion_reason        TEXT,
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE NULLS NOT DISTINCT (apiary_id, track)
-);
-
-CREATE INDEX IF NOT EXISTS idx_arp_user_track
-    ON public.alert_rollout_policies (user_id, track);
-
--- -----------------------------------------------------------------------------
--- 9. New Table 7: public.shadow_release_gate_runs (Immutable Governance Audit)
+-- 8. New Table 6: public.shadow_release_gate_runs (Immutable Governance Audit)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.shadow_release_gate_runs (
     run_id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -324,6 +299,31 @@ CREATE INDEX IF NOT EXISTS idx_srgr_passed_time
     ON public.shadow_release_gate_runs (gate_passed, evaluated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_srgr_user_eval
     ON public.shadow_release_gate_runs (user_id, evaluated_at DESC);
+
+-- -----------------------------------------------------------------------------
+-- 9. New Table 7: public.alert_rollout_policies (Governance — Read-Only to Users)
+--    user_id is nullable to support global default policy rows.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.alert_rollout_policies (
+    policy_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id                 UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    apiary_id               TEXT,
+    track                   TEXT NOT NULL CHECK (track IN ('swarm_reproductive', 'abscond_stress')),
+    rollout_mode            TEXT NOT NULL DEFAULT 'shadow_field_officer' CHECK (rollout_mode IN (
+        'shadow_field_officer', 'pilot_opt_in', 'production_farmer_sms'
+    )),
+    min_lead_recall_gate    DOUBLE PRECISION NOT NULL DEFAULT 0.70,
+    max_fa_per_hive_mo_gate DOUBLE PRECISION NOT NULL DEFAULT 1.00,
+    max_ece_10bin_gate      DOUBLE PRECISION NOT NULL DEFAULT 0.04,
+    promoted_by_admin_id    UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    promoted_gate_run_id    UUID REFERENCES public.shadow_release_gate_runs(run_id) ON DELETE SET NULL,
+    promotion_reason        TEXT,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE NULLS NOT DISTINCT (apiary_id, track)
+);
+
+CREATE INDEX IF NOT EXISTS idx_arp_user_track
+    ON public.alert_rollout_policies (user_id, track);
 
 -- -----------------------------------------------------------------------------
 -- 10. Strict Row-Level Security (ENABLE + FORCE) & Least-Privilege Grants

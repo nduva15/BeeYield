@@ -54,6 +54,7 @@ import {
   GroundTruthVerificationCard,
   LiveQualityCoachStrip,
 } from "@/components/beeyield/AcousticV3Extensions";
+import { MultiHorizonSwarmCard } from "@/components/beeyield/MultiHorizonSwarmCard";
 
 type SavedAnalysis = {
   id: string;
@@ -1130,6 +1131,26 @@ export default function SoundAnalysis({
                 </p>
               </div>
             </div>
+
+            {/* Multi-Horizon Acoustic Swarm & Absconding Watch (honest nulls when unavailable) */}
+            <MultiHorizonSwarmCard
+              stft14_28dProb={null}
+              melMfcc3_7dProb={null}
+              piping0_72hProb={
+                !result.health.inconclusive && Number.isFinite(result.piping.confidence)
+                  ? result.piping.confidence
+                  : null
+              }
+              pSwarmReproductive={null}
+              pAbscondStress={null}
+              swarmStage={
+                result.piping.detected && !result.health.inconclusive ? "watch" : null
+              }
+              abscondStage={null}
+              shadowMode={true}
+              locale="en"
+              hiveLabel={hiveLabel || undefined}
+            />
 
             {/* Per-Hive Longitudinal Baseline Drift */}
             {baselineDrift && (

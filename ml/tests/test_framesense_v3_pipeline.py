@@ -241,7 +241,17 @@ def test_mode_b_hybrid_sahi_tile_pruning_and_wbf_merge() -> None:
             return [{"x1": 104, "y1": 102, "x2": 144, "y2": 142, "class_name": "varroa_mite", "confidence": 0.90}]
         return []
 
-    pipe = FrameSenseV3Pipeline(bee_detector=bee_cb, issue_detector=issue_cb)
+    tick = [0.0]
+
+    def fake_clock() -> float:
+        tick[0] += 0.001
+        return tick[0]
+
+    pipe = FrameSenseV3Pipeline(
+        bee_detector=bee_cb,
+        issue_detector=issue_cb,
+        clock_fn=fake_clock,
+    )
     res = pipe.run(frame, return_overlay=True)
 
     assert res.resolution_mode == "hd"

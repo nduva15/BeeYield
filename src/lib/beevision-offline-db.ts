@@ -501,7 +501,7 @@ export function evaluateOpticalGateFromRgba(
   } else {
     target_status = {
       varroa_mite: "evaluated",
-      eggs: "evaluated",
+      eggs: "INSUFFICIENT_RESOLUTION",
       abnormal_larva: "evaluated",
     };
   }

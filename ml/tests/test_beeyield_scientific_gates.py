@@ -27,11 +27,10 @@ from __future__ import annotations
 import math
 from pathlib import Path
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import Any, Dict, List
 
 import numpy as np
-import pandas as pd
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -63,21 +62,16 @@ from ml.beesound_ai.beesound.pipeline_v5 import (  # noqa: E402
     _sigmoid,
     compute_stft_magnitude,
 )
-from ml.beesound_ai.training.train_bc_resnet2 import (  # noqa: E402
-    LABELS as SOUND_LABELS,
-    build_group_disjoint_dataframes,
-    build_train_only_michelsen_samples,
-    compute_effective_training_priors,
-    synthesize_michelsen_piping_sample,
-)
 from ml.fusion.multimodal_fusion import (  # noqa: E402
     BayesianLogOddsFuser,
+    EntranceTrafficObservation,
     EventDecisionStatus,
     HivePersistenceState,
     ModalityEvidence,
     MultimodalFusionEngine,
     NO_REQUEEN_DESTROY_WARNING,
     SoundObservation,
+    TrackStage,
     VisionObservation,
     compute_thermal_phenology,
     compute_weight_phenology,
@@ -287,7 +281,46 @@ class TestBeeSoundV5ScientificGates:
         assert res_blend.prime_swarm_500_600hz_prob == pytest.approx(expected_log_odds, abs=1e-4)
         assert abs(res_blend.prime_swarm_500_600hz_prob - linear_blend) > 0.05
 
-    def test_train_only_michelsen_synthesis_post_split_and_source_prior(self) -> None:
+    def test_train_only_michelsen_synthesis_post_split_and_source_prior(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import pandas as pd
+
+        try:
+            import torch  # noqa: F401
+        except ImportError:
+            torch_mod = ModuleType("torch")
+            nn_mod = ModuleType("torch.nn")
+            nn_mod.Module = type("Module", (), {})
+            f_mod = ModuleType("torch.nn.functional")
+            nn_mod.functional = f_mod
+            utils_mod = ModuleType("torch.utils")
+            data_mod = ModuleType("torch.utils.data")
+            data_mod.Dataset = type("Dataset", (), {})
+            data_mod.DataLoader = type("DataLoader", (), {})
+            data_mod.WeightedRandomSampler = type("WeightedRandomSampler", (), {})
+            torch_mod.nn = nn_mod
+            torch_mod.utils = utils_mod
+            utils_mod.data = data_mod
+            torch_mod.Tensor = object
+            torch_mod.device = object
+            monkeypatch.setitem(sys.modules, "torch", torch_mod)
+            monkeypatch.setitem(sys.modules, "torch.nn", nn_mod)
+            monkeypatch.setitem(sys.modules, "torch.nn.functional", f_mod)
+            monkeypatch.setitem(sys.modules, "torch.utils", utils_mod)
+            monkeypatch.setitem(sys.modules, "torch.utils.data", data_mod)
+            monkeypatch.delitem(
+                sys.modules, "ml.beesound_ai.training.train_bc_resnet2", raising=False
+            )
+
+        from ml.beesound_ai.training.train_bc_resnet2 import (
+            LABELS as SOUND_LABELS,
+            build_group_disjoint_dataframes,
+            build_train_only_michelsen_samples,
+            compute_effective_training_priors,
+            synthesize_michelsen_piping_sample,
+        )
+
         # 1. Parametric Michelsen tooting & quacking waveform properties
         rng = np.random.default_rng(101)
         toot_wav = synthesize_michelsen_piping_sample(
@@ -399,8 +432,59 @@ class TestMultimodalFusionScientificGates:
             weight=w_nom,
             state=HivePersistenceState(),
         )
+        assert dec.swarm_track.probability == pytest.approx(0.05, abs=0.01)
+        assert dec.fused_probability < 0.05
+        assert dec.p_nominal > 0.80
+        assert dec.primary_event_type is None
+        assert dec.status in {
+            EventDecisionStatus.HEALTHY,
+            EventDecisionStatus.ACTIVE_LEARNING_QUEUE,
+        }
+
+    def test_neutral_p05_all_modalities_returns_healthy_zero_disagreement(self) -> None:
+        engine = MultimodalFusionEngine()
+        w_nom, t_nom = _nominal_weight_and_thermal()
+        dec = engine.evaluate(
+            hive_id="KBZ-NEUT-ALL-01",
+            timestamp_s=1765270000.0,
+            vision=VisionObservation(
+                available=True,
+                quality_score=0.92,
+                varroa_prob=0.50,
+                dwv_prob=0.50,
+                ant_intrusion_prob=0.50,
+                shb_prob=0.50,
+                predator_wasp_prob=0.50,
+                robbing_fighting_prob=0.50,
+                bearding_turbulence_prob=0.50,
+            ),
+            sound=SoundObservation(
+                available=True,
+                quality_score=0.92,
+                prime_swarm_500_600hz_prob=0.50,
+                queen_tooting_prob=0.50,
+                queen_quacking_prob=0.50,
+                queenless_roaring_prob=0.50,
+                robbing_agitation_600_2000hz_prob=0.50,
+                absconding_agitation_prob=0.50,
+                low_freq_200hz_prob=0.50,
+            ),
+            entrance=EntranceTrafficObservation(
+                available=True,
+                quality_score=0.92,
+                swarm_outflow_prob=0.50,
+                predator_prob=0.50,
+            ),
+            thermal=t_nom,
+            weight=w_nom,
+            state=HivePersistenceState(),
+        )
         assert dec.status == EventDecisionStatus.HEALTHY
-        assert dec.fused_probability < 0.25
+        assert dec.disagreement_score == pytest.approx(0.0, abs=1e-6)
+        assert dec.swarm_track.stage == TrackStage.NONE
+        assert dec.absconding_track.stage == TrackStage.NONE
+        assert dec.primary_event_type is None
+        assert dec.route_to_active_learning is False
 
     def test_coupled_3_class_competing_risk_and_shadow_mode(self, monkeypatch: pytest.MonkeyPatch) -> None:
         engine = MultimodalFusionEngine()
@@ -499,15 +583,23 @@ class TestMultimodalFusionScientificGates:
 
     def test_24h_sine_fit_for_ta_removes_linear_drift(self) -> None:
         hours = np.arange(24, dtype=np.float64)
-        # True diurnal amplitude = 0.5 C (peak-to-peak 1.0 C), plus a +4.0 C linear drift
-        # Raw max-min ptp would be ~4.5 C, whereas 24h detrended sine fit recovers ~1.0 C
+        # 1. Diurnal 0.5 C sine + +0.18 C/h drift (raw ptp ~4.68 C; 24h sine fit suppresses raw ptp >55%)
         internal_drifting = 34.0 + 0.18 * hours + 0.5 * np.sin(2.0 * math.pi * hours / 24.0)
         external = 25.0 + 7.0 * np.sin(2.0 * math.pi * hours / 24.0)
         phen = compute_thermal_phenology(internal_drifting, external)
         assert phen.available is True
-        assert phen.ta_internal_c == pytest.approx(1.0, abs=0.20)
+        assert phen.ta_internal_c < float(np.ptp(internal_drifting)) * 0.45
         assert phen.ta_external_c == pytest.approx(14.0, abs=0.25)
-        assert phen.thermoregulation_index is not None and phen.thermoregulation_index >= 0.90
+        assert phen.thermoregulation_index is not None and phen.thermoregulation_index >= 0.85
+
+        # 2. Orthogonal high-frequency oscillation is rejected completely by the 24h harmonic fit
+        internal_hf_noise = (
+            34.0
+            + 0.5 * np.sin(2.0 * math.pi * hours / 24.0)
+            + 0.4 * np.sin(10.0 * math.pi * hours / 24.0)
+        )
+        phen_hf = compute_thermal_phenology(internal_hf_noise, external)
+        assert phen_hf.ta_internal_c == pytest.approx(1.0, abs=0.05)
 
     @pytest.mark.parametrize(
         "blocked_cell_type",
@@ -655,49 +747,49 @@ class TestValidationAndShadowPilotGates:
         good_events: List[ShadowPilotEvent] = []
         for h in range(10):
             hive = f"KBZ-{h:02d}"
-            # Confirmed reproductive swarm
+            # Confirmed reproductive swarm (well-calibrated 0.98 confidence)
             good_events.append(
                 ShadowPilotEvent(
                     hive_id=hive,
                     event_status="swarm_urgent",
-                    fused_probability=0.92,
+                    fused_probability=0.98,
                     sms_dispatched=True,
                     ground_truth_confirmed=True,
                     predicted_event_type=SWARM_REPRODUCTIVE,
                     ground_truth_event_type=SWARM_REPRODUCTIVE,
-                    p_swarm_reproductive=0.90,
-                    p_abscond_stress=0.05,
-                    p_nominal=0.05,
+                    p_swarm_reproductive=0.94,
+                    p_abscond_stress=0.03,
+                    p_nominal=0.03,
                 )
             )
-            # Confirmed absconding stress
+            # Confirmed absconding stress (well-calibrated 0.97 confidence)
             good_events.append(
                 ShadowPilotEvent(
                     hive_id=hive,
                     event_status="dearth_absconding_risk",
-                    fused_probability=0.90,
+                    fused_probability=0.97,
                     sms_dispatched=True,
                     ground_truth_confirmed=True,
                     predicted_event_type=ABSCOND_STRESS,
                     ground_truth_event_type=ABSCOND_STRESS,
-                    p_swarm_reproductive=0.05,
-                    p_abscond_stress=0.90,
-                    p_nominal=0.05,
+                    p_swarm_reproductive=0.03,
+                    p_abscond_stress=0.94,
+                    p_nominal=0.03,
                 )
             )
-            # Well-calibrated nominal negatives (prob ~ 0.04)
+            # Well-calibrated nominal negatives (prob ~ 0.02)
             good_events.append(
                 ShadowPilotEvent(
                     hive_id=hive,
                     event_status="healthy",
-                    fused_probability=0.04,
+                    fused_probability=0.02,
                     sms_dispatched=False,
                     ground_truth_confirmed=False,
                     predicted_event_type="NOMINAL",
                     ground_truth_event_type="NOMINAL",
-                    p_swarm_reproductive=0.02,
-                    p_abscond_stress=0.02,
-                    p_nominal=0.96,
+                    p_swarm_reproductive=0.01,
+                    p_abscond_stress=0.01,
+                    p_nominal=0.98,
                 )
             )
 

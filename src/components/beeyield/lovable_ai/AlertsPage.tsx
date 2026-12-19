@@ -13,8 +13,15 @@ import {
   Sparkles,
   ArrowRight,
   Zap,
+  RefreshCw,
+  CheckCircle2,
+  Eye,
+  Loader2,
+  Activity,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
+import { API_V1_URL, getAuthHeaders } from "@/services/api";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { toast } from "sonner";
 import { notifyFieldError } from "@/lib/fieldErrorTranslator";
@@ -43,6 +50,137 @@ type AlertEvent = {
   acknowledged: boolean;
   created_at: string;
 };
+
+type TriageVerdict = "swarm_confirmed" | "abscond_confirmed" | "false_alarm";
+
+type FusionDecisionRow = {
+  decision_id: string;
+  user_id?: string | null;
+  hive_id: string;
+  status?: string | null;
+  severity?: string | null;
+  fused_prob?: number | null;
+  alert_track?: string | null;
+  p_swarm_reproductive?: number | null;
+  p_abscond_stress?: number | null;
+  swarm_stage?: string | null;
+  abscond_stage?: string | null;
+  shadow_mode?: boolean | null;
+  farmer_verdict?: string | null;
+  verdict_source?: string | null;
+  created_at?: string | null;
+  evaluated_at?: string | null;
+  evidence_json?: Record<string, unknown> | null;
+};
+
+type ActiveLearningQueueRow = {
+  sample_id?: string;
+  sampleId?: string;
+  hive_id?: string;
+  hiveId?: string;
+  hive_name?: string;
+  hiveName?: string;
+  predicted_label?: string;
+  predictedLabel?: string;
+  fused_probability?: number | null;
+  confidence?: number | null;
+  verification_status?: string | null;
+  verified_label?: string | null;
+  status?: string | null;
+  verdict?: string | null;
+  shadow_mode?: boolean | null;
+  alert_track?: string | null;
+  created_at?: string | null;
+  capturedAt?: string | null;
+  evidence_json?: Record<string, unknown> | null;
+};
+
+type UnifiedTriageItem = {
+  key: string;
+  sourceKind: "fusion_decision" | "active_learning_queue";
+  sampleId: string | null;
+  decisionId: string | null;
+  hiveLabel: string;
+  track: "SWARM_REPRODUCTIVE" | "ABSCOND_STRESS" | null;
+  rawLabel: string;
+  probability: number | null;
+  shadowMode: boolean;
+  timestamp: string | null;
+  verdict: string | null;
+  verificationStatus: string | null;
+  reason: string | null;
+};
+
+function isFiniteRealNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isMissingSchemaError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: string; message?: string; status?: number };
+  const code = String(record.code || "").toUpperCase();
+  const msg = String(record.message || "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "42703" ||
+    code === "PGRST204" ||
+    code === "PGRST205" ||
+    record.status === 404 ||
+    msg.includes("does not exist") ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache")
+  );
+}
+
+function classifyTrack(rawTrack?: string | null, rawLabel?: string | null): "SWARM_REPRODUCTIVE" | "ABSCOND_STRESS" | null {
+  const combined = `${rawTrack || ""} ${rawLabel || ""}`.toLowerCase();
+  if (combined.includes("swarm")) return "SWARM_REPRODUCTIVE";
+  if (combined.includes("abscond")) return "ABSCOND_STRESS";
+  return null;
+}
+
+function normalizeProbability(value: unknown): number | null {
+  if (!isFiniteRealNumber(value)) return null;
+  if (value < 0 || value > 1) return null;
+  return value;
+}
+
+function formatVerdictBadge(verdict: string | null): string {
+  switch ((verdict || "").toLowerCase()) {
+    case "swarm_confirmed":
+      return "Swarm Confirmed";
+    case "abscond_confirmed":
+    case "absconding_confirmed":
+      return "Absconding Confirmed";
+    case "false_alarm":
+      return "False Alarm";
+    case "confirmed":
+      return "Confirmed";
+    case "unsure":
+      return "Unsure";
+    default:
+      return verdict || "";
+  }
+}
+
+async function resolveTriageSession(): Promise<{ userId: string | null; accessToken: string | null }> {
+  const candidates = [supabaseBeeYield, supabase];
+  for (const client of candidates) {
+    try {
+      const resp = await client?.auth?.getSession?.();
+      const session = resp?.data?.session;
+      if (session?.user?.id) {
+        return {
+          userId: String(session.user.id),
+          accessToken: session.access_token ? String(session.access_token) : null,
+        };
+      }
+    } catch {
+      // gracefully try next client
+    }
+  }
+  return { userId: null, accessToken: null };
+}
 
 const METRICS = [
   { value: "predicted_bees_per_min", label: "Predicted bees/min" },
@@ -81,6 +219,240 @@ export default function AlertsPage({
   const [pushPerm, setPushPerm] = useState<NotificationPermission>(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default",
   );
+  const [triageItems, setTriageItems] = useState<UnifiedTriageItem[]>([]);
+  const [triageLoading, setTriageLoading] = useState(false);
+  const [triageSignedIn, setTriageSignedIn] = useState<boolean | null>(null);
+  const [triageToken, setTriageToken] = useState<string | null>(null);
+  const [verifyingKey, setVerifyingKey] = useState<string | null>(null);
+  const [triageNote, setTriageNote] = useState<string | null>(null);
+
+  const loadTriageFeed = useCallback(async () => {
+    setTriageLoading(true);
+    setTriageNote(null);
+    try {
+      const session = await resolveTriageSession();
+      if (!session.userId) {
+        setTriageSignedIn(false);
+        setTriageToken(null);
+        setTriageItems([]);
+        return;
+      }
+      setTriageSignedIn(true);
+      setTriageToken(session.accessToken);
+
+      const fusionPromise = (async (): Promise<FusionDecisionRow[]> => {
+        if (!supabaseBeeYield) return [];
+        try {
+          const { data, error } = await supabaseBeeYield
+            .from("fusion_decisions")
+            .select(
+              "decision_id,user_id,hive_id,status,severity,fused_prob,alert_track,p_swarm_reproductive,p_abscond_stress,swarm_stage,abscond_stage,shadow_mode,farmer_verdict,verdict_source,created_at,evaluated_at,evidence_json"
+            )
+            .eq("user_id", session.userId)
+            .order("created_at", { ascending: false })
+            .limit(20);
+          if (error) {
+            if (!isMissingSchemaError(error)) {
+              console.warn("fusion_decisions read skipped:", error.message);
+            }
+            return [];
+          }
+          return Array.isArray(data) ? (data as FusionDecisionRow[]) : [];
+        } catch (err) {
+          if (!isMissingSchemaError(err)) {
+            console.warn("fusion_decisions fetch failed:", err);
+          }
+          return [];
+        }
+      })();
+
+      const queuePromise = (async (): Promise<{ rows: ActiveLearningQueueRow[]; unavailable: boolean }> => {
+        try {
+          const baseAuth = await getAuthHeaders("/active-learning/queue");
+          const headers: Record<string, string> = {
+            Accept: "application/json",
+            ...baseAuth,
+          };
+          if (session.accessToken) {
+            headers.Authorization = `Bearer ${session.accessToken}`;
+          }
+          if (!headers.Authorization) {
+            return { rows: [], unavailable: false };
+          }
+          const resp = await fetch(`${API_V1_URL}/active-learning/queue`, {
+            method: "GET",
+            headers,
+          });
+          if (!resp.ok) {
+            return { rows: [], unavailable: resp.status === 503 };
+          }
+          const payload = await resp.json().catch(() => null);
+          const rows = Array.isArray(payload?.items) ? (payload.items as ActiveLearningQueueRow[]) : [];
+          return { rows, unavailable: payload?.storage_status === "unavailable" };
+        } catch {
+          return { rows: [], unavailable: true };
+        }
+      })();
+
+      const [fusionRows, queueResult] = await Promise.all([fusionPromise, queuePromise]);
+      const seenSampleIds = new Set<string>();
+      const unified: UnifiedTriageItem[] = [];
+
+      for (const q of queueResult.rows) {
+        const sampleId = (q.sample_id || q.sampleId || "").trim() || null;
+        if (sampleId) seenSampleIds.add(sampleId);
+        const evidence = q.evidence_json && typeof q.evidence_json === "object" ? q.evidence_json : null;
+        const rawTrack = q.alert_track || (typeof evidence?.alert_track === "string" ? evidence.alert_track : null);
+        const rawLabel = q.predicted_label || q.predictedLabel || "review_pending";
+        const track = classifyTrack(rawTrack, rawLabel);
+        const rawProb =
+          q.fused_probability !== undefined && q.fused_probability !== null
+            ? q.fused_probability
+            : q.confidence;
+        const shadowFlag = q.shadow_mode === true || evidence?.shadow_mode === true;
+        const rawVerdict =
+          (q.verdict && q.verdict !== "pending" ? q.verdict : null) ||
+          (q.verified_label && q.verification_status === "farmer_verified" ? q.verified_label : null);
+
+        unified.push({
+          key: `al:${sampleId || q.hive_id || unified.length}`,
+          sourceKind: "active_learning_queue",
+          sampleId,
+          decisionId: typeof evidence?.decision_id === "string" ? evidence.decision_id : null,
+          hiveLabel: String(q.hive_name || q.hiveName || q.hive_id || q.hiveId || "Unlinked Hive"),
+          track,
+          rawLabel,
+          probability: normalizeProbability(rawProb),
+          shadowMode: shadowFlag,
+          timestamp: q.created_at || q.capturedAt || null,
+          verdict: rawVerdict,
+          verificationStatus: q.verification_status || q.status || null,
+          reason: typeof evidence?.reason === "string" ? evidence.reason : null,
+        });
+      }
+
+      for (const row of fusionRows) {
+        const evidence = row.evidence_json && typeof row.evidence_json === "object" ? row.evidence_json : null;
+        const linkedSampleId =
+          typeof evidence?.sample_id === "string" && evidence.sample_id.trim()
+            ? evidence.sample_id.trim()
+            : null;
+        if (linkedSampleId && seenSampleIds.has(linkedSampleId)) continue;
+
+        const track = classifyTrack(row.alert_track, row.status);
+        let probability: number | null = null;
+        if (track === "SWARM_REPRODUCTIVE" && normalizeProbability(row.p_swarm_reproductive) !== null) {
+          probability = normalizeProbability(row.p_swarm_reproductive);
+        } else if (track === "ABSCOND_STRESS" && normalizeProbability(row.p_abscond_stress) !== null) {
+          probability = normalizeProbability(row.p_abscond_stress);
+        } else {
+          probability = normalizeProbability(row.fused_prob);
+        }
+
+        const verdictVal =
+          row.farmer_verdict && row.farmer_verdict !== "pending" ? row.farmer_verdict : null;
+
+        unified.push({
+          key: `fd:${row.decision_id}`,
+          sourceKind: "fusion_decision",
+          sampleId: linkedSampleId,
+          decisionId: row.decision_id,
+          hiveLabel: String(
+            (typeof evidence?.hive_name === "string" && evidence.hive_name) || row.hive_id || "Unlinked Hive"
+          ),
+          track,
+          rawLabel: String(row.status || row.alert_track || "fusion_decision"),
+          probability,
+          shadowMode: row.shadow_mode === true,
+          timestamp: row.evaluated_at || row.created_at || null,
+          verdict: verdictVal,
+          verificationStatus: verdictVal ? "farmer_verified" : "pending",
+          reason: typeof evidence?.reason === "string" ? evidence.reason : null,
+        });
+      }
+
+      unified.sort((a, b) => {
+        const ta = a.timestamp ? Date.parse(a.timestamp) : 0;
+        const tb = b.timestamp ? Date.parse(b.timestamp) : 0;
+        return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+      });
+
+      setTriageItems(unified);
+      if (queueResult.unavailable && fusionRows.length === 0) {
+        setTriageNote("Live active-learning queue is currently offline. Showing synced records only.");
+      }
+    } catch {
+      setTriageItems([]);
+      setTriageNote("Triage feed could not be loaded while offline.");
+    } finally {
+      setTriageLoading(false);
+    }
+  }, []);
+
+  const submitTriageVerdict = async (item: UnifiedTriageItem, verdict: TriageVerdict) => {
+    if (!item.sampleId) {
+      toast.error("Cannot verify yet: no linked active-learning sample ID for this item.");
+      return;
+    }
+    setVerifyingKey(`${item.key}:${verdict}`);
+    try {
+      const baseAuth = await getAuthHeaders("/active-learning/verify");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...baseAuth,
+      };
+      if (triageToken) {
+        headers.Authorization = `Bearer ${triageToken}`;
+      }
+      const resp = await fetch(`${API_V1_URL}/active-learning/verify`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          sample_id: item.sampleId,
+          verdict,
+        }),
+      });
+
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => null);
+        const detail = typeof errBody?.detail === "string" ? errBody.detail : "";
+        if (resp.status === 404) {
+          toast.error(detail || "Sample not found for your account.");
+        } else if (resp.status === 401) {
+          toast.error(detail || "Session expired — please sign in again.");
+        } else if (resp.status === 503) {
+          toast.error(detail || "Verification service is temporarily unavailable.");
+        } else {
+          toast.error(detail || `Verification failed (HTTP ${resp.status}).`);
+        }
+        return;
+      }
+
+      const payload = await resp.json().catch(() => null);
+      if (payload && payload.persisted === false && payload.storage_status === "error") {
+        toast.error("Database refused the verification update. Please retry.");
+        return;
+      }
+
+      setTriageItems((prev) =>
+        prev.map((row) =>
+          row.key === item.key
+            ? {
+                ...row,
+                verdict,
+                verificationStatus: "farmer_verified",
+              }
+            : row
+        )
+      );
+      toast.success(`Saved ground truth: ${formatVerdictBadge(verdict)}`);
+    } catch {
+      toast.error("Network error while submitting ground-truth verdict.");
+    } finally {
+      setVerifyingKey(null);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -98,8 +470,11 @@ export default function AlertsPage({
   }, [deviceId]);
 
   useEffect(() => {
-    if (isOpen) load();
-  }, [isOpen, load]);
+    if (isOpen) {
+      load();
+      loadTriageFeed();
+    }
+  }, [isOpen, load, loadTriageFeed]);
 
   const requestPush = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -492,6 +867,164 @@ export default function AlertsPage({
           </div>
         </div>
       </div>
+
+      {/* Multimodal Triage & Dual-Track Feed (PRD-16) */}
+      <section className="space-y-3 pt-2 border-t border-stone-200/80 dark:border-stone-800">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
+              <Activity className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold tracking-[-0.01em] text-stone-900 dark:text-white">
+                Multimodal Triage &amp; Dual-Track Feed
+              </h3>
+              <p className="text-[11.5px] text-stone-500 dark:text-stone-400">
+                Owner-scoped fusion decisions &amp; active-learning ground-truth verification
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={loadTriageFeed}
+            disabled={triageLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${triageLoading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
+
+        {triageNote && (
+          <div className="px-3 py-2 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-[11.5px] text-amber-800 dark:text-amber-200">
+            {triageNote}
+          </div>
+        )}
+
+        {triageSignedIn === false ? (
+          <div className="p-5 rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-900/40 text-xs text-stone-600 dark:text-stone-400 text-center">
+            Sign in to view your colony&apos;s multimodal triage decisions and submit ground-truth feedback.
+          </div>
+        ) : triageLoading && triageItems.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-stone-900/60 text-xs text-stone-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+            Loading multimodal triage feed...
+          </div>
+        ) : triageItems.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 text-xs text-stone-500 text-center">
+            No multimodal triage decisions or pending active-learning samples for this account yet.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {triageItems.map((item) => {
+              const isSwarm = item.track === "SWARM_REPRODUCTIVE";
+              const isAbscond = item.track === "ABSCOND_STRESS";
+              const trackClass = isSwarm
+                ? "bg-amber-50 text-amber-800 ring-1 ring-emerald-300/80 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-emerald-700/70"
+                : isAbscond
+                  ? "bg-red-50 text-red-700 ring-1 ring-orange-300/80 dark:bg-red-950/50 dark:text-red-200 dark:ring-orange-700/70"
+                  : "bg-stone-100 text-stone-700 ring-1 ring-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-700";
+              const trackLabel = isSwarm
+                ? "Reproductive Swarm"
+                : isAbscond
+                  ? "Stress Absconding"
+                  : item.rawLabel;
+              const isVerified = Boolean(item.verdict);
+              const busySwarm = verifyingKey === `${item.key}:swarm_confirmed`;
+              const busyAbscond = verifyingKey === `${item.key}:abscond_confirmed`;
+              const busyFalse = verifyingKey === `${item.key}:false_alarm`;
+              const anyBusy = busySwarm || busyAbscond || busyFalse;
+
+              return (
+                <div
+                  key={item.key}
+                  className="p-4 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-white dark:bg-stone-900/75 shadow-2xs space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full ${trackClass}`}>
+                        {trackLabel}
+                      </span>
+                      {item.shadowMode && (
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 ring-1 ring-stone-300/80 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-600">
+                          <Eye className="w-3 h-3" />
+                          Shadow Mode
+                        </span>
+                      )}
+                      {item.probability !== null && (
+                        <span className="text-[10.5px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/70">
+                          {(item.probability * 100).toFixed(1)}%
+                        </span>
+                      )}
+                      <span className="text-[13px] font-bold text-stone-900 dark:text-white truncate">
+                        {item.hiveLabel}
+                      </span>
+                    </div>
+                    {item.timestamp && (
+                      <span className="text-[11px] font-mono text-stone-400 tabular-nums shrink-0">
+                        {formatOrchardTime(item.timestamp, "full")}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.reason && (
+                    <p className="text-[12px] text-stone-600 dark:text-stone-300 leading-relaxed">
+                      {item.reason}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {isVerified ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {formatVerdictBadge(item.verdict)}
+                      </span>
+                    ) : !item.sampleId ? (
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                        Awaiting linked active-learning sample for verification.
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-mono text-stone-400">
+                        sample: {item.sampleId}
+                      </span>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!item.sampleId || anyBusy}
+                        onClick={() => submitTriageVerdict(item, "swarm_confirmed")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:hover:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800/70 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {busySwarm && <Loader2 className="w-3 h-3 animate-spin" />}
+                        Swarm Confirmed
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!item.sampleId || anyBusy}
+                        onClick={() => submitTriageVerdict(item, "abscond_confirmed")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 dark:bg-red-950/40 dark:hover:bg-red-950/70 dark:text-red-200 dark:border-red-800/70 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {busyAbscond && <Loader2 className="w-3 h-3 animate-spin" />}
+                        Absconding
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!item.sampleId || anyBusy}
+                        onClick={() => submitTriageVerdict(item, "false_alarm")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-200 dark:border-stone-700 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {busyFalse && <Loader2 className="w-3 h-3 animate-spin" />}
+                        False Alarm
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="p-3.5 rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-900/50 text-[12px] text-stone-600 dark:text-stone-400 leading-relaxed">
         <span className="font-semibold text-stone-900 dark:text-white">How alerts work:</span> Activity Forecaster writes daily forecast snapshots; opening the Forecaster or Alerts re-evaluates rules against the latest predictions, weather, and bloom conditions.

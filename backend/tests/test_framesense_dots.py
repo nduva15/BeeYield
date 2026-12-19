@@ -291,12 +291,14 @@ class TestFrameSenseSahiDeduplication:
 class TestCombPhotoEndpointFrameSenseIntegration:
     def test_comb_photo_returns_grounded_framesense_dots_contract(self) -> None:
         """
-        Exercises POST /api/v1/ai/triage/comb-photo with a 1000x1000 macro comb:
-          - 3 workers of size 100px -> auto-calibrates 100 / 11.5 = 8.70 px/mm (>=8.0)
-          - Bee #1 triggers Stage-2 Varroa dot (prob=0.91)
-          - Queen bee spotted (prob=0.93)
-          - Cell predictor returns 1 central egg (kept), 1 corner egg (masked),
-            1 healthy capped brood cell, and 1 suspected disease lesion (disclosure ON)
+        Exercises POST /api/v1/ai/triage/comb-photo with:
+          1. Mode B (>=1600 px, 1600x1600) macro comb:
+             - 3 workers of size 100px -> auto-calibrates 100 / 11.5 = 8.70 px/mm (>=8.0)
+             - Bee #1 triggers Stage-2 Varroa dot (prob=0.91)
+             - Queen bee spotted (prob=0.93)
+             - Cell predictor returns 1 central egg (kept), 1 corner egg (masked),
+               1 healthy capped brood cell, and 1 suspected disease lesion (disclosure ON)
+          2. Mode A (<1600 px, 1000x1000) image suppresses varroa_mite dots into suppressedCategories.
         """
         # Avoid SAHI tile duplication by returning detections only on the top-left tile
         seen_tiles = {"count": 0}
@@ -326,16 +328,18 @@ class TestCombPhotoEndpointFrameSenseIntegration:
             mask[:10, :] = SEG_EMPTY_BROOD_CELL  # 90% healthy solid
             return mask
 
-        def mock_cell_predictor(_img: np.ndarray) -> List[CellPrediction]:
+        def mock_cell_predictor(img: np.ndarray) -> List[CellPrediction]:
+            h, w = img.shape[:2]
+            cx, cy = w * 0.5, h * 0.5
             return [
-                CellPrediction(cx=500.0, cy=500.0, radius_px=22.0, label="egg", prob=0.92),
+                CellPrediction(cx=cx, cy=cy, radius_px=22.0, label="egg", prob=0.92),
                 CellPrediction(cx=50.0, cy=50.0, radius_px=22.0, label="egg", prob=0.95),
                 CellPrediction(
-                    cx=560.0, cy=500.0, radius_px=22.0, label="healthy_capped_brood", prob=0.90
+                    cx=cx + 60.0, cy=cy, radius_px=22.0, label="healthy_capped_brood", prob=0.90
                 ),
                 CellPrediction(
-                    cx=610.0,
-                    cy=500.0,
+                    cx=cx + 110.0,
+                    cy=cy,
                     radius_px=22.0,
                     label="suspected_disease_cell",
                     prob=0.84,
@@ -360,7 +364,7 @@ class TestCombPhotoEndpointFrameSenseIntegration:
 
         resp = client.post(
             "/api/v1/ai/triage/comb-photo",
-            files={"image": ("macro_comb.png", _encode_png(1000, 1000), "image/png")},
+            files={"image": ("macro_comb.png", _encode_png(1600, 1600), "image/png")},
             data={
                 "hive_id": "KBZ-KTBH-042",
                 "hive_type": "ktbh",
@@ -375,8 +379,8 @@ class TestCombPhotoEndpointFrameSenseIntegration:
 
         assert body["requiresClinicalDisclosure"] is True
         fs = body["framesenseDots"]
-        assert fs["imageWidth"] == 1000
-        assert fs["imageHeight"] == 1000
+        assert fs["imageWidth"] == 1600
+        assert fs["imageHeight"] == 1600
 
         # Auto-calibrated from 3 x 100px workers -> 100 / 11.5 = 8.70 px/mm
         assert fs["scale"]["method"] == "scutellata_bee_length"
@@ -405,3 +409,22 @@ class TestCombPhotoEndpointFrameSenseIntegration:
         assert len(lesion_dots) == 1
         assert lesion_dots[0]["requiresPhysicalConfirmation"] is True
         assert lesion_dots[0]["subLabel"] == "perforated_capping"
+
+        # Mode A (<1600 px) must suppress varroa_mite dots into suppressedCategories
+        seen_tiles["count"] = 0
+        resp_mode_a = client.post(
+            "/api/v1/ai/triage/comb-photo",
+            files={"image": ("std_comb.png", _encode_png(1000, 1000), "image/png")},
+            data={
+                "hive_id": "KBZ-KTBH-042",
+                "hive_type": "ktbh",
+                "lighting_bucket": "shade",
+                "optical_tier": "optimal",
+                "tenengrad_score": "78.0",
+                "ood_prob": "0.95",
+            },
+        )
+        assert resp_mode_a.status_code == 200
+        fs_a = resp_mode_a.json()["framesenseDots"]
+        assert fs_a["countsByCategory"].get("varroa_mite", 0) == 0
+        assert "varroa_mite" in fs_a["suppressedCategories"]

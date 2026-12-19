@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Bot,
   Bug,
@@ -10,11 +10,13 @@ import {
   MessageSquare,
   Package,
   Send,
+  ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
+import ShadowModeReviewPanel from "@/components/admin/ShadowModeReviewPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseBeeYield, supabaseCEBA } from "@/lib/supabase";
 import {
@@ -88,6 +90,18 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
   const [pref, setPref] = useState(() => getAdminDigestPreference());
   const [customEmail, setCustomEmail] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<"operations" | "shadow_mode">("operations");
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void resolveAdminAuthSession().then(({ token }) => {
+      if (!cancelled) setAdminToken(token || null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
@@ -276,6 +290,42 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Sub-tab Switcher: Operations & Digest vs PRD-16 Shadow Mode Control Plane */}
+      <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-border/80 bg-muted/40">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("operations")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            activeSubTab === "operations"
+              ? "bg-white dark:bg-card text-foreground shadow-xs border border-border/70"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#1B9157]" />
+          Ceba Operations &amp; Digest
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSubTab("shadow_mode");
+            void resolveAdminAuthSession().then(({ token }) => setAdminToken(token || null));
+          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            activeSubTab === "shadow_mode"
+              ? "bg-white dark:bg-card text-foreground shadow-xs border border-border/70"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+          PRD-16 Shadow Mode Control Plane
+        </button>
+      </div>
+
+      {activeSubTab === "shadow_mode" && (
+        <ShadowModeReviewPanel adminToken={adminToken} />
+      )}
+
+      <div className={activeSubTab === "operations" ? "space-y-6" : "hidden"}>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-white dark:bg-card p-5 shadow-xs">
         <div className="flex items-center gap-3.5">
@@ -571,6 +621,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Award,
   CheckCircle2,
+  Crosshair,
   Crown,
   Grid2x2,
   Layers,
@@ -10,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  ShieldAlert,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -19,6 +21,13 @@ import {
   type FrameSenseAnalysis,
   type FrameSenseCellClass,
 } from "@/lib/framesense-engine";
+import {
+  FrameSenseDotOverlay,
+  type FrameSenseDot,
+  type FrameSenseDotCategory,
+  type FrameSenseDotPayload,
+  type FrameSenseIssueBox,
+} from "./FrameSenseDotOverlay";
 import { openPrintablePollinationCertificate } from "@/lib/pollinationCertificate";
 import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
 import {
@@ -26,6 +35,20 @@ import {
   listHiveFrameSenseHistory,
   saveFrameSenseInspection,
 } from "@/services/frameSensePersistenceService";
+
+export interface FrameSenseThreePassMeta {
+  pipelineMode?: "mode_a" | "mode_b";
+  resolutionMode?: "standard" | "hd";
+  imageWidth?: number;
+  imageHeight?: number;
+  visibleCells?: number;
+  beeOccludedCells?: number;
+  totalFrameCells?: number;
+  beeCoveragePct?: number;
+  droneBroodPct?: number;
+  targetStatus?: Record<string, string>;
+  issues?: FrameSenseIssueBox[];
+}
 
 export interface FrameSensePanelProps {
   imageUrl: string;
@@ -39,7 +62,23 @@ export interface FrameSensePanelProps {
   isEnhancingAi?: boolean;
   onEnhanceWithAi?: () => void;
   onRetake?: () => void;
+  /** Optional 3-pass resolution, occlusion, and issue metadata (strictly backward-compatible) */
+  threePassMeta?: FrameSenseThreePassMeta;
 }
+
+const CELL_CLASS_TO_DOT_CATEGORY: Record<
+  FrameSenseCellClass,
+  { category: FrameSenseDotCategory; layer: FrameSenseDot["layer"] }
+> = {
+  capped_worker_brood: { category: "healthy_capped_brood", layer: "brood_health" },
+  open_larvae: { category: "healthy_larva", layer: "brood_health" },
+  eggs: { category: "egg", layer: "brood_health" },
+  drone_brood: { category: "healthy_capped_brood", layer: "brood_health" },
+  capped_honey: { category: "nectar_honey_cell", layer: "stores" },
+  nectar: { category: "nectar_honey_cell", layer: "stores" },
+  bee_bread_pollen: { category: "pollen_cell", layer: "stores" },
+  empty_cell: { category: "empty_cell", layer: "stores" },
+};
 
 type LayerFocus = "grid" | "comb" | "cells" | "queen" | "bees";
 
@@ -55,6 +94,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   isEnhancingAi = false,
   onEnhanceWithAi,
   onRetake,
+  threePassMeta,
 }) => {
   const workspace = useBeeYieldWorkspace();
   const [focus, setFocus] = useState<LayerFocus>("grid");
@@ -63,6 +103,9 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   const [sessionFrames, setSessionFrames] = useState<FrameSenseAnalysis[]>([]);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [isSavingTimeline, setIsSavingTimeline] = useState<boolean>(false);
+  const [showCombLayer, setShowCombLayer] = useState<boolean>(true);
+  const [showBeeCentroids, setShowBeeCentroids] = useState<boolean>(true);
+  const [showIssuesLayer, setShowIssuesLayer] = useState<boolean>(true);
 
   const handleSaveToTimeline = async () => {
     setIsSavingTimeline(true);
@@ -126,6 +169,242 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
     () => analysis.combPolygon.map(([x, y]) => `${(x * 1000).toFixed(1)},${(y * 1000).toFixed(1)}`).join(" "),
     [analysis.combPolygon],
   );
+
+  // Mode A (<1600px) vs Mode B (>=1600px) vs Unverified resolution gate
+  const resolutionBadge = useMemo(() => {
+    const w =
+      typeof threePassMeta?.imageWidth === "number" &&
+      Number.isFinite(threePassMeta.imageWidth) &&
+      threePassMeta.imageWidth > 0
+        ? threePassMeta.imageWidth
+        : null;
+    const h =
+      typeof threePassMeta?.imageHeight === "number" &&
+      Number.isFinite(threePassMeta.imageHeight) &&
+      threePassMeta.imageHeight > 0
+        ? threePassMeta.imageHeight
+        : null;
+    const maxDim = w !== null || h !== null ? Math.max(w ?? 0, h ?? 0) : null;
+
+    if (
+      threePassMeta?.pipelineMode === "mode_a" ||
+      (maxDim !== null && maxDim < 1600) ||
+      (threePassMeta?.pipelineMode == null && threePassMeta?.resolutionMode === "standard")
+    ) {
+      return {
+        kind: "mode_a" as const,
+        label: "Mode A Std (<1600px) • Varroa/Eggs: INSUFFICIENT_RESOLUTION",
+        tip: isSw ? "Tuma picha HD (~30 cm)" : "Send HD close-up (~30 cm)",
+      };
+    }
+    if (
+      threePassMeta?.pipelineMode === "mode_b" ||
+      (maxDim !== null && maxDim >= 1600) ||
+      (threePassMeta?.pipelineMode == null && threePassMeta?.resolutionMode === "hd")
+    ) {
+      return {
+        kind: "mode_b" as const,
+        label: "Mode B HD • 3-Pass Active",
+        tip: null,
+      };
+    }
+    return {
+      kind: "unverified" as const,
+      label: "Resolution: Unverified",
+      tip: null,
+    };
+  }, [isSw, threePassMeta?.imageHeight, threePassMeta?.imageWidth, threePassMeta?.pipelineMode, threePassMeta?.resolutionMode]);
+
+  // Occlusion-corrected colony metrics strip (strictly real values or "—")
+  const occlusionMetrics = useMemo(() => {
+    const visibleCellsVal =
+      typeof threePassMeta?.visibleCells === "number" &&
+      Number.isFinite(threePassMeta.visibleCells)
+        ? Math.round(threePassMeta.visibleCells)
+        : analysis.totalCells > 0
+          ? analysis.totalCells
+          : null;
+
+    const totalFrameCellsVal =
+      typeof threePassMeta?.totalFrameCells === "number" &&
+      Number.isFinite(threePassMeta.totalFrameCells)
+        ? Math.round(threePassMeta.totalFrameCells)
+        : null;
+
+    const beeOccludedCellsVal =
+      typeof threePassMeta?.beeOccludedCells === "number" &&
+      Number.isFinite(threePassMeta.beeOccludedCells)
+        ? Math.round(threePassMeta.beeOccludedCells)
+        : totalFrameCellsVal !== null && visibleCellsVal !== null
+          ? Math.max(0, totalFrameCellsVal - visibleCellsVal)
+          : null;
+
+    const beeCoveragePctVal =
+      typeof threePassMeta?.beeCoveragePct === "number" &&
+      Number.isFinite(threePassMeta.beeCoveragePct)
+        ? `${threePassMeta.beeCoveragePct.toFixed(1)}%`
+        : null;
+
+    const droneBroodRaw =
+      typeof threePassMeta?.droneBroodPct === "number" &&
+      Number.isFinite(threePassMeta.droneBroodPct)
+        ? threePassMeta.droneBroodPct
+        : typeof analysis.droneBroodPct === "number" &&
+            Number.isFinite(analysis.droneBroodPct)
+          ? analysis.droneBroodPct
+          : analysis.totalCells > 0 &&
+              Number.isFinite(analysis.areaPercentages.drone_brood)
+            ? analysis.areaPercentages.drone_brood
+            : null;
+
+    return {
+      visibleCells: visibleCellsVal !== null ? String(visibleCellsVal) : "—",
+      beeOccludedCells: beeOccludedCellsVal !== null ? String(beeOccludedCellsVal) : "—",
+      beeCoveragePct: beeCoveragePctVal ?? "—",
+      droneBroodPct: droneBroodRaw !== null ? `${droneBroodRaw.toFixed(1)}%` : "—",
+    };
+  }, [analysis.areaPercentages.drone_brood, analysis.droneBroodPct, analysis.totalCells, threePassMeta]);
+
+  // Build real FrameSenseDotOverlay payload + high-contrast issue/queen boxes
+  const overlayIssues = useMemo<FrameSenseIssueBox[]>(() => {
+    const list: FrameSenseIssueBox[] = [];
+    if (Array.isArray(threePassMeta?.issues)) {
+      list.push(...threePassMeta.issues);
+    }
+    const hasMetaQueenCells = list.some(
+      (item) => item.kind === "queen_cell" || item.kind === "queen_cup",
+    );
+    if (!hasMetaQueenCells) {
+      for (const q of analysis.queenCells) {
+        list.push({
+          label: q.kind === "queen_cell" ? (isSw ? "Seli ya Malkia" : "Queen Cell") : isSw ? "Kikombe cha Malkia" : "Queen Cup",
+          x1: q.x1,
+          y1: q.y1,
+          x2: q.x2,
+          y2: q.y2,
+          confidence: q.confidence,
+          kind: q.kind,
+        });
+      }
+    }
+    return list;
+  }, [analysis.queenCells, isSw, threePassMeta?.issues]);
+
+  const dotOverlayPayload = useMemo<FrameSenseDotPayload>(() => {
+    const imgW =
+      typeof threePassMeta?.imageWidth === "number" &&
+      Number.isFinite(threePassMeta.imageWidth) &&
+      threePassMeta.imageWidth > 0
+        ? threePassMeta.imageWidth
+        : 1000;
+    const imgH =
+      typeof threePassMeta?.imageHeight === "number" &&
+      Number.isFinite(threePassMeta.imageHeight) &&
+      threePassMeta.imageHeight > 0
+        ? threePassMeta.imageHeight
+        : 1000;
+
+    const dots: FrameSenseDot[] = [];
+    const countsByCategory: Record<string, number> = {};
+    const addCount = (cat: string) => {
+      countsByCategory[cat] = (countsByCategory[cat] ?? 0) + 1;
+    };
+
+    visibleCells.forEach((cell, idx) => {
+      const mapping = CELL_CLASS_TO_DOT_CATEGORY[cell.cellClass];
+      const meta = FRAMESENSE_CELL_META[cell.cellClass];
+      addCount(mapping.category);
+      dots.push({
+        id: `cell-${idx}`,
+        layer: mapping.layer,
+        category: mapping.category,
+        xNorm: cell.x,
+        yNorm: cell.y,
+        calibratedProb: cell.confidence,
+        labelEn: meta.labelEn,
+        labelSw: meta.labelSw,
+        requiresPhysicalConfirmation: false,
+        sourceBox: null,
+        subLabel: null,
+      });
+    });
+
+    analysis.beeBoxes.forEach((box, idx) => {
+      const category: FrameSenseDotCategory =
+        box.caste === "queen"
+          ? "queen_bee"
+          : box.caste === "drone"
+            ? "drone_bee"
+            : "worker_bee";
+      const labelEn =
+        box.caste === "queen"
+          ? "Queen Bee"
+          : box.caste === "drone"
+            ? "Drone Bee"
+            : "Worker Bee";
+      const labelSw =
+        box.caste === "queen"
+          ? "Malkia"
+          : box.caste === "drone"
+            ? "Nyuki Dume"
+            : "Nyuki Mfanyakazi";
+      addCount(category);
+      dots.push({
+        id: `bee-${idx}`,
+        layer: "organisms",
+        category,
+        xNorm: (box.x1 + box.x2) * 0.5,
+        yNorm: (box.y1 + box.y2) * 0.5,
+        calibratedProb: box.confidence,
+        labelEn,
+        labelSw,
+        requiresPhysicalConfirmation: box.caste === "queen",
+        sourceBox: {
+          x1: box.x1 * imgW,
+          y1: box.y1 * imgH,
+          x2: box.x2 * imgW,
+          y2: box.y2 * imgH,
+        },
+        subLabel: null,
+      });
+    });
+
+    const isModeB = resolutionBadge.kind === "mode_b";
+    const healthyBroodCells =
+      analysis.cellCounts.capped_worker_brood +
+      analysis.cellCounts.open_larvae +
+      analysis.cellCounts.eggs;
+
+    return {
+      imageWidth: imgW,
+      imageHeight: imgH,
+      scale: {
+        pxPerMm: null,
+        method: "uncalibrated",
+        canDetectBees: true,
+        canDetectMitesAndLesions: isModeB,
+        canDetectEggs: isModeB,
+        eggParallaxZoneRadiusNorm: 0.3,
+        guidance: {
+          en: resolutionBadge.kind === "mode_a" ? "Send HD close-up (~30 cm) for varroa and egg detection." : null,
+          sw: resolutionBadge.kind === "mode_a" ? "Tuma picha HD (~30 cm) kuona varroa na mayai." : null,
+        },
+      },
+      countsByCategory,
+      colonyHealthIndicators: {
+        visibleBees: analysis.totalBees,
+        queenSpotted: analysis.queenDetected,
+        eggsConfirmed: isModeB ? analysis.indicators.eggsPresent : "move_closer_macro_required",
+        healthyBroodCells,
+        suspectedDiseaseCells: 0,
+        verifiedMiteDots: 0,
+        broodCellHealthRatio: null,
+      },
+      suppressedCategories:
+        resolutionBadge.kind === "mode_a" ? ["varroa_mite", "egg"] : [],
+      dots,
+    };
+  }, [analysis, resolutionBadge.kind, threePassMeta?.imageHeight, threePassMeta?.imageWidth, visibleCells]);
 
   // Surface-area-weighted multi-frame inspection summary (Quick = 1 frame / 2 sides, Complete = 3 frames / 6 sides)
   const sessionSummary = useMemo(() => {
@@ -434,6 +713,132 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
             {ind.label}
           </span>
         ))}
+      </div>
+
+      {/* Mode A vs Mode B Resolution Badge */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+            resolutionBadge.kind === "mode_a"
+              ? "border-amber-300 bg-amber-50 text-amber-900"
+              : resolutionBadge.kind === "mode_b"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : "border-stone-300 bg-stone-100 text-stone-700"
+          }`}
+        >
+          {resolutionBadge.kind === "mode_a" ? (
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+          ) : resolutionBadge.kind === "mode_b" ? (
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+          ) : (
+            <Layers className="h-3.5 w-3.5 text-stone-500 shrink-0" />
+          )}
+          {resolutionBadge.label}
+        </span>
+        {resolutionBadge.tip && (
+          <span className="text-xs font-medium text-amber-800">
+            {resolutionBadge.tip}
+          </span>
+        )}
+      </div>
+
+      {/* Occlusion-Corrected Colony Metrics Strip */}
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-center text-xs">
+        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+          <dt className="text-xs text-stone-500">
+            {isSw ? "Seli Zinazoonekana" : "Visible Cells"}
+          </dt>
+          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+            {occlusionMetrics.visibleCells}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+          <dt className="text-xs text-stone-500">
+            {isSw ? "Seli Zilizofichwa na Nyuki" : "Bee-Occluded Cells"}
+          </dt>
+          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+            {occlusionMetrics.beeOccludedCells}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+          <dt className="text-xs text-stone-500">
+            {isSw ? "Asilimia ya Nyuki" : "Bee Coverage %"}
+          </dt>
+          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+            {occlusionMetrics.beeCoveragePct}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+          <dt className="text-xs text-stone-500">
+            {isSw ? "Mayai ya Madume %" : "Drone Brood %"}
+          </dt>
+          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+            {occlusionMetrics.droneBroodPct}
+          </dd>
+        </div>
+      </dl>
+
+      {/* 3-Pass Interactive Overlay & Layer Visibility Toggles */}
+      <div className="space-y-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="3-Pass overlay layers">
+          <button
+            type="button"
+            aria-pressed={showCombLayer}
+            onClick={() => setShowCombLayer((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              showCombLayer
+                ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+                : "border-stone-200 bg-white text-stone-500 hover:bg-stone-50"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            {isSw ? "Sega + Kufichwa" : "Comb + Occlusion"}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showBeeCentroids}
+            onClick={() => setShowBeeCentroids((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              showBeeCentroids
+                ? "border-cyan-500 bg-cyan-50 text-cyan-950"
+                : "border-stone-200 bg-white text-stone-500 hover:bg-stone-50"
+            }`}
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            {isSw ? "Vitovu vya Nyuki" : "Bee Centroids"}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showIssuesLayer}
+            onClick={() => setShowIssuesLayer((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              showIssuesLayer
+                ? "border-rose-500 bg-rose-50 text-rose-900"
+                : "border-stone-200 bg-white text-stone-500 hover:bg-stone-50"
+            }`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {isSw ? "Kasoro + Malkia" : "Issues + Queen"}
+          </button>
+        </div>
+
+        <FrameSenseDotOverlay
+          imageSrc={imageUrl}
+          payload={dotOverlayPayload}
+          locale={locale}
+          showCombLayer={showCombLayer}
+          showBeeCentroids={showBeeCentroids}
+          showIssuesLayer={showIssuesLayer}
+          beeRenderStyle="centroid"
+          issues={overlayIssues}
+          combPolygon={analysis.combPolygon}
+          defaultLayers={{
+            threats: true,
+            organisms: true,
+            brood_health: true,
+            stores: true,
+          }}
+        />
       </div>
 
       {/* 2x2 Four-Layer Visual Overlay Grid or Focused Single Layer */}

@@ -593,6 +593,7 @@ class OpticalQualityGate:
         frame_rgb: np.ndarray,
         px_per_mm: Optional[float] = None,
         max_edge_dist: Optional[float] = None,
+        force_mode: Optional[str] = None,
     ) -> OpticalGateReport:
         """Evaluates an in-memory RGB image array against PRD-01 & spatial scale gates."""
         t0 = time.perf_counter()
@@ -629,8 +630,9 @@ class OpticalQualityGate:
         orig_h, orig_w = rgb.shape[:2]
         long_edge = max(orig_w, orig_h)
         egg_cone_eligible = False
+        forced = force_mode.strip().lower() if isinstance(force_mode, str) else None
 
-        if long_edge < self.cfg.hd_min_long_edge:
+        if long_edge < self.cfg.hd_min_long_edge or forced == "mode_a":
             resolution_mode = "standard"
             degraded_resolution = True
             varroa_egg_confidence = "low"
@@ -698,7 +700,7 @@ class OpticalQualityGate:
                 varroa_egg_confidence = "normal"
                 target_status = {
                     "varroa_mite": "evaluated",
-                    "eggs": "evaluated",
+                    "eggs": "INSUFFICIENT_RESOLUTION",
                     "abnormal_larva": "evaluated",
                 }
                 resolution_advisory = None

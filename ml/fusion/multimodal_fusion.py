@@ -646,9 +646,17 @@ class BayesianLogOddsFuser:
 
         fused_prob = _sigmoid(fused_logit)
 
-        if len(active) >= 2 and any(abs(val) > 1e-6 for val in active_llrs):
-            probs = [min(max(e.probability, 0.0), 1.0) for e in active]
-            disagreement = float(max(probs) - min(probs))
+        has_calibrated_prior = any(
+            (e.source_prior is not None or e.training_prior is not None)
+            for e in active
+        )
+        if len(active) >= 2:
+            if (not has_calibrated_prior) or any(val > 0.25 for val in active_llrs):
+                probs = [min(max(e.probability, 0.0), 1.0) for e in active]
+                disagreement = float(max(probs) - min(probs))
+            else:
+                implied_probs = [_sigmoid(prior_logit + val) for val in active_llrs]
+                disagreement = float(max(implied_probs) - min(implied_probs))
         else:
             disagreement = 0.0
 
@@ -984,10 +992,10 @@ class MultimodalFusionEngine:
         )
 
         # Collect descriptive reasons and supplemental active modalities
-        if low_200hz >= 0.50:
+        if low_200hz >= 0.55:
             _add_mod("sound_200hz")
             reasons.append(f"Pre-swarm ~200 Hz acoustic rise ({low_200hz:.2f})")
-        if swarm_500_600 >= 0.50:
+        if swarm_500_600 >= 0.55:
             _add_mod("sound")
             reasons.append(f"Elevated 500-600 Hz swarm buzz ({swarm_500_600:.2f})")
         if piping_prob >= 0.70:
@@ -1060,7 +1068,7 @@ class MultimodalFusionEngine:
             best_prob >= 0.55
             or (
                 swarm_cells_active >= 1
-                and (low_200hz >= 0.45 or swarm_500_600 >= 0.45 or (bee_cov is not None and bee_cov >= 75.0))
+                and (low_200hz >= 0.55 or swarm_500_600 >= 0.55 or (bee_cov is not None and bee_cov >= 75.0))
             )
         ):
             stage = TrackStage.PREPARE
@@ -1080,8 +1088,8 @@ class MultimodalFusionEngine:
                     "expand brood/super space."
                 )
         elif (
-            low_200hz >= 0.50
-            or swarm_500_600 >= 0.50
+            low_200hz >= 0.55
+            or swarm_500_600 >= 0.55
             or (bee_cov is not None and bee_cov >= 80.0)
             or best_prob >= 0.25
         ):
@@ -1372,7 +1380,7 @@ class MultimodalFusionEngine:
         )
 
         swarm_acoustic = sound.available and (
-            sound.prime_swarm_500_600hz_prob >= 0.50
+            sound.prime_swarm_500_600hz_prob >= 0.55
             or sound.queen_tooting_prob >= 0.55
             or sound.queen_quacking_prob >= 0.55
         )
@@ -1441,7 +1449,7 @@ class MultimodalFusionEngine:
             z_abscond += 0.9
             z_swarm -= 1.1
 
-        if low_freq_200 >= 0.50:
+        if low_freq_200 >= 0.55:
             if stress_context and not (
                 ferrari_drop
                 or (sound.available and sound.prime_swarm_500_600hz_prob >= 0.65)
