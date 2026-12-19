@@ -831,9 +831,9 @@ const Shop = () => {
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <QrCode className="h-4 w-4 text-emerald-600" />
-                          <h4 className="text-sm font-bold text-foreground">
+                          <h3 className="text-sm font-bold text-foreground">
                             Verify Product Before Purchase
-                          </h4>
+                          </h3>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {verifyBatchCode

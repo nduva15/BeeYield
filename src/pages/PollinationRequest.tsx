@@ -153,10 +153,10 @@ const PollinationRequest = () => {
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Contact Information */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                  <h2 className="flex items-center text-base font-bold text-neutral-900">
                     <MapPin className="mr-2 h-4 w-4 text-beeyield-green" />
                     Contact Information
-                  </h3>
+                  </h2>
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-1.5">
@@ -203,10 +203,10 @@ const PollinationRequest = () => {
 
                 {/* Farm Information */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                  <h2 className="flex items-center text-base font-bold text-neutral-900">
                     <Sprout className="mr-2 h-4 w-4 text-beeyield-green" />
                     Farm Information
-                  </h3>
+                  </h2>
 
                   <div className="space-y-1.5">
                     <Label htmlFor="farmName" className={FORM_LABEL_CLASS}>Farm Name *</Label>
@@ -273,10 +273,10 @@ const PollinationRequest = () => {
 
                 {/* Service Details */}
                 <div className="space-y-4">
-                  <h3 className="flex items-center text-base font-bold text-neutral-900">
+                  <h2 className="flex items-center text-base font-bold text-neutral-900">
                     <Calendar className="mr-2 h-4 w-4 text-beeyield-green" />
                     Service Details
-                  </h3>
+                  </h2>
 
                   <div className="space-y-1.5">
                     <Label htmlFor="pollinationDate" className={FORM_LABEL_CLASS}>Preferred Pollination Start Date *</Label>

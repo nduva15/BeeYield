@@ -9,8 +9,8 @@ const FacebookIcon = ({ className }: { className?: string }) => (
 const InstagramIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
 );
-const TwitterIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
+const ThreadsIcon = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M19 12c0-4.97-3.13-9-7-9s-7 4.03-7 9 3.13 9 7 9c2.5 0 4.65-1.1 5.95-2.8"/><path d="M15.5 11.5c0-2-1.4-3.5-3.5-3.5-1.6 0-2.9.8-3.4 2"/><path d="M15.5 11.5c0 2.2-1.3 4-3.5 4-1.4 0-2.5-.8-2.5-2s1.1-2 2.7-2c1.9 0 3.3.9 3.3 2.5 0 1.4-.6 2.5-1.5 3.1"/></svg>
 );
 const LinkedinIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
@@ -59,11 +59,11 @@ const Footer = () => {
                 href="https://www.threads.com/@beeyield_"
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Twitter / Threads (@beeyield_)"
-                aria-label="Visit BeeYield on Threads and Twitter"
+                title="Threads (@beeyield_)"
+                aria-label="Visit BeeYield on Threads"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
               >
-                <TwitterIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                <ThreadsIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
               <a
                 href="https://www.linkedin.com/company/beeyield/"
@@ -79,7 +79,7 @@ const Footer = () => {
           </div>
 
           {/* Quick Links */}
-          <div className="text-center sm:text-left">
+          <nav aria-label="Footer solutions" className="text-center sm:text-left">
             <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Solutions</h3>
             <ul className="grid grid-cols-3 sm:grid-cols-1 gap-x-2 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm">
               <li>
@@ -113,7 +113,7 @@ const Footer = () => {
                 </Link>
               </li>
             </ul>
-          </div>
+          </nav>
 
           {/* Contact & Location */}
           <div className="text-center sm:text-left">
@@ -144,10 +144,10 @@ const Footer = () => {
 
         <div className="mt-5 sm:mt-6 border-t border-border/40 pt-4 sm:pt-6 flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
           <p>&copy; {new Date().getFullYear()} BeeYield. All rights reserved.</p>
-          <div className="flex gap-6">
+          <nav aria-label="Legal" className="flex gap-6">
             <Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link>
             <Link to="/terms" className="hover:text-primary transition-colors">Terms of Service</Link>
-          </div>
+          </nav>
         </div>
       </div>
     </footer>

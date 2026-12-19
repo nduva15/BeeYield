@@ -1,8 +1,9 @@
 
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
-import { getBlogPost, BlogPost as BlogPostType } from "@/services/cmsService";
+import { getBlogPost, getBlogPosts, BlogPost as BlogPostType } from "@/services/cmsService";
 import SEO from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { buildBlogPostSchema } from "@/lib/blogSchema";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,6 +17,7 @@ const BlogPost = () => {
     const { slug } = useParams<{ slug: string }>();
     const navigate = useNavigate();
     const [post, setPost] = useState<BlogPostType | null>(null);
+    const [allPosts, setAllPosts] = useState<BlogPostType[]>([]);
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
 
@@ -24,12 +26,13 @@ const BlogPost = () => {
             if (!slug) return;
             setLoading(true);
             try {
-                const data = await getBlogPost(slug);
+                const [data, posts] = await Promise.all([getBlogPost(slug), getBlogPosts()]);
                 if (!data) {
                     navigate("/blogs"); // Or /404
                     return;
                 }
                 setPost(data);
+                setAllPosts(posts);
             } catch (error) {
                 console.error("Failed to load blog post", error);
             } finally {
@@ -38,6 +41,23 @@ const BlogPost = () => {
         };
         fetchPost();
     }, [slug, navigate]);
+
+    const relatedPosts = useMemo(() => {
+        if (!post) return [];
+        const currentTags = new Set((post.tags || []).map((t) => t.toLowerCase()));
+        return allPosts
+            .filter((p) => p.slug !== post.slug)
+            .map((candidate) => {
+                const sharedTags = (candidate.tags || []).filter((t) =>
+                    currentTags.has(t.toLowerCase())
+                ).length;
+                const sameCategory = candidate.category === post.category ? 2 : 0;
+                return { candidate, score: sharedTags + sameCategory };
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map((entry) => entry.candidate);
+    }, [post, allPosts]);
 
     const articleSchema = useMemo(() => {
         if (!post) return undefined;
@@ -80,6 +100,16 @@ const BlogPost = () => {
                 schema={articleSchema}
             />
             <article>
+            <div className="container mx-auto px-4 pt-2">
+                <Breadcrumbs
+                    items={[
+                        { name: "Home", path: "/" },
+                        { name: "Field Journal", path: "/blogs" },
+                        { name: post.title, path: `/blogs/${post.slug}` },
+                    ]}
+                    className="mb-4"
+                />
+            </div>
             {/* Hero Header */}
             <div className="relative min-h-[300px] sm:min-h-[400px] sm:h-[55vh] w-full mb-8 sm:mb-12">
                 <div className="absolute inset-0">
@@ -167,9 +197,9 @@ const BlogPost = () => {
                                     <span className="w-2.5 h-2.5 rounded-full bg-beeyield-gold" />
                                     Empowering Sustainable Agriculture
                                 </div>
-                                <h3 className="text-3xl md:text-4xl font-bold tracking-tighter leading-none text-white">
+                                <h2 className="text-3xl md:text-4xl font-bold tracking-tighter leading-none text-white">
                                     Ready to Optimize Your <span className="text-beeyield-gold">Pollination Strategy?</span>
-                                </h3>
+                                </h2>
                                 <p className="text-white/80 max-w-2xl text-base md:text-lg leading-relaxed font-medium">
                                     Pollination is too critical to leave to chance. Discover how BeeYield's precision IoT monitoring helps growers protect hives, maximize crop potential, and build highly resilient operations across Kenya.
                                 </p>
@@ -203,6 +233,40 @@ const BlogPost = () => {
                                 </div>
                             </div>
                         )}
+                        {/* Related Articles */}
+                        {relatedPosts.length > 0 && (
+                            <section aria-labelledby="related-articles-heading" className="mt-12 pt-8 border-t">
+                                <h2 id="related-articles-heading" className="text-2xl font-bold tracking-tight mb-6">
+                                    Related Articles
+                                </h2>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                                    {relatedPosts.map((related) => (
+                                        <Link
+                                            key={related.slug}
+                                            to={`/blogs/${related.slug}`}
+                                            className="group flex flex-col rounded-2xl border bg-card overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+                                        >
+                                            <div className="aspect-[16/10] w-full overflow-hidden bg-muted">
+                                                <img
+                                                    src={related.featured_image || "/images/beehub/deployed-hive-bees.jpg"}
+                                                    alt={related.title}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                />
+                                            </div>
+                                            <div className="p-4 flex flex-col flex-1">
+                                                <span className="text-xs font-semibold text-beeyield-green mb-1.5">
+                                                    {related.category}
+                                                </span>
+                                                <h3 className="text-sm font-bold leading-snug text-foreground group-hover:text-beeyield-green transition-colors line-clamp-3">
+                                                    {related.title}
+                                                </h3>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
                     </div>
 
                     {/* Sidebar */}
@@ -228,9 +292,12 @@ const BlogPost = () => {
                             <h3 className="font-bold text-lg">Explore BeeYield</h3>
                             <ul className="space-y-2 text-sm">
                                 <li><Link to="/precision-pollination" className="text-beeyield-green font-semibold hover:underline">Precision Pollination (Frames-Per-Acre) →</Link></li>
+                                <li><Link to="/pollination-services" className="text-beeyield-green font-semibold hover:underline">Commercial Pollination Services →</Link></li>
+                                <li><Link to="/in-land-pollination" className="text-beeyield-green font-semibold hover:underline">In-Land Pollination Units (PLIP) →</Link></li>
                                 <li><Link to="/technology" className="text-beeyield-green font-semibold hover:underline">Smart Hives, Bee Health AI &amp; Ceba AI →</Link></li>
                                 <li><Link to="/crops-we-pollinate" className="text-beeyield-green font-semibold hover:underline">Crops We Pollinate (Hives/Acre Guide) →</Link></li>
                                 <li><Link to="/diseases" className="text-beeyield-green font-semibold hover:underline">Bee Diseases &amp; Organic IPM Guide →</Link></li>
+                                <li><Link to="/honey" className="text-beeyield-green font-semibold hover:underline">Shop Raw Traceable Kenyan Honey →</Link></li>
                                 <li><Link to="/traceability" className="text-beeyield-green font-semibold hover:underline">Verify Raw Honey (HoneyTrace QR) →</Link></li>
                                 <li><Link to="/pollination-request" className="text-beeyield-green font-semibold hover:underline">Book a Free Pollination Plan →</Link></li>
                             </ul>

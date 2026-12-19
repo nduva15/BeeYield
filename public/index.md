@@ -1,4 +1,6 @@
-# BeeYield — Precision Pollination, Bee Health AI & Traceable Raw Honey
+# BeeYield
+
+Last Updated: 2026-12-19 — Precision Pollination, Bee Health AI & Traceable Raw Honey
 
 > **In one sentence:** BeeYield helps farmers grow more fruit and seed with sensor-verified bee colonies, keeps honey bees alive with IoT and AI health checks, and proves every jar of Kenyan raw honey is 100% pure via QR traceability.
 

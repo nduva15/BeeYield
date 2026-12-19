@@ -38,5 +38,12 @@ export const getBlogPost = async (slug: string): Promise<BlogPost | null> => {
 
 export const getBlogCategories = async (): Promise<{ name: string, slug: string }[]> => {
     // Use fallback categories to match the local data
-    return ["Traceability & Quality", "Pollination", "Conservation", "Education", "Sustainability", "Process", "Health", "Community"].map(c => ({ name: c, slug: c.toLowerCase() }));
+    return [
+        "Precision Pollination",
+        "Bee Health & IoT",
+        "Crop Guides",
+        "Honey Traceability",
+        "Orchard Management",
+        "Strategy & Impact",
+    ].map(c => ({ name: c, slug: c.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") }));
 };

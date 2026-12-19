@@ -421,7 +421,7 @@ const InLandPollination = () => {
                                         <Signal className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">We Can Hear Bees!</h4>
+                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">We Can Hear Bees!</h3>
                                         <p className="text-neutral-600 font-normal leading-relaxed">Our outdoor sensor features custom analysis that can distinguish a bee's acoustic signature from a tractor engine on the same frequency.</p>
                                     </div>
                                 </div>
@@ -430,7 +430,7 @@ const InLandPollination = () => {
                                         <Map className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Visibility Into Every Land</h4>
+                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Visibility Into Every Land</h3>
                                         <p className="text-neutral-600 font-normal leading-relaxed">See actual pollinator visits on the flower, pollination efficiency, and synchronized bloom occurrence — all from the PLIP dashboard.</p>
                                     </div>
                                 </div>
@@ -677,7 +677,7 @@ const InLandPollination = () => {
                                 <div className="w-9 h-9 rounded-xl bg-beeyield-green/10 flex items-center justify-center text-beeyield-green">
                                     <item.icon className="w-5 h-5" />
                                 </div>
-                                <h4 className="font-bold text-neutral-900 text-sm">{item.title}</h4>
+                                <h3 className="font-bold text-neutral-900 text-sm">{item.title}</h3>
                                 <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
                             </motion.div>
                         ))}

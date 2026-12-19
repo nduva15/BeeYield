@@ -120,6 +120,12 @@ export function buildBlogPostSchema(post: BlogSchemaInput): object {
         name: post.authorName || "Timothy Nduva",
         jobTitle: post.authorRole || "Founder & Lead Agronomist, BeeYield",
         url: `${SITE_ORIGIN}/team`,
+        worksFor: {
+          "@type": "Organization",
+          "@id": `${SITE_ORIGIN}/#organization`,
+          name: "BeeYield",
+        },
+        sameAs: ["https://www.linkedin.com/company/beeyield/"],
       },
       publisher: {
         "@type": "Organization",
@@ -151,7 +157,7 @@ export function buildBlogPostSchema(post: BlogSchemaInput): object {
       "@id": `${canonicalUrl}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
-        { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_ORIGIN}/blogs` },
+        { "@type": "ListItem", position: 2, name: "Field Journal", item: `${SITE_ORIGIN}/blogs` },
         { "@type": "ListItem", position: 3, name: post.title, item: canonicalUrl },
       ],
     },

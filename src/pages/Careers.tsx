@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { submitCareerApplication } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import SEO from "@/components/SEO";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import {
   FORM_CARD_CLASS,
@@ -134,9 +135,23 @@ const Careers = () => {
     }
   };
 
+  const seoElement = (
+    <SEO
+      title="Careers in Precision Pollination & AgTech"
+      description="Join BeeYield in Kenya to build sensor-verified precision pollination, bee health AI, and traceable honey supply chains."
+      url="/careers"
+      breadcrumbs={[
+        { name: "Home", path: "/" },
+        { name: "About BeeYield", path: "/about" },
+        { name: "Careers", path: "/careers" },
+      ]}
+    />
+  );
+
   if (selectedJob) {
     return (
       <BeeYieldPageShell className="min-h-screen bg-background py-12 px-4 md:px-8 p-0">
+        {seoElement}
         <div className="max-w-7xl mx-auto">
           <Button
             variant="ghost"
@@ -191,18 +206,18 @@ const Careers = () => {
 
                     {!selectedJob.description_html && (
                       <div className="space-y-6">
-                        <h3>About the role</h3>
+                        <h2>About the role</h2>
                         <p>
                           As a key member of the {selectedJob.department} team, you will be responsible for
                           driving innovation and ensuring the highest standards of quality in your work.
                         </p>
-                        <h3>Responsibilities</h3>
+                        <h2>Responsibilities</h2>
                         <ul>
                           <li>Collaborate with cross-functional teams</li>
                           <li>Drive project timelines and deliverables</li>
                           <li>Maintain high code/operational quality</li>
                         </ul>
-                        <h3>Requirements</h3>
+                        <h2>Requirements</h2>
                         <ul>
                           <li>3+ years of relevant experience</li>
                           <li>Strong communication skills</li>
@@ -220,7 +235,7 @@ const Careers = () => {
                   <Card className={FORM_CARD_CLASS}>
                     <div className="h-1.5 bg-beeyield-green w-full" />
                     <CardContent className="p-6 sm:p-7">
-                      <h3 className="text-xl font-bold text-neutral-900 mb-5">Apply for this role</h3>
+                      <h2 className="text-xl font-bold text-neutral-900 mb-5">Apply for this role</h2>
                       <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-1.5">
                           <Label htmlFor="fullName" className={FORM_LABEL_CLASS}>Full Name *</Label>
@@ -321,6 +336,7 @@ const Careers = () => {
 
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
+      {seoElement}
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />

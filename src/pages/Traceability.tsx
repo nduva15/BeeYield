@@ -17,7 +17,7 @@ import { PDFDownloadLink } from "@react-pdf/renderer";
 import HoneyTracePDF from "@/components/HoneyTracePDF";
 import BatchDashboardDataPanel from "@/components/BatchDashboardDataPanel";
 import { loadBatchDashboardData, type BatchDashboardData } from "@/services/traceDashboardData";
-import { useNavigate, useLocation, useParams } from "react-router-dom";
+import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -29,6 +29,7 @@ import TIMOTHY_PHOTO from '@/assets/timothy-nduva.png';
 import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/services/traceabilityService";
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { beeyieldService, ApiaryWeatherSummary } from "@/services/beeyieldService";
 import { getCompanyStory, CompanyStory } from "@/services/companyService";
@@ -467,7 +468,8 @@ const Traceability = () => {
         image="/og-image.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
-          { name: "Honey Traceability", path: "/traceability" },
+          { name: "Traceable Honey", path: "/honey" },
+          { name: "HoneyTrace QR Verification", path: "/traceability" },
         ]}
         schema={{
           "@context": "https://schema.org",
@@ -517,6 +519,14 @@ const Traceability = () => {
         <StoryHeroBackground />
 
         <div className="container mx-auto px-4 relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Traceable Honey", path: "/honey" },
+              { name: "HoneyTrace QR Verification", path: "/traceability" },
+            ]}
+            className="mb-4 max-w-4xl mx-auto"
+          />
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
             <motion.img
               initial={{ opacity: 0, y: 20 }}
@@ -576,6 +586,52 @@ const Traceability = () => {
         </div>
       </section>
 
+
+      {/* ─── AEO 3-STEP QR VERIFICATION ─── */}
+      <section className="py-14 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-qr-steps">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+            <h2 id="aeo-qr-steps" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-6">
+              How do I verify my BeeYield honey jar with a QR code?
+            </h2>
+            <ol className="grid md:grid-cols-3 gap-4 list-none p-0 m-0 mb-6">
+              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
+                  1
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Find the batch code on your honey jar label (for example, <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-amber-200">BEE-2026-01-0420</code>).
+                </p>
+              </li>
+              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
+                  2
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Enter the code in the verification box or scan the QR label with your phone camera.
+                </p>
+              </li>
+              <li className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-beeyield-green text-white text-sm font-bold">
+                  3
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Review the exact Kibwezi apiary location, beekeeper record, floral source, moisture percentage, and cold-extraction date.
+                </p>
+              </li>
+            </ol>
+            <p className="text-sm text-neutral-600">
+              Want to learn how hive-to-jar verification protects purity?{" "}
+              <Link
+                to="/blogs/honey-traceability-building-trust-from-hive-to-home"
+                className="font-semibold text-beeyield-green hover:underline underline-offset-4"
+              >
+                Read: Honey Traceability — Building Trust from Hive to Home
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Trace Your Honey Section */}
       <div className="py-20 bg-[#FAF9F5] relative z-20 border-b border-neutral-100">

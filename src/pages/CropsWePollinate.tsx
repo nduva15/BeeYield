@@ -13,6 +13,7 @@ import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps
 import { dashboardPollinationCropDetails, type PollinationCropDetail } from "@/data/beePollinationData";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { BiologicalIntelligenceSection } from "@/components/beeyield/BiologicalIntelligenceSection";
 
@@ -43,6 +44,7 @@ const CropsWePollinate = () => {
         image="/images/pollination/mango-panicles-close-bloom.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
+          { name: "Pollination Services", path: "/pollination-services" },
           { name: "Crops We Pollinate", path: "/crops-we-pollinate" },
         ]}
         faqs={[
@@ -78,6 +80,14 @@ const CropsWePollinate = () => {
         <StoryHeroBackground />
 
         <div className="container mx-auto px-4 relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Pollination Services", path: "/pollination-services" },
+              { name: "Crops We Pollinate", path: "/crops-we-pollinate" },
+            ]}
+            className="mb-4"
+          />
           <div className="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
             <div className="space-y-8">
               <Badge className="bg-green-100 text-[#1B9157] border-green-200 rounded-full px-4 py-1.5 text-sm font-bold">
@@ -177,6 +187,91 @@ const CropsWePollinate = () => {
 
 
 
+
+      {/* AEO Crop Pollination Stocking Rate Table */}
+      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-stocking-rates">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-10 shadow-sm">
+            <h2 id="aeo-stocking-rates" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-4">
+              How many beehives per acre do Kenyan crops need?
+            </h2>
+            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-base md:text-lg mb-8">
+              Most bee-dependent Kenyan crops need 1 to 4 strong beehives per acre, timed to 10–20% bloom for peak foraging. Mangoes, avocados, citrus, and vegetables generally require 2 to 4 hives per acre, while sunflowers need 1.5 to 3 and beans perform well with 1 to 2 strong colonies.
+            </p>
+            <div className="overflow-x-auto rounded-xl border border-neutral-200">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-emerald-50/70 border-b border-neutral-200 text-neutral-900">
+                    <th scope="col" className="py-3.5 px-4 font-bold">Crop</th>
+                    <th scope="col" className="py-3.5 px-4 font-bold">Hives / Acre</th>
+                    <th scope="col" className="py-3.5 px-4 font-bold">Primary Bloom Window</th>
+                    <th scope="col" className="py-3.5 px-4 font-bold">Observed Benefit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200/80 text-neutral-700">
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Mango</th>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Place at 10–15% open panicles</td>
+                    <td className="py-3.5 px-4">Up to 38% higher fruit set, stronger retention, and more uniform export sizing.</td>
+                  </tr>
+                  <tr className="bg-[#F9F7F2]/60">
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Avocado</th>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Daily male/female flower openings during peak bloom</td>
+                    <td className="py-3.5 px-4">Higher fruit set per tree, fewer seedless “cukes,” and market-standard fruit sizes.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Citrus / Oranges</th>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Peak blossom opening across orchard rows</td>
+                    <td className="py-3.5 px-4">Larger fruit diameter, consistent rind quality, and improved sweetness (Brix) and juice content.</td>
+                  </tr>
+                  <tr className="bg-[#F9F7F2]/60">
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Sunflower</th>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">1.5 – 3 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Early head opening (10–20% bloom)</td>
+                    <td className="py-3.5 px-4">Maximizes cross-row seed fill; adequate pollination can double oil yield per acre.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Beans &amp; Vegetables</th>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">1 – 2 (Beans) · 2 – 4 (Vegetables)</td>
+                    <td className="py-3.5 px-4">Active flowering through pod/fruit set</td>
+                    <td className="py-3.5 px-4">Stronger pod fill, uniform market-grade shape, and higher seed quality.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
+              <Link
+                to="/precision-pollination"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 font-semibold text-beeyield-green hover:bg-emerald-100 transition-colors"
+              >
+                Explore Precision Pollination <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/pollination-request"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+              >
+                Request Pollination <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/blogs/mango-tree-pollination-blooms-to-fruit"
+                className="inline-flex items-center gap-1.5 text-neutral-700 hover:text-beeyield-green font-medium underline underline-offset-4 px-2 py-1"
+              >
+                Mango Pollination Guide
+              </Link>
+              <Link
+                to="/blogs/from-flowers-to-fruit-maximizing-berry-yields-with-beeyield"
+                className="inline-flex items-center gap-1.5 text-neutral-700 hover:text-beeyield-green font-medium underline underline-offset-4 px-2 py-1"
+              >
+                Flowers to Fruit Guide
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Expert Section */}
       <section className="py-20 bg-secondary/30">

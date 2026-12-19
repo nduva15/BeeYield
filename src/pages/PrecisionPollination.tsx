@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
@@ -116,6 +117,7 @@ const PrecisionPollination = () => {
         image="/images/pollination/gateway-solar-node.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
+          { name: "Pollination Services", path: "/pollination-services" },
           { name: "Precision Pollination", path: "/precision-pollination" },
         ]}
         faqs={[
@@ -154,6 +156,14 @@ const PrecisionPollination = () => {
           <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
         </div>
         <div className="container mx-auto px-4 relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Pollination Services", path: "/pollination-services" },
+              { name: "Precision Pollination", path: "/precision-pollination" },
+            ]}
+            className="mb-4 max-w-4xl mx-auto"
+          />
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
             <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield Logo" className="h-20 md:h-28 w-auto mb-10 drop-shadow-2xl" />
             <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
@@ -170,6 +180,105 @@ const PrecisionPollination = () => {
                 Get a Free Consultation <ArrowRight className="h-4 w-4" />
               </Button>
             </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ AEO ANSWER, COMPARISON & 4-STEP PROCESS ═══ */}
+      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-precision-pollination">
+        <div className="container mx-auto px-4 max-w-5xl space-y-12">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-8 md:p-10 shadow-sm">
+            <h2 id="aeo-precision-pollination" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-4">
+              What is precision pollination?
+            </h2>
+            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-base md:text-lg">
+              Precision pollination is a data-driven agricultural service that grades honeybee colonies by active frames of bees and brood rather than wooden box count. Using in-hive IoT sensors, GPS tracking, and bloom-timed deployment, growers receive verified foraging strength, early stress detection, and post-bloom yield reporting for stronger fruit set and higher harvests.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+            <h3 className="text-xl md:text-2xl font-bold tracking-tight text-neutral-900 mb-2">
+              Traditional Hive Rental vs. BeeYield Frames-Per-Acre Precision Pollination
+            </h3>
+            <p className="text-sm text-neutral-600 mb-6">
+              Side-by-side comparison of standard box-count rentals against BeeYield&apos;s verified frames-per-acre model.
+            </p>
+            <div className="overflow-x-auto rounded-xl border border-neutral-200">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-emerald-50/70 border-b border-neutral-200 text-neutral-900">
+                    <th scope="col" className="py-3.5 px-4 font-bold">Metric</th>
+                    <th scope="col" className="py-3.5 px-4 font-bold">Traditional Hive Rental</th>
+                    <th scope="col" className="py-3.5 px-4 font-bold text-beeyield-green">BeeYield Precision Pollination</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200/80 text-neutral-700">
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Colony Measurement</th>
+                    <td className="py-3.5 px-4">Number of wooden hive boxes delivered, regardless of colony strength.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">Active frames of bees and brood graded per acre before placement.</td>
+                  </tr>
+                  <tr className="bg-[#F9F7F2]/60">
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Monitoring</th>
+                    <td className="py-3.5 px-4">Little to no visibility after drop-off until hives are picked up.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">24/7 in-hive Apisense sensors tracking temperature, humidity, weight, sound, and GPS.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Placement Timing</th>
+                    <td className="py-3.5 px-4">Scheduled broadly by calendar date or truck availability.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">Delivered at 10–20% crop bloom to focus foraging on target flowers.</td>
+                  </tr>
+                  <tr className="bg-[#F9F7F2]/60">
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Disease Detection</th>
+                    <td className="py-3.5 px-4">Issues discovered weeks later after colony collapse or absconding.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">AI-assisted image and acoustic screening paired with physical frame checks and hive swaps.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Yield Reporting</th>
+                    <td className="py-3.5 px-4">No post-bloom activity log or accountability summary.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">Post-bloom report covering active frames, flight conditions, and orchard outcomes.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+            <h3 className="text-xl md:text-2xl font-bold tracking-tight text-neutral-900 mb-6">
+              How BeeYield Deploys Precision Pollination (4 Steps)
+            </h3>
+            <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
+              {[
+                {
+                  step: "1",
+                  title: "Field & Bloom Assessment",
+                  body: "We map orchard acreage, crop variety, and bloom progression to set target active frames per acre.",
+                },
+                {
+                  step: "2",
+                  title: "Colony Grading (Active Frames)",
+                  body: "Each colony is physically inspected and graded for live bees and brood frames before dispatch.",
+                },
+                {
+                  step: "3",
+                  title: "Bloom Placement & 24/7 IoT Monitoring",
+                  body: "Hives arrive at 10–20% bloom with Apisense sensors tracking colony health, weight, and GPS.",
+                },
+                {
+                  step: "4",
+                  title: "Post-Bloom Yield Report",
+                  body: "Growers receive a clear summary of foraging strength, hive replacements, and pollination outcomes.",
+                },
+              ].map((item) => (
+                <li key={item.step} className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-beeyield-green text-white text-sm font-bold">
+                    {item.step}
+                  </span>
+                  <h4 className="font-bold text-neutral-900 text-base leading-snug">{item.title}</h4>
+                  <p className="text-sm text-neutral-600 leading-relaxed">{item.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>

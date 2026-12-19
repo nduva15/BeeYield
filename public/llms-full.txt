@@ -81,7 +81,7 @@ BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), oranges, citrus
 ### BeeYield Explained Simply: Precision Pollination, Bee Health AI & Traceable Honey
 - URL: https://www.beeyield.com/blogs/beeyield-problem-solution-technology-guide-2026
 - Date: 2026-12-14 (December 2026)
-- Category: Precision Pollination & Technology
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: BeeYield, precision pollination Kenya, frames per acre model, BeeHealthAI, BeeSound acoustics, Ceba AI, Apisense Kenya, HoneyTrace QR, traceable raw honey
 
@@ -159,7 +159,7 @@ Scan the QR code on the jar or type the batch code (for example `BEE-2026-01-042
 ### Pollinator Sensors & NDVI for Fruit Crop Yields
 - URL: https://www.beeyield.com/blogs/connecting-pollinator-activity-to-fruit-crop-performance-ndvi-ai
 - Date: 2026-12-08 (December 2026)
-- Category: Orchard Analytics & IoT
+- Category: Orchard Management
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: precision pollination, pollinator activity, fruit crop performance, NDVI field mapping, IoT hive sensors, bioacoustic AI, fruit set, smart agriculture, BeeYield
 
@@ -225,7 +225,7 @@ Whether you manage export orchards, berry blocks, or smallholder fruit cooperati
 ### Precision Pollination Improves Fruit Crop Yields
 - URL: https://www.beeyield.com/blogs/precision-pollination-improves-fruit-crops-bioacoustics-yield-quality
 - Date: 2026-12-08 (December 2026)
-- Category: Fruit Crops, IoT & Colony Health
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: precision pollination, In-Hive IoT sensors, PLIP smart hive scale, bee disease detection, healthy honeybee colonies, fruit crop pollination, bioacoustic bee monitoring, BeeYield
 
@@ -303,10 +303,10 @@ By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pa
 
 ---
 
-### Precision Pollination
+### From Drip Irrigation to Precision Pollination: Yield ROI
 - URL: https://www.beeyield.com/blogs/from-drip-irrigation-to-precision-pollination-future-of-crop-yields
 - Date: 2026-12-08 (December 2026)
-- Category: Precision Pollination & Food Security
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: precision pollination, increase crop yields, IoT beehive sensors, smart agriculture, honeybee monitoring, AI pollination, crop quality, BeeYield
 
@@ -372,7 +372,7 @@ Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyie
 ### Precision Pollination Technology: 6 Facts for 2026
 - URL: https://www.beeyield.com/blogs/precision-pollination-technology-6-facts-changing-agriculture-2026
 - Date: 2026-12-08 (December 2026)
-- Category: Precision Pollination & Research
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: precision pollination technology, IoT hive monitoring, frames per acre, bee flight hours, colony health, pollination science 2026, smart beekeeping, BeeYield
 
@@ -448,7 +448,7 @@ Through our [Precision Pollination Platform](/precision-pollination), [In-Land P
 ### How Precision Pollination Increases Crop Yields
 - URL: https://www.beeyield.com/blogs/how-precision-pollination-increases-crop-yields-data-driven-agriculture
 - Date: 2026-12-08 (December 2026)
-- Category: Precision Pollination & AgriTech
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: how precision pollination increases crop yields, precision pollination, crop yield increase, in-hive sensors, bee flight hours, commercial pollination, colony health, BeeYield
 
@@ -517,7 +517,7 @@ Ready to turn pollination from guesswork into measurable performance?
 ### Africa’s 90% Honey Paradox: How Precision Apiculture, Forage Corridors, and Traceable Value Chains Unlock a Sleeping Giant
 - URL: https://www.beeyield.com/blogs/africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains
 - Date: 2026-12-07 (December 2026)
-- Category: African Apiculture & Field Strategy
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: African Honey Production, Precision Apiculture, Kenya Beekeeping, Langstroth & KTBH, Forage Corridors, Integrated Pest Management, Honey Traceability, AgriTech Africa
 
@@ -670,7 +670,7 @@ Combining hygienic stainless-steel extraction (keeping moisture below 18%–20%)
 ### BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026
 - URL: https://www.beeyield.com/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field
 - Date: 2026-06-12 (June 2026)
-- Category: Partnerships & Announcements
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: BeeYield x Apisense, Partnership Announcement, Apisense, In-Hive Data, Bee Health, Disease Detection, Pollination Intelligence, Kenya AgriTech
 
@@ -728,7 +728,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
 ### What Is BeeYield?
 - URL: https://www.beeyield.com/blogs/what-is-beeyield
 - Date: 2026-11-30 (November 30, 2026)
-- Category: Company & Vision
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: What Is BeeYield, Precision Pollination, Bee Health, Pollination Intelligence, Apisense, Intelligent Hives, AgriTech Kenya, HoneyTrace
 
@@ -803,7 +803,7 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
 ### What Hive Temperature Tells You About a Honey Bee Colony
 - URL: https://www.beeyield.com/blogs/what-hive-temperature-tells-you-about-a-honey-bee-colony
 - Date: 2026-11-30 (November 30, 2026)
-- Category: In-Hive Intelligence & Bee Science
+- Category: Bee Health & IoT
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Hive Temperature, In-Hive Data, Thermoregulation, Brood Health, Swarming Detection, Chalkbrood, Precision Beekeeping, BeeYield Science
 
@@ -913,7 +913,7 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
 ### Honey Traceability: Building Trust from Hive to Home
 - URL: https://www.beeyield.com/blogs/honey-traceability-building-trust-from-hive-to-home
 - Date: 2026-10-07 (October 7, 2026)
-- Category: Honey Traceability & Quality
+- Category: Honey Traceability
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Honey Traceability, HoneyTrace, Food Fraud, Adulteration Prevention, Supply Chain, Apisense IoT, Export Compliance, Kenya Apiculture
 
@@ -1091,7 +1091,7 @@ When you hold a jar of verified, traceable honey in your hands, you hold the pur
 ### From Flowers to Fruit: Maximizing Berry Yields with BeeYield™
 - URL: https://www.beeyield.com/blogs/from-flowers-to-fruit-maximizing-berry-yields-with-beeyield
 - Date: 2026-09-17 (September 17, 2026)
-- Category: Berry Precision Pollination
+- Category: Crop Guides
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Strawberries, Blackberries, Buzz Pollination, Bumblebees, Apisense IoT, Class I Yields, Polytunnels, Zero Waste
 
@@ -1189,7 +1189,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
 ### The Importance of Pollination in Kenyan Agriculture: Why Precision Protection Matters
 - URL: https://www.beeyield.com/blogs/importance-of-pollination-in-kenyan-agriculture
 - Date: 2026-09-15 (September 15, 2026)
-- Category: Precision Agriculture
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Precision Pollination, Kenya Agriculture, IoT Sensors, Mango Orchards, Food Security
 
@@ -1261,7 +1261,7 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
 ### Enhancing Yield Quality and Quantity: Bridging the 44-Million-Ton Global Fruit Deficit
 - URL: https://www.beeyield.com/blogs/enhancing-yield-quality-and-quantity
 - Date: 2026-08-18 (August 18, 2026)
-- Category: AgTech & Yield Science
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Fruit Deficit, Crop Quality, Precision Agriculture, Apisense IoT, Food Security, Kenya Agriculture, Timothy Nduva
 
@@ -1393,7 +1393,7 @@ Are you a commercial grower seeking to increase Class I fruit packout, maximize 
 ### Why 10-Frame Hives Mean Better Pollination for Your Crops
 - URL: https://www.beeyield.com/blogs/why-10-frame-hives-mean-better-pollination
 - Date: 2026-08-04 (August 4, 2026)
-- Category: Apiary Dynamics
+- Category: Precision Pollination
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: 10-Frame Hives, Colony Strength, Foraging Efficiency, Apisense IoT, Commercial Pollination, Fruit Set
 
@@ -1474,7 +1474,7 @@ When you contract pollination services with BeeYield, our service level agreemen
 ### Varroa Treatment Timeline: When Beekeepers Treat, What Delays Cost, and How Apisense IoT Detects Infestations Early
 - URL: https://www.beeyield.com/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost
 - Date: 2026-08-21 (August 21, 2026)
-- Category: Colony Health & IoT
+- Category: Bee Health & IoT
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Varroa Mites, Apiary Health, Apisense IoT, Acoustic Detection, Colony Survival, Bee Diseases, Integrated Pest Management
 
@@ -1600,7 +1600,7 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
 ### Varroa Treatment Guide: Methods, Timing, and Integrated Pest Management (IPM)
 - URL: https://www.beeyield.com/blogs/varroa-treatment-guide-methods-timing-and-best-practices
 - Date: 2026-08-14 (August 14, 2026)
-- Category: Beekeeping Science
+- Category: Bee Health & IoT
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Varroa Treatment, Integrated Pest Management, Oxalic Acid, Formic Acid, Apisense IoT, Apiary Management, Colony Health
 
@@ -1712,7 +1712,7 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
 ### The Future of African Agricultural Production Depends on Pollination Infrastructure
 - URL: https://www.beeyield.com/blogs/future-of-african-production-depends-on-pollination-infrastructure
 - Date: 2026-07-29 (July 29, 2026)
-- Category: AgTech & Infrastructure
+- Category: Strategy & Impact
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Food Security, Agricultural Infrastructure, African Agriculture, IoT Data, Apisense, Timothy Nduva, Climate Resilience
 
@@ -1890,7 +1890,7 @@ Planning ahead for next season and looking to improve fruit set, eliminate bloss
 ### Hive Quality Over Quantity is the Future of Pollination: Lessons from Mango Orchards
 - URL: https://www.beeyield.com/blogs/hive-quality-over-quantity-future-of-pollination-lessons-from-mango-orchards
 - Date: 2026-05-19 (May 19, 2026)
-- Category: Mango Orchard Science
+- Category: Orchard Management
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Mango Orchards, Hive Quality, 10-Frame Hives, Colony Strength, Precision Apiculture, Apisense IoT, Makueni Agriculture
 
@@ -1998,7 +1998,7 @@ Ready to replace guesswork with verified colony strength? Contact the BeeYield t
 ### How Bees Help Mango Trees Produce Fruit: The Science of Blossom Anthesis
 - URL: https://www.beeyield.com/blogs/how-bees-help-mango-trees-produce-fruit
 - Date: 2026-07-23 (July 23, 2026)
-- Category: Mango Farming
+- Category: Crop Guides
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Mango Pollination, Bee Biology, Makueni Agriculture, Fruit Set, Blossom Anthesis, Sustainable Farming
 
@@ -2140,7 +2140,7 @@ By understanding floral biology, respecting pollinator behavior, and protecting 
 ### Mango Tree Pollination Guide: From Blooms to Pollinated Flowers
 - URL: https://www.beeyield.com/blogs/mango-tree-pollination-blooms-to-fruit
 - Date: 2026-06-30 (June 30, 2026)
-- Category: Agronomy & Cultivation
+- Category: Crop Guides
 - Author: Timothy Nduva — Founder & Lead Agronomist, BeeYield
 - Tags: Cultivar Cross-Pollination, Monoecious Biology, Flower Drop Prevention, Agronomy Guide, Apple Mango, Kenyan Orchards
 

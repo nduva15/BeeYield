@@ -2,6 +2,8 @@
 
 > BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms: we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining strong managed honey bee colonies, live IoT hive sensors, smartphone Bee Health AI, and QR-verified raw Kenyan honey.
 
+Last Updated: 2026-12-19
+
 Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | Kibwezi Farm, Kibwezi, Makueni County, Kenya
 
 ## The Problem We Solve (In Plain Language)

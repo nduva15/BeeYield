@@ -180,6 +180,11 @@ const Team = () => {
                 description="Meet the agronomists, apiary stewards, and engineers at BeeYield developing precision pollination models, in-hive monitoring, and protecting bees across Africa."
                 keywords="protecting bees, precision pollination, apiary, bees, hives per acre model, in hive pollination, in land pollination, BeeYield team, Kenya agriculture experts"
                 url="/team"
+                breadcrumbs={[
+                    { name: "Home", path: "/" },
+                    { name: "About BeeYield", path: "/about" },
+                    { name: "Team", path: "/team" },
+                ]}
             />
             {/* ═══════════════════════════════════════════════════════════════
                  HERO SECTION — Exact Match to Diseases Hero
@@ -360,7 +365,7 @@ const Team = () => {
                                     </div>
                                     <div className="absolute bottom-4 left-4 right-4 text-white">
                                         <p className="text-xs font-semibold text-beeyield-green uppercase tracking-wider">{item.role}</p>
-                                        <h4 className="text-lg font-bold leading-tight">{item.title}</h4>
+                                        <h3 className="text-lg font-bold leading-tight">{item.title}</h3>
                                     </div>
                                 </div>
                                 <div className="p-6 bg-white flex-1 flex flex-col justify-center">

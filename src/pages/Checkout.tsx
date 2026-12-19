@@ -29,6 +29,7 @@ import {
 import { toast } from 'sonner';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
+import SEO from '@/components/SEO';
 
 type CheckoutStep = 'cart' | 'payment-info' | 'delivery' | 'payment' | 'shipment' | 'receipt';
 type DeliveryMethod = 'delivery' | 'pickup';
@@ -532,6 +533,15 @@ const Checkout = () => {
         );
     }
 
+    const checkoutSeo = (
+        <SEO
+            title="Checkout"
+            description="Complete your BeeYield honey and apiary supply order securely."
+            url="/checkout"
+            noindex
+        />
+    );
+
     // Empty cart and wishlist check (never trap user on receipt or completed order steps)
     if (
         items.length === 0 &&
@@ -543,6 +553,7 @@ const Checkout = () => {
     ) {
         return (
             <BeeYieldPageShell className="min-h-screen bg-background p-0">
+                {checkoutSeo}
                 <div className="container max-w-6xl mx-auto px-4 py-12">
                     <div className="text-center py-20">
                         <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mx-auto mb-6">
@@ -565,6 +576,7 @@ const Checkout = () => {
     if ((currentStep === 'shipment' || currentStep === 'receipt') && orderNumber && completedOrder && !showMpesaModal) {
         return (
             <BeeYieldPageShell className="min-h-screen bg-muted/30 p-0">
+                {checkoutSeo}
                 <div className="container max-w-4xl mx-auto px-4 py-0 md:py-12">
                     <Card className="border-none shadow-premium rounded-2xl overflow-hidden print-receipt">
                         {/* Top Header Section */}
@@ -602,10 +614,10 @@ const Checkout = () => {
 
                             {/* Order Details */}
                             <div className="space-y-6">
-                                <h3 className="text-xl font-bold flex items-center gap-2">
+                                <h2 className="text-xl font-bold flex items-center gap-2">
                                     <Package className="w-6 h-6 text-primary" />
                                     Items Summary
-                                </h3>
+                                </h2>
                                 <div className="space-y-4">
                                     {orderedItems.map((item, idx) => (
                                         <div key={idx} className="p-4 md:p-6 flex gap-4 hover:bg-muted/20 transition-colors">
@@ -771,6 +783,7 @@ const Checkout = () => {
 
     return (
         <BeeYieldPageShell className="min-h-screen bg-background p-0">
+            {checkoutSeo}
             {/* Header with Breadcrumb */}
             <div className="border-b border-border bg-card no-print">
                 <div className="container max-w-6xl mx-auto px-4 py-4">
@@ -872,7 +885,7 @@ const Checkout = () => {
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div>
-                                                                <h3 className="font-bold text-foreground">{item.name}</h3>
+                                                                <h2 className="font-bold text-foreground">{item.name}</h2>
                                                                 <p className="text-sm text-muted-foreground line-clamp-1">{item.description}</p>
                                                                 <div className="flex items-center gap-2 mt-1">
                                                                     {item.badge && (

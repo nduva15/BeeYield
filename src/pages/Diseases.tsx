@@ -720,7 +720,7 @@ const Diseases = () => {
                                         <Microscope className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Continuous inside-the-box monitoring</h4>
+                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Continuous inside-the-box monitoring</h3>
                                         <p className="text-neutral-500 font-medium leading-relaxed">Compact IoT devices sit quietly between brood frames, logging air chemistry, thermal stability, and colony soundscapes around the clock without disturbing the bees.</p>
                                     </div>
                                 </div>
@@ -729,7 +729,7 @@ const Diseases = () => {
                                         <Shield className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Fast action against colony threats</h4>
+                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Fast action against colony threats</h3>
                                         <p className="text-neutral-500 font-medium leading-relaxed">Ceba AI screens live sensor streams and frame photos for early indicators of foulbrood, Nosema, and Varroa so keepers can verify and isolate affected hives before neighboring colonies are exposed.</p>
                                     </div>
                                 </div>
@@ -1213,7 +1213,7 @@ const Diseases = () => {
                                 <div className="w-9 h-9 rounded-xl bg-beeyield-green/10 flex items-center justify-center text-beeyield-green mb-3">
                                     <pillar.icon className="w-5 h-5" />
                                 </div>
-                                <h4 className="font-bold text-neutral-900 text-sm">{pillar.title}</h4>
+                                <h3 className="font-bold text-neutral-900 text-sm">{pillar.title}</h3>
                                 <p className="text-xs text-muted-foreground leading-relaxed">{pillar.desc}</p>
                             </div>
                         ))}
@@ -1348,9 +1348,9 @@ const Diseases = () => {
                                         </Badge>
                                         <span className="text-xs text-neutral-400 font-mono">Live Data</span>
                                     </div>
-                                    <h4 className="font-bold text-neutral-900 text-sm">
+                                    <h3 className="font-bold text-neutral-900 text-sm">
                                         {REAL_APP_SCREENS[activeAppScreenIdx].title}
-                                    </h4>
+                                    </h3>
                                     <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
                                         {REAL_APP_SCREENS[activeAppScreenIdx].detail}
                                     </p>
@@ -1394,7 +1394,7 @@ const Diseases = () => {
                                         <MapPin className="h-6 w-6" />
                                     </div>
                                     <div>
-                                        <h4 className="font-bold text-neutral-900 mb-2">Forage & Threat Overlay</h4>
+                                        <h3 className="font-bold text-neutral-900 mb-2">Forage & Threat Overlay</h3>
                                         <p className="text-sm text-muted-foreground leading-relaxed">By cross-referencing precise hive coordinates with satellite data on local flora blooms and agricultural chemical drift, BeeYield dynamically generates heatmaps of potential environmental risks unique to the Kenyan climate.</p>
                                     </div>
                                 </div>
@@ -1403,7 +1403,7 @@ const Diseases = () => {
                                         <Satellite className="h-6 w-6" />
                                     </div>
                                     <div>
-                                        <h4 className="font-bold text-neutral-900 mb-2">Predictive Deployment</h4>
+                                        <h3 className="font-bold text-neutral-900 mb-2">Predictive Deployment</h3>
                                         <p className="text-sm text-muted-foreground leading-relaxed">This interactive spatial visualization allows BeeYield field technicians to optimize hive placement routes safely across Makueni County, preventing unnecessary exposure to extreme weather or resource-scarce zones.</p>
                                     </div>
                                 </div>

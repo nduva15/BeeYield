@@ -139,6 +139,14 @@ export default function BlogsPage() {
         canonical={activePost ? `https://www.beeyield.com/blogs/${activePost.slug}` : "https://www.beeyield.com/blogs"}
         type={activePost ? "article" : "website"}
         schema={blogSchema}
+        breadcrumbs={
+          activePost
+            ? undefined
+            : [
+                { name: "Home", path: "/" },
+                { name: "Field Journal", path: "/blogs" },
+              ]
+        }
       />
       {/* ARTICLE READER VIEW */}
       {activePost ? (
@@ -260,7 +268,7 @@ export default function BlogsPage() {
             <section className="my-12 p-6 rounded-3xl bg-muted/30 border border-border/60">
               <div className="flex items-center gap-2 mb-4">
                 <Leaf className="w-5 h-5 text-emerald-500" />
-                <h3 className="text-xl font-bold text-foreground">Authentic Field & Data Gallery</h3>
+                <h2 className="text-xl font-bold text-foreground">Authentic Field & Data Gallery</h2>
               </div>
               <p className="text-xs text-muted-foreground mb-6">
                 Photographed during active bloom management and IoT sensor calibration across Kenya orchards.
