@@ -50,7 +50,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
                 open={sidebarOpen}
                 onClose={closeSidebar}
             />
-            <main className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300">
+            <main className="flex-1 flex flex-col h-full overflow-hidden relative">
                 <OfflineStatusBanner />
                 <AdminHeader
                     onLogout={onLogout}

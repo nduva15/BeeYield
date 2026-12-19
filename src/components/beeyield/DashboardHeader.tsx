@@ -943,4 +943,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   );
 };
 
-export default DashboardHeader;
+const MemoDashboardHeader = React.memo(DashboardHeader);
+MemoDashboardHeader.displayName = 'DashboardHeader';
+
+export default MemoDashboardHeader;

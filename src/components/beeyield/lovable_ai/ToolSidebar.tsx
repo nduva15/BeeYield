@@ -23,20 +23,18 @@ const ToolSidebar = memo(function ToolSidebar({
   activeTab?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
-  const effectiveActiveTab = optimisticTab ?? activeTab;
-  const raf1Ref = useRef<number | null>(null);
-  const raf2Ref = useRef<number | null>(null);
+  const pendingElRef = useRef<HTMLButtonElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const cancelPendingNav = useCallback(() => {
-    if (raf1Ref.current !== null) {
-      window.cancelAnimationFrame(raf1Ref.current);
-      raf1Ref.current = null;
+    if (pendingElRef.current) {
+      pendingElRef.current.removeAttribute("data-pending-active");
+      pendingElRef.current = null;
     }
-    if (raf2Ref.current !== null) {
-      window.cancelAnimationFrame(raf2Ref.current);
-      raf2Ref.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
@@ -47,10 +45,11 @@ const ToolSidebar = memo(function ToolSidebar({
   useEffect(() => cancelPendingNav, [cancelPendingNav]);
 
   useEffect(() => {
-    if (optimisticTab && activeTab && optimisticTab === activeTab) {
-      setOptimisticTab(null);
+    if (pendingElRef.current) {
+      pendingElRef.current.removeAttribute("data-pending-active");
+      pendingElRef.current = null;
     }
-  }, [activeTab, optimisticTab]);
+  }, [activeTab]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -61,10 +60,13 @@ const ToolSidebar = memo(function ToolSidebar({
   }, [groups, query]);
 
   const triggerItem = useCallback(
-    (item: ToolItem) => {
+    (item: ToolItem, buttonEl: HTMLButtonElement | null) => {
       cancelPendingNav();
-      if (item.id) {
-        setOptimisticTab(item.id);
+      // ZERO synchronous React setState inside onClick: prevents React's discrete-event SyncLane
+      // from flushing pending dashboard work inside the click handler (keeps INP < 16ms).
+      if (buttonEl) {
+        buttonEl.setAttribute("data-pending-active", "true");
+        pendingElRef.current = buttonEl;
       }
       const runTransition = () => {
         timerRef.current = null;
@@ -75,15 +77,10 @@ const ToolSidebar = memo(function ToolSidebar({
           item.onClick();
         });
       };
-      // Yield across two animation frames + macrotask so Chromium commits the pressed/active paint
-      // (INP < 32ms) before mounting the next lazy dashboard view.
       if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-        raf1Ref.current = window.requestAnimationFrame(() => {
-          raf1Ref.current = null;
-          raf2Ref.current = window.requestAnimationFrame(() => {
-            raf2Ref.current = null;
-            timerRef.current = window.setTimeout(runTransition, 0);
-          });
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = null;
+          timerRef.current = window.setTimeout(runTransition, 0);
         });
       } else {
         timerRef.current = window.setTimeout(runTransition, 0);
@@ -143,9 +140,9 @@ const ToolSidebar = memo(function ToolSidebar({
               <div className="space-y-0.5">
                 {g.items.map((item) => {
                   const isActive = Boolean(
-                    effectiveActiveTab && (
-                      item.id === effectiveActiveTab ||
-                      ((effectiveActiveTab === 'beeyield' || effectiveActiveTab === 'hives') && (item.id === 'beeyield' || item.id === 'hives'))
+                    activeTab && (
+                      item.id === activeTab ||
+                      ((activeTab === 'beeyield' || activeTab === 'hives') && (item.id === 'beeyield' || item.id === 'hives'))
                     )
                   );
 
@@ -155,10 +152,10 @@ const ToolSidebar = memo(function ToolSidebar({
                       type="button"
                       onClick={(e) => {
                         e.preventDefault();
-                        triggerItem(item);
+                        triggerItem(item, e.currentTarget);
                       }}
                       className={cn(
-                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]",
+                        "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99] data-[pending-active=true]:bg-amber-500/15 data-[pending-active=true]:text-foreground data-[pending-active=true]:font-semibold",
                         isActive
                           ? "bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/60"

@@ -99,6 +99,68 @@ const AdminDashboard: React.FC = () => {
     const [hives, setHives] = useState<any[]>([]);
     const [harvests, setHarvests] = useState<any[]>([]);
     const [activeTab, setActiveTab] = useState('overview');
+    const handleAdminTabChange = useCallback((tab: string) => {
+        startTransition(() => {
+            setActiveTab(tab);
+        });
+    }, []);
+    const navItems = useMemo(() => [
+        {
+            id: 'dashboard',
+            label: 'Dashboard',
+            icon: LayoutDashboard,
+            children: [
+                { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
+                { id: 'activity', label: 'Activity Log', icon: History },
+                { id: 'tracing', label: 'Tracing History', icon: Search },
+            ]
+        },
+        {
+            id: 'commerce',
+            label: 'Commerce',
+            icon: ShoppingBag,
+            children: [
+                { id: 'orders', label: 'Orders', icon: Package },
+                { id: 'invoices', label: 'Invoices', icon: FileText },
+                { id: 'payments', label: 'Payments', icon: CreditCard },
+                { id: 'products', label: 'Shop', icon: ShoppingBag },
+            ]
+        },
+        {
+            id: 'directory',
+            label: 'Directory',
+            icon: Database,
+            children: [
+                { id: 'farmers', label: 'Farmers', icon: Users },
+                { id: 'apiaries', label: 'Apiaries', icon: MapPin },
+                { id: 'hives', label: 'Hives', icon: Leaf },
+                { id: 'harvests', label: 'Harvests', icon: History },
+                { id: 'accounts', label: 'User Accounts', icon: Users },
+            ]
+        },
+        {
+            id: 'content',
+            label: 'Content',
+            icon: MessageSquare,
+            children: [
+                { id: 'pollination', label: 'Pollination', icon: Bug },
+                { id: 'contact', label: 'Contact', icon: MessageSquare },
+                { id: 'newsletter', label: 'Newsletter', icon: Mail },
+                { id: 'documents', label: 'Documents', icon: FileText },
+            ]
+        },
+        {
+            id: 'recruitment-group',
+            label: 'Recruitment',
+            icon: Briefcase,
+            children: [
+                { id: 'recruitment', label: 'Jobs & Applications', icon: Briefcase },
+            ]
+        },
+        { id: 'batches', label: 'Traceability Batches', icon: Database },
+        ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
+    ], [isSuperAdmin]);
     const [batchYearFilter, setBatchYearFilter] = useState('all');
     const [batchHiveFilter, setBatchHiveFilter] = useState('');
     const [occupationFilter, setOccupationFilter] = useState<'all' | 'farmer' | 'apiarist' | 'pollination'>('all');
@@ -1335,70 +1397,6 @@ const AdminDashboard: React.FC = () => {
     };
 
 
-
-    const handleAdminTabChange = useCallback((tab: string) => {
-        startTransition(() => {
-            setActiveTab(tab);
-        });
-    }, []);
-
-    const navItems = useMemo(() => [
-        {
-            id: 'dashboard',
-            label: 'Dashboard',
-            icon: LayoutDashboard,
-            children: [
-                { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-                { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
-                { id: 'activity', label: 'Activity Log', icon: History },
-                { id: 'tracing', label: 'Tracing History', icon: Search },
-            ]
-        },
-        {
-            id: 'commerce',
-            label: 'Commerce',
-            icon: ShoppingBag,
-            children: [
-                { id: 'orders', label: 'Orders', icon: Package },
-                { id: 'invoices', label: 'Invoices', icon: FileText },
-                { id: 'payments', label: 'Payments', icon: CreditCard },
-                { id: 'products', label: 'Shop', icon: ShoppingBag },
-            ]
-        },
-        {
-            id: 'directory',
-            label: 'Directory',
-            icon: Database,
-            children: [
-                { id: 'farmers', label: 'Farmers', icon: Users },
-                { id: 'apiaries', label: 'Apiaries', icon: MapPin },
-                { id: 'hives', label: 'Hives', icon: Leaf },
-                { id: 'harvests', label: 'Harvests', icon: History },
-                { id: 'accounts', label: 'User Accounts', icon: Users },
-            ]
-        },
-        {
-            id: 'content',
-            label: 'Content',
-            icon: MessageSquare,
-            children: [
-                { id: 'pollination', label: 'Pollination', icon: Bug },
-                { id: 'contact', label: 'Contact', icon: MessageSquare },
-                { id: 'newsletter', label: 'Newsletter', icon: Mail },
-                { id: 'documents', label: 'Documents', icon: FileText },
-            ]
-        },
-        {
-            id: 'recruitment-group',
-            label: 'Recruitment',
-            icon: Briefcase,
-            children: [
-                { id: 'recruitment', label: 'Jobs & Applications', icon: Briefcase },
-            ]
-        },
-        { id: 'batches', label: 'Traceability Batches', icon: Database },
-        ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
-    ], [isSuperAdmin]);
 
     return (
         <AdminLayout

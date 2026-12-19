@@ -29,6 +29,45 @@ interface AdminNavGroup {
     items: AdminNavItem[];
 }
 
+const AdminSidebarButton = memo(function AdminSidebarButton({
+    item,
+    isActive,
+    onSelect,
+}: {
+    item: AdminNavItem;
+    isActive: boolean;
+    onSelect: (id: string, buttonEl: HTMLButtonElement | null) => void;
+}) {
+    const Icon = item.icon;
+    return (
+        <button
+            type="button"
+            onClick={(e) => onSelect(item.id, e.currentTarget)}
+            className={cn(
+                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs border border-transparent transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99] data-[pending-active=true]:bg-amber-500/15 data-[pending-active=true]:border-amber-500/30 data-[pending-active=true]:text-foreground data-[pending-active=true]:font-semibold',
+                isActive
+                    ? 'bg-amber-500/15 border-amber-500/30 text-foreground font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+            )}
+        >
+            <div className="flex items-center gap-2.5 min-w-0">
+                <Icon
+                    className={cn(
+                        'w-4 h-4 flex-shrink-0',
+                        isActive ? 'text-[#f59e0b]' : 'text-[#f59e0b]/80',
+                    )}
+                />
+                <span className="truncate pointer-events-none select-none">
+                    {item.label}
+                </span>
+            </div>
+            {isActive && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b] shrink-0" />
+            )}
+        </button>
+    );
+});
+
 /**
  * BeeYield Admin vertical tool rail — matches BeeYield Tools' ToolSidebar 1:1:
  * theme-reactive `bg-sidebar` / `border-border`, live search filter, flat grouped
@@ -93,20 +132,18 @@ const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
             .filter((g) => g.items.length > 0);
     }, [groups, query]);
 
-    const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
-    const effectiveActiveTab = optimisticTab ?? activeTab;
-    const raf1Ref = useRef<number | null>(null);
-    const raf2Ref = useRef<number | null>(null);
+    const pendingElRef = useRef<HTMLButtonElement | null>(null);
+    const rafRef = useRef<number | null>(null);
     const timerRef = useRef<number | null>(null);
 
     const cancelPendingNav = useCallback(() => {
-        if (raf1Ref.current !== null) {
-            window.cancelAnimationFrame(raf1Ref.current);
-            raf1Ref.current = null;
+        if (pendingElRef.current) {
+            pendingElRef.current.removeAttribute('data-pending-active');
+            pendingElRef.current = null;
         }
-        if (raf2Ref.current !== null) {
-            window.cancelAnimationFrame(raf2Ref.current);
-            raf2Ref.current = null;
+        if (rafRef.current !== null) {
+            window.cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
         }
         if (timerRef.current !== null) {
             window.clearTimeout(timerRef.current);
@@ -117,14 +154,25 @@ const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
     useEffect(() => cancelPendingNav, [cancelPendingNav]);
 
     useEffect(() => {
-        if (optimisticTab && optimisticTab === activeTab) {
-            setOptimisticTab(null);
+        if (pendingElRef.current) {
+            pendingElRef.current.removeAttribute('data-pending-active');
+            pendingElRef.current = null;
         }
-    }, [activeTab, optimisticTab]);
+    }, [activeTab]);
 
-    const handleSelect = useCallback((id: string) => {
+    const handleSelect = useCallback((id: string, buttonEl: HTMLButtonElement | null) => {
+        if (id === activeTab && !pendingElRef.current) {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
+                onClose();
+            }
+            return;
+        }
         cancelPendingNav();
-        setOptimisticTab(id);
+        // ZERO synchronous React setState inside onClick so discrete SyncLane never flushes heavy renders
+        if (buttonEl) {
+            buttonEl.setAttribute('data-pending-active', 'true');
+            pendingElRef.current = buttonEl;
+        }
         const runTransition = () => {
             timerRef.current = null;
             startTransition(() => {
@@ -135,17 +183,14 @@ const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
             });
         };
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-            raf1Ref.current = window.requestAnimationFrame(() => {
-                raf1Ref.current = null;
-                raf2Ref.current = window.requestAnimationFrame(() => {
-                    raf2Ref.current = null;
-                    timerRef.current = window.setTimeout(runTransition, 0);
-                });
+            rafRef.current = window.requestAnimationFrame(() => {
+                rafRef.current = null;
+                timerRef.current = window.setTimeout(runTransition, 0);
             });
         } else {
             timerRef.current = window.setTimeout(runTransition, 0);
         }
-    }, [cancelPendingNav, onClose, onTabChange]);
+    }, [activeTab, cancelPendingNav, onClose, onTabChange]);
 
     return (
         <>
@@ -207,7 +252,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
                 </div>
 
                 {/* Grouped Navigation */}
-                <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-4">
+                <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-4 [contain:layout_style]">
                     {filtered.length === 0 && (
                         <p className="px-2 text-xs text-muted-foreground">
                             No section matches “{query}”.
@@ -220,35 +265,14 @@ const AdminSidebar: React.FC<AdminSidebarProps> = memo(({
                             </p>
                             <div className="space-y-0.5">
                                 {group.items.map((item) => {
-                                    const isActive = effectiveActiveTab === item.id;
-                                    const Icon = item.icon;
+                                    const isActive = activeTab === item.id;
                                     return (
-                                        <button
+                                        <AdminSidebarButton
                                             key={`${group.label}-${item.id}-${item.label}`}
-                                            type="button"
-                                            onClick={() => handleSelect(item.id)}
-                                            className={cn(
-                                                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]',
-                                                isActive
-                                                    ? 'bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs'
-                                                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-                                            )}
-                                        >
-                                            <div className="flex items-center gap-2.5 min-w-0">
-                                                <Icon
-                                                    className={cn(
-                                                        'w-4 h-4 flex-shrink-0',
-                                                        isActive ? 'text-[#f59e0b]' : 'text-[#f59e0b]/80',
-                                                    )}
-                                                />
-                                                <span className="truncate pointer-events-none select-none">
-                                                    {item.label}
-                                                </span>
-                                            </div>
-                                            {isActive && (
-                                                <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b] shrink-0" />
-                                            )}
-                                        </button>
+                                            item={item}
+                                            isActive={isActive}
+                                            onSelect={handleSelect}
+                                        />
                                     );
                                 })}
                             </div>

@@ -406,4 +406,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
     );
 };
 
-export default AdminHeader;
+const MemoAdminHeader = React.memo(AdminHeader);
+MemoAdminHeader.displayName = 'AdminHeader';
+
+export default MemoAdminHeader;
