@@ -1,44 +1,56 @@
 """
 Inbound RabbitMQ Worker (`ceba.events` -> `whatsapp.inbound.*`)
 ===============================================================
-Consumes inbound WhatsApp events from the `ceba.events` topic exchange
-(routing keys `whatsapp.inbound.*`) and runs the Track 2 image analysis
-pipeline:
-  1. Download inbound image media (unless `image_bytes` is already attached).
-  2. Decode RGB image via Pillow (lazy import) and run `OpticalQualityGate`
-     to detect `resolution_mode` (`"hd"` vs `"standard"` for <1,600 px long
-     edge), `degraded_resolution`, `varroa_egg_confidence`, and
-     `resolution_advisory`.
-  3. Run FrameSense analysis (injectable `analyzer`, defaulting to
-     `ml.beehealth_ai.beehealth.framesense.analyze_frame_sense`).
-  4. Render 3-layer annotated JPEG overlay (injectable `renderer`, defaulting
-     to `ml.beehealth_ai.beehealth.framesense_render.render_framesense_overlay`).
-  5. Build a concise EN/SW caption (<= 1,024 chars) summarizing cells, bees,
-     and issues; append the HD close-up (~30 cm) advisory when
-     `degraded_resolution` is True.
-  6. Upload rendered JPEG via `client.upload_media(..., mime_type="image/jpeg")`
-     and send via `client.send_image(to_wa_id=..., media_id=..., caption=...)`.
-  7. Fall back cleanly to `client.send_text(to_wa_id=..., body=...)` on any
-     render or upload failure so the farmer always receives a reply.
+Consumes canonical `InboundWhatsAppEvent` payloads from RabbitMQ (`ceba.events`,
+`whatsapp.inbound.#`) and supports two compatible entrypoints:
+
+  1. `process_event(event, *, now_utc=None)` (full v27.0 multimodal pipeline):
+     - Strict multi-tenant identity resolution from `wa_id` via `wa_farmer_sessions`
+       (never trusts `event["farmer_id"]` or `event["user_id"]`).
+     - Two-step SSRF-guarded media download (`WhatsAppClient.download_media`).
+     - Decompression-bomb-safe Pillow RGB decode with EXIF orientation fix.
+     - Optical quality & resolution gating (`OpticalQualityGate`: `mode_a` vs `mode_b`).
+     - FrameSense comb analysis -> 3-layer annotated JPEG overlay (`<= 1280px`, `<= 5 MB`).
+     - Overlay upload & delivery (`upload_media` + `send_image`) with honest dry-run mode
+       when WhatsApp credentials are unset.
+     - Localized EN/SW interactive summary buttons (`1..3` buttons, titles `<= 20` chars).
+     - `FrameSenseSnapshot` projection -> `DualTrackFusionEngine.evaluate(...)` ->
+       optional `ProactiveWorker.process_fusion_event(...)`.
+     - Routing for `text`, `audio` (incl. `voice`), `interactive`, and `button` messages.
+
+  2. `handle_event(routing_key, payload)` (Track 2 direct image-overlay entrypoint):
+     - Downloads inbound image media (unless `image_bytes` is already attached).
+     - Runs optical gate, analyzer, 3-layer renderer, caption builder, upload + send_image,
+       and falls back cleanly to `send_text` on render or upload failure.
 
 Design invariants:
-- `aio_pika` is imported lazily only when connecting to a live broker, matching
-  `backend/app/services/rabbitmq_publisher.py`.
+- `aio_pika` is imported lazily only when connecting to a live broker.
 - `PIL` and `numpy` are imported lazily inside image handling paths.
-- `handle_event(routing_key, payload)` is directly callable for unit tests.
 """
 
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import inspect
 import io
 import json
 import logging
+import math
 import os
+import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from app.core.config import settings
+from app.fusion.multimodal_fusion import (
+    DualTrackFusionEngine,
+    ForageSeason,
+    FrameSenseSnapshot,
+)
+from app.repositories.whatsapp_v27_repository import (
+    WhatsAppV27Repository,
+    normalize_wa_id,
+)
 from app.services.whatsapp_client import MAX_IMAGE_CAPTION_CHARS, WhatsAppClient
 
 logger = logging.getLogger("beeyield.inbound_worker")
@@ -48,11 +60,31 @@ DEFAULT_EXCHANGE_TYPE = "topic"
 DEFAULT_QUEUE_NAME = "ceba.whatsapp.inbound"
 DEFAULT_BINDING_KEY = "whatsapp.inbound.*"
 
+DEFAULT_MAX_IMAGE_BYTES = 12 * 1024 * 1024
+DEFAULT_MAX_IMAGE_PIXELS = 40_000_000
+MAX_BUTTON_TITLE_CHARS = 20
+
+_HIVE_ID_VALUE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+_HIVE_ID_TEXT_RE = re.compile(
+    r"\b([A-Z]{2,8}-H\d{1,4}|HIVE[-_\s]?\d{1,4}|H-\d{1,4})\b",
+    re.IGNORECASE,
+)
+_FOOD_STORE_KEYS = ("capped_honey", "nectar", "bee_bread_pollen")
+_IGNORED_PEST_LABELS = frozenset({"", "none", "unknown", "ok", "healthy"})
+
 
 def _import_aio_pika() -> Any:
     import aio_pika  # type: ignore[import-not-found]
 
     return aio_pika
+
+
+def _ensure_utc(dt: Optional[datetime] = None) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _extract_lang(payload: Dict[str, Any]) -> str:
@@ -69,6 +101,8 @@ def _extract_lang(payload: Dict[str, Any]) -> str:
 
 
 def _extract_field(obj: Any, *names: str, default: Any = None) -> Any:
+    if obj is None:
+        return default
     if isinstance(obj, dict):
         for name in names:
             if name in obj and obj[name] is not None:
@@ -79,6 +113,27 @@ def _extract_field(obj: Any, *names: str, default: Any = None) -> Any:
         if val is not None:
             return val
     return default
+
+
+def _to_finite_float(value: Any) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _to_nonneg_int(value: Any, default: int = 0) -> int:
+    num = _to_finite_float(value)
+    if num is None or num < 0:
+        return default
+    return int(round(num))
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
 
 
 def _extract_issues(payload: Dict[str, Any], result: Any) -> List[Dict[str, Any]]:
@@ -92,6 +147,39 @@ def _extract_issues(payload: Dict[str, Any], result: Any) -> List[Dict[str, Any]
         if isinstance(item, dict):
             out.append(item)
     return out
+
+
+def _normalize_pest_flag(issue: Any) -> Optional[str]:
+    if isinstance(issue, str):
+        raw = issue
+    else:
+        raw = _extract_field(issue, "label", "category", "type", "kind", "name", default="")
+    cleaned = re.sub(r"\s+", "_", str(raw or "").strip().lower()).strip("_")
+    if cleaned in _IGNORED_PEST_LABELS:
+        return None
+    return cleaned
+
+
+def _unpack_analyzer_output(
+    raw_output: Any,
+) -> Tuple[Any, List[Dict[str, Any]], Optional[Any]]:
+    if isinstance(raw_output, tuple):
+        if len(raw_output) >= 3:
+            fs_res, issues, mask = raw_output[0], raw_output[1], raw_output[2]
+            return fs_res, list(issues or ()), mask
+        if len(raw_output) == 2:
+            fs_res, issues = raw_output[0], raw_output[1]
+            return fs_res, list(issues or ()), None
+        if len(raw_output) == 1:
+            return raw_output[0], [], None
+        return None, [], None
+    if isinstance(raw_output, dict) and "result" in raw_output:
+        return (
+            raw_output.get("result"),
+            list(raw_output.get("issues") or ()),
+            raw_output.get("occluded_mask"),
+        )
+    return raw_output, [], None
 
 
 def _default_optical_gate_evaluate(rgb: Any) -> Any:
@@ -111,6 +199,9 @@ def _default_render_overlay(
     result: Any,
     *,
     issues: Sequence[Dict[str, Any]] = (),
+    occluded_mask: Optional[Any] = None,
+    max_dim: int = 1280,
+    quality: int = 85,
     pipeline_mode: Optional[str] = None,
 ) -> bytes:
     from ml.beehealth_ai.beehealth.framesense_render import render_framesense_overlay
@@ -119,8 +210,292 @@ def _default_render_overlay(
         rgb,
         result,
         issues=issues,
+        occluded_mask=occluded_mask,
+        max_dim=max_dim,
+        quality=quality,
         pipeline_mode=pipeline_mode,
     )
+
+
+def build_framesense_snapshot(
+    fs_result: Any,
+    *,
+    inspected_at_utc: datetime,
+    pipeline_mode: str = "mode_b",
+    issues: Sequence[Any] = (),
+    varroa_per_100_bees: Optional[float] = None,
+) -> FrameSenseSnapshot:
+    """
+    Convert a `FrameSenseResult` (or compatible dict) into a canonical
+    `FrameSenseSnapshot` for `DualTrackFusionEngine`.
+
+    Low-resolution `mode_a` photos map to `capture_mode="STANDARD"` and force
+    `varroa_per_100_bees=None` so degraded images cannot trigger Varroa alerts.
+    """
+    capture_mode = (
+        "HD_DIAGNOSTIC"
+        if str(pipeline_mode or "").strip().lower() == "mode_b"
+        else "STANDARD"
+    )
+
+    bee_boxes = list(_extract_field(fs_result, "bee_boxes", default=()) or ())
+    total_bees_raw = _extract_field(fs_result, "total_bees")
+    adult_bee_count = _to_nonneg_int(total_bees_raw, default=0)
+    if adult_bee_count == 0 and bee_boxes:
+        adult_bee_count = len(bee_boxes)
+
+    bee_coverage_pct = _to_finite_float(_extract_field(fs_result, "bee_coverage_pct"))
+    crowding_index = _to_finite_float(_extract_field(fs_result, "crowding_index"))
+
+    area_pcts_raw = _extract_field(fs_result, "area_percentages", default=None)
+    area_pcts: Dict[str, Any] = area_pcts_raw if isinstance(area_pcts_raw, dict) else {}
+
+    drone_raw = area_pcts.get("drone_brood")
+    if drone_raw is None:
+        drone_raw = _extract_field(fs_result, "drone_brood_pct")
+    drone_brood_val = _to_finite_float(drone_raw)
+    drone_brood_pct = _clamp(drone_brood_val, 0.0, 100.0) if drone_brood_val is not None else 0.0
+
+    food_stores_pct: Optional[float] = None
+    if area_pcts:
+        food_vals = [_to_finite_float(area_pcts.get(k)) for k in _FOOD_STORE_KEYS]
+        present_food = [v for v in food_vals if v is not None]
+        if present_food:
+            food_stores_pct = round(_clamp(sum(present_food), 0.0, 100.0), 2)
+    if food_stores_pct is None:
+        reserves_val = _to_finite_float(_extract_field(fs_result, "reserves_area_pct"))
+        if reserves_val is not None:
+            food_stores_pct = round(_clamp(reserves_val, 0.0, 100.0), 2)
+
+    solidity_val = _to_finite_float(_extract_field(fs_result, "brood_solidity_pct"))
+    brood_pattern_score: Optional[float] = None
+    if solidity_val is not None:
+        brood_pattern_score = round(_clamp(solidity_val / 100.0, 0.0, 1.0), 4)
+
+    queen_cells = list(_extract_field(fs_result, "queen_cells", default=()) or ())
+    queen_cup_raw = _extract_field(fs_result, "queen_cup_count")
+    queen_cups = _to_nonneg_int(queen_cup_raw, default=0)
+    if queen_cups == 0 and queen_cells:
+        queen_cups = sum(
+            1
+            for q in queen_cells
+            if str(_extract_field(q, "kind", "type", "label", default="")).strip().lower() == "queen_cup"
+        )
+
+    queen_cell_raw = _extract_field(fs_result, "queen_cell_count")
+    capped_queen_cells = _to_nonneg_int(queen_cell_raw, default=0)
+    if capped_queen_cells == 0 and queen_cells:
+        capped_queen_cells = sum(
+            1
+            for q in queen_cells
+            if str(_extract_field(q, "kind", "type", "label", default="")).strip().lower() == "queen_cell"
+        )
+
+    raw_varroa = varroa_per_100_bees
+    if raw_varroa is None:
+        raw_varroa = _extract_field(fs_result, "varroa_per_100_bees")
+    eff_varroa: Optional[float] = None
+    if capture_mode == "HD_DIAGNOSTIC":
+        v_num = _to_finite_float(raw_varroa)
+        if v_num is not None and v_num >= 0.0:
+            eff_varroa = round(v_num, 3)
+
+    pest_set = {
+        flag
+        for item in (issues or ())
+        if (flag := _normalize_pest_flag(item)) is not None
+    }
+
+    return FrameSenseSnapshot(
+        inspected_at_utc=_ensure_utc(inspected_at_utc),
+        capture_mode=capture_mode,
+        adult_bee_count=adult_bee_count,
+        bee_coverage_pct=bee_coverage_pct,
+        crowding_index=crowding_index,
+        drone_brood_pct=drone_brood_pct,
+        food_stores_pct=food_stores_pct,
+        brood_pattern_score=brood_pattern_score,
+        queen_cups=queen_cups,
+        capped_queen_cells=capped_queen_cells,
+        varroa_per_100_bees=eff_varroa,
+        pest_flags=sorted(pest_set),
+    )
+
+
+def _clean_hive_id(raw: Any) -> Optional[str]:
+    if not isinstance(raw, str):
+        return None
+    candidate = raw.strip()
+    if not candidate:
+        return None
+    if _HIVE_ID_VALUE_RE.fullmatch(candidate):
+        return candidate
+    return None
+
+
+def _extract_hive_id(
+    event: Dict[str, Any],
+    session: Dict[str, Any],
+    caption: Optional[str] = None,
+) -> Optional[str]:
+    """
+    Resolve `hive_id` from explicit event metadata, `event["hive_id"]`,
+    `session["session_state"]["active_hive_id"]`, or bounded regex in caption/text.
+    """
+    metadata = event.get("metadata") if isinstance(event.get("metadata"), dict) else {}
+    for candidate in (metadata.get("hive_id"), event.get("hive_id")):
+        cleaned = _clean_hive_id(candidate)
+        if cleaned is not None:
+            return cleaned
+
+    session_state = session.get("session_state") if isinstance(session.get("session_state"), dict) else {}
+    state_hive = _clean_hive_id(session_state.get("active_hive_id"))
+    if state_hive is not None:
+        return state_hive
+
+    for text_src in (caption, event.get("text")):
+        if not isinstance(text_src, str) or not text_src.strip():
+            continue
+        match = _HIVE_ID_TEXT_RE.search(text_src)
+        if match:
+            normalized = re.sub(r"[\s_]+", "-", match.group(1).strip().upper())
+            cleaned = _clean_hive_id(normalized)
+            if cleaned is not None:
+                return cleaned
+
+    return None
+
+
+def _decode_image_rgb(raw_bytes: bytes, max_pixels: int = DEFAULT_MAX_IMAGE_PIXELS) -> Any:
+    """
+    Decode raw image bytes to an `(H, W, 3)` uint8 RGB numpy array with
+    pre-decode pixel-count decompression bomb protection and EXIF orientation fix.
+    """
+    import numpy as np
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+        raise ValueError("Image payload is empty")
+    if max_pixels <= 0:
+        raise ValueError("max_pixels must be positive")
+
+    try:
+        with Image.open(io.BytesIO(bytes(raw_bytes))) as img:
+            width, height = img.size
+            if width <= 0 or height <= 0:
+                raise ValueError(f"Invalid image dimensions: {width}x{height}")
+            if (width * height) > max_pixels:
+                raise ValueError(
+                    f"Image pixel count ({width * height}) exceeds safety limit ({max_pixels})"
+                )
+            transposed = ImageOps.exif_transpose(img)
+            rgb_img = transposed.convert("RGB")
+            return np.asarray(rgb_img, dtype=np.uint8).copy()
+    except Image.DecompressionBombError as exc:
+        raise ValueError("Image exceeds decompression bomb pixel limit") from exc
+    except UnidentifiedImageError as exc:
+        raise ValueError("Uploaded media is not a valid image") from exc
+
+
+def _resolve_season(event: Dict[str, Any]) -> ForageSeason:
+    metadata = event.get("metadata") if isinstance(event.get("metadata"), dict) else {}
+    raw_season = metadata.get("season")
+    if isinstance(raw_season, ForageSeason):
+        return raw_season
+    if isinstance(raw_season, str):
+        key = raw_season.strip().upper()
+        try:
+            return ForageSeason(key)
+        except ValueError:
+            pass
+    return ForageSeason.TRANSITION
+
+
+def _build_overlay_caption(
+    *,
+    lang: str,
+    hive_id: Optional[str],
+    fs_result: Any,
+    issues: Sequence[Any],
+    degraded_resolution: bool,
+) -> str:
+    cells_list = list(_extract_field(fs_result, "cells", default=()) or ())
+    bees_list = list(_extract_field(fs_result, "bee_boxes", default=()) or ())
+    q_cells = _to_nonneg_int(_extract_field(fs_result, "queen_cell_count"), default=0)
+    q_cups = _to_nonneg_int(_extract_field(fs_result, "queen_cup_count"), default=0)
+    cell_count = _to_nonneg_int(_extract_field(fs_result, "total_cells_detected"), default=len(cells_list))
+    bee_count = _to_nonneg_int(_extract_field(fs_result, "total_bees"), default=len(bees_list))
+    brood_pct = _to_finite_float(_extract_field(fs_result, "brood_area_pct"))
+    reserves_pct = _to_finite_float(_extract_field(fs_result, "reserves_area_pct"))
+    issue_count = len(issues or ())
+
+    hive_label = hive_id or ("Mzinga" if lang == "sw" else "Comb")
+    brood_str = f"{brood_pct:.0f}%" if brood_pct is not None else "n/a"
+    res_str = f"{reserves_pct:.0f}%" if reserves_pct is not None else "n/a"
+
+    if lang == "sw":
+        parts = [
+            f"FrameSense ({hive_label}): Seli {cell_count:,} | Nyuki {bee_count:,}",
+            f"Watoto {brood_str} | Akiba {res_str} | Malkia {q_cells}/{q_cups} | Tatizo {issue_count}",
+        ]
+        if degraded_resolution:
+            parts.append("Picha ya kiwango cha chini (Mode A) — tuma picha kama Document/HD kwa ukaguzi wa Varroa.")
+    else:
+        parts = [
+            f"FrameSense ({hive_label}): Cells {cell_count:,} | Bees {bee_count:,}",
+            f"Brood {brood_str} | Stores {res_str} | Queen {q_cells}/{q_cups} | Issues {issue_count}",
+        ]
+        if degraded_resolution:
+            parts.append("Standard res (Mode A) — send photo as Document/HD for Varroa & egg checks.")
+
+    return " | ".join(parts)[:MAX_IMAGE_CAPTION_CHARS]
+
+
+def _build_summary_buttons(lang: str, *, mode_a: bool) -> Tuple[str, List[Dict[str, str]]]:
+    if lang == "sw":
+        if mode_a:
+            body = (
+                "Uchambuzi wa FrameSense (Mode A) umekamilika. "
+                "Kwa ukaguzi wa Varroa na mayai, tuma picha ya HD kama Document."
+            )
+            buttons = [
+                {"id": "FS_HD_GUIDE", "title": "Tuma Picha HD"[:MAX_BUTTON_TITLE_CHARS]},
+                {"id": "FS_LOG_INSPECTION", "title": "Rekodi Ukaguzi"[:MAX_BUTTON_TITLE_CHARS]},
+                {"id": "FS_ASK_CEBA", "title": "Uliza CEBA AI"[:MAX_BUTTON_TITLE_CHARS]},
+            ]
+        else:
+            body = (
+                "Uchambuzi wa FrameSense HD (Mode B) umekamilika. "
+                "Chagua hatua inayofuata hapa chini."
+            )
+            buttons = [
+                {"id": "FS_LOG_INSPECTION", "title": "Rekodi Ukaguzi"[:MAX_BUTTON_TITLE_CHARS]},
+                {"id": "FS_ASK_CEBA", "title": "Uliza CEBA AI"[:MAX_BUTTON_TITLE_CHARS]},
+                {"id": "FS_NEW_PHOTO", "title": "Tuma Nyingine"[:MAX_BUTTON_TITLE_CHARS]},
+            ]
+        return body, buttons
+
+    if mode_a:
+        body = (
+            "FrameSense Standard (Mode A) analysis complete. "
+            "For Varroa and egg checks, resend the frame photo as an HD Document."
+        )
+        buttons = [
+            {"id": "FS_HD_GUIDE", "title": "How to Send HD"[:MAX_BUTTON_TITLE_CHARS]},
+            {"id": "FS_LOG_INSPECTION", "title": "Log Inspection"[:MAX_BUTTON_TITLE_CHARS]},
+            {"id": "FS_ASK_CEBA", "title": "Ask CEBA AI"[:MAX_BUTTON_TITLE_CHARS]},
+        ]
+    else:
+        body = (
+            "FrameSense HD (Mode B) analysis complete. "
+            "Choose your next step below."
+        )
+        buttons = [
+            {"id": "FS_LOG_INSPECTION", "title": "Log Inspection"[:MAX_BUTTON_TITLE_CHARS]},
+            {"id": "FS_ASK_CEBA", "title": "Ask CEBA AI"[:MAX_BUTTON_TITLE_CHARS]},
+            {"id": "FS_NEW_PHOTO", "title": "Send Another"[:MAX_BUTTON_TITLE_CHARS]},
+        ]
+    return body, buttons
 
 
 def _build_framesense_caption(
@@ -211,16 +586,33 @@ class InboundWorker:
     def __init__(
         self,
         *,
-        client: Optional[WhatsAppClient] = None,
+        repo: Optional[Any] = None,
+        client: Optional[Any] = None,
+        fusion_engine: Optional[Any] = None,
+        proactive_worker: Optional[Any] = None,
         rabbitmq_url: Optional[str] = None,
         exchange_name: str = DEFAULT_EXCHANGE_NAME,
         queue_name: str = DEFAULT_QUEUE_NAME,
         binding_key: str = DEFAULT_BINDING_KEY,
-        optical_gate: Optional[Callable[[Any], Any]] = None,
+        optical_gate: Optional[Any] = None,
         analyzer: Optional[Callable[[Any], Any]] = None,
+        comb_analyzer: Optional[Callable[[Any], Any]] = None,
         renderer: Optional[Callable[..., bytes]] = None,
+        overlay_renderer: Optional[Callable[..., bytes]] = None,
+        text_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        audio_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        interactive_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        send_unverified_prompt: bool = False,
     ) -> None:
+        self.repo: Any = repo if repo is not None else WhatsAppV27Repository()
         self.client: Any = client if client is not None else WhatsAppClient()
+        self.fusion_engine: Any = (
+            fusion_engine
+            if fusion_engine is not None
+            else DualTrackFusionEngine(swarm_shadow_mode=True)
+        )
+        self.proactive_worker = proactive_worker
+
         env_url = settings.RABBITMQ_URL or os.getenv("RABBITMQ_URL")
         self.rabbitmq_url: Optional[str] = (
             rabbitmq_url if rabbitmq_url is not None else env_url
@@ -228,14 +620,360 @@ class InboundWorker:
         self.exchange_name = exchange_name
         self.queue_name = queue_name
         self.binding_key = binding_key
+
+        self.optical_gate = optical_gate
         self._optical_gate = optical_gate
-        self._analyzer = analyzer
-        self._renderer = renderer
+        effective_analyzer = comb_analyzer if comb_analyzer is not None else analyzer
+        self.comb_analyzer = effective_analyzer
+        self._analyzer = effective_analyzer
+        effective_renderer = overlay_renderer if overlay_renderer is not None else renderer
+        self.overlay_renderer = effective_renderer
+        self._renderer = effective_renderer
+
+        self.text_handler = text_handler
+        self.audio_handler = audio_handler
+        self.interactive_handler = interactive_handler
+        self.send_unverified_prompt = bool(send_unverified_prompt)
 
         self._connection: Any = None
         self._channel: Any = None
         self._queue: Any = None
         self._running = False
+
+    async def _evaluate_optical_gate(self, rgb: Any) -> Any:
+        gate = self._optical_gate
+        if gate is None:
+            return await _maybe_await(_default_optical_gate_evaluate(rgb))
+        if hasattr(gate, "evaluate") and callable(gate.evaluate):
+            return await _maybe_await(gate.evaluate(rgb))
+        return await _maybe_await(gate(rgb))
+
+    async def _update_wamid_status(
+        self,
+        wamid: Optional[str],
+        status: str,
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> None:
+        if not wamid or not hasattr(self.repo, "update_wamid_status"):
+            return
+        try:
+            await _maybe_await(
+                self.repo.update_wamid_status(wamid, status, now_utc=_ensure_utc(now_utc))
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed updating wamid=%s status=%s: %s",
+                wamid,
+                status,
+                type(exc).__name__,
+            )
+
+    async def _send_retry_text(self, wa_id: str, lang: str, reason: str) -> None:
+        messages = {
+            "missing_media_id": {
+                "en": "We could not find your photo attachment. Please resend the brood frame photo.",
+                "sw": "Hatukuweza kupata picha yako. Tafadhali tuma tena picha ya fremu ya sega.",
+            },
+            "download_failed": {
+                "en": "We could not download your photo right now. Please resend it in a moment.",
+                "sw": "Hatukuweza kupakua picha yako sasa hivi. Tafadhali itume tena baada ya muda mfupi.",
+            },
+            "invalid_image": {
+                "en": "That image could not be opened. Please resend a clear JPEG or PNG photo of the comb.",
+                "sw": "Picha hiyo haikuweza kufunguka. Tafadhali tuma tena picha safi ya JPEG au PNG ya sega.",
+            },
+        }
+        body = messages.get(reason, messages["download_failed"])[lang]
+        try:
+            await self.client.send_text(to_wa_id=wa_id, body=body)
+        except Exception as exc:
+            logger.warning("Failed sending retry text to wa_id=%s: %s", wa_id, type(exc).__name__)
+
+    # ------------------------------------------------------------------
+    # Entrypoint 1: Full v27.0 Canonical Event Pipeline (`process_event`)
+    # ------------------------------------------------------------------
+
+    async def process_event(
+        self,
+        event: Dict[str, Any],
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Process a single canonical `InboundWhatsAppEvent` dict safely."""
+        if not isinstance(event, dict):
+            return {"status": "invalid_event", "error": "Event must be a dict"}
+
+        now = _ensure_utc(now_utc)
+        wamid = str(event.get("wamid") or "").strip() or None
+        wa_id = normalize_wa_id(str(event.get("wa_id") or ""))
+        raw_type = str(event.get("message_type") or "").strip().lower()
+        msg_type = "audio" if raw_type == "voice" else raw_type
+
+        # MULTI-TENANT SECURITY: ALWAYS resolve verified identity strictly from `wa_id`.
+        # Never read or trust `event["farmer_id"]` or `event["user_id"]`.
+        session = await self.repo.get_session_by_wa_id(wa_id) if wa_id else None
+        if not isinstance(session, dict) or session.get("verified") is not True or not session.get("farmer_id"):
+            if self.send_unverified_prompt and wa_id:
+                try:
+                    await self.client.send_text(
+                        to_wa_id=wa_id,
+                        body=(
+                            "Please link and verify your WhatsApp number in the BeeYield app "
+                            "before submitting hive photos or commands."
+                        ),
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed sending unverified prompt to wa_id=%s: %s",
+                        wa_id,
+                        type(exc).__name__,
+                    )
+            await self._update_wamid_status(wamid, "processed", now_utc=now)
+            return {
+                "status": "unverified_sender",
+                "wamid": wamid,
+                "wa_id": wa_id,
+            }
+
+        farmer_id = str(session["farmer_id"])
+        lang = "sw" if str(session.get("preferred_language") or "en").strip().lower() == "sw" else "en"
+
+        if msg_type == "image":
+            return await self._process_image_event(
+                event=event,
+                session=session,
+                wamid=wamid,
+                wa_id=wa_id,
+                farmer_id=farmer_id,
+                lang=lang,
+                now=now,
+            )
+
+        if msg_type in ("text", "audio", "interactive", "button"):
+            handler_map = {
+                "text": self.text_handler,
+                "audio": self.audio_handler,
+                "interactive": self.interactive_handler,
+                "button": self.interactive_handler,
+            }
+            handler = handler_map[msg_type]
+            handler_result: Any = None
+            if handler is not None:
+                handler_result = await _maybe_await(handler(event, session))
+            await self._update_wamid_status(wamid, "processed", now_utc=now)
+            return {
+                "status": "processed",
+                "message_type": msg_type,
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "farmer_id": farmer_id,
+                "handler_result": handler_result,
+            }
+
+        await self._update_wamid_status(wamid, "failed", now_utc=now)
+        return {
+            "status": "unsupported_message_type",
+            "message_type": msg_type,
+            "wamid": wamid,
+            "wa_id": wa_id,
+            "farmer_id": farmer_id,
+        }
+
+    async def _process_image_event(
+        self,
+        *,
+        event: Dict[str, Any],
+        session: Dict[str, Any],
+        wamid: Optional[str],
+        wa_id: str,
+        farmer_id: str,
+        lang: str,
+        now: datetime,
+    ) -> Dict[str, Any]:
+        media = event.get("media") if isinstance(event.get("media"), dict) else {}
+        media_id = str(media.get("media_id") or "").strip()
+        if not media_id:
+            await self._send_retry_text(wa_id, lang, "missing_media_id")
+            await self._update_wamid_status(wamid, "failed", now_utc=now)
+            return {
+                "status": "missing_media_id",
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "farmer_id": farmer_id,
+            }
+
+        raw_bytes, _mime_type, err = await self.client.download_media(
+            media_id,
+            max_bytes=DEFAULT_MAX_IMAGE_BYTES,
+        )
+        if err or not raw_bytes:
+            await self._send_retry_text(wa_id, lang, "download_failed")
+            await self._update_wamid_status(wamid, "failed", now_utc=now)
+            return {
+                "status": "media_download_failed",
+                "error": err or "empty_media",
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "farmer_id": farmer_id,
+            }
+
+        try:
+            rgb = _decode_image_rgb(raw_bytes)
+        except Exception as exc:
+            await self._send_retry_text(wa_id, lang, "invalid_image")
+            await self._update_wamid_status(wamid, "failed", now_utc=now)
+            return {
+                "status": "invalid_image",
+                "error": str(exc),
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "farmer_id": farmer_id,
+            }
+
+        # Optical quality & resolution mode gate
+        optical_report = await self._evaluate_optical_gate(rgb)
+        pipeline_mode = str(_extract_field(optical_report, "pipeline_mode", default="mode_b")).strip().lower()
+        degraded_resolution = bool(
+            _extract_field(optical_report, "degraded_resolution", default=(pipeline_mode == "mode_a"))
+        )
+        resolution_mode = str(
+            _extract_field(
+                optical_report,
+                "resolution_mode",
+                default=("standard" if degraded_resolution else "hd"),
+            )
+        )
+
+        # Comb analysis
+        analyze_fn = self._analyzer or _default_analyze_frame_sense
+        raw_analysis = await _maybe_await(analyze_fn(rgb))
+        fs_result, issues, occluded_mask = _unpack_analyzer_output(raw_analysis)
+
+        # Render 3-layer composite overlay JPEG (<= 1280px, <= 5 MB)
+        render_fn = self._renderer or _default_render_overlay
+        overlay_bytes = await _maybe_await(
+            render_fn(
+                rgb,
+                fs_result,
+                issues=issues,
+                occluded_mask=occluded_mask,
+                max_dim=1280,
+                quality=85,
+                pipeline_mode=pipeline_mode,
+            )
+        )
+
+        raw_caption_text = media.get("caption") if media.get("caption") is not None else event.get("text")
+        hive_id = _extract_hive_id(
+            event,
+            session,
+            raw_caption_text if isinstance(raw_caption_text, str) else None,
+        )
+        caption = _build_overlay_caption(
+            lang=lang,
+            hive_id=hive_id,
+            fs_result=fs_result,
+            issues=issues,
+            degraded_resolution=degraded_resolution,
+        )
+
+        # Upload & send overlay image (or honest dry-run when credentials unset)
+        overlay_media_id: Optional[str] = None
+        if getattr(self.client, "access_token", None) and getattr(self.client, "phone_number_id", None):
+            filename = f"framesense_{hive_id or 'comb'}.jpg"
+            overlay_media_id = await self.client.upload_media(
+                overlay_bytes,
+                mime_type="image/jpeg",
+                filename=filename,
+            )
+            overlay_send_result = await self.client.send_image(
+                to_wa_id=wa_id,
+                media_id=overlay_media_id,
+                caption=caption,
+            )
+        else:
+            overlay_send_result = {
+                "ok": True,
+                "sent": False,
+                "dry_run": True,
+                "byte_length": len(overlay_bytes),
+                "caption": caption,
+            }
+
+        # Localized interactive summary buttons (1..3 buttons, titles <= 20 chars)
+        summary_body, summary_buttons = _build_summary_buttons(
+            lang,
+            mode_a=(pipeline_mode == "mode_a"),
+        )
+        summary_send_result = await self.client.send_interactive_buttons(
+            to_wa_id=wa_id,
+            body_text=summary_body,
+            buttons=summary_buttons,
+        )
+
+        # Build FrameSenseSnapshot for multimodal fusion
+        explicit_varroa: Optional[float] = None
+        if isinstance(raw_analysis, dict) and raw_analysis.get("varroa_per_100_bees") is not None:
+            explicit_varroa = _to_finite_float(raw_analysis.get("varroa_per_100_bees"))
+
+        snapshot = build_framesense_snapshot(
+            fs_result,
+            inspected_at_utc=now,
+            pipeline_mode=pipeline_mode,
+            issues=issues,
+            varroa_per_100_bees=explicit_varroa,
+        )
+
+        fusion_event_obj: Any = None
+        fusion_event_dict: Optional[Dict[str, Any]] = None
+        proactive_result: Optional[Dict[str, Any]] = None
+
+        if hive_id and self.fusion_engine is not None:
+            season = _resolve_season(event)
+            fusion_event_obj = self.fusion_engine.evaluate(
+                farmer_id=farmer_id,
+                hive_id=hive_id,
+                season=season,
+                framesense=snapshot,
+                now_utc=now,
+            )
+            if hasattr(fusion_event_obj, "to_contract_dict"):
+                fusion_event_dict = fusion_event_obj.to_contract_dict()
+            elif isinstance(fusion_event_obj, dict):
+                fusion_event_dict = dict(fusion_event_obj)
+
+            if self.proactive_worker is not None:
+                proactive_result = await self.proactive_worker.process_fusion_event(
+                    fusion_event_obj,
+                    wa_id=wa_id,
+                    farmer_id=farmer_id,
+                    preferred_language=lang,
+                    now_utc=now,
+                )
+
+        await self._update_wamid_status(wamid, "processed", now_utc=now)
+        return {
+            "status": "processed",
+            "wamid": wamid,
+            "wa_id": wa_id,
+            "farmer_id": farmer_id,
+            "hive_id": hive_id,
+            "pipeline_mode": pipeline_mode,
+            "resolution_mode": resolution_mode,
+            "degraded_resolution": degraded_resolution,
+            "overlay_bytes_len": len(overlay_bytes),
+            "overlay_media_id": overlay_media_id,
+            "overlay_send_result": overlay_send_result,
+            "summary_send_result": summary_send_result,
+            "framesense_snapshot": snapshot,
+            "fusion_event": fusion_event_dict,
+            "proactive_result": proactive_result,
+        }
+
+    # ------------------------------------------------------------------
+    # Entrypoint 2: Track 2 Direct Event Handler (`handle_event`)
+    # ------------------------------------------------------------------
 
     async def _fetch_image_bytes(
         self, payload: Dict[str, Any]
@@ -261,12 +999,7 @@ class InboundWorker:
 
     @staticmethod
     def _decode_rgb(image_bytes: bytes) -> Any:
-        import numpy as np
-        from PIL import Image, ImageOps
-
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            normalized = ImageOps.exif_transpose(img)
-            return np.asarray(normalized.convert("RGB"), dtype=np.uint8)
+        return _decode_image_rgb(image_bytes)
 
     async def _handle_image_event(
         self, routing_key: str, payload: Dict[str, Any]
@@ -308,9 +1041,7 @@ class InboundWorker:
                 "routing_key": routing_key,
             }
 
-        # Step 3: Optical quality gate & HD vs standard resolution detection
-        gate_fn = self._optical_gate or _default_optical_gate_evaluate
-        gate_report = await _maybe_await(gate_fn(rgb))
+        gate_report = await self._evaluate_optical_gate(rgb)
         resolution_mode = str(
             _extract_field(gate_report, "resolution_mode", default="hd")
         )
@@ -329,7 +1060,6 @@ class InboundWorker:
             default="mode_a" if degraded_resolution else "mode_b",
         )
 
-        # Step 4: FrameSense analysis (injectable for tests)
         analyze_fn = self._analyzer or _default_analyze_frame_sense
         try:
             analysis_result = await _maybe_await(analyze_fn(rgb))
@@ -357,7 +1087,6 @@ class InboundWorker:
             resolution_advisory=resolution_advisory,
         )
 
-        # Step 5: Render 3-layer overlay
         render_fn = self._renderer or _default_render_overlay
         try:
             overlay_bytes = await _maybe_await(
@@ -393,7 +1122,6 @@ class InboundWorker:
                 "caption": caption,
             }
 
-        # Step 6: Upload rendered JPEG and send image
         try:
             uploaded_media_id = await self.client.upload_media(
                 overlay_bytes, mime_type="image/jpeg"
@@ -449,6 +1177,10 @@ class InboundWorker:
             return await self._handle_image_event(key, payload or {})
         return {"status": "ignored_unsupported", "routing_key": routing_key}
 
+    # ------------------------------------------------------------------
+    # RabbitMQ Consumer Lifecycle
+    # ------------------------------------------------------------------
+
     async def _on_message(self, message: Any) -> None:
         async with message.process(requeue=False):
             routing_key = str(getattr(message, "routing_key", "") or "")
@@ -495,6 +1227,54 @@ class InboundWorker:
             self.binding_key,
         )
 
+    async def start_consuming(
+        self,
+        rabbitmq_url: str,
+        *,
+        exchange_name: str = DEFAULT_EXCHANGE_NAME,
+        queue_name: str = DEFAULT_QUEUE_NAME,
+        routing_keys: Tuple[str, ...] = ("whatsapp.inbound.#",),
+    ) -> None:
+        """
+        Consume canonical inbound WhatsApp events from RabbitMQ using lazy
+        `aio_pika` import, routing each message through `process_event`.
+        """
+        aio_pika = _import_aio_pika()
+
+        connection = await aio_pika.connect_robust(rabbitmq_url)
+        async with connection:
+            channel = await connection.channel()
+            exchange = await channel.declare_exchange(
+                exchange_name,
+                type=aio_pika.ExchangeType.TOPIC,
+                durable=True,
+            )
+            queue = await channel.declare_queue(queue_name, durable=True)
+            for key in routing_keys:
+                await queue.bind(exchange, routing_key=key)
+
+            async with queue.iterator() as queue_iter:
+                async for message in queue_iter:
+                    try:
+                        payload = json.loads(message.body.decode("utf-8"))
+                    except (UnicodeDecodeError, ValueError):
+                        logger.warning("Dropping malformed JSON inbound event")
+                        await message.nack(requeue=False)
+                        continue
+                    if not isinstance(payload, dict):
+                        logger.warning("Dropping non-object inbound event payload")
+                        await message.nack(requeue=False)
+                        continue
+                    try:
+                        await self.process_event(payload)
+                        await message.ack()
+                    except Exception as exc:
+                        logger.exception(
+                            "Unhandled error processing inbound event: %s",
+                            type(exc).__name__,
+                        )
+                        await message.nack(requeue=False)
+
     async def run_forever(self) -> None:
         await self.start()
         try:
@@ -523,4 +1303,9 @@ class InboundWorker:
             self._connection = None
 
 
-__all__ = ["InboundWorker"]
+__all__ = [
+    "InboundWorker",
+    "_decode_image_rgb",
+    "_extract_hive_id",
+    "build_framesense_snapshot",
+]
