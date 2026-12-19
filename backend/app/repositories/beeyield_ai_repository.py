@@ -292,7 +292,16 @@ async def upsert_hive_persistence_state(
             absconding_agitation_hours = EXCLUDED.absconding_agitation_hours,
             consecutive_varroa_alerts = EXCLUDED.consecutive_varroa_alerts,
             last_eval_at = EXCLUDED.last_eval_at,
-            circadian_baseline_json = EXCLUDED.circadian_baseline_json,
+            circadian_baseline_json = CASE
+                WHEN EXCLUDED.circadian_baseline_json ? '_queen_persistence'
+                    THEN EXCLUDED.circadian_baseline_json
+                WHEN hive_persistence_state.circadian_baseline_json ? '_queen_persistence'
+                    THEN EXCLUDED.circadian_baseline_json || jsonb_build_object(
+                        '_queen_persistence',
+                        hive_persistence_state.circadian_baseline_json -> '_queen_persistence'
+                    )
+                ELSE EXCLUDED.circadian_baseline_json
+            END,
             propolis_monitor_json = EXCLUDED.propolis_monitor_json,
             last_sms_by_status_json = EXCLUDED.last_sms_by_status_json,
             version = hive_persistence_state.version + 1,

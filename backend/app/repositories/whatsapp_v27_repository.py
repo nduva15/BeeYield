@@ -1436,9 +1436,11 @@ class WhatsAppV27Repository:
             return out
         except Exception as exc:
             logger.warning("Supabase save_fusion_event failed (best-effort): %s", exc)
-            out = copy.deepcopy(record)
-            out["persisted"] = False
-            return out
+            async with self._lock:
+                stored = copy.deepcopy(record)
+                stored["persisted"] = False
+                self._mem_fusion_events.append(stored)
+            return copy.deepcopy(stored)
 
     async def enqueue_officer_shadow_alert(
         self, payload: Dict[str, Any]
@@ -1518,9 +1520,11 @@ class WhatsAppV27Repository:
             logger.warning(
                 "Supabase enqueue_officer_shadow_alert failed (best-effort): %s", exc
             )
-            out = copy.deepcopy(record)
-            out["persisted"] = False
-            return out
+            async with self._lock:
+                stored = copy.deepcopy(record)
+                stored["persisted"] = False
+                self._mem_officer_shadow_alerts.append(stored)
+            return copy.deepcopy(stored)
 
     async def list_fusion_events(
         self,

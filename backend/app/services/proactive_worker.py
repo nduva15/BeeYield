@@ -271,6 +271,8 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "track": track,
             "tier": tier,
             "shadow_mode": shadow_mode,
+            "p_swarm_reproductive": float(p_swarm) if isinstance(p_swarm, (int, float)) else None,
+            "p_abscond_stress": float(p_abscond) if isinstance(p_abscond, (int, float)) else None,
             "hive_id": hive_id,
             "hive_name": str(
                 contract_payload.get("hive_name")
@@ -540,8 +542,12 @@ class ProactiveWorker:
         alert_type = str(norm["status"] or "alert").strip().lower()
         is_dual_track = bool(norm.get("is_dual_track"))
 
-        if is_dual_track and hasattr(self.repo, "save_fusion_event"):
-            await self.repo.save_fusion_event(norm["contract_payload"])
+        save_fn = getattr(self.repo, "save_fusion_event", None)
+        if callable(save_fn):
+            try:
+                await save_fn(norm["contract_payload"] if is_dual_track else norm)
+            except Exception as exc:
+                logger.warning("save_fusion_event failed (best-effort): %s", exc)
 
         canonical_severity = classify_alert_severity(norm.get("severity"))
 
@@ -552,14 +558,19 @@ class ProactiveWorker:
             return ignored
 
         if is_dual_track and norm.get("shadow_mode") is True:
-            if hasattr(self.repo, "enqueue_officer_shadow_alert"):
-                await self.repo.enqueue_officer_shadow_alert(norm["contract_payload"])
+            enqueue_fn = getattr(self.repo, "enqueue_officer_shadow_alert", None)
+            if callable(enqueue_fn):
+                try:
+                    await enqueue_fn(norm["contract_payload"])
+                except Exception as exc:
+                    logger.warning("enqueue_officer_shadow_alert failed (best-effort): %s", exc)
             return {
-                "status": "shadow_queued",
+                "status": "routed_shadow_mode",
                 "shadow_mode": True,
                 "hive_id": hive_id,
                 "track": norm.get("track"),
                 "tier": norm.get("tier"),
+                "severity": canonical_severity,
                 "event_id": norm.get("event_id"),
             }
 

@@ -699,7 +699,6 @@ def _detect_narrowband_pulses(
     )
     spectral_prominence = np.max(band_db, axis=0) - ref_median_db
     frame_prominence = np.minimum(temporal_excess, spectral_prominence)
-    max_prom = float(np.max(frame_prominence)) if frame_prominence.size else 0.0
 
     active = frame_prominence >= prominence_db
 
@@ -732,20 +731,35 @@ def _detect_narrowband_pulses(
                 active[i] = True
 
     pulse_count = 0
+    confirmed_mask = np.zeros(active.shape, dtype=bool)
     run_len = 0
-    for flag in active:
+    run_start = 0
+    for idx, flag in enumerate(active):
         if flag:
+            if run_len == 0:
+                run_start = idx
             run_len += 1
         else:
             if run_len > 0:
                 dur = run_len * hop_sec
                 if min_dur_s <= dur <= max_dur_s:
                     pulse_count += 1
+                    confirmed_mask[run_start : run_start + run_len] = True
                 run_len = 0
     if run_len > 0:
         dur = run_len * hop_sec
         if min_dur_s <= dur <= max_dur_s:
             pulse_count += 1
+            confirmed_mask[run_start : run_start + run_len] = True
+
+    if require_harmonic:
+        if np.any(confirmed_mask):
+            max_prom = float(np.max(frame_prominence[confirmed_mask]))
+        else:
+            bg_mask = frame_prominence < prominence_db
+            max_prom = float(np.max(frame_prominence[bg_mask])) if np.any(bg_mask) else 0.0
+    else:
+        max_prom = float(np.max(frame_prominence)) if frame_prominence.size else 0.0
 
     return pulse_count, max_prom
 
@@ -1157,17 +1171,23 @@ class EdgeSoundPipelineV5:
             - 1.2
         )
 
-        toot_logit = (
-            1.4 * min(feat.tooting_pulse_count, 4)
-            + 0.25 * (feat.tooting_max_prominence_db - 9.0)
-            - 2.4
-        )
+        if feat.tooting_pulse_count == 0:
+            toot_logit = -2.4
+        else:
+            toot_logit = (
+                1.4 * min(feat.tooting_pulse_count, 4)
+                + 0.25 * (feat.tooting_max_prominence_db - 9.0)
+                - 2.4
+            )
 
-        quack_logit = (
-            0.9 * min(feat.quacking_pulse_count, 6)
-            + 0.25 * (feat.quacking_max_prominence_db - 8.5)
-            - 2.6
-        )
+        if feat.quacking_pulse_count == 0:
+            quack_logit = -2.6
+        else:
+            quack_logit = (
+                0.9 * min(feat.quacking_pulse_count, 6)
+                + 0.25 * (feat.quacking_max_prominence_db - 8.5)
+                - 2.6
+            )
 
         roar_ratio_db = feat.band_250_450_db - feat.band_100_250_db
         roar_logit = 0.45 * (roar_ratio_db - 2.0) + 0.85 * (drift.roaring_z - 2.2) - 1.5

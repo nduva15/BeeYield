@@ -638,10 +638,8 @@ class MultimodalFusionEngine:
         block_tempering: Optional[Dict[str, Tuple[float, float]]] = None,
     ) -> None:
         self.fuser = fuser or BayesianLogOddsFuser()
-        self.block_tempering = (
-            dict(self.DEFAULT_BLOCK_TEMPERING)
-            if block_tempering is None
-            else dict(block_tempering)
+        self.block_tempering: Optional[Dict[str, Tuple[float, float]]] = (
+            dict(block_tempering) if block_tempering is not None else None
         )
 
     def _update_persistence(

@@ -1396,6 +1396,94 @@ def test_bayesian_fuser_balanced_prior_and_block_tempering() -> None:
     cap_prob = _sigmoid(_logit(0.05) + 2.8)
     assert res_tempered.fused_prob <= cap_prob + 1e-6
 
+    # 3. Invalid block_tempering values (NaN, inf, negative tau_g or max_abs_llr_g) MUST raise ValueError
+    ev_ac = [ModalityEvidence("ac_1", probability=0.90, quality=1.0, weight=1.0, block="acoustic")]
+    for bad_cfg in [
+        {"acoustic": (float("nan"), 2.8)},
+        {"acoustic": (0.65, -2.0)},
+        {"acoustic": (-0.1, 2.8)},
+        {"acoustic": (float("inf"), 2.8)},
+        {"acoustic": (0.65, float("nan"))},
+        {"acoustic": (0.65, float("inf"))},
+    ]:
+        with pytest.raises(ValueError, match="Invalid block_tempering"):
+            fuser.fuse(prior=0.05, evidences=ev_ac, block_tempering=bad_cfg)
+
+    # 4. Out-of-range or NaN training_prior falls back cleanly to safe_prior
+    for bad_tp in (float("nan"), -0.2, 1.5):
+        res_bad_tp = fuser.fuse(
+            prior=0.05,
+            evidences=[
+                ModalityEvidence(
+                    "bad_tp",
+                    probability=0.05,
+                    quality=1.0,
+                    weight=1.0,
+                    training_prior=bad_tp,
+                )
+            ],
+        )
+        assert res_bad_tp.fused_prob == pytest.approx(0.05, abs=1e-6)
+
+
+def test_multimodal_fusion_engine_wires_blocks_and_default_tempering() -> None:
+    from fusion.multimodal_fusion import EntranceTrafficObservation
+
+    captured_calls: list[tuple[list[ModalityEvidence], object]] = []
+
+    class _RecordingFuser(BayesianLogOddsFuser):
+        def fuse(self, prior, evidences, block_tempering=None):  # type: ignore[override]
+            captured_calls.append((list(evidences), block_tempering))
+            return super().fuse(prior, evidences, block_tempering=block_tempering)
+
+    w_nom, t_nom = _make_nominal_weight_and_thermal()
+    engine = MultimodalFusionEngine(
+        fuser=_RecordingFuser(),
+        block_tempering=MultimodalFusionEngine.DEFAULT_BLOCK_TEMPERING,
+    )
+    engine.evaluate(
+        hive_id="KBZ-BLK-01",
+        timestamp_s=1765270000.0,
+        vision=VisionObservation(
+            available=True,
+            quality_score=0.90,
+            queen_status="queen_cells_spotted",
+            queen_cell_count=2,
+            bearding_turbulence_prob=0.80,
+        ),
+        sound=SoundObservation(
+            available=True,
+            quality_score=0.90,
+            prime_swarm_500_600hz_prob=0.90,
+        ),
+        thermal=t_nom,
+        weight=w_nom,
+        state=HivePersistenceState(),
+        entrance=EntranceTrafficObservation(
+            available=True,
+            quality_score=0.90,
+            swarm_outflow_prob=0.85,
+            predator_prob=0.10,
+        ),
+    )
+
+    assert len(captured_calls) == 6
+    seen_blocks = {
+        ev.block for evs, _ in captured_calls for ev in evs
+    }
+    assert seen_blocks == {"acoustic", "vision", "plip_weight", "apisense_env", "entrance"}
+    assert all(
+        bt == MultimodalFusionEngine.DEFAULT_BLOCK_TEMPERING
+        for _, bt in captured_calls
+    )
+    assert MultimodalFusionEngine.DEFAULT_BLOCK_TEMPERING == {
+        "acoustic": (0.65, 2.8),
+        "vision": (0.60, 3.0),
+        "plip_weight": (0.85, 2.6),
+        "apisense_env": (0.80, 2.4),
+        "entrance": (0.75, 2.2),
+    }
+
 
 def test_fusion_state_store_round_trips_queen_persistence(tmp_path: Path) -> None:
     import importlib.util

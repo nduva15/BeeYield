@@ -371,3 +371,119 @@ def test_upsert_hive_persistence_state_persists_queen_anchors_in_baseline_json(
     assert qp["recent_queen_cell_count"] == 4
     assert qp["recent_queen_cell_quality"] == 0.91
 
+
+def test_upsert_preserves_existing_queen_persistence_and_extract_round_trips(
+    monkeypatch,
+) -> None:
+    import asyncio
+    import importlib.util
+    import json
+    import types
+
+    if importlib.util.find_spec("sqlalchemy") is None:
+        fake_sa = types.ModuleType("sqlalchemy")
+        fake_sa.text = lambda sql: sql  # type: ignore[attr-defined]
+        fake_sa_ext = types.ModuleType("sqlalchemy.ext")
+        fake_sa_asyncio = types.ModuleType("sqlalchemy.ext.asyncio")
+        fake_sa_asyncio.AsyncSession = object  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "sqlalchemy", fake_sa)
+        monkeypatch.setitem(sys.modules, "sqlalchemy.ext", fake_sa_ext)
+        monkeypatch.setitem(sys.modules, "sqlalchemy.ext.asyncio", fake_sa_asyncio)
+
+    from app.repositories.beeyield_ai_repository import (
+        extract_queen_persistence,
+        upsert_hive_persistence_state,
+    )
+
+    class _FakeSession:
+        def __init__(self) -> None:
+            self.captured_sql: str = ""
+            self.captured_params: dict = {}
+
+        async def execute(self, stmt, params) -> None:
+            self.captured_sql = str(stmt)
+            self.captured_params = dict(params)
+
+    existing_baseline = {
+        "band_mean": 215.0,
+        "_queen_persistence": {
+            "last_queen_confirmed_epoch_s": 1_765_260_000.0,
+            "last_queen_cell_epoch_s": 1_765_265_000.0,
+            "recent_queen_cell_count": 3,
+            "recent_queen_cell_quality": 0.87,
+        },
+    }
+    fake_session = _FakeSession()
+
+    # 1. Legacy caller omits all 4 queen kwargs -> existing _queen_persistence MUST be preserved
+    asyncio.run(
+        upsert_hive_persistence_state(
+            fake_session,  # type: ignore[arg-type]
+            hive_id="hive-queen-legacy",
+            consecutive_piping_windows=0,
+            queenless_roaring_hours=0.0,
+            low_ti_hours=0.0,
+            absconding_agitation_hours=0.0,
+            consecutive_varroa_alerts=0,
+            last_eval_epoch_s=1_765_270_000.0,
+            circadian_baseline=existing_baseline,
+        )
+    )
+    assert "EXCLUDED.circadian_baseline_json ? '_queen_persistence'" in fake_session.captured_sql
+    legacy_payload = json.loads(fake_session.captured_params["circadian_baseline_json"])
+    assert legacy_payload["band_mean"] == 215.0
+    assert extract_queen_persistence(legacy_payload) == {
+        "last_queen_confirmed_epoch_s": 1_765_260_000.0,
+        "last_queen_cell_epoch_s": 1_765_265_000.0,
+        "recent_queen_cell_count": 3,
+        "recent_queen_cell_quality": 0.87,
+    }
+
+    # 2. Partial update updates only specified field and preserves the other 3
+    asyncio.run(
+        upsert_hive_persistence_state(
+            fake_session,  # type: ignore[arg-type]
+            hive_id="hive-queen-partial",
+            consecutive_piping_windows=0,
+            queenless_roaring_hours=0.0,
+            low_ti_hours=0.0,
+            absconding_agitation_hours=0.0,
+            consecutive_varroa_alerts=0,
+            last_eval_epoch_s=1_765_271_000.0,
+            circadian_baseline=existing_baseline,
+            recent_queen_cell_count=5,
+        )
+    )
+    partial_payload = json.loads(fake_session.captured_params["circadian_baseline_json"])
+    assert extract_queen_persistence(partial_payload) == {
+        "last_queen_confirmed_epoch_s": 1_765_260_000.0,
+        "last_queen_cell_epoch_s": 1_765_265_000.0,
+        "recent_queen_cell_count": 5,
+        "recent_queen_cell_quality": 0.87,
+    }
+
+    # 3. extract_queen_persistence handles None, empty, bool, NaN, and out-of-range safely
+    empty = {
+        "last_queen_confirmed_epoch_s": None,
+        "last_queen_cell_epoch_s": None,
+        "recent_queen_cell_count": 0,
+        "recent_queen_cell_quality": 0.0,
+    }
+    assert extract_queen_persistence(None) == empty
+    assert extract_queen_persistence({}) == empty
+    assert extract_queen_persistence(
+        {
+            "_queen_persistence": {
+                "last_queen_confirmed_epoch_s": float("nan"),
+                "last_queen_cell_epoch_s": True,
+                "recent_queen_cell_count": True,
+                "recent_queen_cell_quality": 1.75,
+            }
+        }
+    ) == {
+        "last_queen_confirmed_epoch_s": None,
+        "last_queen_cell_epoch_s": None,
+        "recent_queen_cell_count": 0,
+        "recent_queen_cell_quality": 1.0,
+    }
+
