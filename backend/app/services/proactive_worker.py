@@ -19,6 +19,7 @@ from dataclasses import is_dataclass
 from datetime import datetime, timedelta, timezone
 import logging
 import math
+import re
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 logger = logging.getLogger("beeyield.proactive_worker")
@@ -58,6 +59,26 @@ _DUAL_TRACK_TIER_MAP: Dict[str, Optional[str]] = {
     "prepare": "HIGH",
     "imminent": "CRITICAL",
 }
+
+_SHADOW_VERDICT_RE = re.compile(
+    r"^\s*(SHADOW_APPROVE|SHADOW_FALSE_POS)\s*:\s*([A-Za-z0-9._-]+)\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_shadow_verdict_token(raw_token: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Parse `SHADOW_APPROVE:<event_id>` or `SHADOW_FALSE_POS:<event_id>` callbacks."""
+    if not isinstance(raw_token, str):
+        return None
+    match = _SHADOW_VERDICT_RE.match(raw_token)
+    if not match:
+        return None
+    prefix = match.group(1).upper()
+    event_id = match.group(2).strip()
+    if not event_id:
+        return None
+    verdict = "approve" if prefix == "SHADOW_APPROVE" else "false_positive"
+    return verdict, event_id
 
 
 def _ensure_utc(dt: Optional[datetime]) -> datetime:
@@ -301,6 +322,9 @@ def _normalize_fusion_event(event: Any) -> Dict[str, Any]:
             "wa_id": contract_payload.get("wa_id"),
             "farmer_id": contract_payload.get("farmer_id"),
             "preferred_language": contract_payload.get("preferred_language"),
+            "county": contract_payload.get("county") or evidence.get("county"),
+            "hive_uuid": contract_payload.get("hive_uuid"),
+            "apiary_id": contract_payload.get("apiary_id"),
             "occurrence_count": contract_payload.get("occurrence_count", 1),
         }
 
@@ -625,7 +649,128 @@ class ProactiveWorker:
                     await enqueue_fn(norm["contract_payload"])
                 except Exception as exc:
                     logger.warning("enqueue_officer_shadow_alert failed (best-effort): %s", exc)
-            return {
+
+            gt_id = str(norm.get("event_id") or "")
+            officer_notified = False
+            event_type = (
+                str(norm.get("track"))
+                if norm.get("track") in ("SWARM_REPRODUCTIVE", "ABSCOND_STRESS")
+                else "SWARM_REPRODUCTIVE"
+            )
+            p_swarm = float(norm.get("p_swarm_reproductive") or 0.0)
+            p_abscond = float(norm.get("p_abscond_stress") or 0.0)
+            p_nominal = max(0.0, min(1.0, 1.0 - max(p_swarm, p_abscond)))
+            fused_prob = float(
+                norm.get("fused_probability")
+                if isinstance(norm.get("fused_probability"), (int, float))
+                else max(p_swarm, p_abscond)
+            )
+            county = norm.get("county")
+            if not county and norm.get("farmer_id") and hasattr(self.repo, "resolve_farmer_county"):
+                try:
+                    county = await self.repo.resolve_farmer_county(
+                        farmer_id=str(norm["farmer_id"]),
+                        hive_id=hive_id,
+                    )
+                except Exception as exc:
+                    logger.warning("resolve_farmer_county failed (best-effort): %s", exc)
+
+            officer: Optional[Dict[str, Any]] = None
+            if county and hasattr(self.repo, "get_active_extension_officer_for_county"):
+                try:
+                    officer = await self.repo.get_active_extension_officer_for_county(str(county))
+                except Exception as exc:
+                    logger.warning("get_active_extension_officer_for_county failed: %s", exc)
+
+            evidence_summary = _format_evidence_summary(
+                norm.get("evidence"), norm.get("fused_probability")
+            )
+            recommended_action = _sanitize_factual_text(
+                norm.get("recommended_action_en") or norm.get("recommended_action"),
+                "Inspect brood frames and confirm status",
+            )
+            recommended_action_sw = _sanitize_factual_text(
+                norm.get("recommended_action_sw") or recommended_action,
+                "Kagua fremu za watoto na uthibitishe hali",
+            )
+
+            if norm.get("farmer_id") and hasattr(self.repo, "create_swarm_ground_truth_event"):
+                try:
+                    gt_row = await self.repo.create_swarm_ground_truth_event(
+                        farmer_id=str(norm["farmer_id"]),
+                        hive_id=hive_id,
+                        hive_uuid=norm.get("hive_uuid"),
+                        apiary_id=norm.get("apiary_id"),
+                        event_type=event_type,
+                        p_swarm_reproductive=p_swarm,
+                        p_abscond_stress=p_abscond,
+                        p_nominal=p_nominal,
+                        fused_prob=fused_prob,
+                        shadow_mode=True,
+                        officer_assignment_id=(
+                            str(officer["id"]) if isinstance(officer, dict) and officer.get("id") else None
+                        ),
+                        evidence_json={
+                            "fusion_event_id": norm.get("event_id"),
+                            "hive_name": norm.get("hive_name") or hive_id,
+                            "alert_type": alert_type,
+                            "canonical_severity": canonical_severity,
+                            "evidence_summary": evidence_summary,
+                            "recommended_action": recommended_action,
+                            "recommended_action_sw": recommended_action_sw,
+                            "preferred_language": preferred_language or norm.get("preferred_language"),
+                            "fused_probability": fused_prob,
+                            "county": county,
+                            "wa_id": wa_id or norm.get("wa_id"),
+                            "raw_evidence": norm.get("evidence") or {},
+                        },
+                    )
+                    if isinstance(gt_row, dict) and gt_row.get("id"):
+                        gt_id = str(gt_row["id"])
+                except Exception as exc:
+                    logger.warning("create_swarm_ground_truth_event failed (best-effort): %s", exc)
+
+            if isinstance(officer, dict) and officer.get("whatsapp_e164") and gt_id:
+                officer_wa = str(officer["whatsapp_e164"]).strip()
+                hive_label = _sanitize_factual_text(norm.get("hive_name") or hive_id, "Hive", max_len=48)
+                officer_body = (
+                    f"Shadow Alert Review ({event_type}, {canonical_severity}) for Hive {hive_label} "
+                    f"[{county}]: {evidence_summary}. Action: {recommended_action}."
+                )[:1024]
+                officer_buttons = [
+                    {"id": f"SHADOW_APPROVE:{gt_id}", "title": "Approve & Forward"},
+                    {"id": f"SHADOW_FALSE_POS:{gt_id}", "title": "Mark False Positive"},
+                ]
+                try:
+                    send_res = await self.client.send_interactive_buttons(
+                        to_wa_id=officer_wa,
+                        body_text=officer_body,
+                        buttons=officer_buttons,
+                    )
+                    if isinstance(send_res, dict) and send_res.get("ok") is False:
+                        send_res = await self.client.send_utility_template(
+                            to_wa_id=officer_wa,
+                            template_name="ceba_hive_critical_alert",
+                            language_code="en",
+                            body_params=[
+                                hive_label,
+                                f"SHADOW {event_type}",
+                                evidence_summary,
+                                recommended_action,
+                            ],
+                            quick_reply_payloads=[
+                                f"SHADOW_APPROVE:{gt_id}",
+                                f"SHADOW_FALSE_POS:{gt_id}",
+                                "ALERT_ESCALATE",
+                            ],
+                        )
+                    officer_notified = not (
+                        isinstance(send_res, dict) and send_res.get("ok") is False
+                    )
+                except Exception as exc:
+                    logger.warning("Shadow officer dispatch failed: %s", exc)
+
+            shadow_out: Dict[str, Any] = {
                 "status": "routed_shadow_mode",
                 "shadow_mode": True,
                 "hive_id": hive_id,
@@ -634,6 +779,10 @@ class ProactiveWorker:
                 "severity": canonical_severity,
                 "event_id": norm.get("event_id"),
             }
+            if officer_notified:
+                shadow_out["officer_notified"] = True
+                shadow_out["ground_truth_event_id"] = gt_id
+            return shadow_out
 
         # Never trust wa_id or farmer_id from untrusted event payloads.
         effective_wa_id = wa_id
@@ -887,4 +1036,157 @@ class ProactiveWorker:
             "flushed": flushed,
             "briefs_sent": sent_count,
             "briefs": brief_results,
+        }
+
+    async def handle_officer_shadow_verdict(
+        self,
+        *,
+        sender_wa_id: str,
+        action_token: str,
+        officer_notes: Optional[str] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """
+        Fail-closed processing of `SHADOW_APPROVE:<event_id>` or
+        `SHADOW_FALSE_POS:<event_id>` interactive button callbacks from an
+        authorized, active county extension officer.
+        """
+        parsed = parse_shadow_verdict_token(action_token)
+        if parsed is None:
+            return {"status": "invalid_shadow_token"}
+
+        verdict, event_ref = parsed
+        now = _ensure_utc(now_utc)
+
+        if not hasattr(self.repo, "get_active_extension_officer_by_wa_id"):
+            return {"status": "unauthorized_officer", "wa_id": sender_wa_id}
+
+        officer = await self.repo.get_active_extension_officer_by_wa_id(sender_wa_id)
+        if not isinstance(officer, dict) or officer.get("active") is not True:
+            return {"status": "unauthorized_officer", "wa_id": sender_wa_id}
+
+        if not hasattr(self.repo, "get_swarm_ground_truth_event"):
+            return {"status": "shadow_event_not_found", "event_id": event_ref}
+
+        gt_event = await self.repo.get_swarm_ground_truth_event(event_ref)
+        if not isinstance(gt_event, dict):
+            return {"status": "shadow_event_not_found", "event_id": event_ref}
+
+        assigned_id = gt_event.get("officer_assignment_id")
+        if assigned_id and str(assigned_id) != str(officer.get("id") or ""):
+            return {
+                "status": "unauthorized_officer_assignment",
+                "event_id": str(gt_event.get("id") or event_ref),
+            }
+
+        if gt_event.get("status") != "pending_officer_review":
+            return {
+                "status": "already_resolved",
+                "event_id": str(gt_event.get("id") or event_ref),
+                "current_status": gt_event.get("status"),
+            }
+
+        gt_id = str(gt_event["id"])
+        officer_id = str(officer["id"]) if officer.get("id") else None
+
+        if verdict == "false_positive":
+            updated = await self.repo.resolve_swarm_ground_truth_event(
+                event_ref=gt_id,
+                status="marked_false_positive",
+                officer_assignment_id=officer_id,
+                officer_notes=officer_notes,
+                resolved_at=now,
+            )
+            try:
+                await self.client.send_text(
+                    to_wa_id=sender_wa_id,
+                    body=(
+                        f"Logged shadow alert {gt_id} for hive {gt_event.get('hive_id')} "
+                        "as false positive. Farmer notification suppressed."
+                    ),
+                )
+            except Exception as exc:
+                logger.warning("Officer ack failed: %s", exc)
+            return {
+                "status": "marked_false_positive",
+                "event_id": gt_id,
+                "hive_id": gt_event.get("hive_id"),
+                "farmer_notified": False,
+                "ground_truth_event": updated,
+            }
+
+        ev_meta = (
+            gt_event.get("evidence_json")
+            if isinstance(gt_event.get("evidence_json"), dict)
+            else {}
+        )
+        farmer_id = str(gt_event.get("farmer_id") or "")
+        hive_id = str(gt_event.get("hive_id") or "")
+        hive_name = str(ev_meta.get("hive_name") or hive_id)
+        alert_type = str(
+            ev_meta.get("alert_type")
+            or str(gt_event.get("event_type") or "swarm_reproductive").lower()
+        )
+        canonical_severity = str(ev_meta.get("canonical_severity") or "HIGH")
+        evidence_summary = str(
+            ev_meta.get("evidence_summary")
+            or f"confidence {round(float(gt_event.get('fused_prob') or 0.0) * 100)} pct"
+        )
+        pref_lang = ev_meta.get("preferred_language")
+
+        session = await self._resolve_verified_session(
+            hive_id=hive_id,
+            wa_id=ev_meta.get("wa_id"),
+            farmer_id=farmer_id or None,
+        )
+        lang = self._template_lang(session or {}, pref_lang) if session else "en"
+        recommended_action = str(
+            (ev_meta.get("recommended_action_sw") if lang == "sw" else None)
+            or ev_meta.get("recommended_action")
+            or "Inspect brood frames and confirm status"
+        )
+
+        dispatch_result: Dict[str, Any]
+        if session is not None:
+            dispatch_result = await self._dispatch_alert_payload(
+                session=session,
+                hive_id=hive_id,
+                hive_name=hive_name,
+                alert_type=alert_type,
+                canonical_severity=canonical_severity,
+                evidence_summary=evidence_summary,
+                recommended_action=recommended_action,
+                preferred_language=pref_lang,
+                now=now,
+            )
+        else:
+            dispatch_result = {"status": "no_verified_session", "hive_id": hive_id}
+
+        updated = await self.repo.resolve_swarm_ground_truth_event(
+            event_ref=gt_id,
+            status="approved_forwarded",
+            officer_assignment_id=officer_id,
+            officer_notes=officer_notes,
+            forwarded_to_farmer_at=now,
+            resolved_at=now,
+        )
+
+        try:
+            await self.client.send_text(
+                to_wa_id=sender_wa_id,
+                body=(
+                    f"Approved shadow alert {gt_id} for hive {hive_name}. "
+                    f"Farmer dispatch status: {dispatch_result.get('status')}."
+                ),
+            )
+        except Exception as exc:
+            logger.warning("Officer ack failed: %s", exc)
+
+        return {
+            "status": "approved_forwarded",
+            "event_id": gt_id,
+            "hive_id": hive_id,
+            "farmer_notified": dispatch_result.get("status") == "dispatched",
+            "dispatch_result": dispatch_result,
+            "ground_truth_event": updated,
         }

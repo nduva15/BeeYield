@@ -88,9 +88,12 @@ SIGNIFICANT_AUTO_EPISODE_TYPES = frozenset(
 
 _MEM_HIVE_EPISODES: Dict[str, List[Dict[str, Any]]] = {}
 _MEM_WATCHDOG_COOLDOWNS: Dict[Tuple[str, str, str], float] = {}
+_MEM_EXTENSION_OFFICERS: List[Dict[str, Any]] = []
+_MEM_SWARM_GROUND_TRUTH_EVENTS: Dict[str, Dict[str, Any]] = {}
 _MEM_MAX_USERS = 1000
 _MEM_MAX_EPISODES_PER_USER = 200
 _MEM_MAX_COOLDOWNS = 2000
+_MEM_MAX_SHADOW_EVENTS = 1000
 
 _HARDWARE_METRIC_KEYS = (
     "weight_kg",
@@ -708,6 +711,418 @@ def _is_swarm_shadow_mode() -> bool:
     )
 
 
+def _normalize_e164_for_officer(raw: Any) -> Optional[str]:
+    text = str(raw or "").strip()
+    if text.lower().startswith("whatsapp:"):
+        text = text[9:].strip()
+    cleaned = re.sub(r"[\s\-()]", "", text)
+    if (cleaned.startswith("07") or cleaned.startswith("01")) and len(cleaned) == 10 and cleaned.isdigit():
+        cleaned = "+254" + cleaned[1:]
+    elif cleaned.startswith("254") and len(cleaned) == 12 and cleaned.isdigit():
+        cleaned = "+" + cleaned
+    return cleaned if re.match(r"^\+[1-9]\d{8,14}$", cleaned) else None
+
+
+def build_shadow_officer_buttons(event_id: str) -> List[Dict[str, str]]:
+    """Build Meta WhatsApp interactive quick-reply buttons (<=20 char titles) for shadow-mode officer review."""
+    eid = str(event_id or "").strip()
+    return [
+        {"id": f"SHADOW_APPROVE:{eid}", "title": "Approve & Forward"},
+        {"id": f"SHADOW_FALSE_POS:{eid}", "title": "Mark False Positive"},
+    ]
+
+
+def _trim_mem_shadow_events() -> None:
+    if len(_MEM_SWARM_GROUND_TRUTH_EVENTS) > _MEM_MAX_SHADOW_EVENTS:
+        oldest = list(_MEM_SWARM_GROUND_TRUTH_EVENTS.keys())[: len(_MEM_SWARM_GROUND_TRUTH_EVENTS) - _MEM_MAX_SHADOW_EVENTS]
+        for k in oldest:
+            _MEM_SWARM_GROUND_TRUTH_EVENTS.pop(k, None)
+
+
+async def register_extension_officer_assignment(
+    *,
+    full_name: str,
+    county: str,
+    whatsapp_e164: str,
+    officer_user_id: Optional[str] = None,
+    active: bool = True,
+    assignment_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Register an extension officer county assignment (Supabase + bounded in-memory fallback)."""
+    phone = _normalize_e164_for_officer(whatsapp_e164)
+    if not phone:
+        raise ValueError("Valid whatsapp_e164 is required for extension officer")
+    clean_county = str(county or "").strip()
+    clean_name = str(full_name or "").strip()
+    if not clean_county or not clean_name:
+        raise ValueError("full_name and county are required")
+
+    row: Dict[str, Any] = {
+        "id": assignment_id or str(uuid.uuid4()),
+        "officer_user_id": str(officer_user_id).strip() if officer_user_id else None,
+        "full_name": clean_name[:120],
+        "county": clean_county[:80],
+        "whatsapp_e164": phone,
+        "active": bool(active),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        sc, db_data = await _sb_write_row("extension_officer_assignments", "POST", row)
+        if sc and sc < 400 and isinstance(db_data, list) and db_data:
+            row = {**row, **db_data[0]}
+    _MEM_EXTENSION_OFFICERS[:] = [
+        o for o in _MEM_EXTENSION_OFFICERS if str(o.get("id") or "") != row["id"]
+    ]
+    _MEM_EXTENSION_OFFICERS.append(dict(row))
+    return dict(row)
+
+
+async def list_active_extension_officers(county: Optional[str] = None) -> List[Dict[str, Any]]:
+    """List active county extension officer assignments from Supabase or in-memory store."""
+    county_norm = str(county or "").strip().lower()
+    rows = await _sb_get_rows("extension_officer_assignments?active=is.true&order=created_at.asc&limit=100")
+    source = rows if rows is not None else [dict(o) for o in _MEM_EXTENSION_OFFICERS if o.get("active", True)]
+    if not county_norm:
+        return [dict(o) for o in source if o.get("active", True)]
+    matched = [
+        dict(o)
+        for o in source
+        if o.get("active", True) and str(o.get("county") or "").strip().lower() == county_norm
+    ]
+    return matched
+
+
+async def find_active_extension_officer(
+    county: Optional[str] = None,
+    *,
+    whatsapp_e164: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Find an active extension officer by county or verified WhatsApp E.164 phone."""
+    officers = await list_active_extension_officers(county=county if not whatsapp_e164 else None)
+    if whatsapp_e164:
+        norm_phone = _normalize_e164_for_officer(whatsapp_e164)
+        if not norm_phone:
+            return None
+        for o in officers:
+            if _normalize_e164_for_officer(o.get("whatsapp_e164")) == norm_phone:
+                if county and str(o.get("county") or "").strip().lower() != str(county).strip().lower():
+                    continue
+                return o
+        return None
+    return officers[0] if officers else None
+
+
+def _normalize_shadow_event_type(raw_type: str) -> str:
+    low = str(raw_type or "").strip().upper()
+    if low in ("SWARM_REPRODUCTIVE", "SWARMING_RISK", "SWARM_URGENT", "CAST_SWARM_ALERT"):
+        return "SWARM_REPRODUCTIVE"
+    if low in ("ABSCOND_STRESS", "ABSCONDING_RISK"):
+        return "ABSCOND_STRESS"
+    return "ABSCOND_STRESS" if "ABSCOND" in low else "SWARM_REPRODUCTIVE"
+
+
+async def _get_swarm_ground_truth_event(event_id: str) -> Optional[Dict[str, Any]]:
+    eid = str(event_id or "").strip()
+    if not eid:
+        return None
+    rows = await _sb_get_rows(f"swarm_ground_truth_events?id=eq.{quote(eid, safe='')}&limit=1")
+    if rows:
+        return dict(rows[0])
+    mem_row = _MEM_SWARM_GROUND_TRUTH_EVENTS.get(eid)
+    return dict(mem_row) if mem_row is not None else None
+
+
+async def _update_swarm_ground_truth_event(event_id: str, patch: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    eid = str(event_id or "").strip()
+    if not eid:
+        return None
+    sb_url, sb_key = _sb_creds()
+    updated: Optional[Dict[str, Any]] = None
+    if sb_url and sb_key:
+        sc, db_data = await _sb_write_row(
+            f"swarm_ground_truth_events?id=eq.{quote(eid, safe='')}",
+            "PATCH",
+            patch,
+            prefer="return=representation",
+        )
+        if sc and sc < 400 and isinstance(db_data, list) and db_data:
+            updated = dict(db_data[0])
+    if eid in _MEM_SWARM_GROUND_TRUTH_EVENTS:
+        _MEM_SWARM_GROUND_TRUTH_EVENTS[eid] = {**_MEM_SWARM_GROUND_TRUTH_EVENTS[eid], **patch}
+        if updated is None:
+            updated = dict(_MEM_SWARM_GROUND_TRUTH_EVENTS[eid])
+    return updated
+
+
+async def route_shadow_mode_swarm_event(
+    *,
+    farmer_id: str,
+    hive_id: str,
+    hive_name: Optional[str] = None,
+    event_type: str = "SWARM_REPRODUCTIVE",
+    p_swarm_reproductive: float = 0.0,
+    p_abscond_stress: float = 0.0,
+    p_nominal: float = 0.0,
+    fused_prob: float = 0.0,
+    county: Optional[str] = None,
+    apiary_id: Optional[str] = None,
+    hive_uuid: Optional[str] = None,
+    evidence_json: Optional[Dict[str, Any]] = None,
+    farmer_message: Optional[str] = None,
+    lang: str = "en",
+) -> Dict[str, Any]:
+    """
+    Persist a shadow-mode `swarm_ground_truth_events` record and route interactive
+    Approve/False-Positive verification to the assigned active county extension officer.
+    """
+    canonical_type = _normalize_shadow_event_type(event_type)
+    display_hive = _clean_hive_name(hive_name or hive_id, fallback="Primary Hive")
+    officer = await find_active_extension_officer(county=county)
+    event_id = str(uuid.uuid4())
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    ev_payload = dict(_json_safe(evidence_json or {}) or {})
+    if county:
+        ev_payload.setdefault("county", str(county).strip())
+    ev_payload.setdefault("hive_name", display_hive)
+    if farmer_message:
+        ev_payload.setdefault("farmer_message", farmer_message[:600])
+    ev_payload.setdefault("lang", "sw" if str(lang or "en").lower().startswith("sw") else "en")
+
+    record: Dict[str, Any] = {
+        "id": event_id,
+        "farmer_id": str(farmer_id),
+        "hive_uuid": hive_uuid,
+        "hive_id": str(hive_id or display_hive),
+        "apiary_id": apiary_id,
+        "event_type": canonical_type,
+        "p_swarm_reproductive": float(p_swarm_reproductive),
+        "p_abscond_stress": float(p_abscond_stress),
+        "p_nominal": float(p_nominal),
+        "fused_prob": float(fused_prob),
+        "shadow_mode": True,
+        "status": "pending_officer_review",
+        "officer_assignment_id": officer["id"] if officer else None,
+        "officer_notes": None,
+        "evidence_json": ev_payload,
+        "forwarded_to_farmer_at": None,
+        "resolved_at": None,
+        "created_at": now_iso,
+    }
+
+    sb_url, sb_key = _sb_creds()
+    if sb_url and sb_key:
+        sc, db_data = await _sb_write_row("swarm_ground_truth_events", "POST", record)
+        if sc and sc < 400 and isinstance(db_data, list) and db_data:
+            record = {**record, **db_data[0]}
+            event_id = str(record["id"])
+
+    _MEM_SWARM_GROUND_TRUTH_EVENTS[event_id] = dict(record)
+    _trim_mem_shadow_events()
+
+    buttons = build_shadow_officer_buttons(event_id)
+    officer_delivery: Optional[Dict[str, Any]] = None
+    officer_notified = False
+    county_label = str(county or ev_payload.get("county") or "Assigned County")
+    review_body = (
+        f"🐝 *CEBA Shadow-Mode Officer Review*\n"
+        f"• *Event*: {canonical_type}\n"
+        f"• *Hive*: {display_hive} ({county_label})\n"
+        f"• *Posteriors*: Swarm={float(p_swarm_reproductive):.2f}, "
+        f"Abscond={float(p_abscond_stress):.2f}, Fused={float(fused_prob):.2f}\n"
+        f"• *Farmer Alert Held*: Pending your field verification."
+    )
+    if officer and officer.get("whatsapp_e164"):
+        try:
+            from api._whatsapp_ceba import send_whatsapp_interactive_buttons
+        except ImportError:
+            from _whatsapp_ceba import send_whatsapp_interactive_buttons  # type: ignore
+        officer_delivery = await send_whatsapp_interactive_buttons(
+            str(officer["whatsapp_e164"]),
+            review_body,
+            buttons,
+        )
+        officer_notified = bool(officer_delivery.get("ok"))
+
+    return {
+        "ok": True,
+        "shadow_mode": True,
+        "status": "pending_officer_review",
+        "event_id": event_id,
+        "event": dict(record),
+        "officer": dict(officer) if officer else None,
+        "officer_notified": officer_notified,
+        "delivery": officer_delivery,
+        "buttons": buttons,
+        "review_body": review_body,
+    }
+
+
+async def handle_shadow_mode_officer_callback(
+    sender_phone_e164: str,
+    callback_id: str,
+) -> Dict[str, Any]:
+    """
+    Fail-closed adjudication of `SHADOW_APPROVE:<event_id>` / `SHADOW_FALSE_POS:<event_id>`
+    by an active assigned county extension officer.
+    """
+    raw_cb = str(callback_id or "").strip()
+    if ":" not in raw_cb:
+        return {"ok": False, "authorized": False, "error": "Malformed shadow callback id", "reply": "Invalid shadow review action."}
+    prefix, event_id = raw_cb.split(":", 1)
+    action = prefix.strip().upper()
+    eid = event_id.strip()
+    if action not in ("SHADOW_APPROVE", "SHADOW_FALSE_POS") or not eid:
+        return {"ok": False, "authorized": False, "error": "Unsupported shadow callback action", "reply": "Unsupported shadow review action."}
+
+    sender_phone = _normalize_e164_for_officer(sender_phone_e164)
+    if not sender_phone:
+        return {
+            "ok": False,
+            "authorized": False,
+            "error": "Unauthorized sender phone",
+            "reply": "Unauthorized: invalid sender phone number.",
+        }
+
+    event = await _get_swarm_ground_truth_event(eid)
+    if not event:
+        return {
+            "ok": False,
+            "authorized": False,
+            "event_id": eid,
+            "error": "Shadow event not found",
+            "reply": "Shadow alert event not found or expired.",
+        }
+
+    ev_meta = event.get("evidence_json") if isinstance(event.get("evidence_json"), dict) else {}
+    event_county = str(ev_meta.get("county") or "").strip() or None
+    assigned_id = str(event.get("officer_assignment_id") or "").strip() or None
+
+    # Fail-closed officer verification: sender must match an active extension officer assignment
+    officer = await find_active_extension_officer(whatsapp_e164=sender_phone)
+    if not officer or not officer.get("active", True):
+        return {
+            "ok": False,
+            "authorized": False,
+            "event_id": eid,
+            "error": "Unauthorized sender: not an active extension officer",
+            "reply": "Unauthorized: only active assigned county extension officers can verify shadow alerts.",
+        }
+
+    if assigned_id and str(officer.get("id") or "") != assigned_id:
+        if not event_county or str(officer.get("county") or "").strip().lower() != event_county.lower():
+            return {
+                "ok": False,
+                "authorized": False,
+                "event_id": eid,
+                "error": "Officer not assigned to this county/event",
+                "reply": "Unauthorized: this alert is assigned to a different county extension officer.",
+            }
+    elif event_county and str(officer.get("county") or "").strip().lower() != event_county.lower():
+        return {
+            "ok": False,
+            "authorized": False,
+            "event_id": eid,
+            "error": "Officer county mismatch",
+            "reply": "Unauthorized: officer county does not match this hive's county.",
+        }
+
+    if str(event.get("status") or "") != "pending_officer_review":
+        return {
+            "ok": True,
+            "authorized": True,
+            "already_resolved": True,
+            "event_id": eid,
+            "status": event.get("status"),
+            "farmer_dispatched": False,
+            "reply": f"ℹ️ Shadow event {eid} was already resolved as '{event.get('status')}'.",
+        }
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    hive_label = _clean_hive_name(ev_meta.get("hive_name") or event.get("hive_id"), fallback="Hive")
+    ev_type = str(event.get("event_type") or "SWARM_REPRODUCTIVE")
+
+    if action == "SHADOW_FALSE_POS":
+        updated = await _update_swarm_ground_truth_event(
+            eid,
+            {
+                "status": "marked_false_positive",
+                "officer_assignment_id": officer["id"],
+                "resolved_at": now_iso,
+            },
+        )
+        return {
+            "ok": True,
+            "authorized": True,
+            "action": "marked_false_positive",
+            "event_id": eid,
+            "status": "marked_false_positive",
+            "event": updated or event,
+            "farmer_dispatched": False,
+            "reply": (
+                f"📝 Ground truth recorded: *{ev_type}* on *{hive_label}* marked as false positive. "
+                "Farmer was NOT alerted."
+            ),
+        }
+
+    # SHADOW_APPROVE:<event_id> -> mark approved_forwarded and immediately dispatch to farmer
+    farmer_id = str(event.get("farmer_id") or "").strip()
+    lang = "sw" if str(ev_meta.get("lang") or "en").lower().startswith("sw") else "en"
+    farmer_msg = str(ev_meta.get("farmer_message") or "").strip()
+    if not farmer_msg:
+        if ev_type == "SWARM_REPRODUCTIVE":
+            farmer_msg = (
+                f"{hive_label} inaonyesha dalili za kugawanyika kwa kundi (verified by officer). Kagua seli za malkia na ongeza super au gawa mzinga."
+                if lang == "sw"
+                else f"Officer-verified alert for {hive_label}: Reproductive swarming signal confirmed. Inspect queen cells and split or super today."
+            )
+        else:
+            farmer_msg = (
+                f"{hive_label} ina hatari ya kuhama kwa msongo (verified by officer). USIGAWE mzinga — kagua siafu, joto na chakula leo."
+                if lang == "sw"
+                else f"Officer-verified alert for {hive_label}: Absconding/stress risk confirmed. DO NOT split the hive — check ants, shade, and food today."
+            )
+
+    farmer_delivery = await _dispatch_watchdog_message(
+        farmer_id,
+        farmer_msg,
+        build_watchdog_buttons(hive_label),
+        category="hive_alert",
+        metadata={
+            "hive_name": hive_label,
+            "alert_types": ["swarm_reproductive_alert" if ev_type == "SWARM_REPRODUCTIVE" else "absconding_risk"],
+            "allow_swarm_template": True,
+            "bypass_shadow_mode": True,
+            "shadow_event_id": eid,
+            "verified_by_officer_id": officer["id"],
+            "lang": lang,
+        },
+    )
+    updated = await _update_swarm_ground_truth_event(
+        eid,
+        {
+            "status": "approved_forwarded",
+            "officer_assignment_id": officer["id"],
+            "forwarded_to_farmer_at": now_iso,
+            "resolved_at": now_iso,
+        },
+    )
+    return {
+        "ok": True,
+        "authorized": True,
+        "action": "approved_forwarded",
+        "event_id": eid,
+        "status": "approved_forwarded",
+        "event": updated or event,
+        "farmer_dispatched": bool(farmer_delivery.get("ok")),
+        "farmer_delivery": farmer_delivery,
+        "reply": (
+            f"✅ Approved & forwarded *{ev_type}* alert for *{hive_label}* to the farmer."
+        ),
+    }
+
+
 async def _dispatch_watchdog_message(
     user_id: str,
     body: str,
@@ -722,7 +1137,7 @@ async def _dispatch_watchdog_message(
     shadow_suppressed_types: List[str] = [
         str(t).lower() for t in (meta_dict.get("shadow_suppressed_types") or ())
     ]
-    if _is_swarm_shadow_mode() and "swarming_risk" in alert_types:
+    if _is_swarm_shadow_mode() and not meta_dict.get("bypass_shadow_mode") and "swarming_risk" in alert_types:
         non_swarm_types = [t for t in alert_types if t != "swarming_risk"]
         if not non_swarm_types:
             logger.info("Watchdog swarming_risk alert held in shadow mode for user=%s", user_id)
@@ -1325,12 +1740,14 @@ async def evaluate_colony_watchdog(
             except Exception as exc:
                 logger.warning("Auto-record episode failed: %s", exc)
 
-    # Partition alerts so shadow-mode `swarming_risk` never masks non-swarm emergencies
+    # Partition alerts so shadow-mode `swarming_risk` (and shadow-gated `absconding_risk`) never mask non-swarm emergencies
     shadow_suppressed_alerts: List[Dict[str, Any]] = []
     dispatchable_alerts: List[Dict[str, Any]] = []
+    abscond_shadow_gated = bool(tel.get("abscond_shadow_mode") or tel.get("shadow_gate_abscond"))
     if _is_swarm_shadow_mode():
         for al in active_alerts:
-            if str(al.get("alert_type") or "").lower() == "swarming_risk":
+            al_type = str(al.get("alert_type") or "").lower()
+            if al_type == "swarming_risk" or (abscond_shadow_gated and al_type == "absconding_risk"):
                 shadow_suppressed_alerts.append(al)
             else:
                 dispatchable_alerts.append(al)
@@ -1348,8 +1765,35 @@ async def evaluate_colony_watchdog(
     dispatched = False
     suppressed_quiet_hours = False
     delivery: Optional[Dict[str, Any]] = None
+    shadow_events: List[Dict[str, Any]] = []
 
     if dispatch:
+        if shadow_suppressed_alerts:
+            county_val = str(tel.get("county") or tel.get("region") or "").strip() or None
+            apiary_val = str(tel.get("apiary_id") or "").strip() or None
+            hive_uuid_val = str(tel.get("hive_uuid") or "").strip() or None
+            fused_p = float(fusion_summary.get("fused_probability") or 0.0)
+            for s_al in shadow_suppressed_alerts:
+                s_type = str(s_al.get("alert_type") or "").lower()
+                is_abscond = s_type == "absconding_risk"
+                routed = await route_shadow_mode_swarm_event(
+                    farmer_id=uid,
+                    hive_id=hive_id or hive_name,
+                    hive_name=hive_name,
+                    event_type="ABSCOND_STRESS" if is_abscond else "SWARM_REPRODUCTIVE",
+                    p_swarm_reproductive=0.0 if is_abscond else fused_p,
+                    p_abscond_stress=fused_p if is_abscond else 0.0,
+                    p_nominal=max(0.0, round(1.0 - fused_p, 4)),
+                    fused_prob=fused_p,
+                    county=county_val,
+                    apiary_id=apiary_val,
+                    hive_uuid=hive_uuid_val,
+                    evidence_json=s_al.get("metrics") if isinstance(s_al.get("metrics"), dict) else {},
+                    farmer_message=str(s_al.get("message") or ""),
+                    lang=resolved_lang,
+                )
+                shadow_events.append(routed)
+
         if shadow_suppressed_alerts and not dispatchable_alerts:
             delivery = await _dispatch_watchdog_message(
                 uid,
@@ -1364,6 +1808,9 @@ async def evaluate_colony_watchdog(
                     "lang": resolved_lang,
                 },
             )
+            if shadow_events:
+                delivery["shadow_events"] = shadow_events
+                delivery["officer_notified"] = any(e.get("officer_notified") for e in shadow_events)
             dispatched = False
         else:
             binding = await _resolve_user_channel(uid)
@@ -1386,6 +1833,9 @@ async def evaluate_colony_watchdog(
                     },
                     last_inbound_at=last_inbound_at,
                 )
+                if shadow_events and isinstance(delivery, dict):
+                    delivery["shadow_events"] = shadow_events
+                    delivery["officer_notified"] = any(e.get("officer_notified") for e in shadow_events)
                 if delivery.get("shadow_mode"):
                     dispatched = False
                 else:
@@ -1416,6 +1866,8 @@ async def evaluate_colony_watchdog(
     }
     if shadow_suppressed_types:
         result_payload["shadow_suppressed_types"] = shadow_suppressed_types
+    if shadow_events:
+        result_payload["shadow_events"] = shadow_events
     return result_payload
 
 

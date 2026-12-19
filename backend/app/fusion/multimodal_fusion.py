@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 import math
+import os
 import statistics
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import uuid
@@ -70,6 +71,29 @@ SEASONAL_PRIORS: Dict[ForageSeason, Dict[str, float]] = {
 MODALITY_LLR_CAP = 3.2
 TOTAL_LOGIT_CAP = 5.5
 VISION_DECAY_TAU_DAYS = 7.0
+
+VALID_QUEEN_CELL_TYPES = frozenset(
+    {"play_cup", "swarm_margin", "supersedure_or_emergency_face", "unknown"}
+)
+
+
+def normalize_queen_cell_type(raw_type: Optional[str]) -> str:
+    """Normalize queen-cell clinical classification to the canonical 4-value enum."""
+    val = str(raw_type or "unknown").strip().lower()
+    if val in VALID_QUEEN_CELL_TYPES:
+        return val
+    if any(tok in val for tok in ("supersed", "emergency", "face")):
+        return "supersedure_or_emergency_face"
+    if "play" in val:
+        return "play_cup"
+    if any(tok in val for tok in ("swarm", "margin", "bottom")):
+        return "swarm_margin"
+    return "unknown"
+
+
+def _default_shadow_mode_from_env() -> bool:
+    raw = os.getenv("SWARM_ALERT_SHADOW_MODE", "true").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +183,7 @@ class FrameSenseSnapshot:
     brood_pattern_score: Optional[float] = None
     queen_cups: int = 0
     capped_queen_cells: int = 0
+    queen_cell_type: str = "unknown"
     varroa_per_100_bees: Optional[float] = None
     pest_flags: List[str] = field(default_factory=list)
 
@@ -314,8 +339,12 @@ def compute_thermal_metrics(
 class DualTrackFusionEngine:
     """Bayesian log-odds fusion engine separating swarming from absconding."""
 
-    def __init__(self, swarm_shadow_mode: bool = True) -> None:
-        self.swarm_shadow_mode = swarm_shadow_mode
+    def __init__(self, swarm_shadow_mode: Optional[bool] = None) -> None:
+        self.swarm_shadow_mode = (
+            _default_shadow_mode_from_env()
+            if swarm_shadow_mode is None
+            else bool(swarm_shadow_mode)
+        )
 
     def evaluate(
         self,
@@ -433,12 +462,18 @@ class DualTrackFusionEngine:
             fs_r=fs_r,
         )
         queen_cells = framesense.capped_queen_cells if framesense is not None else 0
+        queen_cell_type = (
+            normalize_queen_cell_type(framesense.queen_cell_type)
+            if framesense is not None
+            else "unknown"
+        )
 
         action_en, action_sw = self._build_actions(
             track=track,
             tier=tier,
             queen_cells=queen_cells,
             stressors=stressors,
+            queen_cell_type=queen_cell_type,
         )
 
         evidence: Dict[str, Any] = {
@@ -507,6 +542,7 @@ class DualTrackFusionEngine:
                     "capture_mode": framesense.capture_mode,
                     "capped_queen_cells": framesense.capped_queen_cells,
                     "queen_cups": framesense.queen_cups,
+                    "queen_cell_type": queen_cell_type,
                     "drone_brood_pct": (
                         round(framesense.drone_brood_pct, 2)
                         if math.isfinite(framesense.drone_brood_pct)
@@ -700,9 +736,16 @@ class DualTrackFusionEngine:
         swarm_llr = 0.0
         abscond_llr = 0.0
 
+        q_cell_type = normalize_queen_cell_type(fs.queen_cell_type)
+
         if fs.capped_queen_cells >= 1:
-            swarm_llr += 1.75
-            abscond_llr -= 0.65
+            if q_cell_type == "supersedure_or_emergency_face":
+                abscond_llr += 0.4
+            elif q_cell_type == "play_cup":
+                swarm_llr += 0.45
+            else:
+                swarm_llr += 1.75
+                abscond_llr -= 0.65
         elif fs.queen_cups >= 2:
             swarm_llr += 0.85
 
@@ -841,14 +884,36 @@ class DualTrackFusionEngine:
         tier: AlertTier,
         queen_cells: int,
         stressors: Sequence[str],
+        queen_cell_type: str = "unknown",
     ) -> Tuple[str, str]:
         if track == RiskTrack.NORMAL:
+            if queen_cells >= 1 and queen_cell_type == "supersedure_or_emergency_face":
+                return (
+                    "Supersedure or emergency queen cells observed. DO NOT destroy/cull queen cells — "
+                    "colony may be superseding, requeening, or queenless; verify brood and eggs gently.",
+                    "Selu za malkia wa dharura au kubadilisha malkia zimeonekana. USIHARIBU selu za malkia — "
+                    "kundi huenda linabadilisha malkia au halina malkia; kagua mayai kwa uangalifu.",
+                )
             return (
                 "Colony signals are within normal operating bounds. Maintain routine monitoring.",
                 "Viashiria vya mzinga viko katika hali ya kawaida. Endelea na ufuatiliaji wa kawaida.",
             )
 
         if track == RiskTrack.SWARM_REPRODUCTIVE:
+            if queen_cell_type == "supersedure_or_emergency_face":
+                return (
+                    "Supersedure or emergency queen cells detected. DO NOT destroy/cull queen cells — "
+                    "colony may be superseding, requeening, or queenless. Confirm queen presence before splitting.",
+                    "Selu za dharura au kubadilisha malkia zimegunduliwa. USIHARIBU selu za malkia — "
+                    "kundi huenda linabadilisha malkia au halina malkia. Hakikisha malkia yupo kabla ya kugawanya.",
+                )
+            if queen_cell_type == "play_cup":
+                return (
+                    "Uncharged play cups noted without mature swarm margin cells. Monitor closely; "
+                    "DO NOT destroy/cull queen cells prematurely — expand space only if crowding rises.",
+                    "Vikombe vya awali vya malkia vimeonekana bila selu kamili za kuhama. Fuatilia kwa karibu; "
+                    "USIHARIBU selu za malkia mapema — ongeza nafasi ikiwa msongamano utaongezeka.",
+                )
             cell_note_en = (
                 f" ({queen_cells} capped queen cell(s) observed)."
                 if queen_cells >= 1

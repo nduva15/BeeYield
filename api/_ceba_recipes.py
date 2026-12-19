@@ -46,37 +46,62 @@ DEFAULT_QUICK_REPLY_BUTTONS: List[str] = [
 ]
 
 WHATSAPP_UTILITY_TEMPLATES: Dict[str, Dict[str, Any]] = {
-    "hive_critical_alert": {
-        "template_name": "hive_critical_alert",
+    "ceba_hive_critical_alert": {
+        "template_name": "ceba_hive_critical_alert",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
-    "daily_apiary_brief": {
-        "template_name": "daily_apiary_brief",
+    "ceba_daily_apiary_brief": {
+        "template_name": "ceba_daily_apiary_brief",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
-    "inspection_reminder": {
-        "template_name": "inspection_reminder",
+    "ceba_inspection_reminder": {
+        "template_name": "ceba_inspection_reminder",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
-    "harvest_readiness": {
-        "template_name": "harvest_readiness",
+    "ceba_harvest_ready": {
+        "template_name": "ceba_harvest_ready",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
-    "sensor_offline_warning": {
-        "template_name": "sensor_offline_warning",
+    "ceba_sensor_offline_warning": {
+        "template_name": "ceba_sensor_offline_warning",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
-    "media_diagnostic_alert": {
-        "template_name": "media_diagnostic_alert",
+    "ceba_media_diagnostic_alert": {
+        "template_name": "ceba_media_diagnostic_alert",
         "category": "UTILITY",
+        "kenya_rate_usd": 0.0040,
         "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
     },
 }
+
+LEGACY_TO_CANONICAL_UTILITY_TEMPLATES: Dict[str, str] = {
+    "hive_critical_alert": "ceba_hive_critical_alert",
+    "daily_apiary_brief": "ceba_daily_apiary_brief",
+    "inspection_reminder": "ceba_inspection_reminder",
+    "harvest_readiness": "ceba_harvest_ready",
+    "sensor_offline_warning": "ceba_sensor_offline_warning",
+    "media_diagnostic_alert": "ceba_media_diagnostic_alert",
+}
+
+
+def resolve_utility_template_name(template_name: str) -> str:
+    """Resolve legacy or canonical Meta Utility template names to canonical `ceba_*` names."""
+    key = (template_name or "").strip().lower()
+    if not key:
+        return ""
+    if key in WHATSAPP_UTILITY_TEMPLATES:
+        return key
+    return LEGACY_TO_CANONICAL_UTILITY_TEMPLATES.get(key, key)
 
 _FALLBACK_TZ_OFFSETS_MIN: Dict[str, int] = {
     "utc": 0,
@@ -231,7 +256,7 @@ MULTIMODAL_RECIPE_PRESETS: List[Dict[str, Any]] = [
         "action_type": "send_template",
         "action_payload": {
             "category": "hive_alert",
-            "template_name": "hive_critical_alert",
+            "template_name": "ceba_hive_critical_alert",
             "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
         },
         "cooldown_minutes": 180,
@@ -241,7 +266,7 @@ MULTIMODAL_RECIPE_PRESETS: List[Dict[str, Any]] = [
         "name": "Harvest Readiness Watch",
         "description": (
             "Fires when peak floral NDVI/bloom aligns with strong colony readiness "
-            "and dispatches the harvest_readiness Meta Utility Template."
+            "and dispatches the ceba_harvest_ready Meta Utility Template."
         ),
         "trigger_type": "forage_dearth",
         "schedule_hour": None,
@@ -253,7 +278,7 @@ MULTIMODAL_RECIPE_PRESETS: List[Dict[str, Any]] = [
         "action_type": "send_template",
         "action_payload": {
             "category": "proactive_recipe",
-            "template_name": "harvest_readiness",
+            "template_name": "ceba_harvest_ready",
             "quick_reply_buttons": list(DEFAULT_QUICK_REPLY_BUTTONS),
         },
         "cooldown_minutes": 1440,
@@ -367,6 +392,33 @@ _COND_FLOAT_KEYS = (
 _COND_INT_KEYS = ("due_within_days", "min_hourly_points")
 
 
+def _validate_jsonlogic_in_recipe(
+    cond: Dict[str, Any],
+    explicit_jl: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Validate any JsonLogic AST in `condition_json['jsonlogic']` or `jsonlogic_json`."""
+    has_cond_jl = "jsonlogic" in cond and cond["jsonlogic"] is not None
+    has_explicit_jl = explicit_jl is not None
+    if not has_cond_jl and not has_explicit_jl:
+        return None
+    try:
+        from api._ceba_jsonlogic import validate_jsonlogic
+    except ImportError:
+        from _ceba_jsonlogic import validate_jsonlogic  # type: ignore
+
+    if has_cond_jl:
+        ok, err = validate_jsonlogic(cond["jsonlogic"])
+        if not ok:
+            raise ValueError(err or "Invalid JsonLogic in condition_json")
+    if has_explicit_jl:
+        ok_exp, err_exp = validate_jsonlogic(explicit_jl)
+        if not ok_exp:
+            raise ValueError(err_exp or "Invalid jsonlogic_json")
+
+    resolved = explicit_jl if has_explicit_jl else cond.get("jsonlogic")
+    return dict(resolved) if isinstance(resolved, dict) else resolved
+
+
 def _validate_condition_json(raw_cond: Any) -> Dict[str, Any]:
     if raw_cond is None:
         return {}
@@ -385,6 +437,7 @@ def _validate_condition_json(raw_cond: Any) -> Dict[str, Any]:
             if parsed_i is None or parsed_i < 0:
                 raise ValueError(f"condition_json.{k} must be a non-negative integer")
             cleaned[k] = parsed_i
+    _validate_jsonlogic_in_recipe(cleaned)
     return cleaned
 
 
@@ -586,7 +639,7 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
     inferred_action = "escalate_agronomist" if ("agronomist" in low or "escalate" in low) else "send_template"
     if any(k in low for k in ("varroa", "brood disease", "framesense", "chalkbrood", "afb", "efb", "vision pathology")):
         action_payload.setdefault("category", "hive_alert")
-        action_payload.setdefault("template_name", "hive_critical_alert")
+        action_payload.setdefault("template_name", "ceba_hive_critical_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
         return {
             "name": raw[:80] if raw else "Vision Pathology Alert",
@@ -604,7 +657,7 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
 
     if any(k in low for k in ("swarming", "queenless", "edgesound", "acoustic anomaly", "piping", "buzz anomaly")):
         action_payload.setdefault("category", "hive_alert")
-        action_payload.setdefault("template_name", "hive_critical_alert")
+        action_payload.setdefault("template_name", "ceba_hive_critical_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
         return {
             "name": raw[:80] if raw else "Acoustic Anomaly Alert",
@@ -622,7 +675,7 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
 
     if any(k in low for k in ("media diagnostic", "hive anomaly", "multimodal")):
         action_payload.setdefault("category", "hive_alert")
-        action_payload.setdefault("template_name", "media_diagnostic_alert")
+        action_payload.setdefault("template_name", "ceba_media_diagnostic_alert")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
         return {
             "name": raw[:80] if raw else "Multimodal Diagnostic Alert",
@@ -647,7 +700,7 @@ def parse_natural_language_recipe(rule_text: str) -> Dict[str, Any]:
             "require_strong_colony": True,
         }
         action_payload.setdefault("category", "proactive_recipe")
-        action_payload.setdefault("template_name", "harvest_readiness")
+        action_payload.setdefault("template_name", "ceba_harvest_ready")
         action_payload.setdefault("quick_reply_buttons", list(DEFAULT_QUICK_REPLY_BUTTONS))
         return {
             "name": raw[:80] if raw else "Harvest Readiness Watch",
@@ -828,9 +881,8 @@ async def create_recipe(
         raise ValueError("action_payload must be a JSON object")
 
     now_iso = datetime.now(timezone.utc).isoformat()
-    jsonlogic_payload = data.get("jsonlogic_json") or parsed.get("jsonlogic_json") or (
-        validated_cond.get("jsonlogic") if isinstance(validated_cond.get("jsonlogic"), dict) else None
-    )
+    raw_explicit_jl = data.get("jsonlogic_json") if "jsonlogic_json" in data else parsed.get("jsonlogic_json")
+    jsonlogic_payload = _validate_jsonlogic_in_recipe(validated_cond, raw_explicit_jl)
     if jsonlogic_payload is not None and "jsonlogic" not in validated_cond:
         validated_cond["jsonlogic"] = jsonlogic_payload
 
@@ -935,6 +987,7 @@ async def update_recipe(
         "schedule_hour",
         "cooldown_minutes",
         "condition_json",
+        "jsonlogic_json",
         "action_payload",
         "natural_language_rule",
     ):
@@ -964,6 +1017,18 @@ async def update_recipe(
 
     if "condition_json" in clean_patch:
         clean_patch["condition_json"] = _validate_condition_json(clean_patch["condition_json"])
+
+    if "jsonlogic_json" in clean_patch:
+        if clean_patch["jsonlogic_json"] is not None:
+            validated_jl = _validate_jsonlogic_in_recipe(
+                clean_patch.get("condition_json") if isinstance(clean_patch.get("condition_json"), dict) else {},
+                clean_patch["jsonlogic_json"],
+            )
+            clean_patch["jsonlogic_json"] = validated_jl
+            if isinstance(clean_patch.get("condition_json"), dict) and "jsonlogic" not in clean_patch["condition_json"]:
+                clean_patch["condition_json"]["jsonlogic"] = validated_jl
+    elif isinstance(clean_patch.get("condition_json"), dict) and isinstance(clean_patch["condition_json"].get("jsonlogic"), dict):
+        clean_patch["jsonlogic_json"] = clean_patch["condition_json"]["jsonlogic"]
 
     if "action_payload" in clean_patch and clean_patch["action_payload"] is not None:
         if not isinstance(clean_patch["action_payload"], dict):
@@ -1217,24 +1282,25 @@ def resolve_whatsapp_utility_template(
     diag = _resolve_media_diagnostic(ctx) or {}
     diag_sev = str(diag.get("severity") or diag.get("risk_level") or "").strip().lower()
 
-    if explicit_tpl in WHATSAPP_UTILITY_TEMPLATES:
-        template_name = explicit_tpl
+    resolved_explicit = resolve_utility_template_name(explicit_tpl)
+    if resolved_explicit in WHATSAPP_UTILITY_TEMPLATES:
+        template_name = resolved_explicit
     elif slug == "harvest_readiness_watch" or run_kind == "harvest_readiness":
-        template_name = "harvest_readiness"
+        template_name = "ceba_harvest_ready"
     elif slug == "multimodal_hive_anomaly_alert":
-        template_name = "hive_critical_alert"
+        template_name = "ceba_hive_critical_alert"
     elif run_kind == "sensor_offline" or "sensor_offline" in ev_type:
-        template_name = "sensor_offline_warning"
+        template_name = "ceba_sensor_offline_warning"
     elif trigger_type in ("media_diagnostic", "vision_pathology", "acoustic_anomaly"):
-        template_name = "hive_critical_alert" if diag_sev in ("high", "critical") else "media_diagnostic_alert"
+        template_name = "ceba_hive_critical_alert" if diag_sev in ("high", "critical") else "ceba_media_diagnostic_alert"
     elif run_kind == "daily_briefing" or trigger_type == "schedule":
-        template_name = "daily_apiary_brief"
+        template_name = "ceba_daily_apiary_brief"
     elif run_kind == "task_reminder" or trigger_type == "task_due":
-        template_name = "inspection_reminder"
+        template_name = "ceba_inspection_reminder"
     elif run_kind in ("weather_alert", "forage_alert"):
-        template_name = "hive_critical_alert"
+        template_name = "ceba_hive_critical_alert"
     else:
-        template_name = "daily_apiary_brief"
+        template_name = "ceba_daily_apiary_brief"
 
     apiary_name = "Primary Apiary"
     apiaries = ctx.get("apiaries") or []
@@ -1275,6 +1341,99 @@ def resolve_whatsapp_utility_template(
     }
 
 
+def _build_jsonlogic_eval_data(
+    ctx: Dict[str, Any],
+    *,
+    due_items: Optional[List[Dict[str, Any]]] = None,
+    raw_tasks: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Assemble grounded evaluation context for JsonLogic across all 9 trigger types."""
+    wx_map = ctx.get("weatherByApiary") or {}
+    wx = next(iter(wx_map.values()), {}) if isinstance(wx_map, dict) and wx_map else {}
+    hourly = ctx.get("hourlySummary") or {}
+    ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
+    diag = _resolve_media_diagnostic(ctx) or {}
+
+    flat: Dict[str, Any] = {}
+    if wx:
+        flat.update(
+            {
+                "temp_c": wx.get("outsideTemp"),
+                "wind_kph": wx.get("outsideWind"),
+                "precip_mm": wx.get("outsidePrecipMm"),
+                "humidity_pct": wx.get("outsideHumidity"),
+                "pressure_msl_hpa": wx.get("pressureHpa"),
+                "pressure_atm": wx.get("pressureAtm"),
+                "vpd_kpa": wx.get("vpdKpa"),
+                "apiary_name": wx.get("apiaryName"),
+            }
+        )
+    if hourly:
+        flat.setdefault("temp_c", hourly.get("latestTempC"))
+        flat.setdefault("wind_kph", hourly.get("latestWindKph"))
+        flat.setdefault("precip_mm", hourly.get("latestPrecipMm"))
+        flat.setdefault("pressure_msl_hpa", hourly.get("latestPressureMslHpa"))
+        flat.setdefault("pressure_atm", hourly.get("latestPressureAtm"))
+        flat.update(
+            {
+                "ndvi": hourly.get("latestNdviForage1500m") if hourly.get("latestNdviForage1500m") is not None else hourly.get("latestNdvi"),
+                "forage_dearth_risk": hourly.get("forageDearthRisk"),
+                "bloom_stage": hourly.get("bloomStage") or hourly.get("floralBloomStage"),
+                "hourly_points_count": hourly.get("hourlyPointsCount"),
+            }
+        )
+    if diag:
+        diag_label = (
+            diag.get("label")
+            or diag.get("pathology")
+            or diag.get("anomaly")
+            or diag.get("predicted_class")
+            or diag.get("finding")
+        )
+        flat.update(
+            {
+                "pathology": diag.get("pathology") or diag_label,
+                "anomaly": diag.get("anomaly") or diag_label,
+                "label": diag_label,
+                "severity": diag.get("severity") or diag.get("risk_level"),
+                "confidence": diag.get("confidence"),
+                "modality": diag.get("modality") or diag.get("source") or diag.get("engine"),
+                "varroa_mites_per_100": diag.get("varroa_mites_per_100") if diag.get("varroa_mites_per_100") is not None else diag.get("varroa_ile_pct"),
+                "queen_cell_count": diag.get("queen_cell_count"),
+                "hive_name": diag.get("hive_code") or diag.get("hive_name") or diag.get("hive_id"),
+            }
+        )
+    if raw_tasks is not None:
+        flat["pending_tasks_count"] = len(raw_tasks)
+    if due_items is not None:
+        flat["due_tasks_count"] = len(due_items)
+        flat["tasks"] = due_items
+    flat["apiaries_count"] = len(ctx.get("apiaries") or [])
+    flat["hives_count"] = len(ctx.get("hives") or [])
+    flat["sensors_connected"] = bool(ctx.get("sensors_connected", False))
+
+    for k, v in ev.items():
+        if v is not None or k not in flat:
+            flat[k] = v
+    return flat
+
+
+def _evaluate_recipe_jsonlogic(
+    jl_rule: Dict[str, Any],
+    flat_data: Dict[str, Any],
+) -> Tuple[bool, str]:
+    """Evaluate a JsonLogic AST safely against grounded `flat_data`."""
+    try:
+        try:
+            from api._ceba_jsonlogic import evaluate_jsonlogic
+        except ImportError:
+            from _ceba_jsonlogic import evaluate_jsonlogic  # type: ignore
+        return bool(evaluate_jsonlogic(jl_rule, flat_data)), "ok"
+    except Exception as exc:
+        logger.warning("Recipe JsonLogic evaluation rejected/failed: %s", exc)
+        return False, "jsonlogic_error"
+
+
 def evaluate_recipe_against_context(
     recipe: Dict[str, Any],
     ctx: Dict[str, Any],
@@ -1291,31 +1450,71 @@ def evaluate_recipe_against_context(
     eval_hour = local_hour if local_hour is not None else now.hour
     trigger = str(recipe.get("trigger_type") or "").strip().lower()
     cond = recipe.get("condition_json") if isinstance(recipe.get("condition_json"), dict) else {}
+    raw_jl_rule = cond.get("jsonlogic") if isinstance(cond.get("jsonlogic"), dict) else recipe.get("jsonlogic_json")
+    jl_rule = raw_jl_rule if isinstance(raw_jl_rule, dict) and raw_jl_rule else None
     action_payload = recipe.get("action_payload") if isinstance(recipe.get("action_payload"), dict) else {}
     lang = "sw" if str(action_payload.get("language") or "en").lower().startswith("sw") else "en"
 
     wx_map = ctx.get("weatherByApiary") or {}
     wx = next(iter(wx_map.values()), {}) if isinstance(wx_map, dict) and wx_map else {}
     hourly = ctx.get("hourlySummary") or {}
+    ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
 
     if trigger == "schedule":
         raw_hr = recipe.get("schedule_hour")
         sched_hr = 7 if raw_hr is None else (_safe_int(raw_hr) if _safe_int(raw_hr) is not None else 7)
         if not force_schedule and sched_hr > eval_hour:
             return False, "before_schedule_hour", ""
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
         cat = str(action_payload.get("category") or "daily_briefing")
         msg = _build_briefing_text(ctx, lang=lang, category=cat)
         return True, "schedule_matched", msg
 
     if trigger == "weather_threshold":
-        temp = _safe_float(wx.get("outsideTemp") if wx.get("outsideTemp") is not None else hourly.get("latestTempC"))
-        wind = _safe_float(wx.get("outsideWind") if wx.get("outsideWind") is not None else hourly.get("latestWindKph"))
-        precip = _safe_float(wx.get("outsidePrecipMm") if wx.get("outsidePrecipMm") is not None else hourly.get("latestPrecipMm"))
-        pressure_hpa = _safe_float(wx.get("pressureHpa") if wx.get("pressureHpa") is not None else hourly.get("latestPressureMslHpa"))
-        pressure_atm = _safe_float(wx.get("pressureAtm") if wx.get("pressureAtm") is not None else hourly.get("latestPressureAtm"))
+        temp = _safe_float(wx.get("outsideTemp") if wx.get("outsideTemp") is not None else (hourly.get("latestTempC") if hourly.get("latestTempC") is not None else ev.get("temp_c")))
+        wind = _safe_float(wx.get("outsideWind") if wx.get("outsideWind") is not None else (hourly.get("latestWindKph") if hourly.get("latestWindKph") is not None else ev.get("wind_kph")))
+        precip = _safe_float(wx.get("outsidePrecipMm") if wx.get("outsidePrecipMm") is not None else (hourly.get("latestPrecipMm") if hourly.get("latestPrecipMm") is not None else ev.get("precip_mm")))
+        pressure_hpa = _safe_float(wx.get("pressureHpa") if wx.get("pressureHpa") is not None else (hourly.get("latestPressureMslHpa") if hourly.get("latestPressureMslHpa") is not None else ev.get("pressure_msl_hpa")))
+        pressure_atm = _safe_float(wx.get("pressureAtm") if wx.get("pressureAtm") is not None else (hourly.get("latestPressureAtm") if hourly.get("latestPressureAtm") is not None else ev.get("pressure_atm")))
 
         if temp is None and wind is None and precip is None and pressure_hpa is None and pressure_atm is None:
             return False, "missing_ground_truth", ""
+
+        apiary_name = wx.get("apiaryName") or (
+            (ctx.get("apiaries") or [{}])[0].get("name") if ctx.get("apiaries") else "Primary Apiary"
+        )
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
+            obs_parts: List[str] = []
+            if temp is not None:
+                obs_parts.append(f"temp {temp}°C")
+            if wind is not None:
+                obs_parts.append(f"wind {wind} km/h")
+            if precip is not None:
+                obs_parts.append(f"rain {precip} mm")
+            summary = "; ".join(obs_parts) or "JsonLogic weather condition matched"
+            if lang == "sw":
+                msg = (
+                    f"🌦️ *Tahadhari ya CEBA ({recipe.get('name', 'Hali ya Hewa')})*\n"
+                    f"• *Kiota*: {apiary_name}\n"
+                    f"• *Kipimo halisi*: {summary}\n"
+                    "• *Sensor za IoT*: Hazijaunganishwa bado."
+                )
+            else:
+                msg = (
+                    f"🌦️ *CEBA Proactive Alert — {recipe.get('name', 'Weather Watch')}*\n"
+                    f"• *Apiary*: {apiary_name}\n"
+                    f"• *Observed condition*: {summary}\n"
+                    "• *IoT Hardware Sensors*: Not linked yet (live weather grounded)."
+                )
+            return True, "jsonlogic_matched", msg
 
         reasons: List[str] = []
         w_gte = _safe_float(cond.get("wind_kph_gte"))
@@ -1359,9 +1558,6 @@ def evaluate_recipe_against_context(
         if not reasons:
             return False, "threshold_not_met", ""
 
-        apiary_name = wx.get("apiaryName") or (
-            (ctx.get("apiaries") or [{}])[0].get("name") if ctx.get("apiaries") else "Primary Apiary"
-        )
         summary = "; ".join(reasons)
         if lang == "sw":
             msg = (
@@ -1380,34 +1576,33 @@ def evaluate_recipe_against_context(
         return True, "weather_threshold_matched", msg
 
     if trigger == "forage_dearth":
-        # JsonLogic-compiled pollination / foraging rules when eventPayload or foraging telemetry is present
-        jl_rule = cond.get("jsonlogic") or recipe.get("jsonlogic_json")
-        if isinstance(jl_rule, dict) and (
-            "foraging_activity_index_lt" in cond or "crops" in cond
-        ):
-            ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
-            if ev:
-                try:
-                    try:
-                        from api._ceba_jsonlogic import evaluate_jsonlogic
-                    except ImportError:
-                        from _ceba_jsonlogic import evaluate_jsonlogic  # type: ignore
-                    flat_data = {
-                        **ev,
-                        "ndvi": ev.get("ndvi") if ev.get("ndvi") is not None else hourly.get("latestNdviForage1500m"),
-                        "bloom_stage": ev.get("bloom_stage") or hourly.get("bloomStage") or hourly.get("floralBloomStage"),
-                    }
-                    if bool(evaluate_jsonlogic(jl_rule, flat_data)):
-                        msg = (
-                            f"🌸 *CEBA Pollination Alert — {recipe.get('name', 'Pollination Watch')}*\n"
-                            f"• *Block / Crop*: {flat_data.get('block') or recipe.get('farm_block') or 'All Blocks'} ({flat_data.get('crop') or 'Bloom'})\n"
-                            f"• *Foraging Index*: {flat_data.get('foraging_activity_index', 'drop detected')}\n"
-                            "• *Action*: Check hive shade, water access, and spray schedule."
-                        )
-                        return True, "jsonlogic_matched", msg
-                    return False, "threshold_not_met", ""
-                except Exception:
-                    pass
+        # Evaluate JsonLogic rules across forage_dearth whenever `cond["jsonlogic"]` / `jsonlogic_json` is defined
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            has_forage_data = bool(ev) or any(
+                flat_data.get(k) is not None
+                for k in ("ndvi", "forage_dearth_risk", "bloom_stage", "weight_delta_24h_kg", "weight_drop_24h_kg", "foraging_activity_index")
+            )
+            if not has_forage_data:
+                return False, "missing_ground_truth", ""
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
+            if "foraging_activity_index_lt" in cond or "crops" in cond:
+                msg = (
+                    f"🌸 *CEBA Pollination Alert — {recipe.get('name', 'Pollination Watch')}*\n"
+                    f"• *Block / Crop*: {flat_data.get('block') or recipe.get('farm_block') or 'All Blocks'} ({flat_data.get('crop') or 'Bloom'})\n"
+                    f"• *Foraging Index*: {flat_data.get('foraging_activity_index', 'drop detected')}\n"
+                    "• *Action*: Check hive shade, water access, and spray schedule."
+                )
+            else:
+                msg = (
+                    f"🌿 *CEBA Forage & Colony Watch — {recipe.get('name', 'Forage Alert')}*\n"
+                    f"• *Block / NDVI*: {flat_data.get('block') or recipe.get('farm_block') or 'Apiary'} | NDVI={flat_data.get('ndvi', 'N/A')}\n"
+                    "• *Action*: Verify water troughs, forage bloom, and honey reserves.\n"
+                    "• *IoT Sensors*: Not linked yet."
+                )
+            return True, "jsonlogic_matched", msg
 
         # Harvest readiness mode (peak floral NDVI/bloom + strong colony)
         is_harvest_watch = (
@@ -1416,7 +1611,6 @@ def evaluate_recipe_against_context(
             or str(recipe.get("slug") or "").strip().lower() == "harvest_readiness_watch"
         )
         if is_harvest_watch:
-            ev = ctx.get("eventPayload") if isinstance(ctx.get("eventPayload"), dict) else {}
             ndvi = _safe_float(hourly.get("latestNdviForage1500m"))
             if ndvi is None:
                 ndvi = _safe_float(hourly.get("latestNdvi")) if hourly.get("latestNdvi") is not None else _safe_float(ev.get("ndvi"))
@@ -1486,14 +1680,12 @@ def evaluate_recipe_against_context(
         return True, "forage_dearth_matched", msg
 
     if trigger == "task_due":
-        raw_tasks = ctx.get("tasks") or ctx.get("pendingTasks") or []
+        raw_tasks = [t for t in (ctx.get("tasks") or ctx.get("pendingTasks") or []) if isinstance(t, dict)]
         within_days_parsed = _safe_int(cond.get("due_within_days"))
         within_days = within_days_parsed if within_days_parsed is not None and within_days_parsed >= 0 else 1
         cutoff = (now + timedelta(days=within_days)).date()
         due_items: List[Dict[str, Any]] = []
         for t in raw_tasks:
-            if not isinstance(t, dict):
-                continue
             if t.get("is_completed") or str(t.get("status") or "").lower() == "completed":
                 continue
             due_str = str(t.get("due_date") or "").strip()[:10]
@@ -1506,6 +1698,20 @@ def evaluate_recipe_against_context(
                     due_items.append(t)
             except ValueError:
                 due_items.append(t)
+
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx, due_items=due_items, raw_tasks=raw_tasks)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
+            titles = ", ".join(str(t.get("title") or "Task") for t in due_items[:3]) or "Scheduled task condition"
+            msg = (
+                f"📋 *CEBA Due Inspection Reminder*\n"
+                f"• *Pending due tasks ({len(due_items)})*: {titles}\n"
+                "• Reply *complete task <name>* when finished.\n"
+                "• *IoT Sensors*: Not linked yet."
+            )
+            return True, "jsonlogic_matched", msg
 
         if not due_items:
             return False, "no_due_tasks", ""
@@ -1525,41 +1731,30 @@ def evaluate_recipe_against_context(
         min_pts = min_pts_parsed if min_pts_parsed is not None and min_pts_parsed >= 0 else 1
         if pts < min_pts:
             return False, "missing_ground_truth", ""
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
         msg = _build_briefing_text(ctx, lang=lang, category="hourly_report")
         return True, "hourly_datapoint_matched", msg
 
     if trigger == "webhook_event":
-        ev = ctx.get("eventPayload")
-        if not isinstance(ev, dict) or not ev:
+        if not ev:
             return False, "no_webhook_event", ""
-        jl_rule = cond.get("jsonlogic") or recipe.get("jsonlogic_json")
-        if isinstance(jl_rule, dict):
-            try:
-                try:
-                    from api._ceba_jsonlogic import evaluate_jsonlogic
-                except ImportError:
-                    from _ceba_jsonlogic import evaluate_jsonlogic  # type: ignore
-                flat_data = {
-                    **ev,
-                    "temp_c": ev.get("temp_c") if ev.get("temp_c") is not None else wx.get("outsideTemp"),
-                    "wind_kph": ev.get("wind_kph") if ev.get("wind_kph") is not None else wx.get("outsideWind"),
-                    "precip_mm": ev.get("precip_mm") if ev.get("precip_mm") is not None else wx.get("outsidePrecipMm"),
-                    "pressure_msl_hpa": ev.get("pressure_msl_hpa") if ev.get("pressure_msl_hpa") is not None else wx.get("pressureHpa"),
-                    "pressure_atm": ev.get("pressure_atm") if ev.get("pressure_atm") is not None else wx.get("pressureAtm"),
-                    "ndvi": ev.get("ndvi") if ev.get("ndvi") is not None else hourly.get("latestNdviForage1500m"),
-                }
-                if not bool(evaluate_jsonlogic(jl_rule, flat_data)):
-                    return False, "jsonlogic_not_matched", ""
-                summary = str(ev.get("message") or ev.get("summary") or ev.get("event_type") or "JsonLogic rule matched").strip()
-                msg = (
-                    f"⚡ *CEBA Recipe Triggered — {recipe.get('name', 'Automation')}*\n"
-                    f"• *Event*: {summary}\n"
-                    f"• *Block / Hive*: {flat_data.get('block') or flat_data.get('farm_block') or recipe.get('farm_block') or 'Apiary'} / {flat_data.get('hive_name') or 'All Hives'}\n"
-                    f"• *IoT Sensors*: {'Connected' if flat_data.get('sensors_connected') else 'Not linked yet'}"
-                )
-                return True, "jsonlogic_matched", msg
-            except Exception:
-                pass
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
+            summary = str(ev.get("message") or ev.get("summary") or ev.get("event_type") or "JsonLogic rule matched").strip()
+            msg = (
+                f"⚡ *CEBA Recipe Triggered — {recipe.get('name', 'Automation')}*\n"
+                f"• *Event*: {summary}\n"
+                f"• *Block / Hive*: {flat_data.get('block') or flat_data.get('farm_block') or recipe.get('farm_block') or 'Apiary'} / {flat_data.get('hive_name') or 'All Hives'}\n"
+                f"• *IoT Sensors*: {'Connected' if flat_data.get('sensors_connected') else 'Not linked yet'}"
+            )
+            return True, "jsonlogic_matched", msg
         expected_ev = str(cond.get("event_type") or "").strip().lower()
         actual_ev = str(ev.get("event_type") or "").strip().lower()
         if expected_ev and actual_ev != expected_ev:
@@ -1595,27 +1790,33 @@ def evaluate_recipe_against_context(
         severity = str(diag.get("severity") or diag.get("risk_level") or "").strip().lower()
         confidence = diag.get("confidence")
 
-        if "min_confidence" in cond and confidence is not None:
-            try:
-                if float(confidence) < float(cond["min_confidence"]):
-                    return False, "confidence_below_threshold", ""
-            except (TypeError, ValueError):
-                pass
+        if jl_rule is not None:
+            flat_data = _build_jsonlogic_eval_data(ctx)
+            matched_jl, jl_err = _evaluate_recipe_jsonlogic(jl_rule, flat_data)
+            if not matched_jl:
+                return False, "jsonlogic_not_matched" if jl_err == "ok" else jl_err, ""
+        else:
+            if "min_confidence" in cond and confidence is not None:
+                try:
+                    if float(confidence) < float(cond["min_confidence"]):
+                        return False, "confidence_below_threshold", ""
+                except (TypeError, ValueError):
+                    pass
 
-        sev_allow = [str(s).strip().lower() for s in (cond.get("severity_in") or []) if str(s).strip()]
-        if sev_allow and (not severity or severity not in sev_allow):
-            return False, "threshold_not_met", ""
-
-        allowed_terms = [
-            str(x).strip().lower()
-            for x in [*(cond.get("pathologies") or []), *(cond.get("acoustic_anomalies") or [])]
-            if str(x).strip()
-        ]
-        if allowed_terms and label:
-            if not any(term in label or label in term for term in allowed_terms):
+            sev_allow = [str(s).strip().lower() for s in (cond.get("severity_in") or []) if str(s).strip()]
+            if sev_allow and (not severity or severity not in sev_allow):
                 return False, "threshold_not_met", ""
-        elif not label and not severity:
-            return False, "missing_ground_truth", ""
+
+            allowed_terms = [
+                str(x).strip().lower()
+                for x in [*(cond.get("pathologies") or []), *(cond.get("acoustic_anomalies") or [])]
+                if str(x).strip()
+            ]
+            if allowed_terms and label:
+                if not any(term in label or label in term for term in allowed_terms):
+                    return False, "threshold_not_met", ""
+            elif not label and not severity:
+                return False, "missing_ground_truth", ""
 
         hive_label = str(diag.get("hive_code") or diag.get("hive_name") or diag.get("hive_id") or "Primary Hive")
         engine_label = str(
@@ -1642,7 +1843,7 @@ def evaluate_recipe_against_context(
                 "• *Action*: Inspect brood/colony promptly and tap a quick reply to log inspection or review hive data.\n"
                 "• *IoT Sensors*: Not linked yet."
             )
-        return True, f"{trigger}_matched", msg
+        return True, "jsonlogic_matched" if jl_rule is not None else f"{trigger}_matched", msg
 
     return False, "unsupported_trigger", ""
 
@@ -1687,9 +1888,12 @@ def _is_critical_diagnostic_bypass(ctx: Dict[str, Any], trigger_type: str, recip
     return str(recipe.get("slug") or "").strip().lower() == "multimodal_hive_anomaly_alert"
 
 
+_PROACTIVE_DISPATCHED_STATUSES = ("sent", "sent_via_template", "dry_run")
+
+
 async def _has_proactive_dedupe(user_id: str, dedupe_key: str) -> bool:
     for row in _MEM_PROACTIVE_RUNS.get(user_id, []):
-        if row.get("dedupe_key") == dedupe_key and row.get("status") in ("sent", "dry_run"):
+        if row.get("dedupe_key") == dedupe_key and row.get("status") in _PROACTIVE_DISPATCHED_STATUSES:
             return True
     sb_url, sb_key = _sb_creds()
     if sb_url and sb_key:
@@ -1702,7 +1906,7 @@ async def _has_proactive_dedupe(user_id: str, dedupe_key: str) -> bool:
                 )
                 if resp.status_code < 400:
                     rows = resp.json()
-                    if isinstance(rows, list) and rows and rows[0].get("status") in ("sent", "dry_run"):
+                    if isinstance(rows, list) and rows and rows[0].get("status") in _PROACTIVE_DISPATCHED_STATUSES:
                         return True
         except Exception as exc:
             logger.warning("Supabase check proactive dedupe failed: %s", exc)
@@ -1714,14 +1918,14 @@ async def _count_daily_proactive_dispatches(
     day_start_utc: datetime,
     day_end_utc: datetime,
 ) -> int:
-    """Count sent/dry_run proactive dispatches for `user_id` within `[day_start_utc, day_end_utc)`."""
+    """Count sent/sent_via_template/dry_run proactive dispatches for `user_id` within `[day_start_utc, day_end_utc)`."""
     seen_keys: set[str] = set()
 
     def _collect(rows: List[Dict[str, Any]]) -> None:
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            if row.get("status") not in ("sent", "dry_run"):
+            if row.get("status") not in _PROACTIVE_DISPATCHED_STATUSES:
                 continue
             raw_ts = row.get("created_at")
             if not raw_ts:
@@ -1907,7 +2111,6 @@ async def _resolve_user_bindings_and_fallback(user_id: str) -> List[Dict[str, An
                 "quiet_hours_start": wa_settings.get("quiet_hours_start"),
                 "quiet_hours_end": wa_settings.get("quiet_hours_end"),
                 "last_inbound_at": wa_settings.get("last_inbound_at"),
-                "timezone": wa_settings.get("timezone"),
                 "timezone_offset_minutes": wa_settings.get("timezone_offset_minutes"),
             }
         ]
@@ -2104,12 +2307,12 @@ async def _send_whatsapp_utility_template(
             try:
                 mod = __import__(mod_name, fromlist=["send_whatsapp_template"])
                 if hasattr(mod, "send_whatsapp_template"):
-                    ext_sender = getattr(mod, "send_whatsapp_template")
+                    ext_sender = mod.send_whatsapp_template
                     break
             except ImportError:
                 continue
         if ext_sender is None and hasattr(wa_mod, "send_whatsapp_template"):
-            ext_sender = getattr(wa_mod, "send_whatsapp_template")
+            ext_sender = wa_mod.send_whatsapp_template
 
         if ext_sender is not None:
             try:
@@ -2143,7 +2346,7 @@ async def _send_whatsapp_utility_template(
 
         token = (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
         phone_id = str(p_info.get("phone_number_id") or "")
-        api_ver = str(p_info.get("api_version") or "v21.0")
+        api_ver = str(p_info.get("api_version") or "v27.0")
         url = f"https://graph.facebook.com/{api_ver}/{phone_id}/messages"
         components: List[Dict[str, Any]] = []
         if template_params:
@@ -2561,7 +2764,12 @@ async def run_proactive_outreach_for_user(
             delivery = await send_channel_message(ch, address, msg_text)
 
         deliv_status = str(delivery.get("status") or ("dry_run" if delivery.get("dry_run") else "failed"))
-        run_status = "sent" if deliv_status in ("sent", "delivered") else ("dry_run" if deliv_status == "dry_run" else "failed")
+        if deliv_status in ("sent", "delivered"):
+            run_status = "sent_via_template" if delivery_mode == "utility_template" else "sent"
+        elif deliv_status == "dry_run":
+            run_status = "dry_run"
+        else:
+            run_status = "failed"
 
         run_meta: Dict[str, Any] = {
             "trigger_source": trigger_source,
@@ -2595,7 +2803,7 @@ async def run_proactive_outreach_for_user(
             created_at_iso=now.isoformat(),
         )
 
-        if run_status in ("sent", "dry_run"):
+        if run_status in _PROACTIVE_DISPATCHED_STATUSES:
             dispatched += 1
             msg_cat = _map_trigger_to_msg_category(trigger_type, recipe_eval)
             msg_meta: Dict[str, Any] = {

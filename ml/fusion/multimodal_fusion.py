@@ -584,7 +584,7 @@ class BayesianLogOddsFuser:
             and math.isfinite(e.probability)
         )
         fused_logit = prior_logit
-        active: List[ModalityEvidence] = []
+        active: List[Tuple[ModalityEvidence, float]] = []
         effective_weight = 0.0
         block_llrs: Dict[str, float] = {}
         unblocked_llr = 0.0
@@ -621,7 +621,7 @@ class BayesianLogOddsFuser:
             else:
                 unblocked_llr += delta_llr
             effective_weight += ev.weight * q
-            active.append(ev)
+            active.append((ev, _sigmoid(llr_raw) if raw_source_prior is not None else p))
 
         if block_tempering is not None:
             for blk, (tau_g, max_abs_llr_g) in block_tempering.items():
@@ -645,7 +645,7 @@ class BayesianLogOddsFuser:
         fused_prob = _sigmoid(fused_logit)
 
         if len(active) >= 2:
-            probs = [min(max(e.probability, 0.0), 1.0) for e in active]
+            probs = [p_disp for _, p_disp in active]
             disagreement = float(max(probs) - min(probs))
         else:
             disagreement = 0.0
@@ -658,7 +658,7 @@ class BayesianLogOddsFuser:
 
         return BayesianFusionResult(
             fused_prob=fused_prob,
-            active_modalities=tuple(e.name for e in active),
+            active_modalities=tuple(e.name for e, _ in active),
             disagreement_score=disagreement,
             effective_weight_ratio=float(min(weight_ratio, 1.0)),
         )
@@ -1294,6 +1294,179 @@ class MultimodalFusionEngine:
             action_playbook=playbook,
         )
 
+    @staticmethod
+    def _softmax3(
+        z_nom: float, z_swarm: float, z_abscond: float
+    ) -> Tuple[float, float, float]:
+        m = max(z_nom, z_swarm, z_abscond)
+        e_nom = math.exp(z_nom - m)
+        e_swarm = math.exp(z_swarm - m)
+        e_abs = math.exp(z_abscond - m)
+        denom = e_nom + e_swarm + e_abs
+        if denom <= 0.0 or not math.isfinite(denom):
+            return 1.0, 0.0, 0.0
+        p_swarm = e_swarm / denom
+        p_abs = e_abs / denom
+        p_nom = max(0.0, 1.0 - p_swarm - p_abs)
+        return p_nom, p_swarm, p_abs
+
+    @classmethod
+    def _compute_competing_risk(
+        cls,
+        *,
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+        weight: WeightPhenology,
+        state: HivePersistenceState,
+        swarm_fusion: BayesianFusionResult,
+        cast_fusion: BayesianFusionResult,
+        dearth_fusion: BayesianFusionResult,
+        dist_fusion: BayesianFusionResult,
+        active_queen_cells: int,
+        eff_qct: str,
+        pest_trigger: bool,
+        queen_suppressed: bool,
+    ) -> Tuple[float, float, float]:
+        """
+        Coupled 3-class competing-risk softmax over
+        `(z_nominal=0.0, z_swarm_reproductive, z_abscond_stress)` yielding
+        `(p_nominal, p_swarm_reproductive, p_abscond_stress)` with sum == 1.0.
+        """
+        z_nom = 0.0
+        z_swarm = _logit(max(swarm_fusion.fused_prob, cast_fusion.fused_prob))
+        z_abscond = _logit(max(dearth_fusion.fused_prob, dist_fusion.fused_prob))
+
+        ti = (
+            thermal.thermoregulation_index
+            if (thermal.available and thermal.thermoregulation_index is not None)
+            else None
+        )
+        brood_ok = (
+            (
+                vision.available
+                and vision.brood_solidity_pct is not None
+                and vision.brood_solidity_pct >= 65.0
+            )
+            or (ti is not None and ti >= 0.85)
+        )
+        brood_failing = (
+            (
+                vision.available
+                and vision.brood_solidity_pct is not None
+                and vision.brood_solidity_pct < 65.0
+            )
+            or (ti is not None and ti < 0.65)
+            or (thermal.available and thermal.ta_internal_c >= 3.5)
+            or (state.low_ti_hours >= 24.0)
+        )
+        neg_wcraw = weight.available and (
+            weight.negative_wcraw_days >= 7 or weight.wcraw_g_per_day < -20.0
+        )
+        pos_wcraw = (
+            weight.available
+            and weight.wcraw_g_per_day >= 0.0
+            and weight.negative_wcraw_days < 3
+        )
+
+        swarm_acoustic = sound.available and (
+            sound.prime_swarm_500_600hz_prob >= 0.50
+            or sound.queen_tooting_prob >= 0.55
+            or sound.queen_quacking_prob >= 0.55
+        )
+        ferrari_drop = thermal.available and thermal.ferrari_swarm_signature
+        swarm_margin_cells = active_queen_cells >= 1 and eff_qct == "swarm_margin"
+        supersedure_cells = (
+            active_queen_cells >= 1 and eff_qct == "supersedure_or_emergency_face"
+        )
+        high_varroa = vision.available and (
+            vision.mites_per_100_bees_ile >= 2.0
+            or vision.dwv_prob >= 0.65
+            or vision.varroa_prob >= 0.70
+        )
+        missing_queen_sig = (
+            vision.available and vision.missing_queen_prob >= 0.45
+        ) or (
+            sound.available
+            and sound.queenless_roaring_prob >= 0.65
+            and not queen_suppressed
+        )
+        low_freq_200 = sound.low_freq_200hz_prob if sound.available else 0.0
+
+        stress_context = (
+            brood_failing
+            or neg_wcraw
+            or high_varroa
+            or pest_trigger
+            or (thermal.available and thermal.heat_stress_active)
+            or missing_queen_sig
+            or supersedure_cells
+            or (vision.available and vision.robbing_fighting_prob >= 0.70)
+            or (sound.available and sound.absconding_agitation_prob >= 0.65)
+        )
+        swarm_context = ferrari_drop or swarm_acoustic or swarm_margin_cells
+
+        if swarm_context and not brood_failing and not neg_wcraw:
+            if brood_ok or pos_wcraw:
+                z_swarm += 0.9
+                z_abscond -= 1.0
+            if ferrari_drop:
+                z_swarm += 1.4
+                z_abscond -= 0.8
+            if swarm_margin_cells:
+                z_swarm += 1.2
+                z_abscond -= 0.9
+
+        if brood_failing:
+            z_abscond += 1.1
+            z_swarm -= 1.2
+        if neg_wcraw:
+            z_abscond += (
+                1.5 if (weight.available and weight.negative_wcraw_days >= 14) else 0.9
+            )
+            z_swarm -= 1.0
+        if high_varroa:
+            z_abscond += 1.1
+            z_swarm -= 0.8
+        if (
+            pest_trigger
+            or (thermal.available and thermal.heat_stress_active)
+            or (vision.available and vision.robbing_fighting_prob >= 0.70)
+        ):
+            z_abscond += 1.3
+            z_swarm -= 1.2
+        if missing_queen_sig or supersedure_cells:
+            z_abscond += 0.9
+            z_swarm -= 1.1
+
+        if low_freq_200 >= 0.50:
+            if stress_context and not (
+                ferrari_drop
+                or (sound.available and sound.prime_swarm_500_600hz_prob >= 0.65)
+            ):
+                z_abscond += 1.3 * (low_freq_200 - 0.35)
+                z_swarm -= 0.5
+            elif swarm_context:
+                z_swarm += 0.5 * (low_freq_200 - 0.35)
+
+        if weight.available and weight.sudden_exodus_detected:
+            if swarm_context and not stress_context:
+                z_swarm += 2.6
+                z_abscond -= 0.6
+            elif stress_context and not swarm_context:
+                z_abscond += 2.6
+                z_swarm -= 0.6
+            elif swarm_context and stress_context:
+                if brood_ok and pos_wcraw:
+                    z_swarm += 2.2
+                else:
+                    z_abscond += 2.2
+            else:
+                z_swarm += 1.1
+                z_abscond += 1.1
+
+        return cls._softmax3(z_nom, z_swarm, z_abscond)
+
     def evaluate(
         self,
         hive_id: str,
@@ -1314,29 +1487,38 @@ class MultimodalFusionEngine:
         active_queen_cells, queen_cell_ev = self._queen_cell_swarm_evidence(
             state, timestamp_s
         )
+        queen_cell_safety = self._evaluate_queen_cell_culling_safety(
+            vision=vision,
+            sound=sound,
+            thermal=thermal,
+            weight=weight,
+            state=state,
+            active_queen_cells=active_queen_cells,
+            queen_suppressed=queen_suppressed,
+        )
+        eff_qct, allow_cull_and_split, warn_no_destroy = queen_cell_safety
 
         candidates: List[Tuple[int, FusionDecision]] = []
         active_learning_flags: List[Tuple[str, BayesianFusionResult]] = []
         silent_retrain_on_queen_suppression = False
 
         # 1. Robbing / Predator Attack
-        robbing_early_signal = (
-            (sound.available and sound.robbing_agitation_600_2000hz_prob >= 0.50)
-            or (vision.available and vision.robbing_fighting_prob >= 0.50)
-        )
+        robbing_prior = self.EVENT_PRIORS["robbing"]
         rob_weight_prob = (
             0.88
             if (weight.available and weight.robbing_weight_rate_g_per_hr <= -150.0)
-            else (self.EVENT_PRIORS["robbing"] if robbing_early_signal else 0.08)
+            else robbing_prior
         )
         rob_fusion = self.fuser.fuse(
-            prior=self.EVENT_PRIORS["robbing"],
+            prior=robbing_prior,
             evidences=[
                 ModalityEvidence(
                     "sound",
                     sound.robbing_agitation_600_2000hz_prob,
                     sound.quality_score if sound.available else 0.0,
                     weight=1.0,
+                    training_prior=0.5,
+                    source_prior=0.5,
                     block="acoustic",
                 ),
                 ModalityEvidence(
@@ -1344,6 +1526,8 @@ class MultimodalFusionEngine:
                     vision.robbing_fighting_prob,
                     vision.quality_score if vision.available else 0.0,
                     weight=1.0,
+                    training_prior=0.5,
+                    source_prior=0.5,
                     block="vision",
                 ),
                 ModalityEvidence(
@@ -1351,6 +1535,8 @@ class MultimodalFusionEngine:
                     rob_weight_prob,
                     weight.quality_score if weight.available else 0.0,
                     weight=0.8,
+                    training_prior=robbing_prior,
+                    source_prior=robbing_prior,
                     block="plip_weight",
                 ),
             ],
@@ -1408,13 +1594,16 @@ class MultimodalFusionEngine:
             vision.predator_wasp_prob,
             entrance_pred_prob,
         )
-        heat_prob = 0.90 if (thermal.available and thermal.heat_stress_active) else 0.05
+        dist_prior = self.EVENT_PRIORS["disturbance_absconding"]
+        heat_prob = 0.90 if (thermal.available and thermal.heat_stress_active) else dist_prior
         dist_evidences = [
             ModalityEvidence(
                 "vision_pest",
                 max(vision.ant_intrusion_prob, vision.shb_prob, vision.predator_wasp_prob),
                 vision.quality_score if vision.available else 0.0,
                 weight=1.1,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="vision",
             ),
             ModalityEvidence(
@@ -1422,6 +1611,8 @@ class MultimodalFusionEngine:
                 heat_prob,
                 thermal.quality_score if thermal.available else 0.0,
                 weight=1.0,
+                training_prior=dist_prior,
+                source_prior=dist_prior,
                 block="apisense_env",
             ),
             ModalityEvidence(
@@ -1429,6 +1620,8 @@ class MultimodalFusionEngine:
                 sound.robbing_agitation_600_2000hz_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=0.9,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="acoustic",
             ),
         ]
@@ -1439,11 +1632,13 @@ class MultimodalFusionEngine:
                     entrance.predator_prob,
                     entrance.quality_score,
                     weight=1.1,
+                    training_prior=0.5,
+                    source_prior=0.5,
                     block="entrance",
                 )
             )
         dist_fusion = self.fuser.fuse(
-            prior=self.EVENT_PRIORS["disturbance_absconding"],
+            prior=dist_prior,
             evidences=dist_evidences,
             block_tempering=self.block_tempering,
         )
@@ -1488,15 +1683,11 @@ class MultimodalFusionEngine:
             )
 
         # 3. Prime Swarm Imminent / Departed (Ferrari + Queen-Cell Weighting)
-        swarm_early_buildup = (
-            (sound.available and sound.low_freq_200hz_prob >= 0.50)
-            or active_queen_cells > 0
-            or (vision.available and vision.queen_cell_count > 0)
-        )
+        prime_swarm_prior = self.EVENT_PRIORS["prime_swarm"]
         swarm_thermal_prob = (
             0.90
             if (thermal.available and thermal.ferrari_swarm_signature)
-            else (self.EVENT_PRIORS["prime_swarm"] if swarm_early_buildup else 0.06)
+            else prime_swarm_prior
         )
         swarm_evidences: List[ModalityEvidence] = [
             ModalityEvidence(
@@ -1504,6 +1695,8 @@ class MultimodalFusionEngine:
                 sound.prime_swarm_500_600hz_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.1,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="acoustic",
             ),
             ModalityEvidence(
@@ -1511,6 +1704,8 @@ class MultimodalFusionEngine:
                 swarm_thermal_prob,
                 thermal.quality_score if thermal.available else 0.0,
                 weight=1.0,
+                training_prior=prime_swarm_prior,
+                source_prior=prime_swarm_prior,
                 block="apisense_env",
             ),
             ModalityEvidence(
@@ -1518,6 +1713,8 @@ class MultimodalFusionEngine:
                 vision.bearding_turbulence_prob,
                 vision.quality_score if vision.available else 0.0,
                 weight=0.8,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="vision",
             ),
         ]
@@ -1535,6 +1732,8 @@ class MultimodalFusionEngine:
                         0.08,
                         entrance.quality_score,
                         weight=1.0,
+                        training_prior=0.5,
+                        source_prior=0.5,
                         block="entrance",
                     )
                 )
@@ -1546,20 +1745,25 @@ class MultimodalFusionEngine:
                 swarm_evidences.append(
                     ModalityEvidence(
                         "entrance_traffic",
-                        max(entrance.swarm_outflow_prob, 0.86),
+                        entrance.swarm_outflow_prob if entrance.swarm_outflow_prob > 0.0 else 0.75,
                         entrance.quality_score,
                         weight=1.05,
+                        training_prior=0.5,
+                        source_prior=0.5,
                         block="entrance",
                     )
                 )
 
         swarm_fusion = self.fuser.fuse(
-            prior=self.EVENT_PRIORS["prime_swarm"],
+            prior=prime_swarm_prior,
             evidences=swarm_evidences,
             block_tempering=self.block_tempering,
         )
 
-        queen_cell_swarm_hit = active_queen_cells >= 2
+        swarm_cells_active = (
+            active_queen_cells if eff_qct in {"swarm_margin", "unknown"} else 0
+        )
+        queen_cell_swarm_hit = swarm_cells_active >= 2
         sound_swarm_strong = sound.available and sound.prime_swarm_500_600hz_prob >= 0.85
         sound_swarm_elevated = (
             sound.available
@@ -1575,7 +1779,7 @@ class MultimodalFusionEngine:
                     and (
                         (thermal.available and thermal.ferrari_swarm_signature)
                         or (vision.available and vision.bearding_turbulence_prob >= 0.75)
-                        or (active_queen_cells >= 1)
+                        or (swarm_cells_active >= 1)
                         or entrance_swarm_hit
                     )
                 )
@@ -1594,7 +1798,7 @@ class MultimodalFusionEngine:
                         timestamp_s=timestamp_s,
                         status=EventDecisionStatus.SWARM_DEPARTED,
                         severity=AlertSeverity.URGENT_SMS,
-                        fused_probability=max(swarm_fusion.fused_prob, 0.92),
+                        fused_probability=swarm_fusion.fused_prob,
                         active_modalities=swarm_fusion.active_modalities + ("weight",),
                         disagreement_score=swarm_fusion.disagreement_score,
                         corroborated=True,
@@ -1613,6 +1817,19 @@ class MultimodalFusionEngine:
                 )
             )
         elif corroborated_swarm:
+            swarm_action = (
+                "Prime swarm imminent (swarm-margin cells confirmed): split colony or add "
+                "honey super immediately."
+                if allow_cull_and_split
+                else (
+                    f"Prime swarm alert: {NO_REQUEEN_DESTROY_WARNING} "
+                    "Inspect comb gently before splitting or modifying queen cells."
+                    if (active_queen_cells > 0 or vision.queen_cell_count > 0 or (vision.available and vision.missing_queen_prob >= 0.45)) and warn_no_destroy
+                    else "Prime swarm imminent: split colony or add honey super immediately."
+                )
+            )
+            if active_queen_cells > 0:
+                swarm_action += f" ({active_queen_cells} queen cell(s) confirmed on comb, type={eff_qct}.)"
             candidates.append(
                 (
                     90,
@@ -1626,20 +1843,13 @@ class MultimodalFusionEngine:
                         disagreement_score=swarm_fusion.disagreement_score,
                         corroborated=True,
                         route_to_active_learning=False,
-                        recommended_action=(
-                            "Prime swarm imminent: split colony or add honey "
-                            "super immediately."
-                            + (
-                                f" ({active_queen_cells} queen cell(s) confirmed on comb.)"
-                                if active_queen_cells > 0
-                                else ""
-                            )
-                        ),
+                        recommended_action=swarm_action,
                         evidence={
                             "sound_500_600hz_prob": sound.prime_swarm_500_600hz_prob,
                             "ferrari_temp_drop_c": thermal.ferrari_swarm_temp_drop_c,
                             "bearding_prob": vision.bearding_turbulence_prob,
                             "active_queen_cells": active_queen_cells,
+                            "queen_cell_type": eff_qct,
                         },
                     ),
                 )
@@ -1670,6 +1880,21 @@ class MultimodalFusionEngine:
                 )
             )
         elif queen_cell_swarm_hit:
+            qc_watch_action = (
+                f"{active_queen_cells} swarm-margin queen cell(s) detected on comb — "
+                "elevated swarm preparation risk logged to watch_list; "
+                "monitor 500-600 Hz / piping and plan split within 48-72h."
+                if allow_cull_and_split
+                else (
+                    f"{active_queen_cells} queen cell(s) detected on comb (type={eff_qct}) — "
+                    f"{NO_REQUEEN_DESTROY_WARNING} "
+                    "Logged to watch_list; verify queen presence and brood health."
+                    if warn_no_destroy
+                    else f"{active_queen_cells} queen cell(s) detected on comb — "
+                    "elevated swarm preparation risk logged to watch_list; "
+                    "monitor 500-600 Hz / piping before splitting."
+                )
+            )
             candidates.append(
                 (
                     28,
@@ -1683,12 +1908,11 @@ class MultimodalFusionEngine:
                         disagreement_score=swarm_fusion.disagreement_score,
                         corroborated=False,
                         route_to_active_learning=False,
-                        recommended_action=(
-                            f"{active_queen_cells} queen cell(s) detected on comb — "
-                            "elevated swarm preparation risk logged to watch_list; "
-                            "monitor 500-600 Hz / piping and plan split within 48-72h."
-                        ),
-                        evidence={"active_queen_cells": active_queen_cells},
+                        recommended_action=qc_watch_action,
+                        evidence={
+                            "active_queen_cells": active_queen_cells,
+                            "queen_cell_type": eff_qct,
+                        },
                     ),
                 )
             )
@@ -1701,6 +1925,8 @@ class MultimodalFusionEngine:
                 piping_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.15,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="acoustic",
             )
         ]
@@ -1720,10 +1946,27 @@ class MultimodalFusionEngine:
         piping_queen_cell_corroborated = (
             sound.available
             and piping_prob >= 0.78
-            and active_queen_cells >= 1
+            and swarm_cells_active >= 1
             and cast_fusion.fused_prob >= 0.85
         )
         if piping_temporal_hit or piping_queen_cell_corroborated:
+            if allow_cull_and_split:
+                cast_action = (
+                    "Virgin queen tooting/quacking with swarm-margin queen cells confirmed: "
+                    "inspect and cull surplus swarm-margin queen cells within 24-48 hours "
+                    "to prevent cast swarms."
+                )
+            elif warn_no_destroy:
+                cast_action = (
+                    f"Virgin queen piping detected: {NO_REQUEEN_DESTROY_WARNING} "
+                    "Inspect comb calmly to confirm queen presence and cell placement "
+                    "(margin vs. face) before intervening."
+                )
+            else:
+                cast_action = (
+                    "Virgin queen tooting/quacking confirmed: inspect queen cell placement "
+                    "(margin vs. comb face) before deciding whether to split or leave cells intact."
+                )
             candidates.append(
                 (
                     82,
@@ -1737,20 +1980,27 @@ class MultimodalFusionEngine:
                         disagreement_score=cast_fusion.disagreement_score,
                         corroborated=True,
                         route_to_active_learning=False,
-                        recommended_action=(
-                            "Virgin queen tooting/quacking confirmed: inspect and "
-                            "cull surplus queen cells within 24-48 hours to prevent "
-                            "cast swarms."
-                        ),
+                        recommended_action=cast_action,
                         evidence={
                             "tooting_prob": sound.queen_tooting_prob,
                             "quacking_prob": sound.queen_quacking_prob,
                             "consecutive_windows": state.consecutive_piping_windows,
                             "active_queen_cells": active_queen_cells,
+                            "queen_cell_type": eff_qct,
+                            "no_requeen_destroy_warning": warn_no_destroy,
                         },
                     ),
                 )
             )
+        elif (
+            sound.available
+            and sound.quality_score >= self.fuser.min_quality_threshold
+            and (
+                (self.BORDERLINE_LOW <= piping_prob < self.BORDERLINE_HIGH)
+                or (cast_fusion.disagreement_score >= self.DISAGREEMENT_THRESHOLD)
+            )
+        ):
+            active_learning_flags.append(("cast_swarm", cast_fusion))
 
         # 5. Critical Varroa / DWV
         varroa_score = max(vision.varroa_prob, vision.dwv_prob)
@@ -1805,31 +2055,17 @@ class MultimodalFusionEngine:
         )
         sustained_restlessness = state.absconding_agitation_hours >= 48.0
 
-        dearth_early_buildup = (
-            (weight.available and weight.negative_wcraw_days >= 7)
-            or (
-                vision.available
-                and vision.nectar_cell_pct is not None
-                and vision.nectar_cell_pct < 15.0
-            )
-            or (
-                vision.available
-                and vision.open_brood_pct is not None
-                and vision.open_brood_pct < 10.0
-            )
-            or (sound.available and sound.absconding_agitation_prob >= 0.50)
-        )
         dearth_prior = self.EVENT_PRIORS["dearth_absconding"]
         dearth_fusion = self.fuser.fuse(
             prior=dearth_prior,
             evidences=[
                 ModalityEvidence(
                     "weight_wcraw",
-                    0.88
-                    if dearth_weight_hit
-                    else (dearth_prior if dearth_early_buildup else 0.10),
+                    0.88 if dearth_weight_hit else dearth_prior,
                     weight.quality_score if weight.available else 0.0,
                     weight=1.1,
+                    training_prior=dearth_prior,
+                    source_prior=dearth_prior,
                     block="plip_weight",
                 ),
                 ModalityEvidence(
@@ -1837,6 +2073,8 @@ class MultimodalFusionEngine:
                     self._thermal_queenless_prob(thermal),
                     thermal.quality_score if thermal.available else 0.0,
                     weight=0.9,
+                    training_prior=0.06,
+                    source_prior=0.06,
                     block="apisense_env",
                 ),
                 ModalityEvidence(
@@ -1844,17 +2082,19 @@ class MultimodalFusionEngine:
                     sound.absconding_agitation_prob,
                     sound.quality_score if sound.available else 0.0,
                     weight=0.9,
+                    training_prior=0.5,
+                    source_prior=0.5,
                     block="acoustic",
                 ),
                 ModalityEvidence(
                     "vision_flux",
-                    0.82
-                    if low_flux_hit
-                    else (dearth_prior if dearth_early_buildup else 0.12),
+                    0.82 if low_flux_hit else dearth_prior,
                     vision.quality_score
                     if (vision.available and vision.forager_flux_ratio is not None)
                     else 0.0,
                     weight=0.8,
+                    training_prior=dearth_prior,
+                    source_prior=dearth_prior,
                     block="vision",
                 ),
             ],
@@ -1895,7 +2135,8 @@ class MultimodalFusionEngine:
             )
 
         # 7. Queenless / Brood Break (With 7-Day Visual Queen Suppression)
-        vision_queen_cue_prob = 0.08
+        queenless_prior = self.EVENT_PRIORS["queenless"]
+        vision_queen_cue_prob = queenless_prior
         vision_queen_cue_hit = False
         if vision.available:
             if (
@@ -1927,6 +2168,8 @@ class MultimodalFusionEngine:
                 sound.queenless_roaring_prob,
                 sound.quality_score if sound.available else 0.0,
                 weight=1.0,
+                training_prior=0.5,
+                source_prior=0.5,
                 block="acoustic",
             ),
             ModalityEvidence(
@@ -1936,6 +2179,8 @@ class MultimodalFusionEngine:
                 if (thermal.available and thermal.thermoregulation_index is not None)
                 else 0.0,
                 weight=1.1,
+                training_prior=queenless_prior,
+                source_prior=queenless_prior,
                 block="apisense_env",
             ),
             ModalityEvidence(
@@ -1943,6 +2188,8 @@ class MultimodalFusionEngine:
                 vision_queen_cue_prob,
                 vision.quality_score if vision.available else 0.0,
                 weight=0.7,
+                training_prior=queenless_prior,
+                source_prior=queenless_prior,
                 block="vision",
             ),
         ]
@@ -1953,12 +2200,14 @@ class MultimodalFusionEngine:
                     0.02,
                     quality=0.95,
                     weight=1.35,
+                    training_prior=0.5,
+                    source_prior=0.5,
                     block="vision",
                 )
             )
 
         queen_fusion = self.fuser.fuse(
-            prior=self.EVENT_PRIORS["queenless"],
+            prior=queenless_prior,
             evidences=queen_evidences,
             block_tempering=self.block_tempering,
         )
@@ -2167,34 +2416,110 @@ class MultimodalFusionEngine:
                     )
                 )
 
+        p_nom, p_swarm_cr, p_abscond_cr = self._compute_competing_risk(
+            vision=vision,
+            sound=sound,
+            thermal=thermal,
+            weight=weight,
+            state=state,
+            swarm_fusion=swarm_fusion,
+            cast_fusion=cast_fusion,
+            dearth_fusion=dearth_fusion,
+            dist_fusion=dist_fusion,
+            active_queen_cells=active_queen_cells,
+            eff_qct=eff_qct,
+            pest_trigger=pest_trigger,
+            queen_suppressed=queen_suppressed,
+        )
+        shadow_mode = _get_swarm_alert_shadow_mode()
+
+        def _finalize(decision: FusionDecision) -> FusionDecision:
+            swarm_trk = self._classify_swarm_track(
+                vision=vision,
+                sound=sound,
+                thermal=thermal,
+                weight=weight,
+                swarm_fusion=swarm_fusion,
+                cast_fusion=cast_fusion,
+                active_queen_cells=active_queen_cells,
+                decision_status=decision.status,
+                entrance=entrance,
+                queen_cell_safety=queen_cell_safety,
+            )
+            abs_trk = self._classify_absconding_track(
+                vision=vision,
+                sound=sound,
+                thermal=thermal,
+                weight=weight,
+                state=state,
+                dearth_fusion=dearth_fusion,
+                dist_fusion=dist_fusion,
+                pest_trigger=pest_trigger,
+                entrance=entrance,
+            )
+            if decision.status in {
+                EventDecisionStatus.SWARM_URGENT,
+                EventDecisionStatus.SWARM_DEPARTED,
+                EventDecisionStatus.CAST_SWARM_ALERT,
+            }:
+                prim_evt: Optional[str] = "SWARM_REPRODUCTIVE"
+            elif decision.status in {
+                EventDecisionStatus.DEARTH_ABSCONDING_RISK,
+                EventDecisionStatus.DISTURBANCE_URGENT,
+            }:
+                prim_evt = "ABSCOND_STRESS"
+            elif (
+                p_swarm_cr > p_abscond_cr
+                and p_swarm_cr > p_nom
+                and p_swarm_cr >= 0.50
+            ):
+                prim_evt = "SWARM_REPRODUCTIVE"
+            elif (
+                p_abscond_cr > p_swarm_cr
+                and p_abscond_cr > p_nom
+                and p_abscond_cr >= 0.50
+            ):
+                prim_evt = "ABSCOND_STRESS"
+            elif (
+                swarm_trk.stage in {TrackStage.IMMINENT, TrackStage.DEPARTED}
+                and p_swarm_cr >= p_abscond_cr
+                and p_swarm_cr >= 0.35
+            ):
+                prim_evt = "SWARM_REPRODUCTIVE"
+            elif (
+                abs_trk.stage in {TrackStage.IMMINENT, TrackStage.DEPARTED}
+                and p_abscond_cr > p_swarm_cr
+                and p_abscond_cr >= 0.35
+            ):
+                prim_evt = "ABSCOND_STRESS"
+            else:
+                prim_evt = None
+
+            ev_copy = dict(decision.evidence)
+            if (
+                active_queen_cells > 0
+                or vision.queen_cell_count > 0
+                or (vision.available and vision.missing_queen_prob >= 0.45)
+            ):
+                ev_copy.setdefault("queen_cell_type", eff_qct)
+                ev_copy.setdefault("no_requeen_destroy_warning", warn_no_destroy)
+
+            return replace(
+                decision,
+                evidence=ev_copy,
+                swarm_track=swarm_trk,
+                absconding_track=abs_trk,
+                p_nominal=p_nom,
+                p_swarm_reproductive=p_swarm_cr,
+                p_abscond_stress=p_abscond_cr,
+                primary_event_type=prim_evt,
+                shadow_mode=shadow_mode,
+            )
+
         if candidates:
             candidates.sort(key=lambda pair: pair[0], reverse=True)
             chosen = candidates[0][1]
-            return replace(
-                chosen,
-                swarm_track=self._classify_swarm_track(
-                    vision=vision,
-                    sound=sound,
-                    thermal=thermal,
-                    weight=weight,
-                    swarm_fusion=swarm_fusion,
-                    cast_fusion=cast_fusion,
-                    active_queen_cells=active_queen_cells,
-                    decision_status=chosen.status,
-                    entrance=entrance,
-                ),
-                absconding_track=self._classify_absconding_track(
-                    vision=vision,
-                    sound=sound,
-                    thermal=thermal,
-                    weight=weight,
-                    state=state,
-                    dearth_fusion=dearth_fusion,
-                    dist_fusion=dist_fusion,
-                    pest_trigger=pest_trigger,
-                    entrance=entrance,
-                ),
-            )
+            return _finalize(chosen)
 
         all_fusions = [
             ("robbing", rob_fusion),
@@ -2236,31 +2561,7 @@ class MultimodalFusionEngine:
                     "disagreement_score": round(target_res.disagreement_score, 3),
                 },
             )
-            return replace(
-                chosen,
-                swarm_track=self._classify_swarm_track(
-                    vision=vision,
-                    sound=sound,
-                    thermal=thermal,
-                    weight=weight,
-                    swarm_fusion=swarm_fusion,
-                    cast_fusion=cast_fusion,
-                    active_queen_cells=active_queen_cells,
-                    decision_status=chosen.status,
-                    entrance=entrance,
-                ),
-                absconding_track=self._classify_absconding_track(
-                    vision=vision,
-                    sound=sound,
-                    thermal=thermal,
-                    weight=weight,
-                    state=state,
-                    dearth_fusion=dearth_fusion,
-                    dist_fusion=dist_fusion,
-                    pest_trigger=pest_trigger,
-                    entrance=entrance,
-                ),
-            )
+            return _finalize(chosen)
 
         nominal_modalities = tuple(
             m
@@ -2287,6 +2588,20 @@ class MultimodalFusionEngine:
         if queen_suppressed:
             healthy_evidence["queenless_suppressed_by_visual_queen"] = True
             healthy_evidence["suppression_days_remaining"] = queen_suppression_days_left
+        if (
+            active_queen_cells > 0 or vision.queen_cell_count > 0 or (vision.available and vision.missing_queen_prob >= 0.45)
+        ) and warn_no_destroy:
+            healthy_action = (
+                f"Nominal telemetry with queen cell/queen status caution: {NO_REQUEEN_DESTROY_WARNING}"
+            )
+        elif silent_retrain_on_queen_suppression:
+            healthy_action = (
+                "Acoustic queenless roaring suppressed by recent visual queen "
+                f"confirmation ({queen_suppression_days_left:.1f} days remaining); "
+                "clip queued silently for retraining."
+            )
+        else:
+            healthy_action = "Nominal colony telemetry logged."
 
         chosen = FusionDecision(
             hive_id=hive_id,
@@ -2298,37 +2613,7 @@ class MultimodalFusionEngine:
             disagreement_score=0.0,
             corroborated=True,
             route_to_active_learning=silent_retrain_on_queen_suppression,
-            recommended_action=(
-                "Acoustic queenless roaring suppressed by recent visual queen "
-                f"confirmation ({queen_suppression_days_left:.1f} days remaining); "
-                "clip queued silently for retraining."
-                if silent_retrain_on_queen_suppression
-                else "Nominal colony telemetry logged."
-            ),
+            recommended_action=healthy_action,
             evidence=healthy_evidence,
         )
-        return replace(
-            chosen,
-            swarm_track=self._classify_swarm_track(
-                vision=vision,
-                sound=sound,
-                thermal=thermal,
-                weight=weight,
-                swarm_fusion=swarm_fusion,
-                cast_fusion=cast_fusion,
-                active_queen_cells=active_queen_cells,
-                decision_status=chosen.status,
-                entrance=entrance,
-            ),
-            absconding_track=self._classify_absconding_track(
-                vision=vision,
-                sound=sound,
-                thermal=thermal,
-                weight=weight,
-                state=state,
-                dearth_fusion=dearth_fusion,
-                dist_fusion=dist_fusion,
-                pest_trigger=pest_trigger,
-                entrance=entrance,
-            ),
-        )
+        return _finalize(chosen)

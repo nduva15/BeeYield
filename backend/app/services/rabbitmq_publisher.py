@@ -73,6 +73,7 @@ class RabbitMQPublisher:
     """Async RabbitMQ publisher targeting topic exchange `ceba.events`."""
 
     EXCHANGE_NAME = "ceba.events"
+    DLX_EXCHANGE_NAME = "ceba.events.dlx"
     EXCHANGE_TYPE = "topic"
 
     def __init__(
@@ -82,6 +83,7 @@ class RabbitMQPublisher:
         channel: Any = None,
         transport: Any = None,
         exchange_name: str = EXCHANGE_NAME,
+        dlx_exchange_name: str = DLX_EXCHANGE_NAME,
         exchange_type: str = EXCHANGE_TYPE,
         max_stub_events: int = 1000,
     ) -> None:
@@ -92,6 +94,7 @@ class RabbitMQPublisher:
         self._injected_channel = channel
         self._injected_transport = transport
         self.exchange_name = exchange_name
+        self.dlx_exchange_name = dlx_exchange_name
         self.exchange_type = exchange_type
 
         self._connection: Any = None
@@ -146,6 +149,11 @@ class RabbitMQPublisher:
             )
             self._exchange = await self._channel.declare_exchange(
                 self.exchange_name,
+                type=exch_type,
+                durable=True,
+            )
+            await self._channel.declare_exchange(
+                self.dlx_exchange_name,
                 type=exch_type,
                 durable=True,
             )
@@ -345,6 +353,20 @@ class RabbitMQPublisher:
             event,
             persistent=True,
             message_id=str(wamid) if wamid is not None else None,
+        )
+
+    async def publish_proactive_alert(
+        self,
+        event: Dict[str, Any],
+        *,
+        routing_key: str = "proactive.alert.fusion",
+    ) -> bool:
+        event_id = event.get("event_id")
+        return await self.publish(
+            routing_key,
+            event,
+            persistent=True,
+            message_id=str(event_id) if event_id is not None else None,
         )
 
     async def publish_batch(self, events: Sequence[Dict[str, Any]]) -> int:

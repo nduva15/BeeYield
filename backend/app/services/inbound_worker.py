@@ -46,11 +46,13 @@ from app.fusion.multimodal_fusion import (
     DualTrackFusionEngine,
     ForageSeason,
     FrameSenseSnapshot,
+    normalize_queen_cell_type,
 )
 from app.repositories.whatsapp_v27_repository import (
     WhatsAppV27Repository,
     normalize_wa_id,
 )
+from app.services.proactive_worker import parse_shadow_verdict_token
 from app.services.whatsapp_client import MAX_IMAGE_CAPTION_CHARS, WhatsAppClient
 
 logger = logging.getLogger("beeyield.inbound_worker")
@@ -62,7 +64,9 @@ DEFAULT_BINDING_KEY = "whatsapp.inbound.*"
 
 DEFAULT_MAX_IMAGE_BYTES = 12 * 1024 * 1024
 DEFAULT_MAX_IMAGE_PIXELS = 40_000_000
+DEFAULT_MAX_OVERLAY_DIM = 1920
 MAX_BUTTON_TITLE_CHARS = 20
+_IMAGE_DOCUMENT_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff")
 
 _HIVE_ID_VALUE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 _HIVE_ID_TEXT_RE = re.compile(
@@ -200,7 +204,7 @@ def _default_render_overlay(
     *,
     issues: Sequence[Dict[str, Any]] = (),
     occluded_mask: Optional[Any] = None,
-    max_dim: int = 1280,
+    max_dim: int = DEFAULT_MAX_OVERLAY_DIM,
     quality: int = 85,
     pipeline_mode: Optional[str] = None,
 ) -> bytes:
@@ -288,8 +292,20 @@ def build_framesense_snapshot(
         capped_queen_cells = sum(
             1
             for q in queen_cells
-            if str(_extract_field(q, "kind", "type", "label", default="")).strip().lower() == "queen_cell"
+            if str(_extract_field(q, "kind", "type", "label", default="")).strip().lower()
+            in ("queen_cell", "capped_queen_cell")
         )
+
+    raw_q_cell_type = _extract_field(fs_result, "queen_cell_type", default=None)
+    if raw_q_cell_type is None and queen_cells:
+        for q in queen_cells:
+            cand_type = _extract_field(q, "queen_cell_type", "location", default=None)
+            if cand_type is not None:
+                raw_q_cell_type = cand_type
+                break
+    queen_cell_type = normalize_queen_cell_type(
+        str(raw_q_cell_type) if raw_q_cell_type is not None else None
+    )
 
     raw_varroa = varroa_per_100_bees
     if raw_varroa is None:
@@ -318,6 +334,7 @@ def build_framesense_snapshot(
         brood_pattern_score=brood_pattern_score,
         queen_cups=queen_cups,
         capped_queen_cells=capped_queen_cells,
+        queen_cell_type=queen_cell_type,
         varroa_per_100_bees=eff_varroa,
         pest_flags=sorted(pest_set),
     )
@@ -604,6 +621,8 @@ class InboundWorker:
         text_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         audio_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         interactive_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        document_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        max_overlay_dim: Optional[int] = None,
         send_unverified_prompt: bool = False,
     ) -> None:
         self.repo: Any = repo if repo is not None else WhatsAppV27Repository()
@@ -611,7 +630,7 @@ class InboundWorker:
         self.fusion_engine: Any = (
             fusion_engine
             if fusion_engine is not None
-            else DualTrackFusionEngine(swarm_shadow_mode=True)
+            else DualTrackFusionEngine()
         )
         self.proactive_worker = proactive_worker
 
@@ -635,6 +654,8 @@ class InboundWorker:
         self.text_handler = text_handler
         self.audio_handler = audio_handler
         self.interactive_handler = interactive_handler
+        self.document_handler = document_handler
+        self.max_overlay_dim: Optional[int] = max_overlay_dim
         self.send_unverified_prompt = bool(send_unverified_prompt)
 
         self._connection: Any = None
@@ -696,6 +717,42 @@ class InboundWorker:
     # Entrypoint 1: Full v27.0 Canonical Event Pipeline (`process_event`)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _is_image_document_event(payload: Dict[str, Any]) -> bool:
+        media = payload.get("media") if isinstance(payload.get("media"), dict) else {}
+        mime = str(media.get("mime_type") or payload.get("mime_type") or "").strip().lower()
+        filename = str(media.get("filename") or payload.get("filename") or "").strip().lower()
+        if mime.startswith("image/"):
+            return True
+        if filename.endswith(_IMAGE_DOCUMENT_EXTENSIONS):
+            return True
+        if not mime or mime == "application/octet-stream":
+            return True
+        return False
+
+    @staticmethod
+    def _extract_shadow_action_token(event: Dict[str, Any]) -> Optional[str]:
+        candidates: List[Any] = []
+        interactive = event.get("interactive")
+        if isinstance(interactive, dict):
+            candidates.append(interactive.get("id"))
+        button = event.get("button")
+        if isinstance(button, dict):
+            candidates.append(button.get("payload"))
+        candidates.append(event.get("text"))
+        for cand in candidates:
+            if isinstance(cand, str) and parse_shadow_verdict_token(cand) is not None:
+                return cand.strip()
+        return None
+
+    def _resolve_overlay_max_dim(self, *, default: int) -> int:
+        if self.max_overlay_dim is not None and self.max_overlay_dim > 0:
+            return int(self.max_overlay_dim)
+        env_dim = os.getenv("FRAMESENSE_OVERLAY_MAX_DIM", "").strip()
+        if env_dim.isdigit() and int(env_dim) >= 256:
+            return int(env_dim)
+        return default
+
     async def process_event(
         self,
         event: Dict[str, Any],
@@ -711,6 +768,26 @@ class InboundWorker:
         wa_id = normalize_wa_id(str(event.get("wa_id") or ""))
         raw_type = str(event.get("message_type") or "").strip().lower()
         msg_type = "audio" if raw_type == "voice" else raw_type
+
+        # Officer shadow-mode verdict callbacks (`SHADOW_APPROVE:<id>` / `SHADOW_FALSE_POS:<id>`)
+        # are fail-closed verified against `extension_officer_assignments`.
+        shadow_token = self._extract_shadow_action_token(event)
+        if shadow_token is not None and self.proactive_worker is not None and hasattr(
+            self.proactive_worker, "handle_officer_shadow_verdict"
+        ):
+            verdict_result = await self.proactive_worker.handle_officer_shadow_verdict(
+                sender_wa_id=wa_id,
+                action_token=shadow_token,
+                now_utc=now,
+            )
+            await self._update_wamid_status(wamid, "processed", now_utc=now)
+            return {
+                "status": "shadow_verdict_processed",
+                "message_type": msg_type,
+                "wamid": wamid,
+                "wa_id": wa_id,
+                "verdict_result": verdict_result,
+            }
 
         # MULTI-TENANT SECURITY: ALWAYS resolve verified identity strictly from `wa_id`.
         # Never read or trust `event["farmer_id"]` or `event["user_id"]`.
@@ -741,7 +818,9 @@ class InboundWorker:
         farmer_id = str(session["farmer_id"])
         lang = "sw" if str(session.get("preferred_language") or "en").strip().lower() == "sw" else "en"
 
-        if msg_type == "image":
+        if msg_type == "image" or (
+            msg_type == "document" and self._is_image_document_event(event)
+        ):
             return await self._process_image_event(
                 event=event,
                 session=session,
@@ -752,12 +831,13 @@ class InboundWorker:
                 now=now,
             )
 
-        if msg_type in ("text", "audio", "interactive", "button"):
+        if msg_type in ("text", "audio", "interactive", "button", "document"):
             handler_map = {
                 "text": self.text_handler,
                 "audio": self.audio_handler,
                 "interactive": self.interactive_handler,
                 "button": self.interactive_handler,
+                "document": self.document_handler,
             }
             handler = handler_map[msg_type]
             handler_result: Any = None
@@ -871,7 +951,7 @@ class InboundWorker:
             degraded_resolution=degraded_resolution,
         )
 
-        # Render 3-layer composite overlay JPEG (<= 1280px, <= 5 MB)
+        # Render 3-layer composite overlay JPEG (<= 5 MB)
         render_fn = self._renderer or _default_render_overlay
         try:
             overlay_bytes = await _maybe_await(
@@ -880,7 +960,7 @@ class InboundWorker:
                     fs_result,
                     issues=issues,
                     occluded_mask=occluded_mask,
-                    max_dim=1280,
+                    max_dim=self._resolve_overlay_max_dim(default=1280),
                     quality=85,
                     pipeline_mode=pipeline_mode,
                 )
@@ -1055,7 +1135,8 @@ class InboundWorker:
                 return None, "image_too_large"
             return bytes(raw_bytes), None
 
-        media_id = str(payload.get("media_id") or "").strip()
+        media = payload.get("media") if isinstance(payload.get("media"), dict) else {}
+        media_id = str(payload.get("media_id") or media.get("media_id") or "").strip()
         if not media_id:
             return None, "missing_media_id"
 
@@ -1200,7 +1281,7 @@ class InboundWorker:
                     rgb,
                     analysis_result,
                     issues=issues,
-                    max_dim=1280,
+                    max_dim=self._resolve_overlay_max_dim(default=DEFAULT_MAX_OVERLAY_DIM),
                     pipeline_mode=pipeline_mode,
                 )
             )
@@ -1280,8 +1361,13 @@ class InboundWorker:
     ) -> Dict[str, Any]:
         """Dispatch a single inbound RabbitMQ event by routing key."""
         key = str(routing_key or "").strip().lower()
+        body = payload or {}
         if key == "whatsapp.inbound.image":
-            return await self._handle_image_event(key, payload or {})
+            return await self._handle_image_event(key, body)
+        if key == "whatsapp.inbound.document":
+            if body.get("image_bytes") or self._is_image_document_event(body):
+                return await self._handle_image_event(key, body)
+            return {"status": "ignored_unsupported", "routing_key": routing_key}
         return {"status": "ignored_unsupported", "routing_key": routing_key}
 
     # ------------------------------------------------------------------

@@ -34,7 +34,17 @@ logger = logging.getLogger(__name__)
 
 _ALLOWED_LANGUAGES = frozenset({"en", "sw", "sheng", "auto"})
 _ALLOWED_MESSAGE_TYPES = frozenset(
-    {"text", "audio", "image", "interactive", "button", "location", "unknown"}
+    {"text", "audio", "image", "document", "interactive", "button", "location", "unknown"}
+)
+_ALLOWED_SWARM_EVENT_TYPES = frozenset({"SWARM_REPRODUCTIVE", "ABSCOND_STRESS"})
+_ALLOWED_SWARM_GT_STATUSES = frozenset(
+    {
+        "pending_officer_review",
+        "approved_forwarded",
+        "marked_false_positive",
+        "farmer_confirmed",
+        "expired",
+    }
 )
 _ALLOWED_SEVERITIES = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW", "ADVISORY"})
 _ALLOWED_WAMID_STATUSES = frozenset({"accepted", "published", "processed", "failed"})
@@ -199,6 +209,8 @@ class WhatsAppV27Repository:
         self._mem_officer_shadow_alerts: deque[Dict[str, Any]] = deque(
             maxlen=self._max_offline_buffer
         )
+        self._mem_officer_assignments: Dict[str, Dict[str, Any]] = {}
+        self._mem_swarm_ground_truth_events: Dict[str, Dict[str, Any]] = {}
 
         if session_factory is not None:
             self._mode = "sql"
@@ -1681,3 +1693,657 @@ class WhatsAppV27Repository:
                 "Supabase list_officer_shadow_alerts failed (best-effort): %s", exc
             )
             return []
+
+    # ------------------------------------------------------------------
+    # 5. extension_officer_assignments & swarm_ground_truth_events
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _normalize_officer_row(row: Dict[str, Any]) -> Dict[str, Any]:
+        out = copy.deepcopy(row)
+        for id_key in ("id", "officer_user_id"):
+            if out.get(id_key) is not None:
+                out[id_key] = str(out[id_key])
+        if out.get("created_at") is not None:
+            out["created_at"] = _parse_dt(out["created_at"])
+        out["active"] = bool(out.get("active", True))
+        return out
+
+    @staticmethod
+    def _normalize_gt_event_row(row: Dict[str, Any]) -> Dict[str, Any]:
+        out = copy.deepcopy(row)
+        for id_key in ("id", "farmer_id", "hive_uuid", "officer_assignment_id"):
+            if out.get(id_key) is not None:
+                out[id_key] = str(out[id_key])
+        for dt_key in ("forwarded_to_farmer_at", "resolved_at", "created_at"):
+            if out.get(dt_key) is not None:
+                out[dt_key] = _parse_dt(out[dt_key])
+        if isinstance(out.get("evidence_json"), str):
+            try:
+                out["evidence_json"] = json.loads(out["evidence_json"])
+            except ValueError:
+                out["evidence_json"] = {}
+        return out
+
+    async def upsert_extension_officer_assignment(
+        self,
+        *,
+        full_name: str,
+        county: str,
+        whatsapp_e164: str,
+        officer_user_id: Optional[str] = None,
+        active: bool = True,
+        assignment_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Register or update a county extension officer assignment."""
+        clean_name = str(full_name or "").strip()
+        clean_county = str(county or "").strip()
+        norm_wa = normalize_wa_id(whatsapp_e164)
+        if not clean_name or not clean_county or not norm_wa:
+            raise ValueError("full_name, county, and valid whatsapp_e164 are required")
+        e164 = f"+{norm_wa}"
+        row_id = str(assignment_id or uuid.uuid4())
+        now = _ensure_utc()
+
+        if self._mode == "memory":
+            async with self._lock:
+                existing = self._mem_officer_assignments.get(row_id)
+                record = {
+                    "id": row_id,
+                    "officer_user_id": str(officer_user_id) if officer_user_id else None,
+                    "full_name": clean_name,
+                    "county": clean_county,
+                    "whatsapp_e164": e164,
+                    "active": bool(active),
+                    "created_at": existing["created_at"] if existing else now,
+                }
+                self._mem_officer_assignments[row_id] = record
+                return copy.deepcopy(record)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.extension_officer_assignments (
+                    id, officer_user_id, full_name, county, whatsapp_e164, active, created_at
+                ) VALUES (
+                    CAST(:id AS uuid), CAST(:officer_user_id AS uuid), :full_name,
+                    :county, :whatsapp_e164, :active, :created_at
+                )
+                ON CONFLICT (id) DO UPDATE SET
+                    officer_user_id = EXCLUDED.officer_user_id,
+                    full_name = EXCLUDED.full_name,
+                    county = EXCLUDED.county,
+                    whatsapp_e164 = EXCLUDED.whatsapp_e164,
+                    active = EXCLUDED.active
+                RETURNING id, officer_user_id, full_name, county, whatsapp_e164, active, created_at
+                """
+            )
+
+            async def _op(session: Any) -> Dict[str, Any]:
+                res = await session.execute(
+                    stmt,
+                    {
+                        "id": _coerce_pg_uuid(row_id),
+                        "officer_user_id": _coerce_pg_uuid(officer_user_id) if officer_user_id else None,
+                        "full_name": clean_name,
+                        "county": clean_county,
+                        "whatsapp_e164": e164,
+                        "active": bool(active),
+                        "created_at": now,
+                    },
+                )
+                return self._normalize_officer_row(_row_mapping_to_dict(res.mappings().one()))
+
+            return await self._run_sql(_op)
+
+        resp = await self._supabase_request(
+            "POST",
+            "extension_officer_assignments",
+            params={"on_conflict": "id"},
+            json_body={
+                "id": row_id,
+                "officer_user_id": str(officer_user_id) if officer_user_id else None,
+                "full_name": clean_name,
+                "county": clean_county,
+                "whatsapp_e164": e164,
+                "active": bool(active),
+            },
+            prefer="return=representation,resolution=merge-duplicates",
+        )
+        resp.raise_for_status()
+        return self._normalize_officer_row(resp.json()[0])
+
+    async def get_active_extension_officer_for_county(
+        self, county: Optional[str]
+    ) -> Optional[Dict[str, Any]]:
+        """Look up the active extension officer assigned to `county` (case-insensitive)."""
+        clean_county = str(county or "").strip()
+        if not clean_county:
+            return None
+
+        if self._mode == "memory":
+            async with self._lock:
+                matches = [
+                    r
+                    for r in self._mem_officer_assignments.values()
+                    if r.get("active") is True
+                    and str(r.get("county") or "").strip().lower() == clean_county.lower()
+                ]
+                if not matches:
+                    return None
+                matches.sort(
+                    key=lambda r: _parse_dt(r.get("created_at"))
+                    or datetime.min.replace(tzinfo=timezone.utc),
+                    reverse=True,
+                )
+                return copy.deepcopy(matches[0])
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, officer_user_id, full_name, county, whatsapp_e164, active, created_at
+                FROM public.extension_officer_assignments
+                WHERE lower(county) = lower(:county)
+                  AND active IS TRUE
+                ORDER BY created_at DESC
+                LIMIT 1
+                """
+            )
+            try:
+                async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                    res = await session.execute(stmt, {"county": clean_county})
+                    mapping = res.mappings().first()
+                    return (
+                        self._normalize_officer_row(_row_mapping_to_dict(mapping))
+                        if mapping
+                        else None
+                    )
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL get_active_extension_officer_for_county failed: %s", exc)
+                return None
+
+        try:
+            resp = await self._supabase_request(
+                "GET",
+                "extension_officer_assignments",
+                params={
+                    "select": "*",
+                    "county": f"ilike.{clean_county}",
+                    "active": "is.true",
+                    "order": "created_at.desc",
+                    "limit": "1",
+                },
+            )
+            if resp.status_code >= 400:
+                return None
+            rows = resp.json()
+            return self._normalize_officer_row(rows[0]) if rows else None
+        except Exception as exc:
+            logger.warning("Supabase get_active_extension_officer_for_county failed: %s", exc)
+            return None
+
+    async def get_active_extension_officer_by_wa_id(
+        self, wa_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """Fail-closed officer verification by normalized WhatsApp number."""
+        norm_wa = normalize_wa_id(wa_id)
+        if not norm_wa:
+            return None
+        e164 = f"+{norm_wa}"
+
+        if self._mode == "memory":
+            async with self._lock:
+                for row in self._mem_officer_assignments.values():
+                    if row.get("active") is not True:
+                        continue
+                    row_wa = normalize_wa_id(str(row.get("whatsapp_e164") or ""))
+                    if row_wa == norm_wa:
+                        return copy.deepcopy(row)
+                return None
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, officer_user_id, full_name, county, whatsapp_e164, active, created_at
+                FROM public.extension_officer_assignments
+                WHERE active IS TRUE
+                  AND (whatsapp_e164 = :e164 OR whatsapp_e164 = :wa_id)
+                ORDER BY created_at DESC
+                LIMIT 1
+                """
+            )
+            try:
+                async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                    res = await session.execute(stmt, {"e164": e164, "wa_id": norm_wa})
+                    mapping = res.mappings().first()
+                    return (
+                        self._normalize_officer_row(_row_mapping_to_dict(mapping))
+                        if mapping
+                        else None
+                    )
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL get_active_extension_officer_by_wa_id failed: %s", exc)
+                return None
+
+        try:
+            resp = await self._supabase_request(
+                "GET",
+                "extension_officer_assignments",
+                params={
+                    "select": "*",
+                    "whatsapp_e164": f"eq.{e164}",
+                    "active": "is.true",
+                    "order": "created_at.desc",
+                    "limit": "1",
+                },
+            )
+            if resp.status_code >= 400:
+                return None
+            rows = resp.json()
+            return self._normalize_officer_row(rows[0]) if rows else None
+        except Exception as exc:
+            logger.warning("Supabase get_active_extension_officer_by_wa_id failed: %s", exc)
+            return None
+
+    async def resolve_farmer_county(
+        self,
+        *,
+        farmer_id: str,
+        hive_id: Optional[str] = None,
+    ) -> Optional[str]:
+        """Best-effort county lookup from verified session state, apiaries, or profiles."""
+        if self._mode == "memory":
+            async with self._lock:
+                for sess in self._mem_sessions.values():
+                    if str(sess.get("farmer_id") or "") == str(farmer_id):
+                        state = sess.get("session_state") or {}
+                        if isinstance(state, dict) and state.get("county"):
+                            return str(state["county"]).strip()
+            return None
+
+        if self._mode == "sql":
+            return None
+
+        try:
+            if hive_id:
+                h_resp = await self._supabase_request(
+                    "GET",
+                    "hives",
+                    params={"select": "county,apiary_id", "id": f"eq.{hive_id}", "limit": "1"},
+                )
+                if h_resp.status_code < 400 and h_resp.json():
+                    h_row = h_resp.json()[0]
+                    if h_row.get("county"):
+                        return str(h_row["county"]).strip()
+            p_resp = await self._supabase_request(
+                "GET",
+                "profiles",
+                params={"select": "county", "id": f"eq.{farmer_id}", "limit": "1"},
+            )
+            if p_resp.status_code < 400 and p_resp.json():
+                p_row = p_resp.json()[0]
+                if p_row.get("county"):
+                    return str(p_row["county"]).strip()
+        except Exception as exc:
+            logger.warning("resolve_farmer_county failed (best-effort): %s", exc)
+        return None
+
+    async def create_swarm_ground_truth_event(
+        self,
+        *,
+        farmer_id: str,
+        hive_id: str,
+        event_type: str,
+        p_swarm_reproductive: float,
+        p_abscond_stress: float,
+        p_nominal: float,
+        fused_prob: float,
+        shadow_mode: bool = True,
+        hive_uuid: Optional[str] = None,
+        apiary_id: Optional[str] = None,
+        officer_assignment_id: Optional[str] = None,
+        evidence_json: Optional[Dict[str, Any]] = None,
+        ground_truth_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Insert a `swarm_ground_truth_events` row (`pending_officer_review`)."""
+        norm_type = str(event_type or "").strip().upper()
+        if norm_type not in _ALLOWED_SWARM_EVENT_TYPES:
+            raise ValueError(
+                f"event_type must be one of {sorted(_ALLOWED_SWARM_EVENT_TYPES)}, got {event_type!r}"
+            )
+        row_id = str(ground_truth_id or uuid.uuid4())
+        now = _ensure_utc()
+        evidence_copy = copy.deepcopy(dict(evidence_json or {}))
+        record: Dict[str, Any] = {
+            "id": row_id,
+            "farmer_id": str(farmer_id),
+            "hive_uuid": str(hive_uuid) if hive_uuid else None,
+            "hive_id": str(hive_id),
+            "apiary_id": str(apiary_id) if apiary_id else None,
+            "event_type": norm_type,
+            "p_swarm_reproductive": float(p_swarm_reproductive),
+            "p_abscond_stress": float(p_abscond_stress),
+            "p_nominal": float(p_nominal),
+            "fused_prob": float(fused_prob),
+            "shadow_mode": bool(shadow_mode),
+            "status": "pending_officer_review",
+            "officer_assignment_id": (
+                str(officer_assignment_id) if officer_assignment_id else None
+            ),
+            "officer_notes": None,
+            "evidence_json": evidence_copy,
+            "forwarded_to_farmer_at": None,
+            "resolved_at": None,
+            "created_at": now,
+        }
+
+        if self._mode == "memory":
+            async with self._lock:
+                self._mem_swarm_ground_truth_events[row_id] = copy.deepcopy(record)
+                out = copy.deepcopy(record)
+                out["persisted"] = True
+                return out
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                INSERT INTO public.swarm_ground_truth_events (
+                    id, farmer_id, hive_uuid, hive_id, apiary_id, event_type,
+                    p_swarm_reproductive, p_abscond_stress, p_nominal, fused_prob,
+                    shadow_mode, status, officer_assignment_id, evidence_json, created_at
+                ) VALUES (
+                    CAST(:id AS uuid), CAST(:farmer_id AS uuid), CAST(:hive_uuid AS uuid),
+                    :hive_id, :apiary_id, :event_type,
+                    :p_swarm_reproductive, :p_abscond_stress, :p_nominal, :fused_prob,
+                    :shadow_mode, 'pending_officer_review',
+                    CAST(:officer_assignment_id AS uuid), CAST(:evidence_json AS jsonb), :created_at
+                )
+                RETURNING id, farmer_id, hive_uuid, hive_id, apiary_id, event_type,
+                          p_swarm_reproductive, p_abscond_stress, p_nominal, fused_prob,
+                          shadow_mode, status, officer_assignment_id, officer_notes,
+                          evidence_json, forwarded_to_farmer_at, resolved_at, created_at
+                """
+            )
+            try:
+                async def _op(session: Any) -> Dict[str, Any]:
+                    res = await session.execute(
+                        stmt,
+                        {
+                            "id": _coerce_pg_uuid(row_id),
+                            "farmer_id": _coerce_pg_uuid(str(farmer_id)),
+                            "hive_uuid": _coerce_pg_uuid(hive_uuid) if hive_uuid else None,
+                            "hive_id": str(hive_id),
+                            "apiary_id": str(apiary_id) if apiary_id else None,
+                            "event_type": norm_type,
+                            "p_swarm_reproductive": float(p_swarm_reproductive),
+                            "p_abscond_stress": float(p_abscond_stress),
+                            "p_nominal": float(p_nominal),
+                            "fused_prob": float(fused_prob),
+                            "shadow_mode": bool(shadow_mode),
+                            "officer_assignment_id": (
+                                _coerce_pg_uuid(officer_assignment_id)
+                                if officer_assignment_id
+                                else None
+                            ),
+                            "evidence_json": json.dumps(evidence_copy),
+                            "created_at": now,
+                        },
+                    )
+                    out = self._normalize_gt_event_row(_row_mapping_to_dict(res.mappings().one()))
+                    out["persisted"] = True
+                    return out
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL create_swarm_ground_truth_event failed (best-effort): %s", exc)
+                async with self._lock:
+                    self._mem_swarm_ground_truth_events[row_id] = copy.deepcopy(record)
+                out = copy.deepcopy(record)
+                out["persisted"] = False
+                return out
+
+        sb_payload = {
+            "id": row_id,
+            "farmer_id": str(farmer_id),
+            "hive_uuid": str(hive_uuid) if hive_uuid else None,
+            "hive_id": str(hive_id),
+            "apiary_id": str(apiary_id) if apiary_id else None,
+            "event_type": norm_type,
+            "p_swarm_reproductive": float(p_swarm_reproductive),
+            "p_abscond_stress": float(p_abscond_stress),
+            "p_nominal": float(p_nominal),
+            "fused_prob": float(fused_prob),
+            "shadow_mode": bool(shadow_mode),
+            "status": "pending_officer_review",
+            "officer_assignment_id": (
+                str(officer_assignment_id) if officer_assignment_id else None
+            ),
+            "evidence_json": evidence_copy,
+        }
+        try:
+            resp = await self._supabase_request(
+                "POST",
+                "swarm_ground_truth_events",
+                json_body=sb_payload,
+                prefer="return=representation",
+            )
+            if resp.status_code >= 400:
+                logger.warning("Supabase create_swarm_ground_truth_event error: %s", resp.status_code)
+                async with self._lock:
+                    self._mem_swarm_ground_truth_events[row_id] = copy.deepcopy(record)
+                out = copy.deepcopy(record)
+                out["persisted"] = False
+                return out
+            out = self._normalize_gt_event_row(resp.json()[0])
+            out["persisted"] = True
+            return out
+        except Exception as exc:
+            logger.warning("Supabase create_swarm_ground_truth_event failed: %s", exc)
+            async with self._lock:
+                self._mem_swarm_ground_truth_events[row_id] = copy.deepcopy(record)
+            out = copy.deepcopy(record)
+            out["persisted"] = False
+            return out
+
+    async def get_swarm_ground_truth_event(self, event_ref: str) -> Optional[Dict[str, Any]]:
+        """Retrieve a `swarm_ground_truth_events` row by `id` or `evidence_json.fusion_event_id`."""
+        clean_ref = str(event_ref or "").strip()
+        if not clean_ref:
+            return None
+
+        if self._mode == "memory":
+            async with self._lock:
+                direct = self._mem_swarm_ground_truth_events.get(clean_ref)
+                if direct is not None:
+                    return copy.deepcopy(direct)
+                for row in self._mem_swarm_ground_truth_events.values():
+                    ev = row.get("evidence_json") or {}
+                    if isinstance(ev, dict) and str(ev.get("fusion_event_id") or "") == clean_ref:
+                        return copy.deepcopy(row)
+                return None
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                SELECT id, farmer_id, hive_uuid, hive_id, apiary_id, event_type,
+                       p_swarm_reproductive, p_abscond_stress, p_nominal, fused_prob,
+                       shadow_mode, status, officer_assignment_id, officer_notes,
+                       evidence_json, forwarded_to_farmer_at, resolved_at, created_at
+                FROM public.swarm_ground_truth_events
+                WHERE id::text = :ref
+                   OR evidence_json->>'fusion_event_id' = :ref
+                LIMIT 1
+                """
+            )
+            try:
+                async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                    res = await session.execute(stmt, {"ref": clean_ref})
+                    mapping = res.mappings().first()
+                    return (
+                        self._normalize_gt_event_row(_row_mapping_to_dict(mapping))
+                        if mapping
+                        else None
+                    )
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL get_swarm_ground_truth_event failed: %s", exc)
+                async with self._lock:
+                    direct = self._mem_swarm_ground_truth_events.get(clean_ref)
+                    return copy.deepcopy(direct) if direct is not None else None
+
+        try:
+            resp = await self._supabase_request(
+                "GET",
+                "swarm_ground_truth_events",
+                params={"select": "*", "id": f"eq.{clean_ref}", "limit": "1"},
+            )
+            if resp.status_code < 400 and resp.json():
+                return self._normalize_gt_event_row(resp.json()[0])
+            resp_alt = await self._supabase_request(
+                "GET",
+                "swarm_ground_truth_events",
+                params={
+                    "select": "*",
+                    "evidence_json->>fusion_event_id": f"eq.{clean_ref}",
+                    "limit": "1",
+                },
+            )
+            if resp_alt.status_code < 400 and resp_alt.json():
+                return self._normalize_gt_event_row(resp_alt.json()[0])
+        except Exception as exc:
+            logger.warning("Supabase get_swarm_ground_truth_event failed: %s", exc)
+        async with self._lock:
+            direct = self._mem_swarm_ground_truth_events.get(clean_ref)
+            return copy.deepcopy(direct) if direct is not None else None
+
+    async def resolve_swarm_ground_truth_event(
+        self,
+        *,
+        event_ref: str,
+        status: str,
+        officer_assignment_id: Optional[str] = None,
+        officer_notes: Optional[str] = None,
+        forwarded_to_farmer_at: Optional[datetime] = None,
+        resolved_at: Optional[datetime] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Update status and resolution timestamps on a `swarm_ground_truth_events` row."""
+        clean_ref = str(event_ref or "").strip()
+        clean_status = str(status or "").strip().lower()
+        if clean_status not in _ALLOWED_SWARM_GT_STATUSES:
+            raise ValueError(
+                f"status must be one of {sorted(_ALLOWED_SWARM_GT_STATUSES)}, got {status!r}"
+            )
+        ts_resolved = _ensure_utc(resolved_at)
+        ts_forwarded = (
+            _ensure_utc(forwarded_to_farmer_at)
+            if forwarded_to_farmer_at is not None
+            else (ts_resolved if clean_status == "approved_forwarded" else None)
+        )
+
+        if self._mode == "memory":
+            async with self._lock:
+                target = self._mem_swarm_ground_truth_events.get(clean_ref)
+                if target is None:
+                    for row in self._mem_swarm_ground_truth_events.values():
+                        ev = row.get("evidence_json") or {}
+                        if isinstance(ev, dict) and str(ev.get("fusion_event_id") or "") == clean_ref:
+                            target = row
+                            break
+                if target is None:
+                    return None
+                target["status"] = clean_status
+                if officer_assignment_id is not None:
+                    target["officer_assignment_id"] = str(officer_assignment_id)
+                if officer_notes is not None:
+                    target["officer_notes"] = officer_notes
+                if ts_forwarded is not None:
+                    target["forwarded_to_farmer_at"] = ts_forwarded
+                target["resolved_at"] = ts_resolved
+
+                fusion_eid = (target.get("evidence_json") or {}).get("fusion_event_id")
+                for alert in self._mem_officer_shadow_alerts:
+                    if str(alert.get("event_id") or "") in {clean_ref, str(fusion_eid or "")}:
+                        alert["queue_status"] = clean_status
+                return copy.deepcopy(target)
+
+        if self._mode == "sql":
+            stmt = text(
+                """
+                UPDATE public.swarm_ground_truth_events
+                SET status = :status,
+                    officer_assignment_id = COALESCE(
+                        CAST(:officer_assignment_id AS uuid),
+                        officer_assignment_id
+                    ),
+                    officer_notes = COALESCE(:officer_notes, officer_notes),
+                    forwarded_to_farmer_at = COALESCE(:forwarded_to_farmer_at, forwarded_to_farmer_at),
+                    resolved_at = :resolved_at
+                WHERE id::text = :ref
+                   OR evidence_json->>'fusion_event_id' = :ref
+                RETURNING id, farmer_id, hive_uuid, hive_id, apiary_id, event_type,
+                          p_swarm_reproductive, p_abscond_stress, p_nominal, fused_prob,
+                          shadow_mode, status, officer_assignment_id, officer_notes,
+                          evidence_json, forwarded_to_farmer_at, resolved_at, created_at
+                """
+            )
+            try:
+                async def _op(session: Any) -> Optional[Dict[str, Any]]:
+                    res = await session.execute(
+                        stmt,
+                        {
+                            "ref": clean_ref,
+                            "status": clean_status,
+                            "officer_assignment_id": (
+                                _coerce_pg_uuid(officer_assignment_id)
+                                if officer_assignment_id
+                                else None
+                            ),
+                            "officer_notes": officer_notes,
+                            "forwarded_to_farmer_at": ts_forwarded,
+                            "resolved_at": ts_resolved,
+                        },
+                    )
+                    mapping = res.mappings().first()
+                    return (
+                        self._normalize_gt_event_row(_row_mapping_to_dict(mapping))
+                        if mapping
+                        else None
+                    )
+
+                return await self._run_sql(_op)
+            except Exception as exc:
+                logger.warning("SQL resolve_swarm_ground_truth_event failed: %s", exc)
+                return None
+
+        existing = await self.get_swarm_ground_truth_event(clean_ref)
+        if existing is None:
+            return None
+        patch_body: Dict[str, Any] = {
+            "status": clean_status,
+            "resolved_at": ts_resolved.isoformat(),
+        }
+        if officer_assignment_id is not None:
+            patch_body["officer_assignment_id"] = str(officer_assignment_id)
+        if officer_notes is not None:
+            patch_body["officer_notes"] = officer_notes
+        if ts_forwarded is not None:
+            patch_body["forwarded_to_farmer_at"] = ts_forwarded.isoformat()
+        try:
+            resp = await self._supabase_request(
+                "PATCH",
+                "swarm_ground_truth_events",
+                params={"id": f"eq.{existing['id']}"},
+                json_body=patch_body,
+                prefer="return=representation",
+            )
+            if resp.status_code >= 400 or not resp.json():
+                return None
+            return self._normalize_gt_event_row(resp.json()[0])
+        except Exception as exc:
+            logger.warning("Supabase resolve_swarm_ground_truth_event failed: %s", exc)
+            return None

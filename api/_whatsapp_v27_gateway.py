@@ -34,6 +34,7 @@ except ImportError:
 logger = logging.getLogger("beeyield.whatsapp_v27_gateway")
 
 _SUPPORTED_MESSAGE_TYPES = frozenset({"text", "audio", "voice", "image", "document", "interactive", "button"})
+_VALID_DEDUP_STATUSES = frozenset({"accepted", "published", "processed", "failed"})
 _SESSION_WINDOW_DELTA = timedelta(hours=24)
 
 _OVERRIDE_PUBLISHER: Any = None
@@ -343,7 +344,13 @@ class InMemoryWhatsAppV27Store:
             return False
         now = datetime.now(timezone.utc)
         async with self._lock:
-            if clean_wamid in self._dedup:
+            existing = self._dedup.get(clean_wamid)
+            if existing is not None:
+                if existing.get("status") == "failed":
+                    existing["status"] = "accepted"
+                    existing["payload_hash"] = payload_hash
+                    existing["received_at"] = now.isoformat()
+                    return True
                 return False
             if len(self._dedup) >= self._max_dedup_entries and self._dedup_order:
                 oldest = self._dedup_order.popleft()
@@ -357,6 +364,21 @@ class InMemoryWhatsAppV27Store:
                 "received_at": now.isoformat(),
             }
             self._dedup_order.append(clean_wamid)
+            return True
+
+    async def mark_wamid_status(self, wamid: str, status: str) -> bool:
+        clean_wamid = (wamid or "").strip()
+        norm_status = (status or "").strip().lower()
+        if not clean_wamid or norm_status not in _VALID_DEDUP_STATUSES:
+            return False
+        now_iso = datetime.now(timezone.utc).isoformat()
+        async with self._lock:
+            rec = self._dedup.get(clean_wamid)
+            if rec is None:
+                return False
+            rec["status"] = norm_status
+            if norm_status == "processed":
+                rec["processed_at"] = now_iso
             return True
 
 
@@ -450,9 +472,63 @@ class SupabaseWhatsAppV27Store:
         url = f"{sb_url}/rest/v1/wa_message_dedup?on_conflict=wamid"
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(url, headers=headers, json=row)
-        resp.raise_for_status()
-        data = resp.json()
-        return isinstance(data, list) and len(data) > 0
+            resp.raise_for_status()
+            data = resp.json()
+            if isinstance(data, list) and len(data) > 0:
+                return True
+            # Reclaim if a previous publish failed so Meta webhook retries are never silently lost
+            reclaim_headers = {
+                "apikey": sb_key,
+                "Authorization": f"Bearer {sb_key}",
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            }
+            reclaim_url = (
+                f"{sb_url}/rest/v1/wa_message_dedup"
+                f"?wamid=eq.{quote(clean_wamid, safe='')}&status=eq.failed"
+            )
+            reclaim_resp = await client.patch(
+                reclaim_url,
+                headers=reclaim_headers,
+                json={
+                    "status": "accepted",
+                    "payload_hash": payload_hash,
+                    "received_at": now.isoformat(),
+                    "expires_at": (now + timedelta(days=7)).isoformat(),
+                },
+            )
+            if reclaim_resp.status_code < 400:
+                reclaim_data = reclaim_resp.json() if reclaim_resp.content else []
+                return isinstance(reclaim_data, list) and len(reclaim_data) > 0
+        return False
+
+    async def mark_wamid_status(self, wamid: str, status: str) -> bool:
+        clean_wamid = (wamid or "").strip()
+        norm_status = (status or "").strip().lower()
+        if not clean_wamid or norm_status not in _VALID_DEDUP_STATUSES:
+            return False
+
+        sb_url, sb_key = self._credentials()
+        if not sb_url or not sb_key:
+            return await self._fallback.mark_wamid_status(clean_wamid, norm_status)
+
+        body: Dict[str, Any] = {"status": norm_status}
+        if norm_status == "processed":
+            body["processed_at"] = datetime.now(timezone.utc).isoformat()
+        headers = {
+            "apikey": sb_key,
+            "Authorization": f"Bearer {sb_key}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal",
+        }
+        url = f"{sb_url}/rest/v1/wa_message_dedup?wamid=eq.{quote(clean_wamid, safe='')}"
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.patch(url, headers=headers, json=body)
+            return resp.status_code < 400
+        except Exception as exc:
+            logger.warning("Supabase mark_wamid_status(%s) error: %s", clean_wamid, type(exc).__name__)
+            return False
 
 
 @dataclass(frozen=True)
@@ -482,6 +558,7 @@ class LazyRabbitMQPublisher:
         self._live_channel: Any = None
         self._connect_lock = asyncio.Lock()
         self.published_events: Deque[Dict[str, Any]] = deque(maxlen=max_memory_events)
+        self.failed_events: Deque[Dict[str, Any]] = deque(maxlen=max_memory_events)
 
     def _resolve_url(self) -> str:
         if self._rabbitmq_url is not None:
@@ -675,6 +752,59 @@ def _resolve_publisher(request: Request) -> Any:
     return _DEFAULT_PUBLISHER
 
 
+async def _publish_and_reconcile_events(
+    publisher: Any,
+    store: Any,
+    events: Sequence[Dict[str, Any]],
+) -> int:
+    """Publish claimed events to RabbitMQ and update `wa_message_dedup.status` on success/failure."""
+    if not events:
+        return 0
+
+    mark_fn = getattr(store, "mark_wamid_status", None)
+
+    async def _mark(wamid: str, status: str) -> None:
+        if callable(mark_fn) and wamid:
+            try:
+                res = mark_fn(wamid, status)
+                if inspect.isawaitable(res):
+                    await res
+            except Exception as exc:
+                logger.warning("Gateway mark_wamid_status(%s, %s) failed: %s", wamid, status, type(exc).__name__)
+
+    if isinstance(publisher, LazyRabbitMQPublisher):
+        published_count = 0
+        for ev in events:
+            wamid = str(ev.get("wamid") or "")
+            ok = False
+            try:
+                ok = bool(await publisher.publish_inbound_event(ev))
+            except Exception as exc:
+                logger.error("Gateway publish_inbound_event failed for wamid=%s: %s", wamid, type(exc).__name__)
+                ok = False
+            if ok:
+                published_count += 1
+                await _mark(wamid, "published")
+            else:
+                publisher.failed_events.append(dict(ev))
+                await _mark(wamid, "failed")
+        return published_count
+
+    try:
+        published_count = int(await publisher.publish_batch(list(events)))
+    except Exception as exc:
+        logger.error("Gateway publish_batch failed: %s", type(exc).__name__)
+        published_count = 0
+
+    if published_count >= len(events):
+        for ev in events:
+            await _mark(str(ev.get("wamid") or ""), "published")
+    else:
+        for idx, ev in enumerate(events):
+            await _mark(str(ev.get("wamid") or ""), "published" if idx < published_count else "failed")
+    return published_count
+
+
 def register_whatsapp_v27_routes(app: FastAPI) -> None:
     """Register `/whatsapp/webhook` GET/POST/OPTIONS routes on a FastAPI app."""
 
@@ -780,7 +910,7 @@ def register_whatsapp_v27_routes(app: FastAPI) -> None:
             queued_events.append(event)
 
         if queued_events:
-            background_tasks.add_task(publisher.publish_batch, queued_events)
+            background_tasks.add_task(_publish_and_reconcile_events, publisher, store, queued_events)
 
         return JSONResponse(
             status_code=200,

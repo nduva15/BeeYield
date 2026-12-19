@@ -299,11 +299,17 @@ def _truthy(val: Any) -> bool:
     return bool(val)
 
 
+DEFAULT_MAX_EVAL_STEPS = 512
+DEFAULT_MAX_ARRAY_LEN = 100
+
+
 def _validate_node(
     node: Any,
     depth: int,
     max_depth: int,
     max_nodes: int,
+    max_eval_steps: int,
+    max_array_len: int,
     state: Dict[str, int],
 ) -> Optional[str]:
     if depth > max_depth:
@@ -311,6 +317,9 @@ def _validate_node(
     state["nodes"] += 1
     if state["nodes"] > max_nodes:
         return f"JsonLogic node count exceeds maximum ({max_nodes})"
+    state["steps"] += 1
+    if state["steps"] > max_eval_steps:
+        return f"JsonLogic evaluation step budget exceeds maximum ({max_eval_steps})"
 
     if node is None or isinstance(node, (bool, str)):
         return None
@@ -319,8 +328,10 @@ def _validate_node(
             return "Non-finite numeric literal in JsonLogic"
         return None
     if isinstance(node, list):
+        if len(node) > max_array_len:
+            return f"JsonLogic array length ({len(node)}) exceeds maximum ({max_array_len})"
         for item in node:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -344,7 +355,7 @@ def _validate_node(
             if args[0] is not None and not isinstance(args[0], (str, int)):
                 return "'var' path must be a string, integer, or null"
             if len(args) == 2:
-                return _validate_node(args[1], depth + 1, max_depth, max_nodes, state)
+                return _validate_node(args[1], depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             return None
         return "'var' argument must be a string, integer, null, or [path, default]"
 
@@ -352,6 +363,8 @@ def _validate_node(
         if isinstance(args, str):
             return None
         if isinstance(args, list) and len(args) >= 1 and all(isinstance(x, str) for x in args):
+            if len(args) > max_array_len:
+                return f"'missing' array length ({len(args)}) exceeds maximum ({max_array_len})"
             return None
         return "'missing' requires a string or non-empty list of strings"
 
@@ -359,14 +372,14 @@ def _validate_node(
         if isinstance(args, list):
             if len(args) != 1:
                 return f"'{op}' requires exactly 1 argument"
-            return _validate_node(args[0], depth + 1, max_depth, max_nodes, state)
-        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+            return _validate_node(args[0], depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
+        return _validate_node(args, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
 
     if op in ("==", "!=", "===", "!==", "in", "/"):
         if not isinstance(args, list) or len(args) != 2:
             return f"'{op}' requires exactly 2 arguments"
         for item in args:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -375,7 +388,7 @@ def _validate_node(
         if not isinstance(args, list) or len(args) not in (2, 3):
             return f"'{op}' requires 2 or 3 arguments"
         for item in args:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -383,8 +396,10 @@ def _validate_node(
     if op in ("and", "or"):
         if not isinstance(args, list) or len(args) < 1:
             return f"'{op}' requires a non-empty list of arguments"
+        if len(args) > max_array_len:
+            return f"'{op}' array length ({len(args)}) exceeds maximum ({max_array_len})"
         for item in args:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -393,29 +408,31 @@ def _validate_node(
         if isinstance(args, list):
             if len(args) < 1:
                 return f"'{op}' requires at least 1 argument"
+            if len(args) > max_array_len:
+                return f"'{op}' array length ({len(args)}) exceeds maximum ({max_array_len})"
             for item in args:
-                err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+                err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
                 if err:
                     return err
             return None
-        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+        return _validate_node(args, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
 
     if op == "-":
         if isinstance(args, list):
             if len(args) not in (1, 2):
                 return "'-' requires 1 or 2 arguments"
             for item in args:
-                err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+                err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
                 if err:
                     return err
             return None
-        return _validate_node(args, depth + 1, max_depth, max_nodes, state)
+        return _validate_node(args, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
 
     if op in ("some", "all"):
         if not isinstance(args, list) or len(args) != 2:
             return f"'{op}' requires [array_expr, condition_expr]"
         for item in args:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -423,8 +440,10 @@ def _validate_node(
     if op == "if":
         if not isinstance(args, list) or len(args) < 2:
             return "'if' requires at least 2 arguments"
+        if len(args) > max_array_len:
+            return f"'if' array length ({len(args)}) exceeds maximum ({max_array_len})"
         for item in args:
-            err = _validate_node(item, depth + 1, max_depth, max_nodes, state)
+            err = _validate_node(item, depth + 1, max_depth, max_nodes, max_eval_steps, max_array_len, state)
             if err:
                 return err
         return None
@@ -436,11 +455,25 @@ def validate_jsonlogic(
     rule: Any,
     max_depth: int = 12,
     max_nodes: int = 128,
+    max_eval_steps: int = DEFAULT_MAX_EVAL_STEPS,
+    max_array_len: int = DEFAULT_MAX_ARRAY_LEN,
 ) -> Tuple[bool, Optional[str]]:
-    """Validate a JsonLogic AST against allowed operators, depth, node count, and arity."""
+    """Validate a JsonLogic AST against allowed operators, depth, node count, step budget, array cap, and arity."""
     if not isinstance(rule, dict):
         return False, "Top-level JsonLogic rule must be a JSON object"
-    err = _validate_node(rule, depth=1, max_depth=max_depth, max_nodes=max_nodes, state={"nodes": 0})
+    if max_eval_steps <= 0:
+        return False, "max_eval_steps must be a positive integer"
+    if max_array_len <= 0:
+        return False, "max_array_len must be a positive integer"
+    err = _validate_node(
+        rule,
+        depth=1,
+        max_depth=max_depth,
+        max_nodes=max_nodes,
+        max_eval_steps=max_eval_steps,
+        max_array_len=max_array_len,
+        state={"nodes": 0, "steps": 0},
+    )
     if err:
         return False, err
     return True, None
@@ -529,11 +562,29 @@ def _compare_pair(op: str, left: Any, right: Any) -> bool:
     return False
 
 
-def _eval_node(node: Any, data: Any) -> Any:
+def _eval_node(
+    node: Any,
+    data: Any,
+    state: Optional[Dict[str, int]] = None,
+) -> Any:
+    if state is None:
+        state = {
+            "steps": 0,
+            "max_steps": DEFAULT_MAX_EVAL_STEPS,
+            "max_array_len": DEFAULT_MAX_ARRAY_LEN,
+        }
+    state["steps"] += 1
+    if state["steps"] > state["max_steps"]:
+        raise ValueError(f"JsonLogic evaluation exceeded max_eval_steps ({state['max_steps']})")
+
     if node is None or isinstance(node, (bool, int, float, str)):
         return node
     if isinstance(node, list):
-        return [_eval_node(item, data) for item in node]
+        if len(node) > state["max_array_len"]:
+            raise ValueError(
+                f"JsonLogic array length ({len(node)}) exceeds max_array_len ({state['max_array_len']})"
+            )
+        return [_eval_node(item, data, state) for item in node]
     if not isinstance(node, dict) or len(node) != 1:
         return None
 
@@ -544,12 +595,16 @@ def _eval_node(node: Any, data: Any) -> Any:
     if op == "var":
         if isinstance(args, list):
             path = args[0] if args else ""
-            default = _eval_node(args[1], data) if len(args) > 1 else None
+            default = _eval_node(args[1], data, state) if len(args) > 1 else None
             return _resolve_var(data, path, default)
         return _resolve_var(data, args, None)
 
     if op == "missing":
         keys = [args] if isinstance(args, str) else list(args)
+        if len(keys) > state["max_array_len"]:
+            raise ValueError(
+                f"JsonLogic 'missing' array length ({len(keys)}) exceeds max_array_len ({state['max_array_len']})"
+            )
         missing_keys: List[str] = []
         sentinel = object()
         for k in keys:
@@ -560,16 +615,16 @@ def _eval_node(node: Any, data: Any) -> Any:
 
     if op == "!":
         arg = args[0] if isinstance(args, list) else args
-        return not _truthy(_eval_node(arg, data))
+        return not _truthy(_eval_node(arg, data, state))
 
     if op == "!!":
         arg = args[0] if isinstance(args, list) else args
-        return _truthy(_eval_node(arg, data))
+        return _truthy(_eval_node(arg, data, state))
 
     if op == "and":
         result: Any = True
         for item in args:
-            result = _eval_node(item, data)
+            result = _eval_node(item, data, state)
             if not _truthy(result):
                 return result
         return result
@@ -577,7 +632,7 @@ def _eval_node(node: Any, data: Any) -> Any:
     if op == "or":
         result = False
         for item in args:
-            result = _eval_node(item, data)
+            result = _eval_node(item, data, state)
             if _truthy(result):
                 return result
         return result
@@ -585,16 +640,16 @@ def _eval_node(node: Any, data: Any) -> Any:
     if op == "if":
         idx = 0
         while idx < len(args) - 1:
-            if _truthy(_eval_node(args[idx], data)):
-                return _eval_node(args[idx + 1], data)
+            if _truthy(_eval_node(args[idx], data, state)):
+                return _eval_node(args[idx + 1], data, state)
             idx += 2
         if len(args) % 2 == 1:
-            return _eval_node(args[-1], data)
+            return _eval_node(args[-1], data, state)
         return None
 
     if op in ("==", "!=", "===", "!=="):
-        a = _eval_node(args[0], data)
-        b = _eval_node(args[1], data)
+        a = _eval_node(args[0], data, state)
+        b = _eval_node(args[1], data, state)
         if op == "==":
             return _loose_equal(a, b)
         if op == "!=":
@@ -604,19 +659,23 @@ def _eval_node(node: Any, data: Any) -> Any:
         return not _strict_equal(a, b)
 
     if op in (">", ">=", "<", "<="):
-        vals = [_eval_node(item, data) for item in args]
+        vals = [_eval_node(item, data, state) for item in args]
         if len(vals) == 2:
             return _compare_pair(op, vals[0], vals[1])
         return _compare_pair(op, vals[0], vals[1]) and _compare_pair(op, vals[1], vals[2])
 
     if op == "in":
-        needle = _eval_node(args[0], data)
-        haystack = _eval_node(args[1], data)
+        needle = _eval_node(args[0], data, state)
+        haystack = _eval_node(args[1], data, state)
         if needle is None or haystack is None:
             return False
         if isinstance(haystack, str):
             return str(needle).lower() in haystack.lower()
         if isinstance(haystack, (list, tuple, set)):
+            if len(haystack) > state["max_array_len"]:
+                raise ValueError(
+                    f"JsonLogic 'in' array length ({len(haystack)}) exceeds max_array_len ({state['max_array_len']})"
+                )
             if isinstance(needle, str):
                 needle_low = needle.lower()
                 return any(
@@ -628,7 +687,7 @@ def _eval_node(node: Any, data: Any) -> Any:
 
     if op == "+":
         items = args if isinstance(args, list) else [args]
-        vals = [_to_number(_eval_node(item, data)) for item in items]
+        vals = [_to_number(_eval_node(item, data, state)) for item in items]
         if len(vals) == 1:
             return vals[0]
         if any(v is None for v in vals):
@@ -637,7 +696,7 @@ def _eval_node(node: Any, data: Any) -> Any:
 
     if op == "-":
         items = args if isinstance(args, list) else [args]
-        vals = [_to_number(_eval_node(item, data)) for item in items]
+        vals = [_to_number(_eval_node(item, data, state)) for item in items]
         if any(v is None for v in vals):
             return None
         if len(vals) == 1:
@@ -646,7 +705,7 @@ def _eval_node(node: Any, data: Any) -> Any:
 
     if op == "*":
         items = args if isinstance(args, list) else [args]
-        vals = [_to_number(_eval_node(item, data)) for item in items]
+        vals = [_to_number(_eval_node(item, data, state)) for item in items]
         if any(v is None for v in vals):
             return None
         acc = 1.0
@@ -655,39 +714,58 @@ def _eval_node(node: Any, data: Any) -> Any:
         return acc
 
     if op == "/":
-        a = _to_number(_eval_node(args[0], data))
-        b = _to_number(_eval_node(args[1], data))
+        a = _to_number(_eval_node(args[0], data, state))
+        b = _to_number(_eval_node(args[1], data, state))
         if a is None or b is None or b == 0.0:
             return None
         return a / b
 
     if op in ("min", "max"):
         items = args if isinstance(args, list) else [args]
-        nums = [v for v in (_to_number(_eval_node(item, data)) for item in items) if v is not None]
+        nums = [v for v in (_to_number(_eval_node(item, data, state)) for item in items) if v is not None]
         if not nums:
             return None
         return min(nums) if op == "min" else max(nums)
 
     if op in ("some", "all"):
-        arr = _eval_node(args[0], data)
+        arr = _eval_node(args[0], data, state)
         cond_expr = args[1]
         if not isinstance(arr, list) or len(arr) == 0:
             return False
+        if len(arr) > state["max_array_len"]:
+            raise ValueError(
+                f"JsonLogic '{op}' array length ({len(arr)}) exceeds max_array_len ({state['max_array_len']})"
+            )
         if op == "some":
-            return any(_truthy(_eval_node(cond_expr, item)) for item in arr)
-        return all(_truthy(_eval_node(cond_expr, item)) for item in arr)
+            return any(_truthy(_eval_node(cond_expr, item, state)) for item in arr)
+        return all(_truthy(_eval_node(cond_expr, item, state)) for item in arr)
 
     return None
 
 
-def evaluate_jsonlogic(rule: Any, data: Optional[Dict[str, Any]] = None) -> Any:
-    """Safely validate and evaluate a JsonLogic AST against `data`."""
+def evaluate_jsonlogic(
+    rule: Any,
+    data: Optional[Dict[str, Any]] = None,
+    *,
+    max_eval_steps: int = DEFAULT_MAX_EVAL_STEPS,
+    max_array_len: int = DEFAULT_MAX_ARRAY_LEN,
+) -> Any:
+    """Safely validate and evaluate a JsonLogic AST against `data` with DoS step & array caps."""
     if not isinstance(rule, dict):
         raise ValueError("JsonLogic rule must be a JSON object")
-    ok, err = validate_jsonlogic(rule)
+    ok, err = validate_jsonlogic(
+        rule,
+        max_eval_steps=max_eval_steps,
+        max_array_len=max_array_len,
+    )
     if not ok:
         raise ValueError(err or "Invalid JsonLogic rule")
-    return _eval_node(rule, data if data is not None else {})
+    eval_state = {
+        "steps": 0,
+        "max_steps": max_eval_steps,
+        "max_array_len": max_array_len,
+    }
+    return _eval_node(rule, data if data is not None else {}, state=eval_state)
 
 
 # ============================================================================
