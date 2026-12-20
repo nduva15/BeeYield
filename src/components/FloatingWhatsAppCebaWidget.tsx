@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { deferInputTask } from '@/lib/yieldToMain';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Camera,
@@ -205,6 +206,162 @@ function buildWelcomeMessage(displayName: string): FloatingMessage {
   };
 }
 
+function yieldToNextPaint(): Promise<void> {
+  if (typeof window === 'undefined' || (typeof document !== 'undefined' && document.hidden)) {
+    return new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const timer = window.setTimeout(finish, 32);
+    window.requestAnimationFrame(() => {
+      window.clearTimeout(timer);
+      finish();
+    });
+  });
+}
+
+function renderDiagnosticSummary(msg: FloatingMessage) {
+  const analysis = msg.analysis;
+  const fusion = msg.fusion;
+  if (!analysis && !fusion) return null;
+
+  const healthClass = strField(analysis, 'predicted_health_class', 'health_class');
+  const varroaIle = numField(analysis, 'varroa_ile_pct');
+  const colossTier = strField(analysis, 'coloss_tier');
+  const transcript = strField(analysis, 'transcript');
+  const acousticState = strField(analysis, 'acoustic_state');
+  const status = strField(analysis, 'status');
+  const fusionStatus = strField(fusion, 'status', 'alert_code', 'decision');
+  const disclosure = strField(analysis, 'clinical_disclosure');
+
+  const hasAnyMetric = Boolean(
+    healthClass ||
+    varroaIle !== null ||
+    colossTier ||
+    transcript ||
+    acousticState ||
+    fusionStatus ||
+    status === 'optical_quality_rejected',
+  );
+  if (!hasAnyMetric) return null;
+
+  return (
+    <div className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 p-2 text-[11px] text-slate-800 space-y-1">
+      <div className="flex flex-wrap items-center gap-1">
+        {status === 'optical_quality_rejected' && (
+          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+            Optical Gate: Retake Needed
+          </span>
+        )}
+        {healthClass && (
+          <span className="rounded bg-white px-1.5 py-0.5 font-semibold text-emerald-900 border border-emerald-200">
+            Health: {healthClass}
+          </span>
+        )}
+        {varroaIle !== null && (
+          <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">
+            Varroa ILE: {varroaIle.toFixed(1)}%
+          </span>
+        )}
+        {colossTier && (
+          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">
+            COLOSS: {colossTier}
+          </span>
+        )}
+        {acousticState && (
+          <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-900">
+            Audio: {acousticState}
+          </span>
+        )}
+        {fusionStatus && (
+          <span className="rounded bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-900">
+            Fusion: {fusionStatus}
+          </span>
+        )}
+      </div>
+      {transcript && (
+        <p className="italic text-slate-700">
+          &ldquo;{transcript}&rdquo;
+        </p>
+      )}
+      {disclosure && (
+        <p className="text-[10px] leading-snug text-slate-500 border-t border-emerald-200/60 pt-1">
+          {disclosure}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface FloatingMessageItemProps {
+  msg: FloatingMessage;
+  quickButtonsDisabled: boolean;
+  onQuickButtonClick: (title: string) => void;
+}
+
+const FloatingMessageItem = React.memo(function FloatingMessageItem({
+  msg,
+  quickButtonsDisabled,
+  onQuickButtonClick,
+}: FloatingMessageItemProps) {
+  const isUser = msg.role === 'user';
+  return (
+    <div className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}>
+      <div
+        className={cn(
+          'max-w-[88%] rounded-xl px-3 py-2 text-[13px] leading-relaxed shadow-sm',
+          isUser
+            ? 'rounded-tr-none bg-[#DCF8C6] text-slate-900'
+            : 'rounded-tl-none bg-white text-slate-900',
+        )}
+      >
+        {msg.mediaPreviewUrl && msg.mediaType === 'image' && (
+          <img
+            src={msg.mediaPreviewUrl}
+            alt={msg.mediaName || 'Uploaded hive image'}
+            className="mb-1.5 max-h-40 w-full rounded-lg object-cover border border-black/10"
+          />
+        )}
+        {isUser ? (
+          <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+        ) : (
+          <div className="break-words">
+            <MarkdownRenderer content={msg.text} />
+          </div>
+        )}
+        {renderDiagnosticSummary(msg)}
+        <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
+          <span>{msg.time}</span>
+          {isUser && <CheckCheck className="h-3 w-3 text-sky-500" />}
+        </div>
+      </div>
+
+      {!isUser && msg.quickButtons && msg.quickButtons.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[88%]">
+          {msg.quickButtons.map((btn) => (
+            <button
+              key={`${msg.id}-${btn.id}`}
+              type="button"
+              disabled={quickButtonsDisabled}
+              onClick={() => onQuickButtonClick(btn.title)}
+              className="rounded-lg border border-emerald-600/30 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#075E54] shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
+            >
+              {btn.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export const FloatingWhatsAppCebaWidget: React.FC = () => {
   const location = useLocation();
   const { beeyieldUser, beeyieldSession, beeyieldAccess, beeyieldAccessLoading, signOut } = useAuth();
@@ -342,10 +499,20 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     }
   }, [isAuthenticated, userId, open, loadAccountHistory, syncLinkedAccount]);
 
+  const sendAccountTextRef = useRef<(text: string, overrideLang?: MessagingLanguage) => Promise<void>>(
+    async () => {},
+  );
+  const handleQuickButtonClick = useCallback((title: string) => {
+    void sendAccountTextRef.current(title);
+  }, []);
+
   useEffect(() => {
-    if (open && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (!open || !scrollRef.current) return;
+    const el = scrollRef.current;
+    const rafId = window.requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [messages, open, busy]);
 
   useEffect(() => {
@@ -408,6 +575,8 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     setBusy(true);
 
     try {
+      // Allow browser to paint the cleared input, optimistic bubble, and spinner before network work
+      await yieldToNextPaint();
       const dashboardWeather = await getLiveDashboardWeatherSnapshot().catch(() => null);
       const res = await testCebaMessaging({
         prompt: cleanText,
@@ -421,13 +590,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       const replyText =
         (typeof res.reply === 'string' && res.reply.trim()) ||
         'CEBA AI processed your request.';
-      recordWhatsAppTurnInLocalHistory({
-        userId,
-        conversationId: res.conversation_id,
-        userPrompt: cleanText,
-        assistantReply: replyText,
-        createdAt: new Date().toISOString(),
-      });
+      const createdAt = new Date().toISOString();
       setMessages((prev) => [
         ...prev,
         {
@@ -438,6 +601,15 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           quickButtons: normalizeQuickButtons(res.buttons),
         },
       ]);
+      window.setTimeout(() => {
+        recordWhatsAppTurnInLocalHistory({
+          userId,
+          conversationId: res.conversation_id,
+          userPrompt: cleanText,
+          assistantReply: replyText,
+          createdAt,
+        });
+      }, 0);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to reach CEBA AI server';
       toast.error(msg);
@@ -489,6 +661,8 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     setBusy(true);
 
     try {
+      // Allow browser to paint the optimistic attachment bubble & spinner before base64 encoding
+      await yieldToNextPaint();
       const b64 = await readFileAsBase64(file);
       const ext = filename.includes('.') ? filename.split('.').pop()?.toLowerCase() || '' : '';
       const docExtMime: Record<string, string> = {
@@ -525,13 +699,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
         res.transcript && typeof res.transcript === 'string' && res.transcript.trim()
           ? `${userMsg.text}\n🎙️ "${res.transcript.trim()}"`
           : userMsg.text;
-      recordWhatsAppTurnInLocalHistory({
-        userId,
-        conversationId: res.conversation_id,
-        userPrompt: historyPrompt,
-        assistantReply: replyText,
-        createdAt: new Date().toISOString(),
-      });
+      const createdAt = new Date().toISOString();
       setMessages((prev) => [
         ...prev,
         {
@@ -545,6 +713,15 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           quickButtons: normalizeQuickButtons(res.quick_reply_buttons),
         },
       ]);
+      window.setTimeout(() => {
+        recordWhatsAppTurnInLocalHistory({
+          userId,
+          conversationId: res.conversation_id,
+          userPrompt: historyPrompt,
+          assistantReply: replyText,
+          createdAt,
+        });
+      }, 0);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Media analysis failed';
       toast.error(msg);
@@ -581,9 +758,13 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       toast.error('Please pick a file smaller than 10 MB.');
       return;
     }
-    clearPendingMedia();
-    const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined;
-    setPendingMedia({ file, kind, previewUrl });
+    deferInputTask(() => {
+      const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined;
+      startTransition(() => {
+        clearPendingMedia();
+        setPendingMedia({ file, kind, previewUrl });
+      });
+    });
   };
 
   const handleToggleMic = async () => {
@@ -643,78 +824,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     }
   };
 
-  const renderDiagnosticSummary = (msg: FloatingMessage) => {
-    const analysis = msg.analysis;
-    const fusion = msg.fusion;
-    if (!analysis && !fusion) return null;
-
-    const healthClass = strField(analysis, 'predicted_health_class', 'health_class');
-    const varroaIle = numField(analysis, 'varroa_ile_pct');
-    const colossTier = strField(analysis, 'coloss_tier');
-    const transcript = strField(analysis, 'transcript');
-    const acousticState = strField(analysis, 'acoustic_state');
-    const status = strField(analysis, 'status');
-    const fusionStatus = strField(fusion, 'status', 'alert_code', 'decision');
-    const disclosure = strField(analysis, 'clinical_disclosure');
-
-    const hasAnyMetric = Boolean(
-      healthClass ||
-      varroaIle !== null ||
-      colossTier ||
-      transcript ||
-      acousticState ||
-      fusionStatus ||
-      status === 'optical_quality_rejected',
-    );
-    if (!hasAnyMetric) return null;
-
-    return (
-      <div className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 p-2 text-[11px] text-slate-800 space-y-1">
-        <div className="flex flex-wrap items-center gap-1">
-          {status === 'optical_quality_rejected' && (
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
-              Optical Gate: Retake Needed
-            </span>
-          )}
-          {healthClass && (
-            <span className="rounded bg-white px-1.5 py-0.5 font-semibold text-emerald-900 border border-emerald-200">
-              Health: {healthClass}
-            </span>
-          )}
-          {varroaIle !== null && (
-            <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">
-              Varroa ILE: {varroaIle.toFixed(1)}%
-            </span>
-          )}
-          {colossTier && (
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">
-              COLOSS: {colossTier}
-            </span>
-          )}
-          {acousticState && (
-            <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-900">
-              Audio: {acousticState}
-            </span>
-          )}
-          {fusionStatus && (
-            <span className="rounded bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-900">
-              Fusion: {fusionStatus}
-            </span>
-          )}
-        </div>
-        {transcript && (
-          <p className="italic text-slate-700">
-            &ldquo;{transcript}&rdquo;
-          </p>
-        )}
-        {disclosure && (
-          <p className="text-[10px] leading-snug text-slate-500 border-t border-emerald-200/60 pt-1">
-            {disclosure}
-          </p>
-        )}
-      </div>
-    );
-  };
+  sendAccountTextRef.current = sendAccountText;
 
   return (
     <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end font-sans">
@@ -1018,57 +1128,16 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                   </div>
                 ) : (
                   messages.map((msg) => {
-                    const isUser = msg.role === 'user';
+                    const hasQuickButtons = Boolean(
+                      msg.role === 'assistant' && msg.quickButtons && msg.quickButtons.length > 0,
+                    );
                     return (
-                      <div
+                      <FloatingMessageItem
                         key={msg.id}
-                        className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}
-                      >
-                        <div
-                          className={cn(
-                            'max-w-[88%] rounded-xl px-3 py-2 text-[13px] leading-relaxed shadow-sm',
-                            isUser
-                              ? 'rounded-tr-none bg-[#DCF8C6] text-slate-900'
-                              : 'rounded-tl-none bg-white text-slate-900',
-                          )}
-                        >
-                          {msg.mediaPreviewUrl && msg.mediaType === 'image' && (
-                            <img
-                              src={msg.mediaPreviewUrl}
-                              alt={msg.mediaName || 'Uploaded hive image'}
-                              className="mb-1.5 max-h-40 w-full rounded-lg object-cover border border-black/10"
-                            />
-                          )}
-                          {isUser ? (
-                            <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-                          ) : (
-                            <div className="break-words">
-                              <MarkdownRenderer content={msg.text} />
-                            </div>
-                          )}
-                          {renderDiagnosticSummary(msg)}
-                          <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
-                            <span>{msg.time}</span>
-                            {isUser && <CheckCheck className="h-3 w-3 text-sky-500" />}
-                          </div>
-                        </div>
-
-                        {!isUser && msg.quickButtons && msg.quickButtons.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[88%]">
-                            {msg.quickButtons.map((btn) => (
-                              <button
-                                key={`${msg.id}-${btn.id}`}
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void sendAccountText(btn.title)}
-                                className="rounded-lg border border-emerald-600/30 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#075E54] shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
-                              >
-                                {btn.title}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                        msg={msg}
+                        quickButtonsDisabled={hasQuickButtons ? busy : false}
+                        onQuickButtonClick={handleQuickButtonClick}
+                      />
                     );
                   })
                 )}

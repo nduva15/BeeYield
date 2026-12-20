@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useId } from "react";
+import { startTransition, useState, useEffect, useCallback, useRef, useId } from "react";
+import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import {
   X,
   HeartPulse,
@@ -177,20 +178,24 @@ function VitalSensorScannerView({
     };
   }, [containerId, onScanSuccess]);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    try {
-      let scanner = scannerRef.current;
-      if (!scanner) {
-        scanner = new Html5Qrcode(containerId);
-        scannerRef.current = scanner;
+    deferInputTask(async () => {
+      await yieldToNextPaint();
+      try {
+        let scanner = scannerRef.current;
+        if (!scanner) {
+          scanner = new Html5Qrcode(containerId);
+          scannerRef.current = scanner;
+        }
+        const result = await scanner.scanFile(file, true);
+        startTransition(() => onScanSuccess(result.trim()));
+      } catch {
+        toast.error("No valid QR code or barcode found in selected image");
       }
-      const result = await scanner.scanFile(file, true);
-      onScanSuccess(result.trim());
-    } catch {
-      toast.error("No valid QR code or barcode found in selected image");
-    }
+    });
   };
 
   return (

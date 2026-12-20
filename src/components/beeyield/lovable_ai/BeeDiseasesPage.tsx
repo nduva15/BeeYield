@@ -8,7 +8,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { startTransition, useEffect, useMemo, useState, useCallback } from "react";
+import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import { X, Quote, Search, AlertTriangle, Plus, Pencil, Trash2, Save, Upload, Download, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -122,6 +123,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
   };
 
   const importCSV = async (file: File) => {
+    await yieldToNextPaint();
     const parsed = fromCSV(await file.text()).filter((p) => p.name && p.pathogen);
     if (!parsed.length) { toast.error("No valid rows"); return; }
     const payload = parsed.map((p) => ({
@@ -166,7 +168,11 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={exportCSV} className="px-3 py-2 rounded-lg border border-border text-xs flex items-center gap-1.5 hover:bg-muted transition-colors"><Download className="w-3.5 h-3.5" />Export</button>
           <label className="px-3 py-2 rounded-lg border border-border text-xs flex items-center gap-1.5 cursor-pointer hover:bg-muted transition-colors"><Upload className="w-3.5 h-3.5" />Import
-            <input type="file" accept=".csv" className="hidden" onChange={(e) => e.target.files?.[0] && importCSV(e.target.files[0])} />
+            <input type="file" accept=".csv" className="hidden" onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) deferInputTask(() => startTransition(() => { void importCSV(file); }));
+            }} />
           </label>
           <button onClick={startNew} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all border border-emerald-500/40"><Plus className="w-4 h-4 text-white stroke-[2.5]" /><span className="text-white">New Disease</span></button>
           {!embedded && (

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, { startTransition, useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { deferInputTask } from "@/lib/yieldToMain";
 import { createPortal } from "react-dom";
 import {
   ChevronLeft,
@@ -478,31 +479,34 @@ export function NotesPage({
 
   // Photo Attachment Handler
   const handleAttachmentUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    Array.from(files).forEach((file) => {
-      if (!file.type.startsWith("image/")) {
-        toast.error("Please attach image files only.");
-        return;
-      }
-      if (file.size > 8 * 1024 * 1024) {
-        toast.error("File size limit is 8MB per photo.");
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const base64 = event.target?.result as string;
-        if (base64) {
-          setFormAttachments((prev) => [...prev, base64]);
-          toast.success("Photo attached to observation note.");
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
+    const files = Array.from(e.target.files ?? []);
     if (e.target) e.target.value = "";
+    if (files.length === 0) return;
+
+    deferInputTask(() => {
+      files.forEach((file) => {
+        if (!file.type.startsWith("image/")) {
+          toast.error("Please attach image files only.");
+          return;
+        }
+        if (file.size > 8 * 1024 * 1024) {
+          toast.error("File size limit is 8MB per photo.");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const base64 = event.target?.result as string;
+          if (base64) {
+            startTransition(() => {
+              setFormAttachments((prev) => [...prev, base64]);
+            });
+            toast.success("Photo attached to observation note.");
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    });
   };
 
   const removeAttachment = (index: number) => {

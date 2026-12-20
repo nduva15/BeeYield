@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
+import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,8 +43,9 @@ const AccountSettings = () => {
         navigate('/');
     };
 
-    const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
+        if (event.target) event.target.value = '';
         if (!file || !effectiveUser) return;
 
         const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -57,22 +59,24 @@ const AccountSettings = () => {
             return;
         }
 
-        try {
-            setUploading(true);
-            const { url, error } = await uploadAvatar(effectiveUser.id, file);
-            if (error) throw error;
-            
-            const { error: updateError } = await updateUser({ avatar_url: url }, effectiveBackend);
-            if (updateError) throw updateError;
+        deferInputTask(async () => {
+            startTransition(() => setUploading(true));
+            await yieldToNextPaint();
+            try {
+                const { url, error } = await uploadAvatar(effectiveUser.id, file);
+                if (error) throw error;
 
-            toast.success('Profile photo updated successfully!');
-        } catch (error: any) {
-            console.error('Upload failed:', error);
-            toast.error(error?.message || 'Failed to update profile photo.');
-        } finally {
-            setUploading(false);
-            if (event.target) event.target.value = '';
-        }
+                const { error: updateError } = await updateUser({ avatar_url: url }, effectiveBackend);
+                if (updateError) throw updateError;
+
+                toast.success('Profile photo updated successfully!');
+            } catch (error: any) {
+                console.error('Upload failed:', error);
+                toast.error(error?.message || 'Failed to update profile photo.');
+            } finally {
+                startTransition(() => setUploading(false));
+            }
+        });
     };
 
     if (loading) {

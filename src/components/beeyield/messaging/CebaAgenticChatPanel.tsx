@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import {
   Activity,
   AlertTriangle,
@@ -635,30 +636,33 @@ export const CebaAgenticChatPanel: React.FC<CebaAgenticChatPanelProps> = ({
     }
 
     try {
+      await yieldToNextPaint();
       const base64 = await blobToBase64(file);
       const previewUrl =
         inferred.mediaType === 'image' ? URL.createObjectURL(file) : undefined;
-      setAttachedMedia({
-        mediaType: inferred.mediaType,
-        mediaBase64: base64,
-        mimeType: inferred.mimeType,
-        filename: file.name,
-        sizeBytes: file.size,
-        previewUrl,
+      startTransition(() => {
+        setAttachedMedia({
+          mediaType: inferred.mediaType,
+          mediaBase64: base64,
+          mimeType: inferred.mimeType,
+          filename: file.name,
+          sizeBytes: file.size,
+          previewUrl,
+        });
       });
     } catch {
       toast.error(`Could not read ${inferred.mediaType} file. Please try again.`);
     }
   };
 
-  const handleFileSelected = async (
+  const handleFileSelected = (
     event: React.ChangeEvent<HTMLInputElement>,
     mediaType: 'image' | 'audio' | 'document'
   ) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    await attachFileObject(file, mediaType);
+    deferInputTask(() => attachFileObject(file, mediaType));
   };
 
   const stopMicTracks = () => {

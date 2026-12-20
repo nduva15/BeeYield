@@ -1,4 +1,5 @@
-import React, { useState, useRef } from "react";
+import React, { startTransition, useState, useRef } from "react";
+import { deferInputTask } from "@/lib/yieldToMain";
 import {
   X,
   Upload,
@@ -76,6 +77,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -88,9 +90,13 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
       return;
     }
 
-    setUploadFile(file);
-    const objectUrl = URL.createObjectURL(file);
-    setUploadPreview(objectUrl);
+    deferInputTask(() => {
+      const objectUrl = URL.createObjectURL(file);
+      startTransition(() => {
+        setUploadFile(file);
+        setUploadPreview(objectUrl);
+      });
+    });
   };
 
   const handleUploadPhoto = async () => {

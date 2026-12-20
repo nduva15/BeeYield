@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Brain,
   Check,
@@ -73,6 +73,134 @@ const VERDICT_STYLES: Record<
     heatCell: "bg-stone-400/50 dark:bg-stone-600",
   },
 };
+
+type MetricGroupId = "all" | "weather" | "wind" | "soil" | "aqi" | "satellite";
+
+interface HourlyMatrixMetric {
+  group: Exclude<MetricGroupId, "all">;
+  label: string;
+  unit: string;
+  render: (pt: HourlyHiveDataPoint) => React.ReactNode;
+}
+
+// Hoisted to module scope so switching tabs/hives never reallocates 46 row descriptors & closures
+const HOURLY_MATRIX_METRICS: HourlyMatrixMetric[] = [
+  // Flight Activity (Live Weather + Satellite Biophysical Model — Zero Hardcoded Values)
+  { group: "weather", label: "Bee Flight Status", unit: "live model", render: (pt) => (<span className={cn("inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold whitespace-nowrap", VERDICT_STYLES[pt.flight_verdict].pill)}>{VERDICT_STYLES[pt.flight_verdict].label}</span>) },
+  { group: "weather", label: "Flight Efficiency", unit: "%", render: (pt) => <span className="font-bold text-emerald-700 dark:text-emerald-400">{pt.flight_efficiency_pct}%</span> },
+  { group: "weather", label: "Effective Forage Radius", unit: "m", render: (pt) => <span>{pt.effective_forage_radius_m > 0 ? `${pt.effective_forage_radius_m}m` : "0m"}</span> },
+  { group: "weather", label: "Temperature (2m)", unit: "°C", render: (pt) => <span className="font-bold text-foreground">{pt.temp_c}°</span> },
+  { group: "weather", label: "Feels Like", unit: "°C", render: (pt) => <span>{pt.feels_like_c !== null ? `${pt.feels_like_c}°` : "—"}</span> },
+  { group: "weather", label: "Dew Point (2m)", unit: "°C", render: (pt) => <span>{pt.dewpoint_c !== null ? `${pt.dewpoint_c}°` : "—"}</span> },
+  { group: "weather", label: "Relative Humidity", unit: "%", render: (pt) => <span>{pt.humidity_pct !== null ? `${pt.humidity_pct}%` : "—"}</span> },
+  { group: "weather", label: "VPD (Nectar Drying)", unit: "kPa", render: (pt) => <span>{pt.vpd_kpa !== null ? pt.vpd_kpa : "—"}</span> },
+  { group: "weather", label: "Total Precipitation", unit: "mm", render: (pt) => <span className={(pt.precip_mm ?? 0) > 0 ? "font-bold text-sky-600 dark:text-sky-400" : ""}>{pt.precip_mm ?? 0}</span> },
+  { group: "weather", label: "Rain / Showers", unit: "mm", render: (pt) => <span>{pt.rain_mm !== null || pt.showers_mm !== null ? `${pt.rain_mm ?? 0}/${pt.showers_mm ?? 0}` : "—"}</span> },
+  { group: "weather", label: "Rain Probability", unit: "%", render: (pt) => <span>{pt.rain_prob_pct !== null ? `${pt.rain_prob_pct}%` : "—"}</span> },
+  { group: "weather", label: "Sunlight (Solar GHI)", unit: "W/m²", render: (pt) => <span>{pt.shortwave_radiation_wm2 !== null ? pt.shortwave_radiation_wm2 : "—"}</span> },
+  { group: "weather", label: "UV Index", unit: "idx", render: (pt) => <span>{pt.uv_index !== null ? pt.uv_index : "—"}</span> },
+  { group: "weather", label: "ET₀ Evapotranspiration", unit: "mm", render: (pt) => <span>{pt.et0_mm !== null ? pt.et0_mm : "—"}</span> },
+  // Wind, Pressure & Clouds
+  { group: "wind", label: "Wind Speed (10m)", unit: "km/h", render: (pt) => <span>{pt.wind_10m_kph !== null ? pt.wind_10m_kph : "—"}</span> },
+  { group: "wind", label: "Wind Gusts (10m)", unit: "km/h", render: (pt) => <span>{pt.wind_gust_kph !== null ? pt.wind_gust_kph : "—"}</span> },
+  { group: "wind", label: "Canopy Wind (80m)", unit: "km/h", render: (pt) => <span>{pt.wind_80m_kph !== null ? pt.wind_80m_kph : "—"}</span> },
+  { group: "wind", label: "Wind Direction", unit: "dir", render: (pt) => <span>{pt.wind_dir || "—"}</span> },
+  { group: "wind", label: "Sea-Level Pressure", unit: "hPa", render: (pt) => <span>{pt.pressure_msl_hpa !== null ? Math.round(pt.pressure_msl_hpa) : "—"}</span> },
+  { group: "wind", label: "Surface Pressure", unit: "hPa", render: (pt) => <span>{pt.surface_pressure_hpa !== null ? Math.round(pt.surface_pressure_hpa) : "—"}</span> },
+  { group: "wind", label: "Cloud Cover (Total)", unit: "%", render: (pt) => <span>{pt.cloud_pct !== null ? `${pt.cloud_pct}%` : "—"}</span> },
+  { group: "wind", label: "Clouds (Low / Mid / High)", unit: "%", render: (pt) => <span>{pt.cloud_low_pct !== null ? `${pt.cloud_low_pct}/${pt.cloud_mid_pct ?? 0}/${pt.cloud_high_pct ?? 0}` : "—"}</span> },
+  { group: "wind", label: "Visibility", unit: "km", render: (pt) => <span>{pt.visibility_km !== null ? pt.visibility_km : "—"}</span> },
+  // Soil (All 4 Temp Depths + 5 Moisture Depths)
+  { group: "soil", label: "Soil Temp (0 cm)", unit: "°C", render: (pt) => <span>{pt.soil_temp_0cm_c !== null ? `${pt.soil_temp_0cm_c}°` : "—"}</span> },
+  { group: "soil", label: "Soil Temp (6 cm)", unit: "°C", render: (pt) => <span>{pt.soil_temp_6cm_c !== null ? `${pt.soil_temp_6cm_c}°` : "—"}</span> },
+  { group: "soil", label: "Soil Temp (18 cm)", unit: "°C", render: (pt) => <span>{pt.soil_temp_18cm_c !== null ? `${pt.soil_temp_18cm_c}°` : "—"}</span> },
+  { group: "soil", label: "Soil Temp (54 cm)", unit: "°C", render: (pt) => <span>{pt.soil_temp_54cm_c !== null ? `${pt.soil_temp_54cm_c}°` : "—"}</span> },
+  { group: "soil", label: "Soil Moisture (0–1 cm)", unit: "%", render: (pt) => <span>{pt.soil_moisture_0_to_1 !== null ? `${Math.round(pt.soil_moisture_0_to_1 * 100)}%` : "—"}</span> },
+  { group: "soil", label: "Soil Moisture (1–3 cm)", unit: "%", render: (pt) => <span>{pt.soil_moisture_1_to_3 !== null ? `${Math.round(pt.soil_moisture_1_to_3 * 100)}%` : "—"}</span> },
+  { group: "soil", label: "Soil Moisture (3–9 cm)", unit: "%", render: (pt) => <span>{pt.soil_moisture_3_to_9 !== null ? `${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : "—"}</span> },
+  { group: "soil", label: "Soil Moisture (9–27 cm)", unit: "%", render: (pt) => <span>{pt.soil_moisture_9_to_27 !== null ? `${Math.round(pt.soil_moisture_9_to_27 * 100)}%` : "—"}</span> },
+  { group: "soil", label: "Soil Moisture (27–81 cm)", unit: "%", render: (pt) => <span>{pt.soil_moisture_27_to_81 !== null ? `${Math.round(pt.soil_moisture_27_to_81 * 100)}%` : "—"}</span> },
+  // Air Quality (All 7 Pollutants)
+  { group: "aqi", label: "Air Quality (US AQI)", unit: "idx", render: (pt) => <span>{pt.us_aqi !== null ? pt.us_aqi : "—"}</span> },
+  { group: "aqi", label: "PM2.5 / PM10", unit: "µg/m³", render: (pt) => <span>{pt.pm2_5 !== null ? `${pt.pm2_5}/${pt.pm10 ?? "—"}` : "—"}</span> },
+  { group: "aqi", label: "Ozone (O₃) / NO₂", unit: "µg/m³", render: (pt) => <span>{pt.o3 !== null ? `${pt.o3}/${pt.no2 ?? "—"}` : "—"}</span> },
+  { group: "aqi", label: "CO / SO₂", unit: "µg/m³", render: (pt) => <span>{pt.co !== null ? `${pt.co}/${pt.so2 ?? "—"}` : "—"}</span> },
+  // Exact GPS & Satellite / Landscape Forage Data Points
+  { group: "satellite", label: "Exact Hive GPS", unit: "lat,lon", render: (pt) => <span className="font-mono text-[10px]">{pt.latitude.toFixed(3)},{pt.longitude.toFixed(3)}</span> },
+  { group: "satellite", label: "Cropland / Woodland", unit: "%", render: (pt) => <span>{pt.cropland_share_pct !== null ? `${Math.round(pt.cropland_share_pct)}/${Math.round(pt.woodland_forage_pct ?? 0)}` : "—"}</span> },
+  { group: "satellite", label: "Mapped Forage Zones", unit: "count", render: (pt) => <span>{pt.mapped_forage_features}</span> },
+  { group: "satellite", label: "Sentinel-2 NDVI (250m)", unit: "index", render: (pt) => <span>{pt.ndvi_core_250m !== null ? pt.ndvi_core_250m.toFixed(2) : "—"}</span> },
+  { group: "satellite", label: "Sentinel-2 NDVI (1.5km)", unit: "index", render: (pt) => <span>{pt.ndvi_forage_1500m !== null ? pt.ndvi_forage_1500m.toFixed(2) : "—"}</span> },
+  { group: "satellite", label: "14-Day NDVI Trend", unit: "ΔNDVI", render: (pt) => <span>{pt.ndvi_delta_14d !== null ? `${pt.ndvi_delta_14d >= 0 ? "+" : ""}${pt.ndvi_delta_14d.toFixed(3)}` : "—"}</span> },
+  { group: "satellite", label: "Canopy Moisture (NDMI)", unit: "index", render: (pt) => <span>{pt.ndmi_canopy_moisture !== null ? pt.ndmi_canopy_moisture.toFixed(2) : "—"}</span> },
+  { group: "satellite", label: "EVI / Surface Water NDWI", unit: "index", render: (pt) => <span>{pt.evi_forage_1500m !== null ? `${pt.evi_forage_1500m.toFixed(2)}/${pt.ndwi_surface_water?.toFixed(2) ?? "—"}` : "—"}</span> },
+  { group: "satellite", label: "Bloom Index / Cloud %", unit: "idx/%", render: (pt) => <span>{pt.yellowness_bloom_index !== null ? `${pt.yellowness_bloom_index.toFixed(2)} / ${pt.satellite_cloud_cover_pct ?? "—"}%` : "—"}</span> },
+  { group: "satellite", label: "Live Measurements / Hr", unit: "pts", render: (pt) => <span className="font-semibold text-emerald-700 dark:text-emerald-400">{pt.measured_variables_count}</span> },
+];
+
+// Yield past the interaction paint frame before heavy React tree swaps so button clicks stay <16ms INP
+function runAfterPaintTransition(fn: () => void) {
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      React.startTransition(fn);
+    }, 0);
+  });
+}
+
+const HourlyMatrixTable = React.memo<{
+  activeHiveName: string;
+  filteredHourly: HourlyHiveDataPoint[];
+  metricGroup: MetricGroupId;
+}>(({ activeHiveName, filteredHourly, metricGroup }) => {
+  const visibleMetrics = useMemo(
+    () =>
+      metricGroup === "all"
+        ? HOURLY_MATRIX_METRICS
+        : HOURLY_MATRIX_METRICS.filter((m) => m.group === metricGroup),
+    [metricGroup]
+  );
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border bg-card [content-visibility:auto] [contain-intrinsic-size:auto_900px]">
+      <table className="w-full text-left text-[11px] border-collapse">
+        <thead className="bg-muted/50 border-b border-border">
+          <tr>
+            <th className="sticky left-0 z-10 bg-muted px-3 py-2 font-semibold text-foreground min-w-[175px] border-r border-border">
+              {activeHiveName ? `${activeHiveName} · Hourly` : "Data Point (Every Hour)"}
+            </th>
+            {filteredHourly.map((pt, idx) => (
+              <th
+                key={`hdr-${pt.observed_hour}-${idx}`}
+                className="px-2.5 py-2 text-center font-bold text-foreground tabular-nums whitespace-nowrap min-w-[60px]"
+              >
+                {pt.hour_label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/70">
+          {visibleMetrics.map((metric) => (
+            <tr key={metric.label} className="hover:bg-muted/25">
+              <td className="sticky left-0 z-10 bg-card px-3 py-2 font-semibold text-foreground border-r border-border whitespace-nowrap">
+                <span>{metric.label}</span>
+                <span className="ml-1 text-[10px] font-normal text-muted-foreground">({metric.unit})</span>
+              </td>
+              {filteredHourly.map((pt, idx) => (
+                <td
+                  key={`${metric.label}-${pt.observed_hour}-${idx}`}
+                  className="px-2.5 py-2 text-center text-muted-foreground tabular-nums whitespace-nowrap"
+                >
+                  {metric.render(pt)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+HourlyMatrixTable.displayName = "HourlyMatrixTable";
 
 export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   apiaryId,
@@ -190,6 +318,47 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     return visibleHourly;
   }, [visibleHourly, hourlyFilter]);
 
+  // Precompute apiary-wide daily totals independently of selected hive so hive switching is O(24)
+  const apiaryDailySummary = useMemo(() => {
+    const apiaryDailyTotal = hourlyPoints.reduce(
+      (acc, pt) => acc + (pt.measured_variables_count || 0),
+      0
+    );
+    const avgVarsPerHour =
+      hourlyPoints.length > 0 ? Math.round(apiaryDailyTotal / hourlyPoints.length) : 0;
+    const userCombined = getUserTodayCombinedDailyTotal(
+      effectiveUserId,
+      hourlyPoints[0]?.report_date
+    );
+    return {
+      totalDailyPoints: hourlyPoints.length,
+      apiaryDailyDataPointsTotal: apiaryDailyTotal,
+      avgVarsPerHour,
+      userAllApiariesDailyTotal: Math.max(apiaryDailyTotal, userCombined.dailyDataPointsTotal),
+      userApiariesCount: Math.max(1, userCombined.apiariesCount),
+    };
+  }, [hourlyPoints, effectiveUserId]);
+
+  const handleTabClick = useCallback((nextTab: "hourly" | "forage" | "reports") => {
+    runAfterPaintTransition(() => setActiveTab(nextTab));
+  }, []);
+
+  const handleHiveSelect = useCallback((hiveId: string) => {
+    runAfterPaintTransition(() => setSelectedHiveId(hiveId));
+  }, []);
+
+  const handleHourlyFilterChange = useCallback((nextFilter: "all" | "optimal" | "risk") => {
+    runAfterPaintTransition(() => setHourlyFilter(nextFilter));
+  }, []);
+
+  const handleHourlyViewChange = useCallback((nextView: "matrix" | "cards" | "table") => {
+    runAfterPaintTransition(() => setHourlyView(nextView));
+  }, []);
+
+  const handleMetricGroupChange = useCallback((nextGroup: MetricGroupId) => {
+    runAfterPaintTransition(() => setMetricGroup(nextGroup));
+  }, []);
+
   // Plain-language "Today at a Glance" executive story computed from the 24 hourly points
   const dayStory = useMemo(() => {
     if (visibleHourly.length === 0) return null;
@@ -212,19 +381,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
         ? `${calmNightHours[0].hour_label} – ${calmNightHours[calmNightHours.length - 1].hour_label} (night/calm)`
         : "Check wind & rain before spraying";
 
-    const apiaryDailyTotal = hourlyPoints.reduce(
-      (acc, pt) => acc + (pt.measured_variables_count || 0),
-      0
-    );
-    const avgVarsPerHour =
-      hourlyPoints.length > 0 ? Math.round(apiaryDailyTotal / hourlyPoints.length) : 0;
     const activeHiveDailyTotal = visibleHourly.reduce(
       (acc, pt) => acc + (pt.measured_variables_count || 0),
       0
-    );
-    const userCombined = getUserTodayCombinedDailyTotal(
-      effectiveUserId,
-      visibleHourly[0]?.report_date
     );
 
     return {
@@ -237,14 +396,10 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
         (peakRainPt.precip_mm ?? 0) > 0
           ? `${peakRainPt.precip_mm} mm around ${peakRainPt.hour_label}`
           : "No heavy rain expected",
-      totalDailyPoints: hourlyPoints.length,
-      apiaryDailyDataPointsTotal: apiaryDailyTotal,
+      ...apiaryDailySummary,
       activeHiveDailyDataPoints: activeHiveDailyTotal,
-      avgVarsPerHour,
-      userAllApiariesDailyTotal: Math.max(apiaryDailyTotal, userCombined.dailyDataPointsTotal),
-      userApiariesCount: Math.max(1, userCombined.apiariesCount),
     };
-  }, [visibleHourly, hourlyPoints, effectiveUserId]);
+  }, [visibleHourly, apiaryDailySummary]);
 
   const exportCsv = () => {
     if (visibleHourly.length === 0) return;
@@ -361,7 +516,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           {hiveChoices.length > 1 && (
             <select
               value={activeHiveId}
-              onChange={(e) => setSelectedHiveId(e.target.value)}
+              onChange={(e) => handleHiveSelect(e.target.value)}
               aria-label="Select hive for hourly data points"
               className="h-8 rounded-full border border-border bg-background px-3 text-xs font-semibold text-foreground"
             >
@@ -440,9 +595,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               <button
                 key={h.id}
                 type="button"
-                onClick={() => setSelectedHiveId(h.id)}
+                onClick={() => handleHiveSelect(h.id)}
                 className={cn(
-                  "shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
+                  "shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer touch-manipulation",
                   selected
                     ? "bg-amber-600 text-white border-amber-600"
                     : "bg-muted/40 text-foreground border-border hover:bg-muted"
@@ -483,15 +638,15 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => handleTabClick(t.id)}
               className={cn(
-                "shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer",
+                "shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer touch-manipulation select-none",
                 active
                   ? "bg-[#1B9157] text-white border-[#1B9157]"
                   : "bg-muted/40 text-foreground border-border hover:bg-muted"
               )}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 pointer-events-none" />
               {t.label}
             </button>
           );
@@ -518,9 +673,11 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   key={`${pt.observed_hour}-${idx}`}
                   type="button"
                   onClick={() => {
-                    setHourlyFilter("all");
-                    setHourlyView("cards");
-                    setExpandedHourIdx(idx);
+                    runAfterPaintTransition(() => {
+                      setHourlyFilter("all");
+                      setHourlyView("cards");
+                      setExpandedHourIdx(idx);
+                    });
                   }}
                   title={`${pt.hour_label}: ${pt.temp_c}°C, wind ${pt.wind_10m_kph ?? 0} km/h, rain ${pt.precip_mm ?? 0} mm — ${pt.plain_advice}`}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
@@ -551,9 +708,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setHourlyFilter(f.id)}
+                  onClick={() => handleHourlyFilterChange(f.id)}
                   className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
+                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer touch-manipulation",
                     hourlyFilter === f.id
                       ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
                       : "bg-background border-border text-muted-foreground hover:text-foreground"
@@ -567,9 +724,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5">
               <button
                 type="button"
-                onClick={() => setHourlyView("matrix")}
+                onClick={() => handleHourlyViewChange("matrix")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer touch-manipulation",
                   hourlyView === "matrix" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
                 )}
               >
@@ -577,9 +734,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setHourlyView("cards")}
+                onClick={() => handleHourlyViewChange("cards")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer touch-manipulation",
                   hourlyView === "cards" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
                 )}
               >
@@ -587,9 +744,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setHourlyView("table")}
+                onClick={() => handleHourlyViewChange("table")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer touch-manipulation",
                   hourlyView === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
                 )}
               >
@@ -613,9 +770,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   <button
                     key={g.id}
                     type="button"
-                    onClick={() => setMetricGroup(g.id)}
+                    onClick={() => handleMetricGroupChange(g.id)}
                     className={cn(
-                      "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer",
+                      "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer touch-manipulation",
                       metricGroup === g.id
                         ? "bg-[#1B9157] text-white border-[#1B9157]"
                         : "bg-muted/35 text-muted-foreground border-border hover:text-foreground"
@@ -626,97 +783,11 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                 ))}
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-border bg-card">
-                <table className="w-full text-left text-[11px] border-collapse">
-                  <thead className="bg-muted/50 border-b border-border">
-                    <tr>
-                      <th className="sticky left-0 z-10 bg-muted/95 backdrop-blur-xs px-3 py-2 font-semibold text-foreground min-w-[175px] border-r border-border">
-                        {activeHiveName ? `${activeHiveName} · Hourly` : "Data Point (Every Hour)"}
-                      </th>
-                      {filteredHourly.map((pt, idx) => (
-                        <th
-                          key={`hdr-${pt.observed_hour}-${idx}`}
-                          className="px-2.5 py-2 text-center font-bold text-foreground tabular-nums whitespace-nowrap min-w-[60px]"
-                        >
-                          {pt.hour_label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {[
-                      // Flight Activity (Live Weather + Satellite Biophysical Model — Zero Hardcoded Values)
-                      { group: "weather", label: "Bee Flight Status", unit: "live model", render: (pt: HourlyHiveDataPoint) => (<span className={cn("inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold whitespace-nowrap", VERDICT_STYLES[pt.flight_verdict].pill)}>{VERDICT_STYLES[pt.flight_verdict].label}</span>) },
-                      { group: "weather", label: "Flight Efficiency", unit: "%", render: (pt: HourlyHiveDataPoint) => <span className="font-bold text-emerald-700 dark:text-emerald-400">{pt.flight_efficiency_pct}%</span> },
-                      { group: "weather", label: "Effective Forage Radius", unit: "m", render: (pt: HourlyHiveDataPoint) => <span>{pt.effective_forage_radius_m > 0 ? `${pt.effective_forage_radius_m}m` : "0m"}</span> },
-                      { group: "weather", label: "Temperature (2m)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span className="font-bold text-foreground">{pt.temp_c}°</span> },
-                      { group: "weather", label: "Feels Like", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.feels_like_c !== null ? `${pt.feels_like_c}°` : "—"}</span> },
-                      { group: "weather", label: "Dew Point (2m)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.dewpoint_c !== null ? `${pt.dewpoint_c}°` : "—"}</span> },
-                      { group: "weather", label: "Relative Humidity", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.humidity_pct !== null ? `${pt.humidity_pct}%` : "—"}</span> },
-                      { group: "weather", label: "VPD (Nectar Drying)", unit: "kPa", render: (pt: HourlyHiveDataPoint) => <span>{pt.vpd_kpa !== null ? pt.vpd_kpa : "—"}</span> },
-                      { group: "weather", label: "Total Precipitation", unit: "mm", render: (pt: HourlyHiveDataPoint) => <span className={(pt.precip_mm ?? 0) > 0 ? "font-bold text-sky-600 dark:text-sky-400" : ""}>{pt.precip_mm ?? 0}</span> },
-                      { group: "weather", label: "Rain / Showers", unit: "mm", render: (pt: HourlyHiveDataPoint) => <span>{pt.rain_mm !== null || pt.showers_mm !== null ? `${pt.rain_mm ?? 0}/${pt.showers_mm ?? 0}` : "—"}</span> },
-                      { group: "weather", label: "Rain Probability", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.rain_prob_pct !== null ? `${pt.rain_prob_pct}%` : "—"}</span> },
-                      { group: "weather", label: "Sunlight (Solar GHI)", unit: "W/m²", render: (pt: HourlyHiveDataPoint) => <span>{pt.shortwave_radiation_wm2 !== null ? pt.shortwave_radiation_wm2 : "—"}</span> },
-                      { group: "weather", label: "UV Index", unit: "idx", render: (pt: HourlyHiveDataPoint) => <span>{pt.uv_index !== null ? pt.uv_index : "—"}</span> },
-                      { group: "weather", label: "ET₀ Evapotranspiration", unit: "mm", render: (pt: HourlyHiveDataPoint) => <span>{pt.et0_mm !== null ? pt.et0_mm : "—"}</span> },
-                      // Wind, Pressure & Clouds
-                      { group: "wind", label: "Wind Speed (10m)", unit: "km/h", render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_10m_kph !== null ? pt.wind_10m_kph : "—"}</span> },
-                      { group: "wind", label: "Wind Gusts (10m)", unit: "km/h", render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_gust_kph !== null ? pt.wind_gust_kph : "—"}</span> },
-                      { group: "wind", label: "Canopy Wind (80m)", unit: "km/h", render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_80m_kph !== null ? pt.wind_80m_kph : "—"}</span> },
-                      { group: "wind", label: "Wind Direction", unit: "dir", render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_dir || "—"}</span> },
-                      { group: "wind", label: "Sea-Level Pressure", unit: "hPa", render: (pt: HourlyHiveDataPoint) => <span>{pt.pressure_msl_hpa !== null ? Math.round(pt.pressure_msl_hpa) : "—"}</span> },
-                      { group: "wind", label: "Surface Pressure", unit: "hPa", render: (pt: HourlyHiveDataPoint) => <span>{pt.surface_pressure_hpa !== null ? Math.round(pt.surface_pressure_hpa) : "—"}</span> },
-                      { group: "wind", label: "Cloud Cover (Total)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.cloud_pct !== null ? `${pt.cloud_pct}%` : "—"}</span> },
-                      { group: "wind", label: "Clouds (Low / Mid / High)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.cloud_low_pct !== null ? `${pt.cloud_low_pct}/${pt.cloud_mid_pct ?? 0}/${pt.cloud_high_pct ?? 0}` : "—"}</span> },
-                      { group: "wind", label: "Visibility", unit: "km", render: (pt: HourlyHiveDataPoint) => <span>{pt.visibility_km !== null ? pt.visibility_km : "—"}</span> },
-                      // Soil (All 4 Temp Depths + 5 Moisture Depths)
-                      { group: "soil", label: "Soil Temp (0 cm)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_temp_0cm_c !== null ? `${pt.soil_temp_0cm_c}°` : "—"}</span> },
-                      { group: "soil", label: "Soil Temp (6 cm)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_temp_6cm_c !== null ? `${pt.soil_temp_6cm_c}°` : "—"}</span> },
-                      { group: "soil", label: "Soil Temp (18 cm)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_temp_18cm_c !== null ? `${pt.soil_temp_18cm_c}°` : "—"}</span> },
-                      { group: "soil", label: "Soil Temp (54 cm)", unit: "°C", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_temp_54cm_c !== null ? `${pt.soil_temp_54cm_c}°` : "—"}</span> },
-                      { group: "soil", label: "Soil Moisture (0–1 cm)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_0_to_1 !== null ? `${Math.round(pt.soil_moisture_0_to_1 * 100)}%` : "—"}</span> },
-                      { group: "soil", label: "Soil Moisture (1–3 cm)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_1_to_3 !== null ? `${Math.round(pt.soil_moisture_1_to_3 * 100)}%` : "—"}</span> },
-                      { group: "soil", label: "Soil Moisture (3–9 cm)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_3_to_9 !== null ? `${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : "—"}</span> },
-                      { group: "soil", label: "Soil Moisture (9–27 cm)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_9_to_27 !== null ? `${Math.round(pt.soil_moisture_9_to_27 * 100)}%` : "—"}</span> },
-                      { group: "soil", label: "Soil Moisture (27–81 cm)", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_27_to_81 !== null ? `${Math.round(pt.soil_moisture_27_to_81 * 100)}%` : "—"}</span> },
-                      // Air Quality (All 7 Pollutants)
-                      { group: "aqi", label: "Air Quality (US AQI)", unit: "idx", render: (pt: HourlyHiveDataPoint) => <span>{pt.us_aqi !== null ? pt.us_aqi : "—"}</span> },
-                      { group: "aqi", label: "PM2.5 / PM10", unit: "µg/m³", render: (pt: HourlyHiveDataPoint) => <span>{pt.pm2_5 !== null ? `${pt.pm2_5}/${pt.pm10 ?? "—"}` : "—"}</span> },
-                      { group: "aqi", label: "Ozone (O₃) / NO₂", unit: "µg/m³", render: (pt: HourlyHiveDataPoint) => <span>{pt.o3 !== null ? `${pt.o3}/${pt.no2 ?? "—"}` : "—"}</span> },
-                      { group: "aqi", label: "CO / SO₂", unit: "µg/m³", render: (pt: HourlyHiveDataPoint) => <span>{pt.co !== null ? `${pt.co}/${pt.so2 ?? "—"}` : "—"}</span> },
-                      // Exact GPS & Satellite / Landscape Forage Data Points
-                      { group: "satellite", label: "Exact Hive GPS", unit: "lat,lon", render: (pt: HourlyHiveDataPoint) => <span className="font-mono text-[10px]">{pt.latitude.toFixed(3)},{pt.longitude.toFixed(3)}</span> },
-                      { group: "satellite", label: "Cropland / Woodland", unit: "%", render: (pt: HourlyHiveDataPoint) => <span>{pt.cropland_share_pct !== null ? `${Math.round(pt.cropland_share_pct)}/${Math.round(pt.woodland_forage_pct ?? 0)}` : "—"}</span> },
-                      { group: "satellite", label: "Mapped Forage Zones", unit: "count", render: (pt: HourlyHiveDataPoint) => <span>{pt.mapped_forage_features}</span> },
-                      { group: "satellite", label: "Sentinel-2 NDVI (250m)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_core_250m !== null ? pt.ndvi_core_250m.toFixed(2) : "—"}</span> },
-                      { group: "satellite", label: "Sentinel-2 NDVI (1.5km)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_forage_1500m !== null ? pt.ndvi_forage_1500m.toFixed(2) : "—"}</span> },
-                      { group: "satellite", label: "14-Day NDVI Trend", unit: "ΔNDVI", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_delta_14d !== null ? `${pt.ndvi_delta_14d >= 0 ? "+" : ""}${pt.ndvi_delta_14d.toFixed(3)}` : "—"}</span> },
-                      { group: "satellite", label: "Canopy Moisture (NDMI)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndmi_canopy_moisture !== null ? pt.ndmi_canopy_moisture.toFixed(2) : "—"}</span> },
-                      { group: "satellite", label: "EVI / Surface Water NDWI", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.evi_forage_1500m !== null ? `${pt.evi_forage_1500m.toFixed(2)}/${pt.ndwi_surface_water?.toFixed(2) ?? "—"}` : "—"}</span> },
-                      { group: "satellite", label: "Bloom Index / Cloud %", unit: "idx/%", render: (pt: HourlyHiveDataPoint) => <span>{pt.yellowness_bloom_index !== null ? `${pt.yellowness_bloom_index.toFixed(2)} / ${pt.satellite_cloud_cover_pct ?? "—"}%` : "—"}</span> },
-                      { group: "satellite", label: "Live Measurements / Hr", unit: "pts", render: (pt: HourlyHiveDataPoint) => <span className="font-semibold text-emerald-700 dark:text-emerald-400">{pt.measured_variables_count}</span> },
-                    ]
-                      .filter((m) => metricGroup === "all" || m.group === metricGroup)
-                      .map((metric) => (
-                        <tr key={metric.label} className="hover:bg-muted/25">
-                          <td className="sticky left-0 z-10 bg-card/95 backdrop-blur-xs px-3 py-2 font-semibold text-foreground border-r border-border whitespace-nowrap">
-                            <span>{metric.label}</span>
-                            <span className="ml-1 text-[10px] font-normal text-muted-foreground">({metric.unit})</span>
-                          </td>
-                          {filteredHourly.map((pt, idx) => (
-                            <td
-                              key={`${metric.label}-${pt.observed_hour}-${idx}`}
-                              className="px-2.5 py-2 text-center text-muted-foreground tabular-nums whitespace-nowrap"
-                            >
-                              {metric.render(pt)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+              <HourlyMatrixTable
+                activeHiveName={activeHiveName}
+                filteredHourly={filteredHourly}
+                metricGroup={metricGroup}
+              />
               <p className="text-[11px] text-muted-foreground">
                 Showing all live non-sensor hourly data points from MET Norway (Yr.no) + Open-Meteo (weather, sunlight, wind, pressure, 9 soil depths, and air quality). Hardware-only IoT sensor points (internal hive temp/humidity/light, weight, entrance traffic, acoustics, mechanical sprayer airflow) stay excluded until physical sensors are connected.
               </p>

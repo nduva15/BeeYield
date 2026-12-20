@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import {
   Activity,
   AlertTriangle,
@@ -452,10 +453,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const handleSelectScanFile = (file: File | null, autoAnalyze = false) => {
     if (!file) return;
     if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
-    setScanFile(file);
-    setScanPreviewUrl(URL.createObjectURL(file));
-    setScanResult(null);
-    setScanError(null);
+    const nextUrl = URL.createObjectURL(file);
+    startTransition(() => {
+      setScanFile(file);
+      setScanPreviewUrl(nextUrl);
+      setScanResult(null);
+      setScanError(null);
+    });
     if (autoAnalyze) {
       void handleRunScan(file);
     }
@@ -609,10 +613,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const handleSelectCropFile = (file: File | null) => {
     if (!file) return;
     if (cropPreviewUrl) URL.revokeObjectURL(cropPreviewUrl);
-    setCropFile(file);
-    setCropPreviewUrl(URL.createObjectURL(file));
-    setCropResult(null);
-    setCropError(null);
+    const nextUrl = URL.createObjectURL(file);
+    startTransition(() => {
+      setCropFile(file);
+      setCropPreviewUrl(nextUrl);
+      setCropResult(null);
+      setCropError(null);
+    });
   };
 
   const handleRunCropClassifier = async () => {
@@ -837,13 +844,16 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   };
 
   const handleSelectVideoFile = async (file: File | null) => {
-    setVideoFile(file);
-    setVideoPreviewUrl(null);
-    setTrackError(null);
-    setTrackResult(null);
-    setPreFlightGate(null);
-    setBrowserFallbackReport(null);
+    startTransition(() => {
+      setVideoFile(file);
+      setVideoPreviewUrl(null);
+      setTrackError(null);
+      setTrackResult(null);
+      setPreFlightGate(null);
+      setBrowserFallbackReport(null);
+    });
     if (!file) return;
+    await yieldToNextPaint();
     const url = URL.createObjectURL(file);
     try {
       const video = document.createElement('video');
@@ -880,8 +890,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       canvas.height = Math.round(canvas.width * (vHeight / vWidth));
       const ctx = canvas.getContext('2d');
       if (ctx) {
+        await yieldToNextPaint();
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        setVideoPreviewUrl(canvas.toDataURL('image/jpeg', 0.82));
+        const previewDataUrl = canvas.toDataURL('image/jpeg', 0.82);
         const optical = measureCanvasOpticalMetrics(ctx, canvas.width, canvas.height);
         const gateReport = evaluateEntrancePreFlight({
           durationS,
@@ -891,7 +902,10 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           tenengrad: optical.tenengrad,
           glarePct: optical.glarePct,
         });
-        setPreFlightGate(gateReport);
+        startTransition(() => {
+          setVideoPreviewUrl(previewDataUrl);
+          setPreFlightGate(gateReport);
+        });
       }
     } catch {
       // Preview is optional; tracking will report decode errors if any
@@ -1193,7 +1207,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
-                  onChange={(e) => handleSelectScanFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    if (file) deferInputTask(() => handleSelectScanFile(file));
+                  }}
                 />
                 <Camera className="w-8 h-8 mx-auto mb-2 text-amber-500/80" />
                 <p className="text-sm font-medium text-foreground">
@@ -1211,7 +1229,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => handleSelectScanFile(e.target.files?.[0] || null, true)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    if (file) deferInputTask(() => handleSelectScanFile(file, true));
+                  }}
                 />
                 <Camera className="w-4 h-4" />
                 Capture &amp; Analyze Photo with Camera
@@ -1653,7 +1675,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
-                onChange={(e) => handleSelectCropFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  e.target.value = '';
+                  if (file) deferInputTask(() => handleSelectCropFile(file));
+                }}
               />
               {cropPreviewUrl ? (
                 <img src={cropPreviewUrl} alt="Bee crop preview" className="max-h-48 mx-auto rounded-lg object-contain" />
@@ -1803,7 +1829,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 type="file"
                 accept="video/mp4,video/webm,video/quicktime"
                 className="hidden"
-                onChange={(e) => void handleSelectVideoFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  e.target.value = '';
+                  if (file) deferInputTask(() => handleSelectVideoFile(file));
+                }}
               />
               <FileVideo className="w-7 h-7 mx-auto mb-1.5 text-amber-500/80" />
               <p className="text-sm font-medium text-foreground">

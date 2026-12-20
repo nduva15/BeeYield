@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import {
   X, AudioWaveform, Mic, Square, Upload, Loader2, Sparkles, Save, Trash2,
   Activity, ShieldAlert, Radio, Crown, FileDown, Cpu, Info, AlertTriangle,
@@ -520,10 +521,13 @@ export default function SoundAnalysis({
   }, [captureMode, result, pamReport, drawStatic]);
 
   const runAnalysis = async (blob: Blob) => {
-    setAnalyzing(true);
-    setAiText("");
-    setSavedScanId(null);
-    setTriageAnswers({});
+    startTransition(() => {
+      setAnalyzing(true);
+      setAiText("");
+      setSavedScanId(null);
+      setTriageAnswers({});
+    });
+    await yieldToNextPaint();
     try {
       const loadedStatus = await loadEdgeAcousticRuntime().catch(() => getEdgeRuntimeStatus());
       setRuntimeStatus(loadedStatus);
@@ -999,7 +1003,11 @@ export default function SoundAnalysis({
               <Upload className="w-3.5 h-3.5" /> Upload audio
             </button>
             <input ref={fileRef} type="file" accept="audio/*" className="hidden" aria-label="Upload hive audio"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) void runAnalysis(f); e.target.value = ""; }} />
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) deferInputTask(() => runAnalysis(f));
+              }} />
             {analyzing && <span className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Running DSP chain…</span>}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">

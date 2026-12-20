@@ -9,7 +9,8 @@ import {
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
 import { analyzeBlob } from "@/lib/bee-sound";
 import { buildCebaAcousticSummary, type CebaBeeSoundReport } from "@/lib/bee-sound-ceba";
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { startTransition, useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { deferInputTask } from "@/lib/yieldToMain";
 import {
   Send,
   Loader2,
@@ -281,6 +282,8 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
 
   // Conversation state
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const conversationIdRef = useRef<string | null>(conversationId);
+  conversationIdRef.current = conversationId;
   const [conversations, setConversations] = useState<Conversation[]>(() =>
     readCachedConversations(user?.id, deviceId),
   );
@@ -477,39 +480,50 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
       toast.error("Image must be under 10 MB");
       return;
     }
-    setAttachedImage(file);
-    setImagePreviewUrl(URL.createObjectURL(file));
-    setAttachedAudio(null);
-    if (audioInputRef.current) audioInputRef.current.value = "";
-    if (file.size > MAX_SERVER_IMAGE_BYTES) {
-      toast.warning(
-        `Image attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 4 MB raw upload cap — structured BeeVision CV analysis will be sent to Ceba AI.`,
-      );
-    }
+    deferInputTask(() => {
+      const url = URL.createObjectURL(file);
+      startTransition(() => {
+        setAttachedImage(file);
+        setImagePreviewUrl(url);
+        setAttachedAudio(null);
+      });
+      if (audioInputRef.current) audioInputRef.current.value = "";
+      if (file.size > MAX_SERVER_IMAGE_BYTES) {
+        toast.warning(
+          `Image attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 4 MB raw upload cap — structured BeeVision CV analysis will be sent to Ceba AI.`,
+        );
+      }
+    });
   };
 
   const handleAudioSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
       toast.error("Audio must be under 20 MB");
       return;
     }
-    setAttachedAudio(file);
-    setAttachedImage(null);
-    setImagePreviewUrl(null);
-    if (file.size > MAX_SERVER_AUDIO_BYTES) {
-      toast.warning(
-        `Audio attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 6 MB raw upload cap — local BeeSound DSP analysis will be sent to Ceba AI.`,
-      );
-    } else {
-      toast.success(`Audio attached: ${file.name}`);
-    }
+    deferInputTask(() => {
+      startTransition(() => {
+        setAttachedAudio(file);
+        setAttachedImage(null);
+        setImagePreviewUrl(null);
+      });
+      if (file.size > MAX_SERVER_AUDIO_BYTES) {
+        toast.warning(
+          `Audio attached (${(file.size / (1024 * 1024)).toFixed(1)} MB): exceeds 6 MB raw upload cap — local BeeSound DSP analysis will be sent to Ceba AI.`,
+        );
+      } else {
+        toast.success(`Audio attached: ${file.name}`);
+      }
+    });
   };
 
   const lastConsumedMessageRef = useRef<string | null>(null);
@@ -771,34 +785,58 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     }
   };
 
-  const resetChat = () => {
+  const resetChat = useCallback(() => {
     setMessages([]);
     setInput("");
     setConversationId(null);
     clearAttachments();
-  };
+  }, [clearAttachments]);
 
-  const handleDeleteConversation = async (id: string) => {
-    if (conversationId === id) resetChat();
-    setConversations((prev) => prev.filter((c) => c.id !== id));
-    await deleteCebaConversation(id, user?.id, deviceId);
-    toast.success("Chat deleted");
-  };
+  const handleDeleteConversation = useCallback((id: string) => {
+    startTransition(() => {
+      if (conversationIdRef.current === id) resetChat();
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+    });
+    const uid = user?.id;
+    window.setTimeout(() => {
+      void deleteCebaConversation(id, uid, deviceId).then(() => {
+        toast.success("Chat deleted");
+      });
+    }, 0);
+  }, [resetChat, user?.id, deviceId]);
 
-  const handleClearAllConversations = async () => {
+  const handleClearAllConversations = useCallback(() => {
+    startTransition(() => {
+      resetChat();
+      setConversations([]);
+    });
+    const uid = user?.id;
+    window.setTimeout(() => {
+      void clearAllCebaConversations(uid, deviceId).then(() => {
+        toast.success("All Ceba AI chats cleared");
+      });
+    }, 0);
+  }, [resetChat, user?.id, deviceId]);
+
+  const handleCloseHistory = useCallback(() => setHistoryOpen(false), []);
+  const handleNewFromHistory = useCallback(() => {
     resetChat();
-    setConversations([]);
-    await clearAllCebaConversations(user?.id, deviceId);
-    toast.success("All Ceba AI chats cleared");
-  };
+    setHistoryOpen(false);
+  }, [resetChat]);
 
-  const handleRenameConversation = async (id: string, newTitle: string) => {
-    await renameCebaConversation(id, newTitle, user?.id, deviceId);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)),
-    );
-    void loadConversations();
-  };
+  const handleRenameConversation = useCallback((id: string, newTitle: string) => {
+    startTransition(() => {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)),
+      );
+    });
+    const uid = user?.id;
+    window.setTimeout(() => {
+      void renameCebaConversation(id, newTitle, uid, deviceId).then(() => {
+        void loadConversations();
+      });
+    }, 0);
+  }, [user?.id, deviceId, loadConversations]);
 
   const handleCloseTools = useCallback(() => setToolsOpen(false), []);
 
@@ -965,15 +1003,12 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                 conversations={conversations}
                 activeId={conversationId}
                 onSelect={loadConversation}
-                onNew={() => {
-                  resetChat();
-                  setHistoryOpen(false);
-                }}
+                onNew={handleNewFromHistory}
                 onDelete={handleDeleteConversation}
                 onClearAll={handleClearAllConversations}
                 onRename={handleRenameConversation}
                 isOpen={historyOpen}
-                onClose={() => setHistoryOpen(false)}
+                onClose={handleCloseHistory}
                 align="left"
               />
             </div>

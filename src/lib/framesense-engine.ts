@@ -198,12 +198,12 @@ export interface FrameSenseAnalysis {
   aiSummary?: string;
 }
 
-function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
+function writeRgbToHsv(r: number, g: number, b: number, out: Float64Array): void {
   const rn = r / 255;
   const gn = g / 255;
   const bn = b / 255;
-  const cmax = Math.max(rn, gn, bn);
-  const cmin = Math.min(rn, gn, bn);
+  const cmax = rn >= gn ? (rn >= bn ? rn : bn) : gn >= bn ? gn : bn;
+  const cmin = rn <= gn ? (rn <= bn ? rn : bn) : gn <= bn ? gn : bn;
   const d = cmax - cmin;
   let h = 0;
   if (d > 1e-6) {
@@ -211,8 +211,9 @@ function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
     else if (cmax === gn) h = 60 * ((bn - rn) / d + 2);
     else h = 60 * ((rn - gn) / d + 4);
   }
-  const s = cmax > 1e-6 ? d / cmax : 0;
-  return [h, s, cmax];
+  out[0] = h;
+  out[1] = cmax > 1e-6 ? d / cmax : 0;
+  out[2] = cmax;
 }
 
 /**
@@ -287,6 +288,7 @@ export function runOnDeviceFrameSense(
   const { data } = ctx.getImageData(0, 0, targetW, targetH);
 
   // Layer 1: Comb Area Segmentation (beeswax amber/gold/brown + dark hexagonal cells)
+  const hsv = new Float64Array(3);
   const combMask = new Uint8Array(targetW * targetH);
   const beePixelMask = new Uint8Array(targetW * targetH);
   let combPixels = 0;
@@ -303,7 +305,10 @@ export function runOnDeviceFrameSense(
       const r = data[idx];
       const g = data[idx + 1];
       const b = data[idx + 2];
-      const [h, s, v] = rgbToHsv(r, g, b);
+      writeRgbToHsv(r, g, b, hsv);
+      const h = hsv[0];
+      const s = hsv[1];
+      const v = hsv[2];
 
       if (x > 0) {
         const pIdx = idx - 4;
@@ -428,7 +433,10 @@ export function runOnDeviceFrameSense(
         for (let py = by; py < by + cellH; py += 2) {
           for (let px = bx; px < bx + cellW; px += 2) {
             const pIdx = (py * targetW + px) * 4;
-            const [h, s, v] = rgbToHsv(data[pIdx], data[pIdx + 1], data[pIdx + 2]);
+            writeRgbToHsv(data[pIdx], data[pIdx + 1], data[pIdx + 2], hsv);
+            const h = hsv[0];
+            const s = hsv[1];
+            const v = hsv[2];
             if (v < 0.20) darkCount++;
             else if (h >= 18 && h <= 45 && s >= 0.35 && v >= 0.28 && v <= 0.62) amberStripeCount++;
           }
@@ -491,7 +499,10 @@ export function runOnDeviceFrameSense(
           const px = ix + dx;
           if (px < 0 || px >= targetW) continue;
           const pIdx = (py * targetW + px) * 4;
-          const [h, s, v] = rgbToHsv(data[pIdx], data[pIdx + 1], data[pIdx + 2]);
+          writeRgbToHsv(data[pIdx], data[pIdx + 1], data[pIdx + 2], hsv);
+          const h = hsv[0];
+          const s = hsv[1];
+          const v = hsv[2];
           sumH += h;
           sumS += s;
           sumV += v;

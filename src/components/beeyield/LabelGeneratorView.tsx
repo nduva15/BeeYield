@@ -1,4 +1,5 @@
-import React from "react";
+import React, { startTransition } from "react";
+import { deferInputTask } from "@/lib/yieldToMain";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -812,11 +813,15 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
 
   const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
+    event.target.value = "";
+    if (!file) return;
+    deferInputTask(() => {
       const url = URL.createObjectURL(file);
-      updateDesign({ logoUrl: url });
+      startTransition(() => {
+        updateDesign({ logoUrl: url });
+      });
       toast.success("Logo uploaded");
-    }
+    });
   };
 
   const handleGeneratePDF = async () => {

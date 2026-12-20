@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deferInputTask, yieldToMain, yieldToNextPaint } from "@/lib/yieldToMain";
 import {
   AlertTriangle,
   Camera,
@@ -164,6 +165,19 @@ function percentileSorted(sorted: number[], p: number): number {
   return sorted[lo] * (1 - frac) + sorted[hi] * frac;
 }
 
+function histogramPercentile(hist: Uint32Array, total: number, p: number): number {
+  if (total <= 0) return 0;
+  const target = (Math.max(0, Math.min(100, p)) / 100) * (total - 1);
+  let cumulative = 0;
+  for (let bin = 0; bin < 256; bin += 1) {
+    cumulative += hist[bin];
+    if (cumulative > target) {
+      return bin;
+    }
+  }
+  return 255;
+}
+
 function clampNum(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -275,8 +289,16 @@ async function evaluateClientOpticalGate(
   const clippedPct = glarePct + shadowPct;
   const meanLuminance = lumSum / Math.max(totalPixels, 1);
 
+  // Yield between full-frame Sobel pass and tile contrast pass on large frames
+  if (totalPixels > 120_000) {
+    await yieldToMain();
+  }
+
   // Non-overlapping 64x64 tile Michelson contrast & partial-shade luminance spread
+  // Uses an O(256) luminance histogram per tile instead of O(n log n) boxed float sorting.
   const tileSize = 64;
+  const tilePixelCount = tileSize * tileSize;
+  const tileHist = new Uint32Array(256);
   const rows = Math.floor(h / tileSize);
   const cols = Math.floor(w / tileSize);
   let medianMichelson = 0;
@@ -284,24 +306,22 @@ async function evaluateClientOpticalGate(
   if (rows > 0 && cols > 0) {
     const tileContrasts: number[] = [];
     const tileMeans: number[] = [];
-    const tileBuf = new Array<number>(tileSize * tileSize);
     for (let tr = 0; tr < rows; tr += 1) {
       for (let tc = 0; tc < cols; tc += 1) {
-        let k = 0;
+        tileHist.fill(0);
         let tSum = 0;
         for (let dy = 0; dy < tileSize; dy += 1) {
           const base = (tr * tileSize + dy) * w + tc * tileSize;
           for (let dx = 0; dx < tileSize; dx += 1) {
             const v = gray[base + dx];
-            tileBuf[k++] = v;
+            tileHist[Math.min(255, Math.max(0, Math.round(v)))] += 1;
             tSum += v;
           }
         }
-        tileBuf.sort((a, b) => a - b);
-        const p95 = percentileSorted(tileBuf, 95);
-        const p05 = percentileSorted(tileBuf, 5);
+        const p95 = histogramPercentile(tileHist, tilePixelCount, 95);
+        const p05 = histogramPercentile(tileHist, tilePixelCount, 5);
         tileContrasts.push((p95 - p05) / (p95 + p05 + 1e-6));
-        tileMeans.push(tSum / (tileSize * tileSize * 255.0));
+        tileMeans.push(tSum / (tilePixelCount * 255.0));
       }
     }
     tileContrasts.sort((a, b) => a - b);
@@ -309,9 +329,12 @@ async function evaluateClientOpticalGate(
     medianMichelson = percentileSorted(tileContrasts, 50);
     shadeSpread = percentileSorted(tileMeans, 90) - percentileSorted(tileMeans, 10);
   } else {
-    const allSorted = Array.from(gray).sort((a, b) => a - b);
-    const p95 = percentileSorted(allSorted, 95);
-    const p05 = percentileSorted(allSorted, 5);
+    tileHist.fill(0);
+    for (let i = 0; i < totalPixels; i += 1) {
+      tileHist[Math.min(255, Math.max(0, Math.round(gray[i])))] += 1;
+    }
+    const p95 = histogramPercentile(tileHist, totalPixels, 95);
+    const p05 = histogramPercentile(tileHist, totalPixels, 5);
     medianMichelson = (p95 - p05) / (p95 + p05 + 1e-6);
   }
   const harshPartialShade = shadeSpread >= 0.56;
@@ -604,6 +627,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
+  const selectionSeqRef = useRef<number>(0);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -676,51 +700,98 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
   };
 
   const processSelectedFile = async (file: File) => {
+    const seq = ++selectionSeqRef.current;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     const objectUrl = URL.createObjectURL(file);
-    setSelectedFile(file);
-    setPreviewUrl(objectUrl);
-    setTriageResult(null);
-    setSelectedCrop(null);
-    setVerificationStatus(null);
-    setErrorMsg(null);
+    startTransition(() => {
+      setSelectedFile(file);
+      setPreviewUrl(objectUrl);
+      setTriageResult(null);
+      setSelectedCrop(null);
+      setVerificationStatus(null);
+      setErrorMsg(null);
+      setOpticalReport(null);
+      setFrameSenseResult(null);
+    });
 
     const img = new Image();
     img.src = objectUrl;
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Could not decode image."));
-    });
+    if (typeof img.decode === "function") {
+      try {
+        await img.decode();
+      } catch {
+        await new Promise<void>((resolve, reject) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("Could not decode image."));
+        });
+      }
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Could not decode image."));
+      });
+    }
+    if (seq !== selectionSeqRef.current) return;
     loadedImageRef.current = img;
 
+    // Yield to paint the preview before running heavy client-side canvas gates
+    await yieldToNextPaint();
+    if (seq !== selectionSeqRef.current) return;
+
     const gate = await evaluateClientOpticalGate(img, runOodGate);
-    setOpticalReport(gate);
+    if (seq !== selectionSeqRef.current) return;
+    startTransition(() => {
+      setOpticalReport(gate);
+    });
+
+    await yieldToMain();
+    if (seq !== selectionSeqRef.current) return;
 
     // Run instant on-device 4-layer FrameSense (Comb, Colored Cell Dots, Queen Cells, Bee Census)
     try {
       const localFs = runOnDeviceFrameSense(img);
-      setFrameSenseResult(localFs);
+      if (seq !== selectionSeqRef.current) return;
+      startTransition(() => {
+        setFrameSenseResult(localFs);
+      });
     } catch {
-      setFrameSenseResult(null);
+      if (seq !== selectionSeqRef.current) return;
+      startTransition(() => {
+        setFrameSenseResult(null);
+      });
     }
 
     if (runPollinatorRuntime) {
+      await yieldToMain();
+      if (seq !== selectionSeqRef.current) return;
       try {
         const safety = await runPollinatorRuntime(img);
-        setSpraySafety(safety);
+        if (seq !== selectionSeqRef.current) return;
+        startTransition(() => {
+          setSpraySafety(safety);
+        });
       } catch {
-        setSpraySafety(null);
+        if (seq !== selectionSeqRef.current) return;
+        startTransition(() => {
+          setSpraySafety(null);
+        });
       }
     } else {
-      setSpraySafety(null);
+      startTransition(() => {
+        setSpraySafety(null);
+      });
     }
   };
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    await processSelectedFile(file);
+    deferInputTask(() => processSelectedFile(file));
   };
 
   const handleDropPhoto = async (event: React.DragEvent<HTMLDivElement>) => {

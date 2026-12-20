@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, startTransition, useDeferredValue, memo, Suspense } from "react";
+import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import { createPortal } from "react-dom";
 import {
   getLastSyncedGps,
@@ -4558,9 +4559,12 @@ Provide:
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
+                              e.target.value = "";
                               if (file) {
-                                const url = URL.createObjectURL(file);
-                                setMiddlePhoto(url);
+                                deferInputTask(() => {
+                                  const url = URL.createObjectURL(file);
+                                  startTransition(() => setMiddlePhoto(url));
+                                });
                               }
                             }}
                           />
@@ -4612,7 +4616,13 @@ Provide:
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file) setFirstPhoto(URL.createObjectURL(file));
+                              e.target.value = "";
+                              if (file) {
+                                deferInputTask(() => {
+                                  const url = URL.createObjectURL(file);
+                                  startTransition(() => setFirstPhoto(url));
+                                });
+                              }
                             }}
                           />
                           <div className="w-full h-36 rounded-3xl bg-[#F4EDE4] dark:bg-[#25221F] border border-[#EAE3DA] dark:border-stone-800 flex flex-col items-center justify-center p-4 hover:border-amber-500/50 transition-all overflow-hidden relative">
@@ -4658,7 +4668,13 @@ Provide:
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file) setLastPhoto(URL.createObjectURL(file));
+                              e.target.value = "";
+                              if (file) {
+                                deferInputTask(() => {
+                                  const url = URL.createObjectURL(file);
+                                  startTransition(() => setLastPhoto(url));
+                                });
+                              }
                             }}
                           />
                           <div className="w-full h-36 rounded-3xl bg-[#F4EDE4] dark:bg-[#25221F] border border-[#EAE3DA] dark:border-stone-800 flex flex-col items-center justify-center p-4 hover:border-amber-500/50 transition-all overflow-hidden relative">
@@ -9598,30 +9614,35 @@ export default function ApiariesPage({
   const [isImportingApiaries, setIsImportingApiaries] = useState(false);
   const apiaryImportInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const handleImportApiaryFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportApiaryFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    setIsImportingApiaries(true);
-    try {
-      const res = await importRecordsFromFile({
-        file,
-        kind: "apiaries",
-        userId: user?.id || null,
-        userKey,
-        deviceId: deviceId || userKey,
-      });
-      if (res.createdApiaries.length > 0) {
-        setApiaries((prev) => deduplicateApiaries([...res.createdApiaries, ...prev]));
-        toast.success(`Imported ${res.createdApiaries.length} apiary record(s) into your dashboard`);
-      } else {
-        toast.warning(res.errors[0] || "No apiary records found in file. Include a 'name' column.");
+    deferInputTask(async () => {
+      startTransition(() => setIsImportingApiaries(true));
+      await yieldToNextPaint();
+      try {
+        const res = await importRecordsFromFile({
+          file,
+          kind: "apiaries",
+          userId: user?.id || null,
+          userKey,
+          deviceId: deviceId || userKey,
+        });
+        if (res.createdApiaries.length > 0) {
+          startTransition(() => {
+            setApiaries((prev) => deduplicateApiaries([...res.createdApiaries, ...prev]));
+          });
+          toast.success(`Imported ${res.createdApiaries.length} apiary record(s) into your dashboard`);
+        } else {
+          toast.warning(res.errors[0] || "No apiary records found in file. Include a 'name' column.");
+        }
+      } catch (err: any) {
+        toast.error(err?.message || "Failed to import apiary records");
+      } finally {
+        startTransition(() => setIsImportingApiaries(false));
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to import apiary records");
-    } finally {
-      setIsImportingApiaries(false);
-      if (apiaryImportInputRef.current) apiaryImportInputRef.current.value = "";
-    }
+    });
   };
 
   // Live GPS Coordinates detector

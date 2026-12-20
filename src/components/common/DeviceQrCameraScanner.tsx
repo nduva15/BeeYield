@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, useId, useCallback } from "react";
+import React, { startTransition, useEffect, useRef, useState, useId, useCallback } from "react";
+import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import { Html5Qrcode, CameraDevice } from "html5-qrcode";
 import {
   RefreshCw,
@@ -297,26 +298,31 @@ export const DeviceQrCameraScanner: React.FC<DeviceQrCameraScannerProps> = ({
   };
 
   // Native Photo Upload / Camera snap fallback
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    else e.target.value = "";
     if (!file) return;
 
-    try {
-      setIsInitializing(true);
-      let scanner = scannerRef.current;
-      if (!scanner) {
-        scanner = new Html5Qrcode(containerId);
-        scannerRef.current = scanner;
+    deferInputTask(async () => {
+      startTransition(() => setIsInitializing(true));
+      await yieldToNextPaint();
+      try {
+        let scanner = scannerRef.current;
+        if (!scanner) {
+          scanner = new Html5Qrcode(containerId);
+          scannerRef.current = scanner;
+        }
+        const result = await scanner.scanFile(file, true);
+        startTransition(() => {
+          setIsInitializing(false);
+          handleDecoded(result);
+        });
+      } catch {
+        startTransition(() => setIsInitializing(false));
+        toast.error("No valid QR code or barcode detected in image. Please try closer or clearer lighting.");
       }
-      const result = await scanner.scanFile(file, true);
-      setIsInitializing(false);
-      handleDecoded(result);
-    } catch {
-      setIsInitializing(false);
-      toast.error("No valid QR code or barcode detected in image. Please try closer or clearer lighting.");
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+    });
   };
 
   return (

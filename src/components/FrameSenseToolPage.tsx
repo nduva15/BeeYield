@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { startTransition, useState, useEffect, useMemo, useRef } from "react";
+import { deferInputTask } from "@/lib/yieldToMain";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -189,6 +190,7 @@ export function FrameSenseToolPage({
   // Handle uploading photos
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>, slot: "middle" | "first" | "last") => {
     const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -201,22 +203,23 @@ export function FrameSenseToolPage({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      if (slot === "middle") {
-        setMiddlePhoto(base64);
-        toast.success("Central brood frame photo captured");
-      } else if (slot === "first") {
-        setFirstPhoto(base64);
-        toast.success("First frame photo attached");
-      } else {
-        setLastPhoto(base64);
-        toast.success("Last frame photo attached");
-      }
-    };
-    reader.readAsDataURL(file);
-    if (e.target) e.target.value = "";
+    deferInputTask(() => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64 = event.target?.result as string;
+        if (slot === "middle") {
+          startTransition(() => setMiddlePhoto(base64));
+          toast.success("Central brood frame photo captured");
+        } else if (slot === "first") {
+          startTransition(() => setFirstPhoto(base64));
+          toast.success("First frame photo attached");
+        } else {
+          startTransition(() => setLastPhoto(base64));
+          toast.success("Last frame photo attached");
+        }
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
   // Run Real AI Scan Analysis, Flag Mites/Irregularities & Sync to Linked Hive
