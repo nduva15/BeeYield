@@ -216,7 +216,7 @@ def count_bees_in_frame(
 
     weights = _load_weights(weights_path)
     feats, candidates, stats = extract_bee_features_and_peaks(rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim)
-    if stats["uniform"] > 0.5 or (len(candidates) == 0 and stats["fg_frac"] < 0.015):
+    if stats["uniform"] > 0.5 or stats["fg_frac"] < 0.004 or (len(candidates) == 0 and stats["fg_frac"] < 0.015):
         return BeeCountResult(0, 0, 0.95, "calibrated_density_blob_v1" if weights else "heuristic_blob_v1", str((weights or {}).get("model_version", "bee-counter-v1.0")), 0.0, 0.0 if px_per_mm else None, [], weights is not None)
 
     raw_cnt = len(candidates)
