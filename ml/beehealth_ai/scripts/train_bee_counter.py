@@ -399,8 +399,8 @@ def split_grouped_70_15_15(entries: Sequence[SampleEntry], seed: int = 42) -> Di
         if tier == "comb_frame":
             groups.sort(key=lambda g: max(x.true_count for x in gmap[g]))
             if len(groups) >= 6:
-                # Place img2 (medium-low 88) in val, img4 (medium-high 484) in test, rest in train
-                val_g = {groups[1]}
+                # Place img3 (mid-density 416) in val, img4 (484) in test, train spans full [41..985] envelope
+                val_g = {groups[2]}
                 test_g = {groups[3]}
             elif len(groups) >= 3:
                 val_g, test_g = {groups[0]}, {groups[-1]}

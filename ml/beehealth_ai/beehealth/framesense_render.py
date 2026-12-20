@@ -311,7 +311,7 @@ def _draw_pill_label(
     canvas_w: int,
     canvas_h: int,
 ) -> None:
-    if not text or canvas_w < 8 or canvas_h < 8:
+    if not text or canvas_w < 32 or canvas_h < 32:
         return
     if not (_is_finite_num(x) and _is_finite_num(y)):
         return
@@ -742,7 +742,7 @@ def render_framesense_overlay(
     bee_count = _to_nonneg_int(_get_field(result, "total_bees"), default=len(bee_boxes))
     issue_count = len(issue_list) + len(queen_cells)
 
-    if show_badge or show_legend:
+    if (show_badge or show_legend) and dst_w >= 48 and dst_h >= 48:
         layer_ui = Image.new("RGBA", (dst_w, dst_h), (0, 0, 0, 0))
         d_ui = ImageDraw.Draw(layer_ui, "RGBA")
 
@@ -769,16 +769,17 @@ def render_framesense_overlay(
             by1 = 8
             bx2 = min(dst_w - 8, bx1 + tw + pad_x * 2)
             by2 = min(dst_h - 8, by1 + th + pad_y * 2)
-            d_ui.rounded_rectangle(
-                [bx1, by1, bx2, by2],
-                radius=max(8, (by2 - by1) // 3),
-                fill=(15, 23, 42, 215),
-                outline=(255, 255, 255, 70),
-                width=1,
-            )
-            tx = bx1 + max(4, (bx2 - bx1 - tw) // 2)
-            ty = by1 + max(2, (by2 - by1 - th) // 2 - 1)
-            d_ui.text((tx, ty), badge_text, fill=(255, 255, 255, 255), font=badge_font)
+            if bx2 > bx1 + 4 and by2 > by1 + 4:
+                d_ui.rounded_rectangle(
+                    [bx1, by1, bx2, by2],
+                    radius=max(2, min(8, (by2 - by1) // 3, (bx2 - bx1) // 3)),
+                    fill=(15, 23, 42, 215),
+                    outline=(255, 255, 255, 70),
+                    width=1,
+                )
+                tx = bx1 + max(4, (bx2 - bx1 - tw) // 2)
+                ty = by1 + max(2, (by2 - by1 - th) // 2 - 1)
+                d_ui.text((tx, ty), badge_text, fill=(255, 255, 255, 255), font=badge_font)
 
         if show_legend:
             legend_items: List[Tuple[str, str, str]] = [

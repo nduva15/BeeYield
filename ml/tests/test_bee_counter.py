@@ -1,0 +1,367 @@
+"""Black-box acceptance tests for Milestone M3:
+Bee Counter Model, Clean-Room Training/Eval Contracts & Pipeline Integration.
+
+Covers:
+1. `count_bees_in_frame` invariants (`ml/beehealth_ai/beehealth/bee_counter.py`):
+   - Deterministic output on identical RGB frames.
+   - Zero fabrication on uniform/blank/solid/periodic-checkerboard frames.
+   - Bee-containing comb frames (including >= 1200 px 2x2 tiled frames) return
+     `bee_count > 0`, normalized `BeeCandidate` boxes in `[0, 1]`,
+     `coverage_fraction in [0, 1]`, `bee_density_per_dm2` when `px_per_mm` is set,
+     and `is_calibrated is True` with `bee_counter_v1.json`.
+   - Tier-2 `tier2_detections` pass-through preserves detector boxes and sets
+     `method == "yolo_p2_pass2"`.
+2. Training/eval script & artifact contracts (`train_bee_counter.py`,
+   `bee_counter_v1.json`, `bee_counter_eval_report.json`,
+   `docs/BEE_COUNTER_RESEARCH_SYNTHESIS.md`):
+   - Size ceilings (`bee_counter_v1.json <= 500 KB`, `bee_counter_eval_report.json <= 100 KB`).
+   - Research doc cites web, GitHub, academic DOIs, datasets, PRDs, and supervision.
+   - `filter_approved_sources` rejects `GPL-3.0`, `CC-BY-NC-4.0`, `AGPL-3.0`.
+   - `deduplicate_entries` + `split_grouped_70_15_15` enforce zero SHA-256 and group leakage.
+   - `bee_counter_eval_report.json` contains `test_metrics`, `comb_frame_loocv_metrics`,
+     baseline ablation (`mae_improvement > 0`), and `zero_bee_negative_check.all_zero is True`.
+3. Core & ML-API integration:
+   - `analyze_frame_sense` populates `total_bees` / `bee_boxes` and renders `#00E5FF`
+     Layer-2 centroid markers via `framesense_render.py`.
+   - `FrameSenseV3Pipeline()` defaults `use_bee_counter=False` (`adult_bee_count == 0`
+     with no detector), while `FrameSenseV3Config(use_bee_counter=True)` counts bees.
+   - `ImageAnalysisService.analyze_image` blocks `count_bees_in_frame` when
+     `optical_quality["tier"] == "rejected"` and populates bee counts when passing.
+   - `services/ml-api` `analyze_comb_three_pass` populates `beeCount` / `beeCountMethod`
+     while keeping `abstained=True` when pathology/cell weights are absent.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib
+import io
+import json
+from pathlib import Path
+import sys
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+from PIL import Image, ImageDraw
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from ml.beehealth_ai.beehealth.bee_counter import (  # noqa: E402
+    BeeCountResult,
+    count_bees_in_frame,
+)
+from ml.beehealth_ai.beehealth.framesense import analyze_frame_sense  # noqa: E402
+from ml.beehealth_ai.beehealth.framesense_render import render_framesense_overlay  # noqa: E402
+from ml.beehealth_ai.beehealth.framesense_v3 import (  # noqa: E402
+    FrameSenseV3Config,
+    FrameSenseV3Pipeline,
+)
+from ml.beehealth_ai.scripts.train_bee_counter import (  # noqa: E402
+    SampleEntry,
+    deduplicate_entries,
+    filter_approved_sources,
+    split_grouped_70_15_15,
+)
+
+WEIGHTS_PATH = REPO_ROOT / "ml" / "beehealth_ai" / "weights" / "bee_counter_v1.json"
+REPORT_PATH = REPO_ROOT / "ml" / "beehealth_ai" / "reports" / "bee_counter_eval_report.json"
+RESEARCH_DOC_PATH = REPO_ROOT / "docs" / "BEE_COUNTER_RESEARCH_SYNTHESIS.md"
+
+
+def _make_comb_with_bees_rgb(
+    width: int = 800,
+    height: int = 600,
+    *,
+    num_bees: int = 18,
+    seed: int = 7,
+) -> np.ndarray:
+    """Create a sharp warm-wax honeycomb frame populated with textured bee-like bodies."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:height, 0:width]
+    wax_pat = (
+        np.sin(2.0 * np.pi * xx / 12.0) * np.cos(2.0 * np.pi * yy / 12.0)
+        + 0.35 * np.sin(2.0 * np.pi * (xx + yy) / 8.0)
+    )
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    rgb[:, :, 0] = np.clip(182 + 42 * wax_pat, 60, 238).astype(np.uint8)
+    rgb[:, :, 1] = np.clip(130 + 34 * wax_pat, 40, 200).astype(np.uint8)
+    rgb[:, :, 2] = np.clip(45 + 14 * wax_pat, 15, 100).astype(np.uint8)
+
+    img = Image.fromarray(rgb, mode="RGB")
+    draw = ImageDraw.Draw(img)
+    cols = max(3, int(round(np.sqrt(num_bees * (width / float(height))))))
+    rows = max(2, int(np.ceil(num_bees / float(cols))))
+    bw = max(14, int(round(width * 0.032)))
+    bh = max(24, int(round(height * 0.068)))
+    placed = 0
+    for r in range(rows):
+        for c in range(cols):
+            if placed >= num_bees:
+                break
+            cx = int(round((c + 0.5) * width / cols + rng.integers(-6, 7)))
+            cy = int(round((r + 0.5) * height / rows + rng.integers(-6, 7)))
+            # Dark thorax/head + amber-striped abdomen + wing glint for realistic local contrast
+            draw.ellipse([cx - bw, cy - bh, cx + bw, cy + bh], fill=(24, 18, 12), outline=(10, 8, 6))
+            draw.ellipse(
+                [cx - int(bw * 0.65), cy - int(bh * 0.35), cx + int(bw * 0.65), cy + int(bh * 0.2)],
+                fill=(195, 130, 32),
+            )
+            draw.ellipse(
+                [cx - int(bw * 0.55), cy + int(bh * 0.25), cx + int(bw * 0.55), cy + int(bh * 0.65)],
+                fill=(170, 110, 26),
+            )
+            draw.ellipse(
+                [cx - int(bw * 0.25), cy - int(bh * 0.75), cx + int(bw * 0.25), cy - int(bh * 0.4)],
+                fill=(185, 175, 160),
+            )
+            placed += 1
+    return np.asarray(img, dtype=np.uint8)
+
+
+def _encode_jpeg_bytes(rgb: np.ndarray, quality: int = 90) -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(rgb, mode="RGB").save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# 1. `count_bees_in_frame` Invariants
+# ---------------------------------------------------------------------------
+
+
+def test_count_bees_in_frame_determinism_zero_fabrication_and_tiling() -> None:
+    # A) Zero fabrication on blank, solid, and periodic bee-free checkerboards
+    for color in ((0, 0, 0), (255, 255, 255), (128, 128, 128), (180, 135, 55)):
+        solid = np.full((240, 320, 3), color, dtype=np.uint8)
+        res = count_bees_in_frame(solid)
+        assert res.bee_count == 0
+        assert res.candidates == []
+        assert res.coverage_fraction == 0.0
+
+    yy, xx = np.mgrid[0:240, 0:320]
+    pat = ((np.sin(xx * 0.45) * np.sin(yy * 0.45)) > 0).astype(np.float32)
+    checker = np.stack([120 + 75 * pat, 88 + 55 * pat, 32 + 20 * pat], axis=2).astype(np.uint8)
+    res_cb = count_bees_in_frame(checker)
+    assert res_cb.bee_count == 0
+    assert res_cb.candidates == []
+
+    # B) Determinism + calibrated count + spatial candidates + density on standard & >=1200px tiled frames
+    for w, h, n_bees in ((800, 600, 16), (1600, 1200, 24)):
+        frame = _make_comb_with_bees_rgb(w, h, num_bees=n_bees, seed=11)
+        r1 = count_bees_in_frame(frame, px_per_mm=6.0)
+        r2 = count_bees_in_frame(frame, px_per_mm=6.0)
+        assert isinstance(r1, BeeCountResult)
+        assert r1.bee_count == r2.bee_count
+        assert r1.candidates == r2.candidates
+        assert r1.is_calibrated is True
+        assert r1.method == "calibrated_density_blob_v1"
+        assert r1.bee_count > 0
+        assert len(r1.candidates) > 0
+        assert 0.0 <= r1.coverage_fraction <= 1.0
+        assert r1.bee_density_per_dm2 is not None and r1.bee_density_per_dm2 > 0.0
+        for cand in r1.candidates:
+            assert 0.0 <= cand.x1_norm <= cand.cx_norm <= cand.x2_norm <= 1.0
+            assert 0.0 <= cand.y1_norm <= cand.cy_norm <= cand.y2_norm <= 1.0
+            assert 0.0 < cand.confidence <= 1.0
+
+
+def test_count_bees_in_frame_tier2_passthrough() -> None:
+    frame = _make_comb_with_bees_rgb(800, 600, num_bees=4)
+    tier2 = [
+        {"x1_norm": 0.1, "y1_norm": 0.2, "x2_norm": 0.2, "y2_norm": 0.3, "confidence": 0.94},
+        {"x1_norm": 0.4, "y1_norm": 0.5, "x2_norm": 0.5, "y2_norm": 0.6, "confidence": 0.88},
+    ]
+    res = count_bees_in_frame(frame, px_per_mm=5.0, tier2_detections=tier2)
+    assert res.method == "yolo_p2_pass2"
+    assert res.bee_count == 2
+    assert res.raw_candidate_count == 2
+    assert len(res.candidates) == 2
+    assert res.candidates[0].x1_norm == pytest.approx(0.1)
+    assert res.bee_density_per_dm2 is not None and res.bee_density_per_dm2 > 0.0
+
+
+# ---------------------------------------------------------------------------
+# 2. Training/Eval Script & Committed Artifact Contracts
+# ---------------------------------------------------------------------------
+
+
+def test_artifacts_size_ceilings_eval_report_and_research_synthesis() -> None:
+    assert WEIGHTS_PATH.is_file()
+    assert WEIGHTS_PATH.stat().st_size <= 500 * 1024
+    assert REPORT_PATH.is_file()
+    assert REPORT_PATH.stat().st_size <= 100 * 1024
+    assert RESEARCH_DOC_PATH.is_file()
+
+    doc_text = RESEARCH_DOC_PATH.read_text(encoding="utf-8")
+    for required_token in ("https://github.com/", "doi.org/", "PRD", "GPL-3.0", "CC-BY-NC-4.0", "Supervision"):
+        assert required_token.lower() in doc_text.lower(), f"Missing {required_token!r} in research doc"
+
+    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    for key in ("test_metrics", "comb_frame_loocv_metrics", "ablation_uncalibrated_vs_trained", "zero_bee_negative_check"):
+        assert key in report
+    for metric_k in ("mae", "rmse", "mape_pct", "r2", "acc_at_pm3_pct", "acc_at_pm10pct"):
+        assert metric_k in report["test_metrics"]
+    assert report["ablation_uncalibrated_vs_trained"]["mae_improvement"] > 0.0
+    assert report["comb_frame_loocv_metrics"]["mae_improvement"] > 0.0
+    assert report["zero_bee_negative_check"]["all_zero"] is True
+
+
+def test_license_gate_dedup_and_group_disjoint_split() -> None:
+    sources = [
+        {"name": "ok_mit", "license": "MIT"},
+        {"name": "ok_ccby", "license": "CC-BY-4.0"},
+        {"name": "bad_gpl", "license": "GPL-3.0"},
+        {"name": "bad_nc", "license": "CC-BY-NC-4.0"},
+        {"name": "bad_agpl", "license": "AGPL-3.0"},
+    ]
+    kept, rejected = filter_approved_sources(sources)
+    assert [s["name"] for s in kept] == ["ok_mit", "ok_ccby"]
+    assert {s["name"] for s in rejected} == {"bad_gpl", "bad_nc", "bad_agpl"}
+
+    def _entry(idx: int, grp: str, tier: str, sha_seed: str, dh: int) -> SampleEntry:
+        return SampleEntry(
+            sample_id=f"s_{idx}",
+            source="test_src",
+            license_id="MIT",
+            group_id=grp,
+            density_tier=tier,
+            true_count=idx + 1,
+            sha256=hashlib.sha256(sha_seed.encode("utf-8")).hexdigest(),
+            dhash=dh,
+            features=np.zeros(22, dtype=np.float32),
+            raw_candidates=idx,
+        )
+
+    entries = [
+        _entry(0, "g1", "comb_frame", "dup_img", 0b1010101),
+        _entry(1, "g1", "comb_frame", "dup_img", 0b1010101),  # exact SHA duplicate
+        _entry(2, "g2", "comb_frame", "near_img", 0b1010100),  # dHash distance 1 <= 4
+        _entry(3, "g3", "comb_frame", "u3", 0xFF00000000000001),
+        _entry(4, "g4", "comb_frame", "u4", 0x00FF000000000002),
+        _entry(5, "g5", "comb_frame", "u5", 0x0000FF0000000004),
+        _entry(6, "g6", "comb_frame", "u6", 0x000000FF00000008),
+        _entry(7, "g7", "comb_frame", "u7", 0x00000000FF000010),
+        _entry(8, "g8", "comb_frame", "u8", 0x0000000000FF0020),
+        _entry(9, "sg1", "sparse", "s1", 0x1111000000000000),
+        _entry(10, "sg2", "sparse", "s2", 0x2222000000000000),
+        _entry(11, "sg3", "sparse", "s3", 0x4444000000000000),
+        _entry(12, "zg1", "zero", "z1", 0x8888000000000000),
+        _entry(13, "zg2", "zero", "z2", 0x0F0F000000000000),
+        _entry(14, "zg3", "zero", "z3", 0xF0F0000000000000),
+    ]
+    deduped, dropped = deduplicate_entries(entries, max_hamming=4)
+    assert dropped == 2
+    splits = split_grouped_70_15_15(deduped, seed=42)
+    for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert {e.group_id for e in splits[a]}.isdisjoint({e.group_id for e in splits[b]})
+        assert {e.sha256 for e in splits[a]}.isdisjoint({e.sha256 for e in splits[b]})
+
+
+# ---------------------------------------------------------------------------
+# 3. Core FrameSense, FrameSenseV3, Backend Service & ML-API Integration
+# ---------------------------------------------------------------------------
+
+
+def test_framesense_and_framesense_v3_integration() -> None:
+    comb_rgb = _make_comb_with_bees_rgb(1600, 1200, num_bees=20, seed=21)
+
+    # A) analyze_frame_sense auto-counts bees when bee_boxes=None and renders cyan centroids
+    fs_res = analyze_frame_sense(comb_rgb)
+    assert fs_res.comb_found is True
+    assert fs_res.total_bees > 0
+    assert len(fs_res.bee_boxes) > 0
+
+    ov_jpeg = render_framesense_overlay(comb_rgb, fs_res, channel="whatsapp", pipeline_mode="mode_b")
+    with Image.open(io.BytesIO(ov_jpeg)) as ov_img:
+        assert ov_img.format == "JPEG" and ov_img.mode == "RGB"
+        ov_arr = np.asarray(ov_img, dtype=np.uint8)
+        cyan_pixels = (ov_arr[:, :, 0] < 90) & (ov_arr[:, :, 1] > 165) & (ov_arr[:, :, 2] > 175)
+        assert int(np.count_nonzero(cyan_pixels)) >= 10, "Expected Layer-2 #00E5FF cyan centroid pixels"
+
+    # B) FrameSenseV3Pipeline default keeps use_bee_counter=False (zero fabrication without detector)
+    pipe_default = FrameSenseV3Pipeline()
+    assert pipe_default.use_bee_counter is False
+    res_default = pipe_default.run(comb_rgb, return_overlay=False)
+    assert res_default.adult_bee_count == 0
+
+    # C) FrameSenseV3Pipeline(FrameSenseV3Config(use_bee_counter=True)) populates Pass-2 bees
+    pipe_enabled = FrameSenseV3Pipeline(FrameSenseV3Config(use_bee_counter=True))
+    res_enabled = pipe_enabled.run(comb_rgb, return_overlay=False)
+    assert res_enabled.adult_bee_count > 0
+    assert len(res_enabled.bee_boxes) > 0
+    assert res_enabled.bee_count_method == "calibrated_density_blob_v1"
+    assert res_enabled.bee_count_confidence is not None and res_enabled.bee_count_confidence > 0.0
+
+
+@pytest.mark.asyncio
+async def test_backend_image_analysis_service_respects_tier3_reject_and_counts_on_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend_root = REPO_ROOT / "backend"
+    orig_sys_path = list(sys.path)
+    saved_app_mods = {k: v for k, v in sys.modules.items() if k == "app" or k.startswith("app.")}
+    try:
+        for k in list(saved_app_mods):
+            sys.modules.pop(k, None)
+        sys.path.insert(0, str(backend_root))
+
+        ias_mod = importlib.import_module("app.services.image_analysis_service")
+        monkeypatch.setattr(ias_mod.settings, "ML_API_URL", None, raising=False)
+        monkeypatch.setattr(ias_mod.ImageAnalysisService, "_get_detector", classmethod(lambda cls: None))
+        monkeypatch.setattr(ias_mod.ImageAnalysisService, "_get_beehealth_onnx_session", classmethod(lambda cls: None))
+
+        # 1) Tier-3 Optical Gate Rejected (uniform dark/blurry frame) -> zero fabrication, 0 bees
+        blurry_bytes = _encode_jpeg_bytes(np.full((480, 640, 3), 12, dtype=np.uint8))
+        rej_out = await ias_mod.ImageAnalysisService.analyze_image(blurry_bytes, user_id="u-test-1")
+        assert rej_out["optical_quality"]["tier"] == "rejected"
+        assert rej_out["bee_count"] == 0
+        assert rej_out["detections"] == []
+        assert rej_out["uncertainty_flagged"] is True
+
+        # 2) Optical Gate Passed -> calibrated bee counter populates bee_count & detections
+        sharp_bytes = _encode_jpeg_bytes(_make_comb_with_bees_rgb(800, 600, num_bees=18, seed=31))
+        ok_out = await ias_mod.ImageAnalysisService.analyze_image(sharp_bytes, user_id="u-test-1")
+        assert ok_out["optical_quality"]["gate_passed"] is True
+        assert ok_out["bee_count"] > 0
+        assert ok_out["bee_count_method"] == "calibrated_density_blob_v1"
+        assert len(ok_out["detections"]) > 0
+    finally:
+        for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved_app_mods)
+        sys.path[:] = orig_sys_path
+
+
+def test_ml_api_analyze_comb_three_pass_uses_bee_counter_and_preserves_abstained() -> None:
+    ml_api_root = REPO_ROOT / "services" / "ml-api"
+    orig_sys_path = list(sys.path)
+    saved_app_mods = {k: v for k, v in sys.modules.items() if k == "app" or k.startswith("app.")}
+    try:
+        for k in list(saved_app_mods):
+            sys.modules.pop(k, None)
+        sys.path.insert(0, str(ml_api_root))
+
+        inf_mod = importlib.import_module("app.inference")
+        pipeline = inf_mod.BeeVisionPipeline()
+        comb_bytes = _encode_jpeg_bytes(_make_comb_with_bees_rgb(1600, 1200, num_bees=20, seed=41))
+        out = pipeline.analyze_comb_three_pass(
+            image_bytes=comb_bytes,
+            hive_id="H-M3",
+            include_overlay=False,
+            channel="whatsapp",
+        )
+        assert out["rejected"] is False
+        payload = out["payload"]
+        assert payload["abstained"] is True  # pathology/cell YOLO weights still unmounted
+        assert payload["beeCount"]["totalVisibleBees"] > 0
+        assert payload["beeCount"]["beeCountMethod"] == "calibrated_density_blob_v1"
+        assert payload["beeCountMethod"] == "calibrated_density_blob_v1"
+        assert payload["beeCountConfidence"] is not None and payload["beeCountConfidence"] > 0.0
+    finally:
+        for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved_app_mods)
+        sys.path[:] = orig_sys_path

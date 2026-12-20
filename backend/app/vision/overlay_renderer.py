@@ -332,6 +332,8 @@ def _draw_issues_layer(overlay: Image.Image, issues: List[BoxDetection], w: int,
 
 
 def _draw_header_badge(overlay: Image.Image, payload: OverlayPayload, w: int, h: int) -> None:
+    if w < 48 or h < 48:
+        return
     draw = ImageDraw.Draw(overlay, "RGBA")
     title_size = max(14, min(30, int(round(min(w, h) * 0.020))))
     meta_size = max(12, min(22, int(round(title_size * 0.78))))
@@ -714,6 +716,28 @@ def render_framesense_overlay(
         base = base.resize((new_w, new_h), Image.Resampling.LANCZOS)
         w, h = base.size
 
+    enforce_combined_cap = is_whatsapp or (max_dim is not None)
+    include_legend = w >= 48 and h >= 48 and eff_max_dim >= 96
+    if enforce_combined_cap and include_legend:
+        for _ in range(3):
+            est_legend_h = _build_legend_strip(max(1, w)).height
+            if h + est_legend_h <= eff_max_dim:
+                break
+            avail_h = eff_max_dim - est_legend_h
+            if avail_h < 48:
+                include_legend = False
+                break
+            scale = avail_h / float(max(h, 1))
+            new_w = max(1, int(round(w * scale)))
+            new_h = min(avail_h, max(1, int(round(h * scale))))
+            if new_w == w and new_h == h:
+                break
+            base = base.resize((new_w, new_h), Image.Resampling.LANCZOS)
+            w, h = base.size
+            if w < 48 or h < 48:
+                include_legend = False
+                break
+
     base_rgba = _apply_occlusion_tint(base.convert("RGBA"), resolved_payload.occluded_mask)
     overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
@@ -723,11 +747,16 @@ def render_framesense_overlay(
     _draw_header_badge(overlay, resolved_payload, w, h)
 
     annotated = Image.alpha_composite(base_rgba, overlay).convert("RGB")
-    legend = _build_legend_strip(w)
+    if include_legend:
+        legend = _build_legend_strip(w)
+        canvas = Image.new("RGB", (w, h + legend.height), _LEGEND_BG)
+        canvas.paste(annotated, (0, 0))
+        canvas.paste(legend, (0, h))
+    else:
+        canvas = annotated
 
-    canvas = Image.new("RGB", (w, h + legend.height), _LEGEND_BG)
-    canvas.paste(annotated, (0, 0))
-    canvas.paste(legend, (0, h))
+    if enforce_combined_cap and max(canvas.size) > eff_max_dim:
+        canvas.thumbnail((eff_max_dim, eff_max_dim), Image.Resampling.LANCZOS)
 
     return _encode_whatsapp_jpeg(
         canvas,

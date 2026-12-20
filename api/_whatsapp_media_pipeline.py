@@ -1607,7 +1607,7 @@ def _is_safe_relative_overlay_path(overlay_url: str) -> bool:
     raw = (overlay_url or "").strip()
     if not raw.startswith("/") or raw.startswith("//"):
         return False
-    if ".." in raw or "://" in raw or any(ch in raw for ch in ("\r", "\n", "\x00")):
+    if "\\" in raw or ".." in raw or "://" in raw or any(ch in raw for ch in ("\r", "\n", "\x00")):
         return False
     return True
 
@@ -1944,13 +1944,23 @@ def _build_ml_api_comb_response(
     elif "abstained" in diagnostics:
         abstained = bool(diagnostics.get("abstained"))
     elif is_v3_or_service:
+        brood_sol_val = (
+            pass1_comb.get("brood_solidity_pct")
+            if pass1_comb.get("brood_solidity_pct") is not None
+            else diagnostics.get("brood_solidity_pct")
+        )
+        has_positive_brood_sol = False
+        if brood_sol_val is not None:
+            try:
+                has_positive_brood_sol = float(brood_sol_val) > 0.0
+            except (TypeError, ValueError):
+                has_positive_brood_sol = False
         has_any_signal = (
             (raw_total_bees is not None and int(raw_total_bees) > 0)
             or total_cells_census > 0
             or len(norm_dets) > 0
             or bool(pathology_probs)
-            or pass1_comb.get("brood_solidity_pct") is not None
-            or diagnostics.get("brood_solidity_pct") is not None
+            or has_positive_brood_sol
         )
         abstained = not has_any_signal
     else:
@@ -2763,7 +2773,10 @@ async def analyze_whatsapp_hive_image(
                     fs_rgb,
                     fs_res,
                     issues=raw_issues,
-                    max_dim=1920,
+                    channel="whatsapp",
+                    max_dim=1280,
+                    quality=82,
+                    max_bytes=409600,
                     pipeline_mode=pipeline_mode,
                 )
             except TypeError:
@@ -2772,10 +2785,19 @@ async def analyze_whatsapp_hive_image(
                         fs_rgb,
                         fs_res,
                         issues=raw_issues,
+                        max_dim=1280,
                         pipeline_mode=pipeline_mode,
                     )
                 except TypeError:
-                    rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
+                    try:
+                        rendered_overlay = _render_framesense_overlay(
+                            fs_rgb,
+                            fs_res,
+                            issues=raw_issues,
+                            pipeline_mode=pipeline_mode,
+                        )
+                    except TypeError:
+                        rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
             if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
                 ov_bytes = bytes(rendered_overlay)
                 cap_bits: List[str] = [f"FrameSense ({hive_label}): {out_health_status}"]

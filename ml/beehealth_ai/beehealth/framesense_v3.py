@@ -1397,9 +1397,17 @@ class FrameSenseV3Pipeline:
 
         # Pass 2 — Adult Bees & Inscribed-Ellipse Occlusion Mask (Original RGB ONLY)
         t_p2 = self.clock_fn()
-        bee_records, bee_occlusion_mask, bee_coverage_pct = self._run_pass2_bees(
-            raw_rgb, comb_mask
-        )
+        if self.bee_detector is None and self.use_bee_counter and (not gate_report.passed or not comb_found):
+            self._last_pass2_meta = {}
+            bee_records, bee_occlusion_mask, bee_coverage_pct = (
+                [],
+                np.zeros((orig_h, orig_w), dtype=bool),
+                0.0,
+            )
+        else:
+            bee_records, bee_occlusion_mask, bee_coverage_pct = self._run_pass2_bees(
+                raw_rgb, comb_mask
+            )
         timings_ms["pass2_bees"] = max(0.0, (self.clock_fn() - t_p2) * 1000.0)
 
         # Pass 1 — Comb & Brood Census (Original RGB ONLY)

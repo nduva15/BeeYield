@@ -1,6 +1,5 @@
 -- =============================================================================
--- Migration: CEBA AI Hourly Training Runs & Daily Manifests (Vercel Cron)
--- Date: 2026-12-20
+-- Migration: CEBA AI Hourly Training Runs & Daily Manifests (Vercel Cron)- Date: 2026-12-20
 --
 -- Tables created:
 --   1. public.ceba_training_runs    - Hourly training run summaries & concise updates
