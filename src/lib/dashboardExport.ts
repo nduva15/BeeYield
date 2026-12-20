@@ -22,7 +22,7 @@ export function sanitizeFiniteNumber(
     ? Math.min(hi, Math.max(lo, fallback))
     : lo;
 
-  if (val === null || val === undefined || typeof val === 'boolean') {
+  if (typeof val !== 'number' && typeof val !== 'string') {
     return safeFallback;
   }
   if (typeof val === 'string' && val.trim() === '') {

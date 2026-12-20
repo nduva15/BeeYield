@@ -327,8 +327,7 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         label: 'Settings — Control Center',
         description: 'Account, notifications, briefings & workspace config',
         icon: Settings,
-        aliases: ['about-beeyield-ai', 'about-ai', 'preferences'],
-        keywords: ['settings', 'profile', 'briefing', 'account', 'units', 'language'],
+        keywords: ['settings', 'profile', 'briefing', 'account', 'units', 'language', 'preferences', 'about', 'swarm', 'governance'],
       },
     ],
   },
@@ -347,10 +346,19 @@ for (const item of ALL_BEEYIELD_NAV_ITEMS) {
 export function resolveCanonicalTab(rawTab?: string | null): string {
   const cleaned = String(rawTab || '').trim().toLowerCase();
   if (!cleaned) return 'home';
+  if (cleaned === 'about-ai' || cleaned === 'about-beeyield-ai') {
+    return 'about-ai';
+  }
+  if (cleaned === 'preferences') {
+    return 'preferences';
+  }
   return ALIAS_TO_CANONICAL.get(cleaned) || cleaned;
 }
 
 export function findNavItem(tabId?: string | null): BeeYieldNavEntry | undefined {
   const canonical = resolveCanonicalTab(tabId);
+  if (canonical === 'about-ai' || canonical === 'preferences') {
+    return ALL_BEEYIELD_NAV_ITEMS.find((item) => item.id === 'settings');
+  }
   return ALL_BEEYIELD_NAV_ITEMS.find((item) => item.id === canonical);
 }

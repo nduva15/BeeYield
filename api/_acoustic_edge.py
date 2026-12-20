@@ -1678,11 +1678,13 @@ def analyze_pollination_pam_wav(audio_bytes: bytes) -> Dict[str, Any]:
     if total_samples < 32:
         raise ValueError("WAV file contains insufficient audio samples")
 
-    window_starts = (
-        [0]
-        if total_samples <= win_samples
-        else list(range(0, total_samples - win_samples + 1, hop_samples))
-    )
+    if total_samples <= win_samples:
+        window_starts = [0]
+    else:
+        window_starts = list(range(0, total_samples - win_samples + 1, hop_samples))
+        next_start = window_starts[-1] + hop_samples
+        if (total_samples - next_start) >= max(n_fft, win_samples // 2):
+            window_starts.append(next_start)
 
     total_windows = len(window_starts)
     rejected_noise_windows = 0

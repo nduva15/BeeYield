@@ -24,6 +24,7 @@ import math
 import os
 from pathlib import Path
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.parse
 import urllib.request
@@ -40,6 +41,7 @@ _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MAX_HOURLY_RUNS_CACHE = 168  # 7 days * 24 hours
 _MAX_DAILY_MANIFESTS_CACHE = 30
 
+_PIPELINE_STATE_LOCK = threading.RLock()
 _HOURLY_RUNS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 _DAILY_MANIFESTS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 
@@ -179,22 +181,24 @@ def _cache_hourly_run(run: Dict[str, Any]) -> None:
     run_id = str(run.get("run_id") or "")
     if not run_id:
         return
-    if run_id in _HOURLY_RUNS:
-        _HOURLY_RUNS.move_to_end(run_id)
-    _HOURLY_RUNS[run_id] = run
-    while len(_HOURLY_RUNS) > _MAX_HOURLY_RUNS_CACHE:
-        _HOURLY_RUNS.popitem(last=False)
+    with _PIPELINE_STATE_LOCK:
+        if run_id in _HOURLY_RUNS:
+            _HOURLY_RUNS.move_to_end(run_id)
+        _HOURLY_RUNS[run_id] = run
+        while len(_HOURLY_RUNS) > _MAX_HOURLY_RUNS_CACHE:
+            _HOURLY_RUNS.popitem(last=False)
 
 
 def _cache_daily_manifest(manifest: Dict[str, Any]) -> None:
     m_date = str(manifest.get("manifest_date") or "")
     if not m_date:
         return
-    if m_date in _DAILY_MANIFESTS:
-        _DAILY_MANIFESTS.move_to_end(m_date)
-    _DAILY_MANIFESTS[m_date] = manifest
-    while len(_DAILY_MANIFESTS) > _MAX_DAILY_MANIFESTS_CACHE:
-        _DAILY_MANIFESTS.popitem(last=False)
+    with _PIPELINE_STATE_LOCK:
+        if m_date in _DAILY_MANIFESTS:
+            _DAILY_MANIFESTS.move_to_end(m_date)
+        _DAILY_MANIFESTS[m_date] = manifest
+        while len(_DAILY_MANIFESTS) > _MAX_DAILY_MANIFESTS_CACHE:
+            _DAILY_MANIFESTS.popitem(last=False)
 
 
 def _strip_forbidden_and_pii(value: Any, *, strip_pii: bool = False) -> Any:
@@ -683,11 +687,13 @@ def run_hourly_ceba_training(
     try:
         from api._satellite_hourly import (
             _CEBA_TRAINING_INDEX,
+            _TRAINING_INDEX_LOCK,
             _train_ceba_model_for_user,
         )
     except ImportError:
         from _satellite_hourly import (  # type: ignore
             _CEBA_TRAINING_INDEX,
+            _TRAINING_INDEX_LOCK,
             _train_ceba_model_for_user,
         )
 
@@ -768,9 +774,10 @@ def run_hourly_ceba_training(
                 strip_pii=False,
             )
             cleaned_pt["sensors_connected"] = False
-            if len(_CEBA_TRAINING_INDEX) > 5000:
-                _CEBA_TRAINING_INDEX.clear()
-            _CEBA_TRAINING_INDEX[dedup_key] = cleaned_pt
+            with _TRAINING_INDEX_LOCK:
+                if len(_CEBA_TRAINING_INDEX) > 5000:
+                    _CEBA_TRAINING_INDEX.clear()
+                _CEBA_TRAINING_INDEX[dedup_key] = cleaned_pt
             touched_user_ids.add(uid)
             hive_ids.add(hid)
             caller_valid_pts.append(
@@ -850,7 +857,9 @@ def run_hourly_ceba_training(
 
     # 5. In-memory session `_CEBA_TRAINING_INDEX` + per-user model refresh
     extra_session_count = 0
-    for dedup_key, rec in _CEBA_TRAINING_INDEX.items():
+    with _TRAINING_INDEX_LOCK:
+        index_items = list(_CEBA_TRAINING_INDEX.items())
+    for dedup_key, rec in index_items:
         if not isinstance(rec, dict):
             continue
         if _contains_non_finite(rec):
@@ -880,8 +889,14 @@ def run_hourly_ceba_training(
         )
 
     users_updated = 0
+    with _TRAINING_INDEX_LOCK:
+        active_index_users = {
+            str(v.get("user_id") or "").strip()
+            for v in list(_CEBA_TRAINING_INDEX.values())
+            if isinstance(v, dict) and v.get("user_id")
+        }
     for uid in sorted(touched_user_ids):
-        if any(v.get("user_id") == uid for v in _CEBA_TRAINING_INDEX.values()):
+        if uid in active_index_users:
             _train_ceba_model_for_user(uid)
             users_updated += 1
 
@@ -943,9 +958,10 @@ def _fetch_persisted_hourly_runs(manifest_date: str) -> List[Dict[str, Any]]:
     Read hourly runs for `manifest_date` from bounded memory cache first,
     then query Supabase `ceba_training_runs` on cold-start Vercel lambdas.
     """
-    local_runs = [
-        run for run in _HOURLY_RUNS.values() if str(run.get("run_hour") or "").startswith(manifest_date)
-    ]
+    with _PIPELINE_STATE_LOCK:
+        local_runs = [
+            run for run in list(_HOURLY_RUNS.values()) if str(run.get("run_hour") or "").startswith(manifest_date)
+        ]
     if local_runs:
         return sorted(local_runs, key=lambda r: str(r.get("run_hour") or ""))
 
@@ -993,9 +1009,17 @@ def generate_daily_training_manifest(manifest_date: Optional[str] = None) -> Dic
     have run yet today), compute a deterministic SHA-256 manifest, and emit `daily_update`.
     """
     try:
-        from api._satellite_hourly import _CEBA_TRAINED_MODELS, _CEBA_TRAINING_INDEX
+        from api._satellite_hourly import (
+            _CEBA_TRAINED_MODELS,
+            _CEBA_TRAINING_INDEX,
+            _TRAINING_INDEX_LOCK,
+        )
     except ImportError:
-        from _satellite_hourly import _CEBA_TRAINED_MODELS, _CEBA_TRAINING_INDEX  # type: ignore
+        from _satellite_hourly import (  # type: ignore
+            _CEBA_TRAINED_MODELS,
+            _CEBA_TRAINING_INDEX,
+            _TRAINING_INDEX_LOCK,
+        )
 
     target_date = _validate_iso_date(manifest_date) or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     runs = _fetch_persisted_hourly_runs(target_date)
@@ -1027,11 +1051,14 @@ def generate_daily_training_manifest(manifest_date: Optional[str] = None) -> Dic
     datasets_used = [datasets_map[k] for k in sorted(datasets_map.keys())]
     records_trained = sum(int(r.get("records_trained") or 0) for r in runs)
     max_run_users = max((int(r.get("users_updated") or 0) for r in runs), default=0)
-    users_trained = max(len(_CEBA_TRAINED_MODELS), max_run_users)
-    session_hives = len({str(v.get("hive_id")) for v in _CEBA_TRAINING_INDEX.values() if v.get("hive_id")})
+    with _TRAINING_INDEX_LOCK:
+        trained_models_count = len(_CEBA_TRAINED_MODELS)
+        index_snapshot = list(_CEBA_TRAINING_INDEX.values())
+    users_trained = max(trained_models_count, max_run_users)
+    session_hives = len({str(v.get("hive_id")) for v in index_snapshot if v.get("hive_id")})
     max_run_hives = max((int(r.get("hives_covered") or 0) for r in runs), default=0)
     hives_covered = max(session_hives, max_run_hives)
-    hourly_datapoints_queued = len(_CEBA_TRAINING_INDEX)
+    hourly_datapoints_queued = len(index_snapshot)
 
     canonical_body = {
         "schema_version": "ceba-daily-manifest-v1.0",
@@ -1105,13 +1132,15 @@ def _fetch_latest_persisted_updates(manifest_date: Optional[str] = None) -> Dict
     target_date = _validate_iso_date(manifest_date)
 
     latest_run: Optional[Dict[str, Any]] = None
-    if _HOURLY_RUNS:
-        if target_date:
-            matching = [r for r in _HOURLY_RUNS.values() if str(r.get("run_hour") or "").startswith(target_date)]
-            if matching:
-                latest_run = matching[-1]
-        if latest_run is None:
-            latest_run = next(reversed(_HOURLY_RUNS.values()))
+    with _PIPELINE_STATE_LOCK:
+        if _HOURLY_RUNS:
+            runs_snapshot = list(_HOURLY_RUNS.values())
+            if target_date:
+                matching = [r for r in runs_snapshot if str(r.get("run_hour") or "").startswith(target_date)]
+                if matching:
+                    latest_run = matching[-1]
+            if latest_run is None and runs_snapshot:
+                latest_run = runs_snapshot[-1]
 
     if latest_run is None:
         sb_runs = _sb_get_rows(
@@ -1132,10 +1161,11 @@ def _fetch_latest_persisted_updates(manifest_date: Optional[str] = None) -> Dict
             _cache_hourly_run(latest_run)
 
     latest_manifest: Optional[Dict[str, Any]] = None
-    if target_date and target_date in _DAILY_MANIFESTS:
-        latest_manifest = _DAILY_MANIFESTS[target_date]
-    elif not target_date and _DAILY_MANIFESTS:
-        latest_manifest = next(reversed(_DAILY_MANIFESTS.values()))
+    with _PIPELINE_STATE_LOCK:
+        if target_date and target_date in _DAILY_MANIFESTS:
+            latest_manifest = _DAILY_MANIFESTS[target_date]
+        elif not target_date and _DAILY_MANIFESTS:
+            latest_manifest = next(reversed(_DAILY_MANIFESTS.values()))
 
     if latest_manifest is None:
         query = (
@@ -1195,14 +1225,22 @@ def _fetch_latest_persisted_updates(manifest_date: Optional[str] = None) -> Dict
 
 def get_pipeline_status_summary() -> Dict[str, Any]:
     """Lightweight status snapshot consumed by `api/_dashboard_command.py`."""
-    latest_run = next(reversed(_HOURLY_RUNS.values())) if _HOURLY_RUNS else None
-    latest_manifest = next(reversed(_DAILY_MANIFESTS.values())) if _DAILY_MANIFESTS else None
+    with _PIPELINE_STATE_LOCK:
+        hourly_runs_count = len(_HOURLY_RUNS)
+        daily_manifests_count = len(_DAILY_MANIFESTS)
+        latest_run = next(reversed(_HOURLY_RUNS.values())) if _HOURLY_RUNS else None
+        latest_manifest = next(reversed(_DAILY_MANIFESTS.values())) if _DAILY_MANIFESTS else None
     return {
+        "available": True,
         "status": "active",
+        "hourly_cron": CRON_SCHEDULE_HOURLY,
+        "daily_cron": CRON_SCHEDULE_DAILY,
         "cron_schedule_hourly": CRON_SCHEDULE_HOURLY,
         "cron_schedule_daily": CRON_SCHEDULE_DAILY,
-        "cached_hourly_runs": len(_HOURLY_RUNS),
-        "cached_daily_manifests": len(_DAILY_MANIFESTS),
+        "hourly_runs_recorded": hourly_runs_count,
+        "daily_manifests_recorded": daily_manifests_count,
+        "cached_hourly_runs": hourly_runs_count,
+        "cached_daily_manifests": daily_manifests_count,
         "latest_run_id": latest_run.get("run_id") if latest_run else None,
         "latest_manifest_id": latest_manifest.get("manifest_id") if latest_manifest else None,
         "sensors_connected": False,

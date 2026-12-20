@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import ast
 import concurrent.futures
-import importlib.abc
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Any, Dict, List
 import urllib.request
@@ -444,30 +444,32 @@ def test_vercel_cold_import_isolation_and_r4_index_json_ld() -> None:
                 top.add(node.module.split(".")[0])
         assert not (top & {"backend", "torch", "cv2", "scipy", "librosa"})
 
-    # Simulate Vercel `.vercelignore` excluding `/backend`
-    class _VercelBackendBlocker(importlib.abc.MetaPathFinder):
-        def find_spec(self, fullname: str, _path: Any, _target: Any = None):
-            if fullname == "app" or fullname.startswith("app.") or fullname == "backend" or fullname.startswith("backend."):
-                raise ImportError(f"Excluded by .vercelignore: {fullname}")
-            return None
-
-    saved_mods = {
-        k: sys.modules.pop(k)
-        for k in list(sys.modules.keys())
-        if k == "api.index" or k == "app" or k.startswith("app.") or k == "backend" or k.startswith("backend.")
-    }
-    sys.meta_path.insert(0, _VercelBackendBlocker())
-    try:
-        import api.index as _vercel_index  # noqa: F401
-        bad = [
-            m
-            for m in ("torch", "cv2", "scipy", "librosa", "backend", "app")
-            if any(k == m or k.startswith(m + ".") for k in sys.modules)
-        ]
-        assert bad == [], f"Vercel cold import pulled forbidden modules: {bad}"
-    finally:
-        sys.meta_path.pop(0)
-        sys.modules.update(saved_mods)
+    # Simulate Vercel `.vercelignore` excluding `/backend` in a fresh subprocess
+    # so prior multi-file pytest imports in sys.modules cannot taint the check.
+    probe_code = (
+        "import importlib.abc, json, sys\n"
+        f"sys.path.insert(0, {str(REPO_ROOT)!r})\n"
+        "class _Blocker(importlib.abc.MetaPathFinder):\n"
+        "    def find_spec(self, fullname, path, target=None):\n"
+        "        if fullname == 'app' or fullname.startswith('app.') or fullname == 'backend' or fullname.startswith('backend.'):\n"
+        "            raise ImportError(f'Excluded by .vercelignore: {fullname}')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, _Blocker())\n"
+        "import api.index\n"
+        "bad = [m for m in ('torch', 'cv2', 'scipy', 'librosa', 'backend', 'app') if any(k == m or k.startswith(m + '.') for k in sys.modules)]\n"
+        "print(json.dumps({'bad': bad, 'has_app': hasattr(api.index, 'app')}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-B", "-c", probe_code],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    last_line = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()][-1]
+    result = json.loads(last_line)
+    assert result["has_app"] is True
+    assert result["bad"] == [], f"Vercel cold import pulled forbidden modules: {result['bad']}"
 
     # R4 index.html JSON-LD consistency
     html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")

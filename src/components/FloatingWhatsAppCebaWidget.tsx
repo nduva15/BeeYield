@@ -1,5 +1,5 @@
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
-import { deferInputTask } from '@/lib/yieldToMain';
+import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Camera,
@@ -206,27 +206,6 @@ function buildWelcomeMessage(displayName: string): FloatingMessage {
   };
 }
 
-function yieldToNextPaint(): Promise<void> {
-  if (typeof window === 'undefined' || (typeof document !== 'undefined' && document.hidden)) {
-    return new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
-  }
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const timer = window.setTimeout(finish, 32);
-    window.requestAnimationFrame(() => {
-      window.clearTimeout(timer);
-      finish();
-    });
-  });
-}
-
 function renderDiagnosticSummary(msg: FloatingMessage) {
   const analysis = msg.analysis;
   const fusion = msg.fusion;
@@ -300,6 +279,18 @@ function renderDiagnosticSummary(msg: FloatingMessage) {
   );
 }
 
+const MemoMarkdownBody = React.memo(function MemoMarkdownBody({
+  content,
+}: {
+  content: string;
+}) {
+  return (
+    <div className="break-words">
+      <MarkdownRenderer content={content} />
+    </div>
+  );
+});
+
 interface FloatingMessageItemProps {
   msg: FloatingMessage;
   quickButtonsDisabled: boolean;
@@ -332,9 +323,7 @@ const FloatingMessageItem = React.memo(function FloatingMessageItem({
         {isUser ? (
           <p className="whitespace-pre-wrap break-words">{msg.text}</p>
         ) : (
-          <div className="break-words">
-            <MarkdownRenderer content={msg.text} />
-          </div>
+          <MemoMarkdownBody content={msg.text} />
         )}
         {renderDiagnosticSummary(msg)}
         <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
@@ -503,7 +492,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     async () => {},
   );
   const handleQuickButtonClick = useCallback((title: string) => {
-    void sendAccountTextRef.current(title);
+    deferInputTask(() => sendAccountTextRef.current(title));
   }, []);
 
   useEffect(() => {
@@ -570,9 +559,11 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       time: formatTimeLabel(),
       text: cleanText,
     };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setBusy(true);
+    startTransition(() => {
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+      setBusy(true);
+    });
 
     try {
       // Allow browser to paint the cleared input, optimistic bubble, and spinner before network work
@@ -591,16 +582,18 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
         (typeof res.reply === 'string' && res.reply.trim()) ||
         'CEBA AI processed your request.';
       const createdAt = new Date().toISOString();
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          time: formatTimeLabel(),
-          text: replyText,
-          quickButtons: normalizeQuickButtons(res.buttons),
-        },
-      ]);
+      startTransition(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            time: formatTimeLabel(),
+            text: replyText,
+            quickButtons: normalizeQuickButtons(res.buttons),
+          },
+        ]);
+      });
       window.setTimeout(() => {
         recordWhatsAppTurnInLocalHistory({
           userId,
@@ -613,17 +606,19 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to reach CEBA AI server';
       toast.error(msg);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: 'assistant',
-          time: formatTimeLabel(),
-          text: `⚠️ ${msg}`,
-        },
-      ]);
+      startTransition(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'assistant',
+            time: formatTimeLabel(),
+            text: `⚠️ ${msg}`,
+          },
+        ]);
+      });
     } finally {
-      setBusy(false);
+      startTransition(() => setBusy(false));
     }
   };
 
@@ -655,10 +650,12 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
             ? `📄 Uploaded document (${filename})`
             : `🎙️ Sent audio (${filename})`),
     };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setPendingMedia(null);
-    setBusy(true);
+    startTransition(() => {
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+      setPendingMedia(null);
+      setBusy(true);
+    });
 
     try {
       // Allow browser to paint the optimistic attachment bubble & spinner before base64 encoding
@@ -700,19 +697,21 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
           ? `${userMsg.text}\n🎙️ "${res.transcript.trim()}"`
           : userMsg.text;
       const createdAt = new Date().toISOString();
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `am-${Date.now()}`,
-          role: 'assistant',
-          time: formatTimeLabel(),
-          mediaType: kind,
-          text: replyText,
-          analysis,
-          fusion,
-          quickButtons: normalizeQuickButtons(res.quick_reply_buttons),
-        },
-      ]);
+      startTransition(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `am-${Date.now()}`,
+            role: 'assistant',
+            time: formatTimeLabel(),
+            mediaType: kind,
+            text: replyText,
+            analysis,
+            fusion,
+            quickButtons: normalizeQuickButtons(res.quick_reply_buttons),
+          },
+        ]);
+      });
       window.setTimeout(() => {
         recordWhatsAppTurnInLocalHistory({
           userId,
@@ -725,29 +724,33 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Media analysis failed';
       toast.error(msg);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `errm-${Date.now()}`,
-          role: 'assistant',
-          time: formatTimeLabel(),
-          text: `⚠️ ${msg}`,
-        },
-      ]);
+      startTransition(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `errm-${Date.now()}`,
+            role: 'assistant',
+            time: formatTimeLabel(),
+            text: `⚠️ ${msg}`,
+          },
+        ]);
+      });
     } finally {
-      setBusy(false);
+      startTransition(() => setBusy(false));
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || busy) return;
     if (pendingMedia) {
       const { file, kind, previewUrl } = pendingMedia;
-      await sendAccountMedia(file, kind, file.name, input, previewUrl);
+      const caption = input;
+      deferInputTask(() => sendAccountMedia(file, kind, file.name, caption, previewUrl));
       return;
     }
-    await sendAccountText(input);
+    const text = input;
+    deferInputTask(() => sendAccountText(text));
   };
 
   const handleFilePick = (kind: 'image' | 'audio' | 'document', e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1102,7 +1105,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                       key={chip.label}
                       type="button"
                       disabled={busy}
-                      onClick={() => void sendAccountText(chip.message, chip.language)}
+                      onClick={() => deferInputTask(() => sendAccountText(chip.message, chip.language))}
                       className="shrink-0 rounded-full border border-emerald-700/20 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-950 shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
                     >
                       {chip.label}

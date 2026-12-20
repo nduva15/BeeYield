@@ -146,6 +146,39 @@ def test_build_dashboard_system_status_optional_ceba_and_swarm_imports(
     assert live["swarm_governance"]["invariants_valid"] is True
 
 
+def test_build_dashboard_system_status_integrates_real_ceba_and_swarm_modules() -> None:
+    import api._ceba_training_pipeline as ceba_mod
+    import api._swarm_governance as swarm_mod
+
+    ceba_summary = ceba_mod.get_pipeline_status_summary()
+    swarm_summary = swarm_mod.get_governance_summary()
+
+    status_payload = dash_mod.build_dashboard_system_status()
+    ceba = status_payload["ceba_training"]
+    swarm = status_payload["swarm_governance"]
+
+    # Real _ceba_training_pipeline normalization: both canonical and legacy keys present
+    assert ceba["available"] is (ceba_summary.get("status") == "active")
+    assert ceba["available"] is True
+    assert ceba["status"] == "active"
+    assert isinstance(ceba["hourly_runs_recorded"], int)
+    assert ceba["hourly_runs_recorded"] == ceba_summary["cached_hourly_runs"]
+    assert ceba["cached_hourly_runs"] == ceba_summary["cached_hourly_runs"]
+    assert isinstance(ceba["daily_manifests_recorded"], int)
+    assert ceba["daily_manifests_recorded"] == ceba_summary["cached_daily_manifests"]
+    assert ceba["cached_daily_manifests"] == ceba_summary["cached_daily_manifests"]
+    assert ceba["hourly_cron"] == ceba_summary["cron_schedule_hourly"] == "0 * * * *"
+    assert ceba["daily_cron"] == ceba_summary["cron_schedule_daily"] == "0 5 * * *"
+    assert ceba["sensors_connected"] is False
+
+    # Real _swarm_governance integration
+    assert swarm["available"] is True
+    assert swarm["status"] == swarm_summary["status"] == "active"
+    assert swarm["swarms_count"] == swarm_summary["swarms_count"] == 5
+    assert swarm["invariants_valid"] is True
+    assert swarm["governance_endpoint"] == "/api/v1/swarms/governance"
+
+
 def test_dashboard_system_status_routes_and_cors() -> None:
     client = _make_client()
 

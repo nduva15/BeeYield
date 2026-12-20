@@ -79,6 +79,7 @@ class SampleEntry:
     dhash: int
     features: np.ndarray
     raw_candidates: int
+    tile_features: Optional[List[np.ndarray]] = None
 
 
 def compute_dhash_64(rgb: np.ndarray) -> int:
@@ -183,7 +184,8 @@ def _sample_from_rgb(
 ) -> SampleEntry:
     digest = hashlib.sha256(raw_bytes if raw_bytes is not None else rgb.tobytes()).hexdigest()
     dh = compute_dhash_64(rgb)
-    feats, cands, _ = extract_bee_features_and_peaks(rgb)
+    feats, cands, stats = extract_bee_features_and_peaks(rgb)
+    t_feats = stats.get("_tile_feats")
     return SampleEntry(
         sample_id=sample_id,
         source=source,
@@ -195,6 +197,7 @@ def _sample_from_rgb(
         dhash=dh,
         features=feats,
         raw_candidates=len(cands),
+        tile_features=t_feats if isinstance(t_feats, list) else None,
     )
 
 
@@ -244,8 +247,8 @@ def _ingest_tsurutana_github(tmp_dir: Path) -> List[SampleEntry]:
                 raw_bytes=raw_bytes,
             )
         )
-        # Partition frame into non-overlapping 2x2 quadrants AND 3x2 cells (strictly same group_id!)
-        for rows, cols in ((2, 2), (2, 3)):
+        # Partition frame into non-overlapping 2x2, 2x3, and 3x3 tiles (strictly same group_id!)
+        for rows, cols in ((2, 2), (2, 3), (3, 3)):
             for r in range(rows):
                 for c in range(cols):
                     x0n, x1n = c / float(cols), (c + 1) / float(cols)
@@ -468,12 +471,29 @@ def _compute_stratum_weights(entries: Sequence[SampleEntry]) -> np.ndarray:
     return w / float(np.mean(w))
 
 
+def _balanced_val_score(
+    y_va: np.ndarray, pred_va: np.ndarray, tiers_va: Optional[Sequence[str]]
+) -> float:
+    m_all = compute_metrics(y_va, pred_va)
+    if not tiers_va:
+        return m_all["mae"] + 0.25 * m_all["rmse"]
+    tiers_arr = np.asarray(list(tiers_va))
+    score = 0.0
+    for tier, weight in (("comb_frame", 1.0), ("sparse", 3.0), ("zero", 5.0)):
+        mask = tiers_arr == tier
+        if np.any(mask):
+            mt = compute_metrics(y_va[mask], pred_va[mask])
+            score += weight * (mt["mae"] + (0.15 * mt["rmse"] if tier == "comb_frame" else 0.0))
+    return float(score)
+
+
 def _fit_and_select_model(
     X_tr: np.ndarray,
     y_tr: np.ndarray,
     X_va: np.ndarray,
     y_va: np.ndarray,
     w_tr: Optional[np.ndarray] = None,
+    tiers_va: Optional[Sequence[str]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     mean = X_tr.mean(axis=0)
     scale = np.where(X_tr.std(axis=0) > 1e-6, X_tr.std(axis=0), 1.0)
@@ -483,8 +503,8 @@ def _fit_and_select_model(
 
     candidates: List[Tuple[float, str, Dict[str, Any]]] = []
 
-    # 1. Pure-NumPy weighted Ridge baseline (always available, zero sklearn needed)
-    for alpha in (0.5, 2.0, 8.0, 25.0):
+    # 1. Pure-NumPy weighted Ridge candidates (always available, zero sklearn needed)
+    for alpha in (0.1, 0.5, 2.0, 8.0, 25.0):
         for use_log in (False, True):
             yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
             b = float(np.average(yt, weights=sw))
@@ -494,8 +514,7 @@ def _fit_and_select_model(
             pred_va = X_va_s @ w + b
             if use_log:
                 pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
-            m = compute_metrics(y_va, pred_va)
-            score = m["mae"] + 0.25 * m["rmse"]
+            score = _balanced_val_score(y_va, pred_va, tiers_va)
             candidates.append((
                 score,
                 f"ridge_a{alpha}_{'log1p' if use_log else 'lin'}",
@@ -510,48 +529,115 @@ def _fit_and_select_model(
             ))
 
     if SKLEARN_AVAILABLE:
-        # Repeat weighted rows for MLPRegressor (sklearn MLPRegressor doesn't support sample_weight)
-        rep = np.clip(np.round(sw * 2.0).astype(int), 1, 8)
+        rep = np.clip(np.round(sw * 3.0).astype(int), 1, 10)
         X_rep = np.repeat(X_tr_s, rep, axis=0)
-        for alpha in (0.05, 0.5, 2.0):
-            for use_log in (True, False):
-                yt_base = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
-                yt_rep = np.repeat(yt_base, rep, axis=0)
-                mlp = MLPRegressor(
-                    hidden_layer_sizes=(32, 16),
-                    activation="relu",
-                    alpha=alpha,
-                    max_iter=900,
-                    early_stopping=len(X_rep) >= 40,
-                    random_state=42,
-                )
-                mlp.fit(X_rep, yt_rep)
-                pred_va = mlp.predict(X_va_s)
-                if use_log:
-                    pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
-                m = compute_metrics(y_va, pred_va)
-                score = m["mae"] + 0.25 * m["rmse"]
-                candidates.append((
-                    score,
-                    f"mlp_a{alpha}_{'log1p' if use_log else 'lin'}",
-                    {
-                        "model_type": "mlp",
-                        "target_transform": "log1p" if use_log else "linear",
-                        "scaler_mean": [round(float(v), 6) for v in mean],
-                        "scaler_scale": [round(float(v), 6) for v in scale],
-                        "layers": [
-                            {
-                                "W": [[round(float(v), 5) for v in row] for row in mlp.coefs_[i]],
-                                "b": [round(float(v), 5) for v in mlp.intercepts_[i]],
-                            }
-                            for i in range(len(mlp.coefs_))
-                        ],
-                    },
-                ))
+        for hidden in ((16, 8),):
+            for alpha in (1.0, 5.0):
+                for use_log in (True, False):
+                    yt_base = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
+                    yt_rep = np.repeat(yt_base, rep, axis=0)
+                    mlp = MLPRegressor(
+                        hidden_layer_sizes=hidden,
+                        activation="relu",
+                        solver="lbfgs",
+                        alpha=alpha,
+                        max_iter=500,
+                        random_state=42,
+                    )
+                    mlp.fit(X_rep, yt_rep)
+                    pred_va = mlp.predict(X_va_s)
+                    if use_log:
+                        pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
+                    score = _balanced_val_score(y_va, pred_va, tiers_va)
+                    candidates.append((
+                        score,
+                        f"mlp_{hidden[0]}x{hidden[1]}_a{alpha}_{'log1p' if use_log else 'lin'}",
+                        {
+                            "model_type": "mlp",
+                            "target_transform": "log1p" if use_log else "linear",
+                            "scaler_mean": [round(float(v), 6) for v in mean],
+                            "scaler_scale": [round(float(v), 6) for v in scale],
+                            "layers": [
+                                {
+                                    "W": [[round(float(v), 5) for v in row] for row in mlp.coefs_[i]],
+                                    "b": [round(float(v), 5) for v in mlp.intercepts_[i]],
+                                }
+                                for i in range(len(mlp.coefs_))
+                            ],
+                        },
+                    ))
 
     candidates.sort(key=lambda item: item[0])
     _, best_name, best_payload = candidates[0]
     return best_payload, best_name
+
+
+def _predict_entries(entries: Sequence[SampleEntry], payload: Dict[str, Any]) -> np.ndarray:
+    """Predict counts matching count_bees_in_frame (summing 2x2 tile predictions for >=1200px frames)."""
+    out = np.zeros(len(entries), dtype=np.float64)
+    for idx, e in enumerate(entries):
+        if e.tile_features:
+            tile_preds = _predict_batch(np.stack(e.tile_features, axis=0), payload)
+            out[idx] = float(np.round(np.sum(tile_preds)))
+        else:
+            out[idx] = float(_predict_batch(e.features[None, :], payload)[0])
+    return out
+
+
+def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
+    """6-fold Leave-One-Frame-Out CV across multi-density comb frames (plus sparse+zero train anchors)."""
+    comb_groups = sorted({e.group_id for e in entries if e.density_tier == "comb_frame"})
+    non_comb = [e for e in entries if e.density_tier != "comb_frame"]
+    if len(comb_groups) < 3:
+        return {"folds": 0}
+
+    all_y_true: List[float] = []
+    all_y_pred: List[float] = []
+    all_y_base: List[float] = []
+    per_frame: List[Dict[str, Any]] = []
+
+    for idx, held_g in enumerate(comb_groups):
+        val_g = comb_groups[(idx + 1) % len(comb_groups)]
+        test_rows = [e for e in entries if e.group_id == held_g]
+        val_rows = [e for e in entries if e.group_id == val_g and not e.tile_features] + non_comb[::5]
+        train_rows = [
+            e for e in entries
+            if e.density_tier == "comb_frame" and e.group_id not in (held_g, val_g) and not e.tile_features
+        ] + [e for j, e in enumerate(non_comb) if j % 5 != 0]
+        X_tr = np.vstack([e.features for e in train_rows])
+        y_tr = np.array([e.true_count for e in train_rows], dtype=np.float64)
+        w_tr = _compute_stratum_weights(train_rows)
+        X_va = np.vstack([e.features for e in val_rows])
+        y_va = np.array([e.true_count for e in val_rows], dtype=np.float64)
+        y_te = np.array([e.true_count for e in test_rows], dtype=np.float64)
+
+        payload, est_name = _fit_and_select_model(
+            X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=[e.density_tier for e in val_rows]
+        )
+        pred_te = _predict_entries(test_rows, payload)
+        base_te = np.array([e.raw_candidates for e in test_rows], dtype=np.float64)
+        all_y_true.extend(y_te.tolist())
+        all_y_pred.extend(pred_te.tolist())
+        all_y_base.extend(base_te.tolist())
+        full_row = [j for j, e in enumerate(test_rows) if "_full_" in e.sample_id]
+        per_frame.append({
+            "frame_group": held_g,
+            "estimator": est_name,
+            "tiles_n": len(test_rows),
+            "full_frame_gt": int(y_te[full_row[0]]) if full_row else None,
+            "full_frame_pred": int(pred_te[full_row[0]]) if full_row else None,
+            **compute_metrics(y_te, pred_te),
+        })
+
+    overall = compute_metrics(np.array(all_y_true), np.array(all_y_pred))
+    baseline = compute_metrics(np.array(all_y_true), np.array(all_y_base))
+    return {
+        "folds": len(comb_groups),
+        "overall_comb_loocv": overall,
+        "baseline_comb_loocv": baseline,
+        "mae_improvement": round(baseline["mae"] - overall["mae"], 3),
+        "per_frame": per_frame,
+    }
 
 
 def _predict_batch(X: np.ndarray, payload: Dict[str, Any]) -> np.ndarray:
@@ -614,20 +700,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dedup_entries, dropped_dups = deduplicate_entries(raw_entries, max_hamming=4)
     splits = split_grouped_70_15_15(dedup_entries, seed=42)
 
-    X_tr = np.vstack([e.features for e in splits["train"]])
-    y_tr = np.array([e.true_count for e in splits["train"]], dtype=np.float64)
-    w_tr = _compute_stratum_weights(splits["train"])
-    X_va = np.vstack([e.features for e in splits["val"]])
-    y_va = np.array([e.true_count for e in splits["val"]], dtype=np.float64)
-    X_te = np.vstack([e.features for e in splits["test"]])
+    train_fit_entries = [e for e in splits["train"] if not e.tile_features]
+    val_fit_entries = [e for e in splits["val"] if not e.tile_features]
+    X_tr = np.vstack([e.features for e in train_fit_entries])
+    y_tr = np.array([e.true_count for e in train_fit_entries], dtype=np.float64)
+    w_tr = _compute_stratum_weights(train_fit_entries)
+    X_va = np.vstack([e.features for e in val_fit_entries])
+    y_va = np.array([e.true_count for e in val_fit_entries], dtype=np.float64)
     y_te = np.array([e.true_count for e in splits["test"]], dtype=np.float64)
 
-    best_payload, best_name = _fit_and_select_model(X_tr, y_tr, X_va, y_va, w_tr=w_tr)
-    pred_va = _predict_batch(X_va, best_payload)
-    pred_te = _predict_batch(X_te, best_payload)
+    best_payload, best_name = _fit_and_select_model(
+        X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=[e.density_tier for e in val_fit_entries]
+    )
+    comb_loocv = run_comb_frame_loocv(dedup_entries)
+    pred_va = _predict_entries(splits["val"], best_payload)
+    pred_te = _predict_entries(splits["test"], best_payload)
     base_te = np.array([e.raw_candidates for e in splits["test"]], dtype=np.float64)
+    y_va_all = np.array([e.true_count for e in splits["val"]], dtype=np.float64)
 
-    val_metrics = compute_metrics(y_va, pred_va)
+    val_metrics = compute_metrics(y_va_all, pred_va)
     test_metrics = compute_metrics(y_te, pred_te)
     baseline_test_metrics = compute_metrics(y_te, base_te)
     comb_idx_te = [i for i, e in enumerate(splits["test"]) if e.density_tier == "comb_frame"]
@@ -681,6 +772,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "validation_metrics": val_metrics,
         "test_metrics": test_metrics,
         "comb_frame_test_metrics": comb_test_metrics,
+        "comb_frame_loocv_metrics": comb_loocv,
         "ablation_uncalibrated_vs_trained": {
             "uncalibrated_blob_baseline_test": baseline_test_metrics,
             "trained_calibrated_regressor_test": test_metrics,

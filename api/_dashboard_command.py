@@ -67,9 +67,33 @@ def _load_ceba_training_summary() -> Dict[str, Any]:
             from api._ceba_training_pipeline import get_pipeline_status_summary  # type: ignore
         except ImportError:
             from _ceba_training_pipeline import get_pipeline_status_summary  # type: ignore
-        summary = get_pipeline_status_summary()
-        if isinstance(summary, dict):
-            return summary
+        raw = get_pipeline_status_summary()
+        if isinstance(raw, dict):
+            raw_status = raw.get("status")
+            available = bool(raw.get("available", raw_status == "active"))
+            status = str(raw_status or ("active" if available else "standby"))
+            hourly_runs_raw = raw.get("hourly_runs_recorded", raw.get("cached_hourly_runs", 0))
+            daily_manifests_raw = raw.get("daily_manifests_recorded", raw.get("cached_daily_manifests", 0))
+            hourly_runs = int(hourly_runs_raw) if isinstance(hourly_runs_raw, (int, float)) and not isinstance(hourly_runs_raw, bool) else 0
+            daily_manifests = int(daily_manifests_raw) if isinstance(daily_manifests_raw, (int, float)) and not isinstance(daily_manifests_raw, bool) else 0
+            hourly_cron = str(raw.get("hourly_cron") or raw.get("cron_schedule_hourly") or "0 * * * *")
+            daily_cron = str(raw.get("daily_cron") or raw.get("cron_schedule_daily") or "0 5 * * *")
+            return {
+                **raw,
+                "available": available,
+                "status": status,
+                "hourly_cron": hourly_cron,
+                "daily_cron": daily_cron,
+                "cron_schedule_hourly": str(raw.get("cron_schedule_hourly") or hourly_cron),
+                "cron_schedule_daily": str(raw.get("cron_schedule_daily") or daily_cron),
+                "hourly_runs_recorded": hourly_runs,
+                "daily_manifests_recorded": daily_manifests,
+                "cached_hourly_runs": int(raw.get("cached_hourly_runs", hourly_runs) if isinstance(raw.get("cached_hourly_runs", hourly_runs), (int, float)) and not isinstance(raw.get("cached_hourly_runs", hourly_runs), bool) else hourly_runs),
+                "cached_daily_manifests": int(raw.get("cached_daily_manifests", daily_manifests) if isinstance(raw.get("cached_daily_manifests", daily_manifests), (int, float)) and not isinstance(raw.get("cached_daily_manifests", daily_manifests), bool) else daily_manifests),
+                "latest_hourly_update": raw.get("latest_hourly_update"),
+                "latest_daily_update": raw.get("latest_daily_update"),
+                "sensors_connected": bool(raw.get("sensors_connected", False)),
+            }
     except ImportError:
         pass
     except Exception as exc:
@@ -79,8 +103,12 @@ def _load_ceba_training_summary() -> Dict[str, Any]:
         "status": "standby",
         "hourly_cron": "0 * * * *",
         "daily_cron": "0 5 * * *",
+        "cron_schedule_hourly": "0 * * * *",
+        "cron_schedule_daily": "0 5 * * *",
         "hourly_runs_recorded": 0,
         "daily_manifests_recorded": 0,
+        "cached_hourly_runs": 0,
+        "cached_daily_manifests": 0,
         "latest_hourly_update": None,
         "latest_daily_update": None,
         "sensors_connected": False,
