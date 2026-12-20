@@ -91,6 +91,13 @@ const WhatsAppHubView = lazyWithRetry(() => import('@/components/beeyield/WhatsA
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
+const TOOL_LOADING_FALLBACK = (
+    <div className="w-full min-h-[320px] rounded-2xl border border-border bg-card/60 p-8 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+        <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
+        <p className="text-xs font-medium">Loading tool workspace...</p>
+    </div>
+);
+
 const BeeYieldDashboard: React.FC = () => {
     const {
         loading: authLoading,
@@ -182,11 +189,21 @@ const BeeYieldDashboard: React.FC = () => {
 
     const activeTabRef = React.useRef(activeTab);
     const urlSyncTimerRef = React.useRef<number | null>(null);
+    const tabSwitchRafRef = React.useRef<number | null>(null);
+    const tabSwitchTimerRef = React.useRef<number | null>(null);
 
     React.useEffect(() => () => {
         if (urlSyncTimerRef.current !== null) {
             window.clearTimeout(urlSyncTimerRef.current);
             urlSyncTimerRef.current = null;
+        }
+        if (tabSwitchRafRef.current !== null) {
+            window.cancelAnimationFrame(tabSwitchRafRef.current);
+            tabSwitchRafRef.current = null;
+        }
+        if (tabSwitchTimerRef.current !== null) {
+            window.clearTimeout(tabSwitchTimerRef.current);
+            tabSwitchTimerRef.current = null;
         }
     }, []);
 
@@ -209,17 +226,49 @@ const BeeYieldDashboard: React.FC = () => {
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
         const canonical = resolveCanonicalTab(tab);
         activeTabRef.current = canonical;
-        React.startTransition(() => {
-            if (canonical === 'assistant' && message) {
-                setAiInitialMessage(message);
-            }
-            if (message || action) {
-                setViewParams({ message, action });
-            } else {
-                setViewParams((prev) => (prev === null ? prev : null));
-            }
-            setActiveTab(canonical);
-        });
+
+        if (tabSwitchRafRef.current !== null) {
+            window.cancelAnimationFrame(tabSwitchRafRef.current);
+            tabSwitchRafRef.current = null;
+        }
+        if (tabSwitchTimerRef.current !== null) {
+            window.clearTimeout(tabSwitchTimerRef.current);
+            tabSwitchTimerRef.current = null;
+        }
+
+        const commitTabSwitch = () => {
+            React.startTransition(() => {
+                if (canonical === 'assistant' && message) {
+                    setAiInitialMessage(message);
+                }
+                if (message || action) {
+                    setViewParams({ message, action });
+                } else {
+                    setViewParams((prev) => (prev === null ? prev : null));
+                }
+                setActiveTab(canonical);
+            });
+        };
+
+        if (
+            typeof window !== 'undefined' &&
+            typeof window.requestAnimationFrame === 'function' &&
+            (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+        ) {
+            tabSwitchRafRef.current = window.requestAnimationFrame(() => {
+                tabSwitchRafRef.current = null;
+                tabSwitchTimerRef.current = window.setTimeout(() => {
+                    tabSwitchTimerRef.current = null;
+                    commitTabSwitch();
+                }, 0);
+            });
+        } else {
+            tabSwitchTimerRef.current = window.setTimeout(() => {
+                tabSwitchTimerRef.current = null;
+                commitTabSwitch();
+            }, 0);
+        }
+
         if (urlSyncTimerRef.current !== null) {
             window.clearTimeout(urlSyncTimerRef.current);
         }
@@ -241,7 +290,7 @@ const BeeYieldDashboard: React.FC = () => {
                     { replace: false },
                 );
             });
-        }, 60);
+        }, 250);
     }, [setSearchParams]);
 
     const handleLogout = React.useCallback(async () => {
@@ -296,18 +345,11 @@ const BeeYieldDashboard: React.FC = () => {
         [],
     );
 
-    const renderToolFallback = (
-        <div className="w-full min-h-[320px] rounded-2xl border border-border bg-card/60 p-8 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
-            <p className="text-xs font-medium">Loading tool workspace...</p>
-        </div>
-    );
-
     const renderContent = () => {
         if (onboardingStep) {
             return (
                 <ErrorBoundary>
-                    <React.Suspense fallback={renderToolFallback}>
+                    <React.Suspense fallback={TOOL_LOADING_FALLBACK}>
                         <BeeYieldOnboardingWizard
                         step={onboardingStep}
                         apiaries={apiaries}
@@ -339,9 +381,9 @@ const BeeYieldDashboard: React.FC = () => {
             );
         }
         return (
-            <ErrorBoundary key={activeTab}>
+            <ErrorBoundary resetKey={activeTab}>
                 <div data-beeyield-dashboard="true" className="w-full max-w-full">
-                    <React.Suspense fallback={renderToolFallback}>
+                    <React.Suspense fallback={TOOL_LOADING_FALLBACK}>
                         {renderBaseContent()}
                     </React.Suspense>
                 </div>

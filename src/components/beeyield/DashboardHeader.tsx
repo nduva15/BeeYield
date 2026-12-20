@@ -141,10 +141,26 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       const data = await beeyieldService.getSensorAlerts(false, 5);
       setAlerts(data);
     };
-    fetchAlerts();
+    let idleId: number | null = null;
+    let initTimer: number | null = null;
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(() => {
+        void fetchAlerts();
+      }, { timeout: 2000 });
+    } else {
+      initTimer = window.setTimeout(() => {
+        void fetchAlerts();
+      }, 250);
+    }
     const interval = setInterval(fetchAlerts, 300000);
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (initTimer !== null) {
+        window.clearTimeout(initTimer);
+      }
       clearInterval(interval);
     };
   }, []);
@@ -180,13 +196,29 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       }
     };
 
-    void checkDailyBriefing();
+    let idleId: number | null = null;
+    let initTimer: number | null = null;
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(() => {
+        void checkDailyBriefing();
+      }, { timeout: 2000 });
+    } else {
+      initTimer = window.setTimeout(() => {
+        void checkDailyBriefing();
+      }, 250);
+    }
     const timer = window.setInterval(() => {
       void checkDailyBriefing();
     }, 60000);
 
     window.addEventListener(CEBA_NOTIS_EVENT, syncLocal);
     return () => {
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (initTimer !== null) {
+        window.clearTimeout(initTimer);
+      }
       window.clearInterval(timer);
       window.removeEventListener(CEBA_NOTIS_EVENT, syncLocal);
     };
@@ -291,11 +323,11 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "integrations", label: t("tool_integrations"), icon: Plug },
           { id: "support", label: t("tool_support"), icon: LifeBuoy },
           { id: "settings", label: t("tool_settings"), icon: Settings },
-          { id: "auth", label: t("tool_auth"), icon: LogIn },
+          ...(!activeUser ? [{ id: "auth", label: t("tool_auth"), icon: LogIn }] : []),
         ],
       },
     ],
-    [t],
+    [t, activeUser],
   );
 
   const filteredCategories = React.useMemo(() => {
@@ -337,14 +369,57 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         ? "Hives & Colonies"
         : activeTab.replace(/-/g, " "));
 
+  const tabSelectRaf1Ref = React.useRef<number | null>(null);
+  const tabSelectRaf2Ref = React.useRef<number | null>(null);
+  const tabSelectTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => () => {
+    if (tabSelectRaf1Ref.current !== null) {
+      window.cancelAnimationFrame(tabSelectRaf1Ref.current);
+      tabSelectRaf1Ref.current = null;
+    }
+    if (tabSelectRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(tabSelectRaf2Ref.current);
+      tabSelectRaf2Ref.current = null;
+    }
+    if (tabSelectTimerRef.current !== null) {
+      window.clearTimeout(tabSelectTimerRef.current);
+      tabSelectTimerRef.current = null;
+    }
+  }, []);
+
   const handleTabSelect = React.useCallback(
     (tabId: string) => {
+      if (tabSelectRaf1Ref.current !== null) {
+        window.cancelAnimationFrame(tabSelectRaf1Ref.current);
+        tabSelectRaf1Ref.current = null;
+      }
+      if (tabSelectRaf2Ref.current !== null) {
+        window.cancelAnimationFrame(tabSelectRaf2Ref.current);
+        tabSelectRaf2Ref.current = null;
+      }
+      if (tabSelectTimerRef.current !== null) {
+        window.clearTimeout(tabSelectTimerRef.current);
+        tabSelectTimerRef.current = null;
+      }
       setDropdownOpen(false);
-      requestAnimationFrame(() => {
+      const run = () => {
+        tabSelectTimerRef.current = null;
         React.startTransition(() => {
           onTabChange(tabId);
         });
-      });
+      };
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        tabSelectRaf1Ref.current = window.requestAnimationFrame(() => {
+          tabSelectRaf1Ref.current = null;
+          tabSelectRaf2Ref.current = window.requestAnimationFrame(() => {
+            tabSelectRaf2Ref.current = null;
+            tabSelectTimerRef.current = window.setTimeout(run, 16);
+          });
+        });
+      } else {
+        tabSelectTimerRef.current = window.setTimeout(run, 16);
+      }
     },
     [onTabChange],
   );
@@ -403,66 +478,70 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             collisionPadding={8}
             className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-2xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white dark:bg-[#181512] text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 touch-pan-y"
           >
-            {/* Search tools input */}
-            <div className="p-1 mb-2.5 border-b border-stone-100 dark:border-stone-800/80">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input
-                  type="text"
-                  value={dropdownQuery}
-                  onChange={(e) => setDropdownQuery(e.target.value)}
-                  placeholder="Search tools & views..."
-                  aria-label="Search tools & views"
-                  className="w-full bg-stone-100/80 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 outline-none focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/30 transition-all"
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                />
-              </div>
-            </div>
-
-            {filteredCategories.length === 0 ? (
-              <p className="px-3 py-4 text-xs text-stone-400 text-center">
-                No view matches “{dropdownQuery}”.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {filteredCategories.map((category) => (
-                  <div key={category.title} className="space-y-1">
-                    <p className="px-2.5 mb-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
-                      {category.title}
-                    </p>
-                    <div className="space-y-0.5">
-                      {category.items.map((item) => {
-                        const ItemIcon = item.icon;
-                        const isActive =
-                          activeTab === item.id ||
-                          ((activeTab === "beeyield" || activeTab === "hives") &&
-                            (item.id === "beeyield" || item.id === "hives"));
-                        return (
-                          <DropdownMenuItem
-                            key={item.id}
-                            onSelect={() => handleTabSelect(item.id)}
-                            className={cn(
-                              "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs cursor-pointer transition-all touch-manipulation",
-                              isActive
-                                ? "bg-amber-500/15 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 font-bold border border-amber-500/30 shadow-xs"
-                                : "text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/70 hover:text-stone-950 dark:hover:text-white active:bg-amber-500/10",
-                            )}
-                          >
-                            <ItemIcon className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400 pointer-events-none" />
-                            <span className="truncate flex-1 font-medium select-none pointer-events-none">
-                              {item.label}
-                            </span>
-                            {isActive && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0 pointer-events-none" />
-                            )}
-                          </DropdownMenuItem>
-                        );
-                      })}
-                    </div>
+            {dropdownOpen && (
+              <>
+                {/* Search tools input */}
+                <div className="p-1 mb-2.5 border-b border-stone-100 dark:border-stone-800/80">
+                  <div className="relative">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                    <input
+                      type="text"
+                      value={dropdownQuery}
+                      onChange={(e) => setDropdownQuery(e.target.value)}
+                      placeholder="Search tools & views..."
+                      aria-label="Search tools & views"
+                      className="w-full bg-stone-100/80 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 outline-none focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/30 transition-colors"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    />
                   </div>
-                ))}
-              </div>
+                </div>
+
+                {filteredCategories.length === 0 ? (
+                  <p className="px-3 py-4 text-xs text-stone-400 text-center">
+                    No view matches “{dropdownQuery}”.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredCategories.map((category) => (
+                      <div key={category.title} className="space-y-1">
+                        <p className="px-2.5 mb-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
+                          {category.title}
+                        </p>
+                        <div className="space-y-0.5">
+                          {category.items.map((item) => {
+                            const ItemIcon = item.icon;
+                            const isActive =
+                              activeTab === item.id ||
+                              ((activeTab === "beeyield" || activeTab === "hives") &&
+                                (item.id === "beeyield" || item.id === "hives"));
+                            return (
+                              <DropdownMenuItem
+                                key={item.id}
+                                onSelect={() => handleTabSelect(item.id)}
+                                className={cn(
+                                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs cursor-pointer transition-colors touch-manipulation",
+                                  isActive
+                                    ? "bg-amber-500/15 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 font-bold border border-amber-500/30 shadow-xs"
+                                    : "text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800/70 hover:text-stone-950 dark:hover:text-white active:bg-amber-500/10",
+                                )}
+                              >
+                                <ItemIcon className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400 pointer-events-none" />
+                                <span className="truncate flex-1 font-medium select-none pointer-events-none">
+                                  {item.label}
+                                </span>
+                                {isActive && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0 pointer-events-none" />
+                                )}
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>

@@ -28,6 +28,7 @@ import { getLatestAiScans } from '@/lib/beeyield-ai-scan-sync';
 import { getAllHiveFrameSenseFlags } from '@/services/frameSenseHiveFlagService';
 import { resolveRegionFromCoords } from '@/lib/africanRegionsPollination';
 import { evaluateColonyHealthGate } from '@/lib/colony-health-pollination-gate';
+import { deferInputTask } from '@/lib/yieldToMain';
 import { ColonyHealthPollinationGateCard } from './ColonyHealthPollinationGateCard';
 import { SiteMicroclimateTopographyBanner } from './SiteMicroclimateTopographyBanner';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,7 @@ interface ColonyCommandCenterSectionProps {
   onTabChange: (tab: string, message?: string, action?: string) => void;
 }
 
-export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProps> = ({
+export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProps> = React.memo(({
   primaryApiary,
   devices,
   readings,
@@ -192,28 +193,30 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
   const hasAnyModality = fusionAssessment.modalitiesUsed.length > 0;
 
   const handleOpenMorningBrief = () => {
-    const gate = evaluateColonyHealthGate({
-      iotBroodTempC: broodTempC,
-      iotDevicesSynced: devices.length,
+    deferInputTask(() => {
+      const gate = evaluateColonyHealthGate({
+        iotBroodTempC: broodTempC,
+        iotDevicesSynced: devices.length,
+      });
+      const scopeLabel = activeHive
+        ? `${activeApiary?.name || 'Primary Apiary'} / Hive ${activeHive.hive_code || activeHive.name}`
+        : activeApiary?.name || 'Managed Apiary';
+      const risksText =
+        fusionAssessment.dominantRisks.length > 0
+          ? fusionAssessment.dominantRisks
+              .slice(0, 3)
+              .map((r) => `${r.condition} (${Math.round(r.score * 100)}%, ${r.severity})`)
+              .join('; ')
+          : 'No acute cross-modal risks detected';
+      const prompt =
+        `Generate a concise Morning Apiary Briefing for ${scopeLabel} (${regionalProfile.regionName}, ${regionalProfile.subspecies}). ` +
+        `Active modalities: ${fusionAssessment.modalitiesUsed.join(', ') || 'none yet'}. ` +
+        `Fused colony status: ${hasAnyModality ? `${fusionAssessment.status} (${fusionAssessment.fusedHealthScore}/100)` : 'Awaiting fresh scans/telemetry'}. ` +
+        `Dominant risks: ${risksText}. ` +
+        `Pollination readiness gate: ${gate.gradeLabel} (eta_health=${gate.healthMultiplier}, Varroa=${gate.varroaLoadPct}%). ` +
+        `Provide 3 prioritized 48-hour field actions respecting COLOSS BEEBOOK & honey-flow safety.`;
+      onTabChange('assistant', prompt);
     });
-    const scopeLabel = activeHive
-      ? `${activeApiary?.name || 'Primary Apiary'} / Hive ${activeHive.hive_code || activeHive.name}`
-      : activeApiary?.name || 'Managed Apiary';
-    const risksText =
-      fusionAssessment.dominantRisks.length > 0
-        ? fusionAssessment.dominantRisks
-            .slice(0, 3)
-            .map((r) => `${r.condition} (${Math.round(r.score * 100)}%, ${r.severity})`)
-            .join('; ')
-        : 'No acute cross-modal risks detected';
-    const prompt =
-      `Generate a concise Morning Apiary Briefing for ${scopeLabel} (${regionalProfile.regionName}, ${regionalProfile.subspecies}). ` +
-      `Active modalities: ${fusionAssessment.modalitiesUsed.join(', ') || 'none yet'}. ` +
-      `Fused colony status: ${hasAnyModality ? `${fusionAssessment.status} (${fusionAssessment.fusedHealthScore}/100)` : 'Awaiting fresh scans/telemetry'}. ` +
-      `Dominant risks: ${risksText}. ` +
-      `Pollination readiness gate: ${gate.gradeLabel} (eta_health=${gate.healthMultiplier}, Varroa=${gate.varroaLoadPct}%). ` +
-      `Provide 3 prioritized 48-hour field actions respecting COLOSS BEEBOOK & honey-flow safety.`;
-    onTabChange('assistant', prompt);
   };
 
   const statusTone = !hasAnyModality
@@ -377,7 +380,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             <button
               type="button"
               onClick={handleOpenMorningBrief}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold shadow-xs transition-colors active:scale-[0.98] cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Morning Brief (Ceba AI)
@@ -385,7 +388,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             <button
               type="button"
               onClick={() => onTabChange('beevision-lab')}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-emerald-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-emerald-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors active:scale-[0.98] cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5 text-emerald-600" />
               Image Analysis
@@ -393,7 +396,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             <button
               type="button"
               onClick={() => onTabChange('sound-analysis')}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-amber-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-amber-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors active:scale-[0.98] cursor-pointer"
             >
               <AudioLines className="w-3.5 h-3.5 text-amber-600" />
               Sound Analysis
@@ -401,7 +404,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             <button
               type="button"
               onClick={() => onTabChange('inspections')}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-sky-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-sky-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors active:scale-[0.98] cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
               Verify Scans ({scanCount})
@@ -478,6 +481,8 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
       </div>
     </section>
   );
-};
+});
+
+ColonyCommandCenterSection.displayName = 'ColonyCommandCenterSection';
 
 export default ColonyCommandCenterSection;

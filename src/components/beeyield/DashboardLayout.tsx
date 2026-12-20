@@ -220,4 +220,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     );
 };
 
-export default DashboardLayout;
+const MemoDashboardLayout = React.memo(DashboardLayout);
+MemoDashboardLayout.displayName = 'DashboardLayout';
+
+export default MemoDashboardLayout;

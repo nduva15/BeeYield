@@ -220,11 +220,29 @@ export const BeeYieldWorkspaceProvider: React.FC<BeeYieldWorkspaceProviderProps>
   }, []);
 
   useEffect(() => {
-    void refreshSystemStatus();
+    let idleId: number | null = null;
+    let initTimer: number | null = null;
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(() => {
+        void refreshSystemStatus();
+      }, { timeout: 2000 });
+    } else {
+      initTimer = window.setTimeout(() => {
+        void refreshSystemStatus();
+      }, 300);
+    }
     const timer = window.setInterval(() => {
       void refreshSystemStatus();
     }, 180000);
-    return () => window.clearInterval(timer);
+    return () => {
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (initTimer !== null) {
+        window.clearTimeout(initTimer);
+      }
+      window.clearInterval(timer);
+    };
   }, [refreshSystemStatus]);
 
   useEffect(() => {
