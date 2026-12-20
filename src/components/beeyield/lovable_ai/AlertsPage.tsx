@@ -30,6 +30,14 @@ import {
   buildNotificationCebaPrompt,
   resolveNotificationAction,
 } from "@/lib/cebaNotificationPrompt";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ActionPlaybookCard } from "@/components/beeyield/ActionPlaybookCard";
+import {
+  buildDualTrackPlaybook,
+  humanizeAlertMetric,
+} from "@/lib/beekeeper-playbook";
+import { sanitizeFarmerText } from "@/lib/plainEnglish";
 
 type AlertRule = {
   id: string;
@@ -102,6 +110,7 @@ type UnifiedTriageItem = {
   decisionId: string | null;
   hiveLabel: string;
   track: "SWARM_REPRODUCTIVE" | "ABSCOND_STRESS" | null;
+  stage: string | null;
   rawLabel: string;
   probability: number | null;
   shadowMode: boolean;
@@ -110,6 +119,16 @@ type UnifiedTriageItem = {
   verificationStatus: string | null;
   reason: string | null;
 };
+
+function inferDualTrackStage(stage: string | null, probability: number | null): string {
+  if (stage && stage.trim() && stage.toLowerCase() !== "none") {
+    return stage.trim().toLowerCase();
+  }
+  const p = probability ?? 0.6;
+  if (p >= 0.8) return "imminent";
+  if (p >= 0.55) return "prepare";
+  return "watch";
+}
 
 function isFiniteRealNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -212,6 +231,10 @@ export default function AlertsPage({
   onTabChange?: (tab: string, message?: string, action?: string) => void;
 }) {
   const deviceId = useDeviceId();
+  const { isFieldView, isProView } = useViewMode();
+  const { language } = useLanguage();
+  const isSw = (language || "").toLowerCase().startsWith("sw");
+  const locale: "en" | "sw" = isSw ? "sw" : "en";
   const [rules, setRules] = useState<AlertRule[]>([]);
   const [events, setEvents] = useState<AlertEvent[]>([]);
   const [showNew, setShowNew] = useState(false);
@@ -321,6 +344,14 @@ export default function AlertsPage({
           decisionId: typeof evidence?.decision_id === "string" ? evidence.decision_id : null,
           hiveLabel: String(q.hive_name || q.hiveName || q.hive_id || q.hiveId || "Unlinked Hive"),
           track,
+          stage:
+            typeof evidence?.stage === "string"
+              ? evidence.stage
+              : typeof evidence?.swarm_stage === "string" && track === "SWARM_REPRODUCTIVE"
+                ? evidence.swarm_stage
+                : typeof evidence?.abscond_stage === "string" && track === "ABSCOND_STRESS"
+                  ? evidence.abscond_stage
+                  : null,
           rawLabel,
           probability: normalizeProbability(rawProb),
           shadowMode: shadowFlag,
@@ -361,6 +392,12 @@ export default function AlertsPage({
             (typeof evidence?.hive_name === "string" && evidence.hive_name) || row.hive_id || "Unlinked Hive"
           ),
           track,
+          stage:
+            track === "SWARM_REPRODUCTIVE"
+              ? row.swarm_stage || null
+              : track === "ABSCOND_STRESS"
+                ? row.abscond_stage || null
+                : null,
           rawLabel: String(row.status || row.alert_track || "fusion_decision"),
           probability,
           shadowMode: row.shadow_mode === true,
@@ -701,7 +738,8 @@ export default function AlertsPage({
                       {r.hive_label}
                     </div>
                     <div className="text-[12px] text-stone-500 dark:text-stone-400">
-                      {METRICS.find((m) => m.value === r.metric)?.label || r.metric} {cmpLabel(r.comparator)}{" "}
+                      {METRICS.find((m) => m.value === r.metric)?.label || humanizeAlertMetric(r.metric, locale)}{" "}
+                      {cmpLabel(r.comparator)}{" "}
                       <span className="font-mono font-semibold text-stone-900 dark:text-white tabular-nums">
                         {r.threshold}
                       </span>{" "}
@@ -805,7 +843,14 @@ export default function AlertsPage({
                           <span className="text-[13.5px] font-bold tracking-[-0.01em] text-stone-900 dark:text-white truncate">
                             {e.hive_label}
                           </span>
-                          <span className="text-xs text-stone-400 font-mono">· {e.metric}</span>
+                          <span className="text-xs text-stone-500 dark:text-stone-400">
+                            · {humanizeAlertMetric(e.metric, locale)}
+                            {isProView && (
+                              <span className="ml-1 font-mono text-[11px] text-stone-400">
+                                ({e.metric})
+                              </span>
+                            )}
+                          </span>
                         </div>
 
                         <p className="text-[12.5px] text-stone-700 dark:text-stone-300 leading-relaxed">
@@ -877,10 +922,18 @@ export default function AlertsPage({
             </div>
             <div>
               <h3 className="text-sm font-bold tracking-[-0.01em] text-stone-900 dark:text-white">
-                Multimodal Triage &amp; Dual-Track Feed
+                {isFieldView
+                  ? isSw
+                    ? "Tahadhari za Kugawanyika na Msongo wa Mzinga"
+                    : "Colony Swarm & Stress Alerts"
+                  : "Multimodal Triage & Dual-Track Feed"}
               </h3>
               <p className="text-[11.5px] text-stone-500 dark:text-stone-400">
-                Owner-scoped fusion decisions &amp; active-learning ground-truth verification
+                {isFieldView
+                  ? isSw
+                    ? "Soma hatua salama kisha thibitisha ulichoona mzingani"
+                    : "Read the safe action steps below, then confirm what you saw at the hive"
+                  : "Owner-scoped fusion decisions & active-learning ground-truth verification"}
               </p>
             </div>
           </div>
@@ -908,14 +961,14 @@ export default function AlertsPage({
         ) : triageLoading && triageItems.length === 0 ? (
           <div className="p-5 rounded-2xl border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-stone-900/60 text-xs text-stone-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-            Loading multimodal triage feed...
+            Loading colony alerts...
           </div>
         ) : triageItems.length === 0 ? (
           <div className="p-5 rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 text-xs text-stone-500 text-center">
             No multimodal triage decisions or pending active-learning samples for this account yet.
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {triageItems.map((item) => {
               const isSwarm = item.track === "SWARM_REPRODUCTIVE";
               const isAbscond = item.track === "ABSCOND_STRESS";
@@ -924,11 +977,30 @@ export default function AlertsPage({
                 : isAbscond
                   ? "bg-red-50 text-red-700 ring-1 ring-orange-300/80 dark:bg-red-950/50 dark:text-red-200 dark:ring-orange-700/70"
                   : "bg-stone-100 text-stone-700 ring-1 ring-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-700";
-              const trackLabel = isSwarm
-                ? "Reproductive Swarm"
-                : isAbscond
-                  ? "Stress Absconding"
-                  : item.rawLabel;
+              const trackLabel = isFieldView
+                ? isSwarm
+                  ? isSw
+                    ? "Nyuki Wanajiandaa Kugawanyika"
+                    : "Colony Preparing to Swarm"
+                  : isAbscond
+                    ? isSw
+                      ? "Hatari ya Msongo — Nyuki Wanaweza Kuhama"
+                      : "Stress Alert — Colony May Leave"
+                    : humanizeAlertMetric(item.rawLabel, locale)
+                : isSwarm
+                  ? "SWARM_REPRODUCTIVE · Reproductive Swarm"
+                  : isAbscond
+                    ? "ABSCOND_STRESS · Stress Absconding"
+                    : item.rawLabel;
+              const dualTrackPlaybook =
+                isSwarm || isAbscond
+                  ? buildDualTrackPlaybook(
+                      isSwarm ? "swarm" : "absconding",
+                      inferDualTrackStage(item.stage, item.probability),
+                      item.probability ?? 0.65,
+                      item.reason ? [item.reason] : [],
+                    )
+                  : null;
               const isVerified = Boolean(item.verdict);
               const busySwarm = verifyingKey === `${item.key}:swarm_confirmed`;
               const busyAbscond = verifyingKey === `${item.key}:abscond_confirmed`;
@@ -938,7 +1010,7 @@ export default function AlertsPage({
               return (
                 <div
                   key={item.key}
-                  className="p-4 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-white dark:bg-stone-900/75 shadow-2xs space-y-2.5"
+                  className="p-4 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-white dark:bg-stone-900/75 shadow-2xs space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -948,10 +1020,14 @@ export default function AlertsPage({
                       {item.shadowMode && (
                         <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 ring-1 ring-stone-300/80 dark:bg-stone-800 dark:text-stone-300 dark:ring-stone-600">
                           <Eye className="w-3 h-3" />
-                          Shadow Mode
+                          {isFieldView
+                            ? isSw
+                              ? "Onyo la Mapema — Tafadhali Thibitisha"
+                              : "Early Preview — Please Confirm"
+                            : "Shadow Mode: Field-Officer Review Only (PRD-16 6-Gate Lock)"}
                         </span>
                       )}
-                      {item.probability !== null && (
+                      {item.probability !== null && isProView && (
                         <span className="text-[10.5px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/70">
                           {(item.probability * 100).toFixed(1)}%
                         </span>
@@ -969,8 +1045,27 @@ export default function AlertsPage({
 
                   {item.reason && (
                     <p className="text-[12px] text-stone-600 dark:text-stone-300 leading-relaxed">
-                      {item.reason}
+                      {isFieldView ? sanitizeFarmerText(item.reason) : item.reason}
                     </p>
+                  )}
+
+                  {/* Inline Dual-Track Action Playbook directly above Ground-Truth Verification */}
+                  {dualTrackPlaybook && (
+                    <ActionPlaybookCard
+                      playbook={dualTrackPlaybook}
+                      compact
+                      onAction={
+                        onTabChange
+                          ? (actionType) => {
+                              if (actionType === "log_inspection") {
+                                onTabChange("inspections", item.hiveLabel);
+                              } else {
+                                onTabChange("inspections");
+                              }
+                            }
+                          : undefined
+                      }
+                    />
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -981,7 +1076,17 @@ export default function AlertsPage({
                       </span>
                     ) : !item.sampleId ? (
                       <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                        Awaiting linked active-learning sample for verification.
+                        {isFieldView
+                          ? isSw
+                            ? "Inasubiri rekodi ya ukaguzi ili kuthibitisha."
+                            : "Waiting for linked check record before verification."
+                          : "Awaiting linked active-learning sample for verification."}
+                      </span>
+                    ) : isFieldView ? (
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                        {isSw
+                          ? "Thibitisha ulichoona mzingani:"
+                          : "Confirm what you saw at the hive:"}
                       </span>
                     ) : (
                       <span className="text-[11px] font-mono text-stone-400">

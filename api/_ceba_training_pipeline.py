@@ -625,11 +625,23 @@ def _format_hourly_update(
         ),
     ]
 
+    try:
+        from api._action_playbook import build_farmer_training_summary
+    except ImportError:
+        from _action_playbook import build_farmer_training_summary  # type: ignore
+
+    farmer_summary = build_farmer_training_summary(
+        scope="hourly",
+        records_trained=records_trained,
+        users_updated=users_updated,
+        sensors_connected=False,
+    )
     return {
         "headline": headline,
         "summary": summary,
         "bullets": bullets[:3],
         "emitted_at": emitted_at,
+        **farmer_summary,
     }
 
 
@@ -664,12 +676,27 @@ def _format_daily_update(
         "Continue hourly cron ingest; verify cloud-masked apiaries on the next Sentinel-2 pass.",
         140,
     )
+    try:
+        from api._action_playbook import build_farmer_training_summary
+    except ImportError:
+        from _action_playbook import build_farmer_training_summary  # type: ignore
+
+    farmer_summary = build_farmer_training_summary(
+        scope="daily",
+        records_trained=records_trained,
+        users_updated=users_trained,
+        hives_covered=hives_covered,
+        hourly_runs_count=hourly_runs_count,
+        sensors_connected=False,
+        manifest_date=manifest_date,
+    )
     return {
         "headline": headline,
         "summary": summary,
         "highlights": highlights[:4],
         "next_action": next_action,
         "sensors_connected": False,
+        **farmer_summary,
     }
 
 
@@ -1211,6 +1238,41 @@ def _fetch_latest_persisted_updates(manifest_date: Optional[str] = None) -> Dict
     safe_hourly_update = _strip_forbidden_and_pii(latest_run.get("hourly_update") or {}, strip_pii=True)
     safe_daily_update = _strip_forbidden_and_pii(latest_manifest.get("daily_update") or {}, strip_pii=True)
     safe_manifest_summary = _strip_forbidden_and_pii(manifest_summary, strip_pii=True)
+
+    try:
+        from api._action_playbook import build_farmer_training_summary
+    except ImportError:
+        from _action_playbook import build_farmer_training_summary  # type: ignore
+
+    if isinstance(safe_hourly_update, dict) and (
+        not safe_hourly_update.get("farmer_summary_en") or not safe_hourly_update.get("farmer_summary_sw")
+    ):
+        safe_hourly_update = {
+            **safe_hourly_update,
+            **build_farmer_training_summary(
+                scope="hourly",
+                records_trained=int(latest_run.get("records_trained") or 0),
+                users_updated=int(latest_run.get("users_updated") or 0),
+                sensors_connected=False,
+            ),
+        }
+
+    if isinstance(safe_daily_update, dict) and (
+        not safe_daily_update.get("farmer_summary_en") or not safe_daily_update.get("farmer_summary_sw")
+    ):
+        totals = latest_manifest.get("totals") if isinstance(latest_manifest.get("totals"), dict) else {}
+        safe_daily_update = {
+            **safe_daily_update,
+            **build_farmer_training_summary(
+                scope="daily",
+                records_trained=int(totals.get("records_trained") or latest_run.get("records_trained") or 0),
+                users_updated=int(totals.get("users_trained") or 0),
+                hives_covered=int(totals.get("hives_covered") or 0),
+                hourly_runs_count=int(latest_manifest.get("hourly_runs_count") or 0),
+                sensors_connected=False,
+                manifest_date=str(latest_manifest.get("manifest_date") or "") or None,
+            ),
+        }
 
     return {
         "status": "ok",

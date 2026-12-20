@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   Clock,
   Compass,
   Copy,
@@ -40,6 +41,9 @@ import {
 } from "@/services/hourlyDataPointService";
 import { CebaTrainingReportsPanel } from "@/components/beeyield/CebaTrainingReportsPanel";
 import { exportCsvFile, exportJsonFile } from "@/lib/dashboardExport";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { ActionPlaybookCard } from "@/components/beeyield/ActionPlaybookCard";
+import { buildSatelliteForagePlaybook } from "@/lib/beekeeper-playbook";
 
 export interface UserHourlyDataHubProps {
   apiaryId: string;
@@ -215,11 +219,13 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   className,
 }) => {
   const { user, beeyieldUser } = useAuth();
+  const { isProView } = useViewMode();
   const effectiveUserId = beeyieldUser?.id || user?.id || "guest-farmer";
   const effectiveEmail = user?.email || beeyieldUser?.email || undefined;
 
   const [activeTab, setActiveTab] = useState<"hourly" | "forage" | "reports">("hourly");
   const [hourlyView, setHourlyView] = useState<"matrix" | "cards" | "table">("matrix");
+  const [showFullMatrix, setShowFullMatrix] = useState<boolean>(isProView);
   const [hourlyFilter, setHourlyFilter] = useState<"all" | "optimal" | "risk">("all");
   const [metricGroup, setMetricGroup] = useState<"all" | "weather" | "wind" | "soil" | "aqi" | "satellite">("all");
   const [expandedHourIdx, setExpandedHourIdx] = useState<number | null>(0);
@@ -233,6 +239,46 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   );
   const [cebaCount, setCebaCount] = useState<number>(() => getCebaTrainedPointCount(effectiveUserId));
   const [syncing, setSyncing] = useState<boolean>(false);
+
+  useEffect(() => {
+    setShowFullMatrix(isProView);
+  }, [isProView]);
+
+  const satellitePlaybook = useMemo(() => {
+    const latestDearthRisk = dailyReports[0]?.forage_dearth_risk;
+    const ndmi =
+      typeof forage?.ndmi_canopy_moisture === "number" && Number.isFinite(forage.ndmi_canopy_moisture)
+        ? forage.ndmi_canopy_moisture
+        : null;
+    const ndvi =
+      typeof forage?.ndvi_forage_1500m === "number" && Number.isFinite(forage.ndvi_forage_1500m)
+        ? forage.ndvi_forage_1500m
+        : typeof forage?.ndvi_core_250m === "number" && Number.isFinite(forage.ndvi_core_250m)
+          ? forage.ndvi_core_250m
+          : null;
+    const bloomPhase =
+      typeof forage?.yellowness_bloom_index === "number" && forage.yellowness_bloom_index >= 0.15
+        ? "peak_bloom"
+        : typeof forage?.ndvi_delta_14d === "number" && forage.ndvi_delta_14d > 0.03
+          ? "greenup"
+          : undefined;
+    const droughtStatus =
+      ndmi !== null && ndmi < 0
+        ? "severe"
+        : ndmi !== null && ndmi < 0.1
+          ? "moderate"
+          : undefined;
+
+    return buildSatelliteForagePlaybook({
+      status: forage?.satellite_status ?? "awaiting_pass",
+      droughtStatus,
+      bloomPhase,
+      ndvi,
+      ndmi,
+      dearthRisk: latestDearthRisk,
+      county: apiaryName,
+    });
+  }, [apiaryName, dailyReports, forage]);
 
   // Fetch exact-GPS surrounding crop, forage ring & 3x3 spatial heatmap whenever coordinates change
   useEffect(() => {
@@ -430,13 +476,15 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
       }
       return {
         mode: "weather_only" as const,
-        statusLabel: "Weather-Only (Awaiting CDSE)",
+        statusLabel: isProView ? "Weather-Only (Awaiting CDSE)" : "Live Weather Mode",
         readinessTier: weatherTier,
         tone,
         ndmi: null,
         optimalHoursCount,
         meanDayTempC: meanDayTempC !== null ? Number(meanDayTempC.toFixed(1)) : null,
-        detail: `Live weather: ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}. Satellite NDMI awaiting CDSE pass.`,
+        detail: isProView
+          ? `Live weather: ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}. Satellite NDMI awaiting CDSE pass.`
+          : `Live weather: ${optimalHoursCount}h good bee flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}. Waiting for next clear sky satellite update.`,
       };
     }
 
@@ -452,15 +500,17 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
 
     return {
       mode: "weather_and_satellite" as const,
-      statusLabel: "Live Weather + Sentinel-2 NDMI",
+      statusLabel: isProView ? "Live Weather + Sentinel-2 NDMI" : "Live Weather + Satellite Greenery",
       readinessTier,
       tone,
       ndmi,
       optimalHoursCount,
       meanDayTempC: meanDayTempC !== null ? Number(meanDayTempC.toFixed(1)) : null,
-      detail: `Sentinel-2 NDMI ${ndmi.toFixed(2)} + ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}.`,
+      detail: isProView
+        ? `Sentinel-2 NDMI ${ndmi.toFixed(2)} + ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}.`
+        : `Plant moisture looks ${ndmi >= 0.15 ? "good" : ndmi < 0 ? "dry" : "moderate"} with ${optimalHoursCount}h good bee flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}.`,
     };
-  }, [visibleHourly, weather?.tempC, forage]);
+  }, [visibleHourly, weather?.tempC, forage, isProView]);
 
   const exportCsv = () => {
     if (visibleHourly.length === 0) return;
@@ -589,7 +639,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             </h2>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               <Brain className="w-3 h-3" />
-              CEBA AI Auto-Training: {cebaCount} pts
+              {isProView
+                ? `CEBA AI Auto-Training: ${cebaCount} pts`
+                : `Ceba Learning Active · ${cebaCount} hourly records`}
             </span>
           </div>
           <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
@@ -601,7 +653,10 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <span>{hiveChoices.length} hive(s) tracked hourly</span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
-              <Radio className="w-3 h-3" /> No IoT sensor data faked
+              <Radio className="w-3 h-3" />{" "}
+              {isProView
+                ? "No IoT sensor data faked"
+                : "Live local weather & GPS map (no hive sensor needed)"}
             </span>
           </p>
         </div>
@@ -876,42 +931,75 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             </div>
           </div>
 
-          {/* View 0 (Default): Every Hour × Every Data Point Matrix (All 32 Non-Sensor Hourly Variables) */}
+          {/* View 0 (Default): Every Hour × Every Data Point Matrix (Collapsed by default in Field View, open in Pro View) */}
           {hourlyView === "matrix" ? (
             <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: "all" as const, label: "All Data Points (40)" },
-                  { id: "weather" as const, label: "Flight, Weather & Sun" },
-                  { id: "wind" as const, label: "Wind, Pressure & Clouds" },
-                  { id: "soil" as const, label: "Soil (All 9 Depths)" },
-                  { id: "aqi" as const, label: "Air Quality (7)" },
-                  { id: "satellite" as const, label: "Satellite & GPS Forage" },
-                ].map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => handleMetricGroupChange(g.id)}
-                    className={cn(
-                      "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer touch-manipulation",
-                      metricGroup === g.id
-                        ? "bg-[#1B9157] text-white border-[#1B9157]"
-                        : "bg-muted/35 text-muted-foreground border-border hover:text-foreground"
-                    )}
-                  >
-                    {g.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-foreground">
+                    Full 46-Metric Hourly Weather, Soil &amp; Forage Matrix
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {showFullMatrix
+                      ? "Showing all live hourly weather, wind, soil depth, air quality, and satellite columns."
+                      : "Tucked away to keep Field View easy to scan — open anytime to inspect all 46 hourly readings."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => runAfterPaintTransition(() => setShowFullMatrix((v) => !v))}
+                  aria-expanded={showFullMatrix}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card hover:bg-muted px-3 py-1.5 text-xs font-semibold text-foreground transition-colors cursor-pointer shrink-0"
+                >
+                  <Table2 className="w-3.5 h-3.5 text-[#1B9157]" />
+                  <span>
+                    {showFullMatrix ? "Hide full 46-metric hourly table" : "Show full 46-metric hourly table"}
+                  </span>
+                  {showFullMatrix ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                  )}
+                </button>
               </div>
 
-              <HourlyMatrixTable
-                activeHiveName={activeHiveName}
-                filteredHourly={filteredHourly}
-                metricGroup={metricGroup}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Showing all live non-sensor hourly data points from MET Norway (Yr.no) + Open-Meteo (weather, sunlight, wind, pressure, 9 soil depths, and air quality). Hardware-only IoT sensor points (internal hive temp/humidity/light, weight, entrance traffic, acoustics, mechanical sprayer airflow) stay excluded until physical sensors are connected.
-              </p>
+              {showFullMatrix && (
+                <>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: "all" as const, label: "All Data Points (46)" },
+                      { id: "weather" as const, label: "Flight, Weather & Sun" },
+                      { id: "wind" as const, label: "Wind, Pressure & Clouds" },
+                      { id: "soil" as const, label: "Soil (All 9 Depths)" },
+                      { id: "aqi" as const, label: "Air Quality (7)" },
+                      { id: "satellite" as const, label: "Satellite & GPS Forage" },
+                    ].map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleMetricGroupChange(g.id)}
+                        className={cn(
+                          "px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer touch-manipulation",
+                          metricGroup === g.id
+                            ? "bg-[#1B9157] text-white border-[#1B9157]"
+                            : "bg-muted/35 text-muted-foreground border-border hover:text-foreground"
+                        )}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <HourlyMatrixTable
+                    activeHiveName={activeHiveName}
+                    filteredHourly={filteredHourly}
+                    metricGroup={metricGroup}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Showing all live non-sensor hourly data points from MET Norway (Yr.no) + Open-Meteo (weather, sunlight, wind, pressure, 9 soil depths, and air quality). Hardware-only hive readings (internal hive temp/humidity/light, weight, entrance traffic, acoustics) stay excluded until physical sensors are connected.
+                  </p>
+                </>
+              )}
             </div>
           ) : hourlyView === "cards" ? (
             <div className="space-y-2">
@@ -1055,7 +1143,10 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
 
       {/* TAB 2: Exact GPS Crop, Forage Map & Radial Heatmap */}
       {activeTab === "forage" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          <ActionPlaybookCard playbook={satellitePlaybook} compact />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Interactive Exact-GPS Radial Forage Map */}
           <div className="rounded-xl bg-muted/30 border border-border p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -1123,7 +1214,11 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   Copernicus Sentinel-2 (10 m Satellite)
                 </span>
                 <span className="rounded-full bg-background border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  {forage?.satellite_status === "valid" ? "Live Pass" : "Awaiting CDSE Key"}
+                  {forage?.satellite_status === "valid"
+                    ? "Live Pass"
+                    : isProView
+                      ? "Awaiting CDSE Key"
+                      : "Waiting for clear sky"}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -1169,7 +1264,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               <p className="text-[11px] text-muted-foreground">
                 {forage?.satellite_scene_date
                   ? `Latest clear Sentinel-2 pass: ${forage.satellite_scene_date} (${forage.scene_age_days ?? 0}d ago).`
-                  : "Zero fake NDVI numbers: add CDSE_CLIENT_ID & CDSE_CLIENT_SECRET in Vercel to activate live 10 m Sentinel-2 passes."}
+                  : isProView
+                    ? "Zero fake NDVI numbers: add CDSE_CLIENT_ID & CDSE_CLIENT_SECRET in Vercel to activate live 10 m Sentinel-2 passes."
+                    : "Satellite greenery updates automatically after the next clear sky pass — BeeYield never guesses missing readings."}
               </p>
               <div className="rounded-lg border border-border bg-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                 <span className="font-semibold text-foreground inline-flex items-center gap-1">
@@ -1248,10 +1345,13 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                 </div>
               ) : (
                 <p className="text-[11px] text-muted-foreground">
-                  No mapped OpenStreetMap crop/woodland polygons within 1.5 km of these coordinates yet. Exact GPS soil, solar, and weather telemetry remain active.
+                  {isProView
+                    ? "No mapped OpenStreetMap crop/woodland polygons within 1.5 km of these coordinates yet. Exact GPS soil, solar, and weather telemetry remain active."
+                    : "No nearby crop or woodland areas are mapped yet for this location. Live local soil, sunlight, and weather updates remain active."}
                 </p>
               )}
             </div>
+          </div>
           </div>
         </div>
       )}
@@ -1263,14 +1363,22 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                CEBA AI Automatic Hourly Training Active
+                {isProView
+                  ? "CEBA AI Automatic Hourly Training Active"
+                  : "Updated hourly — your hive records help improve BeeYield advice"}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Every hourly weather, soil, air-quality, and landscape data point for your hives is stored in your daily reports, sent to your Notification Center, and queued to train CEBA AI automatically.
+                {isProView
+                  ? "Every hourly weather, soil, air-quality, and landscape data point for your hives is stored in your daily reports, sent to your Notification Center, and queued to train CEBA AI automatically."
+                  : "Hourly weather, soil, and forage updates for your hives are saved in your daily reports and shared in your Notification Center so Ceba gives sharper local advice."}
               </p>
             </div>
             <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-              {syncing ? "Syncing..." : `${cebaCount} hourly points queued`}
+              {syncing
+                ? "Syncing..."
+                : isProView
+                  ? `${cebaCount} hourly points queued`
+                  : `${cebaCount} hourly records saved`}
             </span>
           </div>
 

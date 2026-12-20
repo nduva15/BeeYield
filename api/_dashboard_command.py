@@ -35,6 +35,11 @@ try:
 except ImportError:
     from api._image_edge import _load_beehealth_status  # type: ignore
 
+try:
+    from api._action_playbook import build_farmer_system_status_summary  # type: ignore
+except ImportError:
+    from _action_playbook import build_farmer_system_status_summary  # type: ignore
+
 logger = logging.getLogger("beeyield.dashboard_command")
 
 DASHBOARD_CORS_HEADERS: Dict[str, str] = {
@@ -158,7 +163,7 @@ def build_dashboard_system_status() -> Dict[str, Any]:
     if not isinstance(pollination_pam, dict):
         pollination_pam = dict(_DEFAULT_POLLINATION_PAM)
 
-    return {
+    payload: Dict[str, Any] = {
         "status": "operational",
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "vision": {
@@ -198,6 +203,10 @@ def build_dashboard_system_status() -> Dict[str, Any]:
             "ceba_gemini_configured": gemini_ready,
         },
     }
+    farmer_status = build_farmer_system_status_summary(payload)
+    payload["farmer_summary_en"] = farmer_status["farmer_summary_en"]
+    payload["farmer_summary_sw"] = farmer_status["farmer_summary_sw"]
+    return payload
 
 
 async def _verify_bearer_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:

@@ -33,9 +33,11 @@ from fastapi.responses import JSONResponse
 import httpx
 
 try:
+    from api._action_playbook import build_watchdog_alert_playbook, select_top_watchdog_playbook
     from api._admin_beeyield import _beeyield_service_key, _beeyield_url
     from api._security_guards import check_rate_limit, strict_cors_headers
 except ImportError:
+    from _action_playbook import build_watchdog_alert_playbook, select_top_watchdog_playbook  # type: ignore
     from _admin_beeyield import _beeyield_service_key, _beeyield_url  # type: ignore
     from _security_guards import check_rate_limit, strict_cors_headers  # type: ignore
 
@@ -1774,6 +1776,18 @@ async def evaluate_colony_watchdog(
             }
         )
 
+    for al in alerts:
+        al["action_playbook"] = build_watchdog_alert_playbook(
+            str(al.get("alert_type") or "healthy"),
+            hive_name=hive_name,
+            severity=str(al.get("severity") or "medium"),
+            metrics=al.get("metrics") if isinstance(al.get("metrics"), dict) else None,
+            sensors_connected=sensors_connected,
+            queen_cell_type=str(tel.get("queen_cell_type") or "").strip() or None,
+            suppressed_queen_confirmed_7d=suppressed_queen_confirmed_7d,
+            active_queen_cells_5d=active_queen_cells_5d,
+        )
+
     buttons = build_watchdog_buttons(hive_name)
     if not alerts:
         return {
@@ -1794,6 +1808,13 @@ async def evaluate_colony_watchdog(
             "fusion": fusion_summary,
             "ml_bridge": ml_bridge,
             "sensors_connected": sensors_connected,
+            "action_playbook": select_top_watchdog_playbook(
+                [],
+                hive_name=hive_name,
+                sensors_connected=sensors_connected,
+                suppressed_queen_confirmed_7d=suppressed_queen_confirmed_7d,
+                active_queen_cells_5d=active_queen_cells_5d,
+            ),
         }
 
     # --- Cooldown Check (L1 memory -> L2 Supabase on cache miss) ---
@@ -1840,6 +1861,13 @@ async def evaluate_colony_watchdog(
             "fusion": fusion_summary,
             "ml_bridge": ml_bridge,
             "sensors_connected": sensors_connected,
+            "action_playbook": select_top_watchdog_playbook(
+                alerts,
+                hive_name=hive_name,
+                sensors_connected=sensors_connected,
+                suppressed_queen_confirmed_7d=suppressed_queen_confirmed_7d,
+                active_queen_cells_5d=active_queen_cells_5d,
+            ),
         }
 
     # Auto-record significant episodic memories (cooldowns are written ONLY after actual non-shadow dispatch)
@@ -2025,6 +2053,13 @@ async def evaluate_colony_watchdog(
         "fusion": fusion_summary,
         "ml_bridge": ml_bridge,
         "sensors_connected": sensors_connected,
+        "action_playbook": select_top_watchdog_playbook(
+            active_alerts,
+            hive_name=hive_name,
+            sensors_connected=sensors_connected,
+            suppressed_queen_confirmed_7d=suppressed_queen_confirmed_7d,
+            active_queen_cells_5d=active_queen_cells_5d,
+        ),
     }
     if shadow_suppressed_types:
         result_payload["shadow_suppressed_types"] = shadow_suppressed_types

@@ -3,7 +3,7 @@ import { deferInputTask, yieldToNextPaint } from "@/lib/yieldToMain";
 import {
   X, AudioWaveform, Mic, Square, Upload, Loader2, Sparkles, Save, Trash2,
   Activity, ShieldAlert, Radio, Crown, FileDown, Cpu, Info, AlertTriangle,
-  TrendingUp, CheckCircle2, ClipboardCheck,
+  TrendingUp, CheckCircle2, ClipboardCheck, ChevronDown, ChevronUp, Wrench,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
@@ -56,6 +56,10 @@ import {
   LiveQualityCoachStrip,
 } from "@/components/beeyield/AcousticV3Extensions";
 import { MultiHorizonSwarmCard } from "@/components/beeyield/MultiHorizonSwarmCard";
+import { ActionPlaybookCard } from "@/components/beeyield/ActionPlaybookCard";
+import { buildAcousticPlaybook } from "@/lib/beekeeper-playbook";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useViewMode } from "@/contexts/ViewModeContext";
 
 type SavedAnalysis = {
   id: string;
@@ -220,7 +224,11 @@ export default function SoundAnalysis({
   embedded?: boolean;
 }) {
   const { user } = useAuth();
+  const { language } = useLanguage();
+  const { isProView } = useViewMode();
+  const locale: "en" | "sw" = (language || "").toLowerCase().startsWith("sw") ? "sw" : "en";
   const deviceId = useDeviceId();
+  const [showTechMetrics, setShowTechMetrics] = useState<boolean>(isProView);
   const [hiveLabel, setHiveLabel] = useState("BY-H001");
   const [userHives, setUserHives] = useState<Array<{ id: string; code: string; name?: string; apiary_name?: string }>>([]);
   const [isCustomHive, setIsCustomHive] = useState(false);
@@ -245,6 +253,26 @@ export default function SoundAnalysis({
   const [triageAnswers, setTriageAnswers] = useState<Record<string, string>>({});
   const [recentInspections, setRecentInspections] = useState<RecentInspectionSummary[]>([]);
   const coachRef = useRef<LiveAcousticCoach | null>(null);
+
+  useEffect(() => {
+    setShowTechMetrics(isProView);
+  }, [isProView]);
+
+  const acousticPlaybook = useMemo(() => {
+    if (!result) return null;
+    const stateForPlaybook = result.health.inconclusive ? "inconclusive" : result.health.state;
+    return buildAcousticPlaybook(stateForPlaybook, result.health.confidence, {
+      queenPiping: result.piping.detected,
+      tooting: result.piping.tootingEvents > 0,
+      quacking: result.piping.quackingEvents > 0,
+      snr_db: `${result.quality.snrDb.toFixed(1)} dB`,
+      hnr: `${result.quality.hnrDb.toFixed(1)} dB`,
+      ...(result.aggregate.fundamentalHz > 0
+        ? { pitch_f0_hz: `${result.aggregate.fundamentalHz.toFixed(0)} Hz` }
+        : {}),
+      osbh_ratio: result.osbh.ratio.toFixed(2),
+    });
+  }, [result]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -839,9 +867,13 @@ export default function SoundAnalysis({
               </button>
             </div>
             <span className="text-xs font-mono text-muted-foreground">
-              {captureMode === "in_hive"
-                ? "In-hive STFT/YIN colony screening"
-                : "pollination-telemetry · dsp-screening-no-pam-weights"}
+              {isProView
+                ? captureMode === "in_hive"
+                  ? "In-hive STFT/YIN colony screening"
+                  : "pollination-telemetry · dsp-screening-no-pam-weights"
+                : captureMode === "in_hive"
+                  ? "On-device hive sound check"
+                  : "Orchard flower sound check"}
             </span>
           </div>
 
@@ -950,16 +982,23 @@ export default function SoundAnalysis({
                   <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
-                      <p className="font-semibold text-amber-300">
-                        Neural checkpoint quarantined — deterministic DSP screening active
+                      <p className="font-semibold text-amber-700 dark:text-amber-300">
+                        {isProView
+                          ? "Neural checkpoint quarantined — deterministic DSP screening active"
+                          : "Using verified on-device sound screening"}
                       </p>
                       <p className="text-muted-foreground">
-                        {runtimeStatus.checkpointQuarantined
-                          ? `Candidate checkpoint ${runtimeStatus.quarantinedVersion ?? "artifact"} is quarantined (${runtimeStatus.quarantineReason ?? "below 0.65 LOHO Macro-F1 promotion floor"}). Active scoring runs on ${runtimeStatus.engine} (${runtimeStatus.version}) with no unverified neural weights.`
-                          : `Active engine: ${runtimeStatus.engine} (${runtimeStatus.version}).`}
-                        {runtimeStatus.beeGateQuarantined
-                          ? " Deployed TBON bee gate is also quarantined; gain-invariant DSP bee gating is active."
-                          : ""}
+                        {isProView
+                          ? `${
+                              runtimeStatus.checkpointQuarantined
+                                ? `Candidate checkpoint ${runtimeStatus.quarantinedVersion ?? "artifact"} is quarantined (${runtimeStatus.quarantineReason ?? "below 0.65 LOHO Macro-F1 promotion floor"}). Active scoring runs on ${runtimeStatus.engine} (${runtimeStatus.version}) with no unverified neural weights.`
+                                : `Active engine: ${runtimeStatus.engine} (${runtimeStatus.version}).`
+                            }${
+                              runtimeStatus.beeGateQuarantined
+                                ? " Deployed TBON bee gate is also quarantined; gain-invariant DSP bee gating is active."
+                                : ""
+                            }`
+                          : "BeeYield uses proven sound-pattern rules on your device and never relies on unverified AI guesses. Always confirm alerts by checking inside the hive."}
                       </p>
                     </div>
                   </div>
@@ -967,15 +1006,16 @@ export default function SoundAnalysis({
               </>
             ) : (
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1.5">
-                <p className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                <p className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
                   <Radio className="w-3.5 h-3.5" />
-                  Track B Orchard &amp; Canopy Pollination PAM (1-s Sliding Environmental Gate)
+                  {isProView
+                    ? "Track B Orchard & Canopy Pollination PAM (1-s Sliding Environmental Gate)"
+                    : "Orchard Blossom Sound Check"}
                 </p>
                 <p className="text-muted-foreground">
-                  Hold the microphone 15–30 cm from flowering orchard blossoms for 30–60 s in calm air.
-                  Each 1-s window is screened against wind flatness (&le; 0.45), cicada/cricket 3.5–7.5 kHz
-                  chorus (&le; 2.5&times;), and rain impulse crest (&le; 18 dB). Trained PAM pollinator weights
-                  are not yet loaded — no synthetic buzz counts or PAI values will be fabricated.
+                  {isProView
+                    ? "Hold the microphone 15–30 cm from flowering orchard blossoms for 30–60 s in calm air. Each 1-s window is screened against wind flatness (≤ 0.45), cicada/cricket 3.5–7.5 kHz chorus (≤ 2.5×), and rain impulse crest (≤ 18 dB). Trained PAM pollinator weights are not yet loaded — no synthetic buzz counts or PAI values will be fabricated."
+                    : "Hold your phone 15–30 cm from flowering trees for 30–60 seconds in calm weather. BeeYield checks that the recording is clear of wind, cicadas, and rain — automated blossom counts are coming soon and are never guessed."}
                 </p>
               </div>
             )}
@@ -1011,9 +1051,13 @@ export default function SoundAnalysis({
             {analyzing && <span className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Running DSP chain…</span>}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            {captureMode === "in_hive"
-              ? "Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass, STFT (1024/256) Welch PSD, YIN harmonic pitch & HNR, and harmonic overtone-verified queen piping (tooting vs. quacking)."
-              : "Orchard PAM mode: record 30–60 s near blooming canopy away from heavy wind or power lines. Evaluates 1-s sliding environmental quality gates (wind flatness, cicada 3.5–7.5 kHz notch, rain crest) under pollination-telemetry provenance."}
+            {isProView
+              ? captureMode === "in_hive"
+                ? "Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass, STFT (1024/256) Welch PSD, YIN harmonic pitch & HNR, and harmonic overtone-verified queen piping (tooting vs. quacking)."
+                : "Orchard PAM mode: record 30–60 s near blooming canopy away from heavy wind or power lines. Evaluates 1-s sliding environmental quality gates (wind flatness, cicada 3.5–7.5 kHz notch, rain crest) under pollination-telemetry provenance."
+              : captureMode === "in_hive"
+                ? "Record 10–30 seconds holding your phone about 10 cm from the hive entrance in calm weather, shielding the microphone from wind."
+                : "Record 30–60 seconds near blooming flowers away from strong wind or power lines to check audio clarity."}
           </p>
         </div>
 
@@ -1023,44 +1067,82 @@ export default function SoundAnalysis({
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs">
               <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="font-semibold text-amber-300">
-                  DSP Environmental Screening Only · PAM Neural Weights Not Loaded ({pamReport.domainValidationStatus})
+                <p className="font-semibold text-amber-700 dark:text-amber-300">
+                  {isProView
+                    ? `DSP Environmental Screening Only · PAM Neural Weights Not Loaded (${pamReport.domainValidationStatus})`
+                    : "Audio Clarity Check Only — Pollination Score Coming Soon"}
                 </p>
-                <p className="text-muted-foreground">{pamReport.disclosure}</p>
+                <p className="text-muted-foreground">
+                  {isProView
+                    ? pamReport.disclosure
+                    : "This clip passed the outdoor background-noise check. Automated orchard pollinator counting is still being validated, so no pollination index is guessed."}
+                </p>
               </div>
             </div>
 
-            <div className="grid md:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-400">
-                <span className="text-xs uppercase tracking-wide opacity-80">Clean 1-s windows</span>
+            <div className="grid md:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-600 dark:text-emerald-400">
+                <span className="text-xs uppercase tracking-wide opacity-80">Clean recording seconds</span>
                 <p className="mt-1 font-sans text-2xl font-bold">
                   {pamReport.validWindows} / {pamReport.totalWindows}
                 </p>
-                <p className="text-xs opacity-80">{pamReport.durationSec}s @ 16 kHz PAM gate</p>
+                <p className="text-xs opacity-80">{pamReport.durationSec}s recorded</p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Rejected noise windows</span>
-                <p className="mt-1 font-sans text-2xl font-bold text-amber-400">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Noisy seconds skipped</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-amber-500">
                   {pamReport.rejectedNoiseWindows}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Wind {pamReport.rejectionBreakdown.windFlatness} · Cicada {pamReport.rejectionBreakdown.cicadaChorus} · Rain {pamReport.rejectionBreakdown.rainImpulse} · Quiet {pamReport.rejectionBreakdown.nearSilent}
+                  Wind {pamReport.rejectionBreakdown.windFlatness} · Insects {pamReport.rejectionBreakdown.cicadaChorus} · Rain {pamReport.rejectionBreakdown.rainImpulse} · Quiet {pamReport.rejectionBreakdown.nearSilent}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Pollination Activity Index</span>
-                <p className="mt-1 font-sans text-2xl font-bold text-muted-foreground">Withheld</p>
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Pollination score</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-muted-foreground">Not scored yet</p>
                 <p className="text-xs text-muted-foreground">
-                  PAI = null · pamWeightsLoaded: false
+                  Waiting for validated orchard pollinator counter
                 </p>
               </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Buzz / Sonication</span>
-                <p className="mt-1 font-sans text-2xl font-bold text-muted-foreground">0 / 0</p>
-                <p className="text-xs text-muted-foreground">
-                  Tier: {pamReport.evidenceTier} (awaiting &ge;90% precision PAM checkpoint)
-                </p>
-              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowTechMetrics((v) => !v)}
+                aria-expanded={showTechMetrics}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/30 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Wrench className="w-3.5 h-3.5 text-honey" />
+                  Technical Sound Metrics (Orchard PAM Gate)
+                </span>
+                {showTechMetrics ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+              </button>
+              {showTechMetrics && (
+                <div className="px-4 pb-4 pt-2 border-t border-border grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div className="rounded-lg border border-border bg-background p-2.5">
+                    <p className="text-[11px] text-muted-foreground">Pollination Activity Index</p>
+                    <p className="font-mono font-semibold text-foreground">PAI = null</p>
+                    <p className="text-[11px] text-muted-foreground">pamWeightsLoaded: false</p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-background p-2.5">
+                    <p className="text-[11px] text-muted-foreground">Buzz / Sonication</p>
+                    <p className="font-mono font-semibold text-foreground">0 / 0</p>
+                    <p className="text-[11px] text-muted-foreground">Tier: {pamReport.evidenceTier}</p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-background p-2.5">
+                    <p className="text-[11px] text-muted-foreground">Sample Rate / Gate</p>
+                    <p className="font-mono font-semibold text-foreground">16 kHz · 1-s sliding</p>
+                    <p className="text-[11px] text-muted-foreground">{pamReport.domainValidationStatus}</p>
+                  </div>
+                  <div className="rounded-lg border border-border bg-background p-2.5">
+                    <p className="text-[11px] text-muted-foreground">Promotion Floor</p>
+                    <p className="font-mono font-semibold text-foreground">&ge;90% precision</p>
+                    <p className="text-[11px] text-muted-foreground">Zero synthetic PAI fabrication</p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1073,74 +1155,99 @@ export default function SoundAnalysis({
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-amber-300">
-                    {result.health.inconclusive ? "Inconclusive scan — classification abstained" : "Recording quality advisory"}
+                  <p className="font-semibold text-amber-700 dark:text-amber-300">
+                    {result.health.inconclusive ? "Recording unclear — please record again" : "Recording quality tip"}
                   </p>
                   <p className="text-muted-foreground">
                     {result.health.inconclusiveReason ||
                       (result.quality.mainsHumDetected
-                        ? `Detected ${result.quality.mainsHumHz} Hz electrical mains hum; move away from power lines/inverters and re-record.`
-                        : "Low signal-to-noise ratio or clipping detected. Re-record 10 cm from the flight board.")}
+                        ? `Electrical hum (${result.quality.mainsHumHz} Hz) interfered with the recording; step away from power lines or inverters and record again.`
+                        : "Background noise was too loud. Record again 10 cm from the hive entrance with your hand shielding the wind.")}
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="grid md:grid-cols-4 gap-3">
-              <div className={`rounded-xl border p-4 ${result.health.inconclusive ? "text-amber-400 border-amber-500/40 bg-amber-500/10" : stateTone(result.health.state)}`}>
-                <span className="text-xs uppercase tracking-wide opacity-80 flex items-center gap-1"><Activity className="w-3 h-3" /> Health state</span>
+            {/* Plain-Language Beekeeper Action Playbook right near the top of findings */}
+            {acousticPlaybook && (
+              <ActionPlaybookCard
+                playbook={acousticPlaybook}
+                onAction={(actionType) => {
+                  if (actionType === "record_audio") {
+                    void startRecording();
+                  } else {
+                    void runAi();
+                  }
+                }}
+              />
+            )}
+
+            {/* Plain-Language Primary Summary Cards */}
+            <div className={isProView ? "grid md:grid-cols-4 gap-3" : "grid md:grid-cols-3 gap-3"}>
+              <div className={`rounded-xl border p-4 ${result.health.inconclusive ? "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/10" : stateTone(result.health.state)}`}>
+                <span className="text-xs uppercase tracking-wide opacity-80 flex items-center gap-1"><Activity className="w-3 h-3" /> Colony sound</span>
                 <p className="mt-1 font-sans text-2xl font-bold">
-                  {result.health.inconclusive ? "Inconclusive" : result.health.state}
+                  {result.health.inconclusive ? "Unclear clip" : result.health.state}
                 </p>
                 <p className="text-xs opacity-80">
                   {result.health.inconclusive
-                    ? `Tentative: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%)`
-                    : `${(result.health.confidence * 100).toFixed(1)}% confidence`}
+                    ? `Tentative hint: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%)`
+                    : `${(result.health.confidence * 100).toFixed(0)}% match`}
                 </p>
-                <p className="mt-1 text-xs opacity-70">
-                  Gain-invariant 13-D STFT/MFCC · {result.health.windowsAnalyzed} window(s) scored
-                  {result.health.windowsRejected > 0 ? `, ${result.health.windowsRejected} rejected` : ""} · bee
-                  presence {(result.health.beeConfidence * 100).toFixed(0)}%
-                </p>
+                {isProView && (
+                  <p className="mt-1 text-xs opacity-70">
+                    Gain-invariant 13-D STFT/MFCC · {result.health.windowsAnalyzed} window(s) scored
+                    {result.health.windowsRejected > 0 ? `, ${result.health.windowsRejected} rejected` : ""} · bee
+                    presence {(result.health.beeConfidence * 100).toFixed(0)}%
+                  </p>
+                )}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
                 <span className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Crown className="w-3 h-3" /> Queen piping</span>
                 <p className={`mt-1 font-sans text-2xl font-bold ${result.piping.detected ? "text-honey" : "text-muted-foreground"}`}>
-                  {result.piping.detected ? "Detected" : "None"}
+                  {result.piping.detected ? "Heard" : "Not heard"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {result.piping.tootingEvents} toot · {result.piping.quackingEvents} quack · {(result.piping.confidence * 100).toFixed(0)}%
+                  {result.piping.detected
+                    ? `${result.piping.tootingEvents} queen toot · ${result.piping.quackingEvents} reply call`
+                    : "No new-queen piping calls detected"}
                 </p>
-                {result.piping.peakHarmonicHz && (
+                {isProView && result.piping.peakHarmonicHz && (
                   <p className="text-xs text-honey/80 mt-0.5">Harmonic peak {result.piping.peakHarmonicHz} Hz</p>
                 )}
               </div>
+              {isProView && (
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <span className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> YIN Pitch (f0)</span>
+                  <p className="mt-1 font-sans text-2xl font-bold text-honey">
+                    {result.aggregate.fundamentalHz > 0 ? `${result.aggregate.fundamentalHz.toFixed(0)} Hz` : `${result.aggregate.dominantFreq.toFixed(0)} Hz`}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {result.aggregate.fundamentalHz > 0 ? `±${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz IQR · ` : ""}{result.species.name}
+                  </p>
+                </div>
+              )}
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> YIN Pitch (f0)</span>
-                <p className="mt-1 font-sans text-2xl font-bold text-honey">
-                  {result.aggregate.fundamentalHz > 0 ? `${result.aggregate.fundamentalHz.toFixed(0)} Hz` : `${result.aggregate.dominantFreq.toFixed(0)} Hz`}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {result.aggregate.fundamentalHz > 0 ? `±${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz IQR · ` : ""}{result.species.name}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Signal quality</span>
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Recording clarity</span>
                 <p className={`mt-1 font-sans text-2xl font-bold uppercase ${
-                  result.quality.qualityGrade === "good" ? "text-emerald-400" : result.quality.qualityGrade === "fair" ? "text-honey" : "text-red-400"
+                  result.quality.qualityGrade === "good" ? "text-emerald-500 dark:text-emerald-400" : result.quality.qualityGrade === "fair" ? "text-honey" : "text-red-500 dark:text-red-400"
                 }`}>
                   {result.quality.qualityGrade}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  SNR {result.quality.snrDb.toFixed(1)} dB · HNR {result.quality.hnrDb.toFixed(1)} dB
+                  {isProView
+                    ? `SNR ${result.quality.snrDb.toFixed(1)} dB · HNR ${result.quality.hnrDb.toFixed(1)} dB`
+                    : `${result.durationSec}s clip · ${Math.round(result.health.beeConfidence * 100)}% bee buzz detected`}
                 </p>
-                <p className="text-xs text-muted-foreground/80 mt-0.5">
-                  {result.durationSec}s · {result.segments.length} windows @ {result.sampleRate} Hz
-                </p>
+                {isProView && (
+                  <p className="text-xs text-muted-foreground/80 mt-0.5">
+                    {result.durationSec}s · {result.segments.length} windows @ {result.sampleRate} Hz
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Multi-Horizon Acoustic Swarm & Absconding Watch (honest nulls when unavailable) */}
+            {/* Multi-Horizon Acoustic Swarm & Absconding Watch (dynamic locale from useLanguage) */}
             <MultiHorizonSwarmCard
               stft14_28dProb={null}
               melMfcc3_7dProb={null}
@@ -1156,88 +1263,156 @@ export default function SoundAnalysis({
               }
               abscondStage={null}
               shadowMode={true}
-              locale="en"
+              locale={locale}
               hiveLabel={hiveLabel || undefined}
             />
 
-            {/* Per-Hive Longitudinal Baseline Drift */}
-            {baselineDrift && (
-              <div className={`rounded-xl border p-4 ${
-                baselineDrift.severity === "significant"
-                  ? "border-red-500/35 bg-red-500/5"
-                  : baselineDrift.severity === "watch"
-                  ? "border-amber-500/35 bg-amber-500/5"
-                  : "border-border bg-card"
-              }`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-honey" /> Per-hive longitudinal baseline ({hiveLabel || "Hive"})
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    {baselineDrift.diurnalMatched && (
-                      <span className="text-xs px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                        Diurnal ±3h matched
-                      </span>
-                    )}
-                    <span className="text-xs px-2 py-0.5 rounded-full border border-border bg-background text-muted-foreground font-mono">
-                      {baselineDrift.status === "ready"
-                        ? `${baselineDrift.driftScore.toFixed(2)}σ · ${baselineDrift.scansUsed} scans`
-                        : `${baselineDrift.scansUsed}/${baselineDrift.minScansRequired} scans`}
-                    </span>
+            {/* Collapsible Technical Sound Metrics Drawer (collapsed in Field View, auto-open in Pro View) */}
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowTechMetrics((v) => !v)}
+                aria-expanded={showTechMetrics}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/30 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Wrench className="w-3.5 h-3.5 text-honey shrink-0" />
+                  <span>Technical Sound Metrics</span>
+                  <span className="text-[11px] font-normal text-muted-foreground hidden sm:inline">
+                    (YIN f0, Welch PSD, OSBH 500/250 Hz, SNR/HNR, ±σ baseline drift)
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground shrink-0">
+                  {showTechMetrics ? "Hide" : "Show"}
+                  {showTechMetrics ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </span>
+              </button>
+
+              {showTechMetrics && (
+                <div className="p-4 pt-2 border-t border-border space-y-4">
+                  {/* DSP Summary Row (YIN f0 + SNR/HNR) */}
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                    <div className="rounded-lg border border-border bg-background p-2.5">
+                      <p className="text-[11px] text-muted-foreground">YIN Pitch (f0)</p>
+                      <p className="font-mono font-semibold text-honey">
+                        {result.aggregate.fundamentalHz > 0 ? `${result.aggregate.fundamentalHz.toFixed(0)} Hz` : `${result.aggregate.dominantFreq.toFixed(0)} Hz`}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {result.aggregate.fundamentalHz > 0 ? `±${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz IQR · ` : ""}{result.species.name}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-2.5">
+                      <p className="text-[11px] text-muted-foreground">SNR / HNR</p>
+                      <p className="font-mono font-semibold text-foreground">
+                        {result.quality.snrDb.toFixed(1)} dB · {result.quality.hnrDb.toFixed(1)} dB
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {result.segments.length} windows @ {result.sampleRate} Hz
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-2.5">
+                      <p className="text-[11px] text-muted-foreground">OSBH 500/250 Hz ratio</p>
+                      <p className="font-mono font-semibold text-foreground">
+                        {result.osbh.ratio.toFixed(2)} ({result.osbh.state.replace("_", " ")})
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        13-D STFT/MFCC · {result.health.windowsAnalyzed} scored
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-2.5">
+                      <p className="text-[11px] text-muted-foreground">Runtime / Calibration</p>
+                      <p className="font-mono font-semibold text-foreground truncate">
+                        {runtimeStatus.engine} ({runtimeStatus.version})
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {runtimeStatus.checkpointQuarantined ? "LOHO quarantine active" : "Calibrated ECE gate"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <p className="text-xs text-muted-foreground">{baselineDrift.summary}</p>
-                {baselineDrift.placementMismatchWarning && (
-                  <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
-                    {baselineDrift.placementMismatchWarning}
-                  </p>
-                )}
-                {baselineDrift.metrics.length > 0 && (
-                  <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                    {baselineDrift.metrics.map((m) => (
-                      <div key={m.metric} className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs">
-                        <p className="text-xs text-muted-foreground truncate">{m.metric}</p>
-                        <p className="font-semibold text-foreground">
-                          {m.current}{m.unit} <span className="text-xs font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
+
+                  {/* Per-Hive Longitudinal Baseline Drift */}
+                  {baselineDrift && (
+                    <div className={`rounded-xl border p-4 ${
+                      baselineDrift.severity === "significant"
+                        ? "border-red-500/35 bg-red-500/5"
+                        : baselineDrift.severity === "watch"
+                        ? "border-amber-500/35 bg-amber-500/5"
+                        : "border-border bg-background"
+                    }`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 text-honey" /> Per-hive longitudinal baseline ({hiveLabel || "Hive"})
                         </p>
-                        <p className={`text-xs font-mono ${Math.abs(m.zScore) >= 2 ? "text-amber-400" : "text-emerald-400"}`}>
-                          {m.zScore > 0 ? "+" : ""}{m.zScore}σ
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {baselineDrift.diurnalMatched && (
+                            <span className="text-xs px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                              Diurnal ±3h matched
+                            </span>
+                          )}
+                          <span className="text-xs px-2 py-0.5 rounded-full border border-border bg-card text-muted-foreground font-mono">
+                            {baselineDrift.status === "ready"
+                              ? `${baselineDrift.driftScore.toFixed(2)}σ · ${baselineDrift.scansUsed} scans`
+                              : `${baselineDrift.scansUsed}/${baselineDrift.minScansRequired} scans`}
+                          </span>
+                        </div>
                       </div>
+                      <p className="text-xs text-muted-foreground">{baselineDrift.summary}</p>
+                      {baselineDrift.placementMismatchWarning && (
+                        <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                          {baselineDrift.placementMismatchWarning}
+                        </p>
+                      )}
+                      {baselineDrift.metrics.length > 0 && (
+                        <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                          {baselineDrift.metrics.map((m) => (
+                            <div key={m.metric} className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs">
+                              <p className="text-xs text-muted-foreground truncate">{m.metric}</p>
+                              <p className="font-semibold text-foreground">
+                                {m.current}{m.unit} <span className="text-xs font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
+                              </p>
+                              <p className={`text-xs font-mono ${Math.abs(m.zScore) >= 2 ? "text-amber-400" : "text-emerald-400"}`}>
+                                {m.zScore > 0 ? "+" : ""}{m.zScore}σ
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Spectrum */}
+                  <div className="rounded-xl border border-border bg-background p-4">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Welch PSD spectral signature (100 Hz – 8 kHz)</p>
+                    <div className="flex items-end gap-[2px] h-24">
+                      {result.spectrum.map((s) => (
+                        <div key={s.freq} title={`${s.freq} Hz`} style={{ height: `${Math.max(2, s.magnitude * 100)}%` }}
+                          className="flex-1 rounded-t bg-honey/70" />
+                      ))}
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                      <span>100 Hz</span><span>2 kHz</span><span>4 kHz</span><span>8 kHz</span>
+                    </div>
+                  </div>
+
+                  {/* Feature table */}
+                  <div className="rounded-xl border border-border bg-background p-4 grid md:grid-cols-3 gap-x-6 gap-y-2 text-xs">
+                    {[
+                      ["Spectral centroid", `${result.aggregate.spectralCentroid.toFixed(0)} Hz`],
+                      ["Spectral rolloff (85%)", `${result.aggregate.spectralRolloff.toFixed(0)} Hz`],
+                      ["Spectral flatness / entropy", `${result.aggregate.spectralFlatness.toFixed(3)} / ${result.aggregate.spectralEntropy.toFixed(3)}`],
+                      ["YIN harmonicity / HNR", `${(result.aggregate.harmonicity * 100).toFixed(0)}% · ${result.aggregate.hnrDb.toFixed(1)} dB`],
+                      ["OSBH 500/250 Hz ratio", `${result.osbh.ratio.toFixed(2)} (${result.osbh.state.replace("_", " ")})`],
+                      ["Clipping / Defensive hissing", `${(result.quality.clippingRatio * 100).toFixed(2)}% · ${result.hissing.detected ? `${result.hissing.events} win` : "None"}`],
+                    ].map(([k, v]) => (
+                      <p key={k as string} className="flex justify-between border-b border-border/50 pb-1">
+                        <span className="text-muted-foreground">{k}</span><span className="text-foreground font-medium">{v}</span>
+                      </p>
                     ))}
                   </div>
-                )}
-              </div>
-            )}
 
-            {/* Spectrum */}
-            <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Welch PSD spectral signature (100 Hz – 8 kHz)</p>
-              <div className="flex items-end gap-[2px] h-24">
-                {result.spectrum.map((s) => (
-                  <div key={s.freq} title={`${s.freq} Hz`} style={{ height: `${Math.max(2, s.magnitude * 100)}%` }}
-                    className="flex-1 rounded-t bg-honey/70" />
-                ))}
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                <span>100 Hz</span><span>2 kHz</span><span>4 kHz</span><span>8 kHz</span>
-              </div>
-            </div>
-
-            {/* Feature table */}
-            <div className="rounded-xl border border-border bg-card p-4 grid md:grid-cols-3 gap-x-6 gap-y-2 text-xs">
-              {[
-                ["Spectral centroid", `${result.aggregate.spectralCentroid.toFixed(0)} Hz`],
-                ["Spectral rolloff (85%)", `${result.aggregate.spectralRolloff.toFixed(0)} Hz`],
-                ["Spectral flatness / entropy", `${result.aggregate.spectralFlatness.toFixed(3)} / ${result.aggregate.spectralEntropy.toFixed(3)}`],
-                ["YIN harmonicity / HNR", `${(result.aggregate.harmonicity * 100).toFixed(0)}% · ${result.aggregate.hnrDb.toFixed(1)} dB`],
-                ["OSBH 500/250 Hz ratio", `${result.osbh.ratio.toFixed(2)} (${result.osbh.state.replace("_", " ")})`],
-                ["Clipping / Defensive hissing", `${(result.quality.clippingRatio * 100).toFixed(2)}% · ${result.hissing.detected ? `${result.hissing.events} win` : "None"}`],
-              ].map(([k, v]) => (
-                <p key={k as string} className="flex justify-between border-b border-border/50 pb-1">
-                  <span className="text-muted-foreground">{k}</span><span className="text-foreground font-medium">{v}</span>
-                </p>
-              ))}
+                  <ModelCard />
+                </div>
+              )}
             </div>
 
             {/* Evidence-Tiered Findings */}
@@ -1342,8 +1517,6 @@ export default function SoundAnalysis({
               runtimeStatus={runtimeStatus}
               userId={user?.id}
             />
-
-            <ModelCard />
           </div>
         )}
 

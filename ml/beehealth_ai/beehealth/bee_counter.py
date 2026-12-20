@@ -57,25 +57,21 @@ def _nms_peaks(
     is_max = (resp > thr) & mask if mask is not None else (resp > thr)
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
-            if dy or dx:
-                is_max &= resp >= pad[1 + dy : 1 + dy + nh, 1 + dx : 1 + dx + nw]
+            if dy or dx: is_max &= resp >= pad[1 + dy : 1 + dy + nh, 1 + dx : 1 + dx + nw]
     ys, xs = np.where(is_max)
-    if ys.size == 0:
-        return [], 0.0
+    if ys.size == 0: return [], 0.0
     scores = resp[ys, xs]
     cap = min(ys.size, max_det * 4)
     top_idx = np.argpartition(scores, -cap)[-cap:] if ys.size > cap else np.arange(ys.size)
     order = top_idx[np.argsort(-scores[top_idx])]
     cell, d2_thr = max(1.0, float(min_dist)), max(1.0, float(min_dist)) ** 2
-    grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
-    kept: List[Tuple[int, int, float]] = []
+    grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}; kept: List[Tuple[int, int, float]] = []
     for idx in order:
         y, x = int(ys[idx]), int(xs[idx]); gy, gx = int(y // cell), int(x // cell)
         if any((y - ky) ** 2 + (x - kx) ** 2 < d2_thr for ny in (gy - 1, gy, gy + 1) for nx in (gx - 1, gx, gx + 1) for ky, kx in grid.get((ny, nx), ())):
             continue
         kept.append((y, x, float(scores[idx]))); grid.setdefault((gy, gx), []).append((y, x))
-        if len(kept) >= max_det:
-            break
+        if len(kept) >= max_det: break
     nn_norm = 0.0
     if len(kept) >= 2:
         pts = np.asarray([(k[1], k[0]) for k in kept[:200]], dtype=np.float32)
@@ -83,22 +79,21 @@ def _nms_peaks(
         nn_norm = float(np.median(np.sqrt(np.min(dsq, axis=1)))) / float(max(nw, nh))
     return kept, nn_norm
 
-
-def _is_periodic_empty_grid(luma: np.ndarray, kept: Sequence[Tuple[int, int, float]]) -> bool:
+def _is_periodic_empty_grid(luma: np.ndarray, kept: Sequence[Tuple[int, int, float]] = ()) -> bool:
+    pwr = np.abs(np.fft.rfft2(luma - float(np.mean(luma)))) ** 2
+    pwr[:3, :3] = 0.0; pwr[-2:, :3] = 0.0
+    flat = pwr.ravel()
+    if flat.size >= 16 and float(np.sum(np.partition(flat, -12)[-12:])) / max(float(np.sum(flat)), 1e-9) > 0.62:
+        return True
     h, w = luma.shape
     interior = [k for k in kept if 16 <= k[0] <= h - 16 and 16 <= k[1] <= w - 16]
-    if len(interior) < 12:
-        return False
-    p5, p50, p95 = float(np.percentile(luma, 5)), float(np.percentile(luma, 50)), float(np.percentile(luma, 95))
-    if (p50 - p5) / max(p95 - p50, 1.0) > 1.55:
-        return False
+    if len(interior) < 12: return False
     scores = np.asarray([k[2] for k in interior], dtype=np.float32)
     amp_cv = float(np.std(scores)) / max(float(np.mean(scores)), 1e-6)
     pts = np.asarray([(k[1], k[0]) for k in interior[:200]], dtype=np.float32)
-    dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2)
-    np.fill_diagonal(dsq, np.inf)
+    dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2); np.fill_diagonal(dsq, np.inf)
     nns = np.sqrt(np.min(dsq, axis=1))
-    return amp_cv < 0.08 or (amp_cv < 0.12 and (float(np.std(nns)) / max(float(np.mean(nns)), 1e-6)) < 0.16)
+    return amp_cv < 0.10 and (float(np.std(nns)) / max(float(np.mean(nns)), 1e-6)) < 0.15
 
 
 def _analyze_tile(
@@ -122,7 +117,7 @@ def _analyze_tile(
     arr = np.asarray(Image.fromarray(sub, mode="RGB").resize((nw, nh), Image.Resampling.BILINEAR) if (nw, nh) != (sw, sh) else sub, dtype=np.float32)
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
     l_std, dyn = float(np.std(luma)), float(np.percentile(luma, 95) - np.percentile(luma, 5))
-    if l_std < 3.0 or dyn < 8.0:
+    if l_std < 3.0 or dyn < 8.0 or _is_periodic_empty_grid(luma):
         return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
     wm, comb_frac = None, 1.0
@@ -143,22 +138,26 @@ def _analyze_tile(
     std_smooth = np.asarray(Image.fromarray(np.clip(loc_std * 4.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(5)), dtype=np.float32) / 4.0
     tex_gate = (loc_std >= 4.0) & (std_smooth >= 7.0)
 
-    dog_f = np.where(tex_gate, np.maximum(0.0, b_bg - b_fine), 0.0)
-    dog_m = np.where(tex_gate, np.maximum(0.0, b_bg - b_med), 0.0)
-    dog_bi = np.where(tex_gate, np.abs(b_bg - b_med), 0.0)
+    raw_m = np.maximum(0.0, b_bg - b_med)
+    dog_f, dog_m, dog_bi = np.where(tex_gate, np.maximum(0.0, b_bg - b_fine), 0.0), np.where(tex_gate, raw_m, 0.0), np.where(tex_gate, np.abs(b_bg - b_med), 0.0)
     bp_f, bp_m = np.where(tex_gate, np.abs(b1 - b_fine), 0.0), np.where(tex_gate, np.abs(b_fine - b_med), 0.0)
     grad = np.abs(np.diff(b1, axis=1, prepend=b1[:, :1])) + np.abs(np.diff(b1, axis=0, prepend=b1[:1, :]))
 
     p_f, nn_f = _nms_peaks(dog_f, thr=max(20.0, float(np.percentile(dog_f, 75)) + 0.75 * float(np.std(dog_f))), min_dist=9.0, mask=wm)
     p_m, nn_m = _nms_peaks(dog_m, thr=max(16.0, float(np.percentile(dog_m, 75)) + 0.65 * float(np.std(dog_m))), min_dist=14.0, mask=wm)
     p_bi, _ = _nms_peaks(dog_bi, thr=max(18.0, float(np.percentile(dog_bi, 75)) + 0.65 * float(np.std(dog_bi))), min_dist=13.0, mask=wm)
-    if _is_periodic_empty_grid(luma, p_f) or _is_periodic_empty_grid(luma, p_m):
+    rm_p = _nms_peaks(raw_m, thr=max(16.0, float(np.percentile(raw_m, 75)) + 0.65 * float(np.std(raw_m))), min_dist=14.0, mask=wm)[0] if (len(p_f) >= 20 or len(p_m) >= 12) else []
+    if _is_periodic_empty_grid(luma, rm_p) or _is_periodic_empty_grid(luma, p_f) or _is_periodic_empty_grid(luma, p_m):
         return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": comb_frac, "uniform": 1.0}
+    flat_cav = (loc_std < 0.4) & (luma < 65.0) & (np.abs(arr[:, :, 0] - arr[:, :, 2]) < 5.0)
+    if np.any(flat_cav):
+        cav_blur = np.asarray(Image.fromarray(flat_cav.astype(np.uint8) * 255, mode="L").filter(ImageFilter.BoxBlur(9)), dtype=np.float32)
+        p_f, p_m, p_bi = [[k for k in pl if cav_blur[k[0], k[1]] < 50.0] for pl in (p_f, p_m, p_bi)]
 
     bee_px = (float(px_per_mm) * (nw / float(ow)) * _SCUTELLATA_BEE_LEN_MM) if (px_per_mm and px_per_mm > 0) else 0.0
     if bee_px >= 32.0:
         primary, box_px = p_bi, min(float(min(nw, nh)) * 0.35, max(24.0, bee_px))
-    elif len(p_f) >= 60:
+    elif len(p_f) >= 95:
         primary, box_px = p_f, max(16.0, nn_f * max(nw, nh) * 0.9 if nn_f > 0 else 22.0)
     elif len(p_m) >= 8:
         primary, box_px = p_m, max(24.0, nn_m * max(nw, nh) * 0.85 if nn_m > 0 else 32.0)
@@ -167,8 +166,8 @@ def _analyze_tile(
 
     hw, hh = min(0.25, max(0.012, (box_px * 0.5) / float(nw))), min(0.25, max(0.012, (box_px * 0.5) / float(nh)))
     cands = [BeeCandidate(round(max(0.0, px / float(nw) - hw), 5), round(max(0.0, py / float(nh) - hh), 5), round(min(1.0, px / float(nw) + hw), 5), round(min(1.0, py / float(nh) + hh), 5), round(px / float(nw), 5), round(py / float(nh), 5), round(float(max(0.30, min(0.98, 0.35 + sc / 110.0))), 4)) for py, px, sc in primary]
-    fg_frac, area_mp = float(np.mean(dog_m > 16.0)), float(oh * ow) / 1e6
-    feats = np.array([float(len(p_f)), float(len(p_m)), float(len(p_bi)), math.log1p(len(p_f)), math.log1p(len(p_m)), math.log1p(len(p_bi)), float(len(p_f)) / max(area_mp, 0.05), float(len(primary)), float(np.mean(dog_f > 22.0)), fg_frac, float(np.mean(((arr[:, :, 0] - arr[:, :, 2]) > 35.0) & tex_gate)), float(np.mean((l_norm < 70.0) & ((b_med - b1) > 8.0))), float(np.mean(bp_f)) / 20.0, float(np.mean(bp_m)) / 20.0, float(np.mean(grad > 20.0)), float(np.percentile(luma, 20)) / 255.0, float(np.percentile(luma, 80)) / 255.0, nn_f, nn_m, math.log1p(area_mp), l_std / 128.0, comb_frac], dtype=np.float32)
+    fg_frac = float(np.mean(dog_m > 16.0))
+    feats = np.array([float(len(p_f)), float(len(p_m)), float(len(p_bi)), math.log1p(len(p_f)), math.log1p(len(p_m)), math.log1p(len(p_bi)), float(len(p_f)) / 200.0, float(len(primary)), float(np.mean(dog_f > 22.0)), fg_frac, float(np.mean(((arr[:, :, 0] - arr[:, :, 2]) > 35.0) & tex_gate)), float(np.mean((l_norm < 70.0) & ((b_med - b1) > 8.0))), float(np.mean(bp_f)) / 20.0, float(np.mean(bp_m)) / 20.0, float(np.mean(grad > 20.0)), float(np.percentile(luma, 20)) / 255.0, float(np.percentile(luma, 80)) / 255.0, nn_f, nn_m, float(len(p_m)) / 100.0, l_std / 128.0, comb_frac], dtype=np.float32)
     return feats, cands, {"fg_frac": fg_frac, "comb_frac": comb_frac, "uniform": 0.0}
 
 
@@ -231,7 +230,7 @@ def count_bees_in_frame(
 
     weights = _load_weights(weights_path)
     feats, candidates, stats = extract_bee_features_and_peaks(rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim)
-    if stats["uniform"] > 0.5 or len(candidates) == 0 or (stats["fg_frac"] < 0.003 and len(candidates) < 6):
+    if stats["uniform"] > 0.5 or len(candidates) == 0 or (stats["fg_frac"] < 0.0032 and (len(candidates) <= 12 or stats["fg_frac"] == 0.0)):
         return BeeCountResult(0, 0, 0.95, "calibrated_density_blob_v1" if weights else "heuristic_blob_v1", str((weights or {}).get("model_version", "bee-counter-v1.0")), 0.0, 0.0 if px_per_mm else None, [], weights is not None)
     raw_cnt = len(candidates)
     if weights is not None and int(weights.get("feature_dims", len(feats))) == len(feats):

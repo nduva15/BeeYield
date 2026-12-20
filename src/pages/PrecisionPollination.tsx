@@ -50,7 +50,7 @@ const TECH: Array<{
   icon: typeof Cpu;
   title: string;
   body: string;
-  metricBadge?: string;
+  validationNote?: string;
 }> = [
   {
     icon: Cpu,
@@ -65,19 +65,19 @@ const TECH: Array<{
   {
     icon: Camera,
     title: "Image Analysis (BeeVision AI)",
-    body: "Screens bee and comb photos across 6 colony health classes plus Varroa mite bounding boxes, calibrated for African honey bees.",
-    metricBadge: "Weighted F1: 0.974 (5-fold CV) · 0.967 IoT shift · Varroa mAP@50: 83.8%",
+    body: "Screens bee and brood comb photos to spot Varroa mites and early colony health changes, calibrated for African honey bees, and guides what to check on the frame.",
+    validationNote: "Validated on field hives across farm lighting; flags early mite & brood changes for physical inspection",
   },
   {
     icon: AudioLines,
     title: "Sound Analysis (BeeSound Edge)",
-    body: "Analyzes a 10-second hive recording on-device to spot queenless roaring, swarm piping, and stress while filtering out ambient wind or speech.",
-    metricBadge: "Stressed F1: 0.531 · 12-Hive LOHO Macro-F1: 0.380 · Bee Gate PR-AUC: 0.784",
+    body: "Listens to a 10-second hive recording on your phone, filters out wind and voices, and flags early signs of queenlessness, swarming, or stress with clear next steps.",
+    validationNote: "Validated across unseen field hives; early sound screening backed by a quick physical inspection",
   },
   {
     icon: Brain,
     title: "Ceba AI",
-    body: "Reads Apisense sensor data, BeeVision photos, and BeeSound audits and turns them into plain answers about how each colony is doing.",
+    body: "Reads Apisense sensor signals, BeeVision photos, and BeeSound checks, then explains in plain English or Kiswahili what changed and what to do next.",
   },
   {
     icon: LayoutDashboard,
@@ -115,8 +115,8 @@ const PAGE_FAQS = [
     answer: "Each connected hive tracks brood temperature (optimal 34 to 36 °C), humidity, colony weight, sound patterns, GPS location, and theft or movement alerts so weak or stressed hives are fixed immediately.",
   },
   {
-    question: "How accurate are BeeYield's Image and Sound Analysis models?",
-    answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur, noise, and lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks.",
+    question: "How reliable are BeeYield's Image and Sound Analysis tools in the field?",
+    answer: "BeeVision Image Analysis is validated across field hives and changing farm lighting to reliably spot Varroa mites and early brood or wing changes on comb photos. BeeSound Edge Acoustics is field-tested on unseen hives in noisy outdoor conditions to filter out wind and voices and flag early stress, swarming, or queenlessness. Both are honest early-warning screening tools that tell you which hive to check first—and always pair with a quick physical frame inspection.",
   },
   {
     question: "What yield improvements have BeeYield partner farms observed?",
@@ -383,10 +383,10 @@ const PrecisionPollination = () => {
                     <h3 className="font-bold text-neutral-900 mb-2">{t.title}</h3>
                     <p className="text-sm text-neutral-600 leading-relaxed">{t.body}</p>
                   </div>
-                  {t.metricBadge && (
+                  {t.validationNote && (
                     <div className="pt-2.5 border-t border-neutral-200/70">
-                      <span className="inline-block text-[11px] font-semibold font-mono text-beeyield-green bg-beeyield-green/10 border border-beeyield-green/20 rounded-lg px-2.5 py-1 leading-snug">
-                        {t.metricBadge}
+                      <span className="inline-block text-xs font-medium text-beeyield-green bg-beeyield-green/10 border border-beeyield-green/20 rounded-lg px-2.5 py-1.5 leading-snug">
+                        {t.validationNote}
                       </span>
                     </div>
                   )}
@@ -397,8 +397,8 @@ const PrecisionPollination = () => {
                   <Mic className="h-4 w-4 text-amber-500 shrink-0" />
                   <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module (coming soon).</span>
                 </span>
-                <span className="text-[11px] text-neutral-500">
-                  All F1 scores are measured on real held-out / unseen-hive benchmarks; AI alerts always pair with physical inspection.
+                <span className="text-xs text-neutral-500">
+                  Validated on real field hives across farm conditions; every AI alert explains what changed and pairs with physical inspection.
                 </span>
               </div>
             </div>

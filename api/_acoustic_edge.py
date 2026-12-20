@@ -36,6 +36,19 @@ try:
 except ImportError:
     from _security_guards import check_rate_limit, require_beeyield_user, strict_cors_headers  # type: ignore
 
+try:
+    from api._action_playbook import (  # type: ignore
+        build_acoustic_playbook,
+        build_iot_acoustic_playbook,
+        build_pollination_pam_playbook,
+    )
+except ImportError:
+    from _action_playbook import (  # type: ignore
+        build_acoustic_playbook,
+        build_iot_acoustic_playbook,
+        build_pollination_pam_playbook,
+    )
+
 logger = logging.getLogger("beeyield.acoustic_edge")
 
 ACOUSTIC_CORS_HEADERS: Dict[str, str] = strict_cors_headers(None)
@@ -811,6 +824,13 @@ async def analyze_audio_bytes(
             "whatsapp_summary_sw": sum_sw,
             "provider": None,
             "error": err,
+            "action_playbook": build_acoustic_playbook(
+                None,
+                confidence=0.0,
+                success=False,
+                error=err,
+                sensors_connected=False,
+            ),
         }
 
     safe_mime = _resolve_audio_mime(filename, content_type, audio_bytes)
@@ -888,6 +908,15 @@ async def analyze_audio_bytes(
             "whatsapp_summary_sw": sum_sw,
             "provider": provider,
             "error": None,
+            "action_playbook": build_acoustic_playbook(
+                colony_state,
+                confidence=confidence,
+                dominant_freq_hz=dom_freq,
+                duration_s=duration_s,
+                success=True,
+                dsp_metrics=dsp_metrics,
+                sensors_connected=False,
+            ),
         }
         if dsp_metrics is not None:
             result["dsp_metrics"] = dsp_metrics
@@ -919,6 +948,15 @@ async def analyze_audio_bytes(
             "provider": "dsp_wav",
             "dsp_metrics": dsp_metrics,
             "error": None,
+            "action_playbook": build_acoustic_playbook(
+                colony_state,
+                confidence=confidence,
+                dominant_freq_hz=dom_freq,
+                duration_s=duration_s,
+                success=True,
+                dsp_metrics=dsp_metrics,
+                sensors_connected=False,
+            ),
         }
 
     # Strictly ZERO fake predictions when compressed audio cannot be decoded and Gemini is unconfigured/failed
@@ -949,6 +987,15 @@ async def analyze_audio_bytes(
         "whatsapp_summary_sw": sum_sw,
         "provider": None,
         "error": err_msg,
+        "action_playbook": build_acoustic_playbook(
+            None,
+            confidence=0.0,
+            duration_s=dsp_metrics.get("duration_s") if dsp_metrics else None,
+            success=False,
+            error=err_msg,
+            dsp_metrics=dsp_metrics,
+            sensors_connected=False,
+        ),
     }
 
 
@@ -1368,6 +1415,31 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
         escalate = piping_prob >= 0.60 or swarm_prob >= 0.65 or drift_z >= 2.5
         next_duty_cycle_min = _IOT_DUTY_ESCALATED_MIN if escalate else _IOT_DUTY_NOMINAL_MIN
 
+        abscond_prob = _optional_finite_float(
+            body.get("abscond_prob"), "abscond_prob", float(pkt_probs.get("p_abscond", 0.0))
+        )
+        low200_prob = _optional_finite_float(
+            body.get("low200_prob"), "low200_prob", float(pkt_probs.get("p_low200", 0.0))
+        )
+        iot_sensors_connected = bool(
+            decoded_packet is not None
+            or device_id is not None
+            or body.get("sensors_connected") is True
+        )
+        iot_playbook = build_iot_acoustic_playbook(
+            piping_prob=piping_prob,
+            swarm_prob=swarm_prob,
+            drift_z=drift_z,
+            abscond_prob=abscond_prob,
+            low200_prob=low200_prob,
+            escalate=bool(escalate),
+            clock_drift_flag=bool(clock_drift_flag),
+            brood_temp_c=decoded_packet.get("brood_temp_c") if decoded_packet is not None else None,
+            battery_mv=decoded_packet.get("battery_mv") if decoded_packet is not None else None,
+            hive_id=hive_id,
+            sensors_connected=iot_sensors_connected,
+        )
+
         return JSONResponse(
             status_code=200,
             content={
@@ -1383,6 +1455,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
                 "server_utc_epoch_s": round(server_rx_dt.timestamp(), 3),
                 "server_rx_utc": server_rx_dt.isoformat(),
                 "packet": decoded_packet,
+                "action_playbook": iot_playbook,
             },
             headers=cors,
         )
@@ -1878,7 +1951,7 @@ def analyze_pollination_pam_wav(audio_bytes: bytes) -> Dict[str, Any]:
     else:
         tier = "low"
 
-    return {
+    pam_payload: Dict[str, Any] = {
         "duration_sec": round(duration_sec, 2),
         "sample_rate_hz": framerate,
         "total_windows": total_windows,
@@ -1894,3 +1967,5 @@ def analyze_pollination_pam_wav(audio_bytes: bytes) -> Dict[str, Any]:
         "domain_validation_status": "dsp-screening-no-pam-weights",
         "sensors_connected": False,
     }
+    pam_payload["action_playbook"] = build_pollination_pam_playbook(pam_payload)
+    return pam_payload

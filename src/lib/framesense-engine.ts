@@ -11,6 +11,8 @@
  * If readable area < 60%, flags `reshootRecommended = true`.
  */
 
+import { ActionPlaybook, buildFrameSensePlaybooks } from "./beekeeper-playbook";
+
 export type FrameSenseCellClass =
   | "capped_worker_brood"
   | "open_larvae"
@@ -196,7 +198,10 @@ export interface FrameSenseAnalysis {
   aiEnhanced: boolean;
   queuedForActiveLearning?: boolean;
   aiSummary?: string;
+  actionPlaybooks?: ActionPlaybook[];
 }
+
+export type FrameSenseResult = FrameSenseAnalysis;
 
 function writeRgbToHsv(r: number, g: number, b: number, out: Float64Array): void {
   const rn = r / 255;
@@ -249,7 +254,7 @@ export function runOnDeviceFrameSense(
   } as Record<FrameSenseCellClass | "unread", number>;
 
   if (!ctx) {
-    return {
+    const fallbackResult: FrameSenseAnalysis = {
       combFound: false,
       combAreaFraction: 0,
       combPolygon: [],
@@ -282,6 +287,8 @@ export function runOnDeviceFrameSense(
       },
       aiEnhanced: false,
     };
+    fallbackResult.actionPlaybooks = buildFrameSensePlaybooks(fallbackResult);
+    return fallbackResult;
   }
 
   ctx.drawImage(img, 0, 0, targetW, targetH);
@@ -343,7 +350,7 @@ export function runOnDeviceFrameSense(
       : rawCombFrac >= 0.18 && avgEdge >= 5.0 && maxX - minX > targetW * 0.25 && maxY - minY > targetH * 0.25;
 
   if (!combFound) {
-    return {
+    const noCombResult: FrameSenseAnalysis = {
       combFound: false,
       combAreaFraction: Number(rawCombFrac.toFixed(3)),
       combPolygon: [],
@@ -381,6 +388,8 @@ export function runOnDeviceFrameSense(
       aiEnhanced: Boolean(aiOverlay),
       aiSummary: aiOverlay?.ai_summary,
     };
+    noCombResult.actionPlaybooks = buildFrameSensePlaybooks(noCombResult);
+    return noCombResult;
   }
 
   // Build smoothed comb contour polygon along left/right edges per vertical slice
@@ -624,7 +633,7 @@ export function runOnDeviceFrameSense(
     queenCells.some((q) => isInActiveLearningBand(q.confidence)) ||
     beeBoxes.some((b) => isInActiveLearningBand(b.confidence));
 
-  return {
+  const analysisResult: FrameSenseAnalysis = {
     combFound: true,
     combAreaFraction,
     combPolygon,
@@ -661,4 +670,6 @@ export function runOnDeviceFrameSense(
     queuedForActiveLearning,
     aiSummary: aiOverlay?.ai_summary,
   };
+  analysisResult.actionPlaybooks = buildFrameSensePlaybooks(analysisResult);
+  return analysisResult;
 }

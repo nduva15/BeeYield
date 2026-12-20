@@ -271,29 +271,29 @@ export function evaluateHiveAirDiseases(
   const recommendations: string[] = [];
   if (chalkTrajectory === "ESCALATING_ALERT" || chalkTrajectory === "WATCH_EARLY_EXPOSURE") {
     recommendations.push(
-      `[Chalkbrood Early Warning] Brood lower-quantile temperature dropped to P10=${latest?.tempP10}°C (P90 humidity ${latest?.humidityP90}%). ` +
-        `Inspect bottom board for chalky mummies, improve hive ventilation/sun exposure, remove excess empty supers, and requeen with hygienic stock if confirmed.`
+      `Damp chilled brood warning: the coolest brood-nest temperature dipped to ${latest?.tempP10}°C while peak hive humidity reached ${latest?.humidityP90}%. ` +
+        `Check the bottom board for chalky white or dark larval mummies, improve sunlight and airflow, remove excess empty supers, and plan to requeen with hygienic stock if confirmed.`
     );
   } else if (chalkTrajectory === "CONFIRMED_RECOVERY") {
     recommendations.push(
-      "[Chalkbrood Recovery] Brood lower-quantile thermal profile and hive-air chemistry have stabilized below alert thresholds for 72h+."
+      "Chalkbrood recovery confirmed: brood-nest warmth and hive air dryness have stayed inside the safe range for over 3 days."
     );
   }
 
   if (nosemaTrajectory === "ESCALATING_ALERT" || nosemaTrajectory === "WATCH_EARLY_EXPOSURE") {
     recommendations.push(
-      `[Nosemosis Hive-Air Signal] VOC/gas-resistance shifted (VOC z=${latest?.vocZScore}, Gas z=${latest?.gasResistanceZScore}). ` +
-        `Confirm via microscopy/qPCR on 30-60 foraging bees, provide clean nutritional support (thymolized or protein-balanced syrup), and monitor 7-day signal fade for recovery.`
+      `Adult bee gut-stress (Nosema) warning: hive air odor and air quality shifted noticeably above this colony's normal baseline. ` +
+        `Check the entrance for brown fecal streaks or crawling bees, confirm on 30-60 older foraging bees if lab testing is available, support with clean fresh syrup and pollen, and watch for the signal to fade over the next 7 days.`
     );
   } else if (nosemaTrajectory === "CONFIRMED_RECOVERY") {
     recommendations.push(
-      "[Nosema Recovery] Hive-air VOC/gas anomaly faded below threshold for 72h+ — consistent with colony recovery; avoid unnecessary further treatments."
+      "Nosema recovery confirmed: hive air odors returned to normal for over 3 days — no extra treatments are needed."
     );
   }
 
   if (recommendations.length === 0) {
     recommendations.push(
-      "Hive-air thermal quantiles (P5/P10/P25) and VOC/gas-resistance chemistry are within healthy colony baseline."
+      "Brood-nest warmth, hive humidity, and hive air quality are all within the healthy normal range."
     );
   }
 
@@ -308,20 +308,20 @@ export function evaluateHiveAirDiseases(
       preSymptomaticFlag: chalkTrajectory === "WATCH_EARLY_EXPOSURE" || chalkTrajectory === "ESCALATING_ALERT",
       primaryDriver:
         latest && latest.tempP10 < 32.8
-          ? `Lower brood temp quantile P10=${latest.tempP10}°C (chilled brood window)`
-          : "Normal brood thermoregulation",
+          ? `Coolest brood-nest temperature dipped to ${latest.tempP10}°C (chilled brood window)`
+          : "Normal brood warmth stability",
     },
     nosema: {
       risk: latest?.nosemaRisk ?? 0,
       trajectory: nosemaTrajectory,
       confounderWarning:
         latest && latest.colonyStrengthFactor < 0.6
-          ? "Low colony strength detected — Nosema air signal is confidence-discounted to prevent bee-loss confounding (Stasiowska et al., 2026)."
+          ? "Smaller colony size detected — Nosema air warning is discounted to avoid false alarms from low bee numbers."
           : null,
       primaryDriver:
         latest && (latest.vocZScore > 1.2 || latest.gasResistanceZScore > 1.2)
-          ? `Elevated VOC/gas-resistance anomaly (VOC z=${latest.vocZScore}, Gas z=${latest.gasResistanceZScore})`
-          : "Baseline hive-air chemistry",
+          ? "Noticeable hive air odor and air-quality shift above colony baseline"
+          : "Normal hive air quality",
     },
     recommendations,
   };

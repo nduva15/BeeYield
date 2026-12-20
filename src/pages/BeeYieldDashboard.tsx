@@ -9,8 +9,12 @@ import { useDevices } from '@/hooks/useDevices';
 import { useSensorReadings } from '@/hooks/useSensorReadings';
 import {
     Home,
-    Loader2, Lock as LockIcon
+    Loader2,
+    Lock as LockIcon,
+    SlidersHorizontal,
+    Sprout,
 } from "lucide-react";
+import { ViewModeProvider, useViewMode } from '@/contexts/ViewModeContext';
 import { toast } from 'sonner';
 import { trackEvent, trackPageView } from '@/lib/analytics';
 import DashboardLayout from '@/components/beeyield/DashboardLayout';
@@ -127,6 +131,90 @@ const TOOL_LOADING_FALLBACK = (
         <p className="text-xs font-medium">Loading tool workspace...</p>
     </div>
 );
+
+const DashboardViewModeBar: React.FC = () => {
+    const { setViewMode, isFieldView, isProView } = useViewMode();
+    const { language } = useLanguage();
+    const isSw = (language || '').toLowerCase().startsWith('sw');
+
+    return (
+        <div
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border/80 bg-white/95 dark:bg-card/95 px-3.5 py-2 shadow-xs"
+            role="region"
+            aria-label={isSw ? 'Chaguo la muonekano wa dashibodi' : 'Dashboard view mode'}
+        >
+            <div className="flex items-center gap-2 min-w-0">
+                <span
+                    className={`w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${
+                        isFieldView
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-[#1B9157] dark:text-emerald-400'
+                            : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+                    }`}
+                >
+                    {isFieldView ? (
+                        <Sprout className="w-3.5 h-3.5" />
+                    ) : (
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                    )}
+                </span>
+                <p className="text-xs text-muted-foreground truncate">
+                    <span className="font-semibold text-foreground">
+                        {isFieldView
+                            ? isSw
+                                ? 'Muonekano wa Shamba'
+                                : 'Field View'
+                            : isSw
+                              ? 'Muonekano wa Kiufundi'
+                              : 'Pro View'}
+                    </span>
+                    <span className="hidden sm:inline">
+                        {' · '}
+                        {isFieldView
+                            ? isSw
+                                ? 'Mwongozo rahisi wa hatua na orodha za ukaguzi'
+                                : 'Plain-language guidance, urgency windows & checklists'
+                            : isSw
+                              ? 'Vipimo kamili vya kisayansi, sauti (DSP) na mfumo'
+                              : 'Full scientific metrics, acoustic DSP & diagnostics'}
+                    </span>
+                </p>
+            </div>
+
+            <div
+                role="group"
+                aria-label={isSw ? 'Badilisha kati ya Muonekano wa Shamba na Kiufundi' : 'Switch between Field View and Pro View'}
+                className="inline-flex items-center p-0.5 rounded-xl bg-stone-100/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 shrink-0"
+            >
+                <button
+                    type="button"
+                    aria-pressed={isFieldView}
+                    onClick={() => setViewMode('field')}
+                    className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        isFieldView
+                            ? 'bg-[#1B9157] text-white shadow-xs'
+                            : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                >
+                    <Sprout className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isSw ? 'Shamba' : 'Field View'}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={isProView}
+                    onClick={() => setViewMode('pro')}
+                    className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        isProView
+                            ? 'bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 shadow-xs'
+                            : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                    }`}
+                >
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isSw ? 'Kiufundi' : 'Pro View'}</span>
+                </button>
+            </div>
+        </div>
+    );
+};
 
 const BeeYieldDashboard: React.FC = () => {
     const {
@@ -599,20 +687,23 @@ const BeeYieldDashboard: React.FC = () => {
     }
 
     return (
-        <BeeYieldWorkspaceProvider
-            apiaries={apiaries}
-            hives={hives}
-            devices={devices}
-            readings={readings}
-            activeTab={activeTab}
-            userId={effectiveUser?.id}
-        >
-            <DashboardSwahiliTranslator>
-                <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
-                    {renderContent()}
-                </DashboardLayout>
-            </DashboardSwahiliTranslator>
-        </BeeYieldWorkspaceProvider>
+        <ViewModeProvider>
+            <BeeYieldWorkspaceProvider
+                apiaries={apiaries}
+                hives={hives}
+                devices={devices}
+                readings={readings}
+                activeTab={activeTab}
+                userId={effectiveUser?.id}
+            >
+                <DashboardSwahiliTranslator>
+                    <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
+                        {!onboardingStep && <DashboardViewModeBar />}
+                        {renderContent()}
+                    </DashboardLayout>
+                </DashboardSwahiliTranslator>
+            </BeeYieldWorkspaceProvider>
+        </ViewModeProvider>
     );
 };
 

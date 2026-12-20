@@ -434,7 +434,7 @@ const PollinationServices = () => {
                                 <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
                                     <li className="flex items-start gap-2.5">
                                         <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                                        <span><strong className="text-stone-950 font-bold">Continuous In-Hive Data:</strong> Micro-sensors track brood temperature, acoustics, and weight gains to alert keepers before colony collapse occurs.</span>
+                                        <span><strong className="text-stone-950 font-bold">Early Signals to Clear Action:</strong> Micro-sensors catch subtle brood temperature, sound, and weight shifts early—and Ceba AI translates them into plain-language steps in English and Kiswahili before collapse occurs.</span>
                                     </li>
                                     <li className="flex items-start gap-2.5">
                                         <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
@@ -478,16 +478,43 @@ const PollinationServices = () => {
                     {/* 1. Solution */}
                     <div className="grid gap-6 mb-8">
 
-                        <div className="p-7 sm:p-8 rounded-3xl bg-emerald-50/90 border border-emerald-200 shadow-xs">
-                            <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
-                                The BeeYield Solution
-                            </span>
-                            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-3 tracking-tight">
-                                Live in-hive &amp; field data throughout the bloom window.
-                            </h3>
-                            <p className="text-sm text-neutral-700 leading-relaxed">
-                                We place smart sensors inside hives and across orchards, pairing colony vitals (heat, sound, weight) with canopy bee traffic, satellite bloom maps, and local weather so teams can act while blossoms are still open.
-                            </p>
+                        <div className="p-7 sm:p-8 rounded-3xl bg-emerald-50/90 border border-emerald-200 shadow-xs space-y-5">
+                            <div>
+                                <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
+                                    The BeeYield Solution
+                                </span>
+                                <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-3 tracking-tight">
+                                    Spot Early &rarr; Understand Clearly &rarr; Know What to Do.
+                                </h3>
+                                <p className="text-sm sm:text-base text-neutral-700 leading-relaxed max-w-4xl">
+                                    Our AI looks for small changes in the signals bees send—brood heat, hive sound, weight, and local bloom weather—helping beekeepers spot potential problems before they become visible. Instead of leaving farmers with raw charts, Ceba AI translates every shift into plain-language next steps in English and Kiswahili while blossoms are still open.
+                                </p>
+                            </div>
+
+                            {/* Plain-Language Signal -> Action Strip */}
+                            <div className="grid md:grid-cols-3 gap-4 pt-2">
+                                <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-4 space-y-1.5">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">1 · Spot Early</p>
+                                    <p className="text-sm font-bold text-neutral-900">Subtle hive signals caught 24/7</p>
+                                    <p className="text-xs text-neutral-600 leading-relaxed">
+                                        Notices overnight brood temperature dips, early swarm piping, or forage slowdown before visual damage appears.
+                                    </p>
+                                </div>
+                                <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-4 space-y-1.5">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B9157]">2 · Understand Clearly</p>
+                                    <p className="text-sm font-bold text-neutral-900">Plain meaning, never raw graphs</p>
+                                    <p className="text-xs text-neutral-600 leading-relaxed">
+                                        Explains clearly why a hive changed—for example, separating healthy swarming from stress absconding.
+                                    </p>
+                                </div>
+                                <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-4 space-y-1.5">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">3 · Know What to Do (EN &amp; Kiswahili)</p>
+                                    <p className="text-sm font-bold text-neutral-900">Step-by-step field guidance</p>
+                                    <p className="text-xs text-neutral-600 leading-relaxed">
+                                        Sends clear instructions via WhatsApp or dashboard: &ldquo;Check ants &amp; shade today—do not split&rdquo; / &ldquo;Kagua siafu na kivuli leo—usigawe mzinga.&rdquo;
+                                    </p>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

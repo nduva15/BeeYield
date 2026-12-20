@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
 import type { Apiary, IoTDevice, SensorReading } from '@/services/beeyieldService';
 import { useBeeYieldWorkspace } from '@/contexts/BeeYieldWorkspaceContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useViewMode } from '@/contexts/ViewModeContext';
 import {
   evaluateHiveAirDiseases,
   type HiveAirReading,
@@ -24,6 +25,9 @@ import {
   type AcousticModalityInput,
   type VisionModalityInput,
 } from '@/lib/multimodal-colony-fusion';
+import { buildPlaybooksFromFusion } from '@/lib/beekeeper-playbook';
+import { sanitizeFarmerText } from '@/lib/plainEnglish';
+import { ActionPlaybookCard } from './ActionPlaybookCard';
 import { getLatestAiScans } from '@/lib/beeyield-ai-scan-sync';
 import { getAllHiveFrameSenseFlags } from '@/services/frameSenseHiveFlagService';
 import { resolveRegionFromCoords } from '@/lib/africanRegionsPollination';
@@ -49,7 +53,10 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
   onTabChange,
 }) => {
   const workspace = useBeeYieldWorkspace();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const { isFieldView, isProView } = useViewMode();
+  const isSw = (language || '').toLowerCase().startsWith('sw');
+  const [showAllPlaybooks, setShowAllPlaybooks] = useState(false);
   const activeApiary = workspace?.selectedApiary || primaryApiary || null;
   const activeHive = workspace?.selectedHive || null;
 
@@ -192,6 +199,86 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
 
   const hasAnyModality = fusionAssessment.modalitiesUsed.length > 0;
 
+  const playbooks = useMemo(
+    () =>
+      fusionAssessment.playbooks && fusionAssessment.playbooks.length > 0
+        ? fusionAssessment.playbooks
+        : buildPlaybooksFromFusion(fusionAssessment),
+    [fusionAssessment],
+  );
+
+  const visiblePlaybooks = showAllPlaybooks ? playbooks : playbooks.slice(0, 2);
+
+  const handlePlaybookAction = (actionType: string) => {
+    switch (actionType) {
+      case 'log_inspection':
+        onTabChange('inspections');
+        break;
+      case 'open_varroa':
+      case 'treatment':
+        onTabChange('varroa-simulator');
+        break;
+      case 'open_sound':
+        onTabChange('sound-analysis');
+        break;
+      case 'open_forage':
+        onTabChange('forage-zones');
+        break;
+      case 'open_diagnostics':
+        onTabChange('beevision-lab');
+        break;
+      default:
+        onTabChange('inspections');
+        break;
+    }
+  };
+
+  const plainColonyVerdict = !hasAnyModality
+    ? isSw
+      ? 'Ongeza Picha, Sauti ya Mzinga au Sensa Kuanza'
+      : 'Add a Quick Photo, Sound Clip, or Sensor Sync'
+    : fusionAssessment.status === 'Healthy'
+      ? isSw
+        ? 'Kundi Lina Afya Nzuri na Utulivu'
+        : 'Colony Looking Strong & Healthy'
+      : fusionAssessment.status === 'Watch'
+        ? isSw
+          ? 'Kundi Linahitaji Ukaguzi Mwepesi Wiki Hii'
+          : 'Colony Needs a Light Check This Week'
+        : fusionAssessment.status === 'Warning'
+          ? isSw
+            ? 'Kagua Mzinga Ndani ya Saa 48'
+            : 'Colony Needs Attention Within 48 Hours'
+          : fusionAssessment.status === 'Critical'
+            ? isSw
+              ? 'Hatua ya Haraka Inahitajika Leo (<24h)'
+              : 'Urgent Hive Check Needed Today'
+            : isSw
+              ? 'Ishara Hazifanani — Thibitisha Kwa Ukaguzi wa Pili'
+              : 'Mixed Signals — Confirm With a Quick Second Check';
+
+  const plainAgreementBadge =
+    fusionAssessment.modalitiesUsed.length <= 1
+      ? isSw
+        ? 'Kulingana na ukaguzi 1 wa sasa'
+        : 'Based on 1 active hive check'
+      : fusionAssessment.crossModalAgreement >= 0.8
+        ? isSw
+          ? `Ukaguzi ${fusionAssessment.modalitiesUsed.length} unakubaliana wazi`
+          : `All ${fusionAssessment.modalitiesUsed.length} hive checks agree`
+        : fusionAssessment.crossModalAgreement >= 0.6
+          ? isSw
+            ? `Ukaguzi ${fusionAssessment.modalitiesUsed.length} unakaribiana`
+            : `${fusionAssessment.modalitiesUsed.length} checks mostly agree`
+          : isSw
+            ? 'Ishara zinatofautiana — kagua mzinga'
+            : 'Signals differ — confirm at the hive';
+
+  const hiveAirElevated = Boolean(
+    hiveAirAssessment &&
+      (hiveAirAssessment.chalkbrood.risk >= 0.48 || hiveAirAssessment.nosema.risk >= 0.48),
+  );
+
   const handleOpenMorningBrief = () => {
     deferInputTask(() => {
       const gate = evaluateColonyHealthGate({
@@ -229,98 +316,54 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
 
   return (
     <section className="space-y-4 mt-4">
-      {/* 1. 4-Modality Cross-Modal Colony Fusion Verdict & Morning Brief */}
-      <div className={cn('rounded-2xl border p-4 sm:p-5 transition-colors', statusTone)}>
+      {/* 1. Colony Fusion Verdict, Plain-Language Action Playbooks & Morning Brief */}
+      <div className={cn('rounded-2xl border p-4 sm:p-5 transition-colors space-y-4', statusTone)}>
         <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                 <Activity className="w-3.5 h-3.5" />
-                4-Modality Colony Command Center
+                {isFieldView
+                  ? isSw
+                    ? 'Kituo cha Afya na Hatua za Mzinga'
+                    : 'Colony Health & Action Center'
+                  : '4-Modality Colony Command Center'}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 dark:bg-muted border border-border text-foreground">
                 {activeApiary?.name || 'All Apiaries'}
                 {activeHive ? ` · ${activeHive.hive_code || activeHive.name}` : ''}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-800 dark:text-emerald-300">
-                {regionalProfile.subspecies} ({regionalProfile.cellPitchMm} mm)
+                {isFieldView
+                  ? regionalProfile.regionName
+                  : `${regionalProfile.subspecies} (${regionalProfile.cellPitchMm} mm)`}
               </span>
             </div>
 
             <div className="flex flex-wrap items-baseline gap-3 pt-0.5">
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                {hasAnyModality
-                  ? `${fusionAssessment.status} — ${fusionAssessment.fusedHealthScore}/100 Fused Colony Score`
-                  : 'Awaiting Modality Telemetry or Field Scans'}
+                {isFieldView
+                  ? plainColonyVerdict
+                  : hasAnyModality
+                    ? `${fusionAssessment.status} — ${fusionAssessment.fusedHealthScore}/100 Fused Colony Score`
+                    : 'Awaiting Modality Telemetry or Field Scans'}
               </h2>
               {hasAnyModality && (
-                <span className="text-xs font-mono font-medium text-muted-foreground">
-                  Cross-modal agreement: {Math.round(fusionAssessment.crossModalAgreement * 100)}%
-                </span>
+                isFieldView ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                    {isSw ? `Nguvu: ${fusionAssessment.fusedHealthScore}/100` : `Strength: ${fusionAssessment.fusedHealthScore}/100`}
+                    {' · '}
+                    {plainAgreementBadge}
+                  </span>
+                ) : (
+                  <span className="text-xs font-mono font-medium text-muted-foreground">
+                    Cross-modal agreement: {Math.round(fusionAssessment.crossModalAgreement * 100)}%
+                  </span>
+                )
               )}
             </div>
 
-            {/* Brood Solidity (Sikiökakun tiiviys) Live Biometric Strip */}
-            <div className="mt-2.5 p-3 rounded-xl border border-border/80 bg-neutral-50/80 dark:bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-foreground">
-                    {t('brood_solidity')}
-                  </span>
-                  <span
-                    className={cn(
-                      'px-2 py-0.5 rounded-full text-[11px] font-bold font-mono',
-                      broodSolidityPct === null
-                        ? 'bg-neutral-200/70 dark:bg-muted text-muted-foreground'
-                        : broodSolidityPct >= 85
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : broodSolidityPct >= 75
-                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-                    )}
-                  >
-                    {broodSolidityPct !== null ? `${broodSolidityPct.toFixed(1)}%` : '—'}
-                  </span>
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {broodSolidityPct === null
-                      ? t('brood_solidity_unscanned')
-                      : broodSolidityPct >= 85
-                        ? t('brood_solidity_optimal')
-                        : broodSolidityPct >= 75
-                          ? t('brood_solidity_fair')
-                          : t('brood_solidity_spotty')}
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-neutral-200/80 dark:bg-neutral-800 overflow-hidden">
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-all',
-                      broodSolidityPct === null
-                        ? 'bg-neutral-400/50 w-0'
-                        : broodSolidityPct >= 85
-                          ? 'bg-emerald-500'
-                          : broodSolidityPct >= 75
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500',
-                    )}
-                    style={{ width: `${broodSolidityPct !== null ? Math.min(100, Math.max(4, broodSolidityPct)) : 0}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  {t('brood_solidity_desc')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onTabChange('beevision-lab')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors shrink-0 self-start sm:self-center cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                {t('run_comb_scan')}
-              </button>
-            </div>
-
-            {/* Active Modality Chips */}
+            {/* Active Modality / Check Readiness Chips */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <span
                 className={cn(
@@ -331,7 +374,15 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                 )}
               >
                 <Camera className="w-3 h-3" />
-                Image Analysis {visionInput ? 'Active' : 'No Scan'}
+                {isFieldView
+                  ? visionInput
+                    ? isSw
+                      ? 'Picha za Fremu: Zimekaguliwa'
+                      : 'Frame Photos: Checked'
+                    : isSw
+                      ? 'Picha za Fremu: Bado'
+                      : 'Frame Photos: Not checked'
+                  : `Image Analysis ${visionInput ? 'Active' : 'No Scan'}`}
               </span>
               <span
                 className={cn(
@@ -342,7 +393,15 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                 )}
               >
                 <AudioLines className="w-3 h-3" />
-                Sound Analysis {acousticInput ? 'Active' : 'No Scan'}
+                {isFieldView
+                  ? acousticInput
+                    ? isSw
+                      ? 'Sauti ya Mzinga: Imekaguliwa'
+                      : 'Hive Sound: Checked'
+                    : isSw
+                      ? 'Sauti ya Mzinga: Bado'
+                      : 'Hive Sound: Not checked'
+                  : `Sound Analysis ${acousticInput ? 'Active' : 'No Scan'}`}
               </span>
               <span
                 className={cn(
@@ -353,24 +412,45 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                 )}
               >
                 <Radio className="w-3 h-3" />
-                Hive-Air ({hiveAirAssessment ? `${hiveAirAssessment.dailySeries.length}d` : 'No IoT'})
+                {isFieldView
+                  ? hiveAirAssessment
+                    ? isSw
+                      ? `Hewa ya Mzinga: Siku ${hiveAirAssessment.dailySeries.length}`
+                      : `Hive Air Sensor: ${hiveAirAssessment.dailySeries.length}d live`
+                    : isSw
+                      ? 'Hewa ya Mzinga: Hakuna Sensa'
+                      : 'Hive Air Sensor: Not linked'
+                  : `Hive-Air (${hiveAirAssessment ? `${hiveAirAssessment.dailySeries.length}d` : 'No IoT'})`}
               </span>
-              {hiveAirAssessment && (
-                <span className="text-xs text-muted-foreground font-mono pl-1">
-                  Chalkbrood {Math.round(hiveAirAssessment.chalkbrood.risk * 100)}% · Nosema{' '}
-                  {Math.round(hiveAirAssessment.nosema.risk * 100)}%
-                </span>
-              )}
+              {hiveAirAssessment &&
+                (isFieldView ? (
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border',
+                      hiveAirElevated
+                        ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-amber-800 dark:text-amber-300'
+                        : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300',
+                    )}
+                  >
+                    {hiveAirElevated
+                      ? isSw
+                        ? 'Hewa ya mzinga: Kagua unyevu na mabuu'
+                        : 'Hive air: Check brood dampness & gut health'
+                      : isSw
+                        ? 'Hewa ya mzinga na joto la mabuu viko salama'
+                        : 'Hive air & brood warmth look clean'}
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground font-mono pl-1">
+                    Chalkbrood {Math.round(hiveAirAssessment.chalkbrood.risk * 100)}% · Nosema{' '}
+                    {Math.round(hiveAirAssessment.nosema.risk * 100)}%
+                  </span>
+                ))}
             </div>
 
-            {hasAnyModality && fusionAssessment.recommendations.length > 0 && (
+            {isProView && hasAnyModality && fusionAssessment.recommendations.length > 0 && (
               <p className="text-xs text-muted-foreground leading-relaxed pt-0.5 max-w-3xl">
                 {fusionAssessment.recommendations[0]}
-              </p>
-            )}
-            {!hasAnyModality && (
-              <p className="text-xs text-muted-foreground leading-relaxed pt-0.5 max-w-3xl">
-                Run an Image Analysis frame photo scan, a 10-second Sound Analysis check, or sync an ApiSense sensor to generate a corroborated cross-modal colony verdict.
               </p>
             )}
           </div>
@@ -412,12 +492,105 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
           </div>
         </div>
 
+        {/* Top Plain-Language Action Playbook Cards */}
+        {visiblePlaybooks.length > 0 && (
+          <div className="space-y-3">
+            <div className={cn('grid gap-3', visiblePlaybooks.length > 1 ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1')}>
+              {visiblePlaybooks.map((playbook) => (
+                <ActionPlaybookCard
+                  key={playbook.id}
+                  playbook={playbook}
+                  compact={isProView || visiblePlaybooks.length > 1}
+                  onAction={handlePlaybookAction}
+                />
+              ))}
+            </div>
+            {playbooks.length > 2 && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowAllPlaybooks((prev) => !prev)}
+                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  {showAllPlaybooks
+                    ? isSw
+                      ? 'Ficha miongozo ya ziada'
+                      : 'Show fewer playbooks'
+                    : isSw
+                      ? `Onyesha miongozo yote (${playbooks.length})`
+                      : `Show all ${playbooks.length} action playbooks`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Brood Solidity (Sikiökakun tiiviys) Live Biometric Strip */}
+        <div className="p-3 rounded-xl border border-border/80 bg-neutral-50/80 dark:bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-foreground">
+                {t('brood_solidity')}
+              </span>
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-full text-[11px] font-bold font-mono',
+                  broodSolidityPct === null
+                    ? 'bg-neutral-200/70 dark:bg-muted text-muted-foreground'
+                    : broodSolidityPct >= 85
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : broodSolidityPct >= 75
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                )}
+              >
+                {broodSolidityPct !== null ? `${broodSolidityPct.toFixed(1)}%` : '—'}
+              </span>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {broodSolidityPct === null
+                  ? t('brood_solidity_unscanned')
+                  : broodSolidityPct >= 85
+                    ? t('brood_solidity_optimal')
+                    : broodSolidityPct >= 75
+                      ? t('brood_solidity_fair')
+                      : t('brood_solidity_spotty')}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-neutral-200/80 dark:bg-neutral-800 overflow-hidden">
+              <div
+                className={cn(
+                  'h-full rounded-full transition-all',
+                  broodSolidityPct === null
+                    ? 'bg-neutral-400/50 w-0'
+                    : broodSolidityPct >= 85
+                      ? 'bg-emerald-500'
+                      : broodSolidityPct >= 75
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500',
+                )}
+                style={{ width: `${broodSolidityPct !== null ? Math.min(100, Math.max(4, broodSolidityPct)) : 0}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {t('brood_solidity_desc')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onTabChange('beevision-lab')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors shrink-0 self-start sm:self-center cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            {t('run_comb_scan')}
+          </button>
+        </div>
+
         {/* Dominant Risks Strip if any */}
         {fusionAssessment.dominantRisks.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-border/60 flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-border/60 flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-foreground inline-flex items-center gap-1">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-              Active Signals:
+              {isFieldView ? (isSw ? 'Ishara za Kufuatilia:' : 'Signals to Watch:') : 'Active Signals:'}
             </span>
             {fusionAssessment.dominantRisks.slice(0, 3).map((risk) => (
               <span
@@ -429,7 +602,9 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                     : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300',
                 )}
               >
-                {risk.condition}: {Math.round(risk.score * 100)}% ({risk.sources.join(' + ')})
+                {isFieldView
+                  ? `${sanitizeFarmerText(risk.condition)} (${risk.severity})`
+                  : `${risk.condition}: ${Math.round(risk.score * 100)}% (${risk.sources.join(' + ')})`}
               </span>
             ))}
             <button

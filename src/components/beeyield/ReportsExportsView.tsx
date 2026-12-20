@@ -42,6 +42,8 @@ import {
 import { getApiaryDisplayName, getHiveDisplayName } from '@/lib/beeyieldDisplay';
 import { exportJsonFile, sanitizeFiniteNumber } from '@/lib/dashboardExport';
 import { getCebaTrainedPointCount, getStoredUserDailyReports } from '@/services/hourlyDataPointService';
+import { useViewMode } from '@/contexts/ViewModeContext';
+import { sanitizeFarmerText } from '@/lib/plainEnglish';
 
 interface ReportsExportsViewProps {
     onTabChange?: (tab: string, message?: string, action?: string) => void;
@@ -75,6 +77,7 @@ interface CebaTrainingDigest {
 
 const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange: _onTabChange }) => {
     const { user, beeyieldUser } = useAuth();
+    const { isProView } = useViewMode();
     const userId = beeyieldUser?.id || user?.id;
     const { data: apiaries = [] } = useApiaries();
     const { data: hives = [] } = useHives();
@@ -464,10 +467,18 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange: _o
                         <Brain className="w-4 h-4 text-[#1B9157] mt-0.5 shrink-0" />
                         <div className="min-w-0 space-y-0.5">
                             <p className="text-xs font-bold text-foreground truncate">
-                                Ceba Training Digest · {cebaDigest.hourly_headline}
+                                {isProView
+                                    ? `Ceba Training Digest · ${cebaDigest.hourly_headline}`
+                                    : 'Ceba Advice Digest · Updated hourly — your hive records help improve BeeYield advice'}
                             </p>
                             <p className="text-xs text-muted-foreground truncate">
-                                {cebaDigest.daily_headline}
+                                {isProView
+                                    ? cebaDigest.daily_headline
+                                    : `${sanitizeFarmerText(cebaDigest.daily_headline)}${
+                                          cebaDigest.trained_points_queued > 0
+                                              ? ` · ${cebaDigest.trained_points_queued} hourly records saved`
+                                              : ''
+                                      }`}
                             </p>
                         </div>
                     </div>

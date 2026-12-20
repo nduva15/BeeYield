@@ -70,9 +70,9 @@ const WORKFLOW_STEPS = [
   {
     step: "01",
     label: "Watch the Hives",
-    title: "Live hive sensors and field checks, 24/7.",
+    title: "Small changes inside the hive, noticed early.",
     description:
-      "ApiSense in-hive sensors and our PLIP cellular hive scale measure temperature, humidity, sound, and weight day and night, paired with regular on-farm visits by our beekeepers.",
+      "ApiSense in-hive sensors and our PLIP cellular hive scale listen to subtle shifts in brood temperature, humidity, sound, and weight day and night—paired with regular on-farm visits by our beekeepers.",
     chips: ["Live hive sensors", "Bloom tracking", "Field visits"],
     metricLabel: "Live Telemetry Uptime",
     metricValue: "99.9%",
@@ -81,9 +81,9 @@ const WORKFLOW_STEPS = [
   {
     step: "02",
     label: "Spot Problems Early",
-    title: "Smartphone photo and sound AI catches pests fast.",
+    title: "Catch stress, pests, and swarming before damage shows.",
     description:
-      "Snap a frame photo with BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound with BeeSound to screen Varroa mites, brood strength, swarming, and queen loss early.",
+      "Snap a frame photo with BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound with BeeSound to spot Varroa mites, brood chill, swarming, or queen loss before they become visible.",
     chips: ["BeeHealthAI v2.0", "FrameSense 4.9 mm", "BeeSound Audio AI"],
     metricLabel: "Pollinator Safety Recall",
     metricValue: ">=97%",
@@ -92,10 +92,10 @@ const WORKFLOW_STEPS = [
   {
     step: "03",
     label: "Know What to Do",
-    title: "Ceba AI gives clear next steps in plain language.",
+    title: "Plain-language next steps in English & Kiswahili—not raw charts.",
     description:
-      "Ceba AI reads your live hive telemetry, local flight weather, and organic IPM rules to tell beekeepers and growers what to do next in English, Kiswahili, or Finnish.",
-    chips: ["Flight weather", "Organic IPM rules", "EN / SW / FI"],
+      "Even the most accurate prediction is useless if a beekeeper doesn't know what to do with it. Ceba AI translates hive signals, local flight weather, and organic IPM rules into clear action steps in English, Kiswahili, or Finnish.",
+    chips: ["Plain-language steps", "EN & Kiswahili", "Organic IPM rules"],
     metricLabel: "Seasonal Loss Target",
     metricValue: "<10%",
     subNote: "Built to beat Kenya's 27.2% average seasonal colony loss",
@@ -198,11 +198,11 @@ const Tools = () => {
               </h1>
 
               <p className="text-lg sm:text-xl font-medium text-neutral-800 leading-snug">
-                See what&apos;s happening. Anticipate what&apos;s next. Know where to act.
+                Spot early. Understand clearly. Know what to do.
               </p>
 
               <p data-aeo-summary="true" className="text-base text-neutral-600 leading-relaxed max-w-xl">
-                We combine strong local beehives with simple in-hive sensors and smartphone AI so farmers can see colony health, pollination coverage, and honey purity in plain language.
+                Our AI looks for small changes in the signals bees send so beekeepers catch problems before they become visible—then translates every alert into plain-language next steps in English and Kiswahili rather than raw charts.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
@@ -297,17 +297,52 @@ const Tools = () => {
       {/* ═══ HOW BEEYIELD TOOLS WORK (#loop) ═══ */}
       <section id="loop" className="py-20 bg-white border-b border-neutral-200/80">
         <div className="container mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-2xl mb-12">
+          <div className="max-w-3xl mb-10">
             <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
               How BeeYield Tools work
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-              From the hive to a clear next step.
+              Spot Early &rarr; Understand Clearly &rarr; Know What to Do.
             </h2>
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
-              Four connected moments turn field signals into practical decisions your farm team
-              and partners can share.
+              Even the most accurate prediction is useless if the beekeeper doesn&apos;t understand
+              what to do with it. BeeYield turns subtle bee signals into practical next steps in
+              English and Kiswahili—not raw charts.
             </p>
+          </div>
+
+          {/* Spot Early -> Understand Clearly -> Know What to Do Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+            <div className="rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-5 space-y-2">
+              <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+                1 · Spot Early
+              </span>
+              <h3 className="text-base font-bold text-neutral-900">Small signal changes</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                Sensors and 10-second audio checks notice subtle brood temperature dips, weight
+                shifts, or hive sound changes days before dead larvae or empty boxes appear.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-5 space-y-2">
+              <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+                2 · Understand Clearly
+              </span>
+              <h3 className="text-base font-bold text-neutral-900">Plain meaning, zero guesswork</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                Instead of raw frequency graphs or unexplained scores, Ceba AI explains whether a
+                colony is crowding to swarm, chilling overnight, or facing stress absconding.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-beeyield-green/35 bg-emerald-50/70 p-5 space-y-2">
+              <span className="inline-flex items-center rounded-full bg-beeyield-green text-white px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+                3 · Know What to Do
+              </span>
+              <h3 className="text-base font-bold text-neutral-900">Action steps (EN &amp; Kiswahili)</h3>
+              <p className="text-sm text-neutral-700 leading-relaxed">
+                Receive clear checklist steps in English or Kiswahili (e.g. &ldquo;Close drafts &amp;
+                inspect within 24h&rdquo; / &ldquo;Funga mianya ya baridi, kagua ndani ya saa 24&rdquo;).
+              </p>
+            </div>
           </div>
 
           {/* Step Selector Pills */}
@@ -1103,11 +1138,12 @@ const Tools = () => {
               Our expertise
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-              Sensors provide information. Beekeepers give it context.
+              Sensors spot the signal. Plain guidance drives the action.
             </h2>
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
-              BeeYield combines connected technology with consulting, local hive management,
-              farmer training, and season-long follow-up to turn telemetry into real farm outcomes.
+              BeeYield pairs connected technology with consulting, local hive management, farmer
+              training, and season-long follow-up so every early alert becomes a clear, confident
+              step in the field.
             </p>
           </div>
 

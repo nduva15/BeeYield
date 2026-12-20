@@ -511,10 +511,8 @@ def _fit_and_select_model(
 
     # Pure-NumPy weighted Ridge candidates (linear priority to preserve high-density scaling + bounded log1p)
     raw_va = np.round(X_va[:, 7]).astype(np.float64)
-    for alpha in (2.0, 8.0, 25.0, 75.0, 200.0):
+    for alpha in (15.0, 35.0, 80.0, 200.0):
         for use_log in (False, True):
-            if use_log and alpha < 8.0:
-                continue
             yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
             b = float(np.average(yt, weights=sw))
             Xw = X_tr_s * sw[:, None]

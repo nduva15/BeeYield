@@ -18,6 +18,11 @@
  */
 
 import type { HiveAirDiseaseAssessment } from "./hive-air-disease-model";
+import {
+  ActionPlaybook,
+  buildDualTrackPlaybook,
+  buildPlaybooksFromFusion,
+} from "./beekeeper-playbook";
 
 export type ColonyModalityId =
   | "acoustic"
@@ -69,6 +74,7 @@ export interface ColonyRiskTrack {
   stage: "none" | "watch" | "prepare" | "imminent" | "departed";
   probability: number; // 0..1
   reasons: string[];
+  playbook?: ActionPlaybook;
 }
 
 export interface MultiModalColonyAssessment {
@@ -87,7 +93,10 @@ export interface MultiModalColonyAssessment {
   recommendations: string[];
   swarmTrack?: ColonyRiskTrack;
   abscondingTrack?: ColonyRiskTrack;
+  playbooks?: ActionPlaybook[];
 }
+
+export type MultimodalFusionResult = MultiModalColonyAssessment;
 
 function isFiniteNum(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -322,10 +331,21 @@ export function fuseColonyModalities(params: {
   } else if (acousticSwarmProb >= 0.3) {
     swarmStage = "watch";
   }
+  const sensorsConnected = modalitiesUsed.some(
+    (m) => m === "hive_air" || m === "thermal_phenology" || m === "weight_phenology",
+  );
+
   const swarmTrack: ColonyRiskTrack = {
     stage: swarmStage,
     probability: Number(rawSwarmProb.toFixed(4)),
     reasons: swarmReasons,
+    playbook: buildDualTrackPlaybook(
+      "swarm",
+      swarmStage,
+      Number(rawSwarmProb.toFixed(4)),
+      swarmReasons,
+      sensorsConnected,
+    ),
   };
 
   const abscondReasons: string[] = [];
@@ -377,10 +397,17 @@ export function fuseColonyModalities(params: {
     stage: abscondStage,
     probability: Number(rawAbscondProb.toFixed(4)),
     reasons: abscondReasons,
+    playbook: buildDualTrackPlaybook(
+      "absconding",
+      abscondStage,
+      Number(rawAbscondProb.toFixed(4)),
+      abscondReasons,
+      sensorsConnected,
+    ),
   };
 
   if (modalitiesUsed.length === 0) {
-    return {
+    const emptyAssessment: MultiModalColonyAssessment = {
       fusedHealthScore: 0,
       status: "Uncertain",
       alertTriggered: false,
@@ -389,11 +416,13 @@ export function fuseColonyModalities(params: {
       crossModalAgreement: 0,
       dominantRisks: [],
       recommendations: [
-        "No valid sensor modality available. Capture a clear brood/entrance photo, 10s hive audio, or sync ApiSense telemetry.",
+        "No valid hive check available yet. Capture a clear brood or entrance photo, record a 10-second hive audio clip, or sync your hive sensor.",
       ],
       swarmTrack,
       abscondingTrack,
     };
+    emptyAssessment.playbooks = buildPlaybooksFromFusion(emptyAssessment);
+    return emptyAssessment;
   }
 
   const totalW = modalityWeights.reduce((a, b) => a + b, 0) || 1;
@@ -454,7 +483,7 @@ export function fuseColonyModalities(params: {
     );
   }
 
-  return {
+  const assessment: MultiModalColonyAssessment = {
     fusedHealthScore,
     status,
     alertTriggered,
@@ -466,4 +495,6 @@ export function fuseColonyModalities(params: {
     swarmTrack,
     abscondingTrack,
   };
+  assessment.playbooks = buildPlaybooksFromFusion(assessment);
+  return assessment;
 }

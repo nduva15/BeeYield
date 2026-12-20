@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Loader2,
   PhoneCall,
   Radar,
+  Radio,
   ShieldAlert,
   Thermometer,
   Waves,
@@ -26,6 +27,9 @@ import {
   formatRelativeTime,
   renderMessagingFormattedText,
 } from '@/components/beeyield/messaging/messagingUtils';
+import { useViewMode } from '@/contexts/ViewModeContext';
+import { ActionPlaybookCard } from '@/components/beeyield/ActionPlaybookCard';
+import { buildWatchdogAlertPlaybook } from '@/lib/beekeeper-playbook';
 
 export interface WatchdogActionButton {
   id: string;
@@ -173,6 +177,8 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
   onCheckFollowups,
   onVerifyEpisode,
 }) => {
+  const { isProView } = useViewMode();
+
   const realHiveNames = React.useMemo(
     () =>
       hives
@@ -239,6 +245,26 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
     effectiveEvalResult?.actions && effectiveEvalResult.actions.length > 0
       ? effectiveEvalResult.actions
       : DEFAULT_ACTIONS;
+
+  const watchdogPlaybook = useMemo(() => {
+    if (!effectiveEvalResult) return null;
+    const rawContext = [
+      effectiveEvalResult.episode_created?.episode_type,
+      effectiveEvalResult.alert_title,
+      ...(effectiveEvalResult.reasons || []),
+      acousticEvent !== 'none' ? acousticEvent : '',
+      forageDearthRisk !== 'low' ? `forage_dearth_${forageDearthRisk}` : '',
+      effectiveEvalResult.farmer_message,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return buildWatchdogAlertPlaybook(
+      rawContext || 'colony_watchdog',
+      effectiveEvalResult.severity,
+      effectiveEvalResult.farmer_message,
+      effectiveEvalResult.sensors_connected,
+    );
+  }, [effectiveEvalResult, acousticEvent, forageDearthRisk]);
 
   return (
     <div className="space-y-5">
@@ -468,54 +494,94 @@ export const ColonyWatchdogPanel: React.FC<ColonyWatchdogPanelProps> = ({
               </div>
 
               {effectiveEvalResult.sensors_connected !== undefined && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 font-mono text-[11px] font-semibold">
-                  <Cpu className="w-3 h-3" />
-                  <span>sensors_connected: {String(effectiveEvalResult.sensors_connected)}</span>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold',
+                    isProView
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 font-mono'
+                      : 'bg-muted/60 text-muted-foreground border-border',
+                  )}
+                >
+                  {isProView ? (
+                    <>
+                      <Cpu className="w-3 h-3" />
+                      <span>sensors_connected: {String(effectiveEvalResult.sensors_connected)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Radio className="w-3 h-3" />
+                      <span>
+                        {effectiveEvalResult.sensors_connected
+                          ? 'Live Hive Sensor Connected'
+                          : 'Manual / Weather Check — No hive sensor attached'}
+                      </span>
+                    </>
+                  )}
                 </span>
               )}
             </div>
 
-            <div className="rounded-xl bg-[#0B141A] text-stone-100 p-3.5 border border-white/10 text-xs leading-relaxed whitespace-pre-line">
-              {renderMessagingFormattedText(effectiveEvalResult.farmer_message)}
-            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
+              <div className="space-y-3">
+                <div className="rounded-xl bg-[#0B141A] text-stone-100 p-3.5 border border-white/10 text-xs leading-relaxed whitespace-pre-line">
+                  {renderMessagingFormattedText(effectiveEvalResult.farmer_message)}
+                </div>
 
-            {effectiveEvalResult.reasons && effectiveEvalResult.reasons.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {effectiveEvalResult.reasons.map((reason, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2.5 py-0.5 rounded-md bg-muted/60 border border-border text-[11px] text-muted-foreground"
-                  >
-                    {reason}
+                {effectiveEvalResult.reasons && effectiveEvalResult.reasons.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {effectiveEvalResult.reasons.map((reason, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-0.5 rounded-md bg-muted/60 border border-border text-[11px] text-muted-foreground"
+                      >
+                        {reason}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-muted-foreground mr-1">
+                    One-Tap WhatsApp Actions:
                   </span>
-                ))}
+                  {actionButtons.map((btn) => {
+                    const Icon = getActionIcon(btn.id);
+                    const busy = runningActionId === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        disabled={Boolean(runningActionId)}
+                        onClick={() => void handleActionClick(btn.id)}
+                        className="h-8 px-3 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {busy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Icon className="w-3.5 h-3.5" />
+                        )}
+                        <span>{btn.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
 
-            <div className="pt-1 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-muted-foreground mr-1">
-                One-Tap WhatsApp Actions:
-              </span>
-              {actionButtons.map((btn) => {
-                const Icon = getActionIcon(btn.id);
-                const busy = runningActionId === btn.id;
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    disabled={Boolean(runningActionId)}
-                    onClick={() => void handleActionClick(btn.id)}
-                    className="h-8 px-3 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
-                  >
-                    {busy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Icon className="w-3.5 h-3.5" />
-                    )}
-                    <span>{btn.label}</span>
-                  </button>
-                );
-              })}
+              {watchdogPlaybook && (
+                <ActionPlaybookCard
+                  playbook={watchdogPlaybook}
+                  compact
+                  onAction={(actionType) => {
+                    const mappedAction =
+                      actionType === 'log_inspection'
+                        ? 'log_inspection'
+                        : actionType === 'call_field_officer'
+                          ? 'call_field_officer'
+                          : 'log_inspection';
+                    void handleActionClick(mappedAction);
+                  }}
+                />
+              )}
             </div>
 
             {effectiveActionResult && (

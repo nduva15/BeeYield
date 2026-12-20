@@ -45,9 +45,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 try:
+    from api._action_playbook import build_polygon_grid_playbook
     from api._satellite_hourly import _ORIG_VERIFY_BEARER_USER, _verify_bearer_user
     from api._security_guards import require_beeyield_user, strict_cors_headers
 except ImportError:  # pragma: no cover - local script import fallback
+    from _action_playbook import build_polygon_grid_playbook  # type: ignore
     from _satellite_hourly import _ORIG_VERIFY_BEARER_USER, _verify_bearer_user  # type: ignore
     from _security_guards import require_beeyield_user, strict_cors_headers  # type: ignore
 
@@ -1739,7 +1741,7 @@ def summarize_polygon_grid_agronomy(grid_payload: Dict[str, Any]) -> Dict[str, A
         grid_geojson.get("type") == "FeatureCollection" and len(features) > 0
     )
 
-    return {
+    agronomy: Dict[str, Any] = {
         "valid_spectral_cells": valid_spectral_cells,
         "drought_breakdown": drought_breakdown,
         "bloom_active_cells": bloom_active_cells,
@@ -1753,6 +1755,8 @@ def summarize_polygon_grid_agronomy(grid_payload: Dict[str, Any]) -> Dict[str, A
         },
         "geojson_export": geojson_export,
     }
+    agronomy["action_playbook"] = build_polygon_grid_playbook(grid_payload, agronomy)
+    return agronomy
 
 
 # =============================================================================
@@ -2007,7 +2011,11 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
             mem_entry = _POLYGON_GRID_CACHE.get(cache_key)
             if mem_entry and (now_ts - mem_entry["ts"]) < POLYGON_GRID_CACHE_TTL_S:
                 cached_resp = dict(mem_entry["data"])
-                if "agronomic_summary" not in cached_resp:
+                if (
+                    "agronomic_summary" not in cached_resp
+                    or not isinstance(cached_resp.get("agronomic_summary"), dict)
+                    or "action_playbook" not in cached_resp["agronomic_summary"]
+                ):
                     cached_resp["agronomic_summary"] = summarize_polygon_grid_agronomy(cached_resp)
                 cached_resp["cache"] = {
                     **mem_entry["data"].get("cache", {}),
@@ -2024,7 +2032,11 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
                 max_cells=max_cells,
             )
             if sb_cached is not None:
-                if "agronomic_summary" not in sb_cached:
+                if (
+                    "agronomic_summary" not in sb_cached
+                    or not isinstance(sb_cached.get("agronomic_summary"), dict)
+                    or "action_playbook" not in sb_cached["agronomic_summary"]
+                ):
                     sb_cached["agronomic_summary"] = summarize_polygon_grid_agronomy(sb_cached)
                 if len(_POLYGON_GRID_CACHE) > 250:
                     _POLYGON_GRID_CACHE.clear()

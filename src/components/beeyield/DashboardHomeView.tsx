@@ -31,6 +31,8 @@ import { useSelectedApiary } from '@/hooks/useSelectedApiary';
 import { useInspections } from '@/hooks/useInspections';
 import { useHarvests, useBatches } from '@/hooks/useHarvests';
 import { useBeeYieldWorkspace } from '@/contexts/BeeYieldWorkspaceContext';
+import { useViewMode } from '@/contexts/ViewModeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import type { Apiary, BatchView, Hive, Harvest, IoTDevice, SensorReading } from '@/services/beeyieldService';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -124,6 +126,9 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     const { user, beeyieldUser } = useAuth();
     const effectiveUser = beeyieldUser || user;
     const workspace = useBeeYieldWorkspace();
+    const { isFieldView } = useViewMode();
+    const { language } = useLanguage();
+    const isSw = (language || '').toLowerCase().startsWith('sw');
 
     React.useEffect(() => {
         try {
@@ -866,7 +871,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
             {/* 3b. BIOLOGICAL INTELLIGENCE & SYSTEM DIAGNOSTICS STRIP */}
             <section
-                aria-label="Biological Intelligence & System Diagnostics"
+                aria-label={isFieldView ? 'BeeYield AI Tools Readiness' : 'Biological Intelligence & System Diagnostics'}
                 className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
             >
                 <div className="flex items-center gap-2.5 shrink-0">
@@ -875,98 +880,206 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                     </div>
                     <div>
                         <p className="text-xs font-bold text-foreground">
-                            Biological Intelligence &amp; System Diagnostics
+                            {isFieldView
+                                ? isSw
+                                    ? 'Zana za Ukaguzi za BeeYield AI'
+                                    : 'BeeYield AI Checks & Readiness'
+                                : 'Biological Intelligence & System Diagnostics'}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                            {systemStatus
-                                ? `Live readiness · Checked ${new Date(systemStatus.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                                : 'Offline / Standby fallback · Zero fabricated telemetry'}
+                            {isFieldView
+                                ? systemStatus
+                                    ? isSw
+                                        ? `Ziko tayari · Zilikaguliwa saa ${new Date(systemStatus.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                        : `Ready for field use · Checked ${new Date(systemStatus.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                    : isSw
+                                      ? 'Hali ya kusubiri — bado unaweza kurekodi ukaguzi wa mzinga'
+                                      : 'Standby mode · Tap any tool to run a hive check'
+                                : systemStatus
+                                  ? `Live readiness · Checked ${new Date(systemStatus.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                  : 'Offline / Standby fallback · Zero fabricated telemetry'}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    {/* Vision */}
-                    <button
-                        type="button"
-                        onClick={() => onTabChange('beevision-lab')}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
-                    >
-                        <Camera className="w-3 h-3 text-[#1B9157]" />
-                        <span>Vision:</span>
-                        <span className={systemStatus?.vision?.onnx_deployed ? 'text-[#1B9157] dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
-                            {systemStatus
-                                ? systemStatus.vision.onnx_deployed
-                                    ? `ONNX (${systemStatus.vision.class_count} cls)`
-                                    : 'Standby'
-                                : 'Offline'}
-                        </span>
-                    </button>
+                {isFieldView ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {/* Photo Checks */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('beevision-lab')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Camera className="w-3 h-3 text-[#1B9157]" />
+                            <span className={systemStatus?.vision?.onnx_deployed ? 'text-[#1B9157] dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
+                                {systemStatus
+                                    ? systemStatus.vision.onnx_deployed
+                                        ? isSw
+                                            ? 'Ukaguzi wa Picha Tayari'
+                                            : 'Photo Checks Ready'
+                                        : isSw
+                                          ? 'Ukaguzi wa Picha Unasubiri'
+                                          : 'Photo Checks Standby'
+                                    : isSw
+                                      ? 'Ukaguzi wa Picha Haujaunganishwa'
+                                      : 'Photo Checks Standby'}
+                            </span>
+                        </button>
 
-                    {/* Acoustic */}
-                    <button
-                        type="button"
-                        onClick={() => onTabChange('sound-analysis')}
-                        title={systemStatus?.acoustic?.quarantine_reason || 'BeeSound Edge Acoustic DSP & Pollination PAM'}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
-                    >
-                        <Volume2 className="w-3 h-3 text-amber-600" />
-                        <span>Acoustic:</span>
-                        <span className={systemStatus?.acoustic?.checkpoint_quarantined ? 'text-amber-700 dark:text-amber-300' : 'text-[#1B9157] dark:text-emerald-400'}>
-                            {systemStatus
-                                ? systemStatus.acoustic.checkpoint_quarantined
-                                    ? 'Quarantined · DSP + PAM'
-                                    : systemStatus.acoustic.checkpoint_loaded
-                                      ? 'Model + PAM Active'
-                                      : 'DSP + PAM Ready'
-                                : 'DSP Standby'}
-                        </span>
-                    </button>
+                        {/* Sound Checks */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('sound-analysis')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Volume2 className="w-3 h-3 text-amber-600" />
+                            <span className={systemStatus ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                                {systemStatus
+                                    ? isSw
+                                        ? 'Ukaguzi wa Sauti Tayari'
+                                        : 'Sound Checks Ready'
+                                    : isSw
+                                      ? 'Ukaguzi wa Sauti Unasubiri'
+                                      : 'Sound Checks Standby'}
+                            </span>
+                        </button>
 
-                    {/* Satellite EO */}
-                    <button
-                        type="button"
-                        onClick={() => onTabChange('forage-zones')}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
-                    >
-                        <Satellite className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                        <span>Satellite EO:</span>
-                        <span className={systemStatus?.satellite?.cdse_configured ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
-                            {systemStatus
-                                ? systemStatus.satellite?.cdse_configured
-                                    ? 'CDSE + STAC Live'
-                                    : 'STAC Ready · Awaiting CDSE'
-                                : 'Standby'}
-                        </span>
-                    </button>
+                        {/* Weather & Satellite */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('forage-zones')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Satellite className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                            <span className={systemStatus?.satellite?.cdse_configured ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                                {systemStatus
+                                    ? systemStatus.satellite?.cdse_configured
+                                        ? isSw
+                                            ? 'Hali ya Hewa & Setilaiti Tayari'
+                                            : 'Weather & Satellite Active'
+                                        : isSw
+                                          ? 'Hali ya Hewa Tayari · Setilaiti Inasubiri'
+                                          : 'Weather Active · Satellite Standby'
+                                    : isSw
+                                      ? 'Hali ya Hewa & Setilaiti Zinasubiri'
+                                      : 'Weather Active · Satellite Standby'}
+                            </span>
+                        </button>
 
-                    {/* Ceba Hourly Training */}
-                    <button
-                        type="button"
-                        onClick={() => onTabChange('reports-exports')}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
-                    >
-                        <Brain className="w-3 h-3 text-[#1B9157]" />
-                        <span>Ceba Training:</span>
-                        <span className={systemStatus?.ceba_training?.available ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
-                            {systemStatus?.ceba_training?.available
-                                ? `${systemStatus.ceba_training.hourly_runs_recorded ?? 0} runs (${systemStatus.ceba_training.status || 'active'})`
-                                : 'Standby (0 * * * *)'}
-                        </span>
-                    </button>
+                        {/* Daily AI Updates */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('reports-exports')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Brain className="w-3 h-3 text-[#1B9157]" />
+                            <span className={systemStatus?.ceba_training?.available ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                                {systemStatus?.ceba_training?.available
+                                    ? isSw
+                                        ? 'Taarifa za Kila Siku za AI Tayari'
+                                        : 'Daily AI Updates Active'
+                                    : isSw
+                                      ? 'Taarifa za AI Zinasubiri'
+                                      : 'Daily AI Updates Standby'}
+                            </span>
+                        </button>
 
-                    <button
-                        type="button"
-                        onClick={() => void loadSystemStatus(true)}
-                        disabled={isSystemStatusLoading}
-                        aria-label="Refresh system diagnostics"
-                        title="Refresh system diagnostics"
-                        className="h-7 px-2.5 rounded-full border border-border bg-white dark:bg-card hover:bg-neutral-50 dark:hover:bg-muted text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                    >
-                        <RefreshCw className={cn('w-3 h-3 text-[#1B9157]', isSystemStatusLoading && 'animate-spin')} />
-                        <span>Refresh</span>
-                    </button>
-                </div>
+                        <button
+                            type="button"
+                            onClick={() => void loadSystemStatus(true)}
+                            disabled={isSystemStatusLoading}
+                            aria-label="Refresh readiness checks"
+                            title="Refresh readiness checks"
+                            className="h-7 px-2.5 rounded-full border border-border bg-white dark:bg-card hover:bg-neutral-50 dark:hover:bg-muted text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                            <RefreshCw className={cn('w-3 h-3 text-[#1B9157]', isSystemStatusLoading && 'animate-spin')} />
+                            <span>{isSw ? 'Sasisha' : 'Refresh'}</span>
+                        </button>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {/* Vision */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('beevision-lab')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Camera className="w-3 h-3 text-[#1B9157]" />
+                            <span>Vision:</span>
+                            <span className={systemStatus?.vision?.onnx_deployed ? 'text-[#1B9157] dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
+                                {systemStatus
+                                    ? systemStatus.vision.onnx_deployed
+                                        ? `ONNX (${systemStatus.vision.class_count} cls)`
+                                        : 'Standby'
+                                    : 'Offline'}
+                            </span>
+                        </button>
+
+                        {/* Acoustic */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('sound-analysis')}
+                            title={systemStatus?.acoustic?.quarantine_reason || 'BeeSound Edge Acoustic DSP & Pollination PAM'}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Volume2 className="w-3 h-3 text-amber-600" />
+                            <span>Acoustic:</span>
+                            <span className={systemStatus?.acoustic?.checkpoint_quarantined ? 'text-amber-700 dark:text-amber-300' : 'text-[#1B9157] dark:text-emerald-400'}>
+                                {systemStatus
+                                    ? systemStatus.acoustic.checkpoint_quarantined
+                                        ? 'Quarantined · DSP + PAM'
+                                        : systemStatus.acoustic.checkpoint_loaded
+                                          ? 'Model + PAM Active'
+                                          : 'DSP + PAM Ready'
+                                    : 'DSP Standby'}
+                            </span>
+                        </button>
+
+                        {/* Satellite EO */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('forage-zones')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Satellite className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                            <span>Satellite EO:</span>
+                            <span className={systemStatus?.satellite?.cdse_configured ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                                {systemStatus
+                                    ? systemStatus.satellite?.cdse_configured
+                                        ? 'CDSE + STAC Live'
+                                        : 'STAC Ready · Awaiting CDSE'
+                                    : 'Standby'}
+                            </span>
+                        </button>
+
+                        {/* Ceba Hourly Training */}
+                        <button
+                            type="button"
+                            onClick={() => onTabChange('reports-exports')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            <Brain className="w-3 h-3 text-[#1B9157]" />
+                            <span>Ceba Training:</span>
+                            <span className={systemStatus?.ceba_training?.available ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                                {systemStatus?.ceba_training?.available
+                                    ? `${systemStatus.ceba_training.hourly_runs_recorded ?? 0} runs (${systemStatus.ceba_training.status || 'active'})`
+                                    : 'Standby (0 * * * *)'}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => void loadSystemStatus(true)}
+                            disabled={isSystemStatusLoading}
+                            aria-label="Refresh system diagnostics"
+                            title="Refresh system diagnostics"
+                            className="h-7 px-2.5 rounded-full border border-border bg-white dark:bg-card hover:bg-neutral-50 dark:hover:bg-muted text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                            <RefreshCw className={cn('w-3 h-3 text-[#1B9157]', isSystemStatusLoading && 'animate-spin')} />
+                            <span>Refresh</span>
+                        </button>
+                    </div>
+                )}
             </section>
 
             {/* 4. REAL-TIME MICROCLIMATE WEATHER (8 COLS) + ACTIVE APIARY PROFILE (4 COLS) */}

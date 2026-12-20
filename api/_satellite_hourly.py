@@ -48,6 +48,7 @@ try:
         _require_admin_user,
     )
     from api._security_guards import require_beeyield_user, strict_cors_headers  # noqa: E402
+    from api._action_playbook import build_satellite_forage_playbook  # noqa: E402
 except ImportError:
     from _admin_beeyield import (  # type: ignore # noqa: E402
         _allowed_admin_emails,
@@ -56,6 +57,7 @@ except ImportError:
         _require_admin_user,
     )
     from _security_guards import require_beeyield_user, strict_cors_headers  # type: ignore # noqa: E402
+    from _action_playbook import build_satellite_forage_playbook  # type: ignore # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -897,8 +899,11 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
         cached = _FORAGE_CACHE.get(cache_key)
         if cached and (now - cached["ts"]) < _FORAGE_CACHE_TTL_S:
+            cached_data = dict(cached["data"])
+            if "action_playbook" not in cached_data:
+                cached_data["action_playbook"] = build_satellite_forage_playbook(cached_data)
             return JSONResponse(
-                content=cached["data"],
+                content=cached_data,
                 headers={**cors, "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
             )
 
@@ -935,6 +940,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             "spatial_heatmap": spatial_heatmap,
             "sensors_connected": False,
         }
+        payload["action_playbook"] = build_satellite_forage_playbook(payload)
 
         if len(_FORAGE_CACHE) > 200:
             _FORAGE_CACHE.clear()
