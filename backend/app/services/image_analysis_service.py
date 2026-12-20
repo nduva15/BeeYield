@@ -627,8 +627,30 @@ class ImageAnalysisService:
 
         # 1) Detection (blocked on PRD-01 Tier 3 Rejected frames; never COCO fallback or synthetic boxes)
         detections: List[Dict[str, Any]] = []
+        bee_counter_res = None
         if not optical_gate_rejected and analysis_type_str != "health_only":
             detections = await ImageAnalysisService._detect_bees(image_rgb, confidence_threshold, overlap_threshold)
+            if not detections:
+                try:
+                    from ml.beehealth_ai.beehealth.bee_counter import count_bees_in_frame
+
+                    bee_counter_res = count_bees_in_frame(np.asarray(image_rgb, dtype=np.uint8))
+                    if bee_counter_res.bee_count > 0 and bee_counter_res.candidates:
+                        for idx, cand in enumerate(bee_counter_res.candidates[:200], start=1):
+                            if cand.confidence < max(0.25, float(confidence_threshold) * 0.75):
+                                continue
+                            bx = max(0, int(round(cand.x1_norm * width)))
+                            by = max(0, int(round(cand.y1_norm * height)))
+                            bw = max(1, int(round((cand.x2_norm - cand.x1_norm) * width)))
+                            bh = max(1, int(round((cand.y2_norm - cand.y1_norm) * height)))
+                            detections.append({
+                                "id": idx,
+                                "label": "adult_bee",
+                                "confidence": round(float(cand.confidence), 2),
+                                "bbox": {"x": bx, "y": by, "width": bw, "height": bh},
+                            })
+                except Exception as exc:
+                    logger.debug("Bee counter fallback skipped: %s", exc)
 
         # 1b) In-process BeeHealthAI 6-class ONNX classifier (4-view TTA)
         # Skip classification when PRD-01 optical gate rejected or analysis_type == "detection_only".
@@ -675,6 +697,8 @@ class ImageAnalysisService:
         disease_indicators: List[Dict[str, Any]] = []
         varroa_dets = [d for d in detections if _is_varroa_detection(d)]
         bee_only_count = sum(1 for d in detections if _is_bee_detection(d))
+        if bee_counter_res is not None and bee_counter_res.bee_count > bee_only_count:
+            bee_only_count = int(bee_counter_res.bee_count)
         varroa_count = len(varroa_dets)
         varroa_rate_pct = round((varroa_count / float(bee_only_count)) * 100.0, 2) if bee_only_count > 0 else 0.0
 
@@ -747,6 +771,9 @@ class ImageAnalysisService:
         
         return {
             "bee_count": bee_only_count,
+            "bee_count_method": bee_counter_res.method if bee_counter_res is not None else ("yolo" if detections else None),
+            "bee_count_confidence": bee_counter_res.confidence if bee_counter_res is not None else None,
+            "bee_density_per_dm2": bee_counter_res.bee_density_per_dm2 if bee_counter_res is not None else None,
             "health_score": health_score,
             "health_status": health_status,
             "overall_confidence": overall_confidence,

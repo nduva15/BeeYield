@@ -205,20 +205,28 @@ def _ingest_tsurutana_github(tmp_dir: Path) -> List[SampleEntry]:
     for i in range(1, 7):
         img_url = f"{base}/images/img{i}.jpg"
         lbl_url = f"{base}/test_labels/matching/img{i}.txt"
-        ok, _, reason = check_disk_and_content_length(img_url, tmp_dir)
+        ok, _, reason = check_disk_and_content_length(
+            img_url, tmp_dir, max_bytes=10 * 1024 * 1024, min_free_bytes=32 * 1024 * 1024
+        )
         if not ok:
             print(f"[Ingest] Skip tsurutana img{i}: {reason}")
             continue
         img_path = tmp_dir / f"tsurutana_img{i}.jpg"
         lbl_path = tmp_dir / f"tsurutana_img{i}.txt"
-        if not (_stream_download_bounded(img_url, img_path) and _stream_download_bounded(lbl_url, lbl_path)):
+        if not (
+            _stream_download_bounded(img_url, img_path, max_bytes=10 * 1024 * 1024, min_free_bytes=32 * 1024 * 1024)
+            and _stream_download_bounded(lbl_url, lbl_path, max_bytes=2 * 1024 * 1024, min_free_bytes=32 * 1024 * 1024)
+        ):
             continue
         raw_bytes = img_path.read_bytes()
+        lbl_text = lbl_path.read_text(encoding="utf-8")
+        img_path.unlink(missing_ok=True)
+        lbl_path.unlink(missing_ok=True)
         rgb = np.asarray(Image.open(io.BytesIO(raw_bytes)).convert("RGB"), dtype=np.uint8)
         h, w = rgb.shape[:2]
 
         centers: List[Tuple[float, float]] = []
-        for line in lbl_path.read_text(encoding="utf-8").splitlines():
+        for line in lbl_text.splitlines():
             parts = line.strip().split()
             if len(parts) >= 5:
                 centers.append((float(parts[1]), float(parts[2])))
@@ -565,7 +573,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         tmp_dir = Path(tmp_root.name)
         if shutil.disk_usage(tmp_dir).free < MIN_FREE_DISK_BYTES:
-            raise RuntimeError("Insufficient free disk space (<250 MB) to run training ingestion.")
+            print(
+                f"[DiskGuard] Free space {free_mb_before} MB < 250 MB; "
+                "blocking >10 MB archive downloads and keeping local cache + <5 MB files only."
+            )
         raw_entries.extend(_ingest_tsurutana_github(tmp_dir))
         raw_entries.extend(_ingest_local_beeimage(args.kaggle_dir, max_images=args.max_images_per_source))
         if args.include_zenodo_varroa:

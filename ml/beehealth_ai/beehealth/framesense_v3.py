@@ -543,6 +543,7 @@ class FrameSenseV3Config:
     overlay_max_dim: int = 1280
     overlay_quality: int = 82
     active_learning_band: Tuple[float, float] = (0.35, 0.65)
+    use_bee_counter: bool = False
 
 
 @dataclass
@@ -595,6 +596,9 @@ class FrameSenseV3Result:
     adult_bee_count: int = 0
     bee_coverage_pct: float = 0.0
     bee_boxes: List[Dict[str, Any]] = field(default_factory=list)
+    bee_count_method: Optional[str] = None
+    bee_count_confidence: Optional[float] = None
+    bee_density_per_dm2: Optional[float] = None
 
     # Pass 3 — Issues & Queen Markers
     pass3_status: str = "skipped_mode_a"
@@ -659,6 +663,9 @@ class FrameSenseV3Result:
             "bee_coverage_pct": round(self.bee_coverage_pct, 2),
             "occlusion_mask_area_pct": round(bee_occ_pct, 2),
             "bee_boxes": list(self.bee_boxes),
+            "bee_count_method": self.bee_count_method,
+            "bee_count_confidence": self.bee_count_confidence,
+            "bee_density_per_dm2": self.bee_density_per_dm2,
         }
 
         pass3_payload = {
@@ -821,6 +828,7 @@ class FrameSenseV3Pipeline:
         cell_detector: Optional[DetectorCallback] = None,
         issue_detector: Optional[DetectorCallback] = None,
         clock_fn: Optional[Callable[[], float]] = None,
+        use_bee_counter: Optional[bool] = None,
     ) -> None:
         self.config = config or FrameSenseV3Config()
         self.optical_gate = optical_gate or OpticalQualityGate()
@@ -828,6 +836,12 @@ class FrameSenseV3Pipeline:
         self.cell_detector = cell_detector
         self.issue_detector = issue_detector
         self.clock_fn: Callable[[], float] = clock_fn or time.monotonic
+        self.use_bee_counter: bool = (
+            bool(self.config.use_bee_counter)
+            if use_bee_counter is None
+            else bool(use_bee_counter)
+        )
+        self._last_pass2_meta: Dict[str, Any] = {}
 
     def _run_pass2_bees(
         self,
@@ -835,9 +849,54 @@ class FrameSenseV3Pipeline:
         comb_mask: np.ndarray,
     ) -> Tuple[List[Dict[str, Any]], np.ndarray, float]:
         h, w = raw_rgb.shape[:2]
+        self._last_pass2_meta = {}
         if self.bee_detector is None:
-            empty_mask = np.zeros((h, w), dtype=bool)
-            return [], empty_mask, 0.0
+            if not self.use_bee_counter:
+                empty_mask = np.zeros((h, w), dtype=bool)
+                return [], empty_mask, 0.0
+            try:
+                from .bee_counter import count_bees_in_frame
+
+                bc = count_bees_in_frame(raw_rgb, comb_mask=comb_mask)
+            except Exception:
+                empty_mask = np.zeros((h, w), dtype=bool)
+                return [], empty_mask, 0.0
+            bee_boxes_px = [
+                (c.x1_norm * w, c.y1_norm * h, c.x2_norm * w, c.y2_norm * h)
+                for c in bc.candidates
+            ]
+            bee_records = [
+                {
+                    "class_name": "adult_bee",
+                    "caste": c.caste,
+                    "x1_norm": c.x1_norm,
+                    "y1_norm": c.y1_norm,
+                    "x2_norm": c.x2_norm,
+                    "y2_norm": c.y2_norm,
+                    "bbox_norm": [c.x1_norm, c.y1_norm, c.x2_norm, c.y2_norm],
+                    "confidence": c.confidence,
+                }
+                for c in bc.candidates
+            ]
+            bee_occlusion_mask = compute_bee_occlusion_mask(
+                (h, w),
+                bee_boxes_px,
+                semi_axis_ratio=self.config.bee_ellipse_semi_axis_ratio,
+            )
+            comb_area_px = int(np.sum(comb_mask))
+            occluded_comb_px = int(np.sum(comb_mask & bee_occlusion_mask))
+            bee_coverage_pct = (
+                100.0 * occluded_comb_px / float(max(comb_area_px, 1))
+                if comb_area_px > 0
+                else round(bc.coverage_fraction * 100.0, 2)
+            )
+            self._last_pass2_meta = {
+                "adult_bee_count": max(len(bee_records), int(bc.bee_count)),
+                "method": bc.method,
+                "confidence": bc.confidence,
+                "density_per_dm2": bc.bee_density_per_dm2,
+            }
+            return bee_records, bee_occlusion_mask, bee_coverage_pct
 
         raw_dets = list(self.bee_detector(raw_rgb.copy()) or ())
         bee_boxes_px: List[Tuple[float, float, float, float]] = []
@@ -1368,7 +1427,7 @@ class FrameSenseV3Pipeline:
         timings_ms["pass3_issues"] = max(0.0, (self.clock_fn() - t_p3) * 1000.0)
 
         # Scientific Metrics: COLOSS 95% Wilson Score CI & IPM Tiering
-        adult_bee_count = len(bee_records)
+        adult_bee_count = int(self._last_pass2_meta.get("adult_bee_count", len(bee_records)))
         varroa_count = int(p3["counts"].get("varroa_mite", 0))
         dwv_count = int(p3["counts"].get("deformed_wing_bee", 0))
         varroa_per_100 = (
@@ -1490,6 +1549,9 @@ class FrameSenseV3Pipeline:
             adult_bee_count=adult_bee_count,
             bee_coverage_pct=float(bee_coverage_pct),
             bee_boxes=bee_records,
+            bee_count_method=self._last_pass2_meta.get("method"),
+            bee_count_confidence=self._last_pass2_meta.get("confidence"),
+            bee_density_per_dm2=self._last_pass2_meta.get("density_per_dm2"),
             pass3_status=str(p3["status"]),
             pass3_skipped_reason=p3["skipped_reason"],
             deadline_triggered=bool(p3["deadline_triggered"]),

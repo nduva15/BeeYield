@@ -495,8 +495,8 @@ async def test_optical_gate_remote_422_rejection_stops_overlay(monkeypatch: pyte
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bad_wa_id", ["", "   ", "invalid-wa"])
-async def test_track2_empty_or_invalid_wa_id_returns_ignored_missing_wa_id(bad_wa_id: str) -> None:
+@pytest.mark.parametrize("bad_wa_id", ["", "   ", None])
+async def test_track2_empty_or_missing_wa_id_returns_ignored_missing_wa_id(bad_wa_id: Optional[str]) -> None:
     worker = InboundWorker(client=WhatsAppClient(access_token="", phone_number_id=""))
     res = await worker.handle_event(
         "whatsapp.inbound.image",
@@ -507,7 +507,7 @@ async def test_track2_empty_or_invalid_wa_id_returns_ignored_missing_wa_id(bad_w
 
 @pytest.mark.asyncio
 async def test_track2_unpacks_tuple_and_forwards_occluded_mask_to_renderer() -> None:
-    inbound_jpeg = _encode_jpeg(_make_comb_rgb(1500, 2000, uniform=True))
+    inbound_jpeg = _encode_jpeg(_make_comb_rgb(1500, 2000, uniform=False))
     captured: Dict[str, Any] = {"uploads": [], "messages": []}
     wa_http = _make_wa_http(inbound_jpeg, captured)
     seen_render_kwargs: Dict[str, Any] = {}
@@ -581,7 +581,9 @@ async def test_send_image_ok_false_triggers_text_fallback_and_sets_overlay_sent_
         worker = InboundWorker(
             repo=repo,
             client=wa_client,
-            comb_analyzer=lambda _rgb: FrameSenseResult(comb_found=True, total_cells_detected=40, total_bees=12),
+            comb_analyzer=lambda _rgb: FrameSenseResult(
+                comb_found=True, comb_area_fraction=0.90, total_cells_detected=40, total_bees=12
+            ),
         )
         if entrypoint == "process_event":
             res = await worker.process_event(
@@ -638,7 +640,9 @@ async def test_upload_media_value_error_oversized_triggers_clean_text_fallback(
         worker = InboundWorker(
             repo=repo,
             client=wa_client,
-            comb_analyzer=lambda _rgb: FrameSenseResult(comb_found=True, total_cells_detected=25, total_bees=9),
+            comb_analyzer=lambda _rgb: FrameSenseResult(
+                comb_found=True, comb_area_fraction=0.90, total_cells_detected=25, total_bees=9
+            ),
         )
         if entrypoint == "process_event":
             res = await worker.process_event(

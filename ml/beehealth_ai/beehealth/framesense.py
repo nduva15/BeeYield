@@ -394,7 +394,29 @@ def analyze_frame_sense(
     x1, x2 = int(xs.min()), int(xs.max())
     hue, sat, val = _rgb_to_hsv_np(frame_rgb)
 
-    bees = list(bee_boxes or [])
+    if bee_boxes is None:
+        try:
+            from .bee_counter import count_bees_in_frame
+
+            bee_res = count_bees_in_frame(frame_rgb, comb_mask=comb_mask)
+            bees = [
+                BeeCensusBox(
+                    x1_norm=c.x1_norm,
+                    y1_norm=c.y1_norm,
+                    x2_norm=c.x2_norm,
+                    y2_norm=c.y2_norm,
+                    caste="worker" if c.caste == "adult_bee" else c.caste,
+                    confidence=c.confidence,
+                )
+                for c in bee_res.candidates
+            ]
+            auto_total_bees = max(len(bees), int(bee_res.bee_count))
+        except Exception:
+            bees = []
+            auto_total_bees = 0
+    else:
+        bees = list(bee_boxes)
+        auto_total_bees = len(bees)
     q_cells = list(queen_cells or [])
 
     # Hexagonal cell lattice inside segmented comb
@@ -519,6 +541,8 @@ def analyze_frame_sense(
     workers_cnt = sum(1 for b in bees if b.caste == "worker")
     drones_cnt = sum(1 for b in bees if b.caste == "drone")
     queen_seen = any(b.caste == "queen" for b in bees)
+    if bee_boxes is None and auto_total_bees > len(bees):
+        workers_cnt = max(workers_cnt, auto_total_bees - drones_cnt - (1 if queen_seen else 0))
 
     indicators = {
         "eggs_present": counts["eggs"] > 0,
@@ -556,7 +580,7 @@ def analyze_frame_sense(
         queen_cell_count=q_cell_cnt,
         queen_cup_count=q_cup_cnt,
         bee_boxes=bees,
-        total_bees=len(bees),
+        total_bees=auto_total_bees,
         workers_count=workers_cnt,
         drones_count=drones_cnt,
         queen_detected=queen_seen,
