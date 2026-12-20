@@ -633,11 +633,11 @@ const PollinationServices = () => {
                                     <sup className="text-3xl sm:text-4xl font-bold">+</sup>
                                 </p>
                                 <p className="text-base font-semibold text-neutral-800 mt-2">
-                                    daily data points from 200+ hives
+                                    daily data points from 140+ hives
                                 </p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                202,000+ daily data points from 200+ hives tracked across BeeYield apiaries.
+                                202,000+ daily data points from 140+ hives tracked across BeeYield apiaries.
                             </p>
                         </div>
                     </div>
