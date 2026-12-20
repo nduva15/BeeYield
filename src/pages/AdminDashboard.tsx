@@ -340,27 +340,31 @@ const AdminDashboard: React.FC = () => {
 
     const openFarmerDrawer = React.useCallback((bundle: LinkedFarmerBundle | null) => {
         if (!bundle) return;
-        setSelectedFarmerId(bundle.id);
-        setSelectedFarmerFallback(bundle);
+        startTransition(() => {
+            setSelectedFarmerId(bundle.id);
+            setSelectedFarmerFallback(bundle);
+        });
     }, []);
 
     const openFarmerForEntity = React.useCallback(
         (entity: any) => {
-            const matched = findLinkedFarmerForEntity(entity, linkedFarmerDirectory);
-            if (matched) {
-                setSelectedFarmerId(matched.id);
-                setSelectedFarmerFallback(matched);
-                return;
-            }
-            const fallbackBundle = buildFallbackFarmerBundle(entity, {
-                apiaries,
-                hives,
-                harvests,
-                batches,
-                orders,
+            startTransition(() => {
+                const matched = findLinkedFarmerForEntity(entity, linkedFarmerDirectory);
+                if (matched) {
+                    setSelectedFarmerId(matched.id);
+                    setSelectedFarmerFallback(matched);
+                    return;
+                }
+                const fallbackBundle = buildFallbackFarmerBundle(entity, {
+                    apiaries,
+                    hives,
+                    harvests,
+                    batches,
+                    orders,
+                });
+                setSelectedFarmerId(fallbackBundle.id);
+                setSelectedFarmerFallback(fallbackBundle);
             });
-            setSelectedFarmerId(fallbackBundle.id);
-            setSelectedFarmerFallback(fallbackBundle);
         },
         [linkedFarmerDirectory, apiaries, hives, harvests, batches, orders]
     );
@@ -1931,7 +1935,7 @@ const AdminDashboard: React.FC = () => {
                                                         onClick={() => openFarmerForEntity(ap)}
                                                         className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/30 cursor-pointer transition-colors"
                                                     >
-                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
                                                             <span className="w-5 h-5 rounded-full bg-amber-500/15 text-[#f59e0b] text-xs font-bold flex items-center justify-center shrink-0">
                                                                 {idx + 1}
                                                             </span>

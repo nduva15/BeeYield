@@ -189,7 +189,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
       <div className="relative">
         <button
           type="button"
-          onClick={() => setIsSeasonDropdownOpen((v) => !v)}
+          onClick={() => React.startTransition(() => setIsSeasonDropdownOpen((v) => !v))}
           className="w-full bg-[#FAF4EE] dark:bg-[#1E1B18] border border-[#EFE8DE] dark:border-stone-800 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between text-left shadow-sm hover:border-amber-400 dark:hover:border-amber-600/50 transition-colors select-none group"
         >
           <div className="flex items-center gap-2.5 min-w-0">

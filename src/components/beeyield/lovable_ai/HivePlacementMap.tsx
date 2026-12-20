@@ -86,6 +86,11 @@ import {
 import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 import { getScientificCrop } from "@/lib/pollinationScience";
 import {
+  getLinkedBloomPhenology,
+  subscribeBloomPollinationSync,
+} from "@/lib/bloom-pollination-bridge";
+import { loadFlightObservations } from "@/lib/flightAnomalyEngine";
+import {
   DEFAULT_MOA_FILTERS,
   coerceMoaFilters,
   haversineMeters,
@@ -667,8 +672,69 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
     const versionsTyped = (versionRows || []) as VersionRow[];
     setVersions(versionsTyped);
     setComments((commentRows || []) as AnchoredComment[]);
-    setBlooms((bloomRows || []) as unknown as BloomObservation[]);
-    setFlights((flightRows || []) as unknown as FlightLog[]);
+
+    let resolvedBlooms = (bloomRows || []) as unknown as BloomObservation[];
+    let resolvedFlights = (flightRows || []) as unknown as FlightLog[];
+    // Also surface real observations logged on this device/account when not explicitly bound to run_id
+    if (resolvedBlooms.length === 0 && deviceId) {
+      const { data: deviceBlooms } = await supabase
+        .from("bloom_observations")
+        .select("*")
+        .eq("device_id", deviceId)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (deviceBlooms && deviceBlooms.length > 0) {
+        resolvedBlooms = deviceBlooms as unknown as BloomObservation[];
+      }
+    }
+    if (resolvedBlooms.length === 0) {
+      const linked = getLinkedBloomPhenology();
+      if (linked) {
+        resolvedBlooms = [
+          {
+            id: `linked-bloom-${linked.updatedAt}`,
+            crop: linked.cropName,
+            region: linked.region,
+            observed_on: linked.observedOn,
+            intensity: linked.intensity,
+            bloom_start: linked.bloomStart ?? null,
+            peak_bloom: linked.peakBloom ?? null,
+            bloom_end: linked.bloomEnd ?? null,
+            zone_label: linked.zoneLabel ?? null,
+            anchor_lat: linked.anchorLat ?? null,
+            anchor_lng: linked.anchorLng ?? null,
+            run_id: runId,
+            version_id: null,
+          },
+        ];
+      }
+    }
+    if (resolvedFlights.length === 0 && deviceId) {
+      const mergedFlights = await loadFlightObservations(deviceId, 200);
+      if (mergedFlights.length > 0) {
+        resolvedFlights = mergedFlights.map((item) => ({
+          id: item.id,
+          hive_label: item.hive_label,
+          observed_at: item.observed_at,
+          bees_per_minute: item.bees_per_minute,
+          pollen_loads: item.pollen_loads,
+          flight_distance_m: item.flight_distance_m ?? null,
+          flight_bearing_deg: item.flight_bearing_deg ?? null,
+          flight_path: null,
+          hive_lat: item.hive_lat ?? null,
+          hive_lng: item.hive_lng ?? null,
+          florage_source: item.florage_source ?? null,
+          florage_indicator: null,
+          foraging_zone: item.foraging_zone ?? null,
+          storage_level_pct: null,
+          nutrition_score: null,
+          run_id: runId,
+          version_id: null,
+        }));
+      }
+    }
+    setBlooms(resolvedBlooms);
+    setFlights(resolvedFlights);
 
     const activeVersion = versionId === "current" ? null : versionsTyped.find((row) => row.id === versionId) || null;
     applyLayout((activeVersion?.site_layout || runRow?.site_layout) as SiteLayout | null);
@@ -682,9 +748,78 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
       hydratingFiltersRef.current = false;
     }, 0);
     setFocus(null);
-  }, [applyLayout, cropKey]);
+  }, [applyLayout, cropKey, deviceId]);
 
   useEffect(() => { if (isOpen) loadRuns(); }, [isOpen, loadRuns]);
+
+  // Load real device-scoped bloom & flight logs (Supabase + local Bloom/Flight records) even before selecting a run
+  const loadDeviceFieldRecords = useCallback(async () => {
+    if (!deviceId) return;
+    const [{ data: deviceBlooms }, mergedFlights] = await Promise.all([
+      supabase.from("bloom_observations").select("*").eq("device_id", deviceId).order("created_at", { ascending: false }).limit(100),
+      loadFlightObservations(deviceId, 200),
+    ]);
+    let nextBlooms = (deviceBlooms || []) as unknown as BloomObservation[];
+    if (nextBlooms.length === 0) {
+      const linked = getLinkedBloomPhenology();
+      if (linked) {
+        nextBlooms = [
+          {
+            id: `linked-bloom-${linked.updatedAt}`,
+            crop: linked.cropName,
+            region: linked.region,
+            observed_on: linked.observedOn,
+            intensity: linked.intensity,
+            bloom_start: linked.bloomStart ?? null,
+            peak_bloom: linked.peakBloom ?? null,
+            bloom_end: linked.bloomEnd ?? null,
+            zone_label: linked.zoneLabel ?? null,
+            anchor_lat: linked.anchorLat ?? null,
+            anchor_lng: linked.anchorLng ?? null,
+            run_id: null,
+            version_id: null,
+          },
+        ];
+      }
+    }
+    const nextFlights: FlightLog[] = mergedFlights.map((item) => ({
+      id: item.id,
+      hive_label: item.hive_label,
+      observed_at: item.observed_at,
+      bees_per_minute: item.bees_per_minute,
+      pollen_loads: item.pollen_loads,
+      flight_distance_m: item.flight_distance_m ?? null,
+      flight_bearing_deg: item.flight_bearing_deg ?? null,
+      flight_path: null,
+      hive_lat: item.hive_lat ?? null,
+      hive_lng: item.hive_lng ?? null,
+      florage_source: item.florage_source ?? null,
+      florage_indicator: null,
+      foraging_zone: item.foraging_zone ?? null,
+      storage_level_pct: null,
+      nutrition_score: null,
+      run_id: null,
+      version_id: null,
+    }));
+    setBlooms(nextBlooms);
+    setFlights(nextFlights);
+  }, [deviceId]);
+
+  useEffect(() => {
+    if (!isOpen || savedRunId || !deviceId) return;
+    void loadDeviceFieldRecords();
+  }, [isOpen, savedRunId, deviceId, loadDeviceFieldRecords]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribeBloomPollinationSync(() => {
+      if (savedRunId) {
+        void loadRunContext(savedRunId, selectedVersion);
+      } else {
+        void loadDeviceFieldRecords();
+      }
+    });
+  }, [isOpen, savedRunId, selectedVersion, loadRunContext, loadDeviceFieldRecords]);
 
   useEffect(() => {
     if (!isOpen || !savedRunId) return;
@@ -867,13 +1002,17 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
 
   const filteredBlooms = useMemo(() => {
     const focusPoint = focus?.point || null;
+    const rawCropFilter = (moaFilters.crop ?? "").trim();
+    const targetCrop = rawCropFilter ? normalizeCropLabel(rawCropFilter).toLowerCase() : "";
     return activeBlooms.filter((row) => {
-      const cropMatch = normalizeCropLabel(row.crop).toLowerCase().includes(normalizeCropLabel(moaFilters.crop || cropKey).toLowerCase());
-      const dateMatch = withinDateRange(`${row.observed_on}T00:00:00`, moaFilters.dateFrom, moaFilters.dateTo);
+      const rowCrop = normalizeCropLabel(row.crop || "").toLowerCase();
+      const cropMatch = !targetCrop || rowCrop.includes(targetCrop) || targetCrop.includes(rowCrop);
+      const dateStr = row.observed_on ? `${row.observed_on}T00:00:00` : row.bloom_start ? `${row.bloom_start}T00:00:00` : "";
+      const dateMatch = !dateStr || withinDateRange(dateStr, moaFilters.dateFrom, moaFilters.dateTo);
       const anchor = row.anchor_lat != null && row.anchor_lng != null ? { lat: row.anchor_lat, lng: row.anchor_lng } : null;
       return cropMatch && dateMatch && locationMatches(focusPoint, anchor);
     });
-  }, [activeBlooms, moaFilters, cropKey, focus, locationMatches]);
+  }, [activeBlooms, moaFilters, focus, locationMatches]);
 
   const filteredFlights = useMemo(() => {
     const focusPoint = focus?.point || null;
@@ -1953,7 +2092,25 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
             {moaFilters.showBloom && (
               <Panel icon={<Flower2 className="w-4 h-4 text-honey" />} title="Bloom panel">
                 {filteredBlooms.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No bloom observations match the selected run version, date range, and map focus.</p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {blooms.length === 0
+                        ? "No bloom observations logged yet. Save a real field observation in Bloom Phenology to map floral peaks here."
+                        : `No bloom observations match the active crop, date range, or map focus (${blooms.length} logged).`}
+                    </p>
+                    {blooms.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoaFilters((prev) => ({ ...prev, crop: "", dateFrom: "", dateTo: "" }));
+                          setFocus(null);
+                        }}
+                        className="text-xs font-medium text-honey hover:underline cursor-pointer"
+                      >
+                        Reset filters
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   filteredBlooms.slice(0, 6).map((row) => (
                     <div key={row.id} className="p-3 rounded-lg border border-border bg-muted/20">
@@ -1969,7 +2126,25 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
             {moaFilters.showFlight && (
               <Panel icon={<Plane className="w-4 h-4 text-honey" />} title="Bee-flight panel">
                 {filteredFlights.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No flight logs match the selected run version, date range, and map focus.</p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {flights.length === 0
+                        ? "No bee-flight logs recorded yet. Log a flight count in Bee Flight Tracker or connect an IoT sensor to map flight corridors."
+                        : `No flight logs match the active date range or map focus (${flights.length} logged).`}
+                    </p>
+                    {flights.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoaFilters((prev) => ({ ...prev, dateFrom: "", dateTo: "" }));
+                          setFocus(null);
+                        }}
+                        className="text-xs font-medium text-honey hover:underline cursor-pointer"
+                      >
+                        Reset filters
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   filteredFlights.slice(0, 6).map((row) => (
                     <div key={row.id} className="p-3 rounded-lg border border-border bg-muted/20">

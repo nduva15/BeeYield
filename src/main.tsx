@@ -193,16 +193,31 @@ const AnalyticsTracker = () => {
     const { trackPageView } = useAnalytics();
 
     useEffect(() => {
+        let routeTitle: string | undefined;
+        let safeSearch = '';
         try {
-            ensureFavicons();
             const hasMalformedPercentEncoding = /%(?![0-9A-Fa-f]{2})/.test(location.search);
-            const safeSearch = hasMalformedPercentEncoding ? '' : location.search;
-            const routeTitle = ROUTE_TITLES[location.pathname];
+            safeSearch = hasMalformedPercentEncoding ? '' : location.search;
+            routeTitle = ROUTE_TITLES[location.pathname];
             if (routeTitle) document.title = routeTitle;
-            trackPageView(location.pathname + safeSearch, routeTitle || document.title);
         } catch (e) {
-            console.warn('[Analytics] Failed to track page view:', e);
+            console.warn('[Analytics] Failed to prepare route metadata:', e);
         }
+
+        const report = () => {
+            try {
+                trackPageView(location.pathname + safeSearch, routeTitle || document.title);
+            } catch (e) {
+                console.warn('[Analytics] Failed to track page view:', e);
+            }
+        };
+
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+            const idleId = window.requestIdleCallback(report, { timeout: 2000 });
+            return () => window.cancelIdleCallback(idleId);
+        }
+        const timerId = window.setTimeout(report, 0);
+        return () => window.clearTimeout(timerId);
     }, [location, trackPageView]);
 
     return null;

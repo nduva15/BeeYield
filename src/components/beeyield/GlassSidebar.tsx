@@ -34,6 +34,40 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
     const fullName = userMetadata.first_name || userMetadata.full_name || user?.email?.split('@')[0] || 'User';
     const avatarUrl = userMetadata.avatar_url;
 
+    const rafRef = React.useRef<number | null>(null);
+    const timerRef = React.useRef<number | null>(null);
+
+    React.useEffect(() => () => {
+        if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+        if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    }, []);
+
+    const handleTabSelect = React.useCallback((tabId: string) => {
+        if (rafRef.current !== null) {
+            window.cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+        if (timerRef.current !== null) {
+            window.clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+        const run = () => {
+            timerRef.current = null;
+            React.startTransition(() => {
+                onTabChange(tabId);
+                onMobileClose?.();
+            });
+        };
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            rafRef.current = window.requestAnimationFrame(() => {
+                rafRef.current = null;
+                timerRef.current = window.setTimeout(run, 0);
+            });
+        } else {
+            timerRef.current = window.setTimeout(run, 0);
+        }
+    }, [onMobileClose, onTabChange]);
+
     const toggleFolder = (id: string, e?: React.MouseEvent) => {
         if (e) e.stopPropagation();
         setExpandedFolders(prev =>
@@ -61,7 +95,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 {/* Brand Header with Close on Mobile */}
                 <div className="h-16 flex items-center justify-between px-4 border-b border-border/60 bg-card/40">
                     <button
-                        onClick={() => { onTabChange('home'); onMobileClose?.(); }}
+                        onClick={() => handleTabSelect('home')}
                         className="flex items-center gap-3 text-left group transition-colors flex-1 min-w-0"
                     >
                         <div className="w-9 h-9 flex items-center justify-center flex-shrink-0 bg-[#F4D03F]/10 rounded-xl border border-[#F4D03F]/30 p-1.5 transition-all group-hover:scale-105 shadow-sm">
@@ -86,8 +120,8 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 {/* User Profile Summary - Matching Harvests Page Card Style */}
                 <div className="p-3 border-b border-border/60 bg-muted/20">
                     <button 
-                      onClick={() => { onTabChange('settings'); onMobileClose?.(); }}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-border/70 bg-card hover:border-[#F4D03F]/40 transition-all shadow-sm group text-left"
+                      onClick={() => handleTabSelect('settings')}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-border/70 bg-card hover:border-[#F4D03F]/40 transition-colors shadow-sm group text-left"
                     >
                         <div className="w-10 h-10 rounded-xl bg-[#F4D03F]/10 border border-[#F4D03F]/30 flex-shrink-0 flex items-center justify-center overflow-hidden shadow-sm group-hover:border-[#F4D03F] transition-colors">
                             {avatarUrl ? (
@@ -191,15 +225,15 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                                                                     return (
                                                                         <button
                                                                             key={subItem.id}
-                                                                            onClick={() => { onTabChange(subItem.id); onMobileClose?.(); }}
+                                                                            onClick={() => handleTabSelect(subItem.id)}
                                                                             className={cn(
-                                                                                "w-full text-left p-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between group/sub border my-0.5 shadow-xs",
+                                                                                "w-full text-left p-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-between group/sub border my-0.5 shadow-xs",
                                                                                 isSubActive
                                                                                     ? "bg-amber-50 border-amber-300 text-neutral-950 font-bold shadow-sm"
                                                                                     : "bg-white border-neutral-200/80 text-neutral-800 hover:text-neutral-950 hover:bg-neutral-50 hover:border-amber-300/80"
                                                                             )}
                                                                         >
-                                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                            <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
                                                                                 <div className={cn(
                                                                                     "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-all shadow-xs",
                                                                                     isSubActive
@@ -225,15 +259,15 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                                                 return (
                                                     <button
                                                         key={sub.id}
-                                                        onClick={() => { onTabChange(sub.id); onMobileClose?.(); }}
+                                                        onClick={() => handleTabSelect(sub.id)}
                                                         className={cn(
-                                                            "w-full text-left p-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between group/sub border my-0.5 shadow-xs",
+                                                            "w-full text-left p-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-between group/sub border my-0.5 shadow-xs",
                                                             isSubActive
                                                                 ? "bg-amber-50 border-amber-300 text-neutral-950 font-bold shadow-sm"
                                                                 : "bg-white border-neutral-200/80 text-neutral-800 hover:text-neutral-950 hover:bg-neutral-50 hover:border-amber-300/80"
                                                         )}
                                                     >
-                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
                                                             <div className={cn(
                                                                 "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-all shadow-xs",
                                                                 isSubActive

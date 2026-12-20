@@ -105,6 +105,17 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const [alerts, setAlerts] = React.useState<SensorAlert[]>([]);
   const [dropdownQuery, setDropdownQuery] = React.useState("");
   const [dropdownOpen, setDropdownOpen] = React.useState(false);
+  const [langMenuOpen, setLangMenuOpen] = React.useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
+  const handleDropdownOpenChange = React.useCallback((open: boolean) => {
+    React.startTransition(() => setDropdownOpen(open));
+  }, []);
+  const handleLangMenuOpenChange = React.useCallback((open: boolean) => {
+    React.startTransition(() => setLangMenuOpen(open));
+  }, []);
+  const handleProfileMenuOpenChange = React.useCallback((open: boolean) => {
+    React.startTransition(() => setProfileMenuOpen(open));
+  }, []);
   const [scrolled, setScrolled] = React.useState(false);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = React.useState(false);
   const [isPreferencesModalOpen, setIsPreferencesModalOpen] = React.useState(false);
@@ -367,19 +378,19 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         )}
 
         {/* Directory Views Dropdown - Compact on phone so all right icons stay visible */}
-        <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
+        <DropdownMenu modal={false} open={dropdownOpen} onOpenChange={handleDropdownOpenChange}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-1.5 sm:gap-2.5 h-9 sm:h-10 px-2 sm:px-3.5 min-w-0 max-w-full bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl transition-all group outline-none shadow-xs text-stone-900 dark:text-white active:scale-95 touch-manipulation cursor-pointer"
+              className="flex items-center gap-1.5 sm:gap-2.5 h-9 sm:h-10 px-2 sm:px-3.5 min-w-0 max-w-full bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl transition-colors group outline-none shadow-xs text-stone-900 dark:text-white active:scale-95 touch-manipulation cursor-pointer"
               title="Ceba AI Tools & Views Directory"
               aria-label="Ceba AI Tools & Views Directory"
             >
-              <div className="w-6 h-6 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 pointer-events-none">
                 <CurrentIcon className="w-3.5 h-3.5" />
               </div>
-              <span className="text-xs sm:text-sm font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-1 sm:gap-1.5 leading-none min-w-0">
-                <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[180px] pointer-events-none select-none">
+              <span className="text-xs sm:text-sm font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-1 sm:gap-1.5 leading-none min-w-0 pointer-events-none">
+                <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[180px] select-none">
                   {currentLabel}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 group-data-[state=open]:rotate-180 transition-transform duration-200 shrink-0" />
@@ -390,7 +401,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             align="start"
             sideOffset={8}
             collisionPadding={8}
-            className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-2xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-2xl text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 touch-pan-y"
+            className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-2xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white dark:bg-[#181512] text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 touch-pan-y"
           >
             {/* Search tools input */}
             <div className="p-1 mb-2.5 border-b border-stone-100 dark:border-stone-800/80">
@@ -549,7 +560,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </div>
 
         {/* Quick Language Switcher: English / Kiswahili / Suomi (Finnish) */}
-        <DropdownMenu>
+        <DropdownMenu modal={false} open={langMenuOpen} onOpenChange={handleLangMenuOpenChange}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -658,20 +669,21 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         />
 
         {/* Profile Avatar Dropdown (Ultra-Polished Premium UI/UX) */}
-        <DropdownMenu>
+        <DropdownMenu modal={false} open={profileMenuOpen} onOpenChange={handleProfileMenuOpenChange}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               className="flex items-center gap-1 sm:gap-2.5 h-9 sm:h-10 pl-1 pr-1.5 sm:pl-1.5 sm:pr-3 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl transition-colors group shadow-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-amber-500/30 touch-manipulation cursor-pointer"
               aria-label="User profile and account settings"
             >
-              <div className="relative">
+              <div className="relative pointer-events-none select-none">
                 <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-400 p-[1.5px] flex items-center justify-center flex-shrink-0 overflow-hidden group-hover:scale-105 transition-transform shadow-xs">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
                       alt={userName}
-                      className="w-full h-full object-cover rounded-[10px]"
+                      decoding="async"
+                      className="w-full h-full object-cover rounded-[10px] pointer-events-none select-none"
                     />
                   ) : (
                     <div className="w-full h-full rounded-[10px] flex items-center justify-center bg-amber-500 text-white font-bold text-xs">
@@ -679,12 +691,12 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     </div>
                   )}
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1.5 ring-white dark:ring-stone-900 animate-pulse" />
+                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1.5 ring-white dark:ring-stone-900" />
               </div>
               <span className="hidden md:block text-xs font-bold text-stone-800 dark:text-stone-200 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors truncate max-w-[100px] pointer-events-none select-none">
                 {userName}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 group-data-[state=open]:rotate-180 transition-transform duration-200 shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 group-data-[state=open]:rotate-180 transition-transform duration-200 shrink-0 pointer-events-none" />
             </button>
           </DropdownMenuTrigger>
 
@@ -692,7 +704,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             align="end"
             sideOffset={8}
             collisionPadding={8}
-            className="w-[min(calc(100vw-16px),320px)] rounded-2xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
+            className="w-[min(calc(100vw-16px),320px)] rounded-2xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white dark:bg-[#181512] text-stone-900 dark:text-stone-100 z-[120] ring-1 ring-black/5 dark:ring-white/5"
           >
             {/* User Identity Header Card */}
             <div className="p-3 mb-2 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 dark:border-amber-500/15">
@@ -713,6 +725,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       <img
                         src={avatarUrl}
                         alt={userName}
+                        decoding="async"
                         className="w-full h-full rounded-[14px] object-cover"
                       />
                     ) : (

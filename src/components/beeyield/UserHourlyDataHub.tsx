@@ -734,7 +734,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                     >
                       <button
                         type="button"
-                        onClick={() => setExpandedHourIdx(isOpen ? null : idx)}
+                        onClick={() => React.startTransition(() => setExpandedHourIdx(isOpen ? null : idx))}
                         className="w-full px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-muted/40 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">

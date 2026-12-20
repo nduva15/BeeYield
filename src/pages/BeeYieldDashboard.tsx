@@ -180,7 +180,18 @@ const BeeYieldDashboard: React.FC = () => {
         return 'harvest';
     }, [authLoading, loading, effectiveUser, effectiveEmail, hasCompletedOnboarding, apiaries.length, hives.length, pendingOnboarding]);
 
+    const activeTabRef = React.useRef(activeTab);
+    const urlSyncTimerRef = React.useRef<number | null>(null);
+
+    React.useEffect(() => () => {
+        if (urlSyncTimerRef.current !== null) {
+            window.clearTimeout(urlSyncTimerRef.current);
+            urlSyncTimerRef.current = null;
+        }
+    }, []);
+
     React.useEffect(() => {
+        activeTabRef.current = activeTab;
         const tabTitle = activeTab === 'home' ? 'BeeYield Dashboard | BeeYield' : `BeeYield Dashboard — ${activeTab} | BeeYield`;
         document.title = tabTitle;
         const report = () => {
@@ -197,6 +208,7 @@ const BeeYieldDashboard: React.FC = () => {
 
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
         const canonical = resolveCanonicalTab(tab);
+        activeTabRef.current = canonical;
         React.startTransition(() => {
             if (canonical === 'assistant' && message) {
                 setAiInitialMessage(message);
@@ -207,21 +219,29 @@ const BeeYieldDashboard: React.FC = () => {
                 setViewParams((prev) => (prev === null ? prev : null));
             }
             setActiveTab(canonical);
-            setSearchParams(
-                (prev) => {
-                    const next = new URLSearchParams(prev);
-                    if (canonical === 'home') {
-                        next.delete('tab');
-                    } else {
-                        next.set('tab', canonical);
-                    }
-                    next.delete('message');
-                    next.delete('action');
-                    return next;
-                },
-                { replace: false },
-            );
         });
+        if (urlSyncTimerRef.current !== null) {
+            window.clearTimeout(urlSyncTimerRef.current);
+        }
+        urlSyncTimerRef.current = window.setTimeout(() => {
+            urlSyncTimerRef.current = null;
+            React.startTransition(() => {
+                setSearchParams(
+                    (prev) => {
+                        const next = new URLSearchParams(prev);
+                        if (canonical === 'home') {
+                            next.delete('tab');
+                        } else {
+                            next.set('tab', canonical);
+                        }
+                        next.delete('message');
+                        next.delete('action');
+                        return next;
+                    },
+                    { replace: false },
+                );
+            });
+        }, 60);
     }, [setSearchParams]);
 
     const handleLogout = React.useCallback(async () => {
@@ -237,6 +257,10 @@ const BeeYieldDashboard: React.FC = () => {
         const message = searchParams.get('message');
         const action = searchParams.get('action');
         const resolved = tab ? resolveCanonicalTab(tab) : (isDirectAiRoute ? 'assistant' : 'home');
+        if (resolved === activeTabRef.current && !message && !action) {
+            return;
+        }
+        activeTabRef.current = resolved;
         React.startTransition(() => {
             setActiveTab((prev) => (prev === resolved ? prev : resolved));
             if (message || action) {

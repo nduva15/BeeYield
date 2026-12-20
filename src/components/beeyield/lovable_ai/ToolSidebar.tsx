@@ -34,7 +34,7 @@ const ToolSidebarButton = memo(function ToolSidebarButton({
           : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
       )}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
         <item.icon className={cn("w-4 h-4 flex-shrink-0", isActive ? "text-[#f59e0b]" : "text-[#f59e0b]/80")} />
         <span className="truncate pointer-events-none select-none">{item.label}</span>
       </div>
@@ -58,7 +58,8 @@ const ToolSidebar = memo(function ToolSidebar({
 }) {
   const [query, setQuery] = useState("");
   const pendingElRef = useRef<HTMLButtonElement | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const cancelPendingNav = useCallback(() => {
@@ -66,9 +67,13 @@ const ToolSidebar = memo(function ToolSidebar({
       pendingElRef.current.removeAttribute("data-pending-active");
       pendingElRef.current = null;
     }
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+    if (raf1Ref.current !== null) {
+      window.cancelAnimationFrame(raf1Ref.current);
+      raf1Ref.current = null;
+    }
+    if (raf2Ref.current !== null) {
+      window.cancelAnimationFrame(raf2Ref.current);
+      raf2Ref.current = null;
     }
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
@@ -118,9 +123,12 @@ const ToolSidebar = memo(function ToolSidebar({
         });
       };
       if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-        rafRef.current = window.requestAnimationFrame(() => {
-          rafRef.current = null;
-          timerRef.current = window.setTimeout(runTransition, 0);
+        raf1Ref.current = window.requestAnimationFrame(() => {
+          raf1Ref.current = null;
+          raf2Ref.current = window.requestAnimationFrame(() => {
+            raf2Ref.current = null;
+            timerRef.current = window.setTimeout(runTransition, 0);
+          });
         });
       } else {
         timerRef.current = window.setTimeout(runTransition, 0);

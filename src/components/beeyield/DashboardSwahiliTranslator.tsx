@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { translateToSwahili } from "@/lib/swahiliDictionary";
 
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA"]);
 const TRANSLATABLE_ATTRS = ["placeholder", "title", "aria-label"] as const;
@@ -39,6 +38,8 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
   const originalAttrMap = useRef<WeakMap<Element, Record<string, string>>>(new WeakMap());
   const lastWrittenTextMap = useRef<WeakMap<Text, string>>(new WeakMap());
   const lastWrittenAttrMap = useRef<WeakMap<Element, Record<string, string>>>(new WeakMap());
+  const hasTranslatedRef = useRef(false);
+  const translatorRef = useRef<((text: string) => string) | null>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -58,6 +59,11 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       return false;
     };
 
+    const translateText = (text: string) => {
+      const fn = translatorRef.current;
+      return fn ? fn(text) : text;
+    };
+
     const processTextNode = (node: Text, toSwahili: boolean) => {
       if (shouldSkipElement(node.parentElement)) return;
       const current = node.nodeValue ?? "";
@@ -74,7 +80,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
         if (storedOriginal === undefined) {
           originalTextMap.current.set(node, current);
         }
-        const translated = translateToSwahili(sourceText);
+        const translated = translateText(sourceText);
         if (translated !== current) {
           lastWrittenTextMap.current.set(node, translated);
           node.nodeValue = translated;
@@ -113,7 +119,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
           if (saved[attr] === undefined) {
             saved[attr] = val;
           }
-          const translated = translateToSwahili(saved[attr]);
+          const translated = translateText(saved[attr]);
           if (translated !== val) {
             written[attr] = translated;
             el.setAttribute(attr, translated);
@@ -162,16 +168,20 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       });
     };
 
-    // Initial pass on dashboard root + any active portals/toasters in document.body
-    walkSubtree(root, isSwahili);
-    walkPortals(isSwahili);
-
     if (!isSwahili) {
+      if (hasTranslatedRef.current) {
+        walkSubtree(root, false);
+        walkPortals(false);
+        hasTranslatedRef.current = false;
+      }
       return;
     }
 
+    let cancelled = false;
     let rafId = 0;
     let timerId = 0;
+    let observer: MutationObserver | null = null;
+    let bodyObserver: MutationObserver | null = null;
     const pendingNodes = new Set<Node>();
     let activeQueue: Node[] = [];
     let activeWalker: TreeWalker | null = null;
@@ -196,13 +206,14 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     };
 
     const scheduleNextChunk = () => {
-      if (!rafId && !timerId) {
+      if (!cancelled && !rafId && !timerId) {
         timerId = window.setTimeout(flush, 0);
       }
     };
 
     const flush = () => {
       timerId = 0;
+      if (cancelled) return;
       enqueueUniqueNodes();
       const start = performance.now();
 
@@ -242,54 +253,76 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     };
 
     const schedule = (node: Node) => {
+      if (cancelled) return;
       pendingNodes.add(node);
       if (!rafId && !timerId) {
         // Yield past the paint frame so DOM translation never stalls interaction INP
         rafId = window.requestAnimationFrame(() => {
           rafId = 0;
+          if (cancelled) return;
           timerId = window.setTimeout(flush, 0);
         });
       }
     };
 
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach((n) => schedule(n));
-        } else if (m.type === "characterData" && m.target) {
-          schedule(m.target);
-        } else if (m.type === "attributes" && m.target) {
-          schedule(m.target);
+    const startSwahiliTranslation = async () => {
+      if (!translatorRef.current) {
+        const mod = await import("@/lib/swahiliDictionary");
+        if (cancelled) return;
+        translatorRef.current = mod.translateToSwahili;
+      }
+      if (cancelled) return;
+      hasTranslatedRef.current = true;
+
+      schedule(root);
+      document.querySelectorAll(PORTAL_SELECTOR).forEach((el) => {
+        if (!root.contains(el)) {
+          schedule(el);
         }
-      }
-    });
+      });
 
-    observer.observe(root, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: [...TRANSLATABLE_ATTRS],
-    });
-
-    // Observe Radix dropdown/dialog/tooltip portals and Sonner toasts appended to document.body
-    const bodyObserver = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        m.addedNodes.forEach((n) => {
-          if (n.nodeType !== Node.ELEMENT_NODE) return;
-          const el = n as Element;
-          if (root.contains(el)) return;
-          if (el.matches(PORTAL_SELECTOR) || el.querySelector(PORTAL_SELECTOR)) {
-            schedule(el);
+      observer = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === "childList") {
+            m.addedNodes.forEach((n) => schedule(n));
+          } else if (m.type === "characterData" && m.target) {
+            schedule(m.target);
+          } else if (m.type === "attributes" && m.target) {
+            schedule(m.target);
           }
-        });
-      }
-    });
-    bodyObserver.observe(document.body, { childList: true, subtree: true });
+        }
+      });
+
+      observer.observe(root, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [...TRANSLATABLE_ATTRS],
+      });
+
+      // Observe Radix dropdown/dialog/tooltip portals and Sonner toasts appended to document.body
+      bodyObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          m.addedNodes.forEach((n) => {
+            if (n.nodeType !== Node.ELEMENT_NODE) return;
+            const el = n as Element;
+            if (root.contains(el)) return;
+            if (el.matches(PORTAL_SELECTOR) || el.querySelector(PORTAL_SELECTOR)) {
+              schedule(el);
+            }
+          });
+        }
+      });
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    };
+
+    void startSwahiliTranslation();
 
     return () => {
-      observer.disconnect();
-      bodyObserver.disconnect();
+      cancelled = true;
+      observer?.disconnect();
+      bodyObserver?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
       if (timerId) window.clearTimeout(timerId);
     };

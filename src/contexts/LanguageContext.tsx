@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState, ReactNode } from 'react';
 import { translations, LanguageCode } from '@/lib/translations';
 
 interface LanguageContextType {
@@ -21,17 +21,19 @@ const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         }
     }, [language]);
 
-    const updateLanguage = (lang: LanguageCode) => {
+    const updateLanguage = useCallback((lang: LanguageCode) => {
         setLanguage(lang);
         localStorage.setItem('language', lang);
-    };
+    }, []);
 
-    const t = (key: string) => {
+    const t = useCallback((key: string) => {
         return translations[language]?.[key] || translations.EN[key] || key;
-    };
+    }, [language]);
+
+    const value = useMemo(() => ({ language, setLanguage: updateLanguage, t }), [language, updateLanguage, t]);
 
     return (
-        <LanguageContext.Provider value={{ language, setLanguage: updateLanguage, t }}>
+        <LanguageContext.Provider value={value}>
             {children}
         </LanguageContext.Provider>
     );

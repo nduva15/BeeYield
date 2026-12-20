@@ -50,6 +50,10 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
     const activeUser = cebaUser || user || beeyieldUser;
 
     const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const handleProfileMenuOpenChange = React.useCallback((open: boolean) => {
+        React.startTransition(() => setProfileMenuOpen(open));
+    }, []);
     const [dropdownQuery, setDropdownQuery] = useState('');
 
     const displayName =
@@ -144,7 +148,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                     </button>
                 )}
 
-                <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
+                <DropdownMenu modal={false} open={dropdownOpen} onOpenChange={setDropdownOpen}>
                     <DropdownMenuTrigger asChild>
                         <button
                             type="button"
@@ -271,20 +275,21 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                 </button>
 
                 {/* Profile Avatar Dropdown — matches DashboardHeader 1:1 */}
-                <DropdownMenu modal={false}>
+                <DropdownMenu modal={false} open={profileMenuOpen} onOpenChange={handleProfileMenuOpenChange}>
                     <DropdownMenuTrigger asChild>
                         <button
                             type="button"
                             className="flex items-center gap-2 sm:gap-2.5 h-10 pl-1.5 pr-2.5 sm:pr-3 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-2xl transition-colors group shadow-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-amber-500/30 touch-manipulation cursor-pointer"
                             aria-label="Admin profile and account settings"
                         >
-                            <div className="relative">
+                            <div className="relative pointer-events-none select-none">
                                 <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-400 p-[1.5px] flex items-center justify-center flex-shrink-0 overflow-hidden group-hover:scale-105 transition-transform shadow-xs">
                                     {avatarUrl ? (
                                         <img
                                             src={avatarUrl}
                                             alt={displayName}
-                                            className="w-full h-full object-cover rounded-[10px]"
+                                            decoding="async"
+                                            className="w-full h-full object-cover rounded-[10px] pointer-events-none select-none"
                                         />
                                     ) : (
                                         <div className="w-full h-full rounded-[10px] bg-amber-500 flex items-center justify-center text-white font-bold text-[11px]">
@@ -294,16 +299,16 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                 </div>
                                 <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-stone-900" />
                             </div>
-                            <span className="text-xs font-bold text-stone-900 dark:text-white hidden md:inline max-w-[130px] truncate">
+                            <span className="text-xs font-bold text-stone-900 dark:text-white hidden md:inline max-w-[130px] truncate pointer-events-none select-none">
                                 {displayName}
                             </span>
-                            <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 transition-colors hidden sm:block shrink-0" />
+                            <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 transition-colors hidden sm:block shrink-0 pointer-events-none" />
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         align="end"
                         sideOffset={8}
-                        className="w-72 rounded-3xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-50 animate-in fade-in-0 zoom-in-95 ring-1 ring-black/5 dark:ring-white/5"
+                        className="w-72 rounded-3xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white dark:bg-[#181512] text-stone-900 dark:text-stone-100 z-50 ring-1 ring-black/5 dark:ring-white/5"
                     >
                         <div className="px-3 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/10 rounded-2xl mb-2 border border-amber-500/20">
                             <div className="flex items-center gap-3">
