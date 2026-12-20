@@ -22,8 +22,14 @@ const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     }, [language]);
 
     const updateLanguage = useCallback((lang: LanguageCode) => {
-        setLanguage(lang);
-        localStorage.setItem('language', lang);
+        try {
+            localStorage.setItem('language', lang);
+        } catch {
+            // ignore storage errors
+        }
+        React.startTransition(() => {
+            setLanguage((prev) => (prev === lang ? prev : lang));
+        });
     }, []);
 
     const t = useCallback((key: string) => {

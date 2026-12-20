@@ -138,43 +138,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       }
     };
 
-    const walkSubtree = (container: Node, toSwahili: boolean) => {
-      if (container.nodeType === Node.TEXT_NODE) {
-        processTextNode(container as Text, toSwahili);
-        return;
-      }
-      if (container.nodeType === Node.ELEMENT_NODE) {
-        processElementAttrs(container as Element, toSwahili);
-      }
-      const walker = document.createTreeWalker(
-        container,
-        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
-      );
-      let node = walker.nextNode();
-      while (node) {
-        if (node.nodeType === Node.TEXT_NODE) {
-          processTextNode(node as Text, toSwahili);
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          processElementAttrs(node as Element, toSwahili);
-        }
-        node = walker.nextNode();
-      }
-    };
-
-    const walkPortals = (toSwahili: boolean) => {
-      document.querySelectorAll(PORTAL_SELECTOR).forEach((el) => {
-        if (!root.contains(el)) {
-          walkSubtree(el, toSwahili);
-        }
-      });
-    };
-
-    if (!isSwahili) {
-      if (hasTranslatedRef.current) {
-        walkSubtree(root, false);
-        walkPortals(false);
-        hasTranslatedRef.current = false;
-      }
+    if (!isSwahili && !hasTranslatedRef.current) {
       return;
     }
 
@@ -224,11 +188,11 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
           if (!nextRoot) break;
           if (!nextRoot.isConnected) continue;
           if (nextRoot.nodeType === Node.TEXT_NODE) {
-            processTextNode(nextRoot as Text, true);
+            processTextNode(nextRoot as Text, isSwahili);
             continue;
           }
           if (nextRoot.nodeType === Node.ELEMENT_NODE) {
-            processElementAttrs(nextRoot as Element, true);
+            processElementAttrs(nextRoot as Element, isSwahili);
           }
           activeWalker = document.createTreeWalker(
             nextRoot,
@@ -242,14 +206,16 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
           continue;
         }
         if (node.nodeType === Node.TEXT_NODE) {
-          processTextNode(node as Text, true);
+          processTextNode(node as Text, isSwahili);
         } else if (node.nodeType === Node.ELEMENT_NODE) {
-          processElementAttrs(node as Element, true);
+          processElementAttrs(node as Element, isSwahili);
         }
       }
 
       if (activeWalker || activeQueue.length > 0 || pendingNodes.size > 0) {
         scheduleNextChunk();
+      } else if (!isSwahili) {
+        hasTranslatedRef.current = false;
       }
     };
 
@@ -267,7 +233,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       if (cancelled || isInsideLeafletGraphicsPane(node)) return;
       pendingNodes.add(node);
       if (!rafId && !timerId) {
-        // Yield past the paint frame so DOM translation never stalls interaction INP
+        // Yield past the paint frame so DOM translation/restore never stalls interaction INP
         rafId = window.requestAnimationFrame(() => {
           rafId = 0;
           if (cancelled) return;
@@ -275,6 +241,21 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
         });
       }
     };
+
+    if (!isSwahili) {
+      // Restore English originals asynchronously in 10ms chunks instead of blocking the click frame
+      schedule(root);
+      document.querySelectorAll(PORTAL_SELECTOR).forEach((el) => {
+        if (!root.contains(el)) {
+          schedule(el);
+        }
+      });
+      return () => {
+        cancelled = true;
+        if (rafId) window.cancelAnimationFrame(rafId);
+        if (timerId) window.clearTimeout(timerId);
+      };
+    }
 
     const startSwahiliTranslation = async () => {
       if (!translatorRef.current) {

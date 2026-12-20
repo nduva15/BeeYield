@@ -116,6 +116,18 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const handleProfileMenuOpenChange = React.useCallback((open: boolean) => {
     React.startTransition(() => setProfileMenuOpen(open));
   }, []);
+  const handleLanguageSwitch = React.useCallback(
+    (code: "EN" | "SW" | "FI", toastMsg?: string) => {
+      if (code === language) return;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          setLanguage(code);
+          if (toastMsg) toast.success(toastMsg);
+        }, 0);
+      });
+    },
+    [language, setLanguage]
+  );
   const [scrolled, setScrolled] = React.useState(false);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = React.useState(false);
   const [isPreferencesModalOpen, setIsPreferencesModalOpen] = React.useState(false);
@@ -663,8 +675,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <DropdownMenuItem
                 key={opt.code}
                 onClick={() => {
-                  setLanguage(opt.code);
-                  toast.success(opt.toastMsg);
+                  handleLanguageSwitch(opt.code, opt.toastMsg);
                 }}
                 className={cn(
                   "flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer",
@@ -711,9 +722,9 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         >
           <button
             type="button"
-            onClick={() => setLanguage("EN")}
+            onClick={() => handleLanguageSwitch("EN")}
             className={cn(
-              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer",
+              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation select-none",
               language !== "SW"
                 ? "bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-xs"
                 : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
@@ -723,9 +734,9 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setLanguage("SW")}
+            onClick={() => handleLanguageSwitch("SW")}
             className={cn(
-              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer",
+              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation select-none",
               language === "SW"
                 ? "bg-emerald-600 text-white shadow-xs"
                 : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
