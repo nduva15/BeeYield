@@ -29,7 +29,6 @@ from datetime import datetime, timezone
 import io
 import json
 import sys
-from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
@@ -370,15 +369,16 @@ async def test_optical_gate_rejected_short_circuits_without_overlay(
         renderer_called = True
         raise AssertionError("Renderer must NOT run when optical gate rejects")
 
-    rejected_gate = lambda _rgb: {
-        "tier": "rejected",
-        "passed": False,
-        "rejection_reasons": ["motion_blur", "glare_blowout"],
-        "coaching": {
-            "en": "Photo is blurry with glare. Hold camera steady 25 cm away.",
-            "sw": "Picha ina ukungu na mwanga mkali. Shikilia kamera kwa utulivu sm 25.",
-        },
-    }
+    def rejected_gate(_rgb: Any) -> Dict[str, Any]:
+        return {
+            "tier": "rejected",
+            "passed": False,
+            "rejection_reasons": ["motion_blur", "glare_blowout"],
+            "coaching": {
+                "en": "Photo is blurry with glare. Hold camera steady 25 cm away.",
+                "sw": "Picha ina ukungu na mwanga mkali. Shikilia kamera kwa utulivu sm 25.",
+            },
+        }
 
     try:
         repo = await _verified_repo(lang=lang)
