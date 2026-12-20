@@ -2712,13 +2712,24 @@ def register_image_edge_routes(app: FastAPI) -> None:
             )
 
         url = f"{ml_base}/api/v1/analyze/comb"
+        proxy_headers: Dict[str, str] = {}
+        ml_api_key = (os.environ.get("ML_API_KEY") or "").strip()
+        if ml_api_key:
+            proxy_headers["Authorization"] = f"Bearer {ml_api_key}"
+            proxy_headers["X-API-Key"] = ml_api_key
+        internal_token = (os.environ.get("FRAMESENSE_INTERNAL_TOKEN") or "").strip()
+        if internal_token:
+            proxy_headers["X-Internal-Token"] = internal_token
+
         try:
             async with httpx.AsyncClient(timeout=9.0) as client:
-                resp = await client.post(
-                    url,
-                    data=fields,
-                    files=[("image", (filename or "comb.jpg", image_bytes, mime_type or "image/jpeg"))],
-                )
+                post_kwargs: Dict[str, Any] = {
+                    "data": fields,
+                    "files": [("image", (filename or "comb.jpg", image_bytes, mime_type or "image/jpeg"))],
+                }
+                if proxy_headers:
+                    post_kwargs["headers"] = proxy_headers
+                resp = await client.post(url, **post_kwargs)
         except httpx.TimeoutException:
             logger.warning("ML_API_URL /api/v1/analyze/comb timed out after 9.0s")
             return JSONResponse(

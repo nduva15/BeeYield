@@ -57,6 +57,7 @@ MAX_INTERACTIVE_HEADER_FOOTER_CHARS = 60
 MAX_MEDIA_REDIRECT_HOPS = 3
 MAX_IMAGE_CAPTION_CHARS = 1024
 MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+WHATSAPP_OVERLAY_TARGET_BYTES = 409_600
 ALLOWED_UPLOAD_IMAGE_MIME_TYPES: frozenset[str] = frozenset({"image/jpeg", "image/png"})
 
 VALID_MEDIA_MIME_PREFIXES: Tuple[str, ...] = ("image/", "audio/")
@@ -749,6 +750,59 @@ class WhatsAppClient:
             return None, None, "Meta media download transport error"
 
 
+def clamp_whatsapp_jpeg(
+    image_bytes: bytes,
+    *,
+    max_bytes: int = WHATSAPP_OVERLAY_TARGET_BYTES,
+    hard_max_bytes: int = MAX_IMAGE_UPLOAD_BYTES,
+) -> bytes:
+    """Ensure a rendered JPEG stays <= `max_bytes` (400 KB target, <= 5 MB Meta hard cap)."""
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("image_bytes must be non-empty bytes")
+    raw = bytes(image_bytes)
+    if len(raw) <= max_bytes:
+        return raw
+
+    try:
+        import io
+        from PIL import Image
+
+        with Image.open(io.BytesIO(raw)) as opened:
+            rgb = opened.convert("RGB")
+    except Exception:
+        if len(raw) <= hard_max_bytes:
+            return raw
+        raise ValueError(
+            f"Media size ({len(raw)} bytes) exceeds WhatsApp {hard_max_bytes} byte upload limit"
+        )
+
+    for quality in (82, 74, 66, 58, 48, 40):
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=quality, optimize=True)
+        out = buf.getvalue()
+        if len(out) <= max_bytes:
+            return out
+
+    w, h = rgb.size
+    for scale in (0.85, 0.72, 0.60, 0.48, 0.36, 0.25):
+        scaled = rgb.resize(
+            (max(64, int(round(w * scale))), max(64, int(round(h * scale)))),
+            Image.Resampling.LANCZOS,
+        )
+        for quality in (72, 58, 46, 38):
+            buf = io.BytesIO()
+            scaled.save(buf, format="JPEG", quality=quality, optimize=True)
+            out = buf.getvalue()
+            if len(out) <= max_bytes:
+                return out
+
+    if len(out) <= hard_max_bytes:
+        return out
+    raise ValueError(
+        f"Media size ({len(out)} bytes) exceeds WhatsApp {hard_max_bytes} byte upload limit"
+    )
+
+
 __all__ = [
     "ALLOWED_UPLOAD_IMAGE_MIME_TYPES",
     "DEFAULT_META_GRAPH_API_VERSION",
@@ -761,8 +815,10 @@ __all__ = [
     "META_GRAPH_API_VERSION",
     "VALID_MEDIA_MIME_PREFIXES",
     "WHATSAPP_API_VERSION",
+    "WHATSAPP_OVERLAY_TARGET_BYTES",
     "WhatsAppClient",
     "_validate_meta_media_url",
+    "clamp_whatsapp_jpeg",
     "normalize_wa_id",
     "validate_interactive_buttons",
 ]

@@ -52,8 +52,15 @@ from app.repositories.whatsapp_v27_repository import (
     WhatsAppV27Repository,
     normalize_wa_id,
 )
+from app.multimodal.framesense_client import FrameSenseClient, FrameSenseV2Result
 from app.services.proactive_worker import parse_shadow_verdict_token
-from app.services.whatsapp_client import MAX_IMAGE_CAPTION_CHARS, WhatsAppClient
+from app.services.whatsapp_client import (
+    MAX_IMAGE_CAPTION_CHARS,
+    MAX_IMAGE_UPLOAD_BYTES,
+    WHATSAPP_OVERLAY_TARGET_BYTES,
+    WhatsAppClient,
+    clamp_whatsapp_jpeg,
+)
 
 logger = logging.getLogger("beeyield.inbound_worker")
 
@@ -64,7 +71,7 @@ DEFAULT_BINDING_KEY = "whatsapp.inbound.*"
 
 DEFAULT_MAX_IMAGE_BYTES = 12 * 1024 * 1024
 DEFAULT_MAX_IMAGE_PIXELS = 40_000_000
-DEFAULT_MAX_OVERLAY_DIM = 1920
+DEFAULT_MAX_OVERLAY_DIM = 1280
 MAX_BUTTON_TITLE_CHARS = 20
 _IMAGE_DOCUMENT_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff")
 
@@ -187,15 +194,79 @@ def _unpack_analyzer_output(
 
 
 def _default_optical_gate_evaluate(rgb: Any) -> Any:
-    from ml.beehealth_ai.beehealth.optical_gate import OpticalQualityGate
+    try:
+        from ml.beehealth_ai.beehealth.optical_gate import OpticalQualityGate
 
-    return OpticalQualityGate().evaluate(rgb)
+        return OpticalQualityGate().evaluate(rgb)
+    except ImportError:
+        from app.vision.optical_gate import evaluate_optical_gate
+
+        res = evaluate_optical_gate(rgb)
+        degraded = res.resolution_mode != "hd"
+        return {
+            "tier": res.tier.value,
+            "passed": res.passed,
+            "resolution_mode": res.resolution_mode,
+            "pipeline_mode": res.pipeline_mode,
+            "degraded_resolution": degraded,
+            "varroa_egg_confidence": "low" if degraded else "normal",
+            "coaching_en": res.coaching_en,
+            "coaching_sw": res.coaching_sw,
+            "rejection_reasons": list(res.rejection_reasons),
+        }
 
 
 def _default_analyze_frame_sense(rgb: Any) -> Any:
-    from ml.beehealth_ai.beehealth.framesense import analyze_frame_sense
+    try:
+        from ml.beehealth_ai.beehealth.framesense import BeeCensusBox, analyze_frame_sense
+    except ImportError:
+        from app.vision.inference_engine import FrameSenseEngine
 
-    return analyze_frame_sense(rgb)
+        inf_res = FrameSenseEngine().run_sync(rgb)
+        payload = inf_res.overlay_payload
+        diag = inf_res.diagnostics if isinstance(inf_res.diagnostics, dict) else {}
+        adult_bees = diag.get("adult_bees") if isinstance(diag.get("adult_bees"), dict) else {}
+        cell_counts = diag.get("cell_counts") if isinstance(diag.get("cell_counts"), dict) else {}
+        swarm = diag.get("swarm_visual_signals") if isinstance(diag.get("swarm_visual_signals"), dict) else {}
+        summary = {
+            "comb_found": bool(cell_counts) or len(payload.cells) > 0,
+            "readable_pct": payload.readable_pct,
+            "resolution_mode": payload.resolution_mode,
+            "total_cells_detected": len(payload.cells),
+            "total_bees": int(adult_bees.get("count", len(payload.bees))),
+            "bee_coverage_pct": adult_bees.get("bee_coverage_pct"),
+            "brood_solidity_pct": diag.get("brood_solidity_pct"),
+            "reserves_area_pct": diag.get("food_stores_pct"),
+            "queen_cell_count": int(swarm.get("capped_queen_cell_count", 0)),
+            "queen_cup_count": int(swarm.get("queen_cup_count", 0)),
+            "cells": payload.cells,
+            "bee_boxes": payload.bees,
+            "queen_cells": [i for i in payload.issues if "queen" in str(getattr(i, "label", "")).lower()],
+        }
+        return summary, list(payload.issues), inf_res.occluded_mask
+
+    bee_boxes = None
+    try:
+        from ml.beehealth_ai.beehealth.bee_counter import count_bees_in_frame
+
+        bee_res = count_bees_in_frame(rgb)
+        candidates = getattr(bee_res, "candidates", None) or ()
+        if candidates:
+            bee_boxes = [
+                BeeCensusBox(
+                    x1_norm=float(c.x1_norm),
+                    y1_norm=float(c.y1_norm),
+                    x2_norm=float(c.x2_norm),
+                    y2_norm=float(c.y2_norm),
+                    caste=str(getattr(c, "caste", "worker") or "worker"),
+                    confidence=float(getattr(c, "confidence", 0.5)),
+                )
+                for c in candidates
+            ]
+    except Exception as exc:
+        logger.debug("bee_counter unavailable or skipped in _default_analyze_frame_sense: %s", type(exc).__name__)
+
+    return analyze_frame_sense(rgb, bee_boxes=bee_boxes)
 
 
 def _default_render_overlay(
@@ -205,20 +276,39 @@ def _default_render_overlay(
     issues: Sequence[Dict[str, Any]] = (),
     occluded_mask: Optional[Any] = None,
     max_dim: int = DEFAULT_MAX_OVERLAY_DIM,
-    quality: int = 85,
+    quality: int = 82,
+    max_bytes: int = WHATSAPP_OVERLAY_TARGET_BYTES,
+    channel: Optional[str] = "whatsapp",
     pipeline_mode: Optional[str] = None,
 ) -> bytes:
-    from ml.beehealth_ai.beehealth.framesense_render import render_framesense_overlay
+    try:
+        from ml.beehealth_ai.beehealth.framesense_render import render_framesense_overlay
 
-    return render_framesense_overlay(
-        rgb,
-        result,
-        issues=issues,
-        occluded_mask=occluded_mask,
-        max_dim=max_dim,
-        quality=quality,
-        pipeline_mode=pipeline_mode,
-    )
+        return render_framesense_overlay(
+            rgb,
+            result,
+            issues=issues,
+            occluded_mask=occluded_mask,
+            max_dim=max_dim,
+            quality=quality,
+            max_bytes=max_bytes,
+            channel=channel,
+            pipeline_mode=pipeline_mode,
+        )
+    except ImportError:
+        from app.vision.overlay_renderer import render_framesense_overlay as pillow_render
+
+        return pillow_render(
+            rgb,
+            result,
+            issues=issues,
+            occluded_mask=occluded_mask,
+            channel=channel,
+            max_dim=max_dim,
+            quality=quality,
+            max_bytes=max_bytes,
+            pipeline_mode=pipeline_mode,
+        )
 
 
 def build_framesense_snapshot(
@@ -594,6 +684,148 @@ async def _maybe_await(value: Any) -> Any:
     return value
 
 
+def _is_optical_rejected(report: Any) -> bool:
+    if report is None:
+        return False
+    tier_raw = _extract_field(report, "tier", default=None)
+    if tier_raw is not None:
+        tier_val = getattr(tier_raw, "value", tier_raw)
+        if str(tier_val).strip().lower() == "rejected":
+            return True
+    passed_val = _extract_field(report, "passed", "gate_passed", default=None)
+    return passed_val is False
+
+
+def _build_optical_rejection_coaching(report: Any, lang: str) -> str:
+    coaching_obj = _extract_field(report, "coaching", default=None)
+    msg: Optional[str] = None
+    if isinstance(coaching_obj, dict):
+        msg = coaching_obj.get(lang) or coaching_obj.get("en")
+    if not msg:
+        msg = _extract_field(
+            report,
+            "coaching_sw" if lang == "sw" else "coaching_en",
+            default=None,
+        )
+    if not msg:
+        msg = _extract_field(report, "advisory", "coaching_en", default=None)
+
+    if not msg:
+        if lang == "sw":
+            msg = (
+                "Picha haikukidhi ubora wa FrameSense (ukungu, mwanga mkali, au ukubwa mdogo). "
+                "Tafadhali piga picha mpya iliyo wazi sm 20-35 kutoka kwenye sega."
+            )
+        else:
+            msg = (
+                "Photo did not pass FrameSense quality checks (blur, glare, or low resolution). "
+                "Please retake a clear photo 20-35 cm from the comb."
+            )
+
+    msg_str = str(msg).strip()
+    if "document" not in msg_str.lower():
+        tip = (
+            " Kidokezo: Tuma picha halisi kupitia Ambatanisha -> Document -> Gallery."
+            if lang == "sw"
+            else " Tip: Send full-resolution photos via Attach -> Document -> Gallery."
+        )
+        msg_str = f"{msg_str}{tip}"
+    return msg_str[:MAX_IMAGE_CAPTION_CHARS]
+
+
+async def _invoke_render_fn(
+    render_fn: Callable[..., bytes],
+    rgb: Any,
+    fs_result: Any,
+    *,
+    issues: Sequence[Any],
+    occluded_mask: Optional[Any],
+    max_dim: int,
+    quality: int,
+    max_bytes: int,
+    channel: Optional[str],
+    pipeline_mode: Optional[str],
+) -> bytes:
+    candidate_kwargs: Dict[str, Any] = {
+        "issues": issues,
+        "occluded_mask": occluded_mask,
+        "max_dim": max_dim,
+        "quality": quality,
+        "max_bytes": max_bytes,
+        "channel": channel,
+        "pipeline_mode": pipeline_mode,
+    }
+    try:
+        sig = inspect.signature(render_fn)
+        accepts_varkw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        )
+        if accepts_varkw:
+            call_kwargs = candidate_kwargs
+        else:
+            call_kwargs = {
+                k: v for k, v in candidate_kwargs.items() if k in sig.parameters
+            }
+    except (TypeError, ValueError):
+        call_kwargs = {
+            "issues": issues,
+            "max_dim": max_dim,
+            "pipeline_mode": pipeline_mode,
+        }
+    return await _maybe_await(render_fn(rgb, fs_result, **call_kwargs))
+
+
+def _framesense_client_result_to_payload(fs_v2: FrameSenseV2Result) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    diag = fs_v2.diagnostics if isinstance(fs_v2.diagnostics, dict) else {}
+    raw = fs_v2.raw if isinstance(fs_v2.raw, dict) else {}
+
+    bee_boxes = list(fs_v2.bees or [])
+    bee_count = fs_v2.bee_count
+    if bee_count is None:
+        adult_bees = diag.get("adult_bees") if isinstance(diag.get("adult_bees"), dict) else {}
+        if isinstance(adult_bees.get("count"), (int, float)):
+            bee_count = int(adult_bees["count"])
+        elif isinstance(raw.get("beeCount"), dict) and isinstance(raw["beeCount"].get("totalVisibleBees"), (int, float)):
+            bee_count = int(raw["beeCount"]["totalVisibleBees"])
+        else:
+            bee_count = len(bee_boxes)
+
+    cell_counts = diag.get("cell_counts") if isinstance(diag.get("cell_counts"), dict) else (raw.get("pass1CellCensus") if isinstance(raw.get("pass1CellCensus"), dict) else {})
+    total_cells = sum(int(v) for v in cell_counts.values() if isinstance(v, (int, float))) if cell_counts else len(fs_v2.cells)
+
+    swarm = diag.get("swarm_visual_signals") if isinstance(diag.get("swarm_visual_signals"), dict) else {}
+    queen_analysis = raw.get("queenAnalysis") if isinstance(raw.get("queenAnalysis"), dict) else {}
+    queen_cell_count = int(swarm.get("capped_queen_cell_count", queen_analysis.get("queenCellCount", 0)) or 0)
+    queen_cup_count = int(swarm.get("queen_cup_count", queen_analysis.get("queenCupCount", 0)) or 0)
+
+    brood_report = raw.get("broodReport") if isinstance(raw.get("broodReport"), dict) else {}
+    brood_solidity = diag.get("brood_solidity_pct", brood_report.get("broodSolidityPct"))
+    reserves_pct = diag.get("food_stores_pct")
+    adult_bees = diag.get("adult_bees") if isinstance(diag.get("adult_bees"), dict) else {}
+    bee_cov = adult_bees.get("bee_coverage_pct")
+    if bee_cov is None and isinstance(raw.get("beeCount"), dict):
+        bee_cov = raw["beeCount"].get("combCoveragePct")
+
+    fs_dict: Dict[str, Any] = {
+        "total_cells_detected": total_cells,
+        "total_bees": int(bee_count),
+        "bee_boxes": bee_boxes,
+        "cells": list(fs_v2.cells or []),
+        "queen_cell_count": queen_cell_count,
+        "queen_cup_count": queen_cup_count,
+        "queen_cells": [i for i in (fs_v2.issues or []) if "queen" in str(i.get("label") or i.get("className") or "").lower()],
+        "brood_solidity_pct": brood_solidity,
+        "reserves_area_pct": reserves_pct,
+        "bee_coverage_pct": bee_cov,
+        "drone_brood_pct": swarm.get("drone_brood_pct", raw.get("droneBroodPct")),
+        "readable_pct": fs_v2.readable_pct,
+        "resolution_mode": fs_v2.resolution_mode,
+        "issues": list(fs_v2.issues or []),
+    }
+    issues = [dict(i) for i in (fs_v2.issues or []) if isinstance(i, dict)]
+    return fs_dict, issues
+
+
 class InboundWorker:
     """Async RabbitMQ consumer for `whatsapp.inbound.*` events on `ceba.events`."""
 
@@ -618,6 +850,7 @@ class InboundWorker:
         comb_analyzer: Optional[Callable[[Any], Any]] = None,
         renderer: Optional[Callable[..., bytes]] = None,
         overlay_renderer: Optional[Callable[..., bytes]] = None,
+        framesense_client: Optional[Any] = None,
         text_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         audio_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         interactive_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
@@ -650,6 +883,7 @@ class InboundWorker:
         effective_renderer = overlay_renderer if overlay_renderer is not None else renderer
         self.overlay_renderer = effective_renderer
         self._renderer = effective_renderer
+        self.framesense_client = framesense_client
 
         self.text_handler = text_handler
         self.audio_handler = audio_handler
@@ -662,6 +896,13 @@ class InboundWorker:
         self._channel: Any = None
         self._queue: Any = None
         self._running = False
+
+    def _get_framesense_client(self) -> Optional[Any]:
+        if self.framesense_client is not None:
+            return self.framesense_client
+        if os.getenv("FRAMESENSE_SERVICE_URL", "").strip():
+            return FrameSenseClient()
+        return None
 
     async def _evaluate_optical_gate(self, rgb: Any) -> Any:
         gate = self._optical_gate
@@ -914,11 +1155,132 @@ class InboundWorker:
             }
 
         # Optical quality & resolution mode gate (fail-closed to mode_a when unknown)
-        optical_report = await self._evaluate_optical_gate(rgb)
+        raw_caption_text = media.get("caption") if media.get("caption") is not None else event.get("text")
+        hive_id = _extract_hive_id(
+            event,
+            session,
+            raw_caption_text if isinstance(raw_caption_text, str) else None,
+        )
+
+        fs_client = self._get_framesense_client() if self._analyzer is None else None
+        fs_v2_result: Optional[FrameSenseV2Result] = None
+        raw_analysis: Any = None
+        occluded_mask: Optional[Any] = None
+
+        if self._optical_gate is not None:
+            optical_report = await self._evaluate_optical_gate(rgb)
+            if _is_optical_rejected(optical_report):
+                coaching_msg = _build_optical_rejection_coaching(optical_report, lang)
+                try:
+                    await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                except Exception as send_exc:
+                    logger.warning("Failed sending optical rejection coaching to %s: %s", wa_id, type(send_exc).__name__)
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "optical_rejected",
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "hive_id": hive_id,
+                    "bee_count": 0,
+                    "cells_count": 0,
+                    "issues_count": 0,
+                    "overlay_sent": False,
+                    "coaching": coaching_msg,
+                    "rejection_reasons": list(_extract_field(optical_report, "rejection_reasons", default=()) or ()),
+                }
+        else:
+            optical_report = None
+
+        if fs_client is not None:
+            try:
+                fs_v2_result = await fs_client.analyze_comb_photo(
+                    raw_bytes,
+                    hive_id=hive_id,
+                    language=lang,
+                    channel="whatsapp",
+                    include_overlay=True,
+                    endpoint="/v1/analyze/comb",
+                )
+            except Exception as exc:
+                logger.warning("FrameSenseClient analyze_comb_photo failed for %s: %s", wa_id, type(exc).__name__)
+                fallback_msg = (
+                    "Uchambuzi wa picha umeshindwa kwa sasa. Tafadhali jaribu tena baadaye."
+                    if lang == "sw"
+                    else "Frame analysis failed right now. Please try again in a moment."
+                )
+                try:
+                    await self.client.send_text(to_wa_id=wa_id, body=fallback_msg)
+                except Exception as send_exc:
+                    logger.warning("Failed sending analysis fallback text to %s: %s", wa_id, type(send_exc).__name__)
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "fallback_text",
+                    "reason": "analysis_failed",
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "hive_id": hive_id,
+                    "overlay_sent": False,
+                    "overlay_error": str(exc),
+                }
+
+            if _is_optical_rejected(fs_v2_result):
+                coaching_msg = _build_optical_rejection_coaching(fs_v2_result, lang)
+                try:
+                    await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                except Exception as send_exc:
+                    logger.warning("Failed sending optical rejection coaching to %s: %s", wa_id, type(send_exc).__name__)
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "optical_rejected",
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "hive_id": hive_id,
+                    "bee_count": 0,
+                    "cells_count": 0,
+                    "issues_count": 0,
+                    "overlay_sent": False,
+                    "coaching": coaching_msg,
+                    "rejection_reasons": list(fs_v2_result.rejection_reasons or ()),
+                }
+
+            if optical_report is None:
+                optical_report = fs_v2_result
+            fs_result, issues = _framesense_client_result_to_payload(fs_v2_result)
+        else:
+            if optical_report is None:
+                optical_report = await self._evaluate_optical_gate(rgb)
+                if _is_optical_rejected(optical_report):
+                    coaching_msg = _build_optical_rejection_coaching(optical_report, lang)
+                    try:
+                        await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                    except Exception as send_exc:
+                        logger.warning("Failed sending optical rejection coaching to %s: %s", wa_id, type(send_exc).__name__)
+                    await self._update_wamid_status(wamid, "processed", now_utc=now)
+                    return {
+                        "status": "optical_rejected",
+                        "wamid": wamid,
+                        "wa_id": wa_id,
+                        "farmer_id": farmer_id,
+                        "hive_id": hive_id,
+                        "bee_count": 0,
+                        "cells_count": 0,
+                        "issues_count": 0,
+                        "overlay_sent": False,
+                        "coaching": coaching_msg,
+                        "rejection_reasons": list(_extract_field(optical_report, "rejection_reasons", default=()) or ()),
+                    }
+            analyze_fn = self._analyzer or _default_analyze_frame_sense
+            raw_analysis = await _maybe_await(analyze_fn(rgb))
+            fs_result, issues, occluded_mask = _unpack_analyzer_output(raw_analysis)
+
         raw_degraded = _extract_field(optical_report, "degraded_resolution", default=None)
         raw_mode = _extract_field(optical_report, "pipeline_mode", default=None)
         mode_clean = str(raw_mode).strip().lower() if raw_mode is not None else ""
-        if mode_clean == "mode_b" and raw_degraded is False:
+        res_mode_raw = str(_extract_field(optical_report, "resolution_mode", default="") or "").strip().lower()
+        if mode_clean == "mode_b" and (raw_degraded is False or (raw_degraded is None and res_mode_raw == "hd")):
             pipeline_mode = "mode_b"
             degraded_resolution = False
         else:
@@ -932,17 +1294,6 @@ class InboundWorker:
             )
         )
 
-        # Comb analysis
-        analyze_fn = self._analyzer or _default_analyze_frame_sense
-        raw_analysis = await _maybe_await(analyze_fn(rgb))
-        fs_result, issues, occluded_mask = _unpack_analyzer_output(raw_analysis)
-
-        raw_caption_text = media.get("caption") if media.get("caption") is not None else event.get("text")
-        hive_id = _extract_hive_id(
-            event,
-            session,
-            raw_caption_text if isinstance(raw_caption_text, str) else None,
-        )
         caption = _build_overlay_caption(
             lang=lang,
             hive_id=hive_id,
@@ -951,23 +1302,47 @@ class InboundWorker:
             degraded_resolution=degraded_resolution,
         )
 
-        # Render 3-layer composite overlay JPEG (<= 5 MB)
+        # Render or fetch 3-layer composite overlay JPEG (<= 400 KB target, <= 5 MB hard cap)
         render_fn = self._renderer or _default_render_overlay
         try:
-            overlay_bytes = await _maybe_await(
-                render_fn(
+            if self._renderer is None and fs_v2_result is not None:
+                if fs_v2_result.overlay_bytes:
+                    overlay_bytes = fs_v2_result.overlay_bytes
+                elif fs_v2_result.overlay_endpoint:
+                    overlay_bytes = await fs_client.fetch_overlay_jpeg(fs_v2_result.overlay_endpoint)
+                else:
+                    overlay_bytes = await _invoke_render_fn(
+                        render_fn,
+                        rgb,
+                        fs_result,
+                        issues=issues,
+                        occluded_mask=occluded_mask,
+                        max_dim=self._resolve_overlay_max_dim(default=DEFAULT_MAX_OVERLAY_DIM),
+                        quality=82,
+                        max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                        channel="whatsapp",
+                        pipeline_mode=pipeline_mode,
+                    )
+            else:
+                overlay_bytes = await _invoke_render_fn(
+                    render_fn,
                     rgb,
                     fs_result,
                     issues=issues,
                     occluded_mask=occluded_mask,
-                    max_dim=self._resolve_overlay_max_dim(default=1280),
-                    quality=85,
+                    max_dim=self._resolve_overlay_max_dim(default=DEFAULT_MAX_OVERLAY_DIM),
+                    quality=82,
+                    max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                    channel="whatsapp",
                     pipeline_mode=pipeline_mode,
                 )
-            )
             if not isinstance(overlay_bytes, (bytes, bytearray)) or not overlay_bytes:
                 raise RuntimeError("Renderer returned empty bytes")
-            overlay_bytes = bytes(overlay_bytes)
+            overlay_bytes = clamp_whatsapp_jpeg(
+                bytes(overlay_bytes),
+                max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                hard_max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+            )
         except Exception as exc:
             logger.warning("Overlay render failed for %s: %s", wa_id, type(exc).__name__)
             fallback_body = _build_text_fallback(
@@ -993,10 +1368,14 @@ class InboundWorker:
                 "resolution_mode": resolution_mode,
                 "degraded_resolution": degraded_resolution,
                 "caption": caption,
+                "overlay_sent": False,
+                "overlay_error": str(exc),
             }
 
         # Upload & send overlay image (or honest dry-run when credentials unset / dry_run=True)
         overlay_media_id: Optional[str] = None
+        overlay_sent = False
+        overlay_error: Optional[str] = None
         client_is_live = (
             not bool(getattr(self.client, "dry_run", False))
             and bool(getattr(self.client, "access_token", None))
@@ -1042,7 +1421,42 @@ class InboundWorker:
                     "resolution_mode": resolution_mode,
                     "degraded_resolution": degraded_resolution,
                     "caption": caption,
+                    "overlay_sent": False,
+                    "overlay_error": str(exc),
                 }
+
+            if isinstance(overlay_send_result, dict) and overlay_send_result.get("ok") is False:
+                err_msg = str(overlay_send_result.get("error") or "send_image_failed")
+                logger.warning("Overlay send_image returned ok=False for %s: %s", wa_id, err_msg)
+                fallback_body = _build_text_fallback(
+                    fs_result,
+                    issues_count=len(issues),
+                    lang=lang,
+                    degraded_resolution=degraded_resolution,
+                    reason="send_failed",
+                )
+                try:
+                    await self.client.send_text(to_wa_id=wa_id, body=fallback_body)
+                except Exception as send_exc:
+                    logger.warning("Failed sending send_failed fallback text to %s: %s", wa_id, type(send_exc).__name__)
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "fallback_text",
+                    "reason": "send_failed",
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "hive_id": hive_id,
+                    "pipeline_mode": pipeline_mode,
+                    "resolution_mode": resolution_mode,
+                    "degraded_resolution": degraded_resolution,
+                    "caption": caption,
+                    "overlay_media_id": overlay_media_id,
+                    "overlay_send_result": overlay_send_result,
+                    "overlay_sent": False,
+                    "overlay_error": err_msg,
+                }
+            overlay_sent = True
         else:
             overlay_send_result = {
                 "ok": True,
@@ -1116,6 +1530,9 @@ class InboundWorker:
             "overlay_bytes_len": len(overlay_bytes),
             "overlay_media_id": overlay_media_id,
             "overlay_send_result": overlay_send_result,
+            "overlay_sent": overlay_sent,
+            "overlay_error": overlay_error,
+            "bee_count": snapshot.adult_bee_count,
             "summary_send_result": summary_send_result,
             "framesense_snapshot": snapshot,
             "fusion_event": fusion_event_dict,
@@ -1165,12 +1582,17 @@ class InboundWorker:
     async def _handle_image_event(
         self, routing_key: str, payload: Dict[str, Any]
     ) -> Dict[str, Any]:
-        wa_id = normalize_wa_id(str(payload.get("wa_id") or payload.get("from") or ""))
+        raw_wa_id = str(payload.get("wa_id") or payload.get("from") or "").strip()
         lang = _extract_lang(payload)
-        if not wa_id:
+        if not raw_wa_id:
+            return {"status": "ignored_missing_wa_id", "routing_key": routing_key}
+        try:
+            wa_id = normalize_wa_id(raw_wa_id)
+        except ValueError:
             return {"status": "ignored_missing_wa_id", "routing_key": routing_key}
 
         # MULTI-TENANT SECURITY: Verify sender session strictly from `wa_id`
+        session: Optional[Dict[str, Any]] = None
         if self.repo is not None and hasattr(self.repo, "get_session_by_wa_id"):
             session = await self.repo.get_session_by_wa_id(wa_id)
             if not isinstance(session, dict) or session.get("verified") is not True or not session.get("farmer_id"):
@@ -1219,11 +1641,113 @@ class InboundWorker:
                 "routing_key": routing_key,
             }
 
-        gate_report = await self._evaluate_optical_gate(rgb)
+        fs_client = self._get_framesense_client() if self._analyzer is None else None
+        fs_v2_result: Optional[FrameSenseV2Result] = None
+        occluded_mask: Optional[Any] = None
+        gate_report: Any = None
+        hive_id = _extract_hive_id(payload, session or {}, payload.get("caption"))
+
+        if self._optical_gate is not None:
+            gate_report = await self._evaluate_optical_gate(rgb)
+            if _is_optical_rejected(gate_report):
+                coaching_msg = _build_optical_rejection_coaching(gate_report, lang)
+                await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                return {
+                    "status": "optical_rejected",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                    "bee_count": 0,
+                    "cells_count": 0,
+                    "issues_count": 0,
+                    "overlay_sent": False,
+                    "coaching": coaching_msg,
+                    "rejection_reasons": list(_extract_field(gate_report, "rejection_reasons", default=()) or ()),
+                }
+
+        if fs_client is not None:
+            try:
+                fs_v2_result = await fs_client.analyze_comb_photo(
+                    image_bytes,
+                    hive_id=hive_id,
+                    language=lang,
+                    channel="whatsapp",
+                    include_overlay=True,
+                    endpoint="/v1/analyze/comb",
+                )
+            except Exception as exc:
+                logger.warning("FrameSenseClient analyze_comb_photo failed for %s: %s", wa_id, exc)
+                fallback_msg = (
+                    "Uchambuzi wa picha umeshindwa kwa sasa. Tafadhali jaribu tena baadaye."
+                    if lang == "sw"
+                    else "Frame analysis failed right now. Please try again in a moment."
+                )
+                await self.client.send_text(to_wa_id=wa_id, body=fallback_msg)
+                return {
+                    "status": "fallback_text",
+                    "reason": "analysis_failed",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                    "overlay_sent": False,
+                    "overlay_error": str(exc),
+                }
+            if _is_optical_rejected(fs_v2_result):
+                coaching_msg = _build_optical_rejection_coaching(fs_v2_result, lang)
+                await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                return {
+                    "status": "optical_rejected",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                    "bee_count": 0,
+                    "cells_count": 0,
+                    "issues_count": 0,
+                    "overlay_sent": False,
+                    "coaching": coaching_msg,
+                    "rejection_reasons": list(fs_v2_result.rejection_reasons or ()),
+                }
+            if gate_report is None:
+                gate_report = fs_v2_result
+            analysis_result, unpacked_issues = _framesense_client_result_to_payload(fs_v2_result)
+        else:
+            if gate_report is None:
+                gate_report = await self._evaluate_optical_gate(rgb)
+                if _is_optical_rejected(gate_report):
+                    coaching_msg = _build_optical_rejection_coaching(gate_report, lang)
+                    await self.client.send_text(to_wa_id=wa_id, body=coaching_msg)
+                    return {
+                        "status": "optical_rejected",
+                        "wa_id": wa_id,
+                        "routing_key": routing_key,
+                        "bee_count": 0,
+                        "cells_count": 0,
+                        "issues_count": 0,
+                        "overlay_sent": False,
+                        "coaching": coaching_msg,
+                        "rejection_reasons": list(_extract_field(gate_report, "rejection_reasons", default=()) or ()),
+                    }
+            analyze_fn = self._analyzer or _default_analyze_frame_sense
+            try:
+                raw_analysis = await _maybe_await(analyze_fn(rgb))
+            except Exception as exc:
+                logger.warning("FrameSense analyzer failed for %s: %s", wa_id, exc)
+                fallback_msg = (
+                    "Uchambuzi wa picha umeshindwa kwa sasa. Tafadhali jaribu tena baadaye."
+                    if lang == "sw"
+                    else "Frame analysis failed right now. Please try again in a moment."
+                )
+                await self.client.send_text(to_wa_id=wa_id, body=fallback_msg)
+                return {
+                    "status": "fallback_text",
+                    "reason": "analysis_failed",
+                    "wa_id": wa_id,
+                    "routing_key": routing_key,
+                }
+            analysis_result, unpacked_issues, occluded_mask = _unpack_analyzer_output(raw_analysis)
+
         raw_degraded = _extract_field(gate_report, "degraded_resolution", default=None)
         raw_mode = _extract_field(gate_report, "pipeline_mode", default=None)
         mode_clean = str(raw_mode).strip().lower() if raw_mode is not None else ""
-        if mode_clean == "mode_b" and raw_degraded is False:
+        res_mode_raw = str(_extract_field(gate_report, "resolution_mode", default="") or "").strip().lower()
+        if mode_clean == "mode_b" and (raw_degraded is False or (raw_degraded is None and res_mode_raw == "hd")):
             pipeline_mode = "mode_b"
             degraded_resolution = False
         else:
@@ -1247,25 +1771,16 @@ class InboundWorker:
             gate_report, "resolution_advisory", default=None
         )
 
-        analyze_fn = self._analyzer or _default_analyze_frame_sense
-        try:
-            analysis_result = await _maybe_await(analyze_fn(rgb))
-        except Exception as exc:
-            logger.warning("FrameSense analyzer failed for %s: %s", wa_id, exc)
-            fallback_msg = (
-                "Uchambuzi wa picha umeshindwa kwa sasa. Tafadhali jaribu tena baadaye."
-                if lang == "sw"
-                else "Frame analysis failed right now. Please try again in a moment."
-            )
-            await self.client.send_text(to_wa_id=wa_id, body=fallback_msg)
-            return {
-                "status": "fallback_text",
-                "reason": "analysis_failed",
-                "wa_id": wa_id,
-                "routing_key": routing_key,
-            }
+        extracted_issues = _extract_issues(payload, analysis_result)
+        issues = list(unpacked_issues) if unpacked_issues else extracted_issues
+        if unpacked_issues and isinstance(payload.get("issues"), list):
+            seen = {json.dumps(i, sort_keys=True, default=str) for i in issues}
+            for extra in extracted_issues:
+                key = json.dumps(extra, sort_keys=True, default=str)
+                if key not in seen:
+                    issues.append(extra)
+                    seen.add(key)
 
-        issues = _extract_issues(payload, analysis_result)
         caption = _build_framesense_caption(
             analysis_result,
             issues_count=len(issues),
@@ -1276,18 +1791,44 @@ class InboundWorker:
 
         render_fn = self._renderer or _default_render_overlay
         try:
-            overlay_bytes = await _maybe_await(
-                render_fn(
+            if self._renderer is None and fs_v2_result is not None:
+                if fs_v2_result.overlay_bytes:
+                    overlay_bytes = fs_v2_result.overlay_bytes
+                elif fs_v2_result.overlay_endpoint:
+                    overlay_bytes = await fs_client.fetch_overlay_jpeg(fs_v2_result.overlay_endpoint)
+                else:
+                    overlay_bytes = await _invoke_render_fn(
+                        render_fn,
+                        rgb,
+                        analysis_result,
+                        issues=issues,
+                        occluded_mask=occluded_mask,
+                        max_dim=self._resolve_overlay_max_dim(default=DEFAULT_MAX_OVERLAY_DIM),
+                        quality=82,
+                        max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                        channel="whatsapp",
+                        pipeline_mode=pipeline_mode,
+                    )
+            else:
+                overlay_bytes = await _invoke_render_fn(
+                    render_fn,
                     rgb,
                     analysis_result,
                     issues=issues,
+                    occluded_mask=occluded_mask,
                     max_dim=self._resolve_overlay_max_dim(default=DEFAULT_MAX_OVERLAY_DIM),
+                    quality=82,
+                    max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                    channel="whatsapp",
                     pipeline_mode=pipeline_mode,
                 )
-            )
             if not isinstance(overlay_bytes, (bytes, bytearray)) or not overlay_bytes:
                 raise RuntimeError("Renderer returned empty bytes")
-            overlay_bytes = bytes(overlay_bytes)
+            overlay_bytes = clamp_whatsapp_jpeg(
+                bytes(overlay_bytes),
+                max_bytes=WHATSAPP_OVERLAY_TARGET_BYTES,
+                hard_max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+            )
         except Exception as exc:
             logger.warning("Overlay render failed for %s: %s", wa_id, exc)
             fallback_body = _build_text_fallback(
@@ -1308,6 +1849,8 @@ class InboundWorker:
                 "degraded_resolution": degraded_resolution,
                 "varroa_egg_confidence": varroa_egg_confidence,
                 "caption": caption,
+                "overlay_sent": False,
+                "overlay_error": str(exc),
             }
 
         try:
@@ -1341,6 +1884,35 @@ class InboundWorker:
                 "degraded_resolution": degraded_resolution,
                 "varroa_egg_confidence": varroa_egg_confidence,
                 "caption": caption,
+                "overlay_sent": False,
+                "overlay_error": str(exc),
+            }
+
+        if isinstance(send_res, dict) and send_res.get("ok") is False:
+            err_msg = str(send_res.get("error") or "send_image_failed")
+            logger.warning("Overlay send_image returned ok=False for %s: %s", wa_id, err_msg)
+            fallback_body = _build_text_fallback(
+                analysis_result,
+                issues_count=len(issues),
+                lang=lang,
+                degraded_resolution=degraded_resolution,
+                resolution_advisory=resolution_advisory,
+                reason="send_failed",
+            )
+            await self.client.send_text(to_wa_id=wa_id, body=fallback_body)
+            return {
+                "status": "fallback_text",
+                "reason": "send_failed",
+                "wa_id": wa_id,
+                "routing_key": routing_key,
+                "media_id": uploaded_media_id,
+                "resolution_mode": resolution_mode,
+                "degraded_resolution": degraded_resolution,
+                "varroa_egg_confidence": varroa_egg_confidence,
+                "caption": caption,
+                "send_result": send_res,
+                "overlay_sent": False,
+                "overlay_error": err_msg,
             }
 
         return {
@@ -1354,6 +1926,9 @@ class InboundWorker:
             "resolution_advisory": resolution_advisory,
             "caption": caption,
             "send_result": send_res,
+            "overlay_sent": not bool(isinstance(send_res, dict) and send_res.get("dry_run")),
+            "overlay_error": None,
+            "bee_count": _to_nonneg_int(_extract_field(analysis_result, "total_bees"), default=0),
         }
 
     async def handle_event(
@@ -1384,7 +1959,10 @@ class InboundWorker:
                         "Ignoring non-dict payload for routing_key=%s", routing_key
                     )
                     return
-                await self.handle_event(routing_key, body)
+                if "message_type" in body or "wamid" in body:
+                    await self.process_event(body)
+                else:
+                    await self.handle_event(routing_key, body)
             except Exception as exc:
                 logger.exception(
                     "Unhandled error processing inbound event %s: %s",

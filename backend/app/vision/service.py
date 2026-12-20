@@ -219,6 +219,8 @@ async def analyze_comb(
     image: UploadFile = File(...),
     hive_id: Optional[str] = Form(None),
     inspection_id: Optional[str] = Form(None),
+    channel: Optional[str] = Form(None),
+    include_overlay: bool = Form(True),
     x_internal_token: Optional[str] = Header(default=None, alias="X-Internal-Token"),
 ) -> Any:
     """Analyze a comb frame via the optical gate and 3-pass inference engine."""
@@ -253,10 +255,28 @@ async def analyze_comb(
             },
         )
 
+    if not include_overlay:
+        return {
+            "ok": True,
+            "gate_passed": True,
+            "inspection_id": resolved_inspection_id,
+            "hive_id": hive_id,
+            "tier": result.gate_result.tier.value,
+            "resolution_mode": result.gate_result.resolution_mode,
+            "pest_screening_status": result.pest_screening_status,
+            "overlay_url": None,
+            "overlay_uri": None,
+            "storage_backend": None,
+            "overlay_bytes_len": 0,
+            "diagnostics": result.diagnostics,
+        }
+
     jpeg_bytes = await asyncio.to_thread(
         render_framesense_overlay,
         raw_bytes,
         result.overlay_payload,
+        occluded_mask=result.occluded_mask,
+        channel=channel,
     )
 
     cache_dir = _get_cache_dir()

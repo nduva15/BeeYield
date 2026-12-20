@@ -57,6 +57,8 @@ _ISSUE_VERMILION = "#D55E00"
 _HALO_DARK = "#0F172A"
 _QUEEN_PURPLE = "#9333EA"
 _QUEEN_PURPLE_DARK = "#7E22CE"
+_QUEEN_AMBER = "#FFB800"
+_QUEEN_AMBER_DARK = "#B45309"
 _BEE_CYAN = "#00E5FF"
 _BEE_WHITE = "#FFFFFF"
 _OCCLUDED_SLATE = (71, 85, 105)  # slate-600 tint
@@ -64,6 +66,9 @@ _OCCLUDED_SLATE = (71, 85, 105)  # slate-600 tint
 _MAX_WHATSAPP_DIM = 1920
 _TARGET_WHATSAPP_BYTES = 750 * 1024
 _MAX_WHATSAPP_BYTES = 5 * 1024 * 1024  # 5 MB Meta WhatsApp Cloud API cap
+_WHATSAPP_CHANNEL_DIM = 1280
+_WHATSAPP_CHANNEL_QUALITY = 82
+_WHATSAPP_CHANNEL_MAX_BYTES = 409_600  # 400 KB WhatsApp mobile payload budget
 
 
 def _hex_to_rgba(hex_color: str, alpha: int = 255) -> Tuple[int, int, int, int]:
@@ -348,7 +353,7 @@ def _apply_occluded_tint(base_rgba: Image.Image, occluded_mask: np.ndarray) -> I
     mask_img = Image.fromarray((mask_bool.astype(np.uint8) * 255), mode="L")
     if mask_img.size != base_rgba.size:
         mask_img = mask_img.resize(base_rgba.size, Image.Resampling.NEAREST)
-    alpha_arr = (np.asarray(mask_img, dtype=np.uint8) > 127).astype(np.uint8) * 115  # ~45% tint
+    alpha_arr = (np.asarray(mask_img, dtype=np.uint8) > 127).astype(np.uint8) * 95  # translucent slate tint
     tint = np.zeros((base_rgba.size[1], base_rgba.size[0], 4), dtype=np.uint8)
     tint[:, :, 0] = _OCCLUDED_SLATE[0]
     tint[:, :, 1] = _OCCLUDED_SLATE[1]
@@ -364,18 +369,19 @@ def _encode_jpeg_under_limit(
     target_bytes: int = _TARGET_WHATSAPP_BYTES,
 ) -> bytes:
     """
-    Encodes 8-bit sRGB JPEG targeting 350-750 KB via quality ladder
-    (88 -> 82 -> 76 -> 70 -> 64 -> 58), falling back to <= 5 MB hard cap
-    and progressive downscaling only if exceeding `max_bytes`.
+    Encodes 8-bit sRGB JPEG targeting `target_bytes` via adaptive quality ladder
+    (88 -> 82 -> 76 -> 70 -> 64 -> 58 -> 50 -> 42), falling back to <= `max_bytes`
+    and progressive downscaling if exceeding `max_bytes`.
     """
     q_num = _to_finite_float(quality)
-    q = max(58, min(95, int(round(q_num)) if q_num is not None else 88))
+    q = max(42, min(95, int(round(q_num)) if q_num is not None else 88))
+    effective_target = min(int(target_bytes), int(max_bytes))
     candidates: List[int] = []
-    for cq in (88, 82, 76, 70, 64, 58):
+    for cq in (88, 82, 76, 70, 64, 58, 50, 42):
         if cq <= q and cq not in candidates:
             candidates.append(cq)
     if not candidates:
-        candidates = [88, 82, 76, 70, 64, 58]
+        candidates = [82, 76, 70, 64, 58, 50, 42]
     elif q not in candidates and q > 88:
         candidates = [q] + candidates
 
@@ -385,26 +391,27 @@ def _encode_jpeg_under_limit(
         buf = io.BytesIO()
         img_rgb.save(buf, format="JPEG", quality=candidate_q, optimize=True)
         data = buf.getvalue()
-        if len(data) <= target_bytes:
+        if len(data) <= effective_target:
             return data
-        if len(data) <= max_bytes:
+        if len(data) <= max_bytes and best_under_max is None:
             best_under_max = data
 
     if best_under_max is not None:
         return best_under_max
 
-    # Progressive resize fallback only if > max_bytes (5 MB)
+    # Progressive resize fallback if > max_bytes
     w, h = img_rgb.size
-    for scale in (0.85, 0.72, 0.60, 0.48, 0.36):
+    for scale in (0.85, 0.72, 0.60, 0.48, 0.36, 0.25):
         small = img_rgb.resize(
             (max(64, int(round(w * scale))), max(64, int(round(h * scale)))),
             Image.Resampling.LANCZOS,
         )
-        buf = io.BytesIO()
-        small.save(buf, format="JPEG", quality=58, optimize=True)
-        data = buf.getvalue()
-        if len(data) <= max_bytes:
-            return data
+        for cq in (min(q, 76), 62, 48, 40):
+            buf = io.BytesIO()
+            small.save(buf, format="JPEG", quality=cq, optimize=True)
+            data = buf.getvalue()
+            if len(data) <= max_bytes:
+                return data
     return data
 
 
@@ -483,8 +490,10 @@ def render_framesense_overlay(
     *,
     issues: Sequence[dict] = (),
     occluded_mask: Optional[np.ndarray] = None,
-    max_dim: int = _MAX_WHATSAPP_DIM,
-    quality: int = 88,
+    max_dim: Optional[int] = None,
+    quality: Optional[int] = None,
+    max_bytes: Optional[int] = None,
+    channel: Optional[str] = None,
     show_badge: bool = True,
     show_legend: bool = True,
     bee_render_style: str = "centroid",
@@ -492,13 +501,26 @@ def render_framesense_overlay(
 ) -> bytes:
     """
     Renders a 3-layer FrameSense composite onto an 8-bit sRGB copy of `frame_rgb`
-    using the Okabe-Ito 6-group sunlight/colorblind-safe palette, dual high-contrast
-    halos, and shape encoding, capped at <= 1,920 px and <= 5 MB (350-750 KB target).
+    using the Okabe-Ito sunlight/colorblind-safe palette, dual high-contrast
+    halos, and shape encoding. Defaults to <= 1,920 px and <= 5 MB; when
+    `channel="whatsapp"`, defaults to max_dim=1280, quality=82, max_bytes=409_600.
     """
     rgb = _ensure_rgb_uint8(frame_rgb)
     orig_h, orig_w = rgb.shape[:2]
-    dim_num = _to_finite_float(max_dim)
-    cap_dim = max(128, min(int(round(dim_num)) if dim_num is not None else _MAX_WHATSAPP_DIM, _MAX_WHATSAPP_DIM))
+    is_whatsapp = str(channel or "").strip().lower() == "whatsapp"
+
+    default_dim = _WHATSAPP_CHANNEL_DIM if is_whatsapp else _MAX_WHATSAPP_DIM
+    dim_num = _to_finite_float(max_dim) if max_dim is not None else None
+    cap_dim = max(128, min(int(round(dim_num)) if dim_num is not None else default_dim, _MAX_WHATSAPP_DIM))
+
+    default_quality = _WHATSAPP_CHANNEL_QUALITY if is_whatsapp else 88
+    q_num = _to_finite_float(quality) if quality is not None else None
+    eff_quality = int(round(q_num)) if q_num is not None else default_quality
+
+    default_max_bytes = _WHATSAPP_CHANNEL_MAX_BYTES if is_whatsapp else _MAX_WHATSAPP_BYTES
+    mb_num = _to_finite_float(max_bytes) if max_bytes is not None else None
+    eff_max_bytes = max(32_768, min(int(round(mb_num)) if mb_num is not None else default_max_bytes, _MAX_WHATSAPP_BYTES))
+    eff_target_bytes = min(eff_max_bytes, _TARGET_WHATSAPP_BYTES)
 
     base_img = Image.fromarray(rgb, mode="RGB")
     if max(orig_w, orig_h) > cap_dim:
@@ -611,11 +633,13 @@ def render_framesense_overlay(
                 d_bees.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill=white_rgba)
             else:
                 rad = max(3, int(round(min(x2 - x1, y2 - y1) * 0.14)))
-                ox1, oy1 = max(0.0, x1 - 1.0), max(0.0, y1 - 1.0)
-                ox2, oy2 = min(float(dst_w), x2 + 1.0), min(float(dst_h), y2 + 1.0)
+                box_rgba = _hex_to_rgba(_QUEEN_AMBER, alpha=250) if is_queen else cyan_rgba
+                halo_rgba = _hex_to_rgba(_HALO_DARK, alpha=235) if is_queen else white_rgba
+                ox1, oy1 = max(0.0, x1 - 1.5), max(0.0, y1 - 1.5)
+                ox2, oy2 = min(float(dst_w), x2 + 1.5), min(float(dst_h), y2 + 1.5)
                 if ox2 - ox1 >= 1.0 and oy2 - oy1 >= 1.0:
-                    d_bees.rounded_rectangle([ox1, oy1, ox2, oy2], radius=rad, outline=white_rgba, width=stroke_bee)
-                d_bees.rounded_rectangle([x1, y1, x2, y2], radius=rad, outline=cyan_rgba, width=stroke_bee)
+                    d_bees.rounded_rectangle([ox1, oy1, ox2, oy2], radius=rad, outline=halo_rgba, width=stroke_bee + 1)
+                d_bees.rounded_rectangle([x1, y1, x2, y2], radius=rad, outline=box_rgba, width=stroke_bee)
         canvas = Image.alpha_composite(canvas, layer_bees)
 
     # ------------------------------------------------------------------
@@ -631,9 +655,9 @@ def render_framesense_overlay(
         d_issues = ImageDraw.Draw(layer_issues, "RGBA")
 
         halo_dark_rgba = _hex_to_rgba(_HALO_DARK, alpha=235)
-        purple_rgba = _hex_to_rgba(_QUEEN_PURPLE, alpha=255)
-        purple_dark_rgba = _hex_to_rgba(_QUEEN_PURPLE_DARK, alpha=245)
-        purple_fill = _hex_to_rgba(_QUEEN_PURPLE, alpha=40)
+        queen_amber_rgba = _hex_to_rgba(_QUEEN_AMBER, alpha=255)
+        queen_amber_dark_rgba = _hex_to_rgba(_QUEEN_AMBER_DARK, alpha=245)
+        queen_fill = _hex_to_rgba(_QUEEN_AMBER, alpha=40)
         red_rgba = _hex_to_rgba(_ISSUE_RED, alpha=255)
         vermilion_rgba = _hex_to_rgba(_ISSUE_VERMILION, alpha=255)
         red_fill = _hex_to_rgba(_ISSUE_RED, alpha=45)
@@ -644,18 +668,18 @@ def render_framesense_overlay(
                 continue
             (x1, y1, x2, y2), _ = extracted
             raw_kind = str(_get_field(q, "kind", "label", "type", default="queen_cell"))
-            crown_kind = f"[Crown] {raw_kind.replace('_', ' ').title()}"
+            crown_kind = f"[Queen] {raw_kind.replace('_', ' ').title()}"
             label_text = _format_label_with_confidence(crown_kind, q)
-            d_issues.rectangle([x1, y1, x2, y2], fill=purple_fill)
+            d_issues.rectangle([x1, y1, x2, y2], fill=queen_fill)
             ox1, oy1 = max(0.0, x1 - 2.0), max(0.0, y1 - 2.0)
             ox2, oy2 = min(float(dst_w), x2 + 2.0), min(float(dst_h), y2 + 2.0)
             _draw_dashed_rect(d_issues, ox1, oy1, ox2, oy2, halo_dark_rgba, width=stroke_issue + 2)
-            _draw_dashed_rect(d_issues, x1, y1, x2, y2, purple_rgba, width=stroke_issue)
+            _draw_dashed_rect(d_issues, x1, y1, x2, y2, queen_amber_rgba, width=stroke_issue)
             cx_tag = min(float(dst_w - 6), max(6.0, x2 - 6.0))
             cy_tag = min(float(dst_h - 6), max(6.0, y1 + 6.0))
             d_issues.polygon(
                 [(cx_tag, cy_tag - 5), (cx_tag + 5, cy_tag), (cx_tag, cy_tag + 5), (cx_tag - 5, cy_tag)],
-                fill=purple_rgba,
+                fill=queen_amber_rgba,
                 outline=(255, 255, 255, 240),
             )
             _draw_pill_label(
@@ -663,7 +687,7 @@ def render_framesense_overlay(
                 x1,
                 y1,
                 label_text,
-                bg_rgba=purple_dark_rgba,
+                bg_rgba=queen_amber_dark_rgba,
                 fg_rgba=(255, 255, 255, 255),
                 font=pill_font,
                 canvas_w=dst_w,
@@ -676,27 +700,33 @@ def render_framesense_overlay(
                 continue
             (x1, y1, x2, y2), _ = extracted
             raw_label = str(_get_field(iss, "label", "type", "kind", "name", "category", default="Issue"))
+            norm_lbl = raw_label.strip().lower().replace(" ", "_")
+            is_queen_issue = norm_lbl in ("queen", "queen_bee", "queen_cell", "capped_queen_cell", "queen_cup")
             label = _format_label_with_confidence(raw_label.replace("_", " ").title(), iss)
             ox1, oy1 = max(0.0, x1 - 2.0), max(0.0, y1 - 2.0)
             ox2, oy2 = min(float(dst_w), x2 + 2.0), min(float(dst_h), y2 + 2.0)
-            d_issues.rectangle([x1, y1, x2, y2], fill=red_fill)
+            box_fill = queen_fill if is_queen_issue else red_fill
+            box_edge = queen_amber_rgba if is_queen_issue else red_rgba
+            pill_bg = queen_amber_dark_rgba if is_queen_issue else _hex_to_rgba(_ISSUE_RED, alpha=245)
+            d_issues.rectangle([x1, y1, x2, y2], fill=box_fill)
             d_issues.rectangle([ox1, oy1, ox2, oy2], outline=halo_dark_rgba, width=stroke_issue + 3)
-            d_issues.rectangle([x1, y1, x2, y2], outline=red_rgba, width=stroke_issue + 1)
-            icx = (x1 + x2) * 0.5
-            icy = (y1 + y2) * 0.5
-            arm = max(5.0, min(14.0, min(x2 - x1, y2 - y1) * 0.25))
-            d_issues.line([(icx - arm, icy), (icx + arm, icy)], fill=vermilion_rgba, width=2)
-            d_issues.line([(icx, icy - arm), (icx, icy + arm)], fill=vermilion_rgba, width=2)
-            d_issues.polygon(
-                [(icx, icy - arm * 0.7), (icx + arm * 0.6, icy + arm * 0.5), (icx - arm * 0.6, icy + arm * 0.5)],
-                outline=(255, 255, 255, 235),
-            )
+            d_issues.rectangle([x1, y1, x2, y2], outline=box_edge, width=stroke_issue + 1)
+            if not is_queen_issue:
+                icx = (x1 + x2) * 0.5
+                icy = (y1 + y2) * 0.5
+                arm = max(5.0, min(14.0, min(x2 - x1, y2 - y1) * 0.25))
+                d_issues.line([(icx - arm, icy), (icx + arm, icy)], fill=vermilion_rgba, width=2)
+                d_issues.line([(icx, icy - arm), (icx, icy + arm)], fill=vermilion_rgba, width=2)
+                d_issues.polygon(
+                    [(icx, icy - arm * 0.7), (icx + arm * 0.6, icy + arm * 0.5), (icx - arm * 0.6, icy + arm * 0.5)],
+                    outline=(255, 255, 255, 235),
+                )
             _draw_pill_label(
                 d_issues,
                 x1,
                 y1,
                 label,
-                bg_rgba=_hex_to_rgba(_ISSUE_RED, alpha=245),
+                bg_rgba=pill_bg,
                 fg_rgba=(255, 255, 255, 255),
                 font=pill_font,
                 canvas_w=dst_w,
@@ -719,9 +749,9 @@ def render_framesense_overlay(
         if show_badge:
             mode_key = str(pipeline_mode or "").strip().lower()
             core_badge = f"Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: {issue_count}"
-            if mode_key == "mode_a":
-                badge_text = f"Mode A (<1600px) | Varroa/Eggs: LOW RES | {core_badge}"
-            elif mode_key == "mode_b":
+            if mode_key in ("mode_a", "standard"):
+                badge_text = f"Mode A (<1600px) | Cells: {cell_count:,} | Bees: {bee_count:,} | Issues: Send HD (>=1600px)"
+            elif mode_key in ("mode_b", "hd"):
                 badge_text = f"Mode B HD | {core_badge}"
             else:
                 badge_text = core_badge
@@ -756,7 +786,7 @@ def render_framesense_overlay(
             ] + [
                 (_BEE_CYAN, "Bees", "ring"),
                 (_ISSUE_RED, "Issue", "triangle"),
-                (_QUEEN_PURPLE, "Queen", "diamond"),
+                (_QUEEN_AMBER, "Queen", "diamond"),
             ]
             leg_font = _load_font(max(11, int(round(dst_w / 62.0))))
             swatch_sz = max(9, int(round(leg_font.size * 0.85 if hasattr(leg_font, "size") else 10)))
@@ -814,7 +844,12 @@ def render_framesense_overlay(
         canvas = Image.alpha_composite(canvas, layer_ui)
 
     out_rgb = canvas.convert("RGB")
-    return _encode_jpeg_under_limit(out_rgb, quality=quality, max_bytes=_MAX_WHATSAPP_BYTES)
+    return _encode_jpeg_under_limit(
+        out_rgb,
+        quality=eff_quality,
+        max_bytes=eff_max_bytes,
+        target_bytes=eff_target_bytes,
+    )
 
 
 # Alias for callers referencing the composite renderer name
