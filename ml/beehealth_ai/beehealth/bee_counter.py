@@ -130,8 +130,8 @@ def extract_bee_features_and_peaks(
     e_x2 = np.asarray(Image.fromarray(np.clip((luma * luma) / 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=2.0)), dtype=np.float32) * 255.0
     loc_std = np.sqrt(np.maximum(0.0, e_x2 - b_fine * b_fine))
     # Require internal texture at center AND exclude step-edges of flat uniform dark blocks
-    b_std_min = np.asarray(Image.fromarray(np.clip(loc_std * 4.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.MinFilter(size=5)), dtype=np.float32) / 4.0
-    tex_gate = (loc_std >= 4.0) & (b_std_min >= 2.0)
+    b_std_min = np.asarray(Image.fromarray(np.clip(loc_std * 4.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.MinFilter(size=7)), dtype=np.float32) / 4.0
+    tex_gate = (loc_std >= 4.0) & (b_std_min >= 2.2)
 
     dog_f = np.where(tex_gate, np.maximum(0.0, b_bg_m - b_fine), 0.0)
     dog_m = np.where(tex_gate, np.maximum(0.0, b_bg_m - b_med), 0.0)
