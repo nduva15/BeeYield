@@ -85,6 +85,7 @@ except ImportError:
 
 _ORIG_ANALYZE_IMAGE_BYTES = analyze_image_bytes
 _ORIG_ANALYZE_AUDIO_BYTES = analyze_audio_bytes
+_ORIG_GENERATE_BEEGPT_COMPLETION = generate_beegpt_completion
 
 try:
     import api._whatsapp_media_pipeline as _media_pipe
@@ -2450,6 +2451,83 @@ async def analyze_inbound_bee_photo(
     }
 
 
+_ORIG_ANALYZE_INBOUND_BEE_PHOTO = analyze_inbound_bee_photo
+
+
+async def _dispatch_whatsapp_overlay_image(
+    *,
+    phone: str,
+    overlay_bytes: Optional[bytes],
+    overlay_mime: str,
+    overlay_caption: str,
+    lang: str,
+    provider: str,
+    reply_text: str,
+    meta_dict: Dict[str, Any],
+    overlay_url: Optional[str] = None,
+) -> str:
+    """
+    Dispatch rendered FrameSense overlay image BEFORE text/button reply & DB logging.
+    Captures `img_res = await send_whatsapp_image(...)`, logs warnings on failure,
+    records `overlay_sent`, `overlay_media_id`, and `overlay_error` into `meta_dict`,
+    and folds a single concise note into `reply_text` when `ok=False`.
+    """
+    clean_url = (overlay_url or "").strip() or None
+    if not overlay_bytes and not clean_url:
+        return reply_text
+
+    if not clean_url and (provider == "twilio" or detect_whatsapp_provider().get("provider") == "twilio"):
+        pub_base = (os.environ.get("WHATSAPP_OVERLAY_PUBLIC_BASE_URL") or "").strip().rstrip("/")
+        rel_ov = str(meta_dict.get("overlay_url") or "").strip()
+        if pub_base and rel_ov.startswith("/"):
+            clean_url = f"{pub_base}{rel_ov}"
+
+    try:
+        img_res = await send_whatsapp_image(
+            phone,
+            image_bytes=overlay_bytes,
+            image_url=clean_url,
+            mime_type=overlay_mime or "image/jpeg",
+            caption=overlay_caption or "",
+        )
+    except Exception as ov_exc:
+        img_res = {"ok": False, "sent": False, "error": str(ov_exc)}
+
+    if not isinstance(img_res, dict):
+        img_res = {"ok": False, "sent": False, "error": "invalid_send_whatsapp_image_response"}
+
+    if img_res.get("ok"):
+        is_dry_run = bool(img_res.get("dry_run", False))
+        meta_dict["overlay_sent"] = bool(img_res.get("sent", not is_dry_run))
+        meta_dict["overlay_media_id"] = img_res.get("media_id") or img_res.get("provider_message_id")
+        meta_dict["overlay_error"] = None
+        return reply_text
+
+    err_msg = str(img_res.get("error") or img_res.get("reason") or "overlay_send_failed")
+    logger.warning("WhatsApp FrameSense overlay send failed for %s: %s", phone, err_msg)
+    meta_dict["overlay_sent"] = False
+    meta_dict["overlay_media_id"] = None
+    meta_dict["overlay_error"] = err_msg
+
+    err_low = err_msg.lower()
+    if "twilio" in err_low or "image_url" in err_low:
+        if lang == "sw":
+            note = "🖼️ _Picha ya uchambuzi (overlay) haikuweza kutumwa kupitia Twilio bila kiungo cha umma._"
+        elif lang == "sheng":
+            note = "🖼️ _Overlay image haikutumwa kwa Twilio bila public image URL._"
+        else:
+            note = "🖼️ _Note: Annotated FrameSense overlay image could not be attached via Twilio without a public image URL._"
+    else:
+        if lang == "sw":
+            note = "🖼️ _Tahadhari: Picha ya uchambuzi (overlay) haikuweza kutumwa kwa WhatsApp sasa hivi._"
+        elif lang == "sheng":
+            note = "🖼️ _Note: Annotated overlay image haikuweza kutumwa sasa hivi._"
+        else:
+            note = "🖼️ _Note: Annotated FrameSense overlay image could not be delivered right now._"
+
+    return f"{reply_text}\n\n{note}" if reply_text else note
+
+
 def verify_meta_signature(raw_body: bytes, signature_header: str) -> bool:
     """Verify Meta X-Hub-Signature-256 (sha256=...) using WHATSAPP_APP_SECRET."""
     app_secret = (os.environ.get("WHATSAPP_APP_SECRET") or "").strip()
@@ -4138,14 +4216,14 @@ async def _analyze_whatsapp_media(
     raw_media_type = str(media.get("media_type") or "").strip().lower()
     raw_mime = str(media.get("mime_type") or "").split(";")[0].strip().lower()
     explicit_filename = str(media.get("filename") or "").strip() or None
-    if not raw_mime and explicit_filename and _media_pipe is not None:
-        raw_mime = _media_pipe.infer_mime_from_filename(explicit_filename) or ""
+    if (not raw_mime or raw_mime == "application/octet-stream") and explicit_filename and _media_pipe is not None:
+        raw_mime = _media_pipe.infer_mime_from_filename(explicit_filename) or raw_mime
     if raw_media_type == "voice":
         raw_media_type = "audio"
-    if not raw_media_type:
-        if raw_mime.startswith("image/"):
-            raw_media_type = "image"
-        elif raw_mime.startswith("audio/"):
+    if raw_mime.startswith("image/"):
+        raw_media_type = "image"
+    elif not raw_media_type:
+        if raw_mime.startswith("audio/"):
             raw_media_type = "audio"
         elif _media_pipe is not None and _media_pipe.is_document_mime(raw_mime):
             raw_media_type = "document"
@@ -4188,6 +4266,9 @@ async def _analyze_whatsapp_media(
             logger.warning("WhatsApp media download failed (%s): %s", provider, exc)
             dl_error = str(exc)
 
+    if (not resolved_mime or resolved_mime == "application/octet-stream") and filename and _media_pipe is not None:
+        resolved_mime = _media_pipe.infer_mime_from_filename(filename) or resolved_mime
+
     if not media_bytes:
         logger.warning("WhatsApp media download returned empty (%s): %s", provider, dl_error)
         is_audio_req = raw_media_type == "audio" or resolved_mime.startswith("audio/")
@@ -4209,10 +4290,13 @@ async def _analyze_whatsapp_media(
             "error": dl_error or "media_download_failed",
         }
 
-    is_image = raw_media_type == "image" or resolved_mime.startswith("image/")
-    is_audio = raw_media_type == "audio" or resolved_mime.startswith("audio/")
-    is_document = raw_media_type == "document" or (
-        _media_pipe is not None and _media_pipe.is_document_mime(resolved_mime)
+    is_image = resolved_mime.startswith("image/") or (
+        raw_media_type == "image" and not resolved_mime.startswith(("audio/", "application/"))
+    )
+    is_audio = (not is_image) and (raw_media_type == "audio" or resolved_mime.startswith("audio/"))
+    is_document = (not is_image and not is_audio) and (
+        raw_media_type == "document"
+        or (_media_pipe is not None and _media_pipe.is_document_mime(resolved_mime))
     )
     fusion_hive_id = str(hive_id or hive_name or "default_hive")
     fusion_user_id = str(user_id or "guest")
@@ -4344,12 +4428,20 @@ async def _analyze_whatsapp_media(
                     if isinstance(analysis, dict)
                     else None
                 )
+                bee_count_val = analysis.get("bee_count")
+                total_bees_val = (
+                    analysis.get("total_bees")
+                    if analysis.get("total_bees") is not None
+                    else bee_count_val
+                )
                 meta_out: Dict[str, Any] = {
                     "media_scan": True,
                     "media_type": "image",
                     "mime_type": resolved_mime,
                     "filename": filename,
                     "caption": caption or None,
+                    "bee_count": bee_count_val,
+                    "total_bees": total_bees_val,
                     "analysis": analysis,
                     "fusion": fusion,
                     "media_analysis_json": {"analysis": analysis, "fusion": fusion},
@@ -4365,6 +4457,8 @@ async def _analyze_whatsapp_media(
                     "resolution_mode": resolution_mode,
                     "varroa_egg_confidence": varroa_egg_confidence,
                 }
+                if analysis.get("ml_api_reason"):
+                    meta_out["ml_api_reason"] = analysis.get("ml_api_reason")
                 if overlay_image_bytes is not None:
                     meta_out["overlay_image_bytes"] = overlay_image_bytes
                 return formatted, "hive_alert", f"beevision:{analysis.get('pipeline', 'edge')}", meta_out
@@ -4860,6 +4954,11 @@ async def process_inbound_whatsapp_image(
         metadata={"media_type": "image", "mime_type": mime_type},
     )
 
+    outbound_meta: Dict[str, Any] = {"media_analysis": "beevision", "sensors_connected": False}
+    outbound_buttons: Optional[List[Dict[str, str]]] = None
+    outbound_media_analysis: Optional[Dict[str, Any]] = None
+    triage: Dict[str, Any] = {"ok": False, "sensors_connected": False}
+
     if settings.get("ceba_chat_enabled") is False:
         reply_text = (
             "Gumzo la CEBA AI limezimwa katika mipangilio yako ya WhatsApp."
@@ -4867,7 +4966,6 @@ async def process_inbound_whatsapp_image(
             else "CEBA AI WhatsApp chat is disabled in your settings."
         )
         ceba_provider = "system"
-        triage: Dict[str, Any] = {"ok": False, "sensors_connected": False}
     elif not image_b64:
         reply_text = (
             "📷 Picha imepokelewa, lakini haikuweza kupakuliwa. Tafadhali tuma tena au tumia kipimo cha BeeVision kwenye dashibodi."
@@ -4875,14 +4973,66 @@ async def process_inbound_whatsapp_image(
             else "📷 Photo received, but image bytes could not be downloaded. Please resend or upload in BeeVision on your dashboard."
         )
         ceba_provider = "beevision_guard"
-        triage = {"ok": False, "sensors_connected": False}
     else:
         ctx = await _load_user_whatsapp_context(user_id)
-        triage = await analyze_inbound_bee_photo(image_b64, mime_type, caption, user_id, ctx, lang=lang)
-        reply_text = str(triage.get("reply") or "")
-        ceba_provider = str(triage.get("ceba_provider") or "beevision")
+        use_framesense_pipeline = (
+            _media_pipe is not None
+            and analyze_inbound_bee_photo is _ORIG_ANALYZE_INBOUND_BEE_PHOTO
+            and generate_beegpt_completion is _ORIG_GENERATE_BEEGPT_COMPLETION
+        )
+        raw_bytes: Optional[bytes] = None
+        if use_framesense_pipeline:
+            _, raw_bytes, _ = _decode_image_b64_safe(image_b64)
 
-    delivery = await send_whatsapp_text(phone, reply_text)
+        if use_framesense_pipeline and raw_bytes:
+            hives_list = ctx.get("hives") or []
+            primary_hive = hives_list[0] if hives_list else {}
+            h_id = str(primary_hive.get("id") or "") or None
+            h_name = str(primary_hive.get("hive_code") or primary_hive.get("nickname") or primary_hive.get("name") or "") or None
+            reply_text, _out_cat, ceba_provider, media_out_meta = await _analyze_whatsapp_media(
+                media={
+                    "media_type": "image",
+                    "media_bytes": raw_bytes,
+                    "mime_type": mime_type,
+                    "caption": caption,
+                },
+                provider=provider,
+                lang=lang,
+                caption=caption,
+                user_id=user_id,
+                hive_id=h_id,
+                hive_name=h_name,
+                ctx=ctx,
+            )
+            ov_bytes = media_out_meta.pop("overlay_image_bytes", None)
+            ov_mime = str(media_out_meta.get("overlay_mime_type") or "image/jpeg")
+            ov_caption = str(media_out_meta.get("overlay_caption") or "")
+            outbound_meta.update(media_out_meta)
+            outbound_media_analysis = media_out_meta.get("media_analysis_json")
+            raw_btns = media_out_meta.get("quick_reply_buttons")
+            if isinstance(raw_btns, list) and raw_btns:
+                outbound_buttons = list(raw_btns)
+            if ov_bytes:
+                reply_text = await _dispatch_whatsapp_overlay_image(
+                    phone=phone,
+                    overlay_bytes=ov_bytes,
+                    overlay_mime=ov_mime,
+                    overlay_caption=ov_caption,
+                    lang=lang,
+                    provider=provider,
+                    reply_text=reply_text,
+                    meta_dict=outbound_meta,
+                    overlay_url=outbound_meta.get("overlay_public_url"),
+                )
+        else:
+            triage = await analyze_inbound_bee_photo(image_b64, mime_type, caption, user_id, ctx, lang=lang)
+            reply_text = str(triage.get("reply") or "")
+            ceba_provider = str(triage.get("ceba_provider") or "beevision")
+
+    if outbound_buttons:
+        delivery = await send_whatsapp_interactive_buttons(phone, reply_text, outbound_buttons)
+    else:
+        delivery = await send_whatsapp_text(phone, reply_text)
     await _upsert_user_settings(user_id, {"last_outbound_at": datetime.now(timezone.utc).isoformat()})
     out_msg = await _insert_whatsapp_message(
         user_id=user_id,
@@ -4894,7 +5044,9 @@ async def process_inbound_whatsapp_image(
         status=str(delivery.get("status") or "dry_run"),
         provider_message_id=delivery.get("provider_message_id"),
         ceba_provider=ceba_provider,
-        metadata={"media_analysis": "beevision", "sensors_connected": False},
+        metadata=outbound_meta,
+        media_type="image" if outbound_media_analysis is not None else "text",
+        media_analysis_json=outbound_media_analysis,
     )
     synced_conv_id: Optional[str] = None
     try:
@@ -4905,6 +5057,7 @@ async def process_inbound_whatsapp_image(
             channel="whatsapp",
             category="ceba_chat",
             media_type="image",
+            metadata=outbound_meta,
             inbound_external_id=f"wa:{in_img_msg['id']}" if isinstance(in_img_msg, dict) and in_img_msg.get("id") else None,
             outbound_external_id=f"wa:{out_msg['id']}" if isinstance(out_msg, dict) and out_msg.get("id") else None,
         )
@@ -4922,6 +5075,10 @@ async def process_inbound_whatsapp_image(
         "delivery": delivery,
         "message_id": out_msg["id"],
         "conversation_id": synced_conv_id,
+        "metadata": outbound_meta,
+        **({"overlay_sent": outbound_meta["overlay_sent"]} if "overlay_sent" in outbound_meta else {}),
+        **({"bee_count": outbound_meta["bee_count"]} if "bee_count" in outbound_meta else {}),
+        **({"total_bees": outbound_meta["total_bees"]} if "total_bees" in outbound_meta else {}),
         "roboflow_detections": triage.get("roboflow_detections", []),
         "sensors_connected": False,
     }
@@ -5196,15 +5353,17 @@ async def process_inbound_whatsapp_message(
             guest_overlay_mime = str(scan_meta.get("overlay_mime_type") or "image/jpeg")
             guest_overlay_caption = str(scan_meta.get("overlay_caption") or "")
             if guest_overlay_bytes:
-                try:
-                    await send_whatsapp_image(
-                        phone,
-                        image_bytes=guest_overlay_bytes,
-                        mime_type=guest_overlay_mime,
-                        caption=guest_overlay_caption,
-                    )
-                except Exception as ov_exc:
-                    logger.warning("Guest FrameSense overlay send failed: %s", ov_exc)
+                scan_reply = await _dispatch_whatsapp_overlay_image(
+                    phone=phone,
+                    overlay_bytes=guest_overlay_bytes,
+                    overlay_mime=guest_overlay_mime,
+                    overlay_caption=guest_overlay_caption,
+                    lang=guest_lang,
+                    provider=provider,
+                    reply_text=scan_reply,
+                    meta_dict=scan_meta,
+                    overlay_url=scan_meta.get("overlay_public_url"),
+                )
             guest_buttons = scan_meta.get("quick_reply_buttons")
             if isinstance(guest_buttons, list) and guest_buttons and scan_meta.get("media_type") == "image":
                 send_res = await send_whatsapp_interactive_buttons(phone, scan_reply, guest_buttons)
@@ -6025,15 +6184,17 @@ async def process_inbound_whatsapp_message(
         }
 
     if linked_overlay_bytes:
-        try:
-            await send_whatsapp_image(
-                phone,
-                image_bytes=linked_overlay_bytes,
-                mime_type=linked_overlay_mime,
-                caption=linked_overlay_caption,
-            )
-        except Exception as ov_exc:
-            logger.warning("Linked FrameSense overlay send failed: %s", ov_exc)
+        reply_text = await _dispatch_whatsapp_overlay_image(
+            phone=phone,
+            overlay_bytes=linked_overlay_bytes,
+            overlay_mime=linked_overlay_mime,
+            overlay_caption=linked_overlay_caption,
+            lang=lang,
+            provider=provider,
+            reply_text=reply_text,
+            meta_dict=outbound_meta,
+            overlay_url=outbound_meta.get("overlay_public_url"),
+        )
     if outbound_buttons:
         delivery = await send_whatsapp_interactive_buttons(phone, reply_text, outbound_buttons)
     else:
@@ -6086,6 +6247,12 @@ async def process_inbound_whatsapp_message(
         "delivery": delivery,
         "message_id": out_msg["id"],
         "conversation_id": synced_conv_id,
+        "metadata": outbound_meta,
+        **({"overlay_sent": outbound_meta["overlay_sent"]} if "overlay_sent" in outbound_meta else {}),
+        **({"overlay_media_id": outbound_meta["overlay_media_id"]} if "overlay_media_id" in outbound_meta else {}),
+        **({"overlay_error": outbound_meta["overlay_error"]} if "overlay_error" in outbound_meta else {}),
+        **({"bee_count": outbound_meta["bee_count"]} if "bee_count" in outbound_meta else {}),
+        **({"total_bees": outbound_meta["total_bees"]} if "total_bees" in outbound_meta else {}),
         "sensors_connected": resolved_sensors_connected,
     }
     if outbound_buttons:
@@ -6352,25 +6519,48 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                         img_obj = msg.get("image") or {}
                         caption = str(img_obj.get("caption") or "").strip()
                         inline_b64 = img_obj.get("base64") or img_obj.get("data")
+                        img_mime = str(img_obj.get("mime_type") or "image/jpeg").strip()
                         if inline_b64:
-                            res = await process_inbound_whatsapp_image(
-                                phone_raw=sender_phone,
-                                image_b64=str(inline_b64),
-                                mime_type=str(img_obj.get("mime_type") or "image/jpeg").strip(),
-                                caption=caption,
-                                provider="meta_cloud",
-                                provider_message_id=msg_id,
+                            use_media_route = (
+                                _media_pipe is not None
+                                and analyze_inbound_bee_photo is _ORIG_ANALYZE_INBOUND_BEE_PHOTO
+                                and generate_beegpt_completion is _ORIG_GENERATE_BEEGPT_COMPLETION
                             )
-                            processed.append(res)
-                            continue
-                        body_text = caption
-                        media_info = {
-                            "media_type": "image",
-                            "media_id": str(img_obj.get("id") or "").strip() or None,
-                            "media_url": str(img_obj.get("url") or "").strip() or None,
-                            "mime_type": str(img_obj.get("mime_type") or "image/jpeg").strip(),
-                            "caption": caption,
-                        }
+                            _, decoded_img_bytes, _ = (
+                                _decode_image_b64_safe(str(inline_b64))
+                                if use_media_route
+                                else (None, None, None)
+                            )
+                            if use_media_route and decoded_img_bytes:
+                                body_text = caption
+                                media_info = {
+                                    "media_type": "image",
+                                    "media_id": str(img_obj.get("id") or "").strip() or None,
+                                    "media_url": str(img_obj.get("url") or "").strip() or None,
+                                    "mime_type": img_mime,
+                                    "caption": caption,
+                                    "media_bytes": decoded_img_bytes,
+                                }
+                            else:
+                                res = await process_inbound_whatsapp_image(
+                                    phone_raw=sender_phone,
+                                    image_b64=str(inline_b64),
+                                    mime_type=img_mime,
+                                    caption=caption,
+                                    provider="meta_cloud",
+                                    provider_message_id=msg_id,
+                                )
+                                processed.append(res)
+                                continue
+                        else:
+                            body_text = caption
+                            media_info = {
+                                "media_type": "image",
+                                "media_id": str(img_obj.get("id") or "").strip() or None,
+                                "media_url": str(img_obj.get("url") or "").strip() or None,
+                                "mime_type": img_mime,
+                                "caption": caption,
+                            }
                     elif msg_type in ("audio", "voice"):
                         aud_obj = msg.get(msg_type) or msg.get("audio") or msg.get("voice") or {}
                         caption = str(aud_obj.get("caption") or "").strip()
@@ -6386,9 +6576,11 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                         doc_obj = msg.get("document") or {}
                         caption = str(doc_obj.get("caption") or "").strip()
                         doc_filename = str(doc_obj.get("filename") or "").strip() or None
-                        doc_mime = str(doc_obj.get("mime_type") or "").strip()
-                        if not doc_mime and doc_filename and _media_pipe is not None:
-                            doc_mime = _media_pipe.infer_mime_from_filename(doc_filename) or "application/pdf"
+                        doc_mime = str(doc_obj.get("mime_type") or "").split(";")[0].strip().lower()
+                        if (not doc_mime or doc_mime == "application/octet-stream") and doc_filename and _media_pipe is not None:
+                            doc_mime = _media_pipe.infer_mime_from_filename(doc_filename) or doc_mime or "application/pdf"
+                        resolved_doc_mime = doc_mime or "application/pdf"
+                        resolved_doc_media_type = "image" if resolved_doc_mime.startswith("image/") else "document"
                         inline_doc_b64 = doc_obj.get("base64") or doc_obj.get("data")
                         media_bytes_inline: Optional[bytes] = None
                         if inline_doc_b64:
@@ -6401,10 +6593,10 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                                 media_bytes_inline = None
                         body_text = caption
                         media_info = {
-                            "media_type": "document",
+                            "media_type": resolved_doc_media_type,
                             "media_id": str(doc_obj.get("id") or "").strip() or None,
                             "media_url": str(doc_obj.get("url") or "").strip() or None,
-                            "mime_type": doc_mime or "application/pdf",
+                            "mime_type": resolved_doc_mime,
                             "filename": doc_filename,
                             "caption": caption,
                             **({"media_bytes": media_bytes_inline} if media_bytes_inline is not None else {}),

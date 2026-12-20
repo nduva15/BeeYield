@@ -1453,15 +1453,32 @@ def _normalize_ml_api_optical_gate(
 ) -> Dict[str, Any]:
     """Normalize camelCase/snake_case ML-API `opticalGate` dict into WhatsApp `optical_quality`."""
     og = dict(raw_og or {}) if isinstance(raw_og, dict) else {}
-    tier = str(og.get("tier") or ("rejected" if rejected else "optimal")).strip().lower()
+    raw_tier = str(og.get("tier") or ("rejected" if rejected else "optimal")).strip().lower()
+    if raw_tier == "hd_diagnostic":
+        tier = "optimal"
+    elif raw_tier == "standard_advisory":
+        tier = "fair"
+    else:
+        tier = raw_tier
+
+    rejection_reasons = [
+        str(r).strip()
+        for r in (og.get("rejection_reasons") or [])
+        if str(r).strip()
+    ]
+    default_cause = rejection_reasons[0] if (rejected and rejection_reasons) else ("optical_rejected" if rejected else "ok")
     cause_code = str(
-        og.get("cause_code") or og.get("causeCode") or ("optical_rejected" if rejected else "ok")
+        og.get("cause_code") or og.get("causeCode") or default_cause
     ).strip()
     coaching_obj = og.get("coaching") if isinstance(og.get("coaching"), dict) else {}
     default_coaching = _image_edge._PRD01_EDGE_COACHING.get(
         cause_code, _image_edge._PRD01_EDGE_COACHING["blur" if rejected else "ok"]
     )
-    coaching_en = str(og.get("coaching_en") or coaching_obj.get("en") or default_coaching["en"])
+    coaching_en = str(
+        og.get("coaching_en")
+        or coaching_obj.get("en")
+        or ("; ".join(rejection_reasons) if (rejected and rejection_reasons) else default_coaching["en"])
+    )
     coaching_sw = str(og.get("coaching_sw") or coaching_obj.get("sw") or default_coaching["sw"])
 
     def _pick(*keys: str) -> Any:
@@ -1470,13 +1487,17 @@ def _normalize_ml_api_optical_gate(
                 return og[k]
         return None
 
+    res_mode_raw = _pick("resolution_mode", "resolutionMode")
+    if res_mode_raw is None and raw_tier in ("hd_diagnostic", "standard_advisory"):
+        res_mode_raw = "hd" if raw_tier == "hd_diagnostic" else "standard"
+
     normalized = {
         "gate_evaluated": True,
         "gate_passed": (tier != "rejected") if og.get("gate_passed") is None else bool(og["gate_passed"]),
         "alert_eligible": bool(_pick("alert_eligible", "alertEligible") or False),
         "tier": tier,
         "cause_code": cause_code,
-        "sharpness_tenengrad": _pick("sharpness_tenengrad", "tenengradScore"),
+        "sharpness_tenengrad": _pick("sharpness_tenengrad", "tenengradScore", "tenengrad"),
         "glare_pct": _pick("glare_pct", "glarePct"),
         "shadow_pct": _pick("shadow_pct", "shadowPct"),
         "clipped_pct": _pick("clipped_pct", "clippedPct"),
@@ -1490,8 +1511,15 @@ def _normalize_ml_api_optical_gate(
         "coaching_en": coaching_en,
         "coaching_sw": coaching_sw,
         "coaching": {"en": coaching_en, "sw": coaching_sw},
-        "warnings": list(og.get("warnings") or ([] if tier != "rejected" else [f"Optical gate rejected frame ({cause_code})."])),
-        "resolution_mode": _pick("resolution_mode", "resolutionMode"),
+        "warnings": list(
+            og.get("warnings")
+            or (
+                rejection_reasons
+                if rejection_reasons
+                else ([] if tier != "rejected" else [f"Optical gate rejected frame ({cause_code})."])
+            )
+        ),
+        "resolution_mode": res_mode_raw,
         "degraded_resolution": _pick("degraded_resolution", "degradedResolution"),
         "varroa_egg_confidence": _pick("varroa_egg_confidence", "varroaEggConfidence"),
         "resolution_advisory": _pick("resolution_advisory", "resolutionAdvisory"),
@@ -1575,54 +1603,112 @@ def _build_optical_rejected_response(
     }
 
 
+def _is_safe_relative_overlay_path(overlay_url: str) -> bool:
+    raw = (overlay_url or "").strip()
+    if not raw.startswith("/") or raw.startswith("//"):
+        return False
+    if ".." in raw or "://" in raw or any(ch in raw for ch in ("\r", "\n", "\x00")):
+        return False
+    return True
+
+
 async def _proxy_comb_to_ml_api(
     image_bytes: bytes,
     mime_type: str,
     hive_id: Optional[str],
 ) -> Tuple[Optional[int], Optional[Dict[str, Any]], Optional[str]]:
     """
-    Post comb photo to `{ML_API_URL}/v1/analyze/comb` with `include_overlay=true`,
-    optional `ML_API_KEY` header, and 25s timeout.
+    Post comb photo to `{ML_API_URL}/v1/analyze/comb` (retrying `/api/v1/analyze/comb`
+    only on HTTP 404) with `include_overlay=true`, `return_overlay=true`,
+    `channel="whatsapp"`, optional `ML_API_KEY` & `X-Internal-Token` headers,
+    and 25s timeout. Fetches same-origin `overlay_url` when returned without inline base64.
     Returns `(status_code, json_payload, error_msg)`.
     """
     ml_base = (os.environ.get("ML_API_URL") or "").strip().rstrip("/")
     if not ml_base:
-        return None, None, None
+        return None, None, "ml_api_unconfigured"
 
-    url = f"{ml_base}/v1/analyze/comb"
     headers: Dict[str, str] = {}
     ml_api_key = (os.environ.get("ML_API_KEY") or "").strip()
     if ml_api_key:
         headers["Authorization"] = f"Bearer {ml_api_key}"
         headers["X-API-Key"] = ml_api_key
+    internal_token = (os.environ.get("FRAMESENSE_INTERNAL_TOKEN") or "").strip()
+    if internal_token:
+        headers["X-Internal-Token"] = internal_token
 
     safe_mime = _normalize_mime_type(mime_type) or "image/jpeg"
     ext = ".png" if "png" in safe_mime else (".webp" if "webp" in safe_mime else ".jpg")
     form_data: Dict[str, str] = {
         "include_overlay": "true",
+        "return_overlay": "true",
+        "channel": "whatsapp",
         "hive_type": "langstroth",
     }
     if hive_id:
         form_data["hive_id"] = str(hive_id)
 
+    endpoints = (f"{ml_base}/v1/analyze/comb", f"{ml_base}/api/v1/analyze/comb")
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(
-                url,
-                data=form_data,
-                files={"image": (f"comb{ext}", image_bytes, safe_mime)},
-                headers=headers or None,
-            )
-        if resp.status_code in (200, 422):
-            try:
-                body = resp.json()
-            except Exception as exc:
-                return resp.status_code, None, f"Invalid JSON from ML-API /v1/analyze/comb: {exc}"
-            if isinstance(body, dict):
+            resp: Optional[httpx.Response] = None
+            used_ep = endpoints[0]
+            for idx, ep in enumerate(endpoints):
+                used_ep = ep
+                resp = await client.post(
+                    ep,
+                    data=form_data,
+                    files={"image": (f"comb{ext}", image_bytes, safe_mime)},
+                    headers=headers or None,
+                )
+                if resp.status_code == 404 and idx == 0:
+                    logger.info("ML-API %s returned 404; retrying %s", ep, endpoints[1])
+                    continue
+                break
+
+            if resp is None:
+                return None, None, "ML-API /v1/analyze/comb no response"
+
+            if resp.status_code in (200, 422):
+                try:
+                    body = resp.json()
+                except Exception as exc:
+                    return resp.status_code, None, f"Invalid JSON from ML-API {used_ep}: {exc}"
+                if not isinstance(body, dict):
+                    return resp.status_code, None, f"Unexpected non-object JSON from ML-API {used_ep}"
+
+                if resp.status_code == 200:
+                    has_inline_overlay = bool(
+                        body.get("overlayImageB64")
+                        or body.get("overlay_image_b64")
+                        or (
+                            isinstance(body.get("overlay"), dict)
+                            and body["overlay"].get("overlay_jpeg_base64")
+                        )
+                    )
+                    overlay_url = str(body.get("overlay_url") or "").strip()
+                    if not has_inline_overlay and overlay_url and _is_safe_relative_overlay_path(overlay_url):
+                        try:
+                            ov_resp = await client.get(
+                                f"{ml_base}{overlay_url}",
+                                headers=headers or None,
+                                follow_redirects=False,
+                            )
+                            if ov_resp.status_code == 200 and ov_resp.content:
+                                body = dict(body)
+                                body["_fetched_overlay_b64"] = base64.b64encode(ov_resp.content).decode("ascii")
+                            else:
+                                logger.warning(
+                                    "ML-API same-origin overlay GET %s returned HTTP %s",
+                                    overlay_url,
+                                    ov_resp.status_code,
+                                )
+                        except Exception as ov_exc:
+                            logger.warning("ML-API same-origin overlay GET %s failed: %s", overlay_url, ov_exc)
+
                 return resp.status_code, body, None
-            return resp.status_code, None, "Unexpected non-object JSON from ML-API /v1/analyze/comb"
-        logger.warning("ML_API_URL /v1/analyze/comb returned HTTP %s", resp.status_code)
-        return resp.status_code, None, f"ML-API /v1/analyze/comb HTTP {resp.status_code}"
+            logger.warning("ML_API_URL %s returned HTTP %s", used_ep, resp.status_code)
+            return resp.status_code, None, f"ML-API {used_ep} HTTP {resp.status_code}"
     except Exception as exc:
         logger.warning("ML_API_URL /v1/analyze/comb request failed: %s", exc)
         return None, None, f"ML-API /v1/analyze/comb unavailable: {exc}"
@@ -1638,8 +1724,82 @@ def _build_ml_api_comb_response(
     caption: str,
     lang: str,
 ) -> Dict[str, Any]:
-    """Map `CombTriageApiResponse` JSON from `{ML_API_URL}/v1/analyze/comb` into WhatsApp response."""
-    raw_og = payload.get("opticalGate") if isinstance(payload.get("opticalGate"), dict) else {}
+    """
+    Map HTTP 200 JSON from ML-API (`CombTriageApiResponse`, `FrameSenseV3`, or
+    `backend/app/vision/service.py` `{tier, gate, diagnostics}`) into WhatsApp response.
+    """
+    diagnostics = payload.get("diagnostics") if isinstance(payload.get("diagnostics"), dict) else {}
+    pass1_comb = (
+        payload.get("pass1_comb")
+        if isinstance(payload.get("pass1_comb"), dict)
+        else (
+            payload.get("cell_accounting")
+            if isinstance(payload.get("cell_accounting"), dict)
+            else (
+                diagnostics.get("pass1_comb")
+                if isinstance(diagnostics.get("pass1_comb"), dict)
+                else (diagnostics.get("pass1") if isinstance(diagnostics.get("pass1"), dict) else {})
+            )
+        )
+    )
+    pass2_bees = (
+        payload.get("pass2_bees")
+        if isinstance(payload.get("pass2_bees"), dict)
+        else (
+            payload.get("bee_census")
+            if isinstance(payload.get("bee_census"), dict)
+            else (
+                diagnostics.get("pass2_bees")
+                if isinstance(diagnostics.get("pass2_bees"), dict)
+                else (diagnostics.get("pass2") if isinstance(diagnostics.get("pass2"), dict) else {})
+            )
+        )
+    )
+    pass3_issues = (
+        payload.get("pass3_issues")
+        if isinstance(payload.get("pass3_issues"), dict)
+        else (
+            payload.get("pass3_detections")
+            if isinstance(payload.get("pass3_detections"), dict)
+            else (
+                diagnostics.get("pass3_issues")
+                if isinstance(diagnostics.get("pass3_issues"), dict)
+                else (
+                    diagnostics.get("pass3")
+                    if isinstance(diagnostics.get("pass3"), dict)
+                    else (diagnostics.get("issues") if isinstance(diagnostics.get("issues"), dict) else {})
+                )
+            )
+        )
+    )
+    sci_metrics = (
+        payload.get("scientific_metrics")
+        if isinstance(payload.get("scientific_metrics"), dict)
+        else (
+            diagnostics.get("scientific_metrics")
+            if isinstance(diagnostics.get("scientific_metrics"), dict)
+            else {}
+        )
+    )
+
+    raw_og: Dict[str, Any] = {}
+    for og_key in ("opticalGate", "optical_gate", "stage0_optical_gate", "gate"):
+        if isinstance(payload.get(og_key), dict):
+            raw_og = dict(payload[og_key])
+            break
+    if not raw_og and (payload.get("tier") is not None or diagnostics.get("tier") is not None):
+        raw_og = {
+            "tier": payload.get("tier") or diagnostics.get("tier"),
+            "gate_passed": payload.get("gate_passed", diagnostics.get("gate_passed", True)),
+            "resolution_mode": payload.get("resolution_mode") or diagnostics.get("resolution_mode"),
+        }
+    elif "resolution_mode" not in raw_og and payload.get("resolution_mode") is not None:
+        raw_og["resolution_mode"] = payload.get("resolution_mode")
+    if "pipeline_mode" not in raw_og and payload.get("pipeline_mode") is not None:
+        raw_og["pipeline_mode"] = payload.get("pipeline_mode")
+    if "target_status" not in raw_og and isinstance(payload.get("target_status"), dict):
+        raw_og["target_status"] = payload.get("target_status")
+
     optical_quality = _normalize_ml_api_optical_gate(raw_og, image_bytes=image_bytes, rejected=False)
 
     bee_count_obj = payload.get("beeCount") if isinstance(payload.get("beeCount"), dict) else {}
@@ -1648,31 +1808,48 @@ def _build_ml_api_comb_response(
     dots_obj = payload.get("framesenseDots") if isinstance(payload.get("framesenseDots"), dict) else {}
     colony_ind = dots_obj.get("colonyHealthIndicators") if isinstance(dots_obj.get("colonyHealthIndicators"), dict) else {}
     pathology_probs = payload.get("pathologyProbs") if isinstance(payload.get("pathologyProbs"), dict) else {}
-    raw_detections = payload.get("detections") if isinstance(payload.get("detections"), list) else []
-    model_info = payload.get("modelInfo") if isinstance(payload.get("modelInfo"), dict) else {}
-    pass1_census = (
-        payload.get("pass1CellCensus")
-        if isinstance(payload.get("pass1CellCensus"), dict)
-        else (dots_obj.get("countsByCategory") if isinstance(dots_obj.get("countsByCategory"), dict) else {})
-    )
 
-    abstained = bool(payload.get("abstained", False))
-    queued_al = bool(payload.get("queuedForActiveLearning", False))
-    clinical_disclosure = str(payload.get("clinicalDisclosure") or CLINICAL_GOVERNANCE_DISCLOSURE)
+    raw_detections = (
+        payload.get("detections")
+        if isinstance(payload.get("detections"), list)
+        else (
+            pass3_issues.get("detections")
+            if isinstance(pass3_issues.get("detections"), list)
+            else []
+        )
+    )
+    model_info = payload.get("modelInfo") if isinstance(payload.get("modelInfo"), dict) else {}
+    pass1_census: Dict[str, Any] = {}
+    for cand_c in (
+        payload.get("pass1CellCensus"),
+        pass1_comb.get("cell_counts") if isinstance(pass1_comb, dict) else None,
+        dots_obj.get("countsByCategory"),
+        diagnostics.get("cell_counts"),
+        diagnostics.get("pass1_cell_census"),
+    ):
+        if isinstance(cand_c, dict) and cand_c:
+            pass1_census = dict(cand_c)
+            break
 
     degraded_resolution = bool(optical_quality.get("degraded_resolution"))
-    resolution_mode = str(optical_quality.get("resolution_mode") or ("standard" if degraded_resolution else "hd"))
+    resolution_mode = str(
+        payload.get("resolution_mode")
+        or optical_quality.get("resolution_mode")
+        or ("standard" if degraded_resolution else "hd")
+    )
     varroa_egg_confidence = str(
         optical_quality.get("varroa_egg_confidence") or ("low" if degraded_resolution else "normal")
     )
     resolution_advisory = optical_quality.get("resolution_advisory")
     pipeline_mode = str(
-        model_info.get("pipelineMode")
+        payload.get("pipeline_mode")
+        or model_info.get("pipelineMode")
         or optical_quality.get("pipeline_mode")
         or ("mode_a" if degraded_resolution else "mode_b")
     )
     target_status = (
-        dict(optical_quality.get("target_status") or {})
+        dict(payload.get("target_status") or {})
+        or dict(optical_quality.get("target_status") or {})
         or (
             {
                 "varroa_mite": "INSUFFICIENT_RESOLUTION",
@@ -1688,40 +1865,140 @@ def _build_ml_api_comb_response(
         )
     )
 
-    # Convert detections to edge-metric shape
+    # Convert detections to edge-metric shape (supports pixel xyxy and normalized bbox_norm)
     norm_dets: List[Dict[str, Any]] = []
     for idx, d in enumerate(raw_detections):
         if not isinstance(d, dict):
             continue
         cls_name = str(d.get("className") or d.get("class_name") or d.get("label") or "bee_body")
         try:
-            score = max(0.0, min(1.0, float(d.get("score") if d.get("score") is not None else (d.get("confidence") or 0.0))))
+            score = max(
+                0.0,
+                min(
+                    1.0,
+                    float(
+                        d.get("score")
+                        if d.get("score") is not None
+                        else (d.get("calibrated_conf") if d.get("calibrated_conf") is not None else (d.get("confidence") or 0.0))
+                    ),
+                ),
+            )
         except (TypeError, ValueError):
             score = 0.0
+
+        bbox_norm = d.get("bbox_norm")
+        if isinstance(bbox_norm, (list, tuple)) and len(bbox_norm) == 4:
+            bx1, by1, bx2, by2 = (float(bbox_norm[0]), float(bbox_norm[1]), float(bbox_norm[2]), float(bbox_norm[3]))
+            box_dict = {
+                "x": max(0, int(round(bx1 * 1000.0))),
+                "y": max(0, int(round(by1 * 1000.0))),
+                "width": max(1, int(round((bx2 - bx1) * 1000.0))),
+                "height": max(1, int(round((by2 - by1) * 1000.0))),
+            }
+        else:
+            box_dict = {
+                "x": max(0, int(round(float(d.get("x1") or 0)))),
+                "y": max(0, int(round(float(d.get("y1") or 0)))),
+                "width": max(1, int(round(float(d.get("x2") or 1) - float(d.get("x1") or 0)))),
+                "height": max(1, int(round(float(d.get("y2") or 1) - float(d.get("y1") or 0)))),
+            }
         norm_dets.append(
             {
                 "id": idx + 1,
                 "label": cls_name,
                 "health": cls_name,
                 "confidence": round(score, 3),
-                "bbox": {
-                    "x": max(0, int(round(float(d.get("x1") or 0)))),
-                    "y": max(0, int(round(float(d.get("y1") or 0)))),
-                    "width": max(1, int(round(float(d.get("x2") or 1) - float(d.get("x1") or 0)))),
-                    "height": max(1, int(round(float(d.get("y2") or 1) - float(d.get("y1") or 0)))),
-                },
+                "bbox": box_dict,
             }
         )
 
+    adult_bees_diag = diagnostics.get("adult_bees") if isinstance(diagnostics.get("adult_bees"), dict) else {}
     raw_total_bees = bee_count_obj.get("totalVisibleBees")
-    bee_count: Optional[int] = int(raw_total_bees) if raw_total_bees is not None else (0 if abstained else len([d for d in norm_dets if _image_edge._is_bee_detection(d)]))
+    if raw_total_bees is None:
+        raw_total_bees = (
+            pass2_bees.get("adult_bee_count")
+            if pass2_bees.get("adult_bee_count") is not None
+            else (
+                pass2_bees.get("bee_count")
+                if pass2_bees.get("bee_count") is not None
+                else (
+                    adult_bees_diag.get("count")
+                    if adult_bees_diag.get("count") is not None
+                    else (
+                        diagnostics.get("bee_count")
+                        if diagnostics.get("bee_count") is not None
+                        else (
+                            payload.get("bee_count")
+                            if payload.get("bee_count") is not None
+                            else payload.get("total_bees")
+                        )
+                    )
+                )
+            )
+        )
+
+    total_cells_census = sum(int(v) for v in pass1_census.values() if isinstance(v, (int, float)))
+    is_v3_or_service = bool(pass1_comb or pass2_bees or pass3_issues or diagnostics or ("overlay_url" in payload))
+    if "abstained" in payload:
+        abstained = bool(payload.get("abstained"))
+    elif "abstained" in diagnostics:
+        abstained = bool(diagnostics.get("abstained"))
+    elif is_v3_or_service:
+        has_any_signal = (
+            (raw_total_bees is not None and int(raw_total_bees) > 0)
+            or total_cells_census > 0
+            or len(norm_dets) > 0
+            or bool(pathology_probs)
+            or pass1_comb.get("brood_solidity_pct") is not None
+            or diagnostics.get("brood_solidity_pct") is not None
+        )
+        abstained = not has_any_signal
+    else:
+        abstained = False
+
+    queued_al = bool(payload.get("queuedForActiveLearning", False)) or bool(
+        isinstance(payload.get("active_learning"), dict)
+        and int(payload["active_learning"].get("auto_enqueued_count") or 0) > 0
+    ) or bool(diagnostics.get("triage_required", False))
+    clinical_disclosure = str(
+        payload.get("clinicalDisclosure")
+        or payload.get("clinical_disclosure")
+        or sci_metrics.get("clinical_disclosure")
+        or CLINICAL_GOVERNANCE_DISCLOSURE
+    )
+
+    bee_count: Optional[int] = (
+        int(raw_total_bees)
+        if raw_total_bees is not None
+        else (0 if abstained else len([d for d in norm_dets if _image_edge._is_bee_detection(d)]))
+    )
+
+    pass3_counts = pass3_issues.get("counts") if isinstance(pass3_issues.get("counts"), dict) else {}
+    varroa_diag = pass3_issues.get("varroa_mite") if isinstance(pass3_issues.get("varroa_mite"), dict) else {}
     varroa_det_count = sum(1 for d in norm_dets if _image_edge._is_varroa_detection(d))
     verified_mite_dots = int(colony_ind.get("verifiedMiteDots") or 0)
-    varroa_count: Optional[int] = max(varroa_det_count, verified_mite_dots) if not abstained else None
+    pass3_varroa_count = int(
+        pass3_counts.get("varroa_mite")
+        if pass3_counts.get("varroa_mite") is not None
+        else (varroa_diag.get("count") or 0)
+    )
+    varroa_count: Optional[int] = (
+        max(varroa_det_count, verified_mite_dots, pass3_varroa_count) if not abstained else None
+    )
 
     raw_varroa_per_100 = bee_count_obj.get("varroaPer100VisibleBees")
+    if raw_varroa_per_100 is None:
+        raw_varroa_per_100 = (
+            pass3_issues.get("varroa_per_100_bees")
+            if pass3_issues.get("varroa_per_100_bees") is not None
+            else (
+                varroa_diag.get("per_100_bees")
+                if varroa_diag.get("per_100_bees") is not None
+                else sci_metrics.get("varroa_per_100_bees")
+            )
+        )
     varroa_ile_pct: Optional[float]
-    if raw_varroa_per_100 is not None:
+    if raw_varroa_per_100 is not None and not abstained:
         varroa_ile_pct = round(float(raw_varroa_per_100), 2)
     elif not abstained and bee_count and bee_count > 0:
         varroa_ile_pct = round((float(varroa_count or 0) / float(bee_count)) * 100.0, 2)
@@ -1746,51 +2023,117 @@ def _build_ml_api_comb_response(
             coloss_protocol = "Visual phoretic load <2%; continue routine 14–21 day non-disruptive monitoring and seasonal 300-bee wash checks."
     elif abstained and varroa_ile_pct is None:
         coloss_tier = None
-        coloss_protocol = str(sci["coloss_protocol"])
+        coloss_protocol = str(sci_metrics.get("coloss_protocol") or sci["coloss_protocol"])
     else:
-        coloss_tier = str(sci["coloss_tier"])
-        coloss_protocol = str(sci["coloss_protocol"])
+        coloss_tier = str(sci_metrics.get("coloss_tier") or sci["coloss_tier"])
+        coloss_protocol = str(sci_metrics.get("coloss_protocol") or sci["coloss_protocol"])
 
-    # Brood & reserves summary from Pass 1 census / broodReport
-    brood_solidity_pct = (
-        round(float(brood_obj["broodSolidityPct"]), 1)
+    swarm_diag = diagnostics.get("swarm_visual_signals") if isinstance(diagnostics.get("swarm_visual_signals"), dict) else {}
+
+    # Brood & reserves summary from Pass 1 census / broodReport / FrameSenseV3 / vision.service
+    brood_solidity_raw = (
+        brood_obj["broodSolidityPct"]
         if brood_obj and brood_obj.get("broodSolidityPct") is not None
         else (
-            round(float(colony_ind["broodSolidityPct"]), 1)
+            colony_ind["broodSolidityPct"]
             if colony_ind.get("broodSolidityPct") is not None
-            else None
+            else (
+                pass1_comb.get("brood_solidity_pct")
+                if pass1_comb.get("brood_solidity_pct") is not None
+                else (
+                    sci_metrics.get("brood_solidity_pct")
+                    if sci_metrics.get("brood_solidity_pct") is not None
+                    else diagnostics.get("brood_solidity_pct")
+                )
+            )
         )
     )
+    brood_solidity_pct = round(float(brood_solidity_raw), 1) if brood_solidity_raw is not None else None
+
     drone_brood_pct = (
         float(payload["droneBroodPct"])
         if payload.get("droneBroodPct") is not None
         else (
             float(brood_obj["droneBroodPct"])
             if brood_obj and brood_obj.get("droneBroodPct") is not None
-            else float(colony_ind.get("droneBroodPct") or 0.0)
+            else (
+                float(pass1_comb["drone_brood_pct"])
+                if pass1_comb.get("drone_brood_pct") is not None
+                else (
+                    float(swarm_diag["drone_brood_pct"])
+                    if swarm_diag.get("drone_brood_pct") is not None
+                    else float(colony_ind.get("droneBroodPct") or 0.0)
+                )
+            )
         )
     )
-    total_cells_census = sum(int(v) for v in pass1_census.values() if isinstance(v, (int, float)))
+
     brood_area_pct: Optional[float] = None
     reserves_area_pct: Optional[float] = None
     if total_cells_census > 0:
         brood_cells_n = sum(
             int(pass1_census.get(k) or 0)
-            for k in ("capped_worker_brood", "open_larvae", "eggs", "drone_brood")
+            for k in ("capped_worker_brood", "open_larvae", "larvae", "eggs", "drone_brood")
         )
         reserves_cells_n = sum(
             int(pass1_census.get(k) or 0)
-            for k in ("capped_honey", "nectar", "bee_bread_pollen")
+            for k in ("capped_honey", "nectar", "bee_bread_pollen", "bee_bread")
         )
         brood_area_pct = round(100.0 * brood_cells_n / total_cells_census, 1)
         reserves_area_pct = round(100.0 * reserves_cells_n / total_cells_census, 1)
+    elif isinstance(pass1_comb.get("visible_area_percentages"), dict):
+        vis_pct = pass1_comb["visible_area_percentages"]
+        if sum(float(v or 0.0) for v in vis_pct.values()) > 0.0:
+            brood_area_pct = round(
+                sum(float(vis_pct.get(k) or 0.0) for k in ("capped_worker_brood", "open_larvae", "larvae", "eggs", "drone_brood")),
+                1,
+            )
+            reserves_area_pct = round(
+                sum(float(vis_pct.get(k) or 0.0) for k in ("capped_honey", "nectar", "bee_bread_pollen", "bee_bread")),
+                1,
+            )
+    elif diagnostics.get("food_stores_pct") is not None:
+        reserves_area_pct = round(float(diagnostics["food_stores_pct"]), 1)
 
-    queen_cells_count = int(queen_obj.get("queenCellCount") or 0)
-    queen_cup_count = int(queen_obj.get("queenCupCount") or 0)
+    queen_cells_count = int(
+        queen_obj.get("queenCellCount")
+        if queen_obj.get("queenCellCount") is not None
+        else (
+            swarm_diag.get("capped_queen_cell_count")
+            if swarm_diag.get("capped_queen_cell_count") is not None
+            else (
+                int(pass3_counts.get("capped_queen_cell") or 0) + int(pass3_counts.get("queen_cell") or 0)
+            )
+        )
+    )
+    queen_cup_count = int(
+        queen_obj.get("queenCupCount")
+        if queen_obj.get("queenCupCount") is not None
+        else (
+            swarm_diag.get("queen_cup_count")
+            if swarm_diag.get("queen_cup_count") is not None
+            else int(pass3_counts.get("queen_cup") or 0)
+        )
+    )
     queen_cell_type = str(queen_obj.get("queenCellType") or "unknown")
-    queen_detected = bool(queen_obj.get("queenDetected", False))
+    queen_detected = bool(
+        queen_obj.get("queenDetected")
+        if "queenDetected" in queen_obj
+        else (
+            swarm_diag.get("queen_present")
+            if "queen_present" in swarm_diag
+            else int(pass3_counts.get("queen_bee") or 0) > 0
+        )
+    )
     queen_prob = queen_obj.get("queenProb")
-    queen_status = str(queen_obj.get("status") or ("queen_confirmed_visual" if queen_detected else ("queen_cells_spotted" if queen_cells_count > 0 else "not_visible_in_frame")))
+    queen_status = str(
+        queen_obj.get("status")
+        or (
+            "queen_confirmed_visual"
+            if queen_detected
+            else ("queen_cells_spotted" if queen_cells_count > 0 else "not_visible_in_frame")
+        )
+    )
     queen_advisory = str(queen_obj.get("advisoryMessage") or "").strip()
 
     # Pathology probabilities
@@ -1835,7 +2178,7 @@ def _build_ml_api_comb_response(
         health_score = None
         confidence = None
         recommendations.append(
-            "FrameSense v2 ML service abstained because trained detector/classifier weights are not mounted; no synthetic health score was generated."
+            "FrameSense ML service abstained because trained detector/classifier weights are not mounted; no synthetic health score was generated."
         )
     else:
         conf_pool = [d["confidence"] for d in norm_dets] + [
@@ -1891,11 +2234,17 @@ def _build_ml_api_comb_response(
         if coloss_protocol and coloss_protocol not in recommendations:
             recommendations.append(coloss_protocol)
 
-    # Decode overlay JPEG when returned by ML-API
+    # Decode overlay JPEG across CombTriageApiResponse, FrameSenseV3, and backend/app/vision/service.py
     overlay_image_bytes: Optional[bytes] = None
     overlay_mime_type: Optional[str] = None
     overlay_caption: Optional[str] = None
-    raw_overlay_b64 = payload.get("overlayImageB64") or payload.get("overlay_image_b64")
+    overlay_obj = payload.get("overlay") if isinstance(payload.get("overlay"), dict) else {}
+    raw_overlay_b64 = (
+        payload.get("overlayImageB64")
+        or payload.get("overlay_image_b64")
+        or overlay_obj.get("overlay_jpeg_base64")
+        or payload.get("_fetched_overlay_b64")
+    )
     if isinstance(raw_overlay_b64, str) and raw_overlay_b64.strip():
         b64_clean = raw_overlay_b64.strip()
         if b64_clean.startswith("data:") and "," in b64_clean:
@@ -2033,7 +2382,8 @@ def _build_ml_api_comb_response(
         "health_score": health_score,
         "confidence": confidence,
         "bee_count": bee_count,
-        "beeCount": payload.get("beeCount"),
+        "total_bees": bee_count,
+        "beeCount": payload.get("beeCount") or pass2_bees,
         "queenAnalysis": payload.get("queenAnalysis"),
         "broodReport": payload.get("broodReport"),
         "droneBroodPct": drone_brood_pct,
@@ -2142,24 +2492,40 @@ async def analyze_whatsapp_hive_image(
         }
 
     # Step 0: FrameSense v2 ML-API Proxy when ML_API_URL is configured
-    ml_status_code, ml_payload, _ml_err = await _proxy_comb_to_ml_api(
+    ml_status_code, ml_payload, ml_err = await _proxy_comb_to_ml_api(
         image_bytes=image_bytes,
         mime_type=mime_type,
         hive_id=hive_id,
     )
+    ml_api_reason: Optional[str] = None
+    if ml_err == "ml_api_unconfigured":
+        ml_api_reason = "ml_api_unconfigured"
+        logger.debug("ML_API_URL not configured; using local/cloud WhatsApp vision fallback.")
+    elif ml_status_code is None and ml_err:
+        ml_api_reason = "ml_api_unreachable"
+        logger.warning("ML_API_URL unreachable (%s); using local/cloud WhatsApp vision fallback.", ml_err)
+    elif ml_status_code not in (None, 200, 422):
+        ml_api_reason = f"ml_api_http_{ml_status_code}"
+        logger.warning("ML_API_URL returned HTTP %s; using local/cloud WhatsApp vision fallback.", ml_status_code)
+
     if ml_status_code == 422:
-        err_detail = ml_payload.get("detail") if isinstance(ml_payload, dict) else {}
+        err_detail = ml_payload.get("detail") if isinstance(ml_payload, dict) else None
         if not isinstance(err_detail, dict):
             err_detail = ml_payload if isinstance(ml_payload, dict) else {}
-        raw_og = (
-            err_detail.get("opticalGate")
-            if isinstance(err_detail.get("opticalGate"), dict)
-            else (
-                err_detail.get("optical_gate")
-                if isinstance(err_detail.get("optical_gate"), dict)
-                else {}
-            )
-        )
+        raw_og: Dict[str, Any] = {}
+        for og_key in ("opticalGate", "optical_gate", "gate"):
+            if isinstance(err_detail.get(og_key), dict):
+                raw_og = dict(err_detail[og_key])
+                break
+            if isinstance(ml_payload, dict) and isinstance(ml_payload.get(og_key), dict):
+                raw_og = dict(ml_payload[og_key])
+                break
+        if isinstance(ml_payload, dict) and isinstance(ml_payload.get("rejection_reasons"), list):
+            raw_og.setdefault("rejection_reasons", ml_payload["rejection_reasons"])
+        if isinstance(err_detail, dict) and isinstance(err_detail.get("rejection_reasons"), list):
+            raw_og.setdefault("rejection_reasons", err_detail["rejection_reasons"])
+        if isinstance(ml_payload, dict) and ml_payload.get("tier") and "tier" not in raw_og:
+            raw_og["tier"] = ml_payload["tier"]
         rejected_oq = _normalize_ml_api_optical_gate(raw_og, image_bytes=image_bytes, rejected=True)
         return _build_optical_rejected_response(
             optical_quality=rejected_oq,
@@ -2230,6 +2596,8 @@ async def analyze_whatsapp_hive_image(
     fs_res: Any = None
     fs_rgb: Any = None
     framesense_ran = False
+    pre_dets: List[Dict[str, Any]] = []
+    local_bee_count: Optional[int] = None
     if _analyze_frame_sense is not None and _np is not None and _PILImage is not None:
         rgb = _decode_image_rgb_array(image_bytes)
         if rgb is not None:
@@ -2241,7 +2609,6 @@ async def analyze_whatsapp_hive_image(
                     resolution_mode = "standard" if degraded_resolution else "hd"
                     varroa_egg_confidence = "low" if degraded_resolution else "normal"
             try:
-                pre_dets: List[Dict[str, Any]] = []
                 if rf_detections:
                     pre_dets.extend(d for d in rf_detections if isinstance(d, dict))
                 if isinstance(gemini_parsed, dict) and isinstance(gemini_parsed.get("detections"), list):
@@ -2280,7 +2647,10 @@ async def analyze_whatsapp_hive_image(
                     queen_cells=fs_queen_cells or None,
                 )
                 framesense_ran = True
-                if fs_res.comb_found:
+                raw_fs_bees = getattr(fs_res, "total_bees", None)
+                if raw_fs_bees is not None:
+                    local_bee_count = int(raw_fs_bees)
+                if fs_res.comb_found or getattr(fs_res, "total_cells_detected", 0) > 0:
                     brood_area_pct = round(float(fs_res.brood_area_pct), 1)
                     reserves_area_pct = round(float(fs_res.reserves_area_pct), 1)
                     brood_solidity_pct = (
@@ -2297,9 +2667,147 @@ async def analyze_whatsapp_hive_image(
             except Exception as exc:
                 logger.warning("FrameSense comb analysis skipped: %s", exc)
 
+    pipeline_mode = str(
+        optical_quality.get("pipeline_mode") or ("mode_a" if degraded_resolution else "mode_b")
+    )
+
+    def _render_local_overlay(
+        *,
+        det_items: List[Dict[str, Any]],
+        out_health_status: str,
+        out_bee_count: Optional[int],
+        out_queen_cells_count: Optional[int],
+    ) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
+        has_metrics_or_dets = bool(
+            getattr(fs_res, "comb_found", False)
+            or det_items
+            or (getattr(fs_res, "bee_boxes", None) or ())
+            or (getattr(fs_res, "cells", None) or ())
+            or (getattr(fs_res, "queen_cells", None) or ())
+            or (getattr(fs_res, "total_bees", 0) or 0) > 0
+            or (getattr(fs_res, "total_cells_detected", 0) or 0) > 0
+        )
+        if not (
+            framesense_ran
+            and fs_res is not None
+            and has_metrics_or_dets
+            and fs_rgb is not None
+            and _render_framesense_overlay is not None
+        ):
+            return None, None, None
+        try:
+            raw_issues: List[Dict[str, Any]] = []
+            seen_issue_keys: set[Tuple[str, float, float, float, float]] = set()
+
+            def _append_issue_item(item: Any) -> None:
+                if isinstance(item, dict):
+                    lbl = str(
+                        item.get("label")
+                        or item.get("className")
+                        or item.get("class_name")
+                        or item.get("type")
+                        or item.get("kind")
+                        or item.get("category")
+                        or "issue"
+                    ).strip()
+                    xyxy = _det_to_norm_xyxy(item, orig_w, orig_h)
+                    if xyxy is None:
+                        raw_issues.append(item)
+                        return
+                    x1n, y1n, x2n, y2n = xyxy
+                    if x2n <= x1n or y2n <= y1n:
+                        return
+                    key = (lbl.lower(), round(x1n, 3), round(y1n, 3), round(x2n, 3), round(y2n, 3))
+                    if key in seen_issue_keys:
+                        return
+                    seen_issue_keys.add(key)
+                    norm_item: Dict[str, Any] = {
+                        "bbox": [x1n, y1n, x2n, y2n],
+                        "label": lbl,
+                    }
+                    if item.get("confidence") is not None:
+                        try:
+                            norm_item["confidence"] = round(float(item["confidence"]), 3)
+                        except (TypeError, ValueError):
+                            pass
+                    raw_issues.append(norm_item)
+                elif item is not None:
+                    raw_issues.append(item)
+
+            fs_qc_keys: set[Tuple[float, float, float, float]] = set()
+            for q_obj in (getattr(fs_res, "queen_cells", ()) or ()):
+                qx1 = getattr(q_obj, "x1_norm", None)
+                qy1 = getattr(q_obj, "y1_norm", None)
+                qx2 = getattr(q_obj, "x2_norm", None)
+                qy2 = getattr(q_obj, "y2_norm", None)
+                if None not in (qx1, qy1, qx2, qy2):
+                    fs_qc_keys.add((round(float(qx1), 3), round(float(qy1), 3), round(float(qx2), 3), round(float(qy2), 3)))
+
+            for det in det_items:
+                if not isinstance(det, dict):
+                    continue
+                det_txt = f"{det.get('label', '')} {det.get('health', '')}".lower()
+                if _is_queen_cell_detection(det) or "queen cup" in det_txt or "queen_cup" in det_txt:
+                    xyxy = _det_to_norm_xyxy(det, orig_w, orig_h)
+                    if xyxy is None:
+                        continue
+                    rk = (round(xyxy[0], 3), round(xyxy[1], 3), round(xyxy[2], 3), round(xyxy[3], 3))
+                    if rk in fs_qc_keys:
+                        continue
+                    _append_issue_item(det)
+                elif _is_layer3_issue_detection(det):
+                    _append_issue_item(det)
+
+            try:
+                rendered_overlay = _render_framesense_overlay(
+                    fs_rgb,
+                    fs_res,
+                    issues=raw_issues,
+                    max_dim=1920,
+                    pipeline_mode=pipeline_mode,
+                )
+            except TypeError:
+                try:
+                    rendered_overlay = _render_framesense_overlay(
+                        fs_rgb,
+                        fs_res,
+                        issues=raw_issues,
+                        pipeline_mode=pipeline_mode,
+                    )
+                except TypeError:
+                    rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
+            if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
+                ov_bytes = bytes(rendered_overlay)
+                cap_bits: List[str] = [f"FrameSense ({hive_label}): {out_health_status}"]
+                if out_bee_count is not None:
+                    cap_bits.append(f"{out_bee_count} bees")
+                cell_total = getattr(fs_res, "total_cells_detected", None)
+                if cell_total is not None:
+                    cap_bits.append(f"{int(cell_total)} cells")
+                if brood_area_pct is not None:
+                    cap_bits.append(f"Brood {brood_area_pct:.0f}%")
+                if reserves_area_pct is not None:
+                    cap_bits.append(f"Reserves {reserves_area_pct:.0f}%")
+                if out_queen_cells_count:
+                    cap_bits.append(f"Queen cells {out_queen_cells_count}")
+                if raw_issues:
+                    cap_bits.append(f"{len(raw_issues)} issue(s)")
+                if degraded_resolution:
+                    cap_bits.append("Std res — send HD close-up (~30 cm) for Varroa/eggs")
+                return ov_bytes, "image/jpeg", " | ".join(cap_bits)[:1024]
+        except Exception as exc:
+            logger.warning("FrameSense overlay render skipped: %s", exc)
+        return None, None, None
+
     # Honest unavailable fallback — ZERO fabricated health scores or Varroa ILE
     if not isinstance(gemini_parsed, dict) and not rf_detections:
         err_note = "; ".join(e for e in (gemini_err, rf_err) if e) or "No vision inference provider configured."
+        unavail_ov_bytes, unavail_ov_mime, unavail_ov_cap = _render_local_overlay(
+            det_items=pre_dets,
+            out_health_status="Unavailable",
+            out_bee_count=local_bee_count,
+            out_queen_cells_count=fs_queen_cell_count,
+        )
         if lang == "sw":
             wa_summary = (
                 f"*BeeVision ({hive_label})*: Huduma ya uchambuzi wa picha haipatikani kwa sasa.\n"
@@ -2318,19 +2826,21 @@ async def analyze_whatsapp_hive_image(
                 "*Action*: Please retry shortly or run a manual brood inspection & COLOSS 300-bee wash.\n"
                 "_No synthetic health scores were generated._"
             )
-        return {
+        unavail_payload: Dict[str, Any] = {
             "status": "vision_provider_unavailable",
             "media_type": "image",
             "pipeline": "vision_provider_unavailable",
             "hive_id": hive_id,
             "hive_name": hive_name,
             "error": err_note,
+            **({"ml_api_reason": ml_api_reason} if ml_api_reason else {}),
             "optical_quality": optical_quality,
             "predicted_health_class": None,
             "health_status": "Unavailable",
             "health_score": None,
             "confidence": None,
-            "bee_count": None,
+            "bee_count": local_bee_count if (local_bee_count is not None and local_bee_count > 0) else None,
+            "total_bees": local_bee_count,
             "varroa_count": None,
             "varroa_ile_pct": None,
             "coloss_tier": None,
@@ -2347,6 +2857,9 @@ async def analyze_whatsapp_hive_image(
             "escalation_reason": None,
             "vision_observation": {"available": False, "quality_score": float(optical_quality.get("quality_score") or 0.0)},
             "whatsapp_summary": wa_summary,
+            "resolution_mode": resolution_mode,
+            "degraded_resolution": degraded_resolution,
+            "pipeline_mode": pipeline_mode,
             "quick_reply_buttons": validate_quick_reply_buttons(
                 [
                     {"id": "retry_photo", "title": "Retry Photo"},
@@ -2355,6 +2868,11 @@ async def analyze_whatsapp_hive_image(
                 ]
             ),
         }
+        if unavail_ov_bytes is not None:
+            unavail_payload["overlay_image_bytes"] = unavail_ov_bytes
+            unavail_payload["overlay_mime_type"] = unavail_ov_mime
+            unavail_payload["overlay_caption"] = unavail_ov_cap
+        return unavail_payload
 
     # Combine Gemini Vision & Roboflow outputs
     parsed: Dict[str, Any] = dict(gemini_parsed) if isinstance(gemini_parsed, dict) else {}
@@ -2590,9 +3108,6 @@ async def analyze_whatsapp_hive_image(
         whatsapp_summary = f"{whatsapp_summary}\n\n{res_note}"
 
     # Step 5: Optional FrameSense overlay image rendering
-    pipeline_mode = str(
-        optical_quality.get("pipeline_mode") or ("mode_a" if degraded_resolution else "mode_b")
-    )
     opt_target_status = optical_quality.get("target_status")
     target_status: Dict[str, str] = (
         dict(opt_target_status)
@@ -2612,119 +3127,12 @@ async def analyze_whatsapp_hive_image(
         )
     )
 
-    overlay_image_bytes: Optional[bytes] = None
-    overlay_mime_type: Optional[str] = None
-    overlay_caption: Optional[str] = None
-    if (
-        framesense_ran
-        and fs_res is not None
-        and getattr(fs_res, "comb_found", False)
-        and fs_rgb is not None
-        and _render_framesense_overlay is not None
-    ):
-        try:
-            raw_issues: List[Dict[str, Any]] = []
-            seen_issue_keys: set[Tuple[str, float, float, float, float]] = set()
-
-            def _append_issue_item(item: Any) -> None:
-                if isinstance(item, dict):
-                    lbl = str(
-                        item.get("label")
-                        or item.get("className")
-                        or item.get("class_name")
-                        or item.get("type")
-                        or item.get("kind")
-                        or item.get("category")
-                        or "issue"
-                    ).strip()
-                    xyxy = _det_to_norm_xyxy(item, orig_w, orig_h)
-                    if xyxy is None:
-                        raw_issues.append(item)
-                        return
-                    x1n, y1n, x2n, y2n = xyxy
-                    if x2n <= x1n or y2n <= y1n:
-                        return
-                    key = (lbl.lower(), round(x1n, 3), round(y1n, 3), round(x2n, 3), round(y2n, 3))
-                    if key in seen_issue_keys:
-                        return
-                    seen_issue_keys.add(key)
-                    norm_item: Dict[str, Any] = {
-                        "bbox": [x1n, y1n, x2n, y2n],
-                        "label": lbl,
-                    }
-                    if item.get("confidence") is not None:
-                        try:
-                            norm_item["confidence"] = round(float(item["confidence"]), 3)
-                        except (TypeError, ValueError):
-                            pass
-                    raw_issues.append(norm_item)
-                elif item is not None:
-                    raw_issues.append(item)
-
-            fs_qc_keys: set[Tuple[float, float, float, float]] = set()
-            for q_obj in (getattr(fs_res, "queen_cells", ()) or ()):
-                qx1 = getattr(q_obj, "x1_norm", None)
-                qy1 = getattr(q_obj, "y1_norm", None)
-                qx2 = getattr(q_obj, "x2_norm", None)
-                qy2 = getattr(q_obj, "y2_norm", None)
-                if None not in (qx1, qy1, qx2, qy2):
-                    fs_qc_keys.add((round(float(qx1), 3), round(float(qy1), 3), round(float(qx2), 3), round(float(qy2), 3)))
-
-            for det in merged_detections:
-                if not isinstance(det, dict):
-                    continue
-                det_txt = f"{det.get('label', '')} {det.get('health', '')}".lower()
-                if _is_queen_cell_detection(det) or "queen cup" in det_txt or "queen_cup" in det_txt:
-                    xyxy = _det_to_norm_xyxy(det, orig_w, orig_h)
-                    if xyxy is None:
-                        continue
-                    rk = (round(xyxy[0], 3), round(xyxy[1], 3), round(xyxy[2], 3), round(xyxy[3], 3))
-                    if rk in fs_qc_keys:
-                        continue
-                    _append_issue_item(det)
-                elif _is_layer3_issue_detection(det):
-                    _append_issue_item(det)
-
-            try:
-                rendered_overlay = _render_framesense_overlay(
-                    fs_rgb,
-                    fs_res,
-                    issues=raw_issues,
-                    max_dim=1920,
-                    pipeline_mode=pipeline_mode,
-                )
-            except TypeError:
-                try:
-                    rendered_overlay = _render_framesense_overlay(
-                        fs_rgb,
-                        fs_res,
-                        issues=raw_issues,
-                        pipeline_mode=pipeline_mode,
-                    )
-                except TypeError:
-                    rendered_overlay = _render_framesense_overlay(fs_rgb, fs_res, issues=raw_issues)
-            if isinstance(rendered_overlay, (bytes, bytearray)) and rendered_overlay:
-                overlay_image_bytes = bytes(rendered_overlay)
-                overlay_mime_type = "image/jpeg"
-                cap_bits: List[str] = [f"FrameSense ({hive_label}): {health_status}"]
-                if bee_count is not None:
-                    cap_bits.append(f"{bee_count} bees")
-                cell_total = getattr(fs_res, "total_cells_detected", None)
-                if cell_total is not None:
-                    cap_bits.append(f"{int(cell_total)} cells")
-                if brood_area_pct is not None:
-                    cap_bits.append(f"Brood {brood_area_pct:.0f}%")
-                if reserves_area_pct is not None:
-                    cap_bits.append(f"Reserves {reserves_area_pct:.0f}%")
-                if queen_cells_count:
-                    cap_bits.append(f"Queen cells {queen_cells_count}")
-                if raw_issues:
-                    cap_bits.append(f"{len(raw_issues)} issue(s)")
-                if degraded_resolution:
-                    cap_bits.append("Std res — send HD close-up (~30 cm) for Varroa/eggs")
-                overlay_caption = " | ".join(cap_bits)[:1024]
-        except Exception as exc:
-            logger.warning("FrameSense overlay render skipped: %s", exc)
+    overlay_image_bytes, overlay_mime_type, overlay_caption = _render_local_overlay(
+        det_items=merged_detections,
+        out_health_status=health_status,
+        out_bee_count=bee_count,
+        out_queen_cells_count=queen_cells_count,
+    )
 
     hd_resend_btn = {
         "id": "hd_resend_guide",
@@ -2764,6 +3172,7 @@ async def analyze_whatsapp_hive_image(
         "status": "completed",
         "media_type": "image",
         "pipeline": pipeline_tag,
+        **({"ml_api_reason": ml_api_reason} if ml_api_reason else {}),
         "hive_id": hive_id,
         "hive_name": hive_name,
         "optical_quality": optical_quality,
@@ -2772,6 +3181,7 @@ async def analyze_whatsapp_hive_image(
         "health_score": health_score,
         "confidence": confidence,
         "bee_count": bee_count,
+        "total_bees": bee_count,
         "varroa_count": varroa_count,
         "varroa_ile_pct": varroa_ile_pct,
         "varroa_ci_95_pct": sci["varroa_ci_95_pct"],
