@@ -28,6 +28,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -254,6 +255,7 @@ _FORAGE_CACHE_TTL_S = 1800  # 30 min cache for landscape/satellite snapshots
 _CDSE_TOKEN_CACHE: Dict[str, Any] = {"token": None, "expires_at": 0.0}
 
 # In-memory bounded ledger for live session/serverless aggregation alongside Supabase persistence
+_TRAINING_INDEX_LOCK = threading.RLock()
 _CEBA_TRAINING_INDEX: Dict[str, Dict[str, Any]] = {}
 _USER_SUMMARY_INDEX: Dict[str, Dict[str, Any]] = {}
 _CEBA_TRAINED_MODELS: Dict[str, Dict[str, Any]] = {}
@@ -266,9 +268,10 @@ def _train_ceba_model_for_user(user_id: str) -> Dict[str, Any]:
     Strictly zero manual file upload and strictly zero fabricated IoT sensor metrics.
     """
     now_iso = datetime.now(timezone.utc).isoformat()
-    user_rows = [v for v in _CEBA_TRAINING_INDEX.values() if v.get("user_id") == user_id]
-    prev_model = _CEBA_TRAINED_MODELS.get(user_id) or {}
-    next_version = int(prev_model.get("version_num") or 0) + 1
+    with _TRAINING_INDEX_LOCK:
+        user_rows = [v for v in list(_CEBA_TRAINING_INDEX.values()) if v.get("user_id") == user_id]
+        prev_model = _CEBA_TRAINED_MODELS.get(user_id) or {}
+        next_version = int(prev_model.get("version_num") or 0) + 1
 
     if not user_rows:
         return prev_model or {
@@ -388,7 +391,8 @@ def _train_ceba_model_for_user(user_id: str) -> Dict[str, Any]:
         "learned_pad_spacing_factor": spacing_factor,
         "sensors_connected": False,
     }
-    _CEBA_TRAINED_MODELS[user_id] = trained
+    with _TRAINING_INDEX_LOCK:
+        _CEBA_TRAINED_MODELS[user_id] = trained
     return trained
 
 
@@ -1014,25 +1018,30 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "sensors_connected": False,
                 "ingested_at": now_iso,
             }
-            if len(_CEBA_TRAINING_INDEX) > 5000:
-                _CEBA_TRAINING_INDEX.clear()
-            _CEBA_TRAINING_INDEX[dedup_key] = sanitized
+            with _TRAINING_INDEX_LOCK:
+                if len(_CEBA_TRAINING_INDEX) > 5000:
+                    _CEBA_TRAINING_INDEX.clear()
+                _CEBA_TRAINING_INDEX[dedup_key] = sanitized
             ingested += 1
 
-        prev = _USER_SUMMARY_INDEX.get(user_id) or {
-            "user_id": user_id,
-            "user_email": user_email or user_id,
-            "apiary_name": apiary_name or "Apiary",
-            "report_date": report_date,
-            "hives_tracked": 0,
-            "hourly_datapoints_total": 0,
-            "daily_datapoints_total": 0,
-            "avg_variables_per_hour": 0,
-            "ceba_training_queued": 0,
-            "last_synced_at": now_iso,
-            "latest_location": None,
-        }
-        user_points = [v for v in _CEBA_TRAINING_INDEX.values() if v["user_id"] == user_id]
+        with _TRAINING_INDEX_LOCK:
+            prev = dict(
+                _USER_SUMMARY_INDEX.get(user_id)
+                or {
+                    "user_id": user_id,
+                    "user_email": user_email or user_id,
+                    "apiary_name": apiary_name or "Apiary",
+                    "report_date": report_date,
+                    "hives_tracked": 0,
+                    "hourly_datapoints_total": 0,
+                    "daily_datapoints_total": 0,
+                    "avg_variables_per_hour": 0,
+                    "ceba_training_queued": 0,
+                    "last_synced_at": now_iso,
+                    "latest_location": None,
+                }
+            )
+            user_points = [v for v in list(_CEBA_TRAINING_INDEX.values()) if v["user_id"] == user_id]
         unique_hives = {v["hive_id"] for v in user_points}
         body_hives_tracked = _safe_clamped_int(body.get("hives_tracked"), 0, _MAX_HIVES_TRACKED)
         hives_tracked = max(len(unique_hives), len(hive_ids), body_hives_tracked)
@@ -1069,7 +1078,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 else prev.get("latest_location")
             ),
         })
-        _USER_SUMMARY_INDEX[user_id] = prev
+        with _TRAINING_INDEX_LOCK:
+            _USER_SUMMARY_INDEX[user_id] = prev
+            index_size = len(_CEBA_TRAINING_INDEX)
         # Automatically train CEBA AI for this user immediately (zero manual upload!)
         trained_model = _train_ceba_model_for_user(user_id)
 
@@ -1080,7 +1091,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "hives_tracked": hives_tracked,
                 "user_total_queued": full_hive_hours,
                 "user_daily_datapoints_total": user_daily_vars,
-                "global_total_queued": max(len(_CEBA_TRAINING_INDEX), full_hive_hours),
+                "global_total_queued": max(index_size, full_hive_hours),
                 "ceba_model_version": trained_model.get("model_version"),
                 "ceba_training_status": trained_model.get("training_status"),
                 "sensors_connected": False,
@@ -1097,7 +1108,8 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             return err_resp
 
         cap = max(1, min(2000, limit))
-        rows = list(_CEBA_TRAINING_INDEX.values())[-cap:]
+        with _TRAINING_INDEX_LOCK:
+            rows = list(_CEBA_TRAINING_INDEX.values())[-cap:]
         if format.lower() == "json":
             safe_rows = [
                 {
@@ -1216,7 +1228,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
     def _compute_combined_daily_summary() -> Dict[str, Any]:
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         merged: Dict[str, Dict[str, Any]] = _load_supabase_daily_user_reports()
-        for uid, u in _USER_SUMMARY_INDEX.items():
+        with _TRAINING_INDEX_LOCK:
+            user_summary_items = list(_USER_SUMMARY_INDEX.items())
+            ceba_index_len = len(_CEBA_TRAINING_INDEX)
+        for uid, u in user_summary_items:
             prev = merged.get(uid)
             u_daily = int(u.get("daily_datapoints_total") or (int(u.get("hourly_datapoints_total") or 0) * 44))
             if not prev:
@@ -1248,7 +1263,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             "total_hives_tracked": total_hives,
             "combined_hive_hours": combined_hive_hours,
             "combined_daily_datapoints": combined_daily,
-            "total_ceba_training_datapoints": max(len(_CEBA_TRAINING_INDEX), combined_hive_hours),
+            "total_ceba_training_datapoints": max(ceba_index_len, combined_hive_hours),
             "users": users,
         }
 
@@ -1519,46 +1534,47 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     }
                     hourly_rows.append(row)
                     dedup_key = f"{uid}:{hid}:{obs_hour}"
-                    if len(_CEBA_TRAINING_INDEX) > 5000:
-                        _CEBA_TRAINING_INDEX.clear()
-                    _CEBA_TRAINING_INDEX[dedup_key] = {
-                        "user_id": uid,
-                        "apiary_id": aid,
-                        "hive_id": hid,
-                        "hive_name": row["hive_name"],
-                        "observed_hour": obs_hour,
-                        "report_date": today_str,
-                        "latitude": row_lat,
-                        "longitude": row_lon,
-                        "measured_variables_count": vars_per_hr,
-                        "weather": {
-                            "temp_c": temp_c,
-                            "humidity_pct": row["humidity_pct"],
-                            "vpd_kpa": row["vpd_kpa"],
-                            "wind_10m_kph": wind_kph,
-                            "wind_80m_kph": row["wind_80m_kph"],
-                            "pressure_msl_hpa": row["pressure_msl_hpa"],
-                            "precip_mm": precip_mm,
-                            "et0_mm": row["et0_mm"],
-                        },
-                        "soil": {
-                            "temp_6cm_c": row["soil_temp_6cm_c"],
-                            "moisture_3_to_9": row["soil_moisture_3_to_9"],
-                        },
-                        "aqi": None,
-                        "satellite": {
-                            "status": normalized_sat_status,
-                            "ndvi_core_250m": sat.get("ndvi_core_250m"),
-                            "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
-                            "evi_forage_1500m": sat.get("evi_forage_1500m"),
-                            "ndmi_canopy_moisture": sat.get("ndmi_canopy_moisture"),
-                            "yellowness_bloom_index": sat.get("yellowness_bloom_index"),
-                            "cloud_cover_pct": sat.get("cloud_cover_pct"),
-                        },
-                        "flight_verdict": verdict,
-                        "sensors_connected": False,
-                        "ingested_at": now_iso,
-                    }
+                    with _TRAINING_INDEX_LOCK:
+                        if len(_CEBA_TRAINING_INDEX) > 5000:
+                            _CEBA_TRAINING_INDEX.clear()
+                        _CEBA_TRAINING_INDEX[dedup_key] = {
+                            "user_id": uid,
+                            "apiary_id": aid,
+                            "hive_id": hid,
+                            "hive_name": row["hive_name"],
+                            "observed_hour": obs_hour,
+                            "report_date": today_str,
+                            "latitude": row_lat,
+                            "longitude": row_lon,
+                            "measured_variables_count": vars_per_hr,
+                            "weather": {
+                                "temp_c": temp_c,
+                                "humidity_pct": row["humidity_pct"],
+                                "vpd_kpa": row["vpd_kpa"],
+                                "wind_10m_kph": wind_kph,
+                                "wind_80m_kph": row["wind_80m_kph"],
+                                "pressure_msl_hpa": row["pressure_msl_hpa"],
+                                "precip_mm": precip_mm,
+                                "et0_mm": row["et0_mm"],
+                            },
+                            "soil": {
+                                "temp_6cm_c": row["soil_temp_6cm_c"],
+                                "moisture_3_to_9": row["soil_moisture_3_to_9"],
+                            },
+                            "aqi": None,
+                            "satellite": {
+                                "status": normalized_sat_status,
+                                "ndvi_core_250m": sat.get("ndvi_core_250m"),
+                                "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
+                                "evi_forage_1500m": sat.get("evi_forage_1500m"),
+                                "ndmi_canopy_moisture": sat.get("ndmi_canopy_moisture"),
+                                "yellowness_bloom_index": sat.get("yellowness_bloom_index"),
+                                "cloud_cover_pct": sat.get("cloud_cover_pct"),
+                            },
+                            "flight_verdict": verdict,
+                            "sensors_connected": False,
+                            "ingested_at": now_iso,
+                        }
 
             # Upsert hourly rows (automatically fires DB trigger trg_enqueue_ceba_training_hourly -> ceba_training_datapoints!)
             for chunk_start in range(0, min(len(hourly_rows), 480), 200):
@@ -1653,8 +1669,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 u_agg["daily_datapoints_total"] += daily_vars_est
                 u_agg["ceba_training_queued"] += hive_hours_total
 
-        for uid, u_row in per_user_agg.items():
-            _USER_SUMMARY_INDEX[uid] = u_row
+        with _TRAINING_INDEX_LOCK:
+            for uid, u_row in per_user_agg.items():
+                _USER_SUMMARY_INDEX[uid] = u_row
 
         # Automatically train CEBA AI per user for every synced user
         trained_versions: Dict[str, str] = {}
@@ -1744,10 +1761,14 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         if not is_admin:
             target_uid = str(auth_user["id"]).strip()
 
-        user_ids = [target_uid] if target_uid else sorted(
-            {str(v.get("user_id")) for v in _CEBA_TRAINING_INDEX.values() if v.get("user_id")}
-            | set(_USER_SUMMARY_INDEX.keys())
-        )
+        if target_uid:
+            user_ids = [target_uid]
+        else:
+            with _TRAINING_INDEX_LOCK:
+                user_ids = sorted(
+                    {str(v.get("user_id")) for v in list(_CEBA_TRAINING_INDEX.values()) if v.get("user_id")}
+                    | set(_USER_SUMMARY_INDEX.keys())
+                )
         trained_models = [_train_ceba_model_for_user(uid) for uid in user_ids if uid]
         return JSONResponse(
             content={
@@ -1775,7 +1796,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         if uid != str(auth_user["id"]).strip() and not _is_admin_user_payload(auth_user):
             return JSONResponse(status_code=403, content={"error": "Forbidden"}, headers=cors)
 
-        model = _CEBA_TRAINED_MODELS.get(uid) or _train_ceba_model_for_user(uid)
+        with _TRAINING_INDEX_LOCK:
+            model = _CEBA_TRAINED_MODELS.get(uid)
+        if model is None:
+            model = _train_ceba_model_for_user(uid)
         return JSONResponse(
             content=model,
             headers=cors,
@@ -1798,7 +1822,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         user_reports: List[Dict[str, Any]] = []
         for u in summary["users"]:
             uid = str(u.get("user_id") or "")
-            model = _CEBA_TRAINED_MODELS.get(uid) or _train_ceba_model_for_user(uid)
+            with _TRAINING_INDEX_LOCK:
+                model = _CEBA_TRAINED_MODELS.get(uid)
+            if model is None:
+                model = _train_ceba_model_for_user(uid)
             user_reports.append({
                 "user_id": uid,
                 "user_email": u.get("user_email") or uid,
@@ -1901,6 +1928,8 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
         # Fallback to in-memory points for this exact user & date
         if not hourly_samples:
+            with _TRAINING_INDEX_LOCK:
+                index_snapshot = list(_CEBA_TRAINING_INDEX.values())
             hourly_samples = [
                 {
                     "hive_name": v.get("hive_name"),
@@ -1911,7 +1940,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     "ndvi_forage_1500m": (v.get("satellite") or {}).get("ndvi_forage_1500m"),
                     "flight_verdict": v.get("flight_verdict"),
                 }
-                for v in _CEBA_TRAINING_INDEX.values()
+                for v in index_snapshot
                 if v.get("user_id") == uid and str(v.get("observed_hour") or "").startswith(target_date)
             ][:48]
 

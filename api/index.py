@@ -1093,6 +1093,15 @@ except ImportError:
 
 register_form_routes(app)
 
+# Register BeeYield Dashboard Command Center & Workspace Sync Endpoints BEFORE api_router
+# so `/api/v1/dashboard/system-status` always serves canonical quarantine/satellite/governance telemetry.
+try:
+    from api._dashboard_command import register_dashboard_command_routes  # type: ignore
+except ImportError:
+    from _dashboard_command import register_dashboard_command_routes  # type: ignore
+
+register_dashboard_command_routes(app)
+
 
 # Include API routes with /api/v1 prefix
 _api_router_loaded = False
@@ -2480,13 +2489,7 @@ except ImportError:
 
 register_image_edge_routes(app)
 
-# Register BeeYield Dashboard Command Center & Workspace Sync Endpoints
-try:
-    from _dashboard_command import register_dashboard_command_routes  # type: ignore
-except ImportError:
-    from api._dashboard_command import register_dashboard_command_routes  # type: ignore
-
-register_dashboard_command_routes(app)
+# Dashboard Command Center routes are registered above `api_router` to avoid router shadowing.
 
 # Register BeeYield Secure Stripe Checkout Sessions & Webhook Endpoints
 try:

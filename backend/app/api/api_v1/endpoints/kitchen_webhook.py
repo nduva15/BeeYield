@@ -96,9 +96,9 @@ def set_kitchen_webhook_deps(
 
 
 def _deps_match(a: Optional[Tuple[Any, Any, Any, Any]], b: Tuple[Any, Any, Any, Any]) -> bool:
-    if a is None:
+    if a is None or len(a) != len(b):
         return False
-    return all(x is y for x, y in zip(a, b))
+    return all(x is y for x, y in zip(a, b, strict=True))
 
 
 def _get_service(request: Request) -> KitchenIngestionService:

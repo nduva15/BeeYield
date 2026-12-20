@@ -55,7 +55,7 @@ def _inspect_deployed_artifacts() -> Dict[str, Any]:
             except Exception:
                 vision_cv_metrics = None
 
-    # Acoustic edge artifact check
+    # Acoustic edge artifact check (enforces quarantine floor matching api/_acoustic_edge.py)
     acoustic_candidates = [
         repo_root / "public" / "models" / "beesound_v3_ensemble.json",
         repo_root / "backend" / "brain" / "beesound_v3_ensemble.json",
@@ -65,21 +65,62 @@ def _inspect_deployed_artifacts() -> Dict[str, Any]:
         "engine": "conditioned-dsp-gaussian-v3",
         "version": "3.0.0-dsp",
         "checkpoint_loaded": False,
+        "checkpoint_quarantined": False,
+        "quarantine_reason": None,
         "loho_benchmark": None,
         "bee_gate_benchmark": None,
+        "pollination_pam": {
+            "available": True,
+            "pam_weights_loaded": False,
+            "evidence_tier": "pollination-telemetry",
+            "domain_validation_status": "dsp-screening-no-pam-weights",
+            "window_sec": 1.0,
+            "target_precision": 0.90,
+        },
     }
     if deployed_acoustic is not None:
         try:
             adata = json.loads(deployed_acoustic.read_text(encoding="utf-8"))
-            acoustic_info = {
-                "engine": "cnn2d-edge" if adata.get("cnn2d") else ("onnx-web" if adata.get("onnxModelUrl") else "trained-ensemble-json"),
-                "version": adata.get("version", "3.0.0"),
-                "checkpoint_loaded": True,
-                "loho_benchmark": adata.get("lohoBenchmark"),
-                "bee_gate_benchmark": adata.get("beeGate"),
-            }
+            loho = adata.get("lohoBenchmark") if isinstance(adata.get("lohoBenchmark"), dict) else {}
+            bee_gate = adata.get("beeGate") if isinstance(adata.get("beeGate"), dict) else {}
+            loho_f1 = float(loho.get("macroF1") or 0.0) if loho.get("macroF1") is not None else 0.0
+            bee_auc = float(bee_gate.get("rocAuc") or 0.0) if bee_gate.get("rocAuc") is not None else None
+            scaler_mean = bee_gate.get("scalerMean") if isinstance(bee_gate.get("scalerMean"), list) else []
+            flat_mean = float(scaler_mean[3]) if len(scaler_mean) > 3 else None
+
+            reasons = []
+            if loho_f1 < 0.65:
+                reasons.append(f"loho_macro_f1={loho_f1:.4f} < 0.65")
+            if bee_auc is not None and bee_auc < 0.70:
+                reasons.append(f"bee_gate_roc_auc={bee_auc:.4f} < 0.70")
+            if flat_mean is not None and flat_mean < 0.005:
+                reasons.append(f"bee_gate_flatness_mean={flat_mean:.6f} < 0.005")
+
+            if reasons:
+                acoustic_info = {
+                    **acoustic_info,
+                    "checkpoint_loaded": False,
+                    "checkpoint_quarantined": True,
+                    "quarantine_reason": "; ".join(reasons),
+                    "loho_benchmark": loho or None,
+                    "bee_gate_benchmark": bee_gate or None,
+                }
+            else:
+                acoustic_info = {
+                    **acoustic_info,
+                    "engine": "cnn2d-edge" if adata.get("cnn2d") else ("onnx-web" if adata.get("onnxModelUrl") else "trained-ensemble-json"),
+                    "version": adata.get("version", "3.0.0"),
+                    "checkpoint_loaded": True,
+                    "loho_benchmark": loho or None,
+                    "bee_gate_benchmark": bee_gate or None,
+                }
         except Exception:
             pass
+
+    cdse_configured = bool(
+        (os.environ.get("CDSE_CLIENT_ID") or "").strip()
+        and (os.environ.get("CDSE_CLIENT_SECRET") or "").strip()
+    )
 
     return {
         "status": "operational",
@@ -96,6 +137,31 @@ def _inspect_deployed_artifacts() -> Dict[str, Any]:
             "limitations_disclosure": BEEHEALTH_LIMITATIONS_DISCLOSURE,
         },
         "acoustic": acoustic_info,
+        "satellite": {
+            "provider": "Copernicus Sentinel-2 L2A (CDSE) + Element84 STAC",
+            "cdse_configured": cdse_configured,
+            "stac_fallback_ready": True,
+            "polygon_grid_endpoint": "/api/v1/satellite/polygon-grid",
+        },
+        "ceba_training": {
+            "available": False,
+            "status": "standby",
+            "hourly_cron": "0 * * * *",
+            "daily_cron": "0 5 * * *",
+            "hourly_runs_recorded": 0,
+            "daily_manifests_recorded": 0,
+            "latest_hourly_update": None,
+            "latest_daily_update": None,
+            "sensors_connected": False,
+        },
+        "swarm_governance": {
+            "available": False,
+            "status": "standby",
+            "swarms_count": 0,
+            "invariants_valid": True,
+            "overall_supervisor": "Chief AI & Engineering Supervisor",
+            "governance_endpoint": "/api/v1/swarms/governance",
+        },
         "infrastructure": {
             "supabase_configured": bool(settings.SUPABASE_URL and (settings.SUPABASE_ANON_KEY or settings.SUPABASE_KEY or settings.SUPABASE_SERVICE_ROLE_KEY)),
             "cnpg_rw_configured": bool(settings.POSTGRES_RW_DSN),
@@ -172,7 +238,14 @@ async def _verify_beeyield_dashboard_user(request: Request) -> tuple[Optional[Di
 
 @router.get("/system-status")
 async def get_dashboard_system_status() -> Dict[str, Any]:
-    return _inspect_deployed_artifacts()
+    try:
+        try:
+            from api._dashboard_command import build_dashboard_system_status  # type: ignore
+        except ImportError:
+            from _dashboard_command import build_dashboard_system_status  # type: ignore
+        return build_dashboard_system_status()
+    except ImportError:
+        return _inspect_deployed_artifacts()
 
 
 @router.get("/workspace-prefs")

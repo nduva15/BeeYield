@@ -411,7 +411,7 @@ def _draw_header_badge(overlay: Image.Image, payload: OverlayPayload, w: int, h:
         width=2,
     )
     cursor_y = y1 + pad_y
-    for (text, font, color), (_tw, th) in zip(lines, sizes):
+    for (text, font, color), (_tw, th) in zip(lines, sizes, strict=True):
         if cursor_y >= y2:
             break
         draw.text((x1 + pad_x, cursor_y), text, fill=color, font=font)

@@ -104,7 +104,7 @@ def _nms_peaks(
 def extract_bee_features_and_peaks(
     frame_rgb: np.ndarray, *, px_per_mm: Optional[float] = None, comb_mask: Optional[np.ndarray] = None, max_work_dim: int = 768
 ) -> Tuple[np.ndarray, List[BeeCandidate], Dict[str, float]]:
-    """Extract deterministic 18-dim counting features + spatial `BeeCandidate` peaks."""
+    """Extract deterministic 20-dim counting features + spatial `BeeCandidate` peaks."""
     rgb = _validate_rgb(frame_rgb)
     orig_h, orig_w = rgb.shape[:2]
     scale = min(1.0, max(128, min(int(max_work_dim), 1024)) / float(max(orig_h, orig_w)))
@@ -113,7 +113,7 @@ def extract_bee_features_and_peaks(
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
     l_std, dyn = float(np.std(luma)), float(np.percentile(luma, 95) - np.percentile(luma, 5))
     if l_std < 3.0 or dyn < 8.0:
-        return np.zeros(18, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+        return np.zeros(20, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
     work_mask, comb_frac = None, 1.0
     if comb_mask is not None and comb_mask.shape[:2] == (orig_h, orig_w):
@@ -121,57 +121,55 @@ def extract_bee_features_and_peaks(
         if float(np.mean(wm)) > 0.05:
             work_mask, comb_frac = wm, float(np.mean(wm))
 
-    lum_img = Image.fromarray(np.clip(luma, 0, 255).astype(np.uint8), mode="L")
-    b_fine = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=2.0)), dtype=np.float32)
+    l_norm = np.clip((luma - float(np.mean(luma))) / max(l_std, 12.0) * 52.0 + 128.0, 0.0, 255.0)
+    lum_img = Image.fromarray(l_norm.astype(np.uint8), mode="L")
+    b1 = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=1.2)), dtype=np.float32)
+    b_fine = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=2.2)), dtype=np.float32)
     b_med = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=4.5)), dtype=np.float32)
     b_coarse = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=8.5)), dtype=np.float32)
-    b_bg_m = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=14.0)), dtype=np.float32)
-    b_bg_c = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=26.0)), dtype=np.float32)
-    e_x2 = np.asarray(Image.fromarray(np.clip((luma * luma) / 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=2.0)), dtype=np.float32) * 255.0
+    b_bg = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=14.0)), dtype=np.float32)
+    e_x2 = np.asarray(Image.fromarray(np.clip((l_norm * l_norm) / 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius=2.0)), dtype=np.float32) * 255.0
     loc_std = np.sqrt(np.maximum(0.0, e_x2 - b_fine * b_fine))
-    # Require internal texture at center AND exclude step-edges of flat uniform dark blocks
     b_std_min = np.asarray(Image.fromarray(np.clip(loc_std * 4.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.MinFilter(size=7)), dtype=np.float32) / 4.0
     tex_gate = (loc_std >= 4.0) & (b_std_min >= 2.2)
 
-    dog_f = np.where(tex_gate, np.maximum(0.0, b_bg_m - b_fine), 0.0)
-    dog_m = np.where(tex_gate, np.maximum(0.0, b_bg_m - b_med), 0.0)
-    dog_c = np.where(tex_gate, np.maximum(0.0, b_bg_c - b_coarse), 0.0)
+    dog_f = np.where(tex_gate, np.maximum(0.0, b_bg - b_fine), 0.0)
+    dog_m = np.where(tex_gate, np.maximum(0.0, b_bg - b_med), 0.0)
+    dog_c = np.where(tex_gate, np.maximum(0.0, b_bg - b_coarse), 0.0)
+    bp_f, bp_m = np.where(tex_gate, np.abs(b1 - b_fine), 0.0), np.where(tex_gate, np.abs(b_fine - b_med), 0.0)
+    grad = np.abs(np.diff(b1, axis=1, prepend=b1[:, :1])) + np.abs(np.diff(b1, axis=0, prepend=b1[:1, :]))
 
-    p_f25, nn_f = _nms_peaks(dog_f, thr=max(20.0, float(np.percentile(dog_f, 75)) + 0.75 * float(np.std(dog_f))), min_dist=9.0, mask=work_mask)
-    p_m20, nn_m = _nms_peaks(dog_m, thr=max(16.0, float(np.percentile(dog_m, 75)) + 0.65 * float(np.std(dog_m))), min_dist=14.0, mask=work_mask)
-    p_c15, _ = _nms_peaks(dog_c, thr=max(15.0, float(np.percentile(dog_c, 75)) + 0.60 * float(np.std(dog_c))), min_dist=26.0, mask=work_mask)
+    p_f, nn_f = _nms_peaks(dog_f, thr=max(20.0, float(np.percentile(dog_f, 75)) + 0.75 * float(np.std(dog_f))), min_dist=9.0, mask=work_mask)
+    p_m, nn_m = _nms_peaks(dog_m, thr=max(16.0, float(np.percentile(dog_m, 75)) + 0.65 * float(np.std(dog_m))), min_dist=14.0, mask=work_mask)
+    p_c, _ = _nms_peaks(dog_c, thr=max(14.0, float(np.percentile(dog_c, 75)) + 0.60 * float(np.std(dog_c))), min_dist=26.0, mask=work_mask)
 
     bee_px_est = (float(px_per_mm) * scale * _SCUTELLATA_BEE_LEN_MM) if (px_per_mm and px_per_mm > 0) else 0.0
     if bee_px_est >= 32.0:
-        primary_peaks, box_px = p_c15, min(float(min(nw, nh)) * 0.35, max(24.0, bee_px_est))
-    elif len(p_f25) >= 60:
-        primary_peaks, box_px = p_f25, max(16.0, nn_f * max(nw, nh) * 0.9 if nn_f > 0 else 22.0)
-    elif len(p_m20) >= 8:
-        primary_peaks, box_px = p_m20, max(24.0, nn_m * max(nw, nh) * 0.85 if nn_m > 0 else 32.0)
+        primary_peaks, box_px = p_c, min(float(min(nw, nh)) * 0.35, max(24.0, bee_px_est))
+    elif len(p_f) >= 60:
+        primary_peaks, box_px = p_f, max(16.0, nn_f * max(nw, nh) * 0.9 if nn_f > 0 else 22.0)
+    elif len(p_m) >= 8:
+        primary_peaks, box_px = p_m, max(24.0, nn_m * max(nw, nh) * 0.85 if nn_m > 0 else 32.0)
     else:
-        primary_peaks, box_px = p_c15, max(36.0, float(min(nw, nh)) * 0.14)
+        primary_peaks, box_px = p_c, max(36.0, float(min(nw, nh)) * 0.14)
 
     hw, hh = min(0.25, max(0.012, (box_px * 0.5) / float(nw))), min(0.25, max(0.012, (box_px * 0.5) / float(nh)))
     candidates = [
         BeeCandidate(
-            x1_norm=round(max(0.0, px / float(nw) - hw), 5),
-            y1_norm=round(max(0.0, py / float(nh) - hh), 5),
-            x2_norm=round(min(1.0, px / float(nw) + hw), 5),
-            y2_norm=round(min(1.0, py / float(nh) + hh), 5),
-            cx_norm=round(px / float(nw), 5),
-            cy_norm=round(py / float(nh), 5),
-            confidence=round(float(max(0.30, min(0.98, 0.35 + sc / 110.0))), 4),
+            round(max(0.0, px / float(nw) - hw), 5), round(max(0.0, py / float(nh) - hh), 5),
+            round(min(1.0, px / float(nw) + hw), 5), round(min(1.0, py / float(nh) + hh), 5),
+            round(px / float(nw), 5), round(py / float(nh), 5),
+            round(float(max(0.30, min(0.98, 0.35 + sc / 110.0))), 4),
         )
         for py, px, sc in primary_peaks
     ]
-    wax_ref = float(np.percentile(b_med, 75))
     fg_frac = float(np.mean(dog_m > 16.0))
     feats = np.array([
-        float(len(p_f25)), float(len(p_m20)), float(len(p_c15)),
-        math.log1p(len(p_f25)), math.log1p(len(p_m20)), math.log1p(len(p_c15)),
+        float(len(p_f)), float(len(p_m)), float(len(p_c)),
+        math.log1p(len(p_f)), math.log1p(len(p_m)), math.log1p(len(p_c)),
         float(np.mean(dog_f > 22.0)), fg_frac, float(np.mean(dog_c > 14.0)),
-        float(np.mean(dog_m)), float(np.std(dog_m)),
-        float(np.mean(b_med < (wax_ref - 28.0))), float(np.mean(b_med < 75.0)),
+        float(np.mean(bp_f)) / 20.0, float(np.mean(bp_m)) / 20.0, float(np.mean(grad > 20.0)),
+        float(np.mean(b_med < 95.0)), float(np.percentile(luma, 20)) / 255.0, float(np.percentile(luma, 80)) / 255.0,
         nn_f, nn_m, l_std / 128.0, float(np.mean(loc_std)) / 64.0, comb_frac,
     ], dtype=np.float32)
     return feats, candidates, {"fg_frac": fg_frac, "comb_frac": comb_frac, "uniform": 0.0}

@@ -1418,10 +1418,18 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
                 headers=cors,
             )
 
+        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if content_type == "application/json":
+            max_wire_bytes = int(MAX_POLLINATION_PAM_WAV_BYTES * 1.45) + 8192
+        elif content_type == "multipart/form-data":
+            max_wire_bytes = MAX_POLLINATION_PAM_WAV_BYTES + 65536
+        else:
+            max_wire_bytes = MAX_POLLINATION_PAM_WAV_BYTES
+
         content_length_hdr = request.headers.get("content-length")
         if content_length_hdr:
             try:
-                if int(content_length_hdr) > MAX_POLLINATION_PAM_WAV_BYTES + 4096:
+                if int(content_length_hdr) > max_wire_bytes:
                     return JSONResponse(
                         status_code=413,
                         content={"ok": False, "detail": "WAV payload exceeds 10 MB limit"},
@@ -1430,7 +1438,6 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             except ValueError:
                 pass
 
-        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
         audio_bytes: bytes = b""
         if content_type == "multipart/form-data":
             try:
@@ -1448,6 +1455,12 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
                 )
         else:
             raw_body = await request.body()
+            if len(raw_body) > max_wire_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={"ok": False, "detail": "WAV payload exceeds 10 MB limit"},
+                    headers=cors,
+                )
             if content_type == "application/json":
                 try:
                     parsed = json.loads(raw_body.decode("utf-8")) if raw_body else {}
@@ -1590,6 +1603,11 @@ def analyze_pollination_pam_wav(audio_bytes: bytes) -> Dict[str, Any]:
     max_rain_crest_db = 18.0
     win_samples = max(n_fft, int(round(window_sec * framerate)))
     hop_samples = win_samples
+
+    # Truncate partial trailing PCM frame bytes so NumPy & stdlib decode identically
+    frame_bytes = nchannels * sampwidth
+    usable_bytes = (len(raw_frames) // frame_bytes) * frame_bytes
+    raw_frames = raw_frames[:usable_bytes]
 
     # Decode PCM samples to mono [-1.0, 1.0]
     use_numpy = False

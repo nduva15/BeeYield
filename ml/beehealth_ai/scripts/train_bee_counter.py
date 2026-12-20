@@ -454,29 +454,50 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
     }
 
 
+def _compute_stratum_weights(entries: Sequence[SampleEntry]) -> np.ndarray:
+    """Balance zero / sparse / comb_frame training loss so dense comb frames are not drowned out."""
+    counts: Dict[str, int] = {}
+    for e in entries:
+        counts[e.density_tier] = counts.get(e.density_tier, 0) + 1
+    n_strata = max(1, len(counts))
+    total = float(len(entries))
+    w = np.array(
+        [min(6.0, total / (n_strata * max(1, counts.get(e.density_tier, 1)))) for e in entries],
+        dtype=np.float64,
+    )
+    return w / float(np.mean(w))
+
+
 def _fit_and_select_model(
-    X_tr: np.ndarray, y_tr: np.ndarray, X_va: np.ndarray, y_va: np.ndarray
+    X_tr: np.ndarray,
+    y_tr: np.ndarray,
+    X_va: np.ndarray,
+    y_va: np.ndarray,
+    w_tr: Optional[np.ndarray] = None,
 ) -> Tuple[Dict[str, Any], str]:
     mean = X_tr.mean(axis=0)
     scale = np.where(X_tr.std(axis=0) > 1e-6, X_tr.std(axis=0), 1.0)
     X_tr_s = (X_tr - mean) / scale
     X_va_s = (X_va - mean) / scale
+    sw = np.ones(len(y_tr), dtype=np.float64) if w_tr is None else w_tr
 
     candidates: List[Tuple[float, str, Dict[str, Any]]] = []
 
-    # 1. Pure-NumPy closed-form Ridge baseline (always available, zero sklearn needed)
-    for alpha in (1.0, 10.0, 30.0):
+    # 1. Pure-NumPy weighted Ridge baseline (always available, zero sklearn needed)
+    for alpha in (0.5, 2.0, 8.0, 25.0):
         for use_log in (False, True):
             yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
-            xtx = X_tr_s.T @ X_tr_s + alpha * np.eye(X_tr_s.shape[1])
-            w = np.linalg.solve(xtx, X_tr_s.T @ (yt - float(np.mean(yt))))
-            b = float(np.mean(yt))
+            b = float(np.average(yt, weights=sw))
+            Xw = X_tr_s * sw[:, None]
+            xtx = Xw.T @ X_tr_s + alpha * np.eye(X_tr_s.shape[1])
+            w = np.linalg.solve(xtx, Xw.T @ (yt - b))
             pred_va = X_va_s @ w + b
             if use_log:
                 pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
             m = compute_metrics(y_va, pred_va)
+            score = m["mae"] + 0.25 * m["rmse"]
             candidates.append((
-                m["mae"],
+                score,
                 f"ridge_a{alpha}_{'log1p' if use_log else 'lin'}",
                 {
                     "model_type": "ridge",
@@ -489,24 +510,29 @@ def _fit_and_select_model(
             ))
 
     if SKLEARN_AVAILABLE:
-        for alpha in (0.05, 0.5):
+        # Repeat weighted rows for MLPRegressor (sklearn MLPRegressor doesn't support sample_weight)
+        rep = np.clip(np.round(sw * 2.0).astype(int), 1, 8)
+        X_rep = np.repeat(X_tr_s, rep, axis=0)
+        for alpha in (0.05, 0.5, 2.0):
             for use_log in (True, False):
-                yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
+                yt_base = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
+                yt_rep = np.repeat(yt_base, rep, axis=0)
                 mlp = MLPRegressor(
                     hidden_layer_sizes=(32, 16),
                     activation="relu",
                     alpha=alpha,
-                    max_iter=800,
-                    early_stopping=len(X_tr_s) >= 30,
+                    max_iter=900,
+                    early_stopping=len(X_rep) >= 40,
                     random_state=42,
                 )
-                mlp.fit(X_tr_s, yt)
+                mlp.fit(X_rep, yt_rep)
                 pred_va = mlp.predict(X_va_s)
                 if use_log:
                     pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
                 m = compute_metrics(y_va, pred_va)
+                score = m["mae"] + 0.25 * m["rmse"]
                 candidates.append((
-                    m["mae"],
+                    score,
                     f"mlp_a{alpha}_{'log1p' if use_log else 'lin'}",
                     {
                         "model_type": "mlp",
@@ -590,12 +616,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     X_tr = np.vstack([e.features for e in splits["train"]])
     y_tr = np.array([e.true_count for e in splits["train"]], dtype=np.float64)
+    w_tr = _compute_stratum_weights(splits["train"])
     X_va = np.vstack([e.features for e in splits["val"]])
     y_va = np.array([e.true_count for e in splits["val"]], dtype=np.float64)
     X_te = np.vstack([e.features for e in splits["test"]])
     y_te = np.array([e.true_count for e in splits["test"]], dtype=np.float64)
 
-    best_payload, best_name = _fit_and_select_model(X_tr, y_tr, X_va, y_va)
+    best_payload, best_name = _fit_and_select_model(X_tr, y_tr, X_va, y_va, w_tr=w_tr)
     pred_va = _predict_batch(X_va, best_payload)
     pred_te = _predict_batch(X_te, best_payload)
     base_te = np.array([e.raw_candidates for e in splits["test"]], dtype=np.float64)
@@ -603,6 +630,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     val_metrics = compute_metrics(y_va, pred_va)
     test_metrics = compute_metrics(y_te, pred_te)
     baseline_test_metrics = compute_metrics(y_te, base_te)
+    comb_idx_te = [i for i, e in enumerate(splits["test"]) if e.density_tier == "comb_frame"]
+    comb_test_metrics = (
+        compute_metrics(y_te[comb_idx_te], pred_te[comb_idx_te]) if comb_idx_te else {}
+    )
+    comb_baseline_metrics = (
+        compute_metrics(y_te[comb_idx_te], base_te[comb_idx_te]) if comb_idx_te else {}
+    )
 
     trained_at = datetime.now(timezone.utc).isoformat()
     weights_artifact = {
@@ -646,9 +680,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         },
         "validation_metrics": val_metrics,
         "test_metrics": test_metrics,
+        "comb_frame_test_metrics": comb_test_metrics,
         "ablation_uncalibrated_vs_trained": {
             "uncalibrated_blob_baseline_test": baseline_test_metrics,
             "trained_calibrated_regressor_test": test_metrics,
+            "comb_frame_baseline_test": comb_baseline_metrics,
+            "comb_frame_trained_test": comb_test_metrics,
             "mae_improvement": round(baseline_test_metrics["mae"] - test_metrics["mae"], 3),
             "rmse_improvement": round(baseline_test_metrics["rmse"] - test_metrics["rmse"], 3),
         },

@@ -709,15 +709,16 @@ def execute_supervisor_action(
                         "Cannot remove Swarm Supervisor without a replacement_title."
                     )
                 prev = asdict(unit.supervisor)
-                unit.supervisor = SwarmSupervisor(
+                new_supervisor = SwarmSupervisor(
                     role_id=f"{swarm_key}-sup-{uuid.uuid4().hex[:6]}",
                     title=rep_title,
                     charter=str(replacement_charter or charter or prev["charter"]).strip(),
                     level="senior",
                     status="active",
                 )
+                unit.supervisor = new_supervisor
                 fired_payload = prev
-                replacement_payload: Optional[Dict[str, Any]] = asdict(unit.supervisor)
+                replacement_payload: Optional[Dict[str, Any]] = asdict(new_supervisor)
             elif clean_role_id == unit.assistant.role_id:
                 rep_title = str(replacement_title or role_title or "").strip()
                 if not rep_title:
@@ -725,15 +726,16 @@ def execute_supervisor_action(
                         "Cannot remove Swarm Assistant without a replacement_title."
                     )
                 prev = asdict(unit.assistant)
-                unit.assistant = SwarmAssistant(
+                new_assistant = SwarmAssistant(
                     role_id=f"{swarm_key}-asst-{uuid.uuid4().hex[:6]}",
                     title=rep_title,
                     charter=str(replacement_charter or charter or prev["charter"]).strip(),
                     level="mid",
                     status="active",
                 )
+                unit.assistant = new_assistant
                 fired_payload = prev
-                replacement_payload = asdict(unit.assistant)
+                replacement_payload = asdict(new_assistant)
             else:
                 idx = next(
                     (i for i, sp in enumerate(unit.specialists) if sp.role_id == clean_role_id),
@@ -743,6 +745,7 @@ def execute_supervisor_action(
                     raise ValueError(
                         f"Role '{clean_role_id}' not found in swarm '{swarm_key}'."
                     )
+                target_spec = unit.specialists[idx]
                 remaining_active = [
                     sp for i, sp in enumerate(unit.specialists) if i != idx and sp.status == "active"
                 ]
@@ -751,11 +754,9 @@ def execute_supervisor_action(
                     raise ValueError(
                         f"Cannot fire last active specialist '{clean_role_id}' in '{swarm_key}' without a replacement."
                     )
-                removed = unit.specialists.pop(idx)
-                fired_payload = asdict(removed)
-                replacement_payload = None
+                rep_spec: Optional[SpecialistRole] = None
                 if rep_title:
-                    rep_lvl = str(level or removed.level).strip().lower()
+                    rep_lvl = str(level or target_spec.level).strip().lower()
                     if rep_lvl not in VALID_SPECIALIST_LEVELS:
                         raise ValueError(
                             f"Replacement specialist level must be 'mid' or 'senior', got '{rep_lvl}'."
@@ -764,11 +765,18 @@ def execute_supervisor_action(
                         role_id=f"{swarm_key}-sp-{uuid.uuid4().hex[:6]}",
                         title=rep_title,
                         level=rep_lvl,  # type: ignore[arg-type]
-                        charter=str(replacement_charter or charter or removed.charter).strip(),
+                        charter=str(replacement_charter or charter or target_spec.charter).strip(),
                         status="active",
                     )
+
+                # All preconditions validated; perform atomic specialist mutation
+                removed = unit.specialists.pop(idx)
+                fired_payload = asdict(removed)
+                if rep_spec is not None:
                     unit.specialists.append(rep_spec)
                     replacement_payload = asdict(rep_spec)
+                else:
+                    replacement_payload = None
 
             inv = validate_swarm_invariants()
             audit = _record_audit_event(
