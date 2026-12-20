@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CloudOff,
   Eye,
   HelpCircle,
@@ -11,6 +13,7 @@ import {
   ShieldAlert,
   Sparkles,
   Upload,
+  Wrench,
   X,
   XCircle,
 } from "lucide-react";
@@ -22,6 +25,12 @@ import {
 } from "../../../lib/framesense-engine";
 import { FrameSensePanel } from "./FrameSensePanel";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { ActionPlaybookCard } from "@/components/beeyield/ActionPlaybookCard";
+import {
+  type ActionPlaybook,
+  buildWatchdogAlertPlaybook,
+} from "@/lib/beekeeper-playbook";
 import { FrameSenseDotOverlay } from "./FrameSenseDotOverlay";
 import {
   type AppLocale,
@@ -66,39 +75,53 @@ export interface PhotoTriageViewProps {
 
 const I18N = {
   en: {
-    title: "Image Analysis (v3.0)",
-    subtitle: "PRD-01 Optical Gate, SAHI Mite Cropper & Brood Solidity Framing",
+    title: "Hive Photo Check",
+    titlePro: "Image Analysis (v3.0)",
+    subtitle: "Check brood health, queen cells, and Varroa mites from a frame photo",
+    subtitlePro: "PRD-01 Optical Gate, SAHI Mite Cropper & Brood Solidity Framing",
     captureCta: "Capture or Upload Comb / Crop Photo",
     uploadDeviceCta: "Upload from Device",
     takePhotoCta: "Take Photo",
     uploadNewCta: "Upload Photo",
     reshootCta: "Take Photo",
-    analyzeCta: "Run SAHI Comb & Brood Analysis",
-    analyzing: "Running SAHI tiled inference...",
-    opticalGate: "Optical Quality & OOD Gate",
+    analyzeCta: "Analyze Comb & Brood Photo",
+    analyzeCtaPro: "Run SAHI Comb & Brood Analysis",
+    analyzing: "Checking comb photo...",
+    analyzingPro: "Running SAHI tiled inference...",
+    opticalGate: "Photo Clarity Check",
+    opticalGatePro: "Optical Quality & OOD Gate",
     sharpness: "Tenengrad Sharpness",
     glareShadow: "Glare / Shadow Clip",
     oodProb: "Bee/Comb OOD",
-    tierOptimal: "Optimal — Alert Eligible",
+    tierOptimal: "Clear — Ready for Check",
+    tierOptimalPro: "Optimal — Alert Eligible",
     tierFair: "Fair — Advisory Only",
-    tierRejected: "Rejected — Re-Shoot Required",
+    tierRejected: "Unclear — Re-Shoot Required",
+    tierRejectedPro: "Rejected — Re-Shoot Required",
     sprayLockTitle: "POLLINATORS ACTIVE — DO NOT SPRAY",
     sprayLockBody:
       "Beneficial honeybees or stingless bees detected above the 0.45 safety interlock floor. Delay pesticide application until foraging ceases at dusk.",
-    overlayToggle: "SAHI Boxes",
-    miteGalleryTitle: "128×128 px Native Mite Crop Verification",
+    overlayToggle: "Show Boxes",
+    overlayTogglePro: "SAHI Boxes",
+    miteGalleryTitle: "Close-Up Bee Inspection",
+    miteGalleryTitlePro: "128×128 px Native Mite Crop Verification",
     miteGallerySubtitle:
-      "Inspect full-resolution bee crops to separate real phoretic Varroa mites from dark propolis specks.",
-    broodTitle: "Capped-Brood Solidity Biometrics",
+      "Inspect close-up bee photos to separate real Varroa mites from dark propolis specks.",
+    broodTitle: "Brood Pattern Check",
+    broodTitlePro: "Capped-Brood Solidity Biometrics",
     broodNoRequeen:
+      "Safety Guardrail: Do NOT requeen from a single comb photo. East African honeybees naturally uncap stressed brood at high rates — confirm with a brood-box check and hive sound scan first.",
+    broodNoRequeenPro:
       "Scientific Guardrail: Do NOT requeen from a single comb photo. East African A. m. scutellata hygienically uncaps stressed brood at high rates — confirm with Edge Sound v5.0 & ApiSense TI.",
     verifyTitle: "1-Tap Farmer Ground-Truth Verification (Offline Ready)",
     verifyConfirmed: "Confirmed",
     verifyFalseAlarm: "False Alarm",
     verifyUnsure: "Unsure",
-    washInputLabel: "Optional: COLOSS 300-bee alcohol/soap wash count",
+    washInputLabel: "Optional: 300-bee alcohol/soap wash mite count",
+    washInputLabelPro: "Optional: COLOSS 300-bee alcohol/soap wash count",
     queenSeenLabel: "Queen or fresh single eggs seen during inspection",
-    offlineSaved: "Saved to offline IndexedDB — will auto-sync when 3G returns.",
+    offlineSaved: "Saved on this device — will sync automatically when signal returns.",
+    offlineSavedPro: "Saved to offline IndexedDB — will auto-sync when 3G returns.",
     syncedNow: "Ground-truth verification synced for Kenyan hive fine-tuning.",
     pendingSync: "pending offline sync",
     syncBtn: "Sync Now",
@@ -106,39 +129,53 @@ const I18N = {
     onlineBadge: "Online",
   },
   sw: {
-    title: "Uchambuzi wa Picha — Image Analysis (v3.0)",
-    subtitle: "Kipimo cha Ubora wa Picha, Ukuzaji wa Varroa na Hali ya Mayai",
+    title: "Ukaguzi wa Picha ya Mzinga",
+    titlePro: "Uchambuzi wa Picha — Image Analysis (v3.0)",
+    subtitle: "Kagua afya ya mabuu, seli za malkia na Varroa kupitia picha ya fremu",
+    subtitlePro: "Kipimo cha Ubora wa Picha, Ukuzaji wa Varroa na Hali ya Mayai",
     captureCta: "Piga au Pakia Picha ya Sega / Shamba",
     uploadDeviceCta: "Pakia Kutoka Kifaa",
     takePhotoCta: "Piga Picha",
     uploadNewCta: "Pakia Picha",
     reshootCta: "Piga Tena",
-    analyzeCta: "Fanya Uchambuzi wa SAHI wa Sega",
-    analyzing: "Inachambua picha kwa vipande vya SAHI...",
-    opticalGate: "Kipimo cha Ubora wa Picha na OOD",
+    analyzeCta: "Chambua Picha ya Sega na Mabuu",
+    analyzeCtaPro: "Fanya Uchambuzi wa SAHI wa Sega",
+    analyzing: "Inachambua picha ya sega...",
+    analyzingPro: "Inachambua picha kwa vipande vya SAHI...",
+    opticalGate: "Ukaguzi wa Uwazi wa Picha",
+    opticalGatePro: "Kipimo cha Ubora wa Picha na OOD",
     sharpness: "Ukali wa Picha (Tenengrad)",
     glareShadow: "Mwanga Mkali / Kivuli",
     oodProb: "Uhakika wa Nyuki/Sega",
-    tierOptimal: "Bora — Inafaa kwa Tahadhari",
+    tierOptimal: "Wazi — Tayari kwa Ukaguzi",
+    tierOptimalPro: "Bora — Inafaa kwa Tahadhari",
     tierFair: "Wastani — Ushauri Pekee",
-    tierRejected: "Imekataliwa — Piga Tena",
+    tierRejected: "Haiko Wazi — Piga Tena",
+    tierRejectedPro: "Imekataliwa — Piga Tena",
     sprayLockTitle: "NYUKI WAPO SHAMBANI — USINYUNYIZE DAWA",
     sprayLockBody:
       "Nyuki wa asali au nyuki wasiouma wameonekana (juu ya kiwango cha usalama 0.45). Ahirisha kunyunyiza dawa hadi jioni nyuki watakaporudi mzingani.",
-    overlayToggle: "Mistari ya SAHI",
-    miteGalleryTitle: "Picha Zilizokuzwa (128×128 px) za Kuthibitisha Varroa",
+    overlayToggle: "Onyesha Alama",
+    overlayTogglePro: "Mistari ya SAHI",
+    miteGalleryTitle: "Ukaguzi wa Karibu wa Nyuki",
+    miteGalleryTitlePro: "Picha Zilizokuzwa (128×128 px) za Kuthibitisha Varroa",
     miteGallerySubtitle:
       "Kagua nyuki waliokuzwa ili kutofautisha kupe halisi wa Varroa na madoa ya gundi ya propolis.",
-    broodTitle: "Uthabiti wa Sega la Mayai Yaliyofunikwa",
+    broodTitle: "Hali ya Mpangilio wa Mabuu",
+    broodTitlePro: "Uthabiti wa Sega la Mayai Yaliyofunikwa",
     broodNoRequeen:
+      "Tahadhari ya Usalama: USIBADILISHE malkia kwa picha moja ya sega pekee. Nyuki wa Afrika Mashariki hufunua seli zilizoathirika kwa haraka — thibitisha kwa kukagua fremu 2–3 na sauti ya mzinga kwanza.",
+    broodNoRequeenPro:
       "Tahadhari ya Kisayansi: USIBADILISHE malkia kwa picha moja ya sega pekee. Nyuki wa Afrika Mashariki (A. m. scutellata) hufunua seli zilizoathirika kwa haraka — thibitisha na sauti ya Edge Sound na joto la ApiSense.",
     verifyTitle: "Uthibitisho wa Mfugaji wa Kubonyeza Mara Moja (Hufanya Kazi Bila Mtandao)",
     verifyConfirmed: "Imethibitishwa",
     verifyFalseAlarm: "Tahadhari ya Uongo",
     verifyUnsure: "Sina Uhakika",
-    washInputLabel: "Hiari: Idadi ya Varroa kwa kipimo cha COLOSS (nyuki 300)",
+    washInputLabel: "Hiari: Idadi ya Varroa kwenye kipimo cha nyuki 300",
+    washInputLabelPro: "Hiari: Idadi ya Varroa kwa kipimo cha COLOSS (nyuki 300)",
     queenSeenLabel: "Malkia au mayai mapya yameonekana ukaguapo",
-    offlineSaved: "Imehifadhiwa kwenye kifaa (IndexedDB) — itatumwa kiotomatiki mtandao ukirudi.",
+    offlineSaved: "Imehifadhiwa kwenye kifaa hiki — itatumwa kiotomatiki mtandao ukirudi.",
+    offlineSavedPro: "Imehifadhiwa kwenye kifaa (IndexedDB) — itatumwa kiotomatiki mtandao ukirudi.",
     syncedNow: "Uthibitisho umetumwa kuboresha AI ya mizinga ya Kenya.",
     pendingSync: "zinasubiri kutumwa",
     syncBtn: "Tuma Sasa",
@@ -613,16 +650,24 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
   onTriageComplete,
 }) => {
   const { language: dashboardLanguage } = useLanguage();
+  const { isProView } = useViewMode();
   const [internalLocale, setInternalLocale] = useState<AppLocale>(
-    dashboardLanguage === "SW" ? "sw" : "en"
+    (dashboardLanguage || "").toLowerCase().startsWith("sw") ? "sw" : "en"
   );
   useEffect(() => {
     if (!controlledLocale) {
-      setInternalLocale(dashboardLanguage === "SW" ? "sw" : "en");
+      setInternalLocale(
+        (dashboardLanguage || "").toLowerCase().startsWith("sw") ? "sw" : "en"
+      );
     }
   }, [controlledLocale, dashboardLanguage]);
   const locale = controlledLocale ?? internalLocale;
   const t = I18N[locale];
+  const [showTechMetrics, setShowTechMetrics] = useState<boolean>(isProView);
+
+  useEffect(() => {
+    setShowTechMetrics(isProView);
+  }, [isProView]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -1045,6 +1090,112 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         triageResult.queuedForActiveLearning === true)
   );
 
+  const triagePlaybook = useMemo<ActionPlaybook | null>(() => {
+    if (!triageResult) return null;
+    const varroaCount =
+      triageResult.miteCrops.length +
+      triageResult.detections.filter((d) => d.className.toLowerCase().includes("varroa")).length;
+    const pestDet = triageResult.detections.find((d) =>
+      /ant|wasp|beetle/i.test(d.className)
+    );
+    const queenCells = triageResult.queenAnalysis?.queenCellCount ?? 0;
+    const broodStress = triageResult.broodReport?.status === "colony_comb_stress_advisory";
+
+    if (varroaCount > 0) {
+      return buildWatchdogAlertPlaybook(
+        "varroa",
+        varroaCount >= 3 ? "critical" : "warning",
+        `Detected ${varroaCount} suspected Varroa mite cue(s) on comb photo — confirm with a 300-bee alcohol/sugar wash before treating.`,
+        false,
+      );
+    }
+    if (pestDet) {
+      return buildWatchdogAlertPlaybook(
+        pestDet.className,
+        "warning",
+        `Hive pest (${pestDet.className.replace(/_/g, " ")}) spotted on comb photo.`,
+        false,
+      );
+    }
+    if (queenCells > 0) {
+      return buildWatchdogAlertPlaybook(
+        triageResult.queenAnalysis?.queenCellType === "swarm_margin" ? "swarm" : "queen_health",
+        "warning",
+        `${queenCells} queen cell(s) spotted on comb photo. Inspect frame position before taking action.`,
+        false,
+      );
+    }
+    if (broodStress) {
+      return {
+        id: "photo-triage-brood-stress",
+        category: "brood_disease",
+        urgency: "inspect_48h",
+        urgencyLabel: {
+          en: "Inspect within 48 hours",
+          sw: "Kagua ndani ya saa 48",
+        },
+        headline: {
+          en: "Spotty brood pattern spotted — check food, mites, and queen laying",
+          sw: "Mpangilio wa mabuu una mapengo — kagua chakula, Varroa na utagaji wa malkia",
+        },
+        whatBeesAreSignaling: {
+          en: "The brood comb has open gaps between capped cells. Bees may be uncapping stressed larvae, running low on pollen, or showing mite pressure.",
+          sw: "Sega la mabuu lina mapengo kati ya seli zilizofunikwa. Nyuki wanaweza kuwa wanafunua mabuu yenye msongo, wanakosa chavua, au wana Varroa.",
+        },
+        whyItMatters: {
+          en: "Finding the root cause early prevents colony dwindling without mistakenly replacing a healthy local queen.",
+          sw: "Kugundua chanzo mapema huzuia kundi kudhoofika bila kumbadilisha malkia mzuri kimakosa.",
+        },
+        steps: {
+          en: [
+            "Inspect 2–3 central brood frames for tiny single eggs standing upright at the bottom of open cells.",
+            "Run a 300-bee sugar-roll or alcohol wash to check whether Varroa mites are driving hygienic uncapping.",
+            "Check pollen and honey stores; feed pollen supplement or 1:1 syrup during dry spells if frames are light.",
+          ],
+          sw: [
+            "Kagua fremu 2–3 za katikati za mabuu kuona mayai madogo meupe yaliyosimama chini ya seli.",
+            "Fanya kipimo cha kuosha nyuki 300 kujua kama Varroa ndio chanzo cha seli kufunuliwa.",
+            "Kagua akiba ya chavua na asali; ongeza lishe wakati wa kiangazi kama fremu ni nyepesi.",
+          ],
+        },
+        inspectionChecklist: {
+          en: [
+            "Fresh single eggs visible on 2–3 central frames",
+            "Larvae look pearly white and curled (not sunken or discolored)",
+            "At least 2 frames of honey and pollen stores present",
+          ],
+          sw: [
+            "Mayai mapya moja moja yanaonekana kwenye fremu 2–3 za katikati",
+            "Mabuu ni meupe yenye afya (hayajabadilika rangi)",
+            "Kuna angalau fremu 2 za akiba ya asali na chavua",
+          ],
+        },
+        doNotDo: {
+          en: [
+            "Do NOT requeen from a single comb photo — East African bees naturally uncap stressed brood at high rates.",
+            "Do NOT treat with harsh chemicals before confirming Varroa counts with a wash.",
+          ],
+          sw: [
+            "USIBADILISHE malkia kwa picha moja ya sega pekee — nyuki wa Afrika Mashariki hufunua seli zilizoathirika kwa haraka.",
+            "USITUMIE dawa kali kabla ya kuthibitisha kiwango cha Varroa kwa kipimo cha kuosha.",
+          ],
+        },
+        confidencePlain: {
+          en: "Advisory check — confirm across 2–3 brood frames in the hive",
+          sw: "Ushauri wa awali — thibitisha kwenye fremu 2–3 ndani ya mzinga",
+        },
+        sensorsConnected: false,
+        sourceEngine: "photo-triage",
+      };
+    }
+    return buildWatchdogAlertPlaybook(
+      "healthy",
+      "info",
+      "Comb photo looks clean with no high-risk pests detected.",
+      false,
+    );
+  }, [triageResult]);
+
   if (!embedded && !isOpen) return null;
 
   const showClinicalFooter =
@@ -1058,10 +1209,10 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         <div>
           <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
             <Camera className="h-5 w-5 text-amber-600" />
-            {t.title}
+            {isProView ? t.titlePro : t.title}
           </h2>
           <p className="text-xs text-slate-500">
-            {hiveName} ({hiveId} · {hiveType.toUpperCase()}) — {t.subtitle}
+            {hiveName} ({hiveId} · {hiveType.toUpperCase()}) — {isProView ? t.subtitlePro : t.subtitle}
           </p>
         </div>
 
@@ -1165,7 +1316,11 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           <Upload className="mx-auto h-8 w-8 text-amber-600 mb-2" />
           <span className="block text-sm font-semibold text-slate-900">{t.captureCta}</span>
           <span className="mt-1 block text-xs text-slate-500">
-            15–25 cm · Indirect daylight · Zero-upload Optical Gate runs locally
+            {isProView
+              ? "15–25 cm · Indirect daylight · Zero-upload Optical Gate runs locally"
+              : locale === "sw"
+                ? "Shika simu sm 15–25 kwenye mwanga mzuri wa kivuli · Ukaguzi wa ubora unafanyika kwenye simu yako"
+                : "Hold phone 15–25 cm away in open shade · Photo clarity check runs right on your device"}
           </span>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <button
@@ -1297,7 +1452,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                       className="inline-flex items-center gap-1 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      {t.overlayToggle} ({triageResult.detections.length})
+                      {isProView ? t.overlayTogglePro : t.overlayToggle} ({triageResult.detections.length})
                     </button>
                   )}
                   <button
@@ -1324,16 +1479,20 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           <div className="lg:col-span-5 flex flex-col justify-between gap-3">
             {opticalReport && (
               <div className={`rounded-xl border p-4 space-y-3 ${tierBadgeStyles}`}>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider">
-                    {t.opticalGate}
+                    {isProView ? t.opticalGatePro : t.opticalGate}
                   </span>
                   <span className="text-xs font-semibold">
                     {opticalReport.tier === "optimal"
-                      ? t.tierOptimal
+                      ? isProView
+                        ? t.tierOptimalPro
+                        : t.tierOptimal
                       : opticalReport.tier === "fair"
                         ? t.tierFair
-                        : t.tierRejected}
+                        : isProView
+                          ? t.tierRejectedPro
+                          : t.tierRejected}
                   </span>
                 </div>
 
@@ -1341,26 +1500,49 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                   {opticalReport.coaching[locale]}
                 </p>
 
-                <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-xs opacity-75">{t.sharpness}</dt>
-                    <dd className="text-sm font-bold">
-                      {opticalReport.tenengradScore.toFixed(1)}
-                    </dd>
-                  </div>
-                  <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-xs opacity-75">{t.glareShadow}</dt>
-                    <dd className="text-sm font-bold">
-                      {opticalReport.clippedPct.toFixed(1)}%
-                    </dd>
-                  </div>
-                  <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-xs opacity-75">{t.oodProb}</dt>
-                    <dd className="text-sm font-bold">
-                      {Math.round(opticalReport.oodBeeCombProb * 100)}%
-                    </dd>
-                  </div>
-                </dl>
+                {/* Collapsible Technical Vision Metrics Drawer (auto-open in Pro View) */}
+                <div className="rounded-lg border border-black/10 bg-white/60 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowTechMetrics((v) => !v)}
+                    aria-expanded={showTechMetrics}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 hover:bg-white/80 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Wrench className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                      <span>
+                        {locale === "sw" ? "Vipimo vya Kiufundi vya Picha" : "Technical Vision Metrics"}
+                      </span>
+                    </span>
+                    {showTechMetrics ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-slate-600" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-600" />
+                    )}
+                  </button>
+                  {showTechMetrics && (
+                    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center p-2.5 pt-1 border-t border-black/10">
+                      <div className="rounded-lg bg-white/85 p-2">
+                        <dt className="text-xs opacity-75">{t.sharpness}</dt>
+                        <dd className="text-sm font-bold">
+                          {opticalReport.tenengradScore.toFixed(1)}
+                        </dd>
+                      </div>
+                      <div className="rounded-lg bg-white/85 p-2">
+                        <dt className="text-xs opacity-75">{t.glareShadow}</dt>
+                        <dd className="text-sm font-bold">
+                          {opticalReport.clippedPct.toFixed(1)}%
+                        </dd>
+                      </div>
+                      <div className="rounded-lg bg-white/85 p-2">
+                        <dt className="text-xs opacity-75">{t.oodProb}</dt>
+                        <dd className="text-sm font-bold">
+                          {Math.round(opticalReport.oodBeeCombProb * 100)}%
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1372,21 +1554,27 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    {locale === "sw"
-                      ? "Hali ya Mode A (<1,600 px) — Ubora Mdogo wa Varroa na Mayai"
-                      : "Mode A (<1,600 px) Advisory — Low Varroa & Egg Resolution"}
+                    {isProView
+                      ? locale === "sw"
+                        ? "Hali ya Mode A (<1,600 px) — Ubora Mdogo wa Varroa na Mayai"
+                        : "Mode A (<1,600 px) Advisory — Low Varroa & Egg Resolution"
+                      : locale === "sw"
+                        ? "Picha ya kawaida — piga ya karibu ya HD kuona Varroa na mayai"
+                        : "Standard photo — take a closer HD photo for Varroa & eggs"}
                   </p>
                   <p className="leading-relaxed">
                     {locale === "sw"
                       ? "Picha hii ya ubora wa kawaida inatosha kuhesabu seli na nyuki wakubwa, lakini kwa Varroa, mabuu yaliyoathirika, na mayai piga picha ya karibu ya HD (sm 15–25)."
-                      : activeOpticalGate?.resolution_advisory ||
-                        "Standard-resolution frame detected (<1,600 px). Cell census and adult bee counts are available, but re-shoot as an HD close-up (15–25 cm / ~30 cm) for reliable Varroa mite or egg checks."}
+                      : isProView
+                        ? activeOpticalGate?.resolution_advisory ||
+                          "Standard-resolution frame detected (<1,600 px). Cell census and adult bee counts are available, but re-shoot as an HD close-up (15–25 cm / ~30 cm) for reliable Varroa mite or egg checks."
+                        : "Cell layout and adult bee counts are ready, but take a closer clear photo (15–25 cm) to reliably spot tiny Varroa mites or eggs."}
                   </p>
                 </div>
               </div>
             )}
 
-            {showActiveLearningQueuedBanner && (
+            {showActiveLearningQueuedBanner && isProView && (
               <div
                 role="status"
                 className="rounded-xl border border-purple-300 bg-purple-50 px-3.5 py-2.5 text-xs text-purple-950 flex items-start gap-2.5"
@@ -1414,7 +1602,13 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <Sparkles className="h-4 w-4" />
-              {isAnalyzing ? t.analyzing : t.analyzeCta}
+              {isAnalyzing
+                ? isProView
+                  ? t.analyzingPro
+                  : t.analyzing
+                : isProView
+                  ? t.analyzeCtaPro
+                  : t.analyzeCta}
             </button>
 
             {errorMsg && (
@@ -1437,6 +1631,10 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           onEnhanceWithAi={isOnline ? () => void handleEnhanceFrameSenseWithAi() : undefined}
           onRetake={() => fileInputRef.current?.click()}
         />
+      )}
+
+      {triagePlaybook && (
+        <ActionPlaybookCard playbook={triagePlaybook} />
       )}
 
       {triageResult && triageResult.queenAnalysis && triageResult.beeCount && (
@@ -1584,7 +1782,9 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
       {triageResult && triageResult.miteCrops.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">{t.miteGalleryTitle}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {isProView ? t.miteGalleryTitlePro : t.miteGalleryTitle}
+            </h3>
             <p className="text-xs text-slate-600">{t.miteGallerySubtitle}</p>
           </div>
 
@@ -1627,7 +1827,9 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
       {triageResult?.broodReport && (
         <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">{t.broodTitle}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {isProView ? t.broodTitlePro : t.broodTitle}
+            </h3>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                 triageResult.broodReport.status === "healthy_solid"
@@ -1661,7 +1863,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           {triageResult.broodReport.status === "colony_comb_stress_advisory" && (
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-950 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
-              <span>{t.broodNoRequeen}</span>
+              <span>{isProView ? t.broodNoRequeenPro : t.broodNoRequeen}</span>
             </div>
           )}
         </div>
@@ -1673,7 +1875,9 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <label className="block space-y-1">
-              <span className="text-slate-600">{t.washInputLabel}</span>
+              <span className="text-slate-600">
+                {isProView ? t.washInputLabelPro : t.washInputLabel}
+              </span>
               <input
                 type="number"
                 min={0}

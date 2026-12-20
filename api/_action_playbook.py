@@ -2953,7 +2953,689 @@ def select_top_watchdog_playbook(
 
 
 # ---------------------------------------------------------------------------
-# 7. Farmer-Friendly Training Pipeline Summary (`/api/v1/ceba/training/updates`)
+# 7. BeeVision / FrameSense Image Playbook (`POST /api/v1/image/analyze`)
+# ---------------------------------------------------------------------------
+
+_VISION_CLASS_ALIASES: Dict[str, str] = {
+    "healthy": "healthy",
+    "varroa_small_hive_beetles": "varroa_small_hive_beetles",
+    "varroa, small hive beetles": "varroa_small_hive_beetles",
+    "varroa_visible": "varroa_small_hive_beetles",
+    "ant_problems": "ant_problems",
+    "ant problems": "ant_problems",
+    "ant_intrusion": "ant_problems",
+    "few_varroa_hive_beetles": "few_varroa_hive_beetles",
+    "few varroa, hive beetles": "few_varroa_hive_beetles",
+    "few varrao, hive beetles": "few_varroa_hive_beetles",
+    "few_varrao_hive_beetles": "few_varroa_hive_beetles",
+    "small_hive_beetle": "few_varroa_hive_beetles",
+    "hive_being_robbed": "hive_being_robbed",
+    "hive being robbed": "hive_being_robbed",
+    "robbing_behavior": "hive_being_robbed",
+    "missing_queen": "missing_queen",
+    "missing queen": "missing_queen",
+    "dwv_visible": "dwv_visible",
+    "deformed_wing": "dwv_visible",
+    "deformed_wing_virus": "dwv_visible",
+    "wax_moth": "wax_moth",
+    "brood_anomaly": "brood_anomaly",
+    "heat_bearding": "heat_bearding",
+}
+
+
+def build_vision_playbook(
+    predicted_class: Optional[str],
+    confidence: float = 0.0,
+    disease_indicators: Optional[Sequence[Dict[str, Any]]] = None,
+    sensors_connected: bool = False,
+    technical_details: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Build a canonical bilingual (EN + Kiswahili) Beekeeper Action Playbook for
+    BeeVision / FrameSense image screening results across all 10 vision classes
+    plus honest unavailable/unknown fallback.
+    """
+    raw_cls = str(predicted_class or "").strip().lower()
+    norm_cls = _VISION_CLASS_ALIASES.get(raw_cls, "")
+    indicators = [dict(x) for x in (disease_indicators or []) if isinstance(x, dict)]
+    conf_en, conf_sw = _confidence_plain(confidence)
+
+    # If predicted_class is missing/unknown, check high-confidence disease_indicators cleanly
+    if not norm_cls and indicators:
+        for ind in indicators:
+            d_name = str(ind.get("disease") or "").strip().lower()
+            prob = _finite_float(ind.get("probability")) or 0.0
+            sev = str(ind.get("severity") or "").strip().lower()
+            if prob < 0.50 and sev not in ("high", "critical"):
+                continue
+            if "deformed" in d_name or "dwv" in d_name:
+                norm_cls = "dwv_visible"
+                break
+            if "wax" in d_name and "moth" in d_name:
+                norm_cls = "wax_moth"
+                break
+            if "varroa" in d_name:
+                norm_cls = "varroa_small_hive_beetles" if sev in ("high", "critical") else "few_varroa_hive_beetles"
+                break
+            if "ant" in d_name:
+                norm_cls = "ant_problems"
+                break
+            if "rob" in d_name:
+                norm_cls = "hive_being_robbed"
+                break
+            if "queen" in d_name:
+                norm_cls = "missing_queen"
+                break
+            if "brood" in d_name or "chalk" in d_name or "foul" in d_name:
+                norm_cls = "brood_anomaly"
+                break
+            if "heat" in d_name or "beard" in d_name:
+                norm_cls = "heat_bearding"
+                break
+
+    tech: Dict[str, Any] = {
+        "predicted_class": predicted_class,
+        "normalized_class": norm_cls or "unavailable",
+        "confidence": _finite_float(confidence) or 0.0,
+        "disease_indicators_count": len(indicators),
+        **dict(technical_details or {}),
+    }
+
+    if not norm_cls:
+        return _make_playbook(
+            playbook_id="pb_vision_unavailable",
+            signal_code="vision_unavailable",
+            category="healthy",
+            urgency_tier="watch_week",
+            headline_en="Photo check could not confirm hive health — retake a clear comb photo",
+            headline_sw="Ukaguzi wa picha haukuweza kuthibitisha hali ya mzinga — piga tena picha safi ya sega",
+            what_bees_are_signaling_en=(
+                "The image could not be screened reliably right now, so BeeYield made no guess about pests, brood, or queen health."
+            ),
+            what_bees_are_signaling_sw=(
+                "Picha haikuweza kuchambuliwa kwa uhakika kwa sasa, hivyo BeeYield haikubahatisha kuhusu wadudu, kizazi, au afya ya malkia."
+            ),
+            why_it_matters_en=(
+                "Sharp, glare-free daylight photos let you catch mites, beetles, or brood issues early without guessing."
+            ),
+            why_it_matters_sw=(
+                "Picha safi za mchana zisizo na mwanga mkali unaong'aa zinakusaidia kugundua kupe, mende, au shida za kizazi mapema bila kubahatisha."
+            ),
+            steps_en=[
+                "Hold your camera 15–20 cm from the brood comb in bright, indirect morning daylight (avoid direct noon glare).",
+                "Hold steady for a sharp focus on individual bees and brood cells, then upload again.",
+                "If you suspect Varroa mites, perform a 300-bee soapy-water or alcohol wash in the field.",
+            ],
+            steps_sw=[
+                "Shika kamera sm 15–20 kutoka sega la kizazi kwenye mwanga mzuri wa asubuhi bila jua kali la moja kwa moja.",
+                "Shika simu imara ili nyuki na seli za kizazi zionekane wazi, kisha tuma tena.",
+                "Iwapo unashuku kupe wa Varroa, fanya kipimo cha kuosha nyuki 300 kwa maji ya sabuni au pombe shambani.",
+            ],
+            inspection_checklist_en=[
+                "Check entrance traffic visually for calm pollen collection.",
+                "Verify stand ant barriers and afternoon shade are intact.",
+            ],
+            inspection_checklist_sw=[
+                "Angalia mlangoni kwa macho kuona kama nyuki wanaleta chavua kwa utulivu.",
+                "Hakikisha vizuizi vya siafu na kivuli cha mchana vipo salama.",
+            ],
+            do_not_do_en=[
+                "Do NOT treat, split, or requeen a colony based on a blurry or unread photo.",
+                "Do NOT open the brood nest in midday heat or rain just to take photos.",
+            ],
+            do_not_do_sw=[
+                "USITIBU, usigawe, wala kubadilisha malkia kutokana na picha yenye ukungu au ambayo haikusomwa.",
+                "USIFUNGUE kizazi kwenye joto kali la mchana au mvua ili tu kupiga picha.",
+            ],
+            confidence_plain_en=(
+                "No photo diagnosis verified yet; confirm directly inside the hive during your next early-morning check."
+            ),
+            confidence_plain_sw=(
+                "Hakuna uchunguzi wa picha uliothibitishwa bado; thibitisha moja kwa moja ndani ya mzinga wakati wa ukaguzi wa asubuhi."
+            ),
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "healthy":
+        return _make_playbook(
+            playbook_id="pb_vision_healthy",
+            signal_code="vision_healthy",
+            category="healthy",
+            urgency_tier="routine_clear",
+            headline_en="Bees in this photo look healthy — continue routine hive checks",
+            headline_sw="Nyuki katika picha hii wanaonekana wenye afya njema — endelea na ukaguzi wa kawaida",
+            what_bees_are_signaling_en=(
+                "Visible bees appear clean with intact wings and no obvious mites, ants, or robbing distress in this frame."
+            ),
+            what_bees_are_signaling_sw=(
+                "Nyuki wanaoonekana wako safi na mabawa mazima bila dalili dhahiri za kupe, siafu, au uporaji katika picha hii."
+            ),
+            why_it_matters_en=(
+                "Routine preventive checks keep healthy colonies productive while avoiding unnecessary disturbance to the brood nest."
+            ),
+            why_it_matters_sw=(
+                "Ukaguzi wa kawaida wa kinga unaweka koloni imara bila kusumbua kizazi bila sababu."
+            ),
+            steps_en=[
+                "Continue routine early-morning (06:30–09:00) hive inspections every 7–14 days.",
+                "Keep shaded water floats within 30 meters and check ant traps on stand legs weekly.",
+                "Run a routine 300-bee mite wash every 4–6 weeks so hidden mites never catch you off guard.",
+            ],
+            steps_sw=[
+                "Endelea na ukaguzi wa kawaida wa mapema asubuhi (06:30–09:00) kila siku 7–14.",
+                "Tunza maji safi yenye kivuli ndani ya mita 30 na kagua vizuizi vya siafu kila wiki.",
+                "Fanya kipimo cha kawaida cha kuosha nyuki 300 kila wiki 4–6 ili kupe wasiongezeke bila kujua.",
+            ],
+            inspection_checklist_en=[
+                "Confirm steady pollen entry and solid brood pattern on central frames.",
+                "Verify honey super space before peak flowering.",
+            ],
+            inspection_checklist_sw=[
+                "Thibitisha chavua inaingia vizuri na kizazi kimepangika imara kwenye fremu za katikati.",
+                "Angalia nafasi ya masanduku ya asali kabla ya kilele cha maua.",
+            ],
+            do_not_do_en=[
+                "Do NOT skip periodic physical mite washes just because one photo looks clean.",
+                "Do NOT open the hive during midday heat or heavy rain.",
+            ],
+            do_not_do_sw=[
+                "USIACHA kufanya vipimo vya kawaida vya kupe shambani eti kwa sababu picha moja inaonekana safi.",
+                "USIFUNGUE mzinga wakati wa joto kali la mchana au mvua kubwa.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "varroa_small_hive_beetles":
+        return _make_playbook(
+            playbook_id="pb_vision_varroa_shb",
+            signal_code="varroa_small_hive_beetles",
+            category="varroa_pests",
+            urgency_tier="act_now_24h",
+            headline_en="Varroa mites or small hive beetles spotted — run a 300-bee wash today",
+            headline_sw="Kupe wa Varroa au mende wadogo wa mzinga wameonekana — pima nyuki 300 leo",
+            what_bees_are_signaling_en=(
+                "The photo flags visible Varroa mites or small hive beetle pressure that can quickly weaken brood and adult bees."
+            ),
+            what_bees_are_signaling_sw=(
+                "Picha inaonyesha dalili za kupe wa Varroa au mende wadogo wa mzinga wanaoweza kudhoofisha kizazi na nyuki wakubwa haraka."
+            ),
+            why_it_matters_en=(
+                "High mite loads transmit wing-deforming viruses, and small hive beetle larvae can slime and ruin honey combs."
+            ),
+            why_it_matters_sw=(
+                "Kupe wengi hueneza virusi vinavyoharibu mabawa, na mabuu ya mende wadogo yanaweza kuharibu masega ya asali."
+            ),
+            steps_en=[
+                "Run a 300-bee soapy-water or alcohol wash from a brood frame today to confirm exact mite count per 100 bees.",
+                "Inspect under the hive lid and across the bottom board for dark small hive beetles and clean out wax debris.",
+                "If confirmed at 3 or more mites per 100 bees, treat all hives in the apiary with an approved option and re-check after 14 days.",
+                "Narrow entrances on weaker hives so guard bees can keep beetles and robbers out.",
+            ],
+            steps_sw=[
+                "Fanya kipimo cha kuosha nyuki 300 kwa maji ya sabuni au pombe kutoka fremu ya kizazi leo ili kuthibitisha idadi halisi ya kupe kwa nyuki 100.",
+                "Kagua chini ya mfuniko na kwenye sakafu ya mzinga kuona mende wadogo weusi na safisha makombo ya nta.",
+                "Iwapo kipimo kitathibitisha kupe 3 au zaidi kwa nyuki 100, tibu mizinga yote ya apiari kwa tiba iliyoidhinishwa na pima tena baada ya siku 14.",
+                "Punguza milango ya mizinga dhaifu ili walinzi wazuie mende na waporaji.",
+            ],
+            inspection_checklist_en=[
+                "Check nurse bees and capped drone brood for reddish-brown Varroa mites.",
+                "Check lid corners and bottom board crevices for scurrying small hive beetles.",
+                "Look for bees with crumpled wings or chewed-down brood cells.",
+            ],
+            inspection_checklist_sw=[
+                "Kagua nyuki walezi na kizazi cha madume kuona kupe wa rangi ya kahawia.",
+                "Kagua kona za mfuniko na mianya ya sakafu kuona mende wadogo wanaokimbia.",
+                "Tazama kama kuna nyuki wenye mabawa yaliyojikunja au seli za kizazi zilizotafunwa.",
+            ],
+            do_not_do_en=[
+                "Do NOT apply chemical miticides while honey supers for human harvest are on the hive.",
+                "Do NOT spray household pesticides near the hive or dose chemical treatments from a single photo without doing a 300-bee wash first.",
+            ],
+            do_not_do_sw=[
+                "USITUMIE dawa za kemikali za kupe wakati masanduku ya asali ya kuvuna yako juu ya mzinga.",
+                "USIPULIZIE dawa za wadudu karibu na mzinga wala kupima dozi ya kemikali kwa picha moja bila kufanya kipimo cha nyuki 300 kwanza.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "few_varroa_hive_beetles":
+        return _make_playbook(
+            playbook_id="pb_vision_few_varroa_shb",
+            signal_code="few_varroa_hive_beetles",
+            category="varroa_pests",
+            urgency_tier="inspect_48h",
+            headline_en="Early signs of Varroa mites or hive beetles — check mite level within 48 hours",
+            headline_sw="Dalili za awali za kupe wa Varroa au mende wadogo — pima kiwango cha kupe ndani ya saa 48",
+            what_bees_are_signaling_en=(
+                "A small number of mites or hive beetles may be building up before causing visible colony collapse."
+            ),
+            what_bees_are_signaling_sw=(
+                "Idadi ndogo ya kupe au mende wadogo huenda inaanza kuongezeka kabla ya kuleta madhara makubwa."
+            ),
+            why_it_matters_en=(
+                "Catching mites and beetles early keeps treatment simple and prevents honey loss later in the season."
+            ),
+            why_it_matters_sw=(
+                "Kugundua kupe na mende mapema hufanya udhibiti kuwa rahisi na huzuia upotevu wa asali baadaye."
+            ),
+            steps_en=[
+                "Perform a 300-bee soapy-water or alcohol wash within 48 hours to measure exact mite load (<2% low, 2–3% watch closely, >=3% treat).",
+                "Check bottom board and inner cover corners for small hive beetles and scrape away loose wax debris.",
+                "Keep the colony strong with good shade, clean water, and no unguarded empty comb.",
+            ],
+            steps_sw=[
+                "Fanya kipimo cha kuosha nyuki 300 kwa maji ya sabuni au pombe ndani ya saa 48 (<2% chini, 2–3% fuatilia kwa karibu, >=3% tibu).",
+                "Kagua sakafu ya mzinga na kona za mfuniko kuona mende wadogo na ondoa makombo ya nta.",
+                "Weka koloni imara kwa kivuli kizuri, maji safi, na ondoa masega matupu yasiyolindwa.",
+            ],
+            inspection_checklist_en=[
+                "Inspect brood frame nurse bees for visible mites.",
+                "Check bottom board debris for small hive beetles.",
+            ],
+            inspection_checklist_sw=[
+                "Kagua nyuki walezi kwenye fremu za kizazi kuona kupe.",
+                "Kagua uchafu wa sakafu ya mzinga kuona mende wadogo.",
+            ],
+            do_not_do_en=[
+                "Do NOT dose chemical miticides from one photo without confirming mite count via a 300-bee wash.",
+                "Do NOT spray pesticides near hives or treat with honey supers on.",
+            ],
+            do_not_do_sw=[
+                "USIPIME dozi ya dawa za kemikali kwa picha moja bila kuthibitisha idadi ya kupe kwa kipimo cha nyuki 300.",
+                "USIPULIZIE dawa za wadudu karibu na mizinga wala kutibu masanduku ya asali yakiwa juu.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "ant_problems":
+        return _make_playbook(
+            playbook_id="pb_vision_ants",
+            signal_code="ant_problems",
+            category="varroa_pests",
+            urgency_tier="act_now_24h",
+            headline_en="Ant intrusion detected — clear stand legs and refresh barriers today",
+            headline_sw="Uvamizi wa siafu umeonekana — safisha miguu ya stendi na weka vizuizi leo",
+            what_bees_are_signaling_en=(
+                "Ants are invading the hive box or stand, agitating guard bees and threatening brood and honey."
+            ),
+            what_bees_are_signaling_sw=(
+                "Siafu au sisimizi wanavamia mzinga au stendi, wakiwasumbua walinzi na kutishia kizazi na asali."
+            ),
+            why_it_matters_en=(
+                "Ant raids are a leading trigger of sudden absconding in East African honeybee colonies."
+            ),
+            why_it_matters_sw=(
+                "Uvamizi wa siafu ni sababu kuu ya koloni za nyuki wa Afrika Mashariki kuhama ghafla."
+            ),
+            steps_en=[
+                "Brush ants off the hive stand legs and cut back all grass, weeds, and branches touching the box.",
+                "Refresh oil/water tins or apply thick grease bands around every stand leg and sprinkle wood ash around the base.",
+                "Check under the lid and bottom board for hidden ant nests or honey leaks attracting ants.",
+            ],
+            steps_sw=[
+                "Futa siafu kwenye miguu ya stendi na kata nyasi, magugu, na matawi yote yanayogusa mzinga.",
+                "Weka upya makopo yenye mafuta au paka grisi nzito kuzunguka kila mguu wa stendi na nyunyiza majivu chini.",
+                "Kagua chini ya mfuniko na sakafu kuona viota vya siafu au uvujaji wa asali unaowavuta.",
+            ],
+            inspection_checklist_en=[
+                "Verify zero twigs, grass blades, or ropes bridge over stand leg traps.",
+                "Check bottom board and brood nest for ant damage once cleared.",
+            ],
+            inspection_checklist_sw=[
+                "Hakikisha hakuna vijiti, majani, au kamba zinazowavusha siafu juu ya vizuizi.",
+                "Kagua sakafu na kizazi kuona madhara ya siafu baada ya kuwafukuza.",
+            ],
+            do_not_do_en=[
+                "Do NOT spray pesticides or household insecticides near the hive — sprays kill honeybees too.",
+                "Do NOT split a colony stressed by an ant attack.",
+            ],
+            do_not_do_sw=[
+                "USIPULIZIE dawa za wadudu za nyumbani au kemikali karibu na mzinga — sumu hiyo huua nyuki pia.",
+                "USIGAWE koloni yenye msongo kutokana na uvamizi wa siafu.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "hive_being_robbed":
+        return _make_playbook(
+            playbook_id="pb_vision_robbing",
+            signal_code="hive_being_robbed",
+            category="absconding",
+            urgency_tier="act_now_24h",
+            headline_en="Hive robbing spotted — narrow the entrance to 1–2 bee widths right now",
+            headline_sw="Uporaji wa mzinga umeonekana — punguza mlango hadi upana wa nyuki 1–2 sasa hivi",
+            what_bees_are_signaling_en=(
+                "Fighting bees or chaotic entrance crowding shows robber bees trying to steal honey stores."
+            ),
+            what_bees_are_signaling_sw=(
+                "Nyuki wanaopigana au msongamano wa fujo mlangoni unaonyesha nyuki waporaji wanajaribu kuiba asali."
+            ),
+            why_it_matters_en=(
+                "Unchecked robbing strips a weak hive of all food, kills the queen, and drives survivors to abscond."
+            ),
+            why_it_matters_sw=(
+                "Uporaji usipodhibitiwa humaliza chakula chote cha mzinga dhaifu, huua malkia, na kufanya nyuki wanaobaki wahame."
+            ),
+            steps_en=[
+                "Reduce the hive entrance immediately to 6–8 mm (1–2 bee widths) so guard bees can defend it.",
+                "Remove any exposed honey comb, wax cappings, or spilled syrup from around the apiary.",
+                "Seal side cracks or warped roof gaps where robber bees are sneaking inside.",
+                "Check remaining food stores briefly at dusk once robbing stops.",
+            ],
+            steps_sw=[
+                "Punguza mlango wa mzinga mara moja hadi mm 6–8 (upana wa nyuki 1–2) ili walinzi waweze kuutetea.",
+                "Ondoa masega ya asali, makombo ya nta, au maji ya sukari yaliyo wazi karibu na apiari.",
+                "Ziba nyufa za pembeni au mianya ya paa ambapo waporaji wanapitia.",
+                "Kagua kwa ufupi akiba ya chakula jioni mara uporaji unaposimama.",
+            ],
+            inspection_checklist_en=[
+                "Check entrance board for grappling bees, dead bees, and jagged wax crumbs.",
+                "Check hive seams and lid fit for secondary cracks.",
+            ],
+            inspection_checklist_sw=[
+                "Angalia ubao wa mlangoni kuona nyuki wakipigana, nyuki waliokufa, na makombo ya nta.",
+                "Kagua viungio vya mzinga na mfuniko kuona nyufa za ziada.",
+            ],
+            do_not_do_en=[
+                "Do NOT open the hive wide or spill sugar syrup outside during a robbing frenzy.",
+                "Do NOT split a stressed or robbed colony.",
+            ],
+            do_not_do_sw=[
+                "USIFUNGUE mzinga wazi wala kumwaga maji ya sukari nje wakati uporaji unaendelea.",
+                "USIGAWE koloni yenye msongo au inayoporwa.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "missing_queen":
+        return _make_playbook(
+            playbook_id="pb_vision_missing_queen",
+            signal_code="missing_queen",
+            category="queen_health",
+            urgency_tier="inspect_48h",
+            headline_en="Possible missing queen — inspect central brood frames for fresh eggs first",
+            headline_sw="Huenda malkia hayupo — kagua fremu za kizazi za katikati kuona mayai mapya kwanza",
+            what_bees_are_signaling_en=(
+                "The photo suggests possible queenlessness, which must always be confirmed by checking central brood frames for day-old eggs."
+            ),
+            what_bees_are_signaling_sw=(
+                "Picha inaonyesha uwezekano wa kukosa malkia, jambo linalopaswa kuthibitishwa kwa kukagua mayai mapya kwenye fremu za kizazi."
+            ),
+            why_it_matters_en=(
+                "A laying queen is often out of view in one photo, while true queen loss needs a frame of fresh eggs before laying workers start."
+            ),
+            why_it_matters_sw=(
+                "Malkia anaweza kuwa amejificha kwenye fremu nyingine wakati wa picha moja, lakini ukosefu halisi wa malkia unahitaji fremu ya mayai mapya haraka."
+            ),
+            steps_en=[
+                "Inspect central brood frames early morning (06:30–09:00) in good light to check for tiny single upright white eggs.",
+                "Look across the flat middle face of the comb for smooth emergency or supersedure queen cells.",
+                "Only if you confirm zero eggs and zero viable queen cells across the brood nest, introduce one frame of fresh eggs/young larvae from a strong hive.",
+            ],
+            steps_sw=[
+                "Kagua fremu za katikati mapema asubuhi (06:30–09:00) kwenye mwanga mzuri kutafuta mayai madogo meupe yaliyosimama moja moja.",
+                "Tazama katikati ya uso wa sega kuona kama kuna seli laini za dharura au za kubadilisha malkia.",
+                "Tu iwapo utathibitisha hakuna mayai wala seli za malkia kwenye kizazi chote, weka fremu moja ya mayai mapya na mabuu machanga kutoka mzinga wenye nguvu.",
+            ],
+            inspection_checklist_en=[
+                "Look closely at the bottom of clean central cells for single upright day-old eggs.",
+                "Check for smooth emergency queen cells on the flat middle face of the comb.",
+                "Check whether cells hold multiple scattered eggs (laying worker sign).",
+            ],
+            inspection_checklist_sw=[
+                "Tazama chini ya seli safi za katikati kuona mayai mapya yaliyosimama moja moja.",
+                "Angalia kama kuna seli za dharura za malkia katikati ya uso wa sega.",
+                "Angalia kama seli zina mayai mengi yaliyotawanyika (dalili ya wafanyakazi kutaga).",
+            ],
+            do_not_do_en=[
+                "Do NOT requeen or split the hive from a single photo alone — always verify eggs in person first.",
+                "Do NOT destroy smooth emergency or supersedure queen cells on the flat middle face of the comb.",
+            ],
+            do_not_do_sw=[
+                "USIBADILISHE malkia wala kugawa mzinga kutokana na picha moja pekee — thibitisha mayai ana kwa ana kwanza.",
+                "USIVUNJE seli laini za dharura au za kubadilisha malkia zilizoko katikati ya uso wa sega.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "dwv_visible":
+        return _make_playbook(
+            playbook_id="pb_vision_dwv",
+            signal_code="dwv_visible",
+            category="varroa_pests",
+            urgency_tier="act_now_24h",
+            headline_en="Deformed wings spotted — check Varroa mites immediately with a 300-bee wash",
+            headline_sw="Mabawa yaliyojikunja yameonekana — pima kupe wa Varroa mara moja kwa nyuki 300",
+            what_bees_are_signaling_en=(
+                "Crumpled or shortened wings on young bees are a classic sign of Deformed Wing Virus spread by high Varroa mite levels."
+            ),
+            what_bees_are_signaling_sw=(
+                "Mabawa yaliyojikunja au mafupi kwa nyuki wachanga ni dalili kuu ya virusi vinavyoenezwa na kiwango kikubwa cha kupe wa Varroa."
+            ),
+            why_it_matters_en=(
+                "Bees with deformed wings cannot fly or forage, so an untreated mite spike can rapidly collapse the colony."
+            ),
+            why_it_matters_sw=(
+                "Nyuki wenye mabawa yaliyojikunja hawawezi kuruka wala kutafuta chakula, hivyo kupe wasipotibiwa koloni inaweza kufa haraka."
+            ),
+            steps_en=[
+                "Run a 300-bee soapy-water or alcohol wash today to quantify Varroa infestation.",
+                "If mites meet treatment threshold (>=3 per 100 bees), treat all hives in the apiary with an approved Varroa treatment.",
+                "Support colony recovery with clean water, good afternoon shade, and supplemental dusk feeding if stores are low.",
+                "Re-check mite counts 14 days after treatment.",
+            ],
+            steps_sw=[
+                "Fanya kipimo cha kuosha nyuki 300 kwa maji ya sabuni au pombe leo kupima kiwango cha Varroa.",
+                "Iwapo kupe watafikia kiwango cha tiba (>=3 kwa nyuki 100), tibu mizinga yote ya apiari kwa dawa iliyoidhinishwa.",
+                "Saidia koloni kuimarika kwa maji safi, kivuli cha mchana, na kulisha jioni iwapo akiba ya chakula ni ndogo.",
+                "Pima tena kiwango cha kupe siku 14 baada ya matibabu.",
+            ],
+            inspection_checklist_en=[
+                "Look at the ground in front of the entrance for crawling wingless bees.",
+                "Inspect brood comb for spotty cappings and visible mites on nurse bees.",
+            ],
+            inspection_checklist_sw=[
+                "Angalia ardhini mbele ya mlango kuona nyuki wanaotambaa bila kuweza kuruka.",
+                "Kagua kizazi kuona mapengo na kupe kwenye nyuki walezi.",
+            ],
+            do_not_do_en=[
+                "Do NOT apply chemical miticides while honey supers for human harvest are on the hive.",
+                "Do NOT move brood frames from a heavily affected hive into healthy hives.",
+            ],
+            do_not_do_sw=[
+                "USITUMIE dawa za kemikali za kupe wakati masanduku ya asali ya kuvuna yako juu ya mzinga.",
+                "USIHAMISHE fremu za kizazi kutoka mzinga ulioathirika sana kwenda mizinga yenye afya.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "wax_moth":
+        return _make_playbook(
+            playbook_id="pb_vision_wax_moth",
+            signal_code="wax_moth",
+            category="varroa_pests",
+            urgency_tier="inspect_48h",
+            headline_en="Wax moth webbing or tunnels spotted — remove damaged comb and crowd bees",
+            headline_sw="Utando au mashimo ya nondo wa nta yameonekana — ondoa masega yaliyoharibiwa",
+            what_bees_are_signaling_en=(
+                "Wax moth larvae are tunneling through unguarded comb, which usually happens when a hive has more empty space than bees can patrol."
+            ),
+            what_bees_are_signaling_sw=(
+                "Mabuu ya nondo wa nta yanatoboa masega yasiyolindwa, hali inayotokea mzinga ukiwa na nafasi tupu nyingi kuliko idadi ya nyuki."
+            ),
+            why_it_matters_en=(
+                "Heavy wax moth webbing ruins brood comb, traps emerging bees, and drives weakened colonies to abscond."
+            ),
+            why_it_matters_sw=(
+                "Utando mwingi wa nondo wa nta huharibu masega ya kizazi, huwanasa nyuki wapya, na kufanya koloni dhaifu ihame."
+            ),
+            steps_en=[
+                "Remove heavily webbed or dark damaged empty frames and scrape wax debris off the bottom board.",
+                "Remove extra empty supers so bees tightly cover and guard every remaining frame.",
+                "Check why the colony shrank (queen health, Varroa, ants, or food dearth) and address the root cause.",
+            ],
+            steps_sw=[
+                "Ondoa fremu tupu zilizojaa utando au zilizoharibiwa sana na safisha uchafu wa nta kwenye sakafu ya mzinga.",
+                "Ondoa masanduku matupu ya ziada ili nyuki wafunike na kulinda fremu zote zilizobaki.",
+                "Kagua sababu iliyofanya koloni ipungue (afya ya malkia, Varroa, siafu, au ukosefu wa chakula) na itatue.",
+            ],
+            inspection_checklist_en=[
+                "Check bottom board corners and old dark comb for silk tunnels and white grubs.",
+                "Verify bees cover at least 75% of the frames left inside the box.",
+            ],
+            inspection_checklist_sw=[
+                "Kagua kona za sakafu na masega ya zamani kuona mashimo ya utando na mabuu meupe.",
+                "Thibitisha nyuki wanafunika angalau asilimia 75 ya fremu zilizobaki ndani ya mzinga.",
+            ],
+            do_not_do_en=[
+                "Do NOT spray insecticides onto comb or wooden hive boxes.",
+                "Do NOT split a weak colony that is struggling with wax moths.",
+            ],
+            do_not_do_sw=[
+                "USIPULIZIE dawa za wadudu kwenye masega au masanduku ya mzinga.",
+                "USIGAWE koloni dhaifu inayopambana na nondo wa nta.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    if norm_cls == "brood_anomaly":
+        return _make_playbook(
+            playbook_id="pb_vision_brood_anomaly",
+            signal_code="brood_anomaly",
+            category="disease_air",
+            urgency_tier="inspect_48h",
+            headline_en="Unusual brood pattern or cappings spotted — inspect comb closely within 48 hours",
+            headline_sw="Kizazi kisicho cha kawaida kimeonekana — kagua sega kwa makini ndani ya saa 48",
+            what_bees_are_signaling_en=(
+                "Spotty, sunken, discolored, or chalky brood cells point to chilled brood, fungal chalkbrood, or a brood infection."
+            ),
+            what_bees_are_signaling_sw=(
+                "Kizazi chenye mapengo, vifuniko vilivyobonyea, rangi isiyo ya kawaida, au mabuu makavu kinaonyesha baridi ya kizazi, fangasi, au maambukizi."
+            ),
+            why_it_matters_en=(
+                "Early inspection separates minor brood chill or chalkbrood from contagious foulbrood that requires an extension officer."
+            ),
+            why_it_matters_sw=(
+                "Ukaguzi wa mapema unatofautisha baridi ya kawaida ya kizazi au fangasi na magonjwa ya kuambukiza yanayohitaji afisa ugani."
+            ),
+            steps_en=[
+                "Inspect central brood frames early morning (06:30–09:00): healthy larvae should look pearly white and curled in a C-shape.",
+                "Check hive roof for leaks and tilt the hive slightly forward (1–2 cm) so damp air and rainwater drain out.",
+                "If you notice sunken perforated cappings, dark brown slimy larvae, or a sour/foul smell, contact your local extension officer immediately.",
+            ],
+            steps_sw=[
+                "Kagua fremu za kizazi za katikati mapema asubuhi (06:30–09:00): mabuu yenye afya yanapaswa kuwa meupe yanayong'aa yenye umbo la herufi C.",
+                "Kagua paa kuona uvujaji na inamisha mzinga kidogo mbele (sm 1–2) ili unyevu na mvua vitoke nje.",
+                "Ukiona vifuniko vilivyobonyea na kutoboka, mabuu ya kahawia yenye ute, au harufu mbaya, wasiliana na afisa ugani mara moja.",
+            ],
+            inspection_checklist_en=[
+                "Check bottom board for white/grey chalky mummified larvae.",
+                "Check larvae color (pearly white = healthy; yellow/brown/melted = suspect).",
+                "Verify food stores and adult bee coverage over the brood nest.",
+            ],
+            inspection_checklist_sw=[
+                "Kagua sakafu ya mzinga kuona mabuu makavu meupe au kijivu.",
+                "Angalia rangi ya mabuu (meupe yanayong'aa = afya njema; njano/kahawia/yaliyoyeyuka = tatizo).",
+                "Thibitisha akiba ya chakula na nyuki wakubwa wanaofunika kizazi.",
+            ],
+            do_not_do_en=[
+                "Do NOT move brood frames or honey from a suspect hive into a healthy hive.",
+                "Do NOT requeen or destroy comb based on a single photo without checking full brood frames.",
+            ],
+            do_not_do_sw=[
+                "USIHAMISHE fremu za kizazi au asali kutoka mzinga unaoshukiwa ugonjwa kwenda mzinga wenye afya.",
+                "USIBADILISHE malkia wala kuharibu masega kutokana na picha moja bila kukagua fremu zote za kizazi.",
+            ],
+            confidence_plain_en=conf_en,
+            confidence_plain_sw=conf_sw,
+            sensors_connected=sensors_connected,
+            technical_details=tech,
+        )
+
+    # norm_cls == "heat_bearding"
+    return _make_playbook(
+        playbook_id="pb_vision_heat_bearding",
+        signal_code="heat_bearding",
+        category="brood_thermal",
+        urgency_tier="act_now_24h",
+        headline_en="Heavy heat bearding at the entrance — add afternoon shade and water today",
+        headline_sw="Nyuki wamerundikana nje kutokana na joto — weka kivuli cha mchana na maji leo",
+        what_bees_are_signaling_en=(
+            "Large clusters of bees hanging outside the entrance show the brood nest is too hot or crowded inside."
+        ),
+        what_bees_are_signaling_sw=(
+            "Makundi makubwa ya nyuki wanaoning'inia nje ya mlango yanaonyesha ndani ya mzinga kuna joto kali sana au msongamano."
+        ),
+        why_it_matters_en=(
+            "Overheated hives risk melting comb, killing brood, and triggering sudden colony absconding."
+        ),
+        why_it_matters_sw=(
+            "Mizinga yenye joto kupita kiasi iko hatarini kuyeyusha masega, kuua kizazi, na kufanya koloni ihame ghafla."
+        ),
+        steps_en=[
+            "Add afternoon shade over the hive roof immediately (raised grass thatch, shade cloth, or tree cover).",
+            "Place clean shallow water with floating sticks or pebbles within 30 meters so bees can cool the nest.",
+            "Improve top ventilation safely without leaving open gaps that admit ants or robber bees.",
+            "Inspect early the next morning (06:30–09:00) to see if the colony is also crowded and needs a honey super.",
+        ],
+        steps_sw=[
+            "Ongeza kivuli cha mchana juu ya paa la mzinga mara moja (nyasi zilizoinuliwa, wavu wa kivuli, au kivuli cha miti).",
+            "Weka maji safi kwenye chombo kifupi chenye vijiti au mawe ya kuelea ndani ya mita 30 ili nyuki wapoze mzinga.",
+            "Boresha mzunguko wa hewa ya juu bila kuacha mianya inayoingiza siafu au waporaji.",
+            "Kagua mapema asubuhi inayofuata (06:30–09:00) kuona kama koloni pia imesongamana na inahitaji sanduku la juu (super).",
+        ],
+        inspection_checklist_en=[
+            "Feel the roof cover in the afternoon — metal lids in full sun overheat hives quickly.",
+            "Verify water floats are full and shaded.",
+            "Check next morning whether brood frames are packed and need extra space.",
+        ],
+        inspection_checklist_sw=[
+            "Gusa paa la mzinga mchana — mabati yaliyo kwenye jua kali hupasha mzinga joto haraka.",
+            "Hakikisha vyombo vya maji vimejaa na viko kivulini.",
+            "Kagua asubuhi inayofuata kama fremu za kizazi zimejaa na zinahitaji nafasi zaidi.",
+        ],
+        do_not_do_en=[
+            "Do NOT open the brood nest or split a heat-stressed colony during hot midday hours.",
+            "Do NOT leave metal hive lids unshaded in direct sun.",
+        ],
+        do_not_do_sw=[
+            "USIFUNGUE kizazi wala kugawa koloni yenye msongo wa joto wakati wa jua kali la mchana.",
+            "USIACHE paa la bati la mzinga wazi kwenye jua la moja kwa moja bila kivuli.",
+        ],
+        confidence_plain_en=conf_en,
+        confidence_plain_sw=conf_sw,
+        sensors_connected=sensors_connected,
+        technical_details=tech,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 8. Farmer-Friendly Training Pipeline Summary (`/api/v1/ceba/training/updates`)
 # ---------------------------------------------------------------------------
 
 
@@ -3084,6 +3766,7 @@ __all__ = [
     "build_pollination_pam_playbook",
     "build_satellite_forage_playbook",
     "build_polygon_grid_playbook",
+    "build_vision_playbook",
     "build_watchdog_alert_playbook",
     "sanitize_farmer_copy",
     "select_top_watchdog_playbook",

@@ -39,6 +39,11 @@ try:
 except ImportError:
     from _security_guards import check_rate_limit, require_beeyield_user, require_verified_user, strict_cors_headers  # type: ignore
 
+try:
+    from api._action_playbook import build_vision_playbook  # type: ignore
+except ImportError:
+    from _action_playbook import build_vision_playbook  # type: ignore
+
 _ORIG_REQUIRE_VERIFIED_USER = require_verified_user
 
 
@@ -1508,6 +1513,21 @@ def _build_analysis_response(
                 "optical_quality": resolved_optical,
                 "scientific_metrics": scientific_metrics,
             },
+            "action_playbook": build_vision_playbook(
+                pred_cls,
+                confidence=confidence,
+                disease_indicators=indicators,
+                sensors_connected=False,
+                technical_details={
+                    "analysis_id": analysis_id,
+                    "bee_count": total_bees,
+                    "varroa_count": varroa_hits,
+                    "varroa_rate_pct": scientific_metrics["varroa_ile_pct"],
+                    "health_status": health_status,
+                    "health_score": health_score,
+                    "model_version": model_version,
+                },
+            ),
             "image_url": None,
             "annotated_image_url": None,
             "created_at": created_at,
@@ -1556,6 +1576,17 @@ def _build_analysis_response(
             "limitations_disclosure": LIMITATIONS_DISCLOSURE,
             "optical_quality": resolved_optical,
         },
+        "action_playbook": build_vision_playbook(
+            None,
+            confidence=0.0,
+            disease_indicators=[],
+            sensors_connected=False,
+            technical_details={
+                "analysis_id": analysis_id,
+                "model_version": "beehealth-v3.0-edge-unavailable",
+                "error": fallback_error,
+            },
+        ),
         "image_url": None,
         "annotated_image_url": None,
         "created_at": created_at,
@@ -2120,6 +2151,24 @@ def register_image_edge_routes(app: FastAPI) -> None:
         )
         if proxied is not None:
             results = proxied.get("results") or {}
+            if isinstance(proxied, dict) and "action_playbook" not in proxied:
+                proxied["action_playbook"] = build_vision_playbook(
+                    results.get("predicted_health_class") if isinstance(results, dict) else None,
+                    confidence=float(results.get("confidence") or 0.0) if isinstance(results, dict) else 0.0,
+                    disease_indicators=(
+                        results.get("disease_indicators")
+                        if isinstance(results, dict) and isinstance(results.get("disease_indicators"), list)
+                        else []
+                    ),
+                    sensors_connected=False,
+                    technical_details={
+                        "analysis_id": proxied.get("analysis_id"),
+                        "bee_count": results.get("bee_count") if isinstance(results, dict) else 0,
+                        "varroa_count": results.get("varroa_count") if isinstance(results, dict) else 0,
+                        "health_status": results.get("health_status") if isinstance(results, dict) else "Unknown",
+                        "model_version": results.get("model_version") if isinstance(results, dict) else None,
+                    },
+                )
             _RECENT_ANALYSES.insert(
                 0,
                 {
@@ -2267,6 +2316,29 @@ def register_image_edge_routes(app: FastAPI) -> None:
             res_obj["bee_count"] = int(fused_metrics["sample_size_n"])
             res_obj["varroa_count"] = len(rf_varroa_dets)
             res_obj["varroa_rate_pct"] = fused_metrics["varroa_ile_pct"]
+            fused_pred_cls = res_obj.get("predicted_health_class")
+            if rf_varroa_dets and fused_pred_cls == "healthy":
+                fused_rate = float(fused_metrics.get("varroa_ile_pct") or 0.0)
+                fused_pred_cls = (
+                    "varroa_small_hive_beetles"
+                    if (fused_rate >= 3.0 or len(rf_varroa_dets) >= 3)
+                    else "few_varroa_hive_beetles"
+                )
+            response_payload["action_playbook"] = build_vision_playbook(
+                fused_pred_cls,
+                confidence=float(res_obj.get("confidence") or 0.0),
+                disease_indicators=res_obj.get("disease_indicators") or [],
+                sensors_connected=False,
+                technical_details={
+                    "analysis_id": response_payload.get("analysis_id"),
+                    "bee_count": res_obj["bee_count"],
+                    "varroa_count": res_obj["varroa_count"],
+                    "varroa_rate_pct": res_obj["varroa_rate_pct"],
+                    "health_status": res_obj.get("health_status"),
+                    "health_score": res_obj.get("health_score"),
+                    "model_version": res_obj.get("model_version"),
+                },
+            )
 
         res = response_payload["results"]
         _RECENT_ANALYSES.insert(

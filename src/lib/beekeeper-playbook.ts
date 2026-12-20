@@ -149,7 +149,7 @@ function makeConfidenceLocalized(score: number): LocalizedText {
 }
 
 function sensorContextSuffix(sensorsConnected?: boolean): LocalizedText {
-  if (sensorsConnected === false) {
+  if (sensorsConnected !== true) {
     return {
       en: ' Note: no live in-hive sensor is linked yet, so this guidance uses your manual/photo/audio check.',
       sw: ' Kumbuka: hakuna sensa ya moja kwa moja ndani ya mzinga bado, kwa hivyo mwongozo huu unatumia ukaguzi wako wa mkono, picha au sauti.',
@@ -228,10 +228,11 @@ export function buildDualTrackPlaybook(
   reasons: string[] = [],
   sensorsConnected?: boolean,
 ): ActionPlaybook {
+  const hasSensors = sensorsConnected === true;
   const normStage = (stage || 'none').toLowerCase().trim();
   const prob = clampProb(probability);
   const pct = Math.round(prob * 100);
-  const suffix = sensorContextSuffix(sensorsConnected);
+  const suffix = sensorContextSuffix(hasSensors);
   const cleanReasons = reasons.map((r) => sanitizeFarmerText(r)).filter(Boolean);
 
   if (track === 'swarm') {
@@ -283,7 +284,7 @@ export function buildDualTrackPlaybook(
         },
         confidencePlain: makeConfidenceLocalized(Math.max(0.75, 1 - prob)),
         confidenceScore: Number((1 - prob).toFixed(2)),
-        sensorsConnected,
+        sensorsConnected: hasSensors,
         technicalDetails: [
           { label: 'Track', value: 'Reproductive Swarming' },
           { label: 'Stage', value: normStage },
@@ -404,7 +405,7 @@ export function buildDualTrackPlaybook(
         },
         actionType: 'log_inspection',
       },
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Track', value: 'Reproductive Swarming' },
         { label: 'Stage', value: normStage },
@@ -464,7 +465,7 @@ export function buildDualTrackPlaybook(
       },
       confidencePlain: makeConfidenceLocalized(Math.max(0.75, 1 - prob)),
       confidenceScore: Number((1 - prob).toFixed(2)),
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Track', value: 'Stress Absconding' },
         { label: 'Stage', value: normStage },
@@ -582,7 +583,7 @@ export function buildDualTrackPlaybook(
       },
       actionType: 'log_inspection',
     },
-    sensorsConnected,
+    sensorsConnected: hasSensors,
     technicalDetails: [
       { label: 'Track', value: 'Stress Absconding' },
       { label: 'Stage', value: normStage },
@@ -603,10 +604,11 @@ export function buildHiveAirPlaybook(
   trajectory: string,
   sensorsConnected?: boolean,
 ): ActionPlaybook {
+  const hasSensors = sensorsConnected === true;
   const prob = clampProb(risk);
   const pct = Math.round(prob * 100);
   const traj = (trajectory || 'HEALTHY_BASELINE').toUpperCase().trim();
-  const suffix = sensorContextSuffix(sensorsConnected);
+  const suffix = sensorContextSuffix(hasSensors);
 
   if (disease === 'chalkbrood') {
     if (traj === 'CONFIRMED_RECOVERY' || traj === 'RECOVERING') {
@@ -668,7 +670,7 @@ export function buildHiveAirPlaybook(
         },
         confidencePlain: makeConfidenceLocalized(Math.max(0.7, 1 - prob)),
         confidenceScore: prob,
-        sensorsConnected,
+        sensorsConnected: hasSensors,
         technicalDetails: [
           { label: 'Condition', value: 'Chalkbrood (Ascosphaera apis)' },
           { label: 'Trajectory', value: traj },
@@ -744,7 +746,7 @@ export function buildHiveAirPlaybook(
           label: { en: 'Log brood inspection', sw: 'Rekodi ukaguzi wa mabuu' },
           actionType: 'log_inspection',
         },
-        sensorsConnected,
+        sensorsConnected: hasSensors,
         technicalDetails: [
           { label: 'Condition', value: 'Chalkbrood (Ascosphaera apis)' },
           { label: 'Trajectory', value: traj },
@@ -785,7 +787,7 @@ export function buildHiveAirPlaybook(
       },
       confidencePlain: makeConfidenceLocalized(Math.max(0.78, 1 - prob)),
       confidenceScore: prob,
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Condition', value: 'Chalkbrood (Ascosphaera apis)' },
         { label: 'Trajectory', value: traj },
@@ -853,7 +855,7 @@ export function buildHiveAirPlaybook(
       },
       confidencePlain: makeConfidenceLocalized(Math.max(0.7, 1 - prob)),
       confidenceScore: prob,
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Condition', value: 'Nosemosis (Vairimorpha / Nosema spp.)' },
         { label: 'Trajectory', value: traj },
@@ -929,7 +931,7 @@ export function buildHiveAirPlaybook(
         label: { en: 'Log gut-health check', sw: 'Rekodi ukaguzi wa afya' },
         actionType: 'log_inspection',
       },
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Condition', value: 'Nosemosis (Vairimorpha / Nosema spp.)' },
         { label: 'Trajectory', value: traj },
@@ -970,7 +972,7 @@ export function buildHiveAirPlaybook(
     },
     confidencePlain: makeConfidenceLocalized(Math.max(0.78, 1 - prob)),
     confidenceScore: prob,
-    sensorsConnected,
+    sensorsConnected: hasSensors,
     technicalDetails: [
       { label: 'Condition', value: 'Nosemosis (Vairimorpha / Nosema spp.)' },
       { label: 'Trajectory', value: traj },
@@ -2767,6 +2769,7 @@ export function buildWatchdogAlertPlaybook(
   message?: string,
   sensorsConnected?: boolean,
 ): ActionPlaybook {
+  const hasSensors = sensorsConnected === true;
   const normType = (alertType || '').toLowerCase().trim();
   const normSev = (severity || 'warning').toLowerCase().trim();
   const urgency: UrgencyTier =
@@ -2796,7 +2799,7 @@ export function buildWatchdogAlertPlaybook(
       stage,
       prob,
       cleanMessage ? [cleanMessage] : [],
-      sensorsConnected,
+      hasSensors,
     );
   }
 
@@ -2807,7 +2810,7 @@ export function buildWatchdogAlertPlaybook(
       stage,
       prob,
       cleanMessage ? [cleanMessage] : [],
-      sensorsConnected,
+      hasSensors,
     );
   }
 
@@ -2816,7 +2819,7 @@ export function buildWatchdogAlertPlaybook(
       'chalkbrood',
       prob,
       urgency === 'act_now_24h' ? 'ESCALATING_ALERT' : 'WATCH_EARLY_EXPOSURE',
-      sensorsConnected,
+      hasSensors,
     );
   }
 
@@ -2825,7 +2828,7 @@ export function buildWatchdogAlertPlaybook(
       'nosema',
       prob,
       urgency === 'act_now_24h' ? 'ESCALATING_ALERT' : 'WATCH_EARLY_EXPOSURE',
-      sensorsConnected,
+      hasSensors,
     );
   }
 
@@ -2837,7 +2840,7 @@ export function buildWatchdogAlertPlaybook(
         sources: ['Colony Watchdog'],
         severity: urgency === 'act_now_24h' ? 'Critical' : 'High',
       },
-      sensorsConnected !== false,
+      hasSensors,
     );
     if (pb) return pb;
   }
@@ -2913,7 +2916,7 @@ export function buildWatchdogAlertPlaybook(
         sources: ['Colony Watchdog'],
         severity: urgency === 'act_now_24h' ? 'Critical' : 'High',
       },
-      sensorsConnected !== false,
+      hasSensors,
     );
     if (pb) return pb;
   }
@@ -2926,7 +2929,7 @@ export function buildWatchdogAlertPlaybook(
         sources: ['Colony Watchdog'],
         severity: urgency === 'act_now_24h' ? 'Critical' : 'High',
       },
-      sensorsConnected !== false,
+      hasSensors,
     );
     if (pb) return pb;
   }
@@ -2989,7 +2992,7 @@ export function buildWatchdogAlertPlaybook(
         label: { en: 'Log weight-drop check', sw: 'Rekodi ukaguzi wa uzito' },
         actionType: 'log_inspection',
       },
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Alert type', value: alertType },
         { label: 'Severity', value: severity },
@@ -3057,7 +3060,7 @@ export function buildWatchdogAlertPlaybook(
       },
       confidencePlain: makeConfidenceLocalized(0.9),
       confidenceScore: 0.9,
-      sensorsConnected,
+      sensorsConnected: hasSensors,
       technicalDetails: [
         { label: 'Alert type', value: alertType },
         { label: 'Severity', value: severity },
@@ -3125,7 +3128,7 @@ export function buildWatchdogAlertPlaybook(
       label: { en: 'Log inspection', sw: 'Rekodi ukaguzi' },
       actionType: 'log_inspection',
     },
-    sensorsConnected,
+    sensorsConnected: hasSensors,
     technicalDetails: [
       { label: 'Alert type', value: alertType },
       { label: 'Severity', value: severity },

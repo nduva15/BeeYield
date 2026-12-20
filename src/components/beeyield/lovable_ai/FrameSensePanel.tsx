@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Crosshair,
   Crown,
   Grid2x2,
@@ -14,6 +16,7 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import {
   ALL_CELL_CLASSES,
@@ -30,6 +33,10 @@ import {
 } from "./FrameSenseDotOverlay";
 import { openPrintablePollinationCertificate } from "@/lib/pollinationCertificate";
 import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { ActionPlaybookCard } from "@/components/beeyield/ActionPlaybookCard";
+import { buildFrameSensePlaybooks } from "@/lib/beekeeper-playbook";
 import {
   computeColonyTrend,
   listHiveFrameSenseHistory,
@@ -90,13 +97,17 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   orchardName,
   cropType,
   county,
-  locale = "en",
+  locale,
   isEnhancingAi = false,
   onEnhanceWithAi,
   onRetake,
   threePassMeta,
 }) => {
   const workspace = useBeeYieldWorkspace();
+  const { language } = useLanguage();
+  const { isProView } = useViewMode();
+  const effectiveLocale: "en" | "sw" =
+    locale ?? ((language || "").toLowerCase().startsWith("sw") ? "sw" : "en");
   const [focus, setFocus] = useState<LayerFocus>("grid");
   const [hiddenClasses, setHiddenClasses] = useState<Set<FrameSenseCellClass>>(new Set());
   const [inspectionMode, setInspectionMode] = useState<"quick" | "complete">("quick");
@@ -106,6 +117,18 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   const [showCombLayer, setShowCombLayer] = useState<boolean>(true);
   const [showBeeCentroids, setShowBeeCentroids] = useState<boolean>(true);
   const [showIssuesLayer, setShowIssuesLayer] = useState<boolean>(true);
+  const [showTechSpecs, setShowTechSpecs] = useState<boolean>(isProView);
+
+  useEffect(() => {
+    setShowTechSpecs(isProView);
+  }, [isProView]);
+
+  const actionPlaybooks = useMemo(() => {
+    if (Array.isArray(analysis.actionPlaybooks) && analysis.actionPlaybooks.length > 0) {
+      return analysis.actionPlaybooks;
+    }
+    return buildFrameSensePlaybooks(analysis);
+  }, [analysis]);
 
   const handleSaveToTimeline = async () => {
     setIsSavingTimeline(true);
@@ -149,7 +172,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
     });
   };
 
-  const isSw = locale === "sw";
+  const isSw = effectiveLocale === "sw";
 
   const toggleClass = (cls: FrameSenseCellClass) => {
     setHiddenClasses((prev) => {
@@ -604,9 +627,13 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
             )}
           </div>
           <p className="text-xs text-stone-500">
-            {isSw
-              ? "Asilimia ni sehemu ya eneo la sega (jumla 100% na sehemu isiyosomeka) kulingana na mbinu ya Liebefeld & COLOSS."
-              : "Surface-area proportions summing to 100% (including striped Unread area) — Liebefeld & COLOSS BEEBOOK standard."}
+            {isProView
+              ? isSw
+                ? "Asilimia ni sehemu ya eneo la sega (jumla 100% na sehemu isiyosomeka) kulingana na mbinu ya Liebefeld & COLOSS."
+                : "Surface-area proportions summing to 100% (including striped Unread area) — Liebefeld & COLOSS BEEBOOK standard."
+              : isSw
+                ? "Huonyesha mabuu, akiba ya asali na chavua, seli za malkia, na idadi ya nyuki kwenye fremu hii."
+                : "Shows brood, honey & pollen stores, queen cells, and bee count on this frame."}
           </p>
         </div>
 
@@ -715,68 +742,136 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
         ))}
       </div>
 
-      {/* Mode A vs Mode B Resolution Badge */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-            resolutionBadge.kind === "mode_a"
-              ? "border-amber-300 bg-amber-50 text-amber-900"
-              : resolutionBadge.kind === "mode_b"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-stone-300 bg-stone-100 text-stone-700"
-          }`}
-        >
-          {resolutionBadge.kind === "mode_a" ? (
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-          ) : resolutionBadge.kind === "mode_b" ? (
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-          ) : (
-            <Layers className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-          )}
-          {resolutionBadge.label}
-        </span>
-        {resolutionBadge.tip && (
-          <span className="text-xs font-medium text-amber-800">
-            {resolutionBadge.tip}
-          </span>
-        )}
+      {/* Prominent Action Playbooks + Safety Guardrail */}
+      {actionPlaybooks.length > 0 && (
+        <div className="space-y-3">
+          {actionPlaybooks.slice(0, 2).map((pb) => (
+            <ActionPlaybookCard
+              key={pb.id}
+              playbook={pb}
+              compact
+              onAction={(actionType) => {
+                if (actionType === "retake_photo") {
+                  onRetake?.();
+                } else if (actionType === "log_inspection") {
+                  void handleSaveToTimeline();
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Prominent Single-Photo Requeen Safety Guardrail */}
+      <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <p className="leading-relaxed font-medium">
+          {isSw
+            ? "Usalama wa Mzinga: USIBADILISHE malkia kwa picha moja ya sega pekee — thibitisha mayai mapya kwenye fremu 2–3 za katikati kwanza."
+            : "Safety Guardrail: Do NOT requeen from a single comb photo — confirm fresh eggs across 2–3 central brood frames first."}
+        </p>
       </div>
 
-      {/* Occlusion-Corrected Colony Metrics Strip */}
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-center text-xs">
-        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
-          <dt className="text-xs text-stone-500">
-            {isSw ? "Seli Zinazoonekana" : "Visible Cells"}
-          </dt>
-          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
-            {occlusionMetrics.visibleCells}
-          </dd>
+      {/* Field-Friendly Photo Tip when Standard Resolution */}
+      {!isProView && resolutionBadge.kind === "mode_a" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+          <span>
+            {isSw
+              ? "Picha ya kawaida: seli na nyuki wakubwa wamehesabiwa, lakini piga picha ya karibu ya HD (~30 cm) ili kuona Varroa na mayai madogo."
+              : "Standard photo: brood and adult bees are counted, but take a closer HD photo (~30 cm) to spot tiny Varroa mites or eggs."}
+          </span>
         </div>
-        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
-          <dt className="text-xs text-stone-500">
-            {isSw ? "Seli Zilizofichwa na Nyuki" : "Bee-Occluded Cells"}
-          </dt>
-          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
-            {occlusionMetrics.beeOccludedCells}
-          </dd>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
-          <dt className="text-xs text-stone-500">
-            {isSw ? "Asilimia ya Nyuki" : "Bee Coverage %"}
-          </dt>
-          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
-            {occlusionMetrics.beeCoveragePct}
-          </dd>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5">
-          <dt className="text-xs text-stone-500">
-            {isSw ? "Mayai ya Madume %" : "Drone Brood %"}
-          </dt>
-          <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
-            {occlusionMetrics.droneBroodPct}
-          </dd>
-        </div>
-      </dl>
+      )}
+
+      {/* Collapsible Technical Photo Specs (collapsed in Field View, auto-open in Pro View) */}
+      <div className="rounded-xl border border-stone-200 bg-stone-50/70 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowTechSpecs((v) => !v)}
+          aria-expanded={showTechSpecs}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-stone-800 hover:bg-stone-100/80 transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-1.5">
+            <Wrench className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>{isSw ? "Vipimo vya Kiufundi vya Picha" : "Technical Photo Specs"}</span>
+            <span className="text-[11px] font-normal text-stone-500 hidden sm:inline">
+              (PRD-01 Optical Gate · Resolution Mode · Occlusion Census)
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 shrink-0">
+            {showTechSpecs ? (isSw ? "Ficha" : "Hide") : isSw ? "Onyesha" : "Show"}
+            {showTechSpecs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </span>
+        </button>
+
+        {showTechSpecs && (
+          <div className="p-3.5 pt-2 border-t border-stone-200 space-y-3">
+            {/* Mode A vs Mode B Resolution Badge */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  resolutionBadge.kind === "mode_a"
+                    ? "border-amber-300 bg-amber-50 text-amber-900"
+                    : resolutionBadge.kind === "mode_b"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                      : "border-stone-300 bg-stone-100 text-stone-700"
+                }`}
+              >
+                {resolutionBadge.kind === "mode_a" ? (
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                ) : resolutionBadge.kind === "mode_b" ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                ) : (
+                  <Layers className="h-3.5 w-3.5 text-stone-500 shrink-0" />
+                )}
+                {resolutionBadge.label}
+              </span>
+              {resolutionBadge.tip && (
+                <span className="text-xs font-medium text-amber-800">
+                  {resolutionBadge.tip}
+                </span>
+              )}
+            </div>
+
+            {/* Occlusion-Corrected Colony Metrics Strip */}
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-center text-xs">
+              <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                <dt className="text-xs text-stone-500">
+                  {isSw ? "Seli Zinazoonekana" : "Visible Cells"}
+                </dt>
+                <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+                  {occlusionMetrics.visibleCells}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                <dt className="text-xs text-stone-500">
+                  {isSw ? "Seli Zilizofichwa na Nyuki" : "Bee-Occluded Cells"}
+                </dt>
+                <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+                  {occlusionMetrics.beeOccludedCells}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                <dt className="text-xs text-stone-500">
+                  {isSw ? "Asilimia ya Nyuki" : "Bee Coverage %"}
+                </dt>
+                <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+                  {occlusionMetrics.beeCoveragePct}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                <dt className="text-xs text-stone-500">
+                  {isSw ? "Mayai ya Madume %" : "Drone Brood %"}
+                </dt>
+                <dd className="mt-0.5 text-sm font-bold text-stone-900 font-mono">
+                  {occlusionMetrics.droneBroodPct}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </div>
 
       {/* 3-Pass Interactive Overlay & Layer Visibility Toggles */}
       <div className="space-y-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
@@ -825,7 +920,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
         <FrameSenseDotOverlay
           imageSrc={imageUrl}
           payload={dotOverlayPayload}
-          locale={locale}
+          locale={effectiveLocale}
           showCombLayer={showCombLayer}
           showBeeCentroids={showBeeCentroids}
           showIssuesLayer={showIssuesLayer}

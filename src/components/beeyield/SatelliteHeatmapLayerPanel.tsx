@@ -22,6 +22,10 @@ import {
   type SatelliteTemporalWindow,
   type TemporalWindowKey,
 } from '@/services/satelliteGridService';
+import { useViewMode } from '@/contexts/ViewModeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { ActionPlaybookCard } from './ActionPlaybookCard';
+import { buildSatelliteForagePlaybook } from '@/lib/beekeeper-playbook';
 
 export interface SatelliteGridMapOverlayProps {
   grid: SatellitePolygonGridResponse | null;
@@ -43,14 +47,20 @@ export interface SatelliteLayerControlBarProps {
 const LAYER_OPTIONS: Array<{
   mode: SatelliteLayerMode;
   label: string;
+  fieldLabel: string;
+  fieldLabelSw: string;
   shortDesc: string;
+  fieldDesc: string;
   icon: React.ComponentType<{ className?: string }>;
   activeClass: string;
 }> = [
   {
     mode: 'none',
     label: 'Off',
+    fieldLabel: 'Off',
+    fieldLabelSw: 'Zima',
     shortDesc: 'Hide satellite grid',
+    fieldDesc: 'Hide forage map layer',
     icon: EyeOff,
     activeClass:
       'bg-slate-800 text-white border-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-200',
@@ -58,7 +68,10 @@ const LAYER_OPTIONS: Array<{
   {
     mode: 'ndvi',
     label: 'NDVI Vigor',
+    fieldLabel: 'Greenery',
+    fieldLabelSw: 'Uoto wa Kijani',
     shortDesc: 'Canopy greenness (B08/B04)',
+    fieldDesc: 'How lush and green nearby plants look',
     icon: Leaf,
     activeClass:
       'bg-emerald-600 text-white border-emerald-500 shadow-sm shadow-emerald-600/20',
@@ -66,7 +79,10 @@ const LAYER_OPTIONS: Array<{
   {
     mode: 'ndmi',
     label: 'NDMI Drought',
+    fieldLabel: 'Plant Moisture',
+    fieldLabelSw: 'Unyevu wa Mimea',
     shortDesc: 'Canopy moisture (B08/B11)',
+    fieldDesc: 'Whether trees and flowers have enough water',
     icon: Droplets,
     activeClass:
       'bg-sky-600 text-white border-sky-500 shadow-sm shadow-sky-600/20',
@@ -74,7 +90,10 @@ const LAYER_OPTIONS: Array<{
   {
     mode: 'bloom',
     label: 'Bloom Index',
+    fieldLabel: 'Flower Bloom',
+    fieldLabelSw: 'Kuchanua Maua',
     shortDesc: '14d ΔNDVI + YBI floral surge',
+    fieldDesc: 'Where flowers are opening for nectar',
     icon: Flower2,
     activeClass:
       'bg-amber-500 text-slate-950 border-amber-400 shadow-sm shadow-amber-500/20',
@@ -82,7 +101,10 @@ const LAYER_OPTIONS: Array<{
   {
     mode: 'hazards',
     label: 'Hazards',
+    fieldLabel: 'Dry & Stress Zones',
+    fieldLabelSw: 'Maeneo ya Ukame',
     shortDesc: 'Drought & canopy stress zones',
+    fieldDesc: 'Dry patches where nectar may run short',
     icon: ShieldAlert,
     activeClass:
       'bg-rose-600 text-white border-rose-500 shadow-sm shadow-rose-600/20',
@@ -97,41 +119,49 @@ const TEMPORAL_WINDOW_SPECS: Array<{ key: TemporalWindowKey; label: string }> = 
 
 const LAYER_LEGENDS: Record<
   Exclude<SatelliteLayerMode, 'none'>,
-  { title: string; stops: Array<{ color: string; label: string }> }
+  {
+    title: string;
+    fieldTitle: string;
+    stops: Array<{ color: string; label: string; fieldLabel: string }>;
+  }
 > = {
   ndvi: {
     title: 'NDVI Vigor',
+    fieldTitle: 'Plant Greenery',
     stops: [
-      { color: '#b45309', label: '<0.15 Bare' },
-      { color: '#eab308', label: '0.30–0.45' },
-      { color: '#84cc16', label: '0.45–0.60' },
-      { color: '#059669', label: '≥0.75 Dense' },
+      { color: '#b45309', label: '<0.15 Bare', fieldLabel: 'Bare / Dry' },
+      { color: '#eab308', label: '0.30–0.45', fieldLabel: 'Light Green' },
+      { color: '#84cc16', label: '0.45–0.60', fieldLabel: 'Healthy Green' },
+      { color: '#059669', label: '≥0.75 Dense', fieldLabel: 'Lush Canopy' },
     ],
   },
   ndmi: {
     title: 'NDMI Moisture',
+    fieldTitle: 'Plant Moisture',
     stops: [
-      { color: '#dc2626', label: '<0.00 Severe' },
-      { color: '#f59e0b', label: '0.00–0.20 Stress' },
-      { color: '#38bdf8', label: '0.20–0.40 Adequate' },
-      { color: '#0284c7', label: '≥0.40 Optimal' },
+      { color: '#dc2626', label: '<0.00 Severe', fieldLabel: 'Very Dry' },
+      { color: '#f59e0b', label: '0.00–0.20 Stress', fieldLabel: 'Dry Stress' },
+      { color: '#38bdf8', label: '0.20–0.40 Adequate', fieldLabel: 'Moist' },
+      { color: '#0284c7', label: '≥0.40 Optimal', fieldLabel: 'Well Hydrated' },
     ],
   },
   bloom: {
     title: 'Bloom Index',
+    fieldTitle: 'Flower Bloom',
     stops: [
-      { color: '#94a3b8', label: '<25% Low' },
-      { color: '#fde047', label: '25–45% Pre' },
-      { color: '#f59e0b', label: '65–80% High' },
-      { color: '#ec4899', label: '≥80% Peak' },
+      { color: '#94a3b8', label: '<25% Low', fieldLabel: 'Low Bloom' },
+      { color: '#fde047', label: '25–45% Pre', fieldLabel: 'Early Buds' },
+      { color: '#f59e0b', label: '65–80% High', fieldLabel: 'Strong Bloom' },
+      { color: '#ec4899', label: '≥80% Peak', fieldLabel: 'Peak Bloom' },
     ],
   },
   hazards: {
     title: 'Agronomic Hazards',
+    fieldTitle: 'Forage Stress',
     stops: [
-      { color: '#10b981', label: 'Clear' },
-      { color: '#f97316', label: 'Moderate Stress' },
-      { color: '#dc2626', label: 'Severe Drought / Drop' },
+      { color: '#10b981', label: 'Clear', fieldLabel: 'Healthy' },
+      { color: '#f97316', label: 'Moderate Stress', fieldLabel: 'Watch Dryness' },
+      { color: '#dc2626', label: 'Severe Drought / Drop', fieldLabel: 'Dry Shortage Risk' },
     ],
   },
 };
@@ -243,6 +273,7 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = R
   layerMode,
   selectedWindow = 'latest',
 }) {
+  const { isFieldView } = useViewMode();
   const activeWindow = useMemo(
     () => findTemporalWindow(grid, selectedWindow),
     [grid, selectedWindow],
@@ -319,57 +350,90 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = R
                     {props.cell_id}
                   </span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                    {activeLayerMeta?.label ?? layerMode.toUpperCase()}
+                    {isFieldView
+                      ? activeLayerMeta?.fieldLabel ?? 'Forage'
+                      : activeLayerMeta?.label ?? layerMode.toUpperCase()}
                   </span>
                 </div>
 
                 {hasRealSpectral ? (
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-0.5 font-mono text-[10.5px]">
-                    <span className="text-slate-500">NDVI</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {formatMetric(props.ndvi, 3)}
-                    </span>
+                  isFieldView ? (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-0.5 text-[10.5px]">
+                      <span className="text-slate-500">Greenery</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {props.ndvi != null
+                          ? props.ndvi >= 0.6
+                            ? 'Lush'
+                            : props.ndvi >= 0.35
+                              ? 'Moderate'
+                              : 'Sparse / Dry'
+                          : '—'}
+                      </span>
 
-                    <span className="text-slate-500">EVI</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {formatMetric(props.evi, 3)}
-                    </span>
+                      <span className="text-slate-500">Bloom chance</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {props.bloom_probability != null
+                          ? `${Math.round(props.bloom_probability * 100)}%`
+                          : '—'}
+                      </span>
 
-                    <span className="text-slate-500">NDMI</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {formatMetric(props.ndmi, 3)}
-                    </span>
+                      <span className="text-slate-500">Plant moisture</span>
+                      <span className="text-right font-medium text-slate-800">
+                        {formatDroughtLabel(props.drought_status ?? props.drought_stress)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-0.5 font-mono text-[10.5px]">
+                      <span className="text-slate-500">NDVI</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {formatMetric(props.ndvi, 3)}
+                      </span>
 
-                    <span className="text-slate-500">YBI</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {formatMetric(props.ybi, 3)}
-                    </span>
+                      <span className="text-slate-500">EVI</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {formatMetric(props.evi, 3)}
+                      </span>
 
-                    <span className="text-slate-500">14d ΔNDVI</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {formatMetric(props.delta_ndvi_14d, 3, true)}
-                    </span>
+                      <span className="text-slate-500">NDMI</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {formatMetric(props.ndmi, 3)}
+                      </span>
 
-                    <span className="text-slate-500">Bloom Prob</span>
-                    <span className="text-right font-semibold text-slate-900">
-                      {props.bloom_probability != null
-                        ? `${Math.round(props.bloom_probability * 100)}%`
-                        : '—'}
-                    </span>
+                      <span className="text-slate-500">YBI</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {formatMetric(props.ybi, 3)}
+                      </span>
 
-                    <span className="text-slate-500">Moisture</span>
-                    <span className="text-right font-sans font-medium text-slate-800">
-                      {formatDroughtLabel(props.drought_status ?? props.drought_stress)}
-                    </span>
-                  </div>
+                      <span className="text-slate-500">14d ΔNDVI</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {formatMetric(props.delta_ndvi_14d, 3, true)}
+                      </span>
+
+                      <span className="text-slate-500">Bloom Prob</span>
+                      <span className="text-right font-semibold text-slate-900">
+                        {props.bloom_probability != null
+                          ? `${Math.round(props.bloom_probability * 100)}%`
+                          : '—'}
+                      </span>
+
+                      <span className="text-slate-500">Moisture</span>
+                      <span className="text-right font-sans font-medium text-slate-800">
+                        {formatDroughtLabel(props.drought_status ?? props.drought_stress)}
+                      </span>
+                    </div>
+                  )
                 ) : (
                   <div className="space-y-1 pt-0.5">
                     <p className="font-medium text-slate-700">
-                      No spectral pixels (cloud/STAC metadata)
+                      {isFieldView
+                        ? 'Waiting for clear-sky satellite photo'
+                        : 'No spectral pixels (cloud/STAC metadata)'}
                     </p>
                     {isWindowOccluded && (
                       <p className="text-[10px] text-amber-700">
-                        Cloud occluded ({formatPercent(cloudPct, 0)}) · SAR recommended
+                        {isFieldView
+                          ? `Cloud cover (${formatPercent(cloudPct, 0)})`
+                          : `Cloud occluded (${formatPercent(cloudPct, 0)}) · SAR recommended`}
                         {grid.cloud_free_composite_date
                           ? ` · Clear pass ${grid.cloud_free_composite_date}`
                           : ''}
@@ -404,10 +468,16 @@ interface StatusBadgeDescriptor {
 
 function getHonestStatusBadge(
   grid: SatellitePolygonGridResponse | null,
+  isFieldView: boolean,
+  isSw: boolean,
 ): StatusBadgeDescriptor {
   if (!grid || grid.spectral_status === 'offline_unavailable') {
     return {
-      label: 'Offline / Awaiting Scene',
+      label: isFieldView
+        ? isSw
+          ? 'Inasubiri Picha ya Setilaiti'
+          : 'Awaiting Clear Sky'
+        : 'Offline / Awaiting Scene',
       toneClass:
         'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-400/35',
       icon: WifiOff,
@@ -418,7 +488,11 @@ function getHonestStatusBadge(
     grid.spectral_status === 'cloud_occluded_sar_recommended'
   ) {
     return {
-      label: 'Cloud Occluded · SAR Recommended',
+      label: isFieldView
+        ? isSw
+          ? 'Mawingu — Tunasubiri Anga Wazi'
+          : 'Cloudy — Awaiting Clear Sky'
+        : 'Cloud Occluded · SAR Recommended',
       toneClass:
         'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
       icon: CloudOff,
@@ -426,7 +500,11 @@ function getHonestStatusBadge(
   }
   if (grid.spectral_status === 'live_cdse_sentinel2') {
     return {
-      label: 'Live Sentinel-2 L2A',
+      label: isFieldView
+        ? isSw
+          ? 'Picha ya Setilaiti Iko Tayari'
+          : 'Live Satellite Forage'
+        : 'Live Sentinel-2 L2A',
       toneClass:
         'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35',
       icon: Satellite,
@@ -434,14 +512,22 @@ function getHonestStatusBadge(
   }
   if (grid.spectral_status === 'stac_scene_metadata_only') {
     return {
-      label: 'STAC Scene Metadata',
+      label: isFieldView
+        ? isSw
+          ? 'Setilaiti Inasubiri Picha Kamili'
+          : 'Satellite Standby'
+        : 'STAC Scene Metadata',
       toneClass:
         'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/35',
       icon: Satellite,
     };
   }
   return {
-    label: 'Offline / Awaiting Scene',
+    label: isFieldView
+      ? isSw
+        ? 'Inasubiri Picha ya Setilaiti'
+        : 'Awaiting Clear Sky'
+      : 'Offline / Awaiting Scene',
     toneClass:
       'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-400/35',
     icon: WifiOff,
@@ -452,7 +538,7 @@ function getHonestStatusBadge(
  * Compact Tailwind control bar for switching Sentinel-2 L2A polygon layers
  * (`Off`, `NDVI Vigor`, `NDMI Drought`, `Bloom Index`, `Hazards`) and scrubbing
  * across the 3 real temporal windows (`-30d`, `-15d`, `Latest`) with strictly
- * honest spectral status reporting.
+ * honest spectral status reporting and a plain-language ActionPlaybookCard.
  */
 export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> = ({
   grid,
@@ -464,13 +550,86 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
   onRefresh,
   className,
 }) => {
-  const statusBadge = useMemo(() => getHonestStatusBadge(grid), [grid]);
+  const { isFieldView } = useViewMode();
+  const { language } = useLanguage();
+  const isSw = (language || '').toLowerCase().startsWith('sw');
+
+  const statusBadge = useMemo(
+    () => getHonestStatusBadge(grid, isFieldView, isSw),
+    [grid, isFieldView, isSw],
+  );
   const StatusIcon = statusBadge.icon;
   const activeLegend = layerMode !== 'none' ? LAYER_LEGENDS[layerMode] : null;
   const activeWindow = useMemo(
     () => findTemporalWindow(grid, selectedWindow),
     [grid, selectedWindow],
   );
+
+  const foragePlaybook = useMemo(() => {
+    const isLive =
+      Boolean(grid) &&
+      grid?.spectral_status === 'live_cdse_sentinel2' &&
+      !grid?.optical_cloud_occluded;
+    const ndvi =
+      selectedWindow !== 'latest'
+        ? activeWindow?.ndvi ?? null
+        : grid?.summary?.ndvi ?? null;
+    const ndmi =
+      selectedWindow !== 'latest'
+        ? activeWindow?.ndmi ?? null
+        : grid?.summary?.ndmi ?? null;
+    const bloomProb =
+      selectedWindow !== 'latest'
+        ? activeWindow?.bloom_probability ?? null
+        : grid?.summary?.bloom_probability ?? null;
+    const droughtStatus =
+      deriveDroughtFromNdmi(ndmi) ??
+      grid?.summary?.drought_stress?.status ??
+      undefined;
+    const dearthRisk =
+      grid?.summary?.drought_stress?.nectar_risk ??
+      (ndmi != null && ndmi < 0
+        ? 'high'
+        : ndmi != null && ndmi < 0.18
+          ? 'moderate'
+          : 'low');
+    const bloomPhase =
+      grid?.summary?.bloom_evaluation?.phase ??
+      (bloomProb != null && bloomProb >= 0.65
+        ? 'peak'
+        : bloomProb != null && bloomProb >= 0.4
+          ? 'rising'
+          : undefined);
+
+    const pb = buildSatelliteForagePlaybook({
+      status: isLive ? 'valid' : String(grid?.spectral_status || 'standby'),
+      droughtStatus,
+      bloomPhase,
+      ndvi,
+      ndmi,
+      dearthRisk,
+    });
+
+    const extraTech = [...(pb.technicalDetails || [])];
+    const delta14 =
+      selectedWindow !== 'latest'
+        ? activeWindow?.delta_ndvi_14d ?? null
+        : grid?.summary?.delta_ndvi_14d ?? null;
+    const ybi =
+      selectedWindow !== 'latest'
+        ? activeWindow?.ybi ?? null
+        : grid?.summary?.ybi ?? null;
+    if (delta14 != null && Number.isFinite(delta14)) {
+      extraTech.push({ label: '14d ΔNDVI', value: formatMetric(delta14, 3, true) });
+    }
+    if (ybi != null && Number.isFinite(ybi)) {
+      extraTech.push({ label: 'Yellow Bloom Index (YBI)', value: formatMetric(ybi, 3) });
+    }
+    if (grid?.cloud_cover_pct != null && Number.isFinite(grid.cloud_cover_pct)) {
+      extraTech.push({ label: 'Cloud cover', value: `${Math.round(grid.cloud_cover_pct)}%` });
+    }
+    return { ...pb, technicalDetails: extraTech };
+  }, [grid, activeWindow, selectedWindow]);
 
   return (
     <div
@@ -484,9 +643,13 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
         <div className="flex items-center gap-1.5">
           <Layers className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
           <span className="text-xs font-semibold tracking-tight text-slate-800 dark:text-slate-100">
-            Sentinel-2 Polygon Grid
+            {isFieldView
+              ? isSw
+                ? 'Ramani ya Maua na Mimea'
+                : 'Forage & Flower Map'
+              : 'Sentinel-2 Polygon Grid'}
           </span>
-          {grid?.cell_count != null && grid.cell_count > 0 && (
+          {!isFieldView && grid?.cell_count != null && grid.cell_count > 0 && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {grid.cell_count} cells
             </span>
@@ -496,7 +659,7 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
               className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
               title="Loaded from 5-day offline cache"
             >
-              5d Cache
+              {isFieldView ? (isSw ? 'Imehifadhiwa' : 'Saved') : '5d Cache'}
             </span>
           )}
         </div>
@@ -513,15 +676,23 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
             ) : (
               <StatusIcon className="h-3 w-3" />
             )}
-            <span>{loading ? 'Syncing Sentinel-2…' : statusBadge.label}</span>
+            <span>
+              {loading
+                ? isFieldView
+                  ? isSw
+                    ? 'Inasasisha ramani…'
+                    : 'Updating forage map…'
+                  : 'Syncing Sentinel-2…'
+                : statusBadge.label}
+            </span>
           </span>
 
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            aria-label="Refresh Sentinel-2 polygon grid"
-            title="Refresh Sentinel-2 scene"
+            aria-label="Refresh satellite forage map"
+            title="Refresh satellite forage view"
             className={cn(
               'inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700',
             )}
@@ -534,18 +705,23 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
       {/* Middle row: Layer Toggle Pills */}
       <div
         role="group"
-        aria-label="Satellite spectral layer mode"
+        aria-label="Satellite forage layer mode"
         className="flex flex-wrap items-center gap-1"
       >
         {LAYER_OPTIONS.map((option) => {
           const Icon = option.icon;
           const active = layerMode === option.mode;
+          const displayLabel = isFieldView
+            ? isSw
+              ? option.fieldLabelSw
+              : option.fieldLabel
+            : option.label;
           return (
             <button
               key={option.mode}
               type="button"
               aria-pressed={active}
-              title={option.shortDesc}
+              title={isFieldView ? option.fieldDesc : option.shortDesc}
               onClick={() => onLayerModeChange(option.mode)}
               className={cn(
                 'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all',
@@ -555,7 +731,7 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
               )}
             >
               <Icon className="h-3 w-3" />
-              <span>{option.label}</span>
+              <span>{displayLabel}</span>
             </button>
           );
         })}
@@ -614,7 +790,7 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[10px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-700 dark:text-slate-200">
-              {activeLegend.title}:
+              {isFieldView ? activeLegend.fieldTitle : activeLegend.title}:
             </span>
             {activeLegend.stops.map((stop) => (
               <span key={stop.label} className="inline-flex items-center gap-1">
@@ -622,24 +798,30 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
                   className="inline-block h-2 w-2 rounded-xs"
                   style={{ backgroundColor: stop.color }}
                 />
-                <span>{stop.label}</span>
+                <span>{isFieldView ? stop.fieldLabel : stop.label}</span>
               </span>
             ))}
           </div>
 
           {grid?.optical_cloud_occluded && grid.cloud_free_composite_date ? (
             <span className="font-medium text-amber-700 dark:text-amber-300">
-              Clear composite: {grid.cloud_free_composite_date}
+              {isFieldView
+                ? `Last clear sky: ${grid.cloud_free_composite_date}`
+                : `Clear composite: ${grid.cloud_free_composite_date}`}
             </span>
           ) : grid?.spectral_status === 'stac_scene_metadata_only' ? (
             <span className="text-sky-700 dark:text-sky-300">
-              Scene metadata verified · pixel stats require CDSE credentials
+              {isFieldView
+                ? isSw
+                  ? 'Picha za setilaiti zinasubiri muunganisho kamili'
+                  : 'Satellite pass logged — walk nearby flowers for today’s check'
+                : 'Scene metadata verified · pixel stats require CDSE credentials'}
             </span>
-          ) : activeWindow?.ndvi != null && selectedWindow !== 'latest' ? (
+          ) : !isFieldView && activeWindow?.ndvi != null && selectedWindow !== 'latest' ? (
             <span className="font-mono text-slate-700 dark:text-slate-300">
               {selectedWindow} NDVI {formatMetric(activeWindow.ndvi, 3)}
             </span>
-          ) : grid?.summary?.ndvi != null && selectedWindow === 'latest' ? (
+          ) : !isFieldView && grid?.summary?.ndvi != null && selectedWindow === 'latest' ? (
             <span className="font-mono text-slate-700 dark:text-slate-300">
               Mean NDVI {formatMetric(grid.summary.ndvi, 3)}
               {grid.summary.ndmi != null ? ` · NDMI ${formatMetric(grid.summary.ndmi, 3)}` : ''}
@@ -647,6 +829,11 @@ export const SatelliteLayerControlBar: React.FC<SatelliteLayerControlBarProps> =
           ) : null}
         </div>
       )}
+
+      {/* Plain-Language Forage, Water & Spray-Safety Action Playbook */}
+      <div className="mt-2.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+        <ActionPlaybookCard playbook={foragePlaybook} compact />
+      </div>
     </div>
   );
 };

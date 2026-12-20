@@ -128,6 +128,9 @@ class _FakeAsyncClient:
     async def __aexit__(self, *args: Any) -> bool:
         return False
 
+    async def aclose(self) -> None:
+        return None
+
     def _status_for(self, url: str) -> int:
         for table, code in self._status_by_table.items():
             if f"/rest/v1/{table}" in url:
@@ -163,6 +166,20 @@ class _FakeAsyncClient:
 
 @pytest.fixture(autouse=True)
 def _clean_state(monkeypatch: pytest.MonkeyPatch):
+    for env_key in (
+        "SUPABASE_URL",
+        "SUPABASE_URL_BEEYIELD",
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_URL_BEEYIELD",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY_BEEYIELD",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_KEY_BEEYIELD",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_PUBLISHABLE_KEY_BEEYIELD",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
     _RATE_LIMIT_BUCKETS.clear()
     _MEM_SETTINGS_BY_USER.clear()
     _MEM_MESSAGES.clear()

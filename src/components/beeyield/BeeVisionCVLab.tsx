@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import {
   Activity,
@@ -6,6 +6,8 @@ import {
   Bug,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   FileVideo,
   Loader2,
@@ -18,7 +20,15 @@ import {
   Sparkles,
   Upload,
   Video,
+  Wrench,
 } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useViewMode } from '@/contexts/ViewModeContext';
+import { ActionPlaybookCard } from '@/components/beeyield/ActionPlaybookCard';
+import {
+  type ActionPlaybook,
+  buildWatchdogAlertPlaybook,
+} from '@/lib/beekeeper-playbook';
 import {
   imageAnalysisService,
   type AnalysisHistoryItem,
@@ -328,7 +338,180 @@ interface QueuedScan {
   dataUrl: string;
 }
 
+function buildVisionFindingPlaybook(
+  findingLabel: string,
+  confidenceScore: number,
+  technicalDetails: Array<{ label: string; value: string }> = [],
+): ActionPlaybook {
+  const norm = (findingLabel || 'healthy').toLowerCase();
+  const prob = Number.isFinite(confidenceScore)
+    ? confidenceScore > 1
+      ? Math.min(1, confidenceScore / 100)
+      : Math.max(0, confidenceScore)
+    : 0.5;
+
+  if (norm.includes('varroa') || norm.includes('mite') || norm.includes('dwv') || norm.includes('deformed wing')) {
+    const base = buildWatchdogAlertPlaybook(
+      'varroa',
+      prob >= 0.7 ? 'critical' : 'warning',
+      `Photo check flagged ${findingLabel} — confirm with a 300-bee alcohol or sugar wash before treating.`,
+      false,
+    );
+    return {
+      ...base,
+      id: `vision-varroa-${Math.round(prob * 100)}`,
+      technicalDetails: [...(base.technicalDetails || []), ...technicalDetails],
+      sourceEngine: 'beevision',
+    };
+  }
+
+  if (norm.includes('robb') || norm.includes('wasp') || norm.includes('hornet') || norm.includes('ant') || norm.includes('beetle') || norm.includes('shb')) {
+    const base = buildWatchdogAlertPlaybook(
+      norm.includes('robb') ? 'robbing' : 'pest',
+      prob >= 0.65 ? 'critical' : 'warning',
+      `Entrance/comb check flagged ${findingLabel}. Reduce hive entrance and protect stands.`,
+      false,
+    );
+    return {
+      ...base,
+      id: `vision-pest-${Math.round(prob * 100)}`,
+      technicalDetails: [...(base.technicalDetails || []), ...technicalDetails],
+      sourceEngine: 'beevision',
+    };
+  }
+
+  if (norm.includes('queen')) {
+    return {
+      id: 'vision-queen-check',
+      category: 'queen_health',
+      urgency: 'inspect_48h',
+      urgencyLabel: {
+        en: 'Inspect within 48 hours',
+        sw: 'Kagua ndani ya saa 48',
+      },
+      headline: {
+        en: 'Possible missing queen sign — check 2–3 middle brood frames for fresh eggs',
+        sw: 'Dalili ya kukosekana kwa malkia — kagua fremu 2–3 za katikati kuona mayai mapya',
+      },
+      whatBeesAreSignaling: {
+        en: 'A single photo flagged a queen-health indicator, which needs a direct brood-box check to confirm.',
+        sw: 'Picha moja imeonyesha dalili ya tatizo la malkia, ambayo inahitaji kuthibitishwa kwa kukagua fremu za mabuu.',
+      },
+      whyItMatters: {
+        en: 'Confirming eggs early prevents unnecessary requeening while protecting colony strength if the queen was lost.',
+        sw: 'Kuthibitisha mayai mapema huzuia kumbadilisha malkia bila sababu huku ukilinda nguvu ya kundi.',
+      },
+      steps: {
+        en: [
+          'Open the brood box in calm weather and inspect 2–3 central frames for single upright eggs.',
+          'Look on the middle face of the comb for smooth emergency queen cells before buying or introducing a new queen.',
+          'If no eggs and no queen cells exist, add a test frame of fresh eggs from a strong hive.',
+        ],
+        sw: [
+          'Fungua kisanduku cha mabuu hali ikiwa tulivu na kagua fremu 2–3 za katikati kuona mayai moja moja.',
+          'Angalia katikati ya sega kuona seli za dharura za malkia kabla ya kuingiza malkia mpya.',
+          'Kama hakuna mayai wala seli za malkia, weka fremu yenye mayai mapya kutoka mzinga imara.',
+        ],
+      },
+      inspectionChecklist: {
+        en: [
+          'Fresh single eggs checked on at least 2 central frames',
+          'Middle of comb checked for emergency replacement queen cells',
+          'Hive sound checked for calm hum vs restless roar',
+        ],
+        sw: [
+          'Mayai mapya yamekaguliwa kwenye angalau fremu 2 za katikati',
+          'Katikati ya sega kumekaguliwa kuona seli za dharura za malkia',
+          'Sauti ya mzinga imekaguliwa kuona kama ni tulivu au ina mvumo mkubwa',
+        ],
+      },
+      doNotDo: {
+        en: [
+          'Do NOT requeen from a single photo alone — always inspect brood frames first.',
+          'Do NOT destroy queen cells on the middle face of the comb.',
+        ],
+        sw: [
+          'USIBADILISHE malkia kwa picha moja pekee — kagua fremu za mabuu kwanza.',
+          'USIHARIBU seli za malkia zilizoko katikati ya sega.',
+        ],
+      },
+      confidencePlain: {
+        en: 'Photo advisory — confirm inside the hive before requeening',
+        sw: 'Ushauri wa picha — thibitisha ndani ya mzinga kabla ya kubadilisha malkia',
+      },
+      confidenceScore: prob,
+      sensorsConnected: false,
+      technicalDetails,
+      sourceEngine: 'beevision',
+    };
+  }
+
+  return {
+    id: 'vision-healthy',
+    category: 'comb_health',
+    urgency: 'routine_clear',
+    urgencyLabel: {
+      en: 'All clear — routine care',
+      sw: 'Hali ni salama — matunzo ya kawaida',
+    },
+    headline: {
+      en: 'Bees look calm and healthy in this check',
+      sw: 'Nyuki wanaonekana wenye afya na utulivu kwenye ukaguzi huu',
+    },
+    whatBeesAreSignaling: {
+      en: 'No major visible Varroa mites, deformed wings, wasps, or robbing signs crossed the alert limit.',
+      sw: 'Hakuna dalili kubwa za Varroa, mabawa yaliyoharibika, nyigu au wizi wa asali zilizozidi kiwango cha tahadhari.',
+    },
+    whyItMatters: {
+      en: 'Saving regular healthy photo checks builds a clear baseline so future changes stand out early.',
+      sw: 'Kuhifadhi picha za afya mara kwa mara hujenga kumbukumbu ili mabadiliko ya baadaye yaonekane mapema.',
+    },
+    steps: {
+      en: [
+        'Continue your regular 14-day brood-box checks and seasonal Varroa washes.',
+        'Keep clean water nearby and hive stand ant guards fresh.',
+      ],
+      sw: [
+        'Endelea na ukaguzi wako wa kawaida kila siku 14 na vipimo vya msimu vya Varroa.',
+        'Weka maji safi karibu na hakikisha vizuizi vya siafu viko sawa.',
+      ],
+    },
+    inspectionChecklist: {
+      en: [
+        'Returning bees carrying pollen pellets steadily',
+        'Hive entrance clear with calm guard bees',
+      ],
+      sw: [
+        'Nyuki wanaorudi wanaleta chavua miguuni',
+        'Mlango wa mzinga uko wazi na nyuki walinzi ni watulivu',
+      ],
+    },
+    doNotDo: {
+      en: [
+        'Do NOT apply chemical miticides when no pest threshold has been reached.',
+        'Do NOT spray pesticides near the apiary while bees are flying.',
+      ],
+      sw: [
+        'USITUMIE dawa za kemikali wakati hakuna kiwango cha hatari cha wadudu.',
+        'USINYUNYIZIE dawa za kuua wadudu karibu na mizinga nyuki wanaporuka.',
+      ],
+    },
+    confidencePlain: {
+      en: 'Clear visual check — continue normal care',
+      sw: 'Ukaguzi wa picha uko salama — endelea na matunzo ya kawaida',
+    },
+    confidenceScore: Math.max(0.75, prob),
+    sensorsConnected: false,
+    technicalDetails,
+    sourceEngine: 'beevision',
+  };
+}
+
 export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = [], apiaries = [] }: BeeVisionCVLabProps) {
+  const { language } = useLanguage();
+  const { isProView } = useViewMode();
+  const isSw = (language || '').toLowerCase().startsWith('sw');
+  const [showTechMetrics, setShowTechMetrics] = useState<boolean>(isProView);
   const [activeTab, setActiveTab] = useState<LabTab>('scanner');
   const [modelStatus, setModelStatus] = useState<VisionModelStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -382,8 +565,70 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     y2: 0.55,
   });
   const [inwardSide, setInwardSide] = useState<'top' | 'bottom' | 'left' | 'right'>('top');
-  const [trackLocale, setTrackLocale] = useState<AppLocale>('en');
+  const [trackLocale, setTrackLocale] = useState<AppLocale>(() =>
+    (language || '').toLowerCase().startsWith('sw') ? 'sw' : 'en'
+  );
   const [preFlightGate, setPreFlightGate] = useState<EntrancePreFlightGate | null>(null);
+
+  useEffect(() => {
+    setShowTechMetrics(isProView);
+  }, [isProView]);
+
+  useEffect(() => {
+    setTrackLocale((language || '').toLowerCase().startsWith('sw') ? 'sw' : 'en');
+  }, [language]);
+
+  const scannerPlaybook = useMemo<ActionPlaybook | null>(() => {
+    if (!scanResult) return null;
+    const topIndicator = scanResult.results.disease_indicators[0];
+    const finding =
+      topIndicator?.disease ||
+      scanResult.results.predicted_health_class ||
+      scanResult.results.health_status ||
+      'healthy';
+    const conf =
+      topIndicator?.probability ??
+      scanResult.results.confidence ??
+      scanResult.results.health_score / 100;
+    return buildVisionFindingPlaybook(finding, conf, [
+      { label: 'Health Score', value: `${scanResult.results.health_score}/100` },
+      { label: 'Detections', value: String(scanResult.results.bee_count) },
+      { label: 'Latency', value: `${scanResult.processing_time_ms}ms` },
+    ]);
+  }, [scanResult]);
+
+  const cropPlaybook = useMemo<ActionPlaybook | null>(() => {
+    if (!cropResult) return null;
+    return buildVisionFindingPlaybook(cropResult.display_label, cropResult.confidence, [
+      { label: 'Predicted Class', value: cropResult.display_label },
+      { label: 'Confidence', value: `${(cropResult.confidence * 100).toFixed(1)}%` },
+      { label: 'Latency', value: `${cropResult.processing_time_ms}ms` },
+    ]);
+  }, [cropResult]);
+
+  const trackerPlaybook = useMemo<ActionPlaybook | null>(() => {
+    if (!trackResult) return null;
+    let finding = trackResult.behavior_state || 'healthy';
+    let conf = 0.78;
+    if (trackResult.varroa_alerts > 0 || trackResult.dwv_alerts > 0) {
+      finding = 'varroa_dwv';
+      conf = 0.8;
+    } else if (trackResult.wasp_invaders > 0 || trackResult.ant_or_shb_alerts > 0) {
+      finding = 'wasp_ant_pest';
+      conf = 0.8;
+    }
+    return buildVisionFindingPlaybook(finding, conf, [
+      { label: 'IN / OUT Count', value: `${trackResult.in_count ?? 0} / ${trackResult.out_count ?? 0}` },
+      {
+        label: 'Pollen Ratio (PFR)',
+        value:
+          trackResult.pollen_foraging_ratio != null
+            ? `${Math.round(trackResult.pollen_foraging_ratio * 100)}%`
+            : 'N/A',
+      },
+      { label: 'Confirmed Tracks', value: String(trackResult.unique_tracks) },
+    ]);
+  }, [trackResult]);
   const [browserFallbackReport, setBrowserFallbackReport] = useState<EntranceOfflineFallbackReport | null>(null);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
@@ -1272,60 +1517,82 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 </div>
               )}
 
-              {/* Inference Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground flex justify-between">
-                    <span>Confidence Threshold</span>
-                    <span className="text-foreground font-mono">{confidence.toFixed(2)}</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    value={confidence}
-                    onChange={(e) => setConfidence(parseFloat(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground flex justify-between">
-                    <span>IoU Overlap</span>
-                    <span className="text-foreground font-mono">{overlap.toFixed(2)}</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={0.9}
-                    step={0.05}
-                    value={overlap}
-                    onChange={(e) => setOverlap(parseFloat(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <select
-                  value={analysisType}
-                  onChange={(e) => setAnalysisType(e.target.value as any)}
-                  className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
+              {/* Collapsible Technical Vision Controls (collapsed in Field View, auto-open in Pro View) */}
+              <div className="rounded-xl border border-border bg-muted/20 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowTechMetrics((v) => !v)}
+                  aria-expanded={showTechMetrics}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
                 >
-                  <option value="full">Full Analysis (Detection + Health Screening)</option>
-                  <option value="detection_only">Detection Only</option>
-                  <option value="health_only">Whole-Image Health Only</option>
-                </select>
+                  <span className="flex items-center gap-1.5">
+                    <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>{isSw ? 'Mipangilio ya Kiufundi ya Picha' : 'Technical Vision Metrics'}</span>
+                    <span className="text-[11px] font-normal text-muted-foreground hidden sm:inline">
+                      (Confidence · IoU Overlap · 4-View TTA)
+                    </span>
+                  </span>
+                  {showTechMetrics ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+                </button>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={enableTta}
-                    onChange={(e) => setEnableTta(e.target.checked)}
-                    className="rounded accent-amber-500"
-                  />
-                  4-View TTA (Higher Accuracy)
-                </label>
+                {showTechMetrics && (
+                  <div className="p-3.5 pt-2 border-t border-border space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                          <span>Confidence Threshold</span>
+                          <span className="text-foreground font-mono">{confidence.toFixed(2)}</span>
+                        </label>
+                        <input
+                          type="range"
+                          min={0.1}
+                          max={0.9}
+                          step={0.05}
+                          value={confidence}
+                          onChange={(e) => setConfidence(parseFloat(e.target.value))}
+                          className="w-full accent-amber-500"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                          <span>IoU Overlap</span>
+                          <span className="text-foreground font-mono">{overlap.toFixed(2)}</span>
+                        </label>
+                        <input
+                          type="range"
+                          min={0.1}
+                          max={0.9}
+                          step={0.05}
+                          value={overlap}
+                          onChange={(e) => setOverlap(parseFloat(e.target.value))}
+                          className="w-full accent-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <select
+                        value={analysisType}
+                        onChange={(e) => setAnalysisType(e.target.value as any)}
+                        className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="full">Full Analysis (Detection + Health Screening)</option>
+                        <option value="detection_only">Detection Only</option>
+                        <option value="health_only">Whole-Image Health Only</option>
+                      </select>
+
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enableTta}
+                          onChange={(e) => setEnableTta(e.target.checked)}
+                          className="rounded accent-amber-500"
+                        />
+                        4-View TTA (Higher Accuracy)
+                      </label>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
@@ -1337,7 +1604,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 {scanLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Running CV Pipeline...
+                    {isProView ? 'Running CV Pipeline...' : isSw ? 'Inachambua Picha...' : 'Checking Hive Photo...'}
                   </>
                 ) : (
                   <>
@@ -1519,6 +1786,25 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               )}
             </div>
 
+            {/* Plain-Language Action Playbook for Primary Photo Finding */}
+            {scannerPlaybook && (
+              <ActionPlaybookCard
+                playbook={scannerPlaybook}
+                compact
+                onAction={
+                  onTabChange
+                    ? () =>
+                        onTabChange(
+                          'assistant',
+                          scanResult
+                            ? `${buildCebaVisionSummary(scanResult)}\n\nPlease help me follow up on this hive photo finding.`
+                            : 'Help me inspect my hive after a photo check.'
+                        )
+                    : undefined
+                }
+              />
+            )}
+
             {/* Embedded Ceba AI Vision Copilot */}
             {scanResult && (
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
@@ -1585,7 +1871,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
 
             {scanResult && (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className={isProView ? 'grid grid-cols-2 sm:grid-cols-4 gap-3' : 'grid grid-cols-1 sm:grid-cols-3 gap-3'}>
                   <div className="rounded-xl border border-border bg-card p-3.5">
                     <p className="text-xs text-muted-foreground uppercase">Health Score</p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
@@ -1599,17 +1885,21 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-xs text-muted-foreground uppercase">Detections</p>
+                    <p className="text-xs text-muted-foreground uppercase">
+                      {isProView ? 'Detections' : 'Bees Spotted'}
+                    </p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
                       {scanResult.results.bee_count}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-xs text-muted-foreground uppercase">Latency</p>
-                    <p className="text-2xl font-bold text-foreground mt-0.5">
-                      {scanResult.processing_time_ms}ms
-                    </p>
-                  </div>
+                  {isProView && (
+                    <div className="rounded-xl border border-border bg-card p-3.5">
+                      <p className="text-xs text-muted-foreground uppercase">Latency</p>
+                      <p className="text-2xl font-bold text-foreground mt-0.5">
+                        {scanResult.processing_time_ms}ms
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Disease Indicators */}
@@ -1691,25 +1981,41 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               )}
             </label>
 
-            <div className="flex flex-col gap-2">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cropTta}
-                  onChange={(e) => setCropTta(e.target.checked)}
-                  className="rounded accent-amber-500"
-                />
-                Enable 4-View Test-Time Augmentation (TTA)
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cropGradCam}
-                  onChange={(e) => setCropGradCam(e.target.checked)}
-                  className="rounded accent-amber-500"
-                />
-                Generate Grad-CAM Visual Explanation Heatmap
-              </label>
+            <div className="rounded-xl border border-border bg-muted/20 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowTechMetrics((v) => !v)}
+                aria-expanded={showTechMetrics}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>{isSw ? 'Mipangilio ya Kiufundi (TTA / Grad-CAM)' : 'Technical Vision Metrics'}</span>
+                </span>
+                {showTechMetrics ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+              </button>
+              {showTechMetrics && (
+                <div className="p-3.5 pt-2 border-t border-border flex flex-col gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cropTta}
+                      onChange={(e) => setCropTta(e.target.checked)}
+                      className="rounded accent-amber-500"
+                    />
+                    Enable 4-View Test-Time Augmentation (TTA)
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cropGradCam}
+                      onChange={(e) => setCropGradCam(e.target.checked)}
+                      className="rounded accent-amber-500"
+                    />
+                    Generate Grad-CAM Visual Explanation Heatmap
+                  </label>
+                </div>
+              )}
             </div>
 
             <button
@@ -1730,57 +2036,84 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           </div>
 
           <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-5 space-y-4">
-            <h3 className="font-semibold text-foreground">Class Confidence Breakdown</h3>
+            <h3 className="font-semibold text-foreground">
+              {isProView ? 'Class Confidence Breakdown' : isSw ? 'Matokeo ya Afya ya Nyuki' : 'Single-Bee Health Result'}
+            </h3>
             {cropResult ? (
               <div className="space-y-4">
+                {cropPlaybook && (
+                  <ActionPlaybookCard playbook={cropPlaybook} compact />
+                )}
+
                 <div className="p-4 rounded-xl bg-muted/30 border border-border flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">Top Prediction</p>
+                    <p className="text-xs text-muted-foreground">Top Finding</p>
                     <p className="text-xl font-bold text-foreground">{cropResult.display_label}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-2xl font-mono font-bold text-amber-500">
-                      {(cropResult.confidence * 100).toFixed(1)}%
+                      {(cropResult.confidence * 100).toFixed(0)}%
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Ceba AI Vision • {cropResult.processing_time_ms}ms
+                      {isProView
+                        ? `Ceba AI Vision • ${cropResult.processing_time_ms}ms`
+                        : 'Ceba AI Visual Check'}
                     </p>
                   </div>
                 </div>
 
-                {cropResult.heatmap_data_url && (
-                  <div className="p-3 rounded-xl border border-border bg-muted/20 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-foreground">Grad-CAM Attention Overlay</span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {cropResult.explanation_method}
-                      </span>
-                    </div>
-                    <img
-                      src={cropResult.heatmap_data_url}
-                      alt="Grad-CAM explanation heatmap"
-                      className="max-h-56 mx-auto rounded-lg object-contain border border-border"
-                    />
-                  </div>
-                )}
+                <div className="rounded-xl border border-border bg-muted/15 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowTechMetrics((v) => !v)}
+                    aria-expanded={showTechMetrics}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/30 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>Technical Vision Metrics (Grad-CAM &amp; Class Scores)</span>
+                    </span>
+                    {showTechMetrics ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+                  </button>
 
-                <div className="space-y-2.5">
-                  {Object.entries(cropResult.probabilities)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([cls, prob]) => (
-                      <div key={cls} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="capitalize text-foreground font-medium">{cls}</span>
-                          <span className="font-mono text-muted-foreground">{(prob * 100).toFixed(1)}%</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-amber-500 transition-all"
-                            style={{ width: `${Math.max(1, prob * 100)}%` }}
+                  {showTechMetrics && (
+                    <div className="p-3.5 pt-2 border-t border-border space-y-4">
+                      {cropResult.heatmap_data_url && (
+                        <div className="p-3 rounded-xl border border-border bg-muted/20 space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-foreground">Grad-CAM Attention Overlay</span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {cropResult.explanation_method}
+                            </span>
+                          </div>
+                          <img
+                            src={cropResult.heatmap_data_url}
+                            alt="Grad-CAM explanation heatmap"
+                            className="max-h-56 mx-auto rounded-lg object-contain border border-border"
                           />
                         </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        {Object.entries(cropResult.probabilities)
+                          .sort((a, b) => b[1] - a[1])
+                          .map(([cls, prob]) => (
+                            <div key={cls} className="space-y-1">
+                              <div className="flex justify-between text-xs">
+                                <span className="capitalize text-foreground font-medium">{cls}</span>
+                                <span className="font-mono text-muted-foreground">{(prob * 100).toFixed(1)}%</span>
+                              </div>
+                              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-amber-500 transition-all"
+                                  style={{ width: `${Math.max(1, prob * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
                       </div>
-                    ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1799,7 +2132,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold text-foreground flex items-center gap-2">
                 <Video className="w-4 h-4 text-amber-500" />
-                BeeTrack v2.0 Scientific Entrance Tracker
+                {isProView
+                  ? 'BeeTrack v2.0 Scientific Entrance Tracker'
+                  : trackLocale === 'sw'
+                    ? 'Ukaguzi wa Video ya Mlango wa Mzinga'
+                    : 'Hive Entrance Video Check'}
               </h2>
               <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px] font-semibold">
                 {(['en', 'sw'] as AppLocale[]).map((loc) => (
@@ -1819,9 +2156,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              {trackLocale === 'sw'
-                ? 'Inachukua fremu mfululizo (12–20 FPS) na kufuatilia nyuki kwa ByteTrack + Kalman pamoja na Lango la Mlango wa Mzinga (Langstroth au KTBH) kupima mtiririko wa IN/OUT, uwiano wa chavua (PFR), na arifa za wadudu.'
-                : 'Extracts a contiguous Nyquist-rate burst (12–20 FPS) and runs ByteTrack + 8-state Kalman tracking with a hysteresis Virtual Entrance Gate (Langstroth slit or KTBH multi-hole zone) to measure IN/OUT flux, Pollen Foraging Ratio (PFR), tortuosity, and k-of-n pest alerts.'}
+              {isProView
+                ? trackLocale === 'sw'
+                  ? 'Inachukua fremu mfululizo (12–20 FPS) na kufuatilia nyuki kwa ByteTrack + Kalman pamoja na Lango la Mlango wa Mzinga (Langstroth au KTBH) kupima mtiririko wa IN/OUT, uwiano wa chavua (PFR), na arifa za wadudu.'
+                  : 'Extracts a contiguous Nyquist-rate burst (12–20 FPS) and runs ByteTrack + 8-state Kalman tracking with a hysteresis Virtual Entrance Gate (Langstroth slit or KTBH multi-hole zone) to measure IN/OUT flux, Pollen Foraging Ratio (PFR), tortuosity, and k-of-n pest alerts.'
+                : trackLocale === 'sw'
+                  ? 'Rekodi video tulivu ya sekunde 3–8 kwenye mlango wa mzinga kuona idadi ya nyuki wanaoingia na kutoka, chavua inayokuja, na dalili za wadudu.'
+                  : 'Record a steady 3–8 second video of your hive entrance to check incoming and outgoing bee traffic, pollen coming in, and any pests at the doorway.'}
             </p>
 
             <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-5 text-center cursor-pointer bg-muted/20">
@@ -1841,7 +2182,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </p>
             </label>
 
-            {/* PRD-09 Stage 0 Pre-Flight Optical & FPS Gate */}
+            {/* Pre-Flight Video Clarity Check */}
             {preFlightGate && (
               <div
                 className={`rounded-xl border p-3 space-y-1.5 text-xs ${
@@ -1854,13 +2195,15 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
                   <span>
-                    Stage 0 Optical &amp; FPS Gate:{' '}
+                    {isProView ? 'Stage 0 Optical & FPS Gate:' : 'Video Clarity Check:'}{' '}
                     <span className="uppercase">{preFlightGate.status}</span>
                   </span>
-                  <span className="font-mono text-[11px]">
-                    {preFlightGate.durationS}s · {preFlightGate.targetFps} FPS · Tenengrad{' '}
-                    {preFlightGate.tenengrad} · Glare {preFlightGate.glarePct}%
-                  </span>
+                  {isProView && (
+                    <span className="font-mono text-[11px]">
+                      {preFlightGate.durationS}s · {preFlightGate.targetFps} FPS · Tenengrad{' '}
+                      {preFlightGate.tenengrad} · Glare {preFlightGate.glarePct}%
+                    </span>
+                  )}
                 </div>
                 {(trackLocale === 'sw' ? preFlightGate.reasonsSw : preFlightGate.reasonsEn).map(
                   (msg, idx) => (
@@ -1872,181 +2215,201 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground flex justify-between">
-                  <span>Burst FPS</span>
-                  <span className="font-mono text-foreground">{burstFps} FPS</span>
-                </label>
-                <input
-                  type="range"
-                  min={10}
-                  max={20}
-                  step={1}
-                  value={burstFps}
-                  onChange={(e) => setBurstFps(parseInt(e.target.value, 10))}
-                  className="w-full accent-amber-500"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground flex justify-between">
-                  <span>Burst Window</span>
-                  <span className="font-mono text-foreground">{burstSeconds}s ({Math.min(150, burstFps * burstSeconds)} fr)</span>
-                </label>
-                <input
-                  type="range"
-                  min={2}
-                  max={8}
-                  step={1}
-                  value={burstSeconds}
-                  onChange={(e) => setBurstSeconds(parseInt(e.target.value, 10))}
-                  className="w-full accent-amber-500"
-                />
-              </div>
-            </div>
+            {/* Collapsible Technical Tracking Controls (Burst FPS / Virtual Gate) */}
+            <div className="rounded-xl border border-border bg-muted/20 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowTechMetrics((v) => !v)}
+                aria-expanded={showTechMetrics}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>Technical Vision Metrics &amp; Gate Settings</span>
+                </span>
+                {showTechMetrics ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+              </button>
 
-            <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-foreground">Virtual Entrance Gate</span>
-                <div className="inline-flex rounded-md border border-border bg-background p-0.5 text-[11px] font-medium">
-                  <button
-                    type="button"
-                    onClick={() => setGateGeometry('langstroth_line')}
-                    className={`px-2 py-0.5 rounded ${
-                      gateGeometry === 'langstroth_line'
-                        ? 'bg-amber-500 text-slate-950 font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Langstroth Line
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateGeometry('ktbh_polygon')}
-                    className={`px-2 py-0.5 rounded ${
-                      gateGeometry === 'ktbh_polygon'
-                        ? 'bg-amber-500 text-slate-950 font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    KTBH Multi-Hole
-                  </button>
-                </div>
-              </div>
-
-              {gateGeometry === 'langstroth_line' ? (
-                <>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Inward Direction</span>
-                    <select
-                      value={inwardSide}
-                      onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
-                      className="rounded-md border border-border bg-background px-2 py-0.5 text-xs"
-                    >
-                      <option value="top">IN = Top (↑)</option>
-                      <option value="bottom">IN = Bottom (↓)</option>
-                      <option value="left">IN = Left (←)</option>
-                      <option value="right">IN = Right (→)</option>
-                    </select>
+              {showTechMetrics && (
+                <div className="p-3.5 pt-2 border-t border-border space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                        <span>Burst FPS</span>
+                        <span className="font-mono text-foreground">{burstFps} FPS</span>
+                      </label>
+                      <input
+                        type="range"
+                        min={10}
+                        max={20}
+                        step={1}
+                        value={burstFps}
+                        onChange={(e) => setBurstFps(parseInt(e.target.value, 10))}
+                        className="w-full accent-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                        <span>Burst Window</span>
+                        <span className="font-mono text-foreground">{burstSeconds}s ({Math.min(150, burstFps * burstSeconds)} fr)</span>
+                      </label>
+                      <input
+                        type="range"
+                        min={2}
+                        max={8}
+                        step={1}
+                        value={burstSeconds}
+                        onChange={(e) => setBurstSeconds(parseInt(e.target.value, 10))}
+                        className="w-full accent-amber-500"
+                      />
+                    </div>
                   </div>
-                  <label className="text-xs text-muted-foreground flex justify-between">
-                    <span>Gate Position</span>
-                    <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0.15}
-                    max={0.85}
-                    step={0.05}
-                    value={gatePosNorm}
-                    onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
-                    className="w-full accent-amber-500"
-                  />
-                </>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-0.5 text-muted-foreground">
-                    <span className="flex justify-between">
-                      <span>Zone Top</span>
-                      <span className="font-mono text-foreground">{Math.round(ktbhZone.y1 * 100)}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={0.05}
-                      max={0.65}
-                      step={0.05}
-                      value={ktbhZone.y1}
-                      onChange={(e) => {
-                        const y1 = parseFloat(e.target.value);
-                        setKtbhZone((z) => ({ ...z, y1, y2: Math.max(z.y2, y1 + 0.15) }));
-                      }}
-                      className="w-full accent-amber-500"
-                    />
-                  </label>
-                  <label className="space-y-0.5 text-muted-foreground">
-                    <span className="flex justify-between">
-                      <span>Zone Bottom</span>
-                      <span className="font-mono text-foreground">{Math.round(ktbhZone.y2 * 100)}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={0.25}
-                      max={0.9}
-                      step={0.05}
-                      value={ktbhZone.y2}
-                      onChange={(e) => {
-                        const y2 = parseFloat(e.target.value);
-                        setKtbhZone((z) => ({ ...z, y2, y1: Math.min(z.y1, y2 - 0.15) }));
-                      }}
-                      className="w-full accent-amber-500"
-                    />
-                  </label>
-                </div>
-              )}
 
-              {videoPreviewUrl && (
-                <div className="relative overflow-hidden rounded-lg border border-border bg-black">
-                  <img
-                    src={videoPreviewUrl}
-                    alt="Entrance gate alignment preview"
-                    className="block w-full h-auto opacity-90"
-                  />
-                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
-                    {gateGeometry === 'ktbh_polygon' ? (
-                      <polygon
-                        points={`${ktbhZone.x1 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y2 * 100} ${ktbhZone.x1 * 100},${ktbhZone.y2 * 100}`}
-                        fill="rgba(245, 158, 11, 0.22)"
-                        stroke="#f59e0b"
-                        strokeWidth={1.6}
-                        strokeDasharray="4 2"
-                      />
-                    ) : inwardSide === 'top' || inwardSide === 'bottom' ? (
-                      <line
-                        x1={0}
-                        y1={gatePosNorm * 100}
-                        x2={100}
-                        y2={gatePosNorm * 100}
-                        stroke="#f59e0b"
-                        strokeWidth={1.6}
-                        strokeDasharray="4 2"
-                      />
+                  <div className="rounded-xl border border-border bg-background/70 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-foreground">Virtual Entrance Gate</span>
+                      <div className="inline-flex rounded-md border border-border bg-background p-0.5 text-[11px] font-medium">
+                        <button
+                          type="button"
+                          onClick={() => setGateGeometry('langstroth_line')}
+                          className={`px-2 py-0.5 rounded ${
+                            gateGeometry === 'langstroth_line'
+                              ? 'bg-amber-500 text-slate-950 font-semibold'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          Langstroth Line
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGateGeometry('ktbh_polygon')}
+                          className={`px-2 py-0.5 rounded ${
+                            gateGeometry === 'ktbh_polygon'
+                              ? 'bg-amber-500 text-slate-950 font-semibold'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          KTBH Multi-Hole
+                        </button>
+                      </div>
+                    </div>
+
+                    {gateGeometry === 'langstroth_line' ? (
+                      <>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Inward Direction</span>
+                          <select
+                            value={inwardSide}
+                            onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
+                            className="rounded-md border border-border bg-background px-2 py-0.5 text-xs"
+                          >
+                            <option value="top">IN = Top (↑)</option>
+                            <option value="bottom">IN = Bottom (↓)</option>
+                            <option value="left">IN = Left (←)</option>
+                            <option value="right">IN = Right (→)</option>
+                          </select>
+                        </div>
+                        <label className="text-xs text-muted-foreground flex justify-between">
+                          <span>Gate Position</span>
+                          <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
+                        </label>
+                        <input
+                          type="range"
+                          min={0.15}
+                          max={0.85}
+                          step={0.05}
+                          value={gatePosNorm}
+                          onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
+                          className="w-full accent-amber-500"
+                        />
+                      </>
                     ) : (
-                      <line
-                        x1={gatePosNorm * 100}
-                        y1={0}
-                        x2={gatePosNorm * 100}
-                        y2={100}
-                        stroke="#f59e0b"
-                        strokeWidth={1.6}
-                        strokeDasharray="4 2"
-                      />
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <label className="space-y-0.5 text-muted-foreground">
+                          <span className="flex justify-between">
+                            <span>Zone Top</span>
+                            <span className="font-mono text-foreground">{Math.round(ktbhZone.y1 * 100)}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0.05}
+                            max={0.65}
+                            step={0.05}
+                            value={ktbhZone.y1}
+                            onChange={(e) => {
+                              const y1 = parseFloat(e.target.value);
+                              setKtbhZone((z) => ({ ...z, y1, y2: Math.max(z.y2, y1 + 0.15) }));
+                            }}
+                            className="w-full accent-amber-500"
+                          />
+                        </label>
+                        <label className="space-y-0.5 text-muted-foreground">
+                          <span className="flex justify-between">
+                            <span>Zone Bottom</span>
+                            <span className="font-mono text-foreground">{Math.round(ktbhZone.y2 * 100)}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0.25}
+                            max={0.9}
+                            step={0.05}
+                            value={ktbhZone.y2}
+                            onChange={(e) => {
+                              const y2 = parseFloat(e.target.value);
+                              setKtbhZone((z) => ({ ...z, y2, y1: Math.min(z.y1, y2 - 0.15) }));
+                            }}
+                            className="w-full accent-amber-500"
+                          />
+                        </label>
+                      </div>
                     )}
-                  </svg>
-                  <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-mono text-amber-300">
-                    {gateGeometry === 'ktbh_polygon'
-                      ? 'KTBH ZONE (Ω_in)'
-                      : `IN: ${inwardSide.toUpperCase()}`}
-                  </span>
+
+                    {videoPreviewUrl && (
+                      <div className="relative overflow-hidden rounded-lg border border-border bg-black">
+                        <img
+                          src={videoPreviewUrl}
+                          alt="Entrance gate alignment preview"
+                          className="block w-full h-auto opacity-90"
+                        />
+                        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                          {gateGeometry === 'ktbh_polygon' ? (
+                            <polygon
+                              points={`${ktbhZone.x1 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y1 * 100} ${ktbhZone.x2 * 100},${ktbhZone.y2 * 100} ${ktbhZone.x1 * 100},${ktbhZone.y2 * 100}`}
+                              fill="rgba(245, 158, 11, 0.22)"
+                              stroke="#f59e0b"
+                              strokeWidth={1.6}
+                              strokeDasharray="4 2"
+                            />
+                          ) : inwardSide === 'top' || inwardSide === 'bottom' ? (
+                            <line
+                              x1={0}
+                              y1={gatePosNorm * 100}
+                              x2={100}
+                              y2={gatePosNorm * 100}
+                              stroke="#f59e0b"
+                              strokeWidth={1.6}
+                              strokeDasharray="4 2"
+                            />
+                          ) : (
+                            <line
+                              x1={gatePosNorm * 100}
+                              y1={0}
+                              x2={gatePosNorm * 100}
+                              y2={100}
+                              stroke="#f59e0b"
+                              strokeWidth={1.6}
+                              strokeDasharray="4 2"
+                            />
+                          )}
+                        </svg>
+                        <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-mono text-amber-300">
+                          {gateGeometry === 'ktbh_polygon'
+                            ? 'KTBH ZONE (Ω_in)'
+                            : `IN: ${inwardSide.toUpperCase()}`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -2095,20 +2458,38 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-5 space-y-4">
             <h3 className="font-semibold text-foreground flex items-center gap-2">
               <Activity className="w-4 h-4 text-amber-500" />
-              Entrance Tracking Telemetry
+              {isProView ? 'Entrance Tracking Telemetry' : 'Hive Entrance Activity'}
             </h3>
             {trackResult ? (
               <div className="space-y-4">
+                {trackerPlaybook && (
+                  <ActionPlaybookCard
+                    playbook={trackerPlaybook}
+                    compact
+                    onAction={
+                      onTabChange
+                        ? () =>
+                            onTabChange(
+                              'assistant',
+                              `${buildCebaEntranceSummary(trackResult)}\n\nPlease interpret this hive entrance activity and recommend next field steps.`
+                            )
+                        : undefined
+                    }
+                  />
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs">
                   <span className="font-semibold text-foreground capitalize">
-                    Behavior: {(trackResult.behavior_state || 'low_activity').replace(/_/g, ' ')}
+                    Activity: {(trackResult.behavior_state || 'low_activity').replace(/_/g, ' ')}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
-                      {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
-                      tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
-                    </span>
+                    {isProView && (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
+                        {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
+                        tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
+                      </span>
+                    )}
                     {onTabChange && (
                       <button
                         type="button"
@@ -2133,7 +2514,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   </div>
                 )}
 
-                {trackResult.suppressed_metrics && trackResult.suppressed_metrics.length > 0 && (
+                {isProView && trackResult.suppressed_metrics && trackResult.suppressed_metrics.length > 0 && (
                   <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-800 dark:text-cyan-300">
                     Resolution-gated off at current camera distance: {trackResult.suppressed_metrics.join(', ')}
                   </div>
@@ -2141,7 +2522,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl border border-border bg-emerald-500/10">
-                    <p className="text-xs text-emerald-700 dark:text-emerald-400">IN Flux</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                      {isProView ? 'IN Flux' : 'Bees Returning'}
+                    </p>
                     <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
                       {trackResult.in_count ?? 0}
                     </p>
@@ -2150,7 +2533,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-sky-500/10">
-                    <p className="text-xs text-sky-700 dark:text-sky-400">OUT Flux</p>
+                    <p className="text-xs text-sky-700 dark:text-sky-400">
+                      {isProView ? 'OUT Flux' : 'Bees Leaving'}
+                    </p>
                     <p className="text-2xl font-bold text-sky-700 dark:text-sky-400">
                       {trackResult.out_count ?? 0}
                     </p>
@@ -2159,62 +2544,90 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-amber-500/10">
-                    <p className="text-xs text-amber-700 dark:text-amber-400">Pollen Ratio (PFR)</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                      {isProView ? 'Pollen Ratio (PFR)' : 'Pollen Carriers'}
+                    </p>
                     <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">
                       {trackResult.pollen_foraging_ratio != null
                         ? `${Math.round(trackResult.pollen_foraging_ratio * 100)}%`
                         : 'N/A'}
                     </p>
                     <p className="text-xs font-mono text-muted-foreground">
-                      {trackResult.pollen_carriers} pollen tracks
+                      {trackResult.pollen_carriers} pollen bees
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-xs text-muted-foreground">Confirmed Tracks</p>
-                    <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
-                    <p className="text-xs font-mono text-muted-foreground">
-                      {trackResult.guard_fanning_tracks ?? 0} guard/fan
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-red-500/10">
-                    <p className="text-xs text-red-600 dark:text-red-400">Varroa (k-of-n)</p>
-                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">{trackResult.varroa_alerts}</p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-orange-500/10">
-                    <p className="text-xs text-orange-600 dark:text-orange-400">DWV (k-of-n)</p>
-                    <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{trackResult.dwv_alerts}</p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-amber-500/10">
-                    <p className="text-xs text-amber-600 dark:text-amber-400">Wasp Invaders</p>
-                    <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{trackResult.wasp_invaders}</p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-xs text-muted-foreground">Avg Health Score</p>
+                    <p className="text-xs text-muted-foreground">Health Score</p>
                     <p className="text-2xl font-bold text-foreground">{trackResult.average_health_score}/100</p>
+                    <p className="text-xs text-muted-foreground">
+                      {trackResult.varroa_alerts + trackResult.dwv_alerts + trackResult.wasp_invaders} pest flags
+                    </p>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-border text-muted-foreground">
-                        <th className="py-2 pr-3">Frame</th>
-                        <th className="py-2 pr-3">Detections</th>
-                        <th className="py-2 pr-3">Health Score</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trackResult.frame_summaries.map((f) => (
-                        <tr key={f.frame_index} className="border-b border-border/50">
-                          <td className="py-2 pr-3 font-mono">#{f.frame_index + 1}</td>
-                          <td className="py-2 pr-3">{f.bee_count}</td>
-                          <td className="py-2 pr-3 font-mono">{f.health_score}</td>
-                          <td className="py-2">{f.health_status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {/* Collapsible Technical Vision Metrics (Track counts, k-of-n alerts, per-frame table) */}
+                <div className="rounded-xl border border-border bg-muted/15 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowTechMetrics((v) => !v)}
+                    aria-expanded={showTechMetrics}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground hover:bg-muted/30 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Wrench className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>Technical Vision Metrics (Tracks, k-of-n Pest Alerts &amp; Frame Table)</span>
+                    </span>
+                    {showTechMetrics ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+                  </button>
+
+                  {showTechMetrics && (
+                    <div className="p-3.5 pt-2 border-t border-border space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="p-3 rounded-xl border border-border bg-muted/20">
+                          <p className="text-xs text-muted-foreground">Confirmed Tracks</p>
+                          <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
+                          <p className="text-xs font-mono text-muted-foreground">
+                            {trackResult.guard_fanning_tracks ?? 0} guard/fan
+                          </p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-red-500/10">
+                          <p className="text-xs text-red-600 dark:text-red-400">Varroa (k-of-n)</p>
+                          <p className="text-2xl font-bold text-red-600 dark:text-red-400">{trackResult.varroa_alerts}</p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-orange-500/10">
+                          <p className="text-xs text-orange-600 dark:text-orange-400">DWV (k-of-n)</p>
+                          <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{trackResult.dwv_alerts}</p>
+                        </div>
+                        <div className="p-3 rounded-xl border border-border bg-amber-500/10">
+                          <p className="text-xs text-amber-600 dark:text-amber-400">Wasp Invaders</p>
+                          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{trackResult.wasp_invaders}</p>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-border text-muted-foreground">
+                              <th className="py-2 pr-3">Frame</th>
+                              <th className="py-2 pr-3">Detections</th>
+                              <th className="py-2 pr-3">Health Score</th>
+                              <th className="py-2">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {trackResult.frame_summaries.map((f) => (
+                              <tr key={f.frame_index} className="border-b border-border/50">
+                                <td className="py-2 pr-3 font-mono">#{f.frame_index + 1}</td>
+                                <td className="py-2 pr-3">{f.bee_count}</td>
+                                <td className="py-2 pr-3 font-mono">{f.health_score}</td>
+                                <td className="py-2">{f.health_status}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : browserFallbackReport ? (
@@ -2222,7 +2635,9 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-1.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-amber-800 dark:text-amber-300">
-                      Offline / On-Device Pre-Flight Audit (Zero Synthetic Counts)
+                      {isProView
+                        ? 'Offline / On-Device Pre-Flight Audit (Zero Synthetic Counts)'
+                        : 'Offline Video Check (No Bee Counts Guessed)'}
                     </span>
                   </div>
                   <p className="text-foreground leading-snug">
@@ -2232,44 +2647,46 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-muted-foreground">Burst Frames</p>
-                    <p className="text-xl font-bold text-foreground mt-0.5">
-                      {browserFallbackReport.framesSampled}
-                    </p>
-                    <p className="font-mono text-muted-foreground">
-                      {browserFallbackReport.effectiveFps} FPS · {browserFallbackReport.durationS}s
-                    </p>
+                {showTechMetrics && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3 rounded-xl border border-border bg-muted/20">
+                      <p className="text-muted-foreground">Burst Frames</p>
+                      <p className="text-xl font-bold text-foreground mt-0.5">
+                        {browserFallbackReport.framesSampled}
+                      </p>
+                      <p className="font-mono text-muted-foreground">
+                        {browserFallbackReport.effectiveFps} FPS · {browserFallbackReport.durationS}s
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl border border-border bg-muted/20">
+                      <p className="text-muted-foreground">Mean Tenengrad</p>
+                      <p className="text-xl font-bold text-foreground mt-0.5">
+                        {browserFallbackReport.meanTenengrad}
+                      </p>
+                      <p className="font-mono text-muted-foreground">
+                        {browserFallbackReport.meanTenengrad >= 60 ? 'Macro-sharp' : 'Standard'}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl border border-border bg-muted/20">
+                      <p className="text-muted-foreground">Specular Glare</p>
+                      <p className="text-xl font-bold text-foreground mt-0.5">
+                        {browserFallbackReport.meanGlarePct}%
+                      </p>
+                      <p className="font-mono text-muted-foreground">
+                        {browserFallbackReport.meanGlarePct <= 22 ? 'Acceptable' : 'High glare'}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl border border-border bg-muted/20">
+                      <p className="text-muted-foreground">Frame Motion</p>
+                      <p className="text-xl font-bold text-foreground mt-0.5">
+                        {browserFallbackReport.meanFrameMotionPct}%
+                      </p>
+                      <p className="font-mono text-muted-foreground">
+                        {browserFallbackReport.gateGeometry === 'ktbh_polygon' ? 'KTBH Zone' : 'Langstroth'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-muted-foreground">Mean Tenengrad</p>
-                    <p className="text-xl font-bold text-foreground mt-0.5">
-                      {browserFallbackReport.meanTenengrad}
-                    </p>
-                    <p className="font-mono text-muted-foreground">
-                      {browserFallbackReport.meanTenengrad >= 60 ? 'Macro-sharp' : 'Standard'}
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-muted-foreground">Specular Glare</p>
-                    <p className="text-xl font-bold text-foreground mt-0.5">
-                      {browserFallbackReport.meanGlarePct}%
-                    </p>
-                    <p className="font-mono text-muted-foreground">
-                      {browserFallbackReport.meanGlarePct <= 22 ? 'Acceptable' : 'High glare'}
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-muted-foreground">Frame Motion</p>
-                    <p className="text-xl font-bold text-foreground mt-0.5">
-                      {browserFallbackReport.meanFrameMotionPct}%
-                    </p>
-                    <p className="font-mono text-muted-foreground">
-                      {browserFallbackReport.gateGeometry === 'ktbh_polygon' ? 'KTBH Zone' : 'Langstroth'}
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground py-12 text-center">

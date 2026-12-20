@@ -36,6 +36,10 @@ import {
   resolveNotificationAction,
 } from "@/lib/cebaNotificationPrompt";
 import { TOOL_CATALOG, type CebaToolId } from "@/lib/cebaToolLinks";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sanitizeFarmerText } from "@/lib/plainEnglish";
+import { humanizeAlertMetric } from "@/lib/beekeeper-playbook";
 
 interface NotificationsPopoverProps {
   cebaNotis: CebaNotification[];
@@ -180,6 +184,10 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
   const [filter, setFilter] = useState<FilterTab>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showSchedule, setShowSchedule] = useState(false);
+  const { isFieldView, isProView } = useViewMode();
+  const { language } = useLanguage();
+  const isSw = (language || "").toLowerCase().startsWith("sw");
+  const locale: "en" | "sw" = isSw ? "sw" : "en";
   const raf1Ref = useRef<number | null>(null);
   const raf2Ref = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -240,11 +248,14 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
 
   const items: UnifiedItem[] = useMemo(() => {
     if (!open) return [];
+    const cleanText = (text: string) =>
+      isFieldView ? sanitizeFarmerText(normalizeLabel(text)) : normalizeLabel(text);
+
     const cebaMapped: UnifiedItem[] = cebaNotis.map((n) => ({
       id: n.id,
       source: "ceba",
-      title: normalizeLabel(n.title),
-      summary: normalizeLabel(n.summary),
+      title: cleanText(n.title),
+      summary: cleanText(n.summary),
       severity: n.severity === "critical" ? "critical" : n.severity === "warning" ? "warning" : "info",
       categoryLabel: formatCategoryLabel(n.category),
       categoryKey: n.category,
@@ -254,7 +265,9 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
       apiaryCount: n.apiaryCount,
       hiveCount: n.hiveCount,
       weather: n.weather,
-      directives: extractNotificationDirectives(n.directives, n.markdownReport),
+      directives: extractNotificationDirectives(n.directives, n.markdownReport).map((d) =>
+        isFieldView ? sanitizeFarmerText(d) : d
+      ),
       relatedTools: normalizeRelatedTools(n.relatedTools),
       rawDetails: n.markdownReport,
     }));
@@ -262,21 +275,47 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
     const sensorMapped: UnifiedItem[] = alerts.map((a) => {
       const hiveLabel = (a as any).hive_label || (a as any).hive_id;
       const metric = (a as any).alert_type || (a as any).metric;
+      const metricPlain = metric ? humanizeAlertMetric(String(metric), locale) : "";
+      const fieldTitle =
+        a.severity === "critical"
+          ? metricPlain
+            ? `${metricPlain} — ${isSw ? "Hatua ya Haraka" : "Action Needed"}`
+            : isSw
+              ? "Tahadhari Muhimu ya Mzinga"
+              : "Urgent Hive Alert"
+          : metricPlain
+            ? metricPlain
+            : isSw
+              ? "Tahadhari ya Mzinga"
+              : "Hive Sensor Alert";
+
       return {
         id: `sensor-${a.id}`,
         source: "sensor",
-        title: a.severity === "critical" ? "Critical Sensor Alert" : "Hive Sensor Alert",
-        summary: normalizeLabel(a.message),
+        title: isFieldView
+          ? fieldTitle
+          : a.severity === "critical"
+            ? "Critical Sensor Alert"
+            : "Hive Sensor Alert",
+        summary: cleanText(a.message),
         severity: a.severity === "critical" ? "critical" : "warning",
-        categoryLabel: "Sensor Alert",
+        categoryLabel: isFieldView && metricPlain ? metricPlain : "Sensor Alert",
         categoryKey: "sensor-alert",
         createdAt: a.created_at,
         read: false,
         hiveLabel,
         metric,
         directives: [
-          hiveLabel ? `Inspect ${hiveLabel} vitals and recent readings in Hive Health.` : "Open Hive Health to verify the affected colony's sensor readings.",
-          "Check brood temperature, humidity, and weight trend before opening the hive.",
+          hiveLabel
+            ? isSw
+              ? `Kagua hali ya ${hiveLabel} na vipimo vya karibuni kwenye Afya ya Mzinga.`
+              : `Inspect ${hiveLabel} vitals and recent readings in Hive Health.`
+            : isSw
+              ? "Fungua Afya ya Mzinga kuthibitisha vipimo vya kundi hili."
+              : "Open Hive Health to verify the affected colony's sensor readings.",
+          isSw
+            ? "Angalia joto la mabuu, unyevu na uzito kabla ya kufungua mzinga."
+            : "Check brood temperature, humidity, and weight trend before opening the hive.",
         ],
       };
     });
@@ -284,7 +323,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
     return [...cebaMapped, ...sensorMapped].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  }, [open, cebaNotis, alerts]);
+  }, [open, cebaNotis, alerts, isFieldView, isSw, locale]);
 
   const sensorCount = alerts.length;
 
@@ -432,6 +471,16 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
                   <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
                     {selectedItem.categoryLabel}
                   </span>
+                  {selectedItem.metric && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-medium">
+                      {humanizeAlertMetric(selectedItem.metric, locale)}
+                      {isProView && (
+                        <span className="ml-1 font-mono text-[10px] text-stone-400">
+                          ({selectedItem.metric})
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="text-base font-bold tracking-[-0.015em] text-stone-900 dark:text-white leading-snug">
@@ -441,6 +490,28 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
                   {selectedItem.summary}
                 </p>
               </div>
+
+              {/* Lead with plain-language What to do today in Field View */}
+              {isFieldView && selectedItem.directives.length > 0 && (
+                <div className="space-y-2 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50 p-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                    {isSw ? "Hatua za kufanya leo" : "What to do today"}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {selectedItem.directives.map((step, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 text-[12.5px] text-stone-800 dark:text-stone-200 leading-relaxed"
+                      >
+                        <span className="w-4 h-4 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Structured Metrics Strip */}
               {(selectedItem.apiaryCount !== undefined || selectedItem.weather) && (
@@ -502,8 +573,8 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
                 </div>
               )}
 
-              {/* Recommended Actions List */}
-              {selectedItem.directives.length > 0 && (
+              {/* Recommended Actions List (Pro View placement below metrics) */}
+              {!isFieldView && selectedItem.directives.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-stone-400">
                     Recommended today

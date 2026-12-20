@@ -37,6 +37,7 @@ import api._action_playbook as pb_mod
 import api._ceba_training_pipeline as pipeline_mod
 import api._ceba_watchdog as watchdog_mod
 import api._dashboard_command as dash_mod
+import api._image_edge as image_mod
 import api._satellite_hourly as sat_mod
 import api._satellite_polygon_grid as poly_mod
 
@@ -608,3 +609,165 @@ def test_training_updates_and_dashboard_system_status_farmer_summaries(monkeypat
     ) == []
     # Confirm quarantine stays intact
     assert sys_body["acoustic"]["checkpoint_quarantined"] is True
+
+
+# ---------------------------------------------------------------------------
+# 5. BeeVision / FrameSense Image Playbook Unit & Endpoint Tests
+# ---------------------------------------------------------------------------
+
+
+def test_build_vision_playbook_all_ten_classes_guardrails_and_unavailable() -> None:
+    expected_classes = {
+        "healthy": ("healthy", "routine_clear"),
+        "varroa_small_hive_beetles": ("varroa_pests", "act_now_24h"),
+        "ant_problems": ("varroa_pests", "act_now_24h"),
+        "few_varroa_hive_beetles": ("varroa_pests", "inspect_48h"),
+        "hive_being_robbed": ("absconding", "act_now_24h"),
+        "missing_queen": ("queen_health", "inspect_48h"),
+        "dwv_visible": ("varroa_pests", "act_now_24h"),
+        "wax_moth": ("varroa_pests", "inspect_48h"),
+        "brood_anomaly": ("disease_air", "inspect_48h"),
+        "heat_bearding": ("brood_thermal", "act_now_24h"),
+    }
+
+    for cls_name, (exp_cat, exp_urg) in expected_classes.items():
+        pb = pb_mod.build_vision_playbook(
+            cls_name,
+            confidence=0.86,
+            disease_indicators=[{"disease": cls_name, "probability": 0.86, "severity": "High"}],
+            sensors_connected=False,
+            technical_details={"source": "unit_test"},
+        )
+        _assert_canonical_playbook(pb)
+        assert pb["category"] == exp_cat, f"Unexpected category for {cls_name}: {pb['category']}"
+        assert pb["urgency_tier"] == exp_urg, f"Unexpected urgency for {cls_name}: {pb['urgency_tier']}"
+        assert pb["sensors_connected"] is False
+
+    # Critical vision safety guardrails
+    mq = pb_mod.build_vision_playbook("missing_queen", confidence=0.80)
+    mq_donot_en = " ".join(mq["do_not_do_en"]).lower()
+    mq_donot_sw = " ".join(mq["do_not_do_sw"]).lower()
+    assert "do not requeen" in mq_donot_en and "single photo" in mq_donot_en
+    assert "do not destroy" in mq_donot_en and "face" in mq_donot_en
+    assert "usibadilishe malkia" in mq_donot_sw and "usivunje" in mq_donot_sw
+
+    ants = pb_mod.build_vision_playbook("ant_problems", confidence=0.88)
+    ants_donot_en = " ".join(ants["do_not_do_en"]).lower()
+    assert "do not spray pesticides" in ants_donot_en
+    assert "do not split" in ants_donot_en
+
+    robbing = pb_mod.build_vision_playbook("hive_being_robbed", confidence=0.90)
+    assert "do not split" in " ".join(robbing["do_not_do_en"]).lower()
+
+    bearding = pb_mod.build_vision_playbook("heat_bearding", confidence=0.84)
+    assert "split" in " ".join(bearding["do_not_do_en"]).lower()
+
+    # Honest unavailable fallback (no fabrication)
+    unavail = pb_mod.build_vision_playbook(None, confidence=0.0, sensors_connected=False)
+    _assert_canonical_playbook(unavail)
+    assert unavail["signal_code"] == "vision_unavailable"
+    assert unavail["sensors_connected"] is False
+
+
+def test_image_analyze_endpoint_attaches_additive_action_playbook(monkeypatch: pytest.MonkeyPatch) -> None:
+    from PIL import Image
+
+    async def _fake_user(_req: Request):
+        return {"id": "farmer-img-1", "email": "img@beeyield.com"}, None
+
+    async def _no_proxy(*_args, **_kwargs):
+        return None
+
+    async def _no_rf(*_args, **_kwargs):
+        return [], None, None, None
+
+    async def _no_gemini(*_args, **_kwargs):
+        return None, None, "Vision backend offline"
+
+    monkeypatch.setattr(image_mod, "_require_beeyield_image_user", _fake_user)
+    monkeypatch.setattr(image_mod, "_proxy_to_ml_api", _no_proxy)
+    monkeypatch.setattr(image_mod, "_detect_with_roboflow_serverless", _no_rf)
+    monkeypatch.setattr(image_mod, "_analyze_with_gemini_vision", _no_gemini)
+
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 90), color=(180, 140, 60)).save(buf, format="JPEG", quality=85)
+    img_bytes = buf.getvalue()
+
+    app = FastAPI()
+    image_mod.register_image_edge_routes(app)
+    client = TestClient(app)
+
+    # 1. Truthful 503 unavailable still includes honest action_playbook
+    r_503 = client.post(
+        "/api/v1/image/analyze",
+        files={"image": ("comb.jpg", img_bytes, "image/jpeg")},
+        data={"analysis_type": "full"},
+    )
+    assert r_503.status_code == 503
+    body_503 = r_503.json()
+    assert body_503["success"] is False
+    _assert_canonical_playbook(body_503["action_playbook"])
+    assert body_503["action_playbook"]["signal_code"] == "vision_unavailable"
+    assert body_503["action_playbook"]["sensors_connected"] is False
+
+    # 2. Live Gemini missing_queen classification -> queen_health playbook with single-photo guardrail
+    async def _mock_gemini_mq(*_args, **_kwargs):
+        return (
+            {
+                "bee_count": 12,
+                "predicted_health_class": "missing_queen",
+                "health_status": "Warning",
+                "health_score": 62,
+                "confidence": 0.81,
+                "health_probabilities": {
+                    "healthy": 0.12,
+                    "varroa_small_hive_beetles": 0.02,
+                    "ant_problems": 0.02,
+                    "few_varroa_hive_beetles": 0.02,
+                    "hive_being_robbed": 0.01,
+                    "missing_queen": 0.81,
+                },
+                "disease_indicators": [],
+                "detections": [],
+                "recommendations": ["Inspect central brood frames for day-old upright eggs."],
+            },
+            "gemini-2.5-flash",
+            None,
+        )
+
+    monkeypatch.setattr(image_mod, "_analyze_with_gemini_vision", _mock_gemini_mq)
+    r_mq = client.post(
+        "/api/v1/image/analyze",
+        files={"image": ("comb.jpg", img_bytes, "image/jpeg")},
+        data={"analysis_type": "full"},
+    )
+    assert r_mq.status_code == 200
+    body_mq = r_mq.json()
+    assert body_mq["success"] is True
+    assert body_mq["results"]["predicted_health_class"] == "missing_queen"
+    _assert_canonical_playbook(body_mq["action_playbook"])
+    assert body_mq["action_playbook"]["category"] == "queen_health"
+    assert "do not requeen" in " ".join(body_mq["action_playbook"]["do_not_do_en"]).lower()
+
+    # 3. Roboflow mite detection fusion updates action_playbook to varroa_pests
+    async def _mock_rf_mites(*_args, **_kwargs):
+        dets = [
+            {"id": 1, "label": "Healthy Bee", "health": "Healthy Bee", "confidence": 0.91, "health_confidence": 0.91, "bbox": {"x": 5, "y": 5, "width": 30, "height": 30}},
+            {"id": 2, "label": "Varroa Mite", "health": "Varroa Mite", "confidence": 0.89, "health_confidence": 0.89, "bbox": {"x": 10, "y": 10, "width": 8, "height": 8}},
+        ]
+        return dets, "roboflow:varroa-mite-detec/5", None, None
+
+    monkeypatch.setattr(image_mod, "_analyze_with_gemini_vision", _no_gemini)
+    monkeypatch.setattr(image_mod, "_detect_with_roboflow_serverless", _mock_rf_mites)
+    r_rf = client.post(
+        "/api/v1/image/analyze",
+        files={"image": ("comb.jpg", img_bytes, "image/jpeg")},
+        data={"analysis_type": "full"},
+    )
+    assert r_rf.status_code == 200
+    body_rf = r_rf.json()
+    assert body_rf["results"]["varroa_count"] == 1
+    _assert_canonical_playbook(body_rf["action_playbook"])
+    assert body_rf["action_playbook"]["category"] == "varroa_pests"
+    assert body_rf["action_playbook"]["urgency_tier"] == "act_now_24h"
+    assert body_rf["action_playbook"]["sensors_connected"] is False

@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type DailyWeatherItem, type LiveWeatherData } from "@/services/weatherService";
+import { useViewMode } from "@/contexts/ViewModeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ActionPlaybookCard } from "./ActionPlaybookCard";
+import { buildSatelliteForagePlaybook, type ActionPlaybook } from "@/lib/beekeeper-playbook";
 
 export interface BannerHiveSummary {
   id: string;
@@ -77,6 +81,9 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
   isLoading = false,
   className,
 }) => {
+  const { isFieldView } = useViewMode();
+  const { language } = useLanguage();
+  const isSw = (language || "").toLowerCase().startsWith("sw");
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(0);
 
   const today = weather?.daily?.[0];
@@ -116,6 +123,109 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
   const dailyList = (weather?.daily || []).slice(0, 7);
   const selectedDay = dailyList[selectedDayIdx] || dailyList[0] || null;
 
+  const soilMoistPct =
+    weather?.soil?.moisture3to9 !== undefined
+      ? Math.round(weather.soil.moisture3to9 * 100)
+      : weather?.soil?.moisture0to1 !== undefined
+        ? Math.round(weather.soil.moisture0to1 * 100)
+        : null;
+
+  const weatherForagePlaybook = useMemo<ActionPlaybook | null>(() => {
+    if (!weather) return null;
+    const maxT = weather.todayMax;
+    const rainMm = today?.rainMm ?? 0;
+    const windKph = today?.maxWindKph ?? 0;
+    const vpd = weather.vpdKpa;
+    const isHotDry =
+      maxT >= 34 ||
+      (vpd !== undefined && vpd >= 2.2) ||
+      (soilMoistPct !== null && soilMoistPct < 15);
+    const isModerateDry =
+      !isHotDry &&
+      (maxT >= 30 ||
+        (vpd !== undefined && vpd >= 1.5) ||
+        (soilMoistPct !== null && soilMoistPct < 24));
+    const base = buildSatelliteForagePlaybook({
+      status: "valid",
+      droughtStatus: isHotDry ? "high" : isModerateDry ? "moderate" : "adequate",
+      dearthRisk: isHotDry ? "high" : isModerateDry ? "moderate" : "low",
+      bloomPhase: todayFlight?.status === "Optimal" && !isHotDry ? "active" : undefined,
+      ndvi: null,
+      ndmi: null,
+      county: locationLabel,
+    });
+
+    const flightHrs = todayFlight?.optimalHrs ?? 0;
+    const flightStatus = todayFlight?.status ?? "Moderate";
+    const weatherStepEn =
+      flightStatus === "Optimal"
+        ? `Strong bee flight expected (${flightHrs}h window) — keep hive entrances clear and delay any orchard spraying until after sunset.`
+        : flightStatus === "Restricted"
+          ? `Limited bee flight today (${flightHrs}h, ${rainMm} mm rain, ${Math.round(windKph)} km/h wind) — avoid opening brood boxes in wet or windy spells.`
+          : `Moderate flight window (${flightHrs}h) — schedule quick inspections during calm mid-morning warmth.`;
+    const weatherStepSw =
+      flightStatus === "Optimal"
+        ? `Nyuki wataruka vizuri leo (saa ${flightHrs}) — hakikisha milango iko wazi na usinyunyizie dawa za shamba hadi baada ya jua kutua.`
+        : flightStatus === "Restricted"
+          ? `Hali ya hewa inapunguza kuruka kwa nyuki leo (saa ${flightHrs}, mvua ${rainMm} mm, upepo ${Math.round(windKph)} km/h) — usifungue mizinga kwenye mvua au upepo mkali.`
+          : `Muda wa wastani wa kuruka (saa ${flightHrs}) — fanya ukaguzi mfupi asubuhi joto likiwa shwari.`;
+
+    const heatWaterStepEn = isHotDry
+      ? `Hot dry air (${maxT}°C) — top up shaded water troughs with landing floats within 20 m and verify hive roof shade.`
+      : `Confirm clean shaded drinking water with floating sticks stays within 20 m of the apiary.`;
+    const heatWaterStepSw = isHotDry
+      ? `Joto na ukavu (${maxT}°C) — jaza maji safi kwenye kivuli ndani ya mita 20 na kagua kivuli cha paa la mzinga.`
+      : `Hakikisha maji safi kwenye kivuli yenye vijiti vya kutua yapo ndani ya mita 20.`;
+
+    const sprayGuardEn =
+      "Do NOT spray pesticides or fungicides while bees are flying — wait until after sunset when foragers are inside the hive.";
+    const sprayGuardSw =
+      "USINYUNYIZIE dawa za wadudu au kuvu wakati nyuki wanaruka — subiri baada ya jua kutua nyuki wote wakiwa mzingani.";
+
+    const techDetails = [
+      { label: "Weather source", value: weather.source },
+      { label: "Temp range", value: `${weather.todayMin}°C – ${weather.todayMax}°C` },
+      { label: "Flight window", value: todayFlight ? `${todayFlight.optimalHrs}h / ${todayFlight.daylightHrs}h (${todayFlight.status})` : "—" },
+      ...(vpd !== undefined ? [{ label: "VPD", value: `${vpd} kPa` }] : []),
+      ...(today?.gdd !== undefined ? [{ label: "GDD", value: today.gdd.toFixed(1) }] : []),
+      ...(today?.et0Mm !== undefined ? [{ label: "ET₀", value: `${today.et0Mm} mm` }] : []),
+      { label: "Rain / Wind", value: `${rainMm} mm · ${Math.round(windKph)} km/h` },
+    ];
+
+    return {
+      ...base,
+      id: `weather-pollination-${flightStatus.toLowerCase()}-${isHotDry ? "dry" : "ok"}`,
+      headline: {
+        en:
+          flightStatus === "Optimal" && !isHotDry
+            ? `Good pollination flight day (${flightHrs}h) — protect active foragers from sprays`
+            : isHotDry
+              ? `Hot dry conditions (${maxT}°C) — add shade, water & watch nectar stores`
+              : flightStatus === "Restricted"
+                ? `Rain or wind limiting bee flight (${flightHrs}h) — keep hives closed and warm`
+                : `Steady foraging day (${flightHrs}h window) — plan calm morning checks`,
+        sw:
+          flightStatus === "Optimal" && !isHotDry
+            ? `Siku nzuri ya uchavushaji (saa ${flightHrs}) — linda nyuki dhidi ya dawa`
+            : isHotDry
+              ? `Joto na ukavu (${maxT}°C) — weka kivuli, maji na kagua akiba ya chakula`
+              : flightStatus === "Restricted"
+                ? `Mvua au upepo vinapunguza kuruka (saa ${flightHrs}) — acha mizinga imefungwa`
+                : `Siku ya wastani ya kutafuta chakula (saa ${flightHrs}) — kagua asubuhi kwa utulivu`,
+      },
+      steps: {
+        en: [weatherStepEn, heatWaterStepEn, ...base.steps.en.slice(0, 1)],
+        sw: [weatherStepSw, heatWaterStepSw, ...base.steps.sw.slice(0, 1)],
+      },
+      doNotDo: {
+        en: [sprayGuardEn, ...base.doNotDo.en.filter((d) => !d.toLowerCase().includes("spray")).slice(0, 1)],
+        sw: [sprayGuardSw, ...base.doNotDo.sw.filter((d) => !d.toLowerCase().includes("dawa")).slice(0, 1)],
+      },
+      sensorsConnected: false,
+      technicalDetails: techDetails,
+    };
+  }, [weather, today, todayFlight, soilMoistPct, locationLabel]);
+
   if (!weather && isLoading) {
     return (
       <div className={cn("rounded-2xl border border-border bg-card p-4 space-y-3 animate-pulse", className)}>
@@ -130,13 +240,6 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
   }
 
   if (!weather) return null;
-
-  const soilMoistPct =
-    weather.soil?.moisture3to9 !== undefined
-      ? Math.round(weather.soil.moisture3to9 * 100)
-      : weather.soil?.moisture0to1 !== undefined
-        ? Math.round(weather.soil.moisture0to1 * 100)
-        : null;
 
   return (
     <section
@@ -154,21 +257,34 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
             </h2>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Live Weather ({weather.source})
+              {isFieldView ? (isSw ? "Hali ya Hewa Hai" : "Live Local Weather") : `Live Weather (${weather.source})`}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 border border-amber-500/25 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-              Weather-Modeled Flight
+              {isFieldView ? (isSw ? "Kadirio la Kuruka kwa Nyuki" : "Bee Flight Forecast") : "Weather-Modeled Flight"}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-muted border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
               <Radio className="w-3 h-3" />
-              In-Hive Sensors: Not Connected
+              {isFieldView
+                ? isSw
+                  ? "Hakuna Sensa ya Ndani Bado"
+                  : "No Hive Sensor Linked"
+                : "In-Hive Sensors: Not Connected"}
             </span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Live daily telemetry from MET Norway (Yr.no) &amp; Open-Meteo. Sensor-only metrics remain unpopulated until hardware is paired.
+            {isFieldView
+              ? isSw
+                ? "Utabiri wa moja kwa moja wa hali ya hewa kwa mizinga yako. Unganisha sensa ya mzinga wakati wowote kwa vipimo vya ndani."
+                : "Live local weather for your apiary. Pair an in-hive sensor anytime for inside-hive temperature and weight."
+              : "Live daily telemetry from MET Norway (Yr.no) & Open-Meteo. Sensor-only metrics remain unpopulated until hardware is paired."}
           </p>
         </div>
       </div>
+
+      {/* Plain-Language Flight, Water, Shade & Spray-Safety Playbook */}
+      {weatherForagePlaybook && (
+        <ActionPlaybookCard playbook={weatherForagePlaybook} compact />
+      )}
 
       {/* Top 4 Daily KPI Tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -191,28 +307,35 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
         <div className="rounded-xl bg-muted/35 border border-border p-3 space-y-1">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Thermometer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            Thermal &amp; Bloom Pace
+            {isFieldView ? "Daytime Warmth" : "Thermal & Bloom Pace"}
           </p>
           <p className="text-lg font-bold text-foreground tabular-nums">
             {weather.todayMin}° / {weather.todayMax}°
           </p>
           <p className="text-[10px] text-muted-foreground tabular-nums">
-            {today?.gdd !== undefined ? `${today.gdd.toFixed(1)} GDD` : "GDD --"}
-            {today?.sunshineHours !== undefined ? ` · ${today.sunshineHours}h sun` : ""}
+            {isFieldView
+              ? today?.sunshineHours !== undefined
+                ? `${today.sunshineHours}h sunshine today`
+                : "Local temperature range"
+              : `${today?.gdd !== undefined ? `${today.gdd.toFixed(1)} GDD` : "GDD --"}${today?.sunshineHours !== undefined ? ` · ${today.sunshineHours}h sun` : ""}`}
           </p>
         </div>
 
         <div className="rounded-xl bg-muted/35 border border-border p-3 space-y-1">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Droplet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            Nectar &amp; Soil Moisture
+            {isFieldView ? "Humidity & Soil Moisture" : "Nectar & Soil Moisture"}
           </p>
           <p className="text-lg font-bold text-foreground tabular-nums">
-            {weather.vpdKpa !== undefined ? `${weather.vpdKpa} kPa` : `${weather.currentHumidity}% RH`}
+            {isFieldView
+              ? `${weather.currentHumidity}% RH`
+              : weather.vpdKpa !== undefined
+                ? `${weather.vpdKpa} kPa`
+                : `${weather.currentHumidity}% RH`}
           </p>
           <p className="text-[10px] text-muted-foreground tabular-nums">
             {soilMoistPct !== null ? `Soil ${soilMoistPct}%` : "Soil --"}
-            {today?.waterBalanceMm !== undefined
+            {!isFieldView && today?.waterBalanceMm !== undefined
               ? ` · Bal ${today.waterBalanceMm > 0 ? "+" : ""}${today.waterBalanceMm} mm`
               : ""}
           </p>
@@ -274,7 +397,7 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
                     {readiness.estFlightHours}h flight · {d.rainMm ?? 0}mm
                   </p>
                   <p className="text-[10px] text-muted-foreground tabular-nums truncate">
-                    {d.gdd !== undefined ? `${d.gdd.toFixed(1)} GDD` : ""}
+                    {!isFieldView && d.gdd !== undefined ? `${d.gdd.toFixed(1)} GDD` : readiness.label}
                     {d.maxWindKph !== undefined ? ` · ${Math.round(d.maxWindKph)}k/h` : ""}
                   </p>
                 </button>
@@ -295,8 +418,8 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
                 )}
                 {selectedDay.maxGustKph !== undefined && <span>Gusts {selectedDay.maxGustKph} km/h</span>}
                 {selectedDay.uv !== undefined && <span>UV {selectedDay.uv}</span>}
-                {selectedDay.et0Mm !== undefined && <span>ET₀ {selectedDay.et0Mm} mm</span>}
-                {selectedDay.waterBalanceMm !== undefined && (
+                {!isFieldView && selectedDay.et0Mm !== undefined && <span>ET₀ {selectedDay.et0Mm} mm</span>}
+                {!isFieldView && selectedDay.waterBalanceMm !== undefined && (
                   <span>Water bal {selectedDay.waterBalanceMm > 0 ? "+" : ""}{selectedDay.waterBalanceMm} mm</span>
                 )}
                 {selectedDay.sunrise && selectedDay.sunset && (
@@ -317,7 +440,9 @@ export const DailyPollinationWeatherBanner: React.FC<DailyPollinationWeatherBann
               Per-Hive Daily Weather Data Points ({hives.length} {hives.length === 1 ? "Hive" : "Hives"})
             </p>
             <span className="text-[10px] text-muted-foreground">
-              Attributed daily via Apiary GPS · Satellite NDVI per PRD-08 (upcoming) · In-hive sensors N/A
+              {isFieldView
+                ? "Daily weather matched to your apiary location"
+                : "Attributed daily via Apiary GPS · Satellite NDVI per PRD-08 (upcoming) · In-hive sensors N/A"}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
