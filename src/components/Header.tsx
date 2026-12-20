@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Menu, X, ChevronDown, Shield, ShoppingBag, ShoppingCart } from "lucide-react";
+import { Menu, X, ChevronDown, Shield, ShoppingBag } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getProducts } from "@/services/shopService";
-import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/hooks/useAuth";
 import {
   DropdownMenu,
@@ -55,9 +54,7 @@ const Header = () => {
   const closeTimerRef = useRef<number | null>(null);
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { getTotalItems, openCart } = useCart();
   const { shopUser, beeyieldUser, cebaUser } = useAuth();
-  const totalCartItems = getTotalItems();
   const isShopOnlyUser = Boolean(shopUser && !beeyieldUser && !cebaUser);
 
   const openPollination = () => {
@@ -221,22 +218,8 @@ const Header = () => {
           </Link>
         </div>
 
-        {/* Right side - Cart, Portal & Menu (all devices) */}
+        {/* Right side - Portal & Menu (all devices) */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5">
-          <button
-            type="button"
-            onClick={openCart}
-            aria-label="Open shopping cart"
-            title="Shopping Cart"
-            className={`${iconBtn} relative flex items-center justify-center text-neutral-700`}
-          >
-            <ShoppingCart className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
-            {totalCartItems > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-beeyield-orange text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-sm">
-                {totalCartItems > 99 ? "99+" : totalCartItems}
-              </span>
-            )}
-          </button>
 
           {isShopOnlyUser ? (
             <Link
@@ -283,7 +266,6 @@ const Header = () => {
                     { label: 'Technology', to: '/technology' },
                     { label: 'Colony Health', to: '/diseases' },
                     { label: 'Partners', to: '/partners' },
-                    { label: 'Honey', to: '/honey' },
                     { label: 'Shop', to: '/shop' },
                   ].map((item) => (
                     <DropdownMenuItem key={item.to} asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
@@ -395,13 +377,6 @@ const Header = () => {
                 className={`${tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))} w-full rounded-xl min-h-[40px] py-2.5`}
               >
                 Partners
-              </Link>
-              <Link
-                to="/honey"
-                onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("gold", isActive("/honey"))} w-full rounded-xl min-h-[40px] py-2.5`}
-              >
-                Honey
               </Link>
               <Link
                 to="/shop"

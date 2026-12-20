@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -165,7 +165,7 @@ function ItemIcon({ item }: { item: UnifiedItem }) {
   return <Bell className="w-4 h-4" />;
 }
 
-export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
+export const NotificationsPopover: React.FC<NotificationsPopoverProps> = memo(({
   cebaNotis,
   setCebaNotis,
   alerts,
@@ -180,8 +180,66 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
   const [filter, setFilter] = useState<FilterTab>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showSchedule, setShowSchedule] = useState(false);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  const cancelScheduled = useCallback(() => {
+    if (raf1Ref.current !== null) {
+      window.cancelAnimationFrame(raf1Ref.current);
+      raf1Ref.current = null;
+    }
+    if (raf2Ref.current !== null) {
+      window.cancelAnimationFrame(raf2Ref.current);
+      raf2Ref.current = null;
+    }
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelScheduled, [cancelScheduled]);
+
+  const scheduleAfterPaint = useCallback(
+    (action: () => void) => {
+      cancelScheduled();
+      const run = () => {
+        timerRef.current = null;
+        startTransition(action);
+      };
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        raf1Ref.current = window.requestAnimationFrame(() => {
+          raf1Ref.current = null;
+          raf2Ref.current = window.requestAnimationFrame(() => {
+            raf2Ref.current = null;
+            timerRef.current = window.setTimeout(run, 0);
+          });
+        });
+      } else {
+        timerRef.current = window.setTimeout(run, 0);
+      }
+    },
+    [cancelScheduled],
+  );
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      scheduleAfterPaint(() => {
+        setOpen(next);
+        if (!next) setSelectedId(null);
+      });
+    },
+    [scheduleAfterPaint],
+  );
+
+  const unreadCount = useMemo(
+    () => cebaNotis.reduce((count, n) => count + (n.read ? 0 : 1), 0) + alerts.length,
+    [cebaNotis, alerts.length]
+  );
 
   const items: UnifiedItem[] = useMemo(() => {
+    if (!open) return [];
     const cebaMapped: UnifiedItem[] = cebaNotis.map((n) => ({
       id: n.id,
       source: "ceba",
@@ -226,34 +284,44 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
     return [...cebaMapped, ...sensorMapped].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  }, [cebaNotis, alerts]);
+  }, [open, cebaNotis, alerts]);
 
-  const unreadCount = useMemo(() => items.filter((i) => !i.read).length, [items]);
-  const sensorCount = useMemo(() => items.filter((i) => i.source === "sensor").length, [items]);
+  const sensorCount = alerts.length;
 
   const filteredItems = useMemo(() => {
+    if (!open) return [];
     if (filter === "unread") return items.filter((i) => !i.read);
     if (filter === "sensors") return items.filter((i) => i.source === "sensor");
     return items;
-  }, [items, filter]);
+  }, [open, items, filter]);
 
   const selectedItem = useMemo(
-    () => (selectedId ? items.find((i) => i.id === selectedId) || null : null),
-    [items, selectedId]
+    () => (open && selectedId ? items.find((i) => i.id === selectedId) || null : null),
+    [open, items, selectedId]
   );
 
   const handleOpenItem = (item: UnifiedItem) => {
+    startTransition(() => {
+      setSelectedId(item.id);
+    });
     if (item.source === "ceba" && !item.read && effectiveUserId) {
-      setCebaNotis(markCebaNotificationRead(effectiveUserId, item.id));
+      window.setTimeout(() => {
+        startTransition(() => {
+          setCebaNotis(markCebaNotificationRead(effectiveUserId, item.id));
+        });
+      }, 0);
     }
-    setSelectedId(item.id);
   };
 
   const handleDismiss = (e: React.MouseEvent, item: UnifiedItem) => {
     e.stopPropagation();
     if (item.source === "ceba" && effectiveUserId) {
-      setCebaNotis(dismissCebaNotification(effectiveUserId, item.id));
-      if (selectedId === item.id) setSelectedId(null);
+      window.setTimeout(() => {
+        startTransition(() => {
+          setCebaNotis(dismissCebaNotification(effectiveUserId, item.id));
+          if (selectedId === item.id) setSelectedId(null);
+        });
+      }, 0);
     }
   };
 
@@ -271,9 +339,11 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
   };
 
   const handleNavigateToTab = (tab: string) => {
-    setOpen(false);
-    setSelectedId(null);
-    onTabChange(tab);
+    startTransition(() => {
+      setOpen(false);
+      setSelectedId(null);
+      onTabChange(tab);
+    });
   };
 
   const handleDirectAction = (item: UnifiedItem) => {
@@ -290,24 +360,23 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
       hiveLabel: item.hiveLabel,
       metric: item.metric,
     });
-    setOpen(false);
-    setSelectedId(null);
-    onTabChange("assistant", concisePrompt, "notification-assist");
+    startTransition(() => {
+      setOpen(false);
+      setSelectedId(null);
+      onTabChange("assistant", concisePrompt, "notification-assist");
+    });
   };
 
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setSelectedId(null);
-      }}
+      onOpenChange={handleOpenChange}
     >
       <PopoverTrigger asChild>
         <button
           type="button"
           className={cn(
-            "relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl flex items-center justify-center transition-all duration-150 shrink-0 touch-manipulation cursor-pointer border",
+            "relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors duration-150 shrink-0 touch-manipulation cursor-pointer border",
             open
               ? "bg-stone-900 text-white border-stone-900 dark:bg-white dark:text-stone-900 dark:border-white shadow-sm"
               : "bg-white/90 dark:bg-stone-900/90 border-stone-200/90 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:border-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/80 shadow-xs"
@@ -315,9 +384,9 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
           aria-label="Notifications"
           title="Notifications"
         >
-          <Bell className="w-4 h-4 transition-transform duration-150" />
+          <Bell className="w-4 h-4 pointer-events-none" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white font-noti text-xs font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-stone-950 shadow-xs">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white font-noti text-xs font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-stone-950 shadow-xs pointer-events-none">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
@@ -330,7 +399,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
         collisionPadding={10}
         className="font-noti w-[min(calc(100vw-20px),420px)] p-0 rounded-2xl border border-stone-200/90 dark:border-stone-800 bg-white dark:bg-[#161513] text-stone-900 dark:text-stone-100 shadow-[0_24px_60px_-16px_rgba(20,30,22,0.18)] overflow-hidden z-[120]"
       >
-        {selectedItem ? (
+        {!open ? null : selectedItem ? (
           /* ── DETAIL VIEW (In-Place, No Ceba Chat Hijack) ── */
           <div className="flex flex-col max-h-[520px]">
             <div className="px-4 py-3 border-b border-stone-100 dark:border-stone-800/80 flex items-center justify-between gap-2 bg-[#FAF9F6] dark:bg-stone-900/40">
@@ -486,7 +555,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDirectAction(selectedItem)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-semibold transition-all cursor-pointer shadow-xs"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
                   >
                     <span>{directAction.label}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -525,7 +594,13 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   {unreadCount > 0 && effectiveUserId && (
                     <button
                       type="button"
-                      onClick={() => setCebaNotis(markAllCebaNotificationsRead(effectiveUserId))}
+                      onClick={() => {
+                        window.setTimeout(() => {
+                          startTransition(() => {
+                            setCebaNotis(markAllCebaNotificationsRead(effectiveUserId));
+                          });
+                        }, 0);
+                      }}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-stone-500 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-white dark:hover:bg-stone-800 transition-colors cursor-pointer"
                       title="Mark all as read"
                     >
@@ -536,7 +611,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   {effectiveUserId && (
                     <button
                       type="button"
-                      onClick={() => setShowSchedule((s) => !s)}
+                      onClick={() => startTransition(() => setShowSchedule((s) => !s))}
                       className={cn(
                         "p-1.5 rounded-lg transition-colors cursor-pointer",
                         showSchedule
@@ -564,9 +639,9 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setFilter(tab.key)}
+                    onClick={() => startTransition(() => setFilter(tab.key))}
                     className={cn(
-                      "flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer",
+                      "flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer",
                       filter === tab.key
                         ? "bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-xs"
                         : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
@@ -615,7 +690,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
             </div>
 
             {/* Notification Feed */}
-            <div className="max-h-[340px] overflow-y-auto custom-scrollbar divide-y divide-stone-100 dark:divide-stone-800/70">
+            <div className="max-h-[340px] overflow-y-auto custom-scrollbar divide-y divide-stone-100 dark:divide-stone-800/70 [contain:layout_style]">
               {filteredItems.map((item) => {
                 const sev = getSeverityStyles(item.severity);
                 return (
@@ -685,7 +760,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                       <button
                         type="button"
                         onClick={(ev) => handleDismiss(ev, item)}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 dark:hover:text-stone-200 dark:hover:bg-stone-800 transition-all cursor-pointer shrink-0"
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 dark:hover:text-stone-200 dark:hover:bg-stone-800 transition-opacity cursor-pointer shrink-0"
                         aria-label="Dismiss notification"
                         title="Dismiss"
                       >
@@ -767,6 +842,8 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
       </PopoverContent>
     </Popover>
   );
-};
+});
+
+NotificationsPopover.displayName = "NotificationsPopover";
 
 export default NotificationsPopover;

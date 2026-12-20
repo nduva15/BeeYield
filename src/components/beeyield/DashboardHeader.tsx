@@ -192,7 +192,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     };
   }, [effectiveUserId, userName]);
 
-  const handleRunBriefingNow = async () => {
+  const handleRunBriefingNow = React.useCallback(async () => {
     if (!effectiveUserId || runningBriefing) return;
     setRunningBriefing(true);
     try {
@@ -206,7 +206,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     } finally {
       setRunningBriefing(false);
     }
-  };
+  }, [effectiveUserId, runningBriefing, userName]);
 
 
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(() => {
