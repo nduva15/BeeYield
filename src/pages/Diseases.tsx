@@ -46,7 +46,7 @@ import { motion } from "framer-motion";
 import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
 import {
     FORM_CARD_CLASS,
     FORM_INPUT_CLASS,
@@ -94,7 +94,7 @@ const FIELD_INSPECTION_PHOTOS = [
     {
         src: "/images/diseases/hive-inspection-4.png",
         title: "Natural Honeycomb Integration",
-        subtitle: "Natural wax comb drawn seamlessly along frame proximity",
+        subtitle: "Natural wax comb drawn naturally along frame proximity",
         tag: "Biocompatible Design",
         detail: "Food-grade, non-reactive sensor housing preserves colony hygiene and propolis integrity."
     },
@@ -339,7 +339,7 @@ const Diseases = () => {
     const howItWorks = [
         {
             title: "Pheromone & Gas Signals",
-            description: "Apisense VitalSensor—deployed by BeeYield as part of our partnership—continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
+            description: "Apisense VitalSensor, deployed by BeeYield as part of our partnership, continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
             icon: <Thermometer className="h-7 w-7" />,
         },
         {
@@ -354,7 +354,7 @@ const Diseases = () => {
         },
         {
             title: "Ceba AI Analytics",
-            description: "Biological Intelligence combines in-hive signals, satellite data, frame inspection photos, and beekeeper notes into one clear view—detecting Foulbrood, Nosema, and Varroa early.",
+            description: "Biological Intelligence combines in-hive signals, satellite data, frame inspection photos, and beekeeper notes into one clear view, detecting Foulbrood, Nosema, and Varroa early.",
             icon: <Cpu className="h-7 w-7" />,
         },
     ];
@@ -362,7 +362,7 @@ const Diseases = () => {
     const pollinationAdvantages = [
         {
             title: "Strategic & Safe Hive Placement",
-            description: "By combining satellite data analysis and interactive risk maps, BeeYield gains a precise understanding of the environmental conditions surrounding each apiary. This enables field teams to place hives in locations with the lowest disease risk and highest forage potential — strengthening BeeYield's precision pollination model.",
+            description: "By combining satellite data analysis and interactive risk maps, BeeYield gains a precise understanding of the environmental conditions surrounding each apiary. This enables field teams to place hives in locations with the lowest disease risk and highest forage potential, strengthening BeeYield's precision pollination model.",
             icon: <MapPin className="h-7 w-7" />,
             badge: "Precision Placement",
         },
@@ -374,7 +374,7 @@ const Diseases = () => {
         },
         {
             title: "Instant Alerts & Actionable Guidance",
-            description: "BeeYield's apiary managers receive instant mobile notifications the moment a risk is detected. The BeeYield platform provides a clear diagnosis and actionable treatment recommendations — enabling rapid response against threats like Foulbrood, Nosema, or Varroa, protecting the entire apiary.",
+            description: "BeeYield's apiary managers receive instant mobile notifications the moment a risk is detected. The BeeYield platform provides a clear diagnosis and actionable treatment recommendations, enabling rapid response against threats like Foulbrood, Nosema, or Varroa and protecting the entire apiary.",
             icon: <BellRing className="h-7 w-7" />,
             badge: "Real-Time Response",
         }
@@ -402,7 +402,7 @@ const Diseases = () => {
         {
             feature: "Ceba AI Alerts & Guidance",
             technology: "Fuses in-hive signals, inspection photos, and beekeeper notes into clear diagnostics and treatment recommendations.",
-            benefit: "Tells field teams why, what happens next, and what to do—reducing chemical use and operational downtime.",
+            benefit: "Tells field teams why, what happens next, and what to do, reducing chemical use and operational downtime.",
             icon: <Target className="h-5 w-5" />,
         },
     ];
@@ -410,7 +410,7 @@ const Diseases = () => {
     const benefits = [
         {
             title: "Healthy Bees",
-            description: "Detect the earliest warning signs of colony stress through real-time gas and acoustic analysis — enabling intervention well before symptoms become visible to the naked eye.",
+            description: "Detect the earliest warning signs of colony stress through real-time gas and acoustic analysis, enabling intervention well before symptoms become visible to the naked eye.",
             icon: <HeartPulse className="h-7 w-7" />,
             accent: "bg-amber-500/10 text-amber-700",
         },
@@ -422,7 +422,7 @@ const Diseases = () => {
         },
         {
             title: "Knowledge & Guidance",
-            description: "Receive AI-generated treatment protocols and step-by-step response plans whenever a threat is identified — turning complex diagnostics into clear, actionable decisions.",
+            description: "Receive AI-generated treatment protocols and step-by-step response plans whenever a threat is identified, turning complex diagnostics into clear, actionable decisions.",
             icon: <BookOpen className="h-7 w-7" />,
             accent: "bg-violet-500/10 text-violet-600",
         },
@@ -434,19 +434,19 @@ const Diseases = () => {
         },
         {
             title: "Ease of Use",
-            description: "Compact, non-invasive sensors clip directly onto the frame — no wiring, no calibration, no disruption to the colony. Installation takes minutes, not hours.",
+            description: "Compact, non-invasive sensors clip directly onto the frame with no wiring, no calibration, and no disruption to the colony. Installation takes minutes, not hours.",
             icon: <Sparkles className="h-7 w-7" />,
             accent: "bg-amber-500/10 text-amber-600",
         },
         {
             title: "Scalability",
-            description: "A single LTE gateway supports up to 100 sensor devices within a 30-meter range. Whether managing 5 hives or 500, the system scales effortlessly with your operation.",
+            description: "A single LTE gateway supports up to 100 sensor devices within a 30-meter range. Whether managing 5 hives or 500, the system scales with your operation.",
             icon: <Expand className="h-7 w-7" />,
             accent: "bg-indigo-500/10 text-indigo-600",
         },
         {
             title: "Reduced Chemical Use",
-            description: "Pinpoint disease at its inception and apply targeted, minimal treatments instead of blanket chemical protocols — preserving the natural pollination ecosystem.",
+            description: "Pinpoint disease at its inception and apply targeted, minimal treatments instead of blanket chemical protocols, preserving the natural pollination ecosystem.",
             icon: <Leaf className="h-7 w-7" />,
             accent: "bg-lime-500/10 text-lime-600",
         },
@@ -459,25 +459,25 @@ const Diseases = () => {
     ];
 
     const aiCapabilities = [
-        "Disease detection — analysis of hive signals and data allows early identification of diseases and rapid response",
-        "Disease spread modeling — forecasts and risk maps",
-        "Advanced data analytics — uncovering patterns and anomalies",
-        "Action recommendations — suggestions regarding feeding, treatment, or honey harvesting",
-        "Summaries and reports — automatically generated overviews based on hive data and observations",
+        "Disease detection: analysis of hive signals and data allows early identification of diseases and rapid response",
+        "Disease spread modeling: forecasts and risk maps",
+        "Advanced data analytics: uncovering patterns and anomalies",
+        "Action recommendations: suggestions regarding feeding, treatment, or honey harvesting",
+        "Summaries and reports: automatically generated overviews based on hive data and observations",
     ];
 
-    const faqs = [
+    const pageFaqs: SEOFaqItem[] = [
         {
             question: "What is Apisense Biological Intelligence and how does BeeYield deploy it?",
             answer: "Biological Intelligence is Apisense's technology combining biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental data. As part of our partnership, BeeYield deploys Apisense sensors alongside Ceba AI across East African colonies to spot health risks before problems become visible."
         },
         {
             question: "What is the difference between Apisense VitalSensor and Ceba AI?",
-            answer: "Apisense VitalSensor—deployed in our hives through the BeeYield × Apisense partnership—is installed directly inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Ceba AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view—providing early disease risk detection and actionable recommendations."
+            answer: "Apisense VitalSensor, deployed in our hives through the BeeYield × Apisense partnership, sits inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Ceba AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view to provide early disease risk detection and actionable recommendations."
         },
         {
             question: "How accurate is BeeYield in detecting bee diseases and predicting spread?",
-            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
+            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats, including Foulbrood, Nosema, and Varroa, achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
         },
         {
             question: "How does BeeYield Colony Health Intelligence benefit precision pollination?",
@@ -485,7 +485,7 @@ const Diseases = () => {
         },
         {
             question: "Is the BeeYield monitoring system resistant to harsh weather conditions?",
-            answer: "When installed according to instructions, Apisense in-hive sensors deployed through BeeYield are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
+            answer: "When installed according to instructions, Apisense in-hive sensors deployed through BeeYield are engineered for demanding field environments and resist moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
         },
         {
             question: "Can I pilot BeeYield Colony Health in my apiary before full deployment?",
@@ -495,10 +495,22 @@ const Diseases = () => {
             question: "Why does the system combine in-hive signals with satellite data and inspection photos?",
             answer: "Every colony leaves traces of its condition in the air inside the hive (pheromone-related signals and VOCs), in its sound, on its brood frames, and in the surrounding environment. Combining in-hive sensors, frame inspection photos, beekeeper notes, and satellite-derived weather and forage data tells you why something is happening, what happens next, and what to do about it."
         },
+        {
+            question: "Why do Kenyan beekeepers lose 27.2% of colonies each season?",
+            answer: "Varroa mites, brood diseases (Foulbrood, Chalkbrood), safari ants, heat stress, and queen loss weaken colonies silently inside the hive, often weeks before a manual inspection catches the problem."
+        },
+        {
+            question: "How does BeeYield detect bee diseases early in the field?",
+            answer: "BeeYield combines 24/7 Apisense in-hive sensors (temperature, humidity, gas/VOCs, and sound), BeeVision smartphone photo screening, BeeSound acoustic checks, and COLOSS BEEBOOK 300-bee mite washes for early organic IPM action."
+        },
+        {
+            question: "Does BeeYield use harsh synthetic chemicals during honey flow?",
+            answer: "No. BeeYield follows honey-flow-safe organic IPM protocols (such as oxalic or formic acid or thymol only outside active supering, plus greased ant guards and comb rotation) to keep both bees and honey pure."
+        },
     ];
 
     return (
-        <BeeYieldPageShell className="bg-background text-foreground">
+        <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO
                 title="Bee Diseases, Varroa & Early Colony Health AI"
                 description="Spot Varroa mites, Foulbrood, Chalkbrood, Nosema, ants, and queen loss early using in-hive sensors, BeeVision AI, and organic IPM. Protect your hives."
@@ -509,29 +521,14 @@ const Diseases = () => {
                     { name: "Home", path: "/" },
                     { name: "Bee Diseases & Health", path: "/diseases" },
                 ]}
-                faqs={[
-                    {
-                        question: "Why do Kenyan beekeepers lose 27.2% of colonies each season?",
-                        answer: "Varroa mites, brood diseases (Foulbrood, Chalkbrood), safari ants, heat stress, and queen loss weaken colonies silently inside the hive—often weeks before a manual inspection catches the problem."
-                    },
-                    {
-                        question: "How does BeeYield detect bee diseases early?",
-                        answer: "BeeYield combines 24/7 Apisense in-hive sensors (temperature, humidity, gas/VOCs, sound), BeeVision smartphone photo screening, BeeSound acoustic checks, and COLOSS BEEBOOK 300-bee mite washes for early organic IPM action."
-                    },
-                    {
-                        question: "Does BeeYield use harsh synthetic chemicals during honey flow?",
-                        answer: "No. BeeYield follows honey-flow-safe organic IPM protocols (such as oxalic/formic acid or thymol only outside active supering, plus greased ant guards and comb rotation) to keep both bees and honey pure."
-                    }
-                ]}
+                faqs={pageFaqs}
             />
 
-            {/* ═══════════════════════════════════════════════════════════════
-                HERO SECTION — BeeYield Colony Health
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
+            {/* HERO SECTION: BeeYield Colony Health */}
+            <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 {/* Hero background image */}
                 <div className="absolute inset-0">
-                    <img src={HIVE_INSPECTION_1} alt="Live in-hive inspection" className="w-full h-full object-cover" />
+                    <img src={HIVE_INSPECTION_1} alt="BeeYield Apisense VitalSensor mounted inside a live honey bee hive frame during colony health inspection" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/82 to-white/95" />
                 </div>
                 <div className="container mx-auto px-4 relative z-10">
@@ -569,36 +566,36 @@ const Diseases = () => {
                             transition={{ delay: 0.2 }}
                             className="text-base md:text-xl text-muted-foreground leading-relaxed mb-10 max-w-3xl mx-auto"
                         >
-                            <strong className="text-neutral-900">BeeYield</strong> pairs in-hive sensors, phone photo &amp; sound AI, and local weather data so beekeepers catch Varroa mites, Foulbrood, Chalkbrood, and queen loss early—saving hives before harvest is lost.
+                            <strong className="text-neutral-900">BeeYield</strong> pairs in-hive sensors, phone photo &amp; sound AI, and local weather data so beekeepers catch Varroa mites, Foulbrood, Chalkbrood, and queen loss early, saving hives before harvest is lost.
                         </motion.p>
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.3 }}
-                            className="flex flex-col sm:flex-row flex-wrap gap-4 justify-center mb-12"
+                            className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center w-full sm:w-auto mb-12"
                         >
                             <Button
                                 size="lg"
-                                className="h-14 px-8 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/25"
+                                className="h-12 w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green text-white font-bold rounded-xl hover:bg-beeyield-green-dark transition-all shadow-md shadow-beeyield-green/20"
                                 onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Explore Bee Health Science <ArrowRight className="ml-2 h-4 w-4" />
+                                Explore Science <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
                                 variant="outline"
-                                className="h-14 px-8 border-emerald-200 bg-white/85 text-emerald-900 font-bold text-xs rounded-2xl hover:bg-emerald-50 transition-all backdrop-blur-sm"
+                                className="h-12 w-full sm:w-auto sm:min-w-[200px] border-emerald-200 bg-white/95 text-emerald-900 font-bold rounded-xl hover:bg-emerald-50 transition-all"
                                 onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                How Bee Health Works <ArrowRight className="ml-2 h-4 w-4" />
+                                How It Works <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
                                 variant="outline"
-                                className="h-14 px-8 border-neutral-200 bg-white/80 text-neutral-900 font-bold text-xs rounded-2xl hover:bg-neutral-50 transition-all backdrop-blur-sm"
+                                className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white/95 text-neutral-900 font-bold rounded-xl hover:bg-neutral-50 transition-all"
                                 onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Join 2026 Field Research
+                                Join 2026 Research
                             </Button>
                         </motion.div>
 
@@ -654,17 +651,17 @@ const Diseases = () => {
                                     <div className="flex items-center gap-3 mb-4">
                                         <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20" />
                                         <div className="h-0.5 w-10 bg-emerald-600" />
-                                        <span className="text-xs sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder & CEO</span>
+                                        <span className="text-xs sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder, Chief AI Officer & CEO</span>
                                     </div>
                                     <p className="text-neutral-900 text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
                                         “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
                                     </p>
                                     <div className="mt-4 flex items-center gap-3 pt-3 border-t border-neutral-200/60">
-                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
+                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
                                       <div>
                                         <div className="font-bold text-neutral-900 text-sm flex items-center gap-2">
                                           Timothy Nduva
-                                          <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder & CEO</span>
+                                          <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder, Chief AI Officer & CEO</span>
                                         </div>
                                         <div className="text-xs text-neutral-500 font-medium">BeeYield Colony Health & Disease Defense</div>
                                       </div>
@@ -689,7 +686,7 @@ const Diseases = () => {
                                     At <strong className="text-neutral-900">BeeYield</strong>, dependable crop pollination starts with healthy bees. Our work centers on keeping African honeybee colonies thriving so East African farms see stronger, more predictable harvests.
                                 </p>
                                 <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries — 20 in-hive IoT devices, 1 in-land IoT device, and 2 precision hive scales tested daily in real tropical orchard conditions.
+                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries: 20 in-hive IoT devices, 1 in-land IoT device, and 2 precision hive scales tested daily in real tropical orchard conditions.
                                 </p>
                                 <p className="text-base text-neutral-600 leading-relaxed font-medium">
                                     By uniting internal hive scent and gas readings, colony acoustics, comb inspection photos, and satellite weather context inside Ceba AI, field crews can spot hidden stress long before an outbreak spreads across the yard.
@@ -718,7 +715,14 @@ const Diseases = () => {
                             </div>
 
                             <div className="pt-2">
-                                <button type="button" onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg">Request Field Deployment <ArrowRight className="w-4 h-4" /></button>
+                                <Button
+                                    type="button"
+                                    size="lg"
+                                    onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
+                                    className="h-12 w-full sm:w-auto sm:min-w-[220px] rounded-xl bg-beeyield-green text-white hover:bg-beeyield-green-dark font-bold shadow-md"
+                                >
+                                    Request Field Deployment <ArrowRight className="ml-2 w-4 h-4" />
+                                </Button>
                             </div>
                         </div>
                     </div>
@@ -747,14 +751,14 @@ const Diseases = () => {
                         <div className="flex items-center justify-center gap-4">
                             <img
                                 src={TIMOTHY_PHOTO}
-                                alt="Timothy Nduva"
+                                alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield in Kenya"
                                 className="w-14 h-14 rounded-full object-cover border-2 border-beeyield-green shadow-xl"
                             />
                             <div className="text-left">
                                 <div className="font-bold text-neutral-900 text-base sm:text-lg flex items-center gap-2">
                                     Timothy Nduva
                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Founder & CEO
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Founder, Chief AI Officer & CEO
                                     </span>
                                 </div>
                                 <div className="text-xs sm:text-sm text-neutral-500 font-medium">
@@ -767,12 +771,10 @@ const Diseases = () => {
             </section>
 
             {/* ── 2. THE PROBLEM ───────────────────────────────────────────── */}
-            {/* ═══════════════════════════════════════════════════════════════
-                THE PROBLEM - COLONY LOSSES IN KENYA, EAST AFRICA & AFRICA
-            ═══════════════════════════════════════════════════════════════ */}
-            <section id="problem" className="py-24 bg-[#FAFAF8] relative overflow-hidden border-y border-neutral-200/80">
+            {/* THE PROBLEM: COLONY LOSSES IN KENYA, EAST AFRICA & AFRICA */}
+            <section id="problem" className="py-16 sm:py-24 bg-[#FAFAF8] relative overflow-hidden border-y border-neutral-200/80">
                 <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-16 max-w-3xl mx-auto">
+                    <div className="text-center mb-12 sm:mb-16 max-w-3xl mx-auto">
                         <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 mb-4 px-5 py-2 font-semibold text-xs uppercase tracking-wider rounded-full">
                             The Problem
                         </Badge>
@@ -781,18 +783,18 @@ const Diseases = () => {
                         </h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto rounded-full" />
                     </div>
-                    <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-16">
+                    <div className="grid md:grid-cols-3 gap-6 sm:gap-8 max-w-6xl mx-auto mb-12 sm:mb-16">
                         {[
                             {
                                 region: "Kenya",
                                 figure: "27.2%",
-                                label: "of managed colonies lost in a single active season - the highest of the countries surveyed.",
+                                label: "of managed colonies lost in a single active season, the highest of the countries surveyed.",
                                 source: "icipe-led survey, 2023/24 season (Cameroon, Ethiopia & Kenya)",
                             },
                             {
                                 region: "East Africa",
                                 figure: "Up to 66.4%",
-                                label: "colony losses recorded in parts of Ethiopia, against 24.1% in Oromia - showing how severe regional losses can be.",
+                                label: "colony losses recorded in parts of Ethiopia, against 24.1% in Oromia, showing how severe regional losses can be.",
                                 source: "COLOSS-based colony loss survey, Ethiopia (MDPI Insects)",
                             },
                             {
@@ -848,13 +850,11 @@ const Diseases = () => {
             </section>
 
             {/* ── 3. THE SOLUTION ───────────────────────────────────────────── */}
-      {/* ═══════════════════════════════════════════════════════════════
-          TURNING NATURE INTO INTELLIGENCE — BIOLOGICAL INTELLIGENCE FOUNDATION
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-24 bg-white relative overflow-hidden border-b border-neutral-100">
+          {/* TURNING NATURE INTO INTELLIGENCE: BIOLOGICAL INTELLIGENCE FOUNDATION */}
+      <section className="py-16 sm:py-24 bg-white relative overflow-hidden border-b border-neutral-100">
           <div className="container mx-auto px-4 relative z-10">
-              <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 max-w-6xl mx-auto mb-16 items-stretch">
-                  {/* Left Column — Resilient Agriculture Starts With Healthier Bees */}
+              <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 max-w-6xl mx-auto mb-16 items-stretch">
+                  {/* Left Column: Resilient Agriculture Starts With Healthier Bees */}
                   <motion.div 
                       initial={{ opacity: 0, y: 20 }}
                       whileInView={{ opacity: 1, y: 0 }}
@@ -868,18 +868,18 @@ const Diseases = () => {
                         The future of resilient agriculture starts with{" "}
                         <span className="text-beeyield-green">healthier bees.</span>
                       </h2>
-                      <p className="text-lg text-muted-foreground leading-relaxed pt-2">
-                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">Apisense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. Together, we bring Apisense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive data into timely action for bees.
+                      <p className="text-base sm:text-lg text-muted-foreground leading-relaxed pt-2">
+                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">Apisense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day, from protecting colony health to understanding what is happening deep inside the hive. Together, we bring Apisense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive data into timely action for bees.
                       </p>
-                      <p className="text-lg text-muted-foreground leading-relaxed">
+                      <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                         This helps beekeepers and pollination teams understand what is happening earlier, detect risks before problems become visible, and make better-informed decisions.
                       </p>
-                      <p className="text-lg text-muted-foreground leading-relaxed">
+                      <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                         Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Through our partnership with Apisense, BeeYield deploys this technology to both <strong className="text-neutral-900">understand colony health</strong> and <strong className="text-neutral-900">measure pollination performance</strong>.
                       </p>
                   </motion.div>
  
-                  {/* Right Column — Biological Intelligence Foundation */}
+                  {/* Right Column: Biological Intelligence Foundation */}
                   <motion.div 
                       initial={{ opacity: 0, y: 20 }}
                       whileInView={{ opacity: 1, y: 0 }}
@@ -916,8 +916,8 @@ const Diseases = () => {
                   </motion.div>
               </div>
 
-              {/* FROM INTELLIGENCE TO IMPACT — TWO APPLICATIONS */}
-              <div className="max-w-6xl mx-auto mb-20">
+              {/* FROM INTELLIGENCE TO IMPACT: TWO APPLICATIONS */}
+              <div className="max-w-6xl mx-auto mb-12 sm:mb-20">
                   <div className="text-center mb-10">
                       <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider mb-3">
                           From Intelligence to Impact
@@ -926,12 +926,12 @@ const Diseases = () => {
                           Two Real-World Applications Built on <span className="text-beeyield-green">Biological Intelligence</span>
                       </h3>
                   </div>
-                  <div className="grid md:grid-cols-2 gap-8">
+                  <div className="grid md:grid-cols-2 gap-6 sm:gap-8">
                       <motion.div
                           initial={{ opacity: 0, y: 20 }}
                           whileInView={{ opacity: 1, y: 0 }}
                           viewport={{ once: true }}
-                          className="bg-gradient-to-br from-emerald-50/80 via-white to-white p-8 sm:p-10 rounded-[2.25rem] border border-emerald-200/70 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between gap-6"
+                          className="bg-gradient-to-br from-emerald-50/80 via-white to-white p-6 sm:p-10 rounded-[2rem] border border-emerald-200/70 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between gap-6"
                       >
                           <div className="space-y-4">
                               <div className="flex items-center justify-between gap-3">
@@ -942,7 +942,7 @@ const Diseases = () => {
                               </div>
                               <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Colony Health Intelligence</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Through our official partnership with <strong className="text-neutral-900">Apisense</strong>, in-hive VitalSensor IoT devices monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
+                                  Through our official partnership with <strong className="text-neutral-900">Apisense</strong>, in-hive VitalSensor IoT devices monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock, flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
                               </p>
                           </div>
                           <div>
@@ -960,7 +960,7 @@ const Diseases = () => {
                           whileInView={{ opacity: 1, y: 0 }}
                           viewport={{ once: true }}
                           transition={{ delay: 0.1 }}
-                          className="bg-gradient-to-br from-amber-50/70 via-white to-white p-8 sm:p-10 rounded-[2.25rem] border border-amber-200/70 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between gap-6"
+                          className="bg-gradient-to-br from-amber-50/70 via-white to-white p-6 sm:p-10 rounded-[2rem] border border-amber-200/70 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between gap-6"
                       >
                           <div className="space-y-4">
                               <div className="flex items-center justify-between gap-3">
@@ -971,7 +971,7 @@ const Diseases = () => {
                               </div>
                               <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">In-Land Pollination (PLIP)</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  BeeYield&apos;s in-land <strong className="text-neutral-900">PLIP</strong> platform measures real-time bee foraging activity in partner orchards alongside bloom timing and local weather &mdash; connecting strong colonies to stronger harvests.
+                                  BeeYield&apos;s in-land <strong className="text-neutral-900">PLIP</strong> platform measures real-time bee foraging activity in partner orchards alongside bloom timing and local weather, connecting strong colonies to stronger harvests.
                               </p>
                           </div>
                           <div>
@@ -988,9 +988,7 @@ const Diseases = () => {
           </div>
       </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                COLONY HEALTH OVERVIEW — VITALSENSOR & CEBA AI (REAL FIELD MEDIA)
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* COLONY HEALTH OVERVIEW: VITALSENSOR & CEBA AI (REAL FIELD MEDIA) */}
             <section id="vitalsensor-overview" className="py-20 bg-[#FAFAF8] border-b border-neutral-200/80 relative overflow-hidden">
                 <div className="container mx-auto px-4 max-w-6xl relative z-10">
                     <div className="grid lg:grid-cols-12 gap-8 items-stretch">
@@ -1066,41 +1064,41 @@ const Diseases = () => {
                             </div>
 
                             {/* Real BeeYield Field Device Photo */}
-                            <div className="relative rounded-2xl overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[240px]">
-                                <img
-                                    src={REAL_DEVICE_FIELD_PHOTO}
-                                    alt="Real in-hive VitalSensor device deployed inside a live Kenyan bee colony in BeeYield's apiary"
-                                    className="w-full h-full object-cover object-center"
-                                />
-                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5">
-                                    <p className="text-xs font-semibold text-white/95 leading-relaxed">
-                                        Real BeeYield field deployment — in-hive VitalSensor monitoring an active African honeybee colony without disturbance.
-                                    </p>
+                            <figure className="rounded-2xl overflow-hidden border border-neutral-200/80 shadow-md bg-white flex flex-col flex-1">
+                                <div className="flex-1 min-h-[220px] overflow-hidden bg-neutral-100">
+                                    <img
+                                        src={REAL_DEVICE_FIELD_PHOTO}
+                                        alt="Real in-hive VitalSensor device deployed inside a live Kenyan bee colony in BeeYield's apiary"
+                                        className="w-full h-full object-cover object-center"
+                                    />
                                 </div>
-                            </div>
+                                <figcaption className="bg-white border-t border-neutral-200/80 p-4">
+                                    <p className="text-xs sm:text-sm font-medium text-neutral-700 leading-relaxed">
+                                        Real BeeYield field deployment: in-hive VitalSensor monitoring an active African honeybee colony without disturbance.
+                                    </p>
+                                </figcaption>
+                            </figure>
                         </motion.div>
                     </div>
                 </div>
             </section>
 
-{/* ═══════════════════════════════════════════════════════════════
-                HOW BEEYIELD BEE HEALTH WORKS
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
+            {/* HOW BEEYIELD BEE HEALTH WORKS */}
+            <section className="py-16 sm:py-24 bg-neutral-50/50 border-y border-neutral-100 relative">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-24">
+                    <div className="text-center mb-12 sm:mb-16">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             BeeYield Colony Health Stack
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            BeeYield connects living bee colonies with real-time biological sensing, satellite data, and Ceba AI—turning unseen hive signals into timely colony protection.
+                            BeeYield connects living bee colonies with real-time biological sensing, satellite data, and Ceba AI, turning unseen hive signals into timely colony protection.
                         </p>
                     </div>
 
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
                         {howItWorks.map((item, index) => (
                             <motion.div
                                 key={index}
@@ -1108,12 +1106,12 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="bg-white p-12 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
+                                className="bg-white p-6 sm:p-8 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
                             >
-                                <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
+                                <div className="mb-6 inline-flex items-center justify-center p-4 bg-neutral-50 rounded-2xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                                     {item.icon}
                                 </div>
-                                <h3 className="text-xl font-bold text-neutral-900 mb-5 tracking-tight">{item.title}</h3>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-3 tracking-tight">{item.title}</h3>
                                 <p className="text-sm text-muted-foreground leading-relaxed">
                                     {item.description}
                                 </p>
@@ -1123,12 +1121,10 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ─────────────────────────────────────────────────────────────
-                HOW MUCH YOU SHOULD LOVE BEES • HIVE HEALTH & MONITORING SHOWCASE
-            ───────────────────────────────────────────────────────────── */}
-            <section className="py-24 bg-white border-b border-neutral-100">
+            {/* HOW MUCH YOU SHOULD LOVE BEES • HIVE HEALTH & MONITORING SHOWCASE */}
+            <section className="py-16 sm:py-24 bg-white border-b border-neutral-100">
                 <div className="container mx-auto px-4 max-w-6xl">
-                    <div className="text-center max-w-3xl mx-auto mb-14">
+                    <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14">
                         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-300 text-amber-700 text-xs font-bold uppercase tracking-wider mb-4">
                             <HeartPulse className="w-3.5 h-3.5 text-amber-600" />
                             Colony Devotion & Care
@@ -1136,8 +1132,8 @@ const Diseases = () => {
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
                             How Much You Should <span className="text-beeyield-green">Love Bees</span>
                         </h2>
-                        <p className="text-lg text-muted-foreground leading-relaxed">
-                            True devotion to honeybee survival means round-the-clock stewardship. Our Hive Health & Colony Monitoring system provides full-spectrum diagnostic visibility &mdash; tracking brood temperatures, internal humidity, colony weight, acoustic disease markers, and Asian hornet threats in real time.
+                        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                            True devotion to honeybee survival means round-the-clock stewardship. Our Hive Health & Colony Monitoring system provides full-spectrum diagnostic visibility, tracking brood temperatures, internal humidity, colony weight, acoustic disease markers, and Asian hornet threats in real time.
                         </p>
                     </div>
 
@@ -1237,9 +1233,7 @@ const Diseases = () => {
 
             {/* Real BeeYield Field Media: In-Hive Disease Sensors, Gateways & Protected Farms */}
       
-            {/* ═══════════════════════════════════════════════════════════════
-                AI CAPABILITIES — What the Algorithms Do
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* AI CAPABILITIES: What the Algorithms Do */}
             <section className="py-24 bg-white border-b border-neutral-100">
                 <div className="container mx-auto px-4">
                     <div className="grid lg:grid-cols-2 gap-20 items-center max-w-6xl mx-auto">
@@ -1349,9 +1343,7 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                SATELLITE DATA MONITORING — Split Layout
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* SATELLITE DATA MONITORING: Split Layout */}
             <section className="py-32 bg-neutral-50 relative overflow-hidden border-b border-neutral-200">
                 <div className="absolute top-0 right-0 w-1/3 h-full bg-beeyield-green/[0.03] -skew-x-12 translate-x-20 pointer-events-none" />
                 
@@ -1400,9 +1392,10 @@ const Diseases = () => {
                                 transition={{ duration: 0.6 }}
                                 className="relative rounded-2xl overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.15)] border-8 border-white bg-neutral-200 h-full w-full group isolate"
                             >
-                                <MapContainer 
-                                    center={[-2.4167, 37.9667]} 
-                                    zoom={12} 
+                                <MapContainer
+                                    preferCanvas
+                                    center={[-2.4167, 37.9667]}
+                                    zoom={12}
                                     scrollWheelZoom={false}
                                     style={{ height: '100%', width: '100%', zIndex: 1 }}
                                     zoomControl={false}
@@ -1410,6 +1403,9 @@ const Diseases = () => {
                                     <TileLayer
                                         attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
                                         url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+                                        updateWhenZooming={false}
+                                        updateWhenIdle={true}
+                                        keepBuffer={2}
                                     />
                                     
                                     {/* Central Heat Zone indicating cluster coverage */}
@@ -1523,9 +1519,7 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                ADVANTAGE TABLE — BeeYield Colony Health
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* ADVANTAGE TABLE: BeeYield Colony Health */}
             <section className="py-24 bg-[#FAFAF8] text-neutral-900 border-b border-neutral-200/80 relative overflow-hidden">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-5 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
@@ -1569,12 +1563,10 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                BENEFITS GRID — 8 Benefits
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50/50 border-b border-neutral-100">
+            {/* BENEFITS GRID: 8 Benefits */}
+            <section className="py-16 sm:py-24 bg-neutral-50/50 border-b border-neutral-100">
                 <div className="container mx-auto px-4">
-                    <div className="text-center mb-24">
+                    <div className="text-center mb-12 sm:mb-16">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Operational Benefits
                         </Badge>
@@ -1614,27 +1606,25 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                FAQ + CONTACT
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 lg:py-48 bg-neutral-50 border-t border-neutral-100 relative overflow-hidden">
+            {/* FAQ + CONTACT */}
+            <section id="faq" className="py-16 sm:py-24 lg:py-32 bg-neutral-50 border-t border-neutral-100 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-1/3 h-full bg-beeyield-green/[0.01] -skew-x-12 translate-x-32 pointer-events-none" />
                 <div className="container mx-auto px-4">
-                    <div className="grid lg:grid-cols-2 gap-32 items-start">
+                    <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
 
                         {/* FAQ */}
                         <div>
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-xs rounded-full">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                                 Questions & Answers
                             </Badge>
-                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-10">We Answer Your Questions</h2>
+                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-8">We Answer Your Questions</h2>
                             <Accordion type="single" collapsible className="w-full space-y-3">
-                                {faqs.map((faq, index) => (
-                                    <AccordionItem key={index} value={`item-${index}`} className="border border-neutral-100 rounded-2xl px-6 overflow-hidden bg-white shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
-                                        <AccordionTrigger className="text-left font-bold text-[15px] text-neutral-900 py-5 hover:no-underline">
+                                {pageFaqs.map((faq, index) => (
+                                    <AccordionItem key={index} value={`item-${index}`} className="border border-neutral-100 rounded-2xl px-5 sm:px-6 overflow-hidden bg-white shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
+                                        <AccordionTrigger className="text-left font-bold text-sm sm:text-[15px] text-neutral-900 py-4 sm:py-5 hover:no-underline">
                                             {faq.question}
                                         </AccordionTrigger>
-                                        <AccordionContent className="text-neutral-500 leading-relaxed font-medium pb-5">
+                                        <AccordionContent className="text-neutral-600 leading-relaxed font-medium text-sm pb-5">
                                             {faq.answer}
                                         </AccordionContent>
                                     </AccordionItem>

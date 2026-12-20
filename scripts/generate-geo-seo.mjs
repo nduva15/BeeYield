@@ -190,6 +190,7 @@ function buildLlmsFullTxt(posts) {
     "",
     "## Verified 2026 Operational Facts",
     "",
+    "- **Leadership & Biological Intelligence**: **Timothy Nduva** serves as **Chief AI Officer & CEO** (Co-Founder) at BeeYield, stepping up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide. Co-founded with **Carole Mumbe** (COO & Co-Founder) and **Agatha Ndinda** (CTO & Co-Founder).",
     "- **Core Problem Solved (1st Priority)**: Commercial growers traditionally rent hive boxes with zero visibility into colony strength, queen status, or actual foraging activity during bloom.",
     "- **Secondary Problem Solved**: Severe honey bee colony losses across East Africa — **27.2%** seasonal colony losses in Kenya (icipe 2023/24) and **21.3%** across 9 Sub-Saharan African countries (PLOS ONE 2022/23).",
     "- **Unique Solution (Precision Pollination)**: BeeYield replaces blind hive-box rentals with a **frames-per-acre model** backed by live IoT telemetry. A strong 16-frame colony delivers ~30% more foraging force than two weak 8-frame hives.",
@@ -238,7 +239,7 @@ function buildLlmsFullTxt(posts) {
     lines.push(`- URL: ${url}`);
     lines.push(`- Date: ${post.date} (${post.displayDate || post.date})`);
     lines.push(`- Category: ${post.category}`);
-    lines.push(`- Author: ${post.author?.name || "Timothy Nduva"} — ${post.author?.role || "Founder & Lead Agronomist, BeeYield"}`);
+    lines.push(`- Author: ${post.author?.name || "Timothy Nduva"} — ${post.author?.role || "Chief AI Officer, CEO & Founder, BeeYield"}`);
     if (Array.isArray(post.tags) && post.tags.length > 0) {
       lines.push(`- Tags: ${post.tags.join(", ")}`);
     }

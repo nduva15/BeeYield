@@ -11,7 +11,7 @@ export interface CropPseoPage {
   cropName: string;
   /** Base title <= 48 chars so `${title} | BeeYield` fits within 60 chars. */
   title: string;
-  /** Meta description targeting 145–158 chars. */
+  /** Meta description targeting 145 to 158 chars. */
   metaDescription: string;
   beeDependence: string;
   dependencyPercent: number;
@@ -55,11 +55,11 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Mangoes",
     title: "Mango Pollination Guide: Hives & FPA",
     metaDescription:
-      "Commercial mango pollination guide for Kenya: 2–4 strong hives/acre, 24 target FPA, bloom timing, county suitability & pesticide safety from BeeYield.",
-    bloomWindowKenya: "August – October (Eastern & Rift Valley main bloom; minor bloom January – February)",
+      "Commercial mango pollination guide for Kenya: 2 to 4 strong hives/acre, 24 target FPA, bloom timing, county suitability & pesticide safety from BeeYield.",
+    bloomWindowKenya: "August to October (Eastern & Rift Valley main bloom; minor bloom January to February)",
     kenyaCounties: ["Makueni", "Machakos", "Kitui", "Meru", "Embu", "Kilifi"],
     aeoAnswer:
-      "Mango orchards in Kenya need 2 to 4 strong honey bee hives per acre, targeting 24 Frames Per Acre (FPA) to support over 90% bee-dependent panicles. Deliver colonies at 10–15% open panicles so foragers lock onto Apple, Ngowe, and Kent blossoms before competing weeds attract them away.",
+      "Mango orchards in Kenya need 2 to 4 strong honey bee hives per acre, targeting 24 Frames Per Acre (FPA) to support over 90% bee-dependent panicles. Deliver colonies at 10 to 15% open panicles so foragers lock onto Apple, Ngowe, and Kent blossoms before competing weeds attract them away.",
     pesticideChecklist: [
       "Complete all foliar insecticides and broad-spectrum sprays at least 10 days before hives arrive.",
       "Never apply neonicotinoids or pyrethroids while mango panicles are open during peak foraging.",
@@ -75,12 +75,12 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Frames-Per-Acre Allocation",
         description:
-          "Stage graded Langstroth colonies at 2–4 hives/acre (24 target FPA) and place pallets on shaded, level ground along perimeter drives.",
+          "Stage graded Langstroth colonies at 2 to 4 hives/acre (24 target FPA) and place pallets on shaded, level ground along perimeter drives.",
       },
       {
         title: "Peak Bloom Sensor Monitoring",
         description:
-          "Deploy colonies at 10–15% open bloom and track acoustic foraging activity, hive weight, and ambient temperature in real time.",
+          "Deploy colonies at 10 to 15% open bloom and track acoustic foraging activity, hive weight, and ambient temperature in real time.",
       },
       {
         title: "Petal-Drop Retrieval & Report",
@@ -99,7 +99,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "When is the best time to introduce hives into flowering mangoes?",
         answer:
-          "Introduce colonies when 10–15% of mango panicles have opened. Placing hives too early diverts bees to weeds, while late placement misses peak receptive hermaphrodite flowers.",
+          "Introduce colonies when 10 to 15% of mango panicles have opened. Placing hives too early diverts bees to weeds, while late placement misses peak receptive hermaphrodite flowers.",
       },
       {
         question: "How much yield increase can managed pollination deliver on mangoes?",
@@ -119,13 +119,13 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Avocados",
     title: "Avocado Pollination Guide: Hives & FPA",
     metaDescription:
-      "Hass and Fuerte avocado pollination guide for Kenya: 2–4 hives/acre, 32 target FPA, Type A/B bloom sync, county fit & bee-safe sprays with BeeYield.",
-    bloomWindowKenya: "August – November (main highlands bloom) & February – April (secondary flush)",
+      "Hass and Fuerte avocado pollination guide for Kenya: 2 to 4 hives/acre, 32 target FPA, Type A/B bloom sync, county fit & bee-safe sprays with BeeYield.",
+    bloomWindowKenya: "August to November (main highlands bloom) & February to April (secondary flush)",
     kenyaCounties: ["Murang'a", "Kiambu", "Nyeri", "Meru", "Embu", "Nakuru"],
     aeoAnswer:
       "Avocado orchards need 2 to 4 strong beehives per acre, delivering 32 target Frames Per Acre (FPA) to match rapid daily Type A and Type B flower openings. Adequate bee density prevents seedless 'cukes,' maximizes cross-pollination between Hass and Fuerte rows, and secures export-standard fruit sizing.",
     pesticideChecklist: [
-      "Halt broad-spectrum insecticide applications 10–14 days before introducing pollinator hives.",
+      "Halt broad-spectrum insecticide applications 10 to 14 days before introducing pollinator hives.",
       "Eliminate bee-attractive flowering weeds on orchard floors prior to bloom so bees focus on avocado canopy.",
       "Notify the BeeYield apiary manager 48 hours ahead of any emergency foliar spray or micronutrient mist.",
       "Restrict permitted non-insecticidal sprays strictly to late evening after foraging flight ceases.",
@@ -139,7 +139,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "High-Density FPA Staging",
         description:
-          "Position 2–4 graded colonies per acre (32 target FPA) in sunlit morning clearings to stimulate early flight when flowers open.",
+          "Position 2 to 4 graded colonies per acre (32 target FPA) in sunlit morning clearings to stimulate early flight when flowers open.",
       },
       {
         title: "Dichogamous Flight Tracking",
@@ -183,13 +183,13 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Citrus & Oranges",
     title: "Citrus & Orange Pollination Guide",
     metaDescription:
-      "Citrus and orange pollination guide for Kenya: 2–3.5 hives/acre, 22 target FPA, Brix & fruit-size gains, county fit & spray safety with BeeYield.",
-    bloomWindowKenya: "August – October & February – April (bimodal flowering across irrigated groves)",
+      "Citrus and orange pollination guide for Kenya: 2 to 3.5 hives/acre, 22 target FPA, Brix & fruit-size gains, county fit & spray safety with BeeYield.",
+    bloomWindowKenya: "August to October & February to April (bimodal flowering across irrigated groves)",
     kenyaCounties: ["Makueni", "Machakos", "Kitui", "Kilifi", "Kwale", "Embu"],
     aeoAnswer:
       "Commercial citrus and orange groves need 2 to 3.5 strong beehives per acre, targeting 22 Frames Per Acre (FPA) to saturate blossom rows during peak flowering. Strong honey bee foraging improves cross-pollination, boosts fruit diameter, balances rind consistency, and increases juice sweetness (Brix) across local and export markets.",
     pesticideChecklist: [
-      "Suspend foliar insecticides targeting citrus psyllid or aphids at least 7–10 days before hive arrival.",
+      "Suspend foliar insecticides targeting citrus psyllid or aphids at least 7 to 10 days before hive arrival.",
       "Do not spray systemic neonicotinoids through drip irrigation during flowering or immediate pre-bloom.",
       "Conduct weed management and canopy pruning before hives are staged to keep bees undisturbed.",
       "Keep all night-time nutritional foliar applications free of organophosphates and synthetic pyrethroids.",
@@ -203,7 +203,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Calibrated Colony Placement",
         description:
-          "Distribute 2–3.5 hives/acre (22 target FPA) in staggered clusters facing morning sun for rapid nectar foraging.",
+          "Distribute 2 to 3.5 hives/acre (22 target FPA) in staggered clusters facing morning sun for rapid nectar foraging.",
       },
       {
         title: "Nectar Flow & Flight Monitoring",
@@ -222,7 +222,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "How many beehives per acre do oranges and citrus need?",
         answer:
-          "Oranges and mixed citrus orchards need 2 to 3.5 strong beehives per acre (with up to 4 hives/acre in heavy-canopy orange blocks), targeting 20–22 Frames Per Acre.",
+          "Oranges and mixed citrus orchards need 2 to 3.5 strong beehives per acre (with up to 4 hives/acre in heavy-canopy orange blocks), targeting 20 to 22 Frames Per Acre.",
       },
       {
         question: "Do self-fertile citrus varieties still benefit from honey bees?",
@@ -237,7 +237,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "How do I protect bees while managing citrus greening vectors?",
         answer:
-          "Schedule vector-control sprays outside the flowering window and halt hive-hazardous insecticides 7–10 days before colonies arrive until they exit at petal fall.",
+          "Schedule vector-control sprays outside the flowering window and halt hive-hazardous insecticides 7 to 10 days before colonies arrive until they exit at petal fall.",
       },
     ],
   },
@@ -247,11 +247,11 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Sunflower",
     title: "Sunflower Pollination Guide: Hives & FPA",
     metaDescription:
-      "Commercial sunflower pollination guide for Kenya: 1.5–3 hives/acre, 16 target FPA, hybrid seed fill, oil-yield gains & bee safety from BeeYield.",
-    bloomWindowKenya: "May – July (long rains crop) & November – January (short rains / irrigated)",
+      "Commercial sunflower pollination guide for Kenya: 1.5 to 3 hives/acre, 16 target FPA, hybrid seed fill, oil-yield gains & bee safety from BeeYield.",
+    bloomWindowKenya: "May to July (long rains crop) & November to January (short rains / irrigated)",
     kenyaCounties: ["Kitui", "Makueni", "Machakos", "Nakuru", "Laikipia", "Meru"],
     aeoAnswer:
-      "Sunflower fields require 1.5 to 3 strong beehives per acre, targeting 16 Frames Per Acre (FPA) to achieve complete cross-row pollination across disk florets. Because commercial hybrid oilseed sunflowers are nearly 100% bee-dependent, well-timed colonies placed at 10–20% head opening can double oil yield per acre.",
+      "Sunflower fields require 1.5 to 3 strong beehives per acre, targeting 16 Frames Per Acre (FPA) to achieve complete cross-row pollination across disk florets. Because commercial hybrid oilseed sunflowers are nearly 100% bee-dependent, well-timed colonies placed at 10 to 20% head opening can double oil yield per acre.",
     pesticideChecklist: [
       "Complete pre-bloom bollworm or cutworm treatments before sunflower heads begin opening.",
       "Avoid dust formulations and micro-encapsulated insecticides near blooming heads at all times.",
@@ -267,7 +267,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Perimeter & Lane Distribution",
         description:
-          "Place 1.5–3 hives/acre (16 target FPA) in spaced groups every 150–200 m so bees cover central heads uniformly.",
+          "Place 1.5 to 3 hives/acre (16 target FPA) in spaced groups every 150 to 200 m so bees cover central heads uniformly.",
       },
       {
         title: "Disk-Floret Foraging Telemetry",
@@ -296,7 +296,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "When should hives be moved onto sunflower farms?",
         answer:
-          "Deliver hives at 10–20% open flower heads so bees establish strong foraging fidelity as successive rings of disk florets shed pollen.",
+          "Deliver hives at 10 to 20% open flower heads so bees establish strong foraging fidelity as successive rings of disk florets shed pollen.",
       },
       {
         question: "Are sunflower farms suited to arid and semi-arid Kenyan counties?",
@@ -311,8 +311,8 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Maize",
     title: "Maize Intercrop Pollination Guide",
     metaDescription:
-      "Maize intercrop pollination guide for Kenya: 1–2 hives/acre, 8 target FPA, tassel pollen scavenging, companion vegetable boosts & spray safety.",
-    bloomWindowKenya: "May – June (long rains tasseling) & November – December (short rains tasseling)",
+      "Maize intercrop pollination guide for Kenya: 1 to 2 hives/acre, 8 target FPA, tassel pollen scavenging, companion vegetable boosts & spray safety.",
+    bloomWindowKenya: "May to June (long rains tasseling) & November to December (short rains tasseling)",
     kenyaCounties: ["Makueni", "Machakos", "Trans Nzoia", "Uasin Gishu", "Nakuru", "Meru"],
     aeoAnswer:
       "While maize is primarily wind-pollinated, maize intercropped with beans, pumpkins, or vegetables benefits from 1 to 2 strong beehives per acre (8 target FPA). Supplemental pollen scavenging supports kernel filling under humid morning conditions and drives major yield gains across flowering companion crops.",
@@ -331,7 +331,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Edge-Row Colony Staging",
         description:
-          "Place 1–2 strong colonies/acre (8 target FPA) along shaded farm borders away from heavy tractor lanes.",
+          "Place 1 to 2 strong colonies/acre (8 target FPA) along shaded farm borders away from heavy tractor lanes.",
       },
       {
         title: "Tasseling & Companion Tracking",
@@ -375,14 +375,14 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Beans",
     title: "Bean Pollination Guide: Hives & FPA",
     metaDescription:
-      "Commercial bean pollination guide for Kenya: 1–2 hives/acre, 12 target FPA, pod-fill gains, French & dry bean bloom timing & spray safety with BeeYield.",
-    bloomWindowKenya: "April – June (long rains flowering) & October – December (short rains flowering)",
+      "Commercial bean pollination guide for Kenya: 1 to 2 hives/acre, 12 target FPA, pod-fill gains, French & dry bean bloom timing & spray safety with BeeYield.",
+    bloomWindowKenya: "April to June (long rains flowering) & October to December (short rains flowering)",
     kenyaCounties: ["Machakos", "Makueni", "Meru", "Kirinyaga", "Nakuru", "Laikipia"],
     aeoAnswer:
       "Bean fields in Kenya need 1 to 2 strong beehives per acre, targeting 12 Frames Per Acre (FPA) to stimulate flower tripping and complete fertilization. Whether growing French beans for export or dry common beans for seed, managed honey bees increase pod count per plant, uniform pod fill, and seed viability.",
     pesticideChecklist: [
       "Complete bean fly and thrips treatments before first blossoms open across the crop canopy.",
-      "Prohibit broad-spectrum foliar insecticides during peak morning flower-tripping hours (07:00–13:00).",
+      "Prohibit broad-spectrum foliar insecticides during peak morning flower-tripping hours (07:00 to 13:00).",
       "Select bee-compatible biopesticides when managing pod borers and apply exclusively after dusk.",
       "Confirm safe buffer distances from adjacent sprayed horticultural plots before hive delivery.",
     ],
@@ -395,7 +395,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Staged Field Placement",
         description:
-          "Install 1–2 hives/acre (12 target FPA) on raised stands along windbreaks at 5–10% initial flowering.",
+          "Install 1 to 2 hives/acre (12 target FPA) on raised stands along windbreaks at 5 to 10% initial flowering.",
       },
       {
         title: "Flower-Tripping Verification",
@@ -424,7 +424,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "When should hives arrive on a bean farm?",
         answer:
-          "Place colonies just as 5–10% of plants show open flowers so bees work the full primary flush rather than missing early receptive blooms.",
+          "Place colonies just as 5 to 10% of plants show open flowers so bees work the full primary flush rather than missing early receptive blooms.",
       },
       {
         question: "What spray rules keep bees safe on export French bean blocks?",
@@ -503,11 +503,11 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Onions",
     title: "Onion Seed Pollination Guide: Hives & FPA",
     metaDescription:
-      "Onion seed pollination guide for Kenya: 4–6 hives/acre, 48 target FPA, overcoming low nectar attractiveness & maximizing hybrid seed set with BeeYield.",
-    bloomWindowKenya: "June – September (highland & irrigated seed-crop umbel flowering)",
+      "Onion seed pollination guide for Kenya: 4 to 6 hives/acre, 48 target FPA, overcoming low nectar attractiveness & maximizing hybrid seed set with BeeYield.",
+    bloomWindowKenya: "June to September (highland & irrigated seed-crop umbel flowering)",
     kenyaCounties: ["Kajiado", "Laikipia", "Meru", "Nakuru", "Isiolo", "Nyeri"],
     aeoAnswer:
-      "Hybrid onion seed crops require 4 to 6 strong beehives per acre, targeting 48 Frames Per Acre (FPA) to overcome the low attractiveness of onion umbels. Because onion seed set is 100% insect-dependent, high-density colony placement timed to 15–20% umbel opening is the primary driver of commercial seed yield.",
+      "Hybrid onion seed crops require 4 to 6 strong beehives per acre, targeting 48 Frames Per Acre (FPA) to overcome the low attractiveness of onion umbels. Because onion seed set is 100% insect-dependent, high-density colony placement timed to 15 to 20% umbel opening is the primary driver of commercial seed yield.",
     pesticideChecklist: [
       "Control onion thrips and downy mildew prior to umbel opening so bees encounter clean nectar.",
       "Do not apply pyrethroids, carbamates, or organophosphates during the entire 4-week umbel bloom.",
@@ -523,7 +523,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "High-Density 48 FPA Staging",
         description:
-          "Deploy 4–6 strong colonies/acre (48 target FPA) in staggered waves to maintain relentless umbel visitation.",
+          "Deploy 4 to 6 strong colonies/acre (48 target FPA) in staggered waves to maintain consistent umbel visitation.",
       },
       {
         title: "Foraging Fidelity Verification",
@@ -542,7 +542,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "Why do onion seed crops need 4 to 6 beehives per acre?",
         answer:
-          "Onion nectar contains high potassium levels that make flowers less attractive to honey bees. High-density placement (4–6 hives/acre, 48 FPA) ensures complete visitation across every umbel.",
+          "Onion nectar contains high potassium levels that make flowers less attractive to honey bees. High-density placement (4 to 6 hives/acre, 48 FPA) ensures complete visitation across every umbel.",
       },
       {
         question: "What happens if onion seed plots have weak pollination?",
@@ -557,7 +557,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "How should hives be timed for hybrid onion seed production?",
         answer:
-          "Stage the first wave of hives at 15–20% umbel opening, with optional reinforcement colonies added at peak bloom to prevent bee drift to competing flora.",
+          "Stage the first wave of hives at 15 to 20% umbel opening, with optional reinforcement colonies added at peak bloom to prevent bee drift to competing flora.",
       },
     ],
   },
@@ -631,8 +631,8 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     cropName: "Vegetables",
     title: "Vegetable Pollination Guide: Hives & FPA",
     metaDescription:
-      "Commercial vegetable pollination guide for Kenya: 2–4 hives/acre, 20 target FPA, cucurbit & fruiting veggie sizing, county fit & bee-safe spray rules.",
-    bloomWindowKenya: "Year-round under drip irrigation; peak open-field flushes April–June & Oct–Dec",
+      "Commercial vegetable pollination guide for Kenya: 2 to 4 hives/acre, 20 target FPA, cucurbit & fruiting veggie sizing, county fit & bee-safe spray rules.",
+    bloomWindowKenya: "Year-round under drip irrigation; peak open-field flushes April to June & Oct to Dec",
     kenyaCounties: ["Kajiado", "Machakos", "Makueni", "Meru", "Kirinyaga", "Nakuru"],
     aeoAnswer:
       "Fruiting and cucurbit vegetables (such as watermelon, courgette, cucumber, pumpkin, and peppers) need 2 to 4 strong beehives per acre, targeting 20 Frames Per Acre (FPA). Because misshapen or aborted fruit often signals poor pollen transfer, multi-point hive placement secures uniform size, higher pack-out weight, and reliable seed set.",
@@ -651,7 +651,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         title: "Multi-Point Block Placement",
         description:
-          "Space 2–4 hives/acre (20 target FPA) evenly across irrigated blocks so short-range flights cover every row.",
+          "Space 2 to 4 hives/acre (20 target FPA) evenly across irrigated blocks so short-range flights cover every row.",
       },
       {
         title: "Morning Anthesis Tracking",
@@ -680,7 +680,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
       {
         question: "When should hives be placed on irrigated vegetable plots?",
         answer:
-          "Deliver hives at 10% open bloom—especially important for cucurbits whose individual flowers stay receptive for only a single morning window.",
+          "Deliver hives at 10% open bloom, which is especially important for cucurbits whose individual flowers stay receptive for only a single morning window.",
       },
       {
         question: "Can drip-irrigated vegetable farms host bees year-round?",

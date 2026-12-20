@@ -803,7 +803,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   doc.setFontSize(8.8);
   doc.setTextColor(...COLORS.body);
   doc.text("Issued by BeeYield Agronomy & Engineering Directorate • Kibwezi, Makueni County, Kenya", 14, y);
-  doc.text("Leadership: Timothy Nduva (CEO & Co-Founder) • Carole Mumbe (COO & Co-Founder) • Agatha Ndinda (CTO & Co-Founder)", 14, y + 5.8);
+  doc.text("Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder) • Carole Mumbe (COO & Co-Founder) • Agatha Ndinda (CTO & Co-Founder)", 14, y + 5.8);
   doc.text("Contact: info@beeyield.com • timothy@beeyield.com • +254 742 004 187 • https://www.beeyield.com", 14, y + 11.6);
 
   drawFooter(doc, 7, TOTAL_PAGES);

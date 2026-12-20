@@ -24,7 +24,7 @@ import {
 const PAGE_FAQS = [
   {
     question: "How far in advance should I book BeeYield pollination hives?",
-    answer: "Submit your crop, acreage, and expected bloom window 3 to 6 weeks before flowering so our team can inspect, grade, and stage strong colonies ready for 10–15% bloom delivery."
+    answer: "Submit your crop, acreage, and expected bloom window 3 to 6 weeks before flowering so our team can inspect, grade, and stage strong colonies ready for 10 to 15% bloom delivery."
   },
   {
     question: "What information do growers need to submit a pollination request?",
@@ -37,6 +37,22 @@ const PAGE_FAQS = [
   {
     question: "What happens after I submit my pollination booking request?",
     answer: "Our Kibwezi field team reviews your crop plan and contacts you within 24 hours to confirm colony availability from our 140+ hive network across 105+ acres, deployment timing, and sensor-verified monitoring options."
+  },
+  {
+    question: "Which counties and regions does BeeYield currently serve?",
+    answer: "Our primary hub operates in Kibwezi, Makueni County, Kenya, with active deployments across Kibarani, Kiunduani, Mbuinzau, and Kavita. Growers in other Kenyan counties or neighboring East African regions can submit a request to check seasonal transport availability."
+  },
+  {
+    question: "Can I book pollination for a mixed farm with more than one crop?",
+    answer: "Yes. Select your primary crop in the dropdown and list your additional crops, block sizes, and staggered bloom dates in the Additional Information field so our team can design one coordinated placement schedule."
+  },
+  {
+    question: "Are the hives monitored after they are delivered to my farm?",
+    answer: "Yes. Connected hives include Apisense VitalSensor in-hive monitoring (20 live units across our field network) and PLIP scale telemetry (1 station, 2 scales) to track temperature, humidity, colony weight, sound cues, and GPS security throughout bloom."
+  },
+  {
+    question: "How should I prepare my orchard or field before hives arrive?",
+    answer: "Pause insecticidal sprays before delivery, clear a flat shaded stand with morning sun exposure, provide a nearby clean water source, and share access directions for evening placement so colonies settle calmly before foraging begins."
   }
 ];
 
@@ -131,7 +147,7 @@ const PollinationRequest = () => {
   };
 
   return (
-    <BeeYieldPageShell className="min-h-screen py-20 p-0">
+    <BeeYieldPageShell className="min-h-screen overflow-x-clip py-12 sm:py-20 p-0">
       <SEO
         title="Request Precision Pollination"
         description="Book sensor-verified precision pollination for your Kenyan farm. Tell us your crop, acreage, and bloom date to get a custom frames-per-acre hive plan."
@@ -143,20 +159,22 @@ const PollinationRequest = () => {
         ]}
         faqs={PAGE_FAQS}
       />
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-4 sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="mb-12 text-center">
-            <h1 className="mb-4 text-5xl font-bold">Book Precision Pollination</h1>
-            <p data-aeo-summary="true" className="text-xl text-muted-foreground">
+          <div className="mb-8 sm:mb-12 text-center">
+            <h1 className="mb-4 text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-neutral-900">
+              Book Precision Pollination
+            </h1>
+            <p data-aeo-summary="true" className="text-base sm:text-xl text-neutral-600 leading-relaxed max-w-2xl mx-auto">
               Share your crop, farm size, and bloom dates. We will calculate the exact frames per acre you need and send a clear pollination plan.
             </p>
           </div>
 
           <Card className={FORM_CARD_CLASS}>
-            <CardHeader className="px-8 pt-8 pb-2">
-              <CardTitle className="text-2xl font-bold text-neutral-900">Service Request Form</CardTitle>
+            <CardHeader className="px-5 sm:px-8 pt-6 sm:pt-8 pb-2">
+              <CardTitle className="text-xl sm:text-2xl font-bold text-neutral-900">Service Request Form</CardTitle>
             </CardHeader>
-            <CardContent className="p-8 pt-4">
+            <CardContent className="p-5 sm:p-8 pt-4">
               {submitted ? (
                 <FormSuccessState
                   title="Pollination Request Submitted!"
@@ -318,7 +336,7 @@ const PollinationRequest = () => {
                   </div>
                 </div>
 
-                <Button type="submit" size="lg" className={FORM_SUBMIT_BUTTON_CLASS} disabled={loading}>
+                <Button type="submit" size="lg" className={`${FORM_SUBMIT_BUTTON_CLASS} h-12`} disabled={loading}>
                   {loading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -332,7 +350,7 @@ const PollinationRequest = () => {
                   )}
                 </Button>
 
-                <p className="text-center text-xs text-neutral-500">
+                <p className="text-center text-sm text-neutral-600">
                   Our team typically responds within 24 hours. For urgent requests, please call us directly.
                 </p>
               </form>

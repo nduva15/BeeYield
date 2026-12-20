@@ -48,7 +48,7 @@ function clamp(text: string, max: number): string {
 /** Longest brand form that fits in 60 chars: tagline > brand > bare title. */
 function buildTitle(title: string): string {
   const base = title
-    .replace(/\s*[|·—-]\s*BeeYield(?:\s*-\s*Your Partner in Pollination)?\s*$/i, "")
+    .replace(/\s*[|·\u2014-]\s*BeeYield(?:\s*-\s*Your Partner in Pollination)?\s*$/i, "")
     .trim();
   const withTagline = `${base} | ${BRAND} - ${TAGLINE}`;
   if (withTagline.length <= MAX_TITLE) return withTagline;

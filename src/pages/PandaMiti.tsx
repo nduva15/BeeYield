@@ -123,8 +123,8 @@ const PROBLEMS = [
   {
     number: "02",
     title: "Extreme >40 °C Dryland Heat Stress on Brood",
-    stat: "34.5–35.5 °C Brood Target",
-    source: "Open unshaded yards routinely exceed 38–40 °C",
+    stat: "34.5 to 35.5 °C Brood Target",
+    source: "Open unshaded yards routinely exceed 38 to 40 °C",
     description:
       "Deforestation and charcoal clearing leave apiaries exposed to direct equatorial heat. Worker bees are forced off crop pollination to fan hives and haul water just to prevent brood collapse.",
     icon: ThermometerSun,
@@ -135,7 +135,7 @@ const PROBLEMS = [
     stat: "85%+ Flora Need Bees",
     source: "Native dryland trees & Makueni smallholder orchards",
     description:
-      "Bare, sun-baked dryland soil forms impermeable crusts that shed rainwater as flash runoff instead of recharging aquifers—leaving fewer flowering trees, weaker bee populations, and lower orchard fruit set.",
+      "Bare, sun-baked dryland soil forms impermeable crusts that shed rainwater as flash runoff instead of recharging aquifers, leaving fewer flowering trees, weaker bee populations, and lower orchard fruit set.",
     icon: Sun,
   },
 ];
@@ -145,7 +145,7 @@ const SOLUTIONS = [
     number: "01",
     title: "Staggered All-Season Bee Forage Corridors",
     description:
-      "We plant mixed native dryland species—Acacia tortilis, Acacia mellifera, Melia volkensii (Mukau), Moringa, Baobab, Tamarind, and Desert Date—whose flowering calendars overlap so bees always have nectar and pollen.",
+      "We plant mixed native dryland species (Acacia tortilis, Acacia mellifera, Melia volkensii (Mukau), Moringa, Baobab, Tamarind, and Desert Date) whose flowering calendars overlap so bees always have nectar and pollen.",
     outcome: "Eliminates dry-season pollen gaps around Makueni apiaries and farms",
     icon: Sprout,
   },
@@ -161,7 +161,7 @@ const SOLUTIONS = [
     number: "03",
     title: "Community Nurseries + 50/50 Beekeeping Economics",
     description:
-      "Youth and women tree nurseries in Kibwezi and Makueni propagate and tend saplings alongside BeeYield's 50/50 ethical honey harvest model—replacing charcoal cutting with steady nursery, honey, and orchard income.",
+      "Youth and women tree nurseries in Kibwezi and Makueni propagate and tend saplings alongside BeeYield's 50/50 ethical honey harvest model, replacing charcoal cutting with steady nursery, honey, and orchard income.",
     outcome: "Local stewardship that keeps planted seedlings alive past year one",
     icon: HeartHandshake,
   },
@@ -172,16 +172,16 @@ const TECH_AND_IDEA_MODULES = [
     tag: "Core Idea",
     title: "Trees as Measurable Pollination Infrastructure",
     description:
-      "Most tree-planting drives plant seedlings and walk away without knowing if trees survived or helped local ecosystems. BeeYield ties reforestation directly to working hives, crop pollination contracts, and QR-traceable honey—so tree growth is funded and verified by active agriculture.",
+      "Most tree-planting drives plant seedlings and walk away without knowing if trees survived or helped local ecosystems. BeeYield ties reforestation directly to working hives, crop pollination contracts, and QR-traceable honey so tree growth is funded and verified by active agriculture.",
     icon: Layers,
     linkTo: "/impact",
-    linkLabel: "Read 2020–2026 Impact Report",
+    linkLabel: "Read 2020 to 2026 Impact Report",
   },
   {
     tag: "In-Hive Partnership • Apisense (Poland)",
     title: "21 Live IoT Devices (20 Apisense + 1 PLIP)",
     description:
-      "BeeYield does not build in-hive hardware; through our June 2026 partnership with Apisense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
+      "BeeYield does not build in-hive hardware; through our June 2026 partnership with Apisense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction), showing in real time how shaded corridors protect colonies.",
     icon: Radio,
     linkTo: "/diseases",
     linkLabel: "Explore Colony Health",
@@ -217,13 +217,13 @@ const ACHIEVEMENTS = [
     value: "140+ Hives",
     label: "2.4M+ Honey Bees Protected",
     detail:
-      "Scaled from 4 traditional log hives in Dec 2020 to 140+ colonies protected with canopy shade, anti-termite stands, and 0% honey-badger loss over 5+ years.",
+      "Scaled from 4 traditional log hives in Dec 2020 to 140+ colonies protected with canopy shade, raised anti-termite stands, and 0% honey-badger loss over 5+ years.",
   },
   {
     value: "105+ Acres",
     label: "Makueni Farms Pollinated",
     detail:
-      "Active pollination across mango, citrus, maize, beans, sunflower, vegetables, and agroforestry blocks (9–18% observed mango yield lift) with 50+ farmers trained.",
+      "Active pollination across mango, citrus, maize, beans, sunflower, vegetables, and agroforestry blocks (9 to 18% observed mango yield lift) with 50+ farmers trained.",
   },
   {
     value: "23 Units",
@@ -235,7 +235,7 @@ const ACHIEVEMENTS = [
     value: "843.0 kg",
     label: "50/50 Ethical Raw Honey",
     detail:
-      "Harvested across 423 verified batches (2020–2026) with an equal 843.0 kg left inside the hives so colonies thrive through dry seasons.",
+      "Harvested across 423 verified batches (2020 to 2026) with an equal 843.0 kg left inside the hives so colonies thrive through dry seasons.",
   },
   {
     value: "Up to 6 °C",
@@ -247,16 +247,16 @@ const ACHIEVEMENTS = [
 
 const MILESTONES = [
   {
-    period: "Dec 2020 – 2022",
+    period: "Dec 2020 to 2022",
     title: "Dryland Roots in Kibwezi",
     detail:
       "Started with 4 traditional log hives on half an acre in Kibwezi, Makueni County. Observed firsthand how native acacia canopies kept colonies alive during drought while exposed hives absconded.",
   },
   {
-    period: "2023 – 2024",
+    period: "2023 to 2024",
     title: "Project Panda Miti & Nursery Launch",
     detail:
-      "Expanded Langstroth yards on elevated anti-termite stands with galvanized honey-badger shields and launched community-nurtured native tree planting across Kibwezi corridors.",
+      "Expanded Langstroth yards on raised anti-termite stands with galvanized honey-badger shields and launched community-nurtured native tree planting across Kibwezi corridors.",
   },
   {
     period: "2025",
@@ -265,7 +265,7 @@ const MILESTONES = [
       "Reached a 300.0 kg annual honey harvest (150 batches) while expanding precision pollination contracts and pollinator-safe farming training across Makueni County.",
   },
   {
-    period: "June 2026 – Present",
+    period: "June 2026 to Present",
     title: "Data-Verified Restoration",
     detail:
       "Crossed 2,500+ native trees planted toward 45,000, scaled to 140+ hives, and deployed 21 live IoT devices (20 Apisense + 1 PLIP) verifying hive microclimates and nectar flows in real time.",
@@ -281,7 +281,7 @@ const PAGE_FAQS = [
   {
     question: "How many trees has Project Panda Miti planted toward its 45,000-tree goal?",
     answer:
-      "BeeYield has established 2,500+ native dryland trees in Phase 1 (5.6% of the 45,000-tree target) across Kibwezi and Makueni corridors, currently offsetting an estimated 3.0 tons of CO₂ per year and cooling apiary surfaces by up to 6 °C.",
+      "BeeYield has established 2,500+ native dryland trees in Phase 1 (5.6% of the 45,000-tree target) across Kibwezi and Makueni corridors, currently offsetting an estimated 3.0 tons of CO2 per year and cooling apiary surfaces by up to 6 °C.",
   },
   {
     question: "Which native bee-forage tree species are planted in Makueni County?",
@@ -291,7 +291,27 @@ const PAGE_FAQS = [
   {
     question: "How can partners and individuals support Project Panda Miti?",
     answer:
-      "Supporters and corporate partners can pledge native seedlings directly on the Panda Miti page—at a benchmark of KES 250 per seedling for nursery propagation and field care—tended by local youth and women nurseries around Kibwezi and Makueni apiaries.",
+      "Supporters and corporate partners can pledge native seedlings directly on the Panda Miti page at a benchmark of KES 250 per seedling for nursery propagation and field care, tended by local youth and women nurseries around Kibwezi and Makueni apiaries.",
+  },
+  {
+    question: "Why does Panda Miti avoid single-species exotic tree monocultures?",
+    answer:
+      "Mixed indigenous dryland trees bloom at staggered times across dry and rainy seasons, prevent dry-season pollen gaps, stabilize compacted soils with deep taproots, and provide natural nectar adapted to African honey bees.",
+  },
+  {
+    question: "How much cooler are apiaries under native acacia and mukau canopy?",
+    answer:
+      "Mature acacia and mukau shade canopies keep hive surfaces up to 6 °C cooler than bare exposed ground, reducing heat stress on brood that require 34.5 to 35.5 °C inside the hive.",
+  },
+  {
+    question: "How does BeeYield track tree planting outcomes alongside hive health?",
+    answer:
+      "Every restoration corridor connects directly to our 140+ hives and 21 live IoT devices (20 Apisense + 1 PLIP) plus under-hive weight scales, logging microclimate stability and nectar-flow surges during bloom.",
+  },
+  {
+    question: "Who propagates and cares for the seedlings after planting?",
+    answer:
+      "Local youth and women nurseries in Kibwezi and Makueni County propagate, plant, and tend the seedlings alongside BeeYield's 50/50 ethical beekeeping income model so young trees survive past year one.",
   },
 ];
 
@@ -332,7 +352,7 @@ export default function PandaMitiPage() {
         country: "Kenya",
         inquiry_type: "general",
         company: organization.trim() || "Individual Supporter",
-        topic: `Project Panda Miti Pledge — ${pledgeTrees} Trees`,
+        topic: `Project Panda Miti Pledge: ${pledgeTrees} Trees`,
         message: `Pledge to sponsor ${pledgeTrees} indigenous seedlings (estimated KES ${(pledgeTrees * costPerTreeKes).toLocaleString()}) in Kibwezi, Makueni County under Project Panda Miti.`,
         form_specific_data: {
           source: "panda_miti_page",
@@ -356,9 +376,9 @@ export default function PandaMitiPage() {
   };
 
   return (
-    <BeeYieldPageShell>
+    <BeeYieldPageShell className="overflow-x-clip">
       <SEO
-        title="Project Panda Miti — 45,000 Bee Trees"
+        title="Project Panda Miti: 45,000 Bee Trees"
         description="Ending dry-season bee famine and heat stress in Makueni County, Kenya by planting 45,000 drought-hardy native bee-forage trees (2,500+ planted, ~3.0 t CO2/yr)."
         keywords="Project Panda Miti, planting bee forage trees Kenya, Makueni County reforestation, Acacia tortilis, Melia volkensii, dryland agroforestry, BeeYield"
         url="/panda-miti"
@@ -498,7 +518,7 @@ export default function PandaMitiPage() {
             </h2>
             <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
               In semi-arid Makueni County, deforestation doesn&apos;t only clear
-              trees—it wipes out the shade, soil moisture, and flowering food web
+              trees: it wipes out the shade, soil moisture, and flowering food web
               that both honey bees and commercial fruit crops depend on.
             </p>
           </div>
@@ -561,7 +581,7 @@ export default function PandaMitiPage() {
             <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
               Instead of planting single-species monocultures, Panda Miti restores
               multi-season indigenous bee pastures around Makueni apiaries and
-              partner orchards—nurtured by local youth and women nurseries.
+              partner orchards, nurtured by local youth and women nurseries.
             </p>
           </div>
 
@@ -695,7 +715,7 @@ export default function PandaMitiPage() {
                 </strong>{" "}
                 By embedding native canopies directly into BeeYield&apos;s
                 instrumented Makueni apiaries, we measure real cooling, nectar
-                flow, and colony survival—and fund new trees through traceable
+                flow, and colony survival, and fund new trees through traceable
                 honey and precision pollination.
               </p>
             </div>
@@ -775,7 +795,7 @@ export default function PandaMitiPage() {
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="max-w-3xl mb-10">
             <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
-              04 • What We Have Done (2020–2026)
+              04 • What We Have Done (2020 to 2026)
             </p>
             <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
               Verified Field Progress in Makueni County
@@ -842,11 +862,11 @@ export default function PandaMitiPage() {
             ))}
           </div>
 
-          {/* Field Evidence & 2020–2026 Timeline */}
+          {/* Field Evidence & 2020 to 2026 Timeline */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-4">
               <h3 className="text-xl md:text-2xl font-bold text-neutral-900">
-                Our Ground Track Record (2020–2026)
+                Our Ground Track Record (2020 to 2026)
               </h3>
               <div className="space-y-4">
                 {MILESTONES.map((step) => (
@@ -1059,7 +1079,7 @@ export default function PandaMitiPage() {
                 className="text-beeyield-green hover:underline inline-flex items-center gap-1"
               >
                 <Activity className="w-3.5 h-3.5" />
-                2020–2026 Impact Report
+                2020 to 2026 Impact Report
               </Link>
               <Link
                 to="/partners"

@@ -1,5 +1,5 @@
 import React from 'react';
-import ErrorBoundary from '@/components/beeyield/ErrorBoundary';
+import ErrorBoundary, { isChunkLoadError, triggerFreshChunkReload } from '@/components/beeyield/ErrorBoundary';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { BEEYIELD_NAV_GROUPS, resolveCanonicalTab } from '@/config/beeyieldNavigation';
@@ -31,28 +31,58 @@ import {
 // View Imports (Canonical single-tool-per-capability, all lazy-loaded with chunk-retry)
 import { BeeYieldOnboardingStep } from '@/lib/beeyieldOnboarding';
 
+const failedLazyResetters = new Set<() => void>();
+
+function resetFailedLazyImports() {
+    failedLazyResetters.forEach((reset) => reset());
+    failedLazyResetters.clear();
+}
+
 function lazyWithRetry<T extends React.ComponentType<any>>(
     importer: () => Promise<{ default: T }>
-): React.LazyExoticComponent<T> {
-    return React.lazy(async () => {
-        try {
-            const mod = await importer();
-            sessionStorage.removeItem('beeyield_chunk_reloaded');
-            return mod;
-        } catch (err) {
-            const msg = String(err instanceof Error ? err.message : err);
-            const isChunkErr =
-                msg.includes('Failed to fetch dynamically imported module') ||
-                msg.includes('Importing a module script failed') ||
-                msg.includes('Loading chunk');
-            if (isChunkErr && !sessionStorage.getItem('beeyield_chunk_reloaded')) {
-                sessionStorage.setItem('beeyield_chunk_reloaded', '1');
-                window.location.reload();
+): React.FC<React.ComponentProps<T>> {
+    const load = async (): Promise<{ default: T }> => {
+        const retryDelays = [300, 800];
+        let lastErr: unknown;
+        for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+            try {
+                const mod = await importer();
+                try {
+                    sessionStorage.removeItem('beeyield_chunk_reload_at');
+                } catch {
+                    // ignore storage errors
+                }
+                return mod;
+            } catch (err) {
+                lastErr = err;
+                if (!isChunkLoadError(err) || attempt === retryDelays.length) {
+                    break;
+                }
+                await new Promise((resolve) => window.setTimeout(resolve, retryDelays[attempt]));
+            }
+        }
+
+        if (isChunkLoadError(lastErr)) {
+            const tabHint =
+                typeof window !== 'undefined'
+                    ? new URLSearchParams(window.location.search).get('tab') || undefined
+                    : undefined;
+            if (triggerFreshChunkReload(tabHint)) {
                 return new Promise(() => {});
             }
-            throw err;
         }
-    });
+
+        failedLazyResetters.add(reset);
+        throw lastErr;
+    };
+
+    let LazyComp = React.lazy(load);
+    const reset = () => {
+        LazyComp = React.lazy(load);
+    };
+
+    const RetryableLazy: React.FC<React.ComponentProps<T>> = (props) => <LazyComp {...props} />;
+    return RetryableLazy;
 }
 
 const BeeYieldOnboardingWizard = lazyWithRetry(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
@@ -124,6 +154,7 @@ const BeeYieldDashboard: React.FC = () => {
         if (paramTab) return resolveCanonicalTab(paramTab);
         return isDirectAiRoute ? 'assistant' : 'home';
     });
+    const [toolRetryKey, setToolRetryKey] = React.useState(0);
     const [aiInitialMessage, setAiInitialMessage] = React.useState<string | null>(null);
     const [viewParams, setViewParams] = React.useState<{ message?: string, action?: string } | null>(null);
     const [dashboardOpenedAt] = React.useState(() => Date.now());
@@ -225,6 +256,18 @@ const BeeYieldDashboard: React.FC = () => {
 
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
         const canonical = resolveCanonicalTab(tab);
+        if (canonical === 'about') {
+            navigate('/about');
+            return;
+        }
+        if (canonical === 'blogs') {
+            navigate('/blogs');
+            return;
+        }
+        if (canonical === 'auth') {
+            navigate('/beeyield-login');
+            return;
+        }
         activeTabRef.current = canonical;
 
         if (tabSwitchRafRef.current !== null) {
@@ -291,7 +334,7 @@ const BeeYieldDashboard: React.FC = () => {
                 );
             });
         }, 250);
-    }, [setSearchParams]);
+    }, [navigate, setSearchParams]);
 
     const handleLogout = React.useCallback(async () => {
         await signOut('beeyield');
@@ -345,10 +388,15 @@ const BeeYieldDashboard: React.FC = () => {
         [],
     );
 
+    const handleToolErrorReset = React.useCallback(() => {
+        resetFailedLazyImports();
+        setToolRetryKey((k) => k + 1);
+    }, []);
+
     const renderContent = () => {
         if (onboardingStep) {
             return (
-                <ErrorBoundary>
+                <ErrorBoundary onReset={handleToolErrorReset}>
                     <React.Suspense fallback={TOOL_LOADING_FALLBACK}>
                         <BeeYieldOnboardingWizard
                         step={onboardingStep}
@@ -381,7 +429,7 @@ const BeeYieldDashboard: React.FC = () => {
             );
         }
         return (
-            <ErrorBoundary resetKey={activeTab}>
+            <ErrorBoundary resetKey={`${activeTab}-${toolRetryKey}`} onReset={handleToolErrorReset}>
                 <div data-beeyield-dashboard="true" className="w-full max-w-full">
                     <React.Suspense fallback={TOOL_LOADING_FALLBACK}>
                         {renderBaseContent()}
@@ -463,9 +511,9 @@ const BeeYieldDashboard: React.FC = () => {
             case 'sensor-vitals': return renderEmbedded(<HiveHealthDashboard isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'about-beeyield-ai':
             case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" onTabChange={handleTabChange} />);
-            case 'about': navigate('/about'); return null;
-            case 'blogs': navigate('/blogs'); return null;
-            case 'auth': navigate('/beeyield-login'); return null;
+            case 'about':
+            case 'blogs':
+            case 'auth': return null;
 
             case 'site-map': return renderEmbedded(<HivePlacementMap isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'hpa-optimizer': return <HpaOptimizer embedded={true} />;

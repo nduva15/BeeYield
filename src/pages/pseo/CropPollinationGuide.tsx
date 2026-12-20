@@ -80,7 +80,7 @@ const CropPollinationGuide = () => {
   }
 
   return (
-    <BeeYieldPageShell className="min-h-screen bg-[#F9F7F2] p-0">
+    <BeeYieldPageShell className="min-h-screen bg-[#F9F7F2] p-0 overflow-x-clip">
       <SEO
         title={crop.title}
         description={crop.metaDescription}
@@ -94,18 +94,18 @@ const CropPollinationGuide = () => {
       />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-[#F9F7F2] border-b border-amber-200/50 py-10 md:py-16">
-        <div className="container mx-auto px-4 max-w-6xl">
+      <section className="relative overflow-x-clip bg-[#F9F7F2] border-b border-amber-200/50 py-10 md:py-16">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
           <Breadcrumbs items={breadcrumbs} className="mb-6" />
 
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6">
+            <div className="lg:col-span-7 space-y-6 min-w-0">
               <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 rounded-full px-3.5 py-1 text-xs font-semibold">
                 Precision Pollination Field Guide • Kenya
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-900">
-                {crop.cropName} Pollination Guide — Hives &amp; Frames Per Acre
+                {crop.cropName} Pollination Guide: Hives &amp; Frames Per Acre
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-2xl">
@@ -114,24 +114,24 @@ const CropPollinationGuide = () => {
 
               {/* Key Metric Pills */}
               <div className="flex flex-wrap gap-3 pt-1">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-emerald-200/80 px-4 py-2 text-xs sm:text-sm font-semibold text-emerald-900 shadow-xs">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-emerald-200/80 px-4 py-2 text-sm font-semibold text-emerald-900 shadow-xs">
                   <Flower2 className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
                   <span>{crop.optimalHivesPerAcre}</span>
                 </div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-amber-300/80 px-4 py-2 text-xs sm:text-sm font-semibold text-amber-900 shadow-xs">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-amber-300/80 px-4 py-2 text-sm font-semibold text-amber-900 shadow-xs">
                   <Layers className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
                   <span>{crop.targetFPA} Target FPA</span>
                 </div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-neutral-200 px-4 py-2 text-xs sm:text-sm font-semibold text-neutral-800 shadow-xs">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-800 shadow-xs">
                   <TrendingUp className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
                   <span>{crop.beeDependence}</span>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <Button
                   size="lg"
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm"
+                  className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm"
                   asChild
                 >
                   <Link to={`/pollination-request?crop=${crop.slug}`}>
@@ -142,7 +142,7 @@ const CropPollinationGuide = () => {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="border-amber-300 bg-white text-neutral-900 hover:bg-amber-50"
+                  className="w-full sm:w-auto sm:min-w-[200px] border-amber-300 bg-white text-neutral-900 hover:bg-amber-50"
                   asChild
                 >
                   <Link to="/crops-we-pollinate">All Crops Hub</Link>
@@ -150,22 +150,22 @@ const CropPollinationGuide = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <div className="relative overflow-hidden rounded-2xl border-2 border-amber-200/80 bg-white shadow-md">
+            <div className="lg:col-span-5 min-w-0">
+              <figure className="relative overflow-hidden rounded-2xl border-2 border-amber-200/80 bg-white shadow-md">
                 <img
                   src={crop.image}
-                  alt={`${crop.cropName} flowering field managed for BeeYield precision pollination`}
+                  alt={`${crop.cropName} flowering field managed for BeeYield precision pollination in Kenya`}
                   className="w-full h-64 sm:h-80 object-cover"
                   loading="eager"
                 />
-                <div className="p-4 bg-white border-t border-amber-100 flex items-start gap-2.5">
+                <figcaption className="p-4 sm:p-5 bg-white border-t border-amber-100 flex items-start gap-2.5">
                   <Calendar className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  <p className="text-xs sm:text-sm text-neutral-700">
+                  <p className="text-sm text-neutral-700 leading-relaxed">
                     <span className="font-semibold text-neutral-900">Kenya Bloom Window: </span>
                     {crop.bloomWindowKenya}
                   </p>
-                </div>
-              </div>
+                </figcaption>
+              </figure>
             </div>
           </div>
         </div>
@@ -173,11 +173,11 @@ const CropPollinationGuide = () => {
 
       {/* AEO Direct Answer & Stocking-Rate Table */}
       <section
-        className="py-14 sm:py-18 bg-white border-b border-amber-200/40"
+        className="py-12 sm:py-16 bg-white border-b border-amber-200/40"
         aria-labelledby="aeo-direct-answer"
       >
-        <div className="container mx-auto px-4 max-w-5xl space-y-10">
-          <div className="rounded-2xl border border-emerald-200/70 bg-[#F9F7F2] p-6 sm:p-8 shadow-xs">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-10">
+          <div className="rounded-2xl border border-emerald-200/70 bg-[#F9F7F2] p-5 sm:p-8 shadow-xs">
             <h2
               id="aeo-direct-answer"
               className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 mb-3"
@@ -252,7 +252,7 @@ const CropPollinationGuide = () => {
                     {crop.bloomWindowKenya}
                   </td>
                   <td className="py-3.5 px-4">
-                    Stage deliveries at early bloom (10–20% open) to lock foraging fidelity.
+                    Stage deliveries at early bloom (10 to 20% open) to lock foraging fidelity.
                   </td>
                 </tr>
                 <tr>
@@ -273,8 +273,8 @@ const CropPollinationGuide = () => {
       </section>
 
       {/* 4-Step Deployment Workflow */}
-      <section className="py-14 sm:py-18 bg-[#F9F7F2] border-b border-amber-200/40">
-        <div className="container mx-auto px-4 max-w-5xl">
+      <section className="py-12 sm:py-16 bg-[#F9F7F2] border-b border-amber-200/40">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
           <div className="mb-8">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">
               Standard Operating Procedure
@@ -288,7 +288,7 @@ const CropPollinationGuide = () => {
             {crop.deploymentSteps.map((step, idx) => (
               <li
                 key={step.title}
-                className="rounded-2xl border border-amber-200/70 bg-white p-6 shadow-xs flex flex-col gap-2"
+                className="rounded-2xl border border-amber-200/70 bg-white p-4 sm:p-6 shadow-xs flex flex-col gap-2 min-w-0"
               >
                 <div className="flex items-center gap-3">
                   <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white text-sm font-bold">
@@ -298,7 +298,7 @@ const CropPollinationGuide = () => {
                     {step.title}
                   </h3>
                 </div>
-                <p className="text-sm sm:text-[15px] text-neutral-700 leading-relaxed pl-11">
+                <p className="text-sm sm:text-[15px] text-neutral-700 leading-relaxed sm:pl-11">
                   {step.description}
                 </p>
               </li>
@@ -308,10 +308,10 @@ const CropPollinationGuide = () => {
       </section>
 
       {/* Pesticide Stewardship & County Suitability */}
-      <section className="py-14 sm:py-18 bg-white border-b border-amber-200/40">
-        <div className="container mx-auto px-4 max-w-5xl grid gap-8 lg:grid-cols-12">
-          <Card className="lg:col-span-7 border-amber-200/70 bg-[#F9F7F2] shadow-xs">
-            <CardContent className="p-6 sm:p-8 space-y-4">
+      <section className="py-12 sm:py-16 bg-white border-b border-amber-200/40">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl grid gap-8 lg:grid-cols-12">
+          <Card className="lg:col-span-7 border-amber-200/70 bg-[#F9F7F2] shadow-xs min-w-0">
+            <CardContent className="p-4 sm:p-8 space-y-4">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0" aria-hidden="true" />
                 <h2 className="text-xl sm:text-2xl font-bold text-neutral-900">
@@ -335,8 +335,8 @@ const CropPollinationGuide = () => {
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-5 border-emerald-200/70 bg-emerald-50/40 shadow-xs">
-            <CardContent className="p-6 sm:p-8 space-y-4">
+          <Card className="lg:col-span-5 border-emerald-200/70 bg-emerald-50/40 shadow-xs min-w-0">
+            <CardContent className="p-4 sm:p-8 space-y-4">
               <div className="flex items-center gap-2.5">
                 <MapPin className="h-5 w-5 text-emerald-700 shrink-0" aria-hidden="true" />
                 <h2 className="text-xl sm:text-2xl font-bold text-neutral-900">
@@ -373,8 +373,8 @@ const CropPollinationGuide = () => {
       </section>
 
       {/* Internal Links: Sibling Crops, Hub & Related Blog */}
-      <section className="py-14 bg-[#F9F7F2]">
-        <div className="container mx-auto px-4 max-w-5xl space-y-8">
+      <section className="py-12 sm:py-16 bg-[#F9F7F2]">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-neutral-900">
@@ -393,16 +393,16 @@ const CropPollinationGuide = () => {
             </Link>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {relatedCrops.map((sibling) => (
               <Link
                 key={sibling.slug}
                 to={`/crops/${sibling.slug}`}
-                className="group rounded-xl border border-amber-200/70 bg-white overflow-hidden shadow-xs hover:border-emerald-400 transition-colors flex flex-col"
+                className="group rounded-xl border border-amber-200/70 bg-white overflow-hidden shadow-xs hover:border-emerald-400 transition-colors flex flex-col min-w-0"
               >
                 <img
                   src={sibling.image}
-                  alt={`${sibling.cropName} pollination`}
+                  alt={`${sibling.cropName} pollination guide and hive stocking standards in Kenya`}
                   className="h-36 w-full object-cover"
                   loading="lazy"
                 />
@@ -410,7 +410,7 @@ const CropPollinationGuide = () => {
                   <h3 className="font-bold text-neutral-900 group-hover:text-emerald-800 transition-colors">
                     {sibling.cropName}
                   </h3>
-                  <p className="text-xs text-neutral-600">
+                  <p className="text-sm text-neutral-600">
                     {sibling.optimalHivesPerAcre} • {sibling.targetFPA} FPA
                   </p>
                 </div>
@@ -419,10 +419,10 @@ const CropPollinationGuide = () => {
           </div>
 
           {relatedBlog && (
-            <div className="rounded-xl border border-emerald-200/70 bg-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-              <div className="flex items-start gap-3">
+            <div className="rounded-xl border border-emerald-200/70 bg-white p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div className="flex items-start gap-3 min-w-0">
                 <BookOpen className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
                     Recommended Field Journal Read
                   </p>
@@ -431,7 +431,7 @@ const CropPollinationGuide = () => {
                   </p>
                 </div>
               </div>
-              <Button variant="outline" className="border-emerald-300 text-emerald-900 hover:bg-emerald-50 shrink-0" asChild>
+              <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[180px] border-emerald-300 text-emerald-900 hover:bg-emerald-50 shrink-0" asChild>
                 <Link to={`/blogs/${relatedBlog.slug}`}>
                   Read Article
                   <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
@@ -452,18 +452,18 @@ const CropPollinationGuide = () => {
       />
 
       {/* Final CTA */}
-      <section className="py-16 bg-emerald-900 text-white">
-        <div className="container mx-auto px-4 max-w-4xl text-center space-y-5">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+      <section className="py-12 sm:py-16 bg-emerald-50/70 border-t border-emerald-200/70 text-neutral-900">
+        <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center space-y-5">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
             Ready to book strong colonies for your {crop.cropName.toLowerCase()} bloom?
           </h2>
-          <p className="text-sm sm:text-base text-emerald-100 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-sm sm:text-base text-neutral-700 max-w-2xl mx-auto leading-relaxed">
             Share your acreage, county, and expected bloom date. Our team will calculate your exact Frames Per Acre plan and schedule sensor-verified hive delivery.
           </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
             <Button
               size="lg"
-              className="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold"
+              className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
               asChild
             >
               <Link to={`/pollination-request?crop=${crop.slug}`}>
@@ -474,7 +474,7 @@ const CropPollinationGuide = () => {
             <Button
               size="lg"
               variant="outline"
-              className="border-emerald-300/60 bg-transparent text-white hover:bg-emerald-800"
+              className="w-full sm:w-auto sm:min-w-[200px] border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50"
               asChild
             >
               <Link to="/precision-pollination">Learn About Precision Pollination</Link>

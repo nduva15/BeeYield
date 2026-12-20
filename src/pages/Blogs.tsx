@@ -19,9 +19,53 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { BLOG_POSTS, type BlogPost } from "@/data/blogPosts";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { buildBlogIndexSchema, buildBlogPostSchema } from "@/lib/blogSchema";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
+
+const PAGE_FAQS: SEOFaqItem[] = [
+  {
+    question: "What topics does the BeeYield Field Agronomy & Pollination Blog cover?",
+    answer:
+      "Our articles document field research from Makueni County covering frames-per-acre pollination modeling, in-hive acoustic and microclimate monitoring, honey bee forage calendars, disease prevention, and dryland orchard management.",
+  },
+  {
+    question: "Are the photos and data in BeeYield blog posts from real Kenyan apiaries?",
+    answer:
+      "Yes. Blog articles feature authentic field photography and sensor observations recorded during active bloom management across our 140+ hives and partner orchards in Kibwezi and Makueni County.",
+  },
+  {
+    question: "How does BeeYield decide how many bee frames to place per acre?",
+    answer:
+      "Our frames-per-acre model matches colony strength and active brood frames to crop type, orchard canopy density, bloom timing, and weather-adjusted flight hours rather than guessing a fixed box count.",
+  },
+  {
+    question: "Can farmers search articles by crop or keyword on this page?",
+    answer:
+      "Yes. Use the search bar to filter dispatches by crop, floral stage, IoT sensor topic, or keyword, or select any tag pill above the featured article to narrow the reading list.",
+  },
+  {
+    question: "What is the difference between in-hive and in-land pollination monitoring?",
+    answer:
+      "In-hive devices track internal colony conditions such as brood temperature, humidity, and acoustics, while in-land field stations monitor ambient orchard weather, microclimate, and bloom conditions outside the box.",
+  },
+  {
+    question: "How can I share a BeeYield agronomy article with a farming group or partner?",
+    answer:
+      "Open any article and select the Share button to copy its direct link to your clipboard, or send the article URL directly via email or WhatsApp.",
+  },
+  {
+    question: "How does Project Panda Miti relate to BeeYield's pollination research?",
+    answer:
+      "Project Panda Miti plants drought-hardy native trees such as Acacia, Mukau, and Moringa around apiaries and farms, restoring overlapping dry-season forage and cooling hive microclimates by up to 6 °C.",
+  },
+  {
+    question: "How can I request an orchard consultation after reading the journal?",
+    answer:
+      "Click Book an Orchard Consultation at the bottom of this page or visit our Contact page with your farm location, crop, acreage, and upcoming bloom dates.",
+  },
+];
 
 export default function BlogsPage() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -121,7 +165,7 @@ export default function BlogsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-300">
+    <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-900 overflow-x-clip">
       <SEO
         title={activePost ? activePost.title : "Field Agronomy & Pollination Blog | Protecting Bees"}
         description={
@@ -139,6 +183,7 @@ export default function BlogsPage() {
         canonical={activePost ? `https://www.beeyield.com/blogs/${activePost.slug}` : "https://www.beeyield.com/blogs"}
         type={activePost ? "article" : "website"}
         schema={blogSchema}
+        faqs={activePost ? undefined : PAGE_FAQS}
         breadcrumbs={
           activePost
             ? undefined
@@ -188,8 +233,8 @@ export default function BlogsPage() {
                   onClick={() => handleSelectPost(p.slug)}
                   className={`text-left p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1 text-xs ${
                     p.slug === activePost.slug
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 font-bold shadow-sm"
-                      : "bg-background/60 hover:bg-muted/80 border-border/50 text-muted-foreground hover:text-foreground"
+                      ? "bg-emerald-50 border-emerald-400 text-emerald-800 font-bold shadow-sm"
+                      : "bg-white hover:bg-neutral-50 border-neutral-200 text-neutral-700 hover:text-neutral-900"
                   }`}
                 >
                   <span className="text-xs opacity-70">Article #{idx + 1}</span>
@@ -244,50 +289,53 @@ export default function BlogsPage() {
           </header>
 
           {/* Hero Media Cover */}
-          <div className="relative rounded-3xl overflow-hidden border border-border/60 shadow-xl mb-10 group">
-            <img
-              src={activePost.coverImage}
-              alt={activePost.coverAlt}
-              className="w-full h-80 sm:h-96 md:h-[460px] object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-            <div className="absolute bottom-4 left-4 right-4 text-white">
-              <span className="text-xs bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 font-medium">
-                📷 Authentic Field Media: Makueni County Orchard Operations
-              </span>
+          <figure className="rounded-3xl overflow-hidden border border-neutral-200 bg-white shadow-sm mb-10 group">
+            <div className="w-full h-72 sm:h-96 md:h-[460px] overflow-hidden bg-neutral-100">
+              <img
+                src={activePost.coverImage}
+                alt={activePost.coverAlt}
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
             </div>
-          </div>
+            <figcaption className="px-4 sm:px-6 py-3.5 bg-[#FAFAF8] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-neutral-700">
+              <span className="font-medium text-neutral-900">{activePost.coverAlt || activePost.title}</span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white text-neutral-800 border border-neutral-200 text-xs font-medium">
+                Field Media: Makueni County Orchard Operations
+              </span>
+            </figcaption>
+          </figure>
 
           {/* Article Markdown Content */}
-          <article className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-emerald-500 hover:prose-a:underline prose-img:rounded-2xl">
+          <article className="prose prose-base sm:prose-lg max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-beeyield-green hover:prose-a:underline prose-img:rounded-2xl">
             <MarkdownRenderer content={activePost.content} />
           </article>
 
           {/* Field Media Photo Gallery */}
           {activePost.mediaGallery && activePost.mediaGallery.length > 0 && (
-            <section className="my-12 p-6 rounded-3xl bg-muted/30 border border-border/60">
+            <section className="my-12 p-5 sm:p-6 rounded-3xl bg-[#FAFAF8] border border-neutral-200">
               <div className="flex items-center gap-2 mb-4">
-                <Leaf className="w-5 h-5 text-emerald-500" />
-                <h2 className="text-xl font-bold text-foreground">Authentic Field & Data Gallery</h2>
+                <Leaf className="w-5 h-5 text-beeyield-green" />
+                <h2 className="text-xl font-bold text-neutral-900">Authentic Field &amp; Data Gallery</h2>
               </div>
-              <p className="text-xs text-muted-foreground mb-6">
+              <p className="text-sm text-neutral-600 mb-6">
                 Photographed during active bloom management and IoT sensor calibration across Kenya orchards.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {activePost.mediaGallery.map((media, idx) => (
-                  <div key={idx} className="group rounded-2xl overflow-hidden border border-border/60 bg-card flex flex-col">
-                    <div className="relative h-60 overflow-hidden">
+                  <figure key={idx} className="group rounded-2xl overflow-hidden border border-neutral-200 bg-white flex flex-col">
+                    <div className="relative h-60 overflow-hidden bg-neutral-100">
                       <img
                         src={media.src}
                         alt={media.alt}
+                        loading="lazy"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
-                    <div className="p-3.5 bg-card/90">
-                      <p className="text-xs font-medium text-foreground/90 leading-relaxed">{media.caption}</p>
-                    </div>
-                  </div>
+                    <figcaption className="p-3.5 bg-white border-t border-neutral-200">
+                      <p className="text-xs sm:text-sm font-medium text-neutral-800 leading-relaxed">{media.caption}</p>
+                    </figcaption>
+                  </figure>
                 ))}
               </div>
             </section>
@@ -304,12 +352,9 @@ export default function BlogsPage() {
                 BeeYield's solar-powered IoT monitors continuously compute foraging intensity, hive acoustics, and ambient bloom temperatures to verify peak pollination window saturation.
               </p>
             </div>
-            <Link
-              to="/"
-              className="flex-shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg transition-all"
-            >
-              Explore AI Tools
-            </Link>
+            <Button size="lg" className="w-full sm:w-auto sm:min-w-[180px] bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold shadow-sm" asChild>
+              <Link to="/">Explore AI Tools</Link>
+            </Button>
           </section>
 
           {/* Author Bio Box */}
@@ -346,32 +391,37 @@ export default function BlogsPage() {
                 View All {BLOG_POSTS.length} Articles →
               </button>
             </div>
-            <div className="grid sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {BLOG_POSTS.filter((p) => p.slug !== activePost.slug).map((post) => (
                 <div
                   key={post.id}
                   onClick={() => handleSelectPost(post.slug)}
-                  className="group cursor-pointer p-3.5 rounded-2xl border border-border/60 bg-card hover:border-emerald-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                  className="group cursor-pointer p-3.5 rounded-2xl border border-neutral-200 bg-white hover:border-emerald-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-3">
-                    <div className="relative h-32 rounded-xl overflow-hidden">
-                      <img
-                        src={post.coverImage}
-                        alt={post.title}
-                        className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      />
-                      <Badge className="absolute top-2 left-2 bg-black/70 text-white text-xs font-bold border-none">
-                        {post.category}
-                      </Badge>
-                    </div>
+                    <figure className="space-y-2">
+                      <div className="relative h-36 rounded-xl overflow-hidden bg-neutral-100">
+                        <img
+                          src={post.coverImage}
+                          alt={post.coverAlt || post.title}
+                          className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                        />
+                        <Badge className="absolute top-2 left-2 bg-white/95 text-neutral-900 border border-neutral-200 shadow-sm text-xs font-bold">
+                          {post.category}
+                        </Badge>
+                      </div>
+                      <figcaption className="text-[11px] text-neutral-600 line-clamp-1">
+                        {post.coverAlt || `${post.category} field photo from Makueni County`}
+                      </figcaption>
+                    </figure>
                     <div>
-                      <span className="text-xs text-muted-foreground">{post.readTime}</span>
-                      <h4 className="text-xs font-bold text-foreground line-clamp-2 group-hover:text-emerald-500 transition-colors mt-1">
+                      <span className="text-xs text-neutral-600">{post.readTime}</span>
+                      <h4 className="text-sm font-bold text-neutral-900 line-clamp-2 group-hover:text-beeyield-green transition-colors mt-1">
                         {post.title}
                       </h4>
                     </div>
                   </div>
-                  <span className="text-[11px] font-bold text-emerald-500 flex items-center gap-1">
+                  <span className="text-xs font-bold text-beeyield-green flex items-center gap-1">
                     Read Dispatch <ArrowRight className="w-3 h-3" />
                   </span>
                 </div>
@@ -434,21 +484,24 @@ export default function BlogsPage() {
               className="overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card/60 backdrop-blur-sm cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-300 group rounded-3xl"
             >
               <div className="grid md:grid-cols-12 gap-4 sm:gap-6 items-center p-4 sm:p-8">
-                <div className="md:col-span-7 relative h-52 sm:h-96 rounded-2xl overflow-hidden shadow-inner">
-                  <img
-                    src={filteredPosts[0].coverImage}
-                    alt={filteredPosts[0].title}
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute top-4 left-4">
-                    <Badge className="bg-amber-500 text-black font-bold text-xs px-3 py-1 shadow-md">
-                      ⭐ Featured Dispatch
-                    </Badge>
+                <figure className="md:col-span-7 space-y-2.5">
+                  <div className="relative h-56 sm:h-96 rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200">
+                    <img
+                      src={filteredPosts[0].coverImage}
+                      alt={filteredPosts[0].coverAlt || filteredPosts[0].title}
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="absolute top-3 left-3">
+                      <Badge className="bg-white/95 text-neutral-900 border border-amber-300 shadow-sm font-bold text-xs px-3 py-1">
+                        Featured Dispatch
+                      </Badge>
+                    </div>
                   </div>
-                  <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-medium text-white">
-                    📍 Makueni County Orchard Operations
-                  </div>
-                </div>
+                  <figcaption className="text-xs sm:text-sm text-neutral-700 bg-[#FAFAF8] border border-neutral-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="line-clamp-1">{filteredPosts[0].coverAlt || filteredPosts[0].title}</span>
+                    <span className="font-semibold text-beeyield-green shrink-0">Makueni County, Kenya</span>
+                  </figcaption>
+                </figure>
 
                 <div className="md:col-span-5 space-y-4">
                   <div className="flex items-center gap-2">
@@ -509,30 +562,35 @@ export default function BlogsPage() {
                   className="overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card hover:shadow-xl transition-all duration-300 group cursor-pointer rounded-2xl flex flex-col justify-between"
                 >
                   <div>
-                    <div className="relative h-52 overflow-hidden">
-                      <img
-                        src={post.coverImage}
-                        alt={post.title}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                      <div className="absolute top-3 left-3">
-                        <Badge className="bg-black/70 backdrop-blur-md text-white border-none text-[11px] font-bold">
-                          {post.category}
-                        </Badge>
+                    <figure className="bg-[#FAFAF8] border-b border-neutral-200">
+                      <div className="relative h-52 overflow-hidden bg-neutral-100">
+                        <img
+                          src={post.coverImage}
+                          alt={post.coverAlt || post.title}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute top-3 left-3">
+                          <Badge className="bg-white/95 text-neutral-900 border border-neutral-200 shadow-sm text-xs font-bold">
+                            {post.category}
+                          </Badge>
+                        </div>
+                        <div className="absolute bottom-3 right-3 bg-white/95 text-neutral-900 border border-neutral-200 shadow-sm px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                          {post.readTime}
+                        </div>
                       </div>
-                      <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded text-xs font-medium">
-                        {post.readTime}
-                      </div>
-                    </div>
+                      <figcaption className="px-4 py-2 text-xs text-neutral-600 line-clamp-1">
+                        {post.coverAlt || `${post.category} field notes from BeeYield Kenya`}
+                      </figcaption>
+                    </figure>
 
-                    <CardContent className="p-5 space-y-2.5">
-                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                        <Calendar className="w-3 h-3" /> {post.displayDate}
+                    <CardContent className="p-4 sm:p-5 space-y-2.5">
+                      <div className="text-xs text-neutral-600 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5" /> {post.displayDate}
                       </div>
-                      <h4 className="text-base font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-2 leading-snug">
+                      <h4 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors line-clamp-2 leading-snug">
                         {post.title}
                       </h4>
-                      <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+                      <p className="text-sm text-neutral-600 line-clamp-3 leading-relaxed">
                         {post.excerpt}
                       </p>
                     </CardContent>
@@ -572,22 +630,22 @@ export default function BlogsPage() {
           <div className="my-6 text-center"><Button variant="outline" asChild className="rounded-full border-emerald-500/30 text-emerald-700 dark:text-emerald-300"><Link to="/panda-miti">Explore Project Panda Miti (45,000 Trees) <ArrowRight className="w-4 h-4 ml-2" /></Link></Button></div>
 
           {/* Farmer Consultation CTA Section */}
-          <section className="rounded-3xl p-8 sm:p-12 bg-gradient-to-r from-emerald-50 via-white to-amber-50 border border-emerald-500/30 shadow-2xl relative overflow-hidden text-center space-y-6">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+          <section className="rounded-3xl p-6 sm:p-12 bg-[#F9F7F2] border border-neutral-200 shadow-sm relative overflow-hidden text-center space-y-6">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-50 text-beeyield-green border border-emerald-200">
               <Leaf className="w-7 h-7" />
             </div>
             <div className="space-y-2 max-w-2xl mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-                Ready to Maximize Fruit Set on Your Orchard?
+              <h2 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                Ready to Improve Fruit Set on Your Orchard?
               </h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Whether you grow mango, oranges, citrus, maize, vegetables, beans or sunflower in Makueni, our intelligent hive precision pollination teams deliver verified yield improvements.
+              <p className="text-sm sm:text-base text-neutral-700 leading-relaxed">
+                Whether you grow mango, oranges, citrus, maize, vegetables, beans, or sunflower in Makueni, our precision pollination teams deliver field-verified yield improvements.
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-3.5">
+            <div className="flex flex-col sm:flex-row justify-center gap-3">
               <Button
                 size="lg"
-                className="shadow-xl shadow-beeyield-green/20"
+                className="w-full sm:w-auto sm:min-w-[200px] shadow-sm"
                 asChild
               >
                 <a href="mailto:info@beeyield.com">Book an Orchard Consultation</a>
@@ -595,24 +653,27 @@ export default function BlogsPage() {
               <Button
                 size="lg"
                 variant="outline"
-                className="border-border hover:bg-muted text-foreground"
+                className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900"
                 asChild
               >
-                <Link to="/about">Read Our Story (Dec 2020–2026)</Link>
+                <Link to="/about">Read Our Story (Dec 2020 to 2026)</Link>
               </Button>
             </div>
           </section>
+
+          <PageFaqSection faqs={PAGE_FAQS} />
+
           {/* Global Partners Strip */}
           <footer className="mt-12 pt-6 border-t border-border/40 text-center space-y-2">
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
-              <span className="text-amber-400 font-semibold uppercase tracking-wider text-[11px]">Global Partners:</span>
-              <span className="font-medium text-foreground">Farmers</span>
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-neutral-600">
+              <span className="text-amber-700 font-semibold uppercase tracking-wider text-[11px]">Global Partners:</span>
+              <span className="font-medium text-neutral-900">Farmers</span>
               <span>•</span>
-              <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="text-foreground hover:text-amber-400 transition-colors">Apisense</a>
+              <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="text-neutral-900 hover:text-beeyield-green transition-colors">Apisense</a>
               <span>•</span>
-              <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer" className="text-foreground hover:text-amber-400 transition-colors">Intelligent Hives</a>
+              <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer" className="text-neutral-900 hover:text-beeyield-green transition-colors">Intelligent Hives</a>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-neutral-600">
               © {new Date().getFullYear()} BeeYield. Precision pollination and apiculture intelligence.
             </p>
           </footer>

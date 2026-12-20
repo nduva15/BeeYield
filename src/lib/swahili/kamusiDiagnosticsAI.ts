@@ -927,6 +927,7 @@ export const KAMUSI_DIAGNOSTICS_AI: SwahiliKamusiModule = {
     "“Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”":
       "“Nyuki ni walinzi wa mazingira, washirika muhimu katika kilimo, na chanzo cha uhai wa binadamu.”",
     "— Timothy Nduva, Founder & CEO": "— Timothy Nduva, Mwanzilishi na Mkurugenzi Mkuu",
+    "— Timothy Nduva, Founder, Chief AI Officer & CEO": "— Timothy Nduva, Mwanzilishi, Afisa Mkuu wa AI na Mkurugenzi Mkuu",
     "Search diseases, pathogens, symptoms...": "Tafuta ugonjwa, kisababishi, au dalili...",
     "Type:": "Aina:",
     "Severity:": "Ukali:",

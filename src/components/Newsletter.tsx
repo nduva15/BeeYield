@@ -33,8 +33,8 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
             await submitNewsletterSubscription({ email, source });
             setStatus("success");
             toast({
-                title: "✅ Subscribed Successfully!",
-                description: "Welcome to BeeYield Weekly — you'll hear from us soon.",
+                title: "Subscribed Successfully!",
+                description: "Welcome to BeeYield Weekly. You will hear from us soon.",
             });
             setEmail("");
         } catch (error: any) {
@@ -73,20 +73,20 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
     }
 
     return (
-        <form onSubmit={handleSubmit} className={`space-y-2 sm:space-y-3 ${className}`}>
-            <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:mb-1">
+        <form onSubmit={handleSubmit} className={`space-y-2.5 sm:space-y-3 ${className}`}>
+            <div className="flex items-center justify-center sm:justify-start gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-beeyield-green" />
-                <span className="text-[11px] sm:text-xs font-semibold text-beeyield-green uppercase tracking-wider">BeeYield Weekly</span>
+                <span className="text-xs font-semibold text-beeyield-green uppercase tracking-wider">BeeYield Weekly</span>
             </div>
-            <div className="flex flex-row sm:flex-col gap-2 sm:gap-3">
-                <div className="relative group flex-1 min-w-0">
+            <div className="flex flex-col gap-2.5 sm:gap-3">
+                <div className="relative group w-full min-w-0">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 group-focus-within:text-beeyield-green transition-colors" />
                     <Input
                         id="newsletter-email"
                         name="email"
                         type="email"
                         placeholder="your@email.com"
-                        className="h-10 pl-9 text-sm rounded-xl bg-white/90 border-neutral-200 focus:bg-white focus:border-beeyield-green focus:ring-2 focus:ring-beeyield-green/15 transition-all"
+                        className="h-11 min-h-[44px] w-full pl-9 text-sm rounded-xl bg-white border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:border-beeyield-green focus:ring-2 focus:ring-beeyield-green/15 transition-all"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -95,27 +95,25 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
                 </div>
                 <Button
                     type="submit"
-                    className="h-10 shrink-0 sm:w-full px-4 rounded-xl text-xs sm:text-sm font-semibold bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md shadow-beeyield-green/20 transition-all"
+                    size="default"
+                    className="w-full sm:w-auto sm:min-w-[160px] shrink-0 font-semibold bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-sm shadow-beeyield-green/20 transition-all"
                     disabled={status === "loading"}
                 >
                     {status === "loading" ? (
                         <>
-                            <Loader2 className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin" />
-                            <span className="hidden sm:inline">Subscribing...</span>
-                            <span className="sm:hidden">...</span>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            <span>Subscribing...</span>
                         </>
                     ) : (
                         <>
-                            <Mail className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                            Subscribe
+                            <Mail className="mr-2 h-4 w-4" />
+                            <span>Subscribe</span>
                         </>
                     )}
                 </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground/70 text-center leading-snug sm:leading-relaxed">
-                Harvest updates, pollination insights & industry news.{" "}
-                <br className="hidden sm:inline" />
-                No spam — unsubscribe anytime.
+            <p className="text-xs text-neutral-600 text-center sm:text-left leading-relaxed">
+                Harvest updates, pollination insights, and industry news. No spam. Unsubscribe anytime.
             </p>
         </form>
     );

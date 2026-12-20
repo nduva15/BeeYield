@@ -19,7 +19,7 @@ import { LeadershipSection } from "@/components/beeyield/LeadershipSection";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 
-/* ── Authentic Field Photo Assets (Zero AI Renders) ──────────── */
+/* Authentic Field Photo Assets (Zero AI Renders) */
 const STORY_IMAGES = {
   deployedHive1: '/images/story/deployed-hive-antenna-1.png',
   deployedHive2: '/images/story/deployed-hive-antenna-2.png',
@@ -35,7 +35,7 @@ const STORY_IMAGES = {
   combProbe3: '/images/pollination/hive-comb-inspection-8.png',
   fieldInspection1: '/images/diseases/hive-inspection-1.png',
   fieldInspection2: '/images/diseases/hive-inspection-2.png',
-  /* ── Real Hive Photos — Our Apiary Growth ──────────── */
+  /* Real Hive Photos: Our Apiary Growth */
   apiaryLangstrothRow: '/images/apiary/beeyield-apiary-29.jpg',
   yellowLangstrothCloseup: '/images/apiary/beeyield-apiary-34.jpg',
   savannahLogHiveTree: '/images/apiary/beeyield-apiary-05.jpg',
@@ -63,21 +63,21 @@ const TIMELINE: YearMilestone[] = [
   {
     year: "Dec 2020",
     title: "Humble Beginnings",
-    subtitle: "4 hives, 1/2 acre, and a dream — 13 kg harvested",
+    subtitle: "4 hives, 1/2 acre, and a first harvest of 13 kg",
     color: "from-amber-600 to-yellow-500",
     stats: [
-      { label: "Hives", value: "4 → 20" },
+      { label: "Hives", value: "4 to 20" },
       { label: "Honey Sold", value: "13 kg" },
       { label: "Land", value: "1/2 acre" },
       { label: "Batches", value: "7" },
     ],
     highlights: [
-      "Received 4 hives from our father — our entire inheritance and the seed of BeeYield",
+      "Received 4 hives from our father: our entire inheritance and the seed of BeeYield",
       "Started out as a small business selling honey, sold jar by jar to neighbours",
-      "We were only keeping bees for the honey — no grand plans, just ambition and hope",
-      "Grew from 4 to 20 hives by year-end through pure grit",
+      "We were only keeping bees for the honey, with no grand plans, just ambition and hope",
+      "Grew from 4 to 20 hives by year-end through steady field work",
       "First harvest: 13 kg of pure, traceable honey across 7 batches sold entirely through word of mouth",
-      "Zero external funding — every shilling came from honey sales and personal savings",
+      "Zero external funding: every shilling came from honey sales and personal savings",
     ],
     quote:
       "We had nothing but 4 hives, a half-acre of land, and the stubborn belief that we could build something extraordinary from it.",
@@ -94,18 +94,18 @@ const TIMELINE: YearMilestone[] = [
       { label: "Trees Planted", value: "76" },
     ],
     highlights: [
-      "Set ambitious goal of 35 hives and 60 kg of honey across 30 batches — and hit both targets",
+      "Set a goal of 35 hives and 60 kg of honey across 30 batches, and hit both targets",
       "Acquired our first full acre of land using only honey sale proceeds and savings, growing to 1.5 acres",
-      "Planted 76 trees — mostly acacia, neem, and sunflower — to make our land bee-friendly",
-      "Identified water and packaging as our biggest challenges — issues we're still solving today",
+      "Planted 76 trees (mostly acacia, neem, and sunflower) to make our land bee-friendly",
+      "Identified water and packaging as our biggest challenges, issues we're still solving today",
       "Maintained our commitment to harvesting only 50% of honey, leaving the rest for the bees",
-      "Still zero investors — still word of mouth only — still reinvesting everything",
+      "Still zero investors, word of mouth only, and reinvesting every shilling",
     ],
   },
   {
     year: "2022",
     title: "The Team Forms",
-    subtitle: "3 siblings, 1 mission — 55 kg harvested",
+    subtitle: "3 siblings, 1 mission, 55 kg harvested",
     color: "from-blue-600 to-indigo-500",
     stats: [
       { label: "Hives", value: "45" },
@@ -114,11 +114,11 @@ const TIMELINE: YearMilestone[] = [
       { label: "Batches Logged", value: "28" },
     ],
     highlights: [
-      "Agatha and Carole joined the dream — both Strathmore University graduates",
+      "Agatha and Carole joined the dream; both are Strathmore University graduates",
       "Agatha brought IT expertise; Carole brought Project Management and Sales/Finance skills",
-      "BeeYield became a true family operation — three siblings, three different skill sets, one mission",
+      "BeeYield became a true family operation: three siblings, three different skill sets, one mission",
       "Harvested 55 kg across 28 batches from 45 hives while strictly leaving 50% for colony sustenance",
-      "Acquired another acre, bringing total land to 2.5 acres — all from honey money",
+      "Acquired another acre, bringing total land to 2.5 acres, all from honey money",
       "This was the year BeeYield stopped being a hobby and became a company",
     ],
     quote:
@@ -127,7 +127,7 @@ const TIMELINE: YearMilestone[] = [
   {
     year: "2023",
     title: "The Fruitful Year",
-    subtitle: "105 kg of traceable honey — linear, steady growth",
+    subtitle: "105 kg of traceable honey through linear, steady growth",
     color: "from-amber-500 to-orange-500",
     stats: [
       { label: "Hives", value: "75" },
@@ -136,19 +136,19 @@ const TIMELINE: YearMilestone[] = [
       { label: "Trees Planted", value: "113" },
     ],
     highlights: [
-      "Our fruitful year — 105 kg of pure, traceable honey across 53 batches from 75 hives",
+      "Our fruitful year: 105 kg of pure, traceable honey across 53 batches from 75 hives",
       "Growth remained linear and steady: hives scaled, honey yield expanded, trust doubled",
       "Timothy graduated from Strathmore with a Second Class Honours in Finance & Marketing",
       "Timothy got employed and saved almost his entire salary to fuel BeeYield's growth",
-      "Reinvested all profits to acquire another acre — total land now 3.5 acres",
+      "Reinvested all profits to acquire another acre, bringing total land to 3.5 acres",
       "Planted 113 more trees to continue building our bee-friendly ecosystem",
-      "Traceability journey — Timothy built the documentation system from day one",
+      "Traceability journey: Timothy built the documentation system from day one",
     ],
   },
   {
     year: "2024",
     title: "Our Best Harvest Yet",
-    subtitle: "250 kg harvested — domain acquired — digital ambitions begin",
+    subtitle: "250 kg harvested, domain acquired, digital work begins",
     color: "from-yellow-500 to-amber-600",
     stats: [
       { label: "Hives", value: "105+" },
@@ -157,21 +157,21 @@ const TIMELINE: YearMilestone[] = [
       { label: "Trees Planted", value: "250+" },
     ],
     highlights: [
-      "Best harvest year — 250 kg of honey across 125 documented batches, our highest annual volume to date",
+      "Best harvest year: 250 kg of honey across 125 documented batches, our highest annual volume to date",
       "Acquired 30 more hives, pushing our colony count past 100",
-      "Reinvested revenue in acquiring 1.5 more acres — total land now 5 acres, fully fenced",
+      "Reinvested revenue in acquiring 1.5 more acres; total land now 5 acres, fully fenced",
       "Planted 250+ more trees, deepening our commitment to biodiversity",
-      "Secured beeyield.com domain and hosting — the digital chapter begins",
+      "Secured beeyield.com domain and hosting, opening the digital chapter",
       "Paid for professional harvesting and hive treatments for the first time",
-      "All funded by honey sales and Timothy's salary — still zero external investment",
+      "All funded by honey sales and Timothy's salary, still zero external investment",
     ],
     quote:
-      "Every kilogram of honey we sold went right back into the ground — more land, more hives, more trees. We were building something bigger than a honey business.",
+      "Every kilogram of honey we sold went right back into the ground: more land, more hives, more trees. We were building something bigger than a honey business.",
   },
   {
     year: "2025",
-    title: "The Pivot — Protecting Our Bees",
-    subtitle: "Crisis breeds innovation — from honey to precision pollination",
+    title: "The Pivot: Protecting Our Bees",
+    subtitle: "Crisis prompted a shift from honey to precision pollination",
     color: "from-amber-500 to-beeyield-orange",
     stats: [
       { label: "Honey Sold", value: "300 kg" },
@@ -180,16 +180,16 @@ const TIMELINE: YearMilestone[] = [
       { label: "Batches Logged", value: "150" },
     ],
     highlights: [
-      "Timothy quit his job to focus full-time on the hives — colonies were dying from nearby pesticide use",
-      "Nearby farms using pesticides devastated our colonies — the crisis that changed everything",
-      "Timothy discovered Bee Hero, Apisense, and Intelligent Hives — and reached out to all of them",
+      "Timothy quit his job to focus full-time on the hives as colonies died from nearby pesticide use",
+      "Nearby farms using pesticides devastated our colonies, the crisis that changed everything",
+      "Timothy discovered Bee Hero, Apisense, and Intelligent Hives, and reached out to all of them",
       "July 28th: BeeYield pivoted from honey-only to precision pollination as a primary revenue stream",
-      "Started pollination using traditional methods on family and neighbor farms — noticed real yield improvements",
+      "Started pollination using traditional methods on family and neighbor farms and noticed real yield improvements",
       "Timothy began building beeyield.com webapp and learning IoT, leveraging his Strathmore IT diploma",
-      "Harvested 300 kg across 150 documented batches — all registered in our traceability records",
+      "Harvested 300 kg across 150 documented batches, all registered in our traceability records",
       "Hired Peter George and Ngumbau as part-time employees for field work, farmer partnerships, and harvesting",
-      "Started the farmer partner program in late 2025 — 40 farmers enrolled for hive checkups, harvesting, and education",
-      "Timothy also graduated his diploma in IT from Strathmore — now armed with Finance, Marketing, and IT",
+      "Started the farmer partner program in late 2025, enrolling 40 farmers for hive checkups, harvesting, and education",
+      "Timothy also graduated his diploma in IT from Strathmore, adding IT to Finance and Marketing",
     ],
     quote:
       "When we started losing bees to pesticides, I knew we had two choices: give up or innovate. We chose to protect them. That's when BeeYield truly became what it was meant to be.",
@@ -206,29 +206,29 @@ const TIMELINE: YearMilestone[] = [
       { label: "Honey Sold", value: "60 kg (843 total)" },
     ],
     highlights: [
-      "July 2026: BeeYield officially founded as an IoT precision pollination company — uniting intelligent sensors, acoustic AI, and precision pollination",
-      "June 12th: Official partnership with Apisense.io (Poland) — their Global Field Partner Program for disease detection IoT",
+      "July 2026: BeeYield officially founded as an IoT precision pollination company uniting smart sensors, acoustic AI, and precision pollination",
+      "June 12th: Official partnership with Apisense.io (Poland) under their Global Field Partner Program for disease detection IoT",
       "Received 20 in-hive devices, 1 in-land device, and 2 weight sensors from Apisense",
-      "June 23rd: Partnership with Intelligent Hives (Poland) — first precision pollination in-land device and weight scale",
+      "June 23rd: Partnership with Intelligent Hives (Poland) for our first precision pollination in-land device and weight scale",
       "Intelligent Hives prototype became our first operational precision pollination prototype",
       "Devices collect temperature, weight, humidity, pressure, outside temp, colony state, and Varroa detection",
-      "Also detect Asian hornets — proven incredibly useful for colony protection",
-      "Collecting over 2,000 data points daily and growing across all sensor categories — unprecedented for a Kenyan operation",
+      "Also detect Asian hornets, which is useful for colony protection",
+      "Collecting over 2,000 data points daily and growing across all sensor categories for a Kenyan operation",
       "3 farmers enrolled in our IoT partner network, with 22 devices working in hives right now",
-      "Pollinated 105 and counting acres — started with a goal of 15 acres, exceeded by 7x",
-      "Pioneered our calibrated Hives per Acre (HPA) precision model — matching 1.5 to 4.5 IoT-monitored colonies per acre based on canopy density, bloom phenology, and real-time forager flight hours",
-      "Mango bloom season in Makueni, Kenya — targeting 150 acres before year-end",
-      "9–18% average yield increase for pollinated farms through scientific hive density calibration",
+      "Pollinated 105 and counting acres after starting with a goal of 15 acres, exceeding it by 7x",
+      "Pioneered our calibrated Hives per Acre (HPA) precision model, matching 1.5 to 4.5 IoT-monitored colonies per acre based on canopy density, bloom phenology, and real-time forager flight hours",
+      "Mango bloom season in Makueni, Kenya, targeting 150 acres before year-end",
+      "9 to 18% average yield increase for pollinated farms through scientific hive density calibration",
       "Built Ceba AI and on-device bee sound analysis for acoustic hive-health screening",
       "Started mobile app development on August 3rd for full audience experience",
       "60 kg honey harvested in early spring acacia bloom across 30 batches, bringing verified lifetime honey sold to 843 kg across 423 batches",
       "Managing 205+ additional hives from partner farmers",
       "Planted 2,500 trees so far toward our 45,000-tree goal, and started our own nursery for our apiary and partner apiaries",
-      "Got water to apiary (bucket storage — borehole still a dream)",
-      "3 tons of CO₂ offset through our tree planting program",
-      "Timothy enrolled in his 3rd degree — a Private Pilot License in Aviation",
-      "Pollination revenue: $550 USD | Honey sales: $3,000+ USD — all reinvested",
-      "Marketing launch planned for September 14th, 2026 — the world is about to hear from us",
+      "Got water to apiary via bucket storage; a borehole remains a future goal",
+      "3 tons of CO2 offset through our tree planting program",
+      "Timothy enrolled in his 3rd degree, a Private Pilot License in Aviation",
+      "Pollination revenue: $550 USD | Honey sales: $3,000+ USD, all reinvested",
+      "Marketing launch planned for September 14th, 2026",
     ],
     quote:
       "843 kg of honey across 423 batches from a 3-person team that's never branded a jar, never ran an ad, never took a cent from investors. All word of mouth. Imagine what happens when we actually start marketing.",
@@ -254,7 +254,7 @@ const PAGE_FAQS = [
   {
     question: "Who founded BeeYield and when did it start?",
     answer:
-      "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva—starting with just 4 inherited hives on half an acre.",
+      "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva, starting with just 4 inherited hives on half an acre.",
   },
   {
     question: "How big is BeeYield today?",
@@ -269,16 +269,36 @@ const PAGE_FAQS = [
   {
     question: "What is BeeYield's mission for protecting African bees and beekeepers?",
     answer:
-      "BeeYield's mission is to make beekeeping a sustainable, data-backed business worth staying in—pairing chemical-free apiaries, the 50/50 ethical honey harvest rule, live colony monitoring, and fair pollination income so both African honey bees and rural beekeepers thrive.",
+      "BeeYield's mission is to make beekeeping a sustainable, data-backed business worth staying in, pairing chemical-free apiaries, the 50/50 ethical honey harvest rule, live colony monitoring, and fair pollination income so both African honey bees and rural beekeepers thrive.",
+  },
+  {
+    question: "How was BeeYield funded from 2020 to 2025?",
+    answer:
+      "Every early milestone, from scaling from 4 to 105+ hives and expanding land from half an acre to 5 fenced acres, was self-funded through reinvested raw honey sales and personal salary savings with zero external investment.",
+  },
+  {
+    question: "Who are BeeYield's global IoT hardware partners?",
+    answer:
+      "In June 2026, BeeYield established official field partnerships with Apisense.io (Poland) for in-hive disease detection IoT sensors and Intelligent Hives (Poland) for precision pollination in-land monitoring and electronic load scales.",
+  },
+  {
+    question: "What is the 50/50 ethical honey harvest rule?",
+    answer:
+      "Since 2021, BeeYield harvests only 50% of the honey stored in a colony and leaves the remaining 50% inside the hive so African honey bees have dependable food reserves during dry seasons.",
+  },
+  {
+    question: "How many partner farmers participate in BeeYield's network?",
+    answer:
+      "Forty partner farmers are enrolled for hive checks, harvesting, and training, alongside three IoT partner farmers running active sensors directly inside their own hives in Makueni County.",
   },
 ];
 
 const OurStory = () => {
   const [activeTimelineYear, setActiveTimelineYear] = useState<string | null>("2026");
   return (
-    <BeeYieldPageShell className="min-h-screen bg-background p-0">
+    <BeeYieldPageShell className="min-h-screen bg-background p-0 overflow-x-clip">
       <SEO
-        title="Our Story — 4 Hives to 140+ Colonies"
+        title="Our Story: 4 Hives to 140+ Colonies"
         description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 hives in Kibwezi. Now 140+ hives, 21 IoT sensors, 105+ acres, and 843 kg traceable honey."
         keywords="BeeYield story, Timothy Nduva, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest, protecting African bees"
         url="/our-story"
@@ -289,14 +309,12 @@ const OurStory = () => {
         ]}
         faqs={PAGE_FAQS}
       />
-      {/* ═══════════════════════════════════════════════════════════════
-          1. HERO — The Story Behind BeeYield
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden py-24 sm:py-32 lg:py-36 border-b border-neutral-100">
+      {/* 1. HERO: The Story Behind BeeYield */}
+      <section className="relative overflow-hidden py-16 sm:py-28 lg:py-36 border-b border-neutral-100">
         <div className="absolute inset-0">
           <img
             src={STORY_IMAGES.apiaryLangstrothRow}
-            alt="BeeYield Langstroth hive apiary — yellow hives on wooden stands under acacia shade in Kibwezi, Kenya"
+            alt="BeeYield Langstroth hive apiary showing yellow hives on wooden stands under acacia shade in Kibwezi, Kenya"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-white/94 via-white/88 to-white/97" />
@@ -314,19 +332,19 @@ const OurStory = () => {
               <Badge variant="secondary" className="mb-6 px-4 py-1.5 text-sm bg-beeyield-green/10 text-beeyield-green font-bold rounded-full">
                 Our Story
               </Badge>
-              <h1 className="mb-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl leading-[1.05]">
+              <h1 className="mb-6 text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl leading-[1.08]">
                 The Story Behind <span className="text-primary">BeeYield</span>
               </h1>
-              <p data-aeo-summary="true" className="text-lg text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
+              <p data-aeo-summary="true" className="text-base text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
                 We started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 140+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
               </p>
               <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                 {[
-                  { icon: Hexagon, text: "4 → 140+ hives" },
+                  { icon: Hexagon, text: "4 to 140+ hives" },
                   { icon: Radio, text: "21 IoT devices (20 Apisense + 1 PLIP)" },
                   { icon: Scale, text: "105+ acres pollinated" },
                 ].map((chip) => (
-                  <div key={chip.text} className="px-4 py-2 bg-white/80 backdrop-blur rounded-2xl border border-neutral-200 shadow-sm flex items-center gap-2">
+                  <div key={chip.text} className="px-4 py-2 bg-white/95 backdrop-blur rounded-2xl border border-neutral-200 shadow-sm flex items-center gap-2">
                     <chip.icon className="w-4 h-4 text-beeyield-green" />
                     <span className="text-xs font-bold text-neutral-900">{chip.text}</span>
                   </div>
@@ -346,11 +364,9 @@ const OurStory = () => {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          2. NARRATIVE CHAPTERS — honey → reinvestment → pivot
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 sm:py-28 bg-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 space-y-24 lg:space-y-32">
+      {/* 2. NARRATIVE CHAPTERS: honey, reinvestment, pivot */}
+      <section className="py-16 sm:py-28 bg-white">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 space-y-16 lg:space-y-32">
           {[
             {
               kicker: "December 2020 · Kibwezi, Kenya",
@@ -365,7 +381,7 @@ const OurStory = () => {
               caption: "4 hives · 1/2 acre · 13 kg first harvest (7 batches)",
             },
             {
-              kicker: "2021 – 2024 · Reinvesting every shilling",
+              kicker: "2021 to 2024 · Reinvesting every shilling",
               icon: TrendingUp,
               title: "Then the honey started paying for more hives",
               body: [
@@ -377,7 +393,7 @@ const OurStory = () => {
               caption: "3 siblings · 5 acres · 105+ hives by 2024",
             },
             {
-              kicker: "2025 – 2026 · The pivot",
+              kicker: "2025 to 2026 · The pivot",
               icon: ShieldCheck,
               title: "So we changed course",
               body: [
@@ -394,19 +410,19 @@ const OurStory = () => {
               {...fadeUp}
               className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center"
             >
-              <div className={`relative group ${i % 2 === 1 ? "lg:order-2" : ""}`}>
-                <div className="absolute -inset-2 bg-gradient-to-r from-beeyield-green/20 to-amber-400/20 rounded-2xl blur-xl opacity-60 group-hover:opacity-100 transition-opacity" />
-                <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 bg-neutral-950 aspect-[4/3]">
+              <figure className={`relative group rounded-2xl overflow-hidden shadow-sm border border-neutral-200 bg-white ${i % 2 === 1 ? "lg:order-2" : ""}`}>
+                <div className="aspect-[4/3] bg-neutral-100 overflow-hidden">
                   <img
                     src={ch.image}
                     alt={ch.alt}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/75 via-transparent to-transparent" />
-                  <p className="absolute bottom-6 left-6 right-6 text-white font-bold text-sm sm:text-base">{ch.caption}</p>
                 </div>
-              </div>
+                <figcaption className="px-5 py-3.5 bg-[#FAFAF8] border-t border-neutral-200 text-neutral-900 font-semibold text-sm">
+                  {ch.caption}
+                </figcaption>
+              </figure>
               <div className="space-y-6">
                 <Badge variant="outline" className="px-3 py-1">
                   <ch.icon className="mr-2 h-3 w-3" />
@@ -424,9 +440,7 @@ const OurStory = () => {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          3. WHERE WE ARE TODAY — headline numbers
-      ═══════════════════════════════════════════════════════════════ */}
+      {/* 3. WHERE WE ARE TODAY: headline numbers */}
       <section className="bg-neutral-50/70 py-20 sm:py-28 border-y border-neutral-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div {...fadeUp} className="mx-auto max-w-3xl text-center mb-14">
@@ -508,7 +522,7 @@ const OurStory = () => {
                   </span>
                   <span className="leading-tight">
                     <span className="block text-sm font-bold text-foreground">Timothy Nduva</span>
-                    <span className="block text-xs text-muted-foreground">Co-founder, BeeYield</span>
+                    <span className="block text-xs text-muted-foreground">Chief AI Officer, CEO &amp; Co-founder, BeeYield</span>
                   </span>
                 </figcaption>
               </figure>
@@ -517,9 +531,7 @@ const OurStory = () => {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          5. DEVELOPMENT TIMELINE — interactive, driven by TIMELINE data
-      ═══════════════════════════════════════════════════════════════ */}
+      {/* 5. DEVELOPMENT TIMELINE: interactive, driven by TIMELINE data */}
       <section className="py-20 sm:py-28 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div {...fadeUp} className="mx-auto max-w-3xl text-center mb-14">
@@ -602,15 +614,13 @@ const OurStory = () => {
         </div>
       </section>
 
-      {/* Our Leadership — co-founders & press contacts (moved from Media) */}
+      {/* Our Leadership: co-founders & press contacts (moved from Media) */}
       <LeadershipSection />
 
-
-
-      {/* Tech that works for everyone — audience segments */}
+      {/* Tech that works for everyone: audience segments */}
       <AudienceSegmentsSection />
 
-      {/* Building a global understanding of pollinators — partner network */}
+      {/* Building a global understanding of pollinators: partner network */}
       <GlobalPartnerNetworkSection />
 
       {/* Who we are and what we stand for */}
@@ -671,11 +681,11 @@ const OurStory = () => {
               <p className="text-neutral-600 max-w-2xl mx-auto mb-10 text-lg relative z-10">
                 From a small honey business with 4 hives to 140+ hives, 21 IoT devices (20 Apisense + 1 PLIP), 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
               </p>
-              <div className="flex flex-col sm:flex-row gap-3.5 justify-center relative z-10">
-                <Button size="lg" className="shadow-lg shadow-beeyield-green/20" asChild>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center relative z-10">
+                <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] shadow-md shadow-beeyield-green/20" asChild>
                   <Link to="/contact">Get In Touch</Link>
                 </Button>
-                <Button variant="outline" size="lg" className="border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50" asChild>
+                <Button variant="outline" size="lg" className="w-full sm:w-auto sm:min-w-[200px] border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50" asChild>
                   <Link to="/careers">Join Our Team</Link>
                 </Button>
               </div>

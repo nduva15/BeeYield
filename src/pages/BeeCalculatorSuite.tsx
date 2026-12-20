@@ -3,11 +3,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calculator, Droplet, Flame, Wallet, History, ArrowUpRight, Zap, Activity, TrendingUp, Flower2, Truck, ShieldCheck, Gauge } from 'lucide-react';
+import { Calculator, Download, FileJson, Droplet, Flame, Wallet, History, ArrowUpRight, Zap, Activity, TrendingUp, Flower2, Truck, ShieldCheck, Gauge } from 'lucide-react';
+import { toast } from 'sonner';
 import { glass } from '@/components/beeyield/GlassTheme';
 import { BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import SEO from '@/components/SEO';
 import { cn } from '@/lib/utils';
+import { exportCsvFile, exportJsonFile, sanitizeFiniteNumber } from '@/lib/dashboardExport';
 import VarroaWashInterpreter from '@/components/calculators/VarroaWashInterpreter';
 import {
     calculateHealthyHiveIndex,
@@ -25,27 +27,59 @@ import { FrameAccountingLedgerCard } from '@/components/beeyield/FrameAccounting
 
 type FeedRatio = '1:1' | '2:1';
 
-const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void }) => (
-    <label className="space-y-1.5 block">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
-        <div className="rounded-xl border border-border/80 bg-[#FAF8F3] dark:bg-muted/30 px-3.5 py-2.5 focus-within:border-[#1B9157] focus-within:ring-2 focus-within:ring-[#1B9157]/15 transition-all">
-            <div className="flex items-center justify-between gap-3">
-                <input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-base font-bold text-foreground tabular-nums outline-none" />
-                {suffix && <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground shrink-0">{suffix}</span>}
-            </div>
-        </div>
-    </label>
-);
+const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void }) => {
+    const lowerBound = typeof min === 'number' && Number.isFinite(min) ? min : 0;
+    const upperBound = typeof max === 'number' && Number.isFinite(max) ? max : Number.MAX_SAFE_INTEGER;
+    const safeDisplayValue = sanitizeFiniteNumber(value, lowerBound, upperBound, lowerBound);
 
-const RangeField = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => (
-    <label className="space-y-2 block">
-        <div className="flex items-center justify-between gap-3">
+    return (
+        <label className="space-y-1.5 block">
             <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
-            <span className="text-xs font-bold text-[#1B9157] tabular-nums">{Math.round(value * 100)}%</span>
-        </div>
-        <input type="range" min="0.2" max="1" step="0.05" value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-[#1B9157] cursor-pointer" />
-    </label>
-);
+            <div className="rounded-xl border border-border/80 bg-[#FAF8F3] dark:bg-muted/30 px-3.5 py-2.5 focus-within:border-[#1B9157] focus-within:ring-2 focus-within:ring-[#1B9157]/15 transition-all">
+                <div className="flex items-center justify-between gap-3">
+                    <input
+                        type="number"
+                        value={safeDisplayValue}
+                        min={min}
+                        max={max}
+                        step={step}
+                        onChange={(event) => {
+                            const raw = event.target.value;
+                            if (raw.trim() === '') {
+                                onChange(lowerBound);
+                                return;
+                            }
+                            onChange(sanitizeFiniteNumber(raw, lowerBound, upperBound, safeDisplayValue));
+                        }}
+                        className="w-full bg-transparent text-base font-bold text-foreground tabular-nums outline-none"
+                    />
+                    {suffix && <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground shrink-0">{suffix}</span>}
+                </div>
+            </div>
+        </label>
+    );
+};
+
+const RangeField = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => {
+    const safeValue = sanitizeFiniteNumber(value, 0.2, 1, 0.5);
+    return (
+        <label className="space-y-2 block">
+            <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+                <span className="text-xs font-bold text-[#1B9157] tabular-nums">{Math.round(safeValue * 100)}%</span>
+            </div>
+            <input
+                type="range"
+                min="0.2"
+                max="1"
+                step="0.05"
+                value={safeValue}
+                onChange={(event) => onChange(sanitizeFiniteNumber(event.target.value, 0.2, 1, safeValue))}
+                className="w-full accent-[#1B9157] cursor-pointer"
+            />
+        </label>
+    );
+};
 
 const BeeCalculatorSuite = () => {
     const [feedRatio, setFeedRatio] = React.useState<FeedRatio>('1:1');
@@ -162,6 +196,151 @@ const BeeCalculatorSuite = () => {
     const fieldHours = React.useMemo(() => Number((routeDistanceKm / Math.max(deploymentSpeed, 1)).toFixed(1)), [deploymentSpeed, routeDistanceKm]);
     const overlapRisk = React.useMemo(() => Math.max(0, Math.round((siteSpacingMeters < 180 ? 28 : siteSpacingMeters < 220 ? 16 : 8) + (economicMetrics.saturationRisk === 'high' ? 12 : 0))), [economicMetrics.saturationRisk, siteSpacingMeters]);
 
+    const buildCalculatorSnapshot = React.useCallback(() => {
+        const sensorsConnected = Boolean(iotHealth.hasConnectedIoT);
+        const provenanceLabel = sensorsConnected
+            ? `iot_connected (${iotHealth.connectedDeviceCount} device${iotHealth.connectedDeviceCount === 1 ? '' : 's'})`
+            : 'no_iot_connected (sensors_connected=false)';
+        const dateStamp = new Date().toISOString().slice(0, 10);
+
+        return {
+            dateStamp,
+            provenanceLabel,
+            payload: {
+                exported_at: new Date().toISOString(),
+                sensors_connected: sensorsConnected,
+                iot_connected_devices: iotHealth.connectedDeviceCount,
+                iot_status_label: iotHealth.statusLabel,
+                nutritional: {
+                    feed_ratio: feedRatio,
+                    colonies: feedColonies,
+                    feed_days: feedDays,
+                    daily_feed_liters_per_hive: dailyFeedLiters,
+                    protein_grams_per_hive: proteinGrams,
+                    total_syrup_liters: syrupLiters,
+                    dry_sugar_kg: sugarKg,
+                    protein_patties_kg: proteinPattiesKg,
+                },
+                treatment_healthy_hive_index: {
+                    inputs: healthInputs,
+                    healthy_hive_index_pct: healthyHiveMetrics.healthyHiveIndex,
+                    weather_normalized_flight_score_pct: healthyHiveMetrics.weatherNormalizedFlightScore,
+                    colony_strength_score_pct: healthyHiveMetrics.colonyStrengthScore,
+                    brood_health_score_pct: healthyHiveMetrics.broodHealthScore,
+                    deployment_readiness: healthyHiveMetrics.deploymentReadiness,
+                    recommendation: healthyHiveMetrics.recommendation,
+                },
+                economic_roi: {
+                    orchard_acres: economicAcres,
+                    colonies_deployed: economicHives,
+                    average_frames_per_hive: economicFrames,
+                    target_fpa: targetFpa,
+                    contract_price_usd: contractPrice,
+                    crop_value_per_acre_usd: cropValuePerAcre,
+                    bloom_intensity: bloomIntensity,
+                    forage_condition: forageCondition,
+                    weather_risk: weatherRisk,
+                    has_iot_data: economicMetrics.hasData,
+                    readiness_score_pct: economicMetrics.hasData ? economicMetrics.readinessScore : null,
+                    effective_hives_per_acre: economicMetrics.hasData ? economicMetrics.effectiveHivesPerAcre : null,
+                    effective_fpa: economicMetrics.hasData ? economicMetrics.effectiveFPA : null,
+                    coverage_gap_hives: economicMetrics.hasData ? economicMetrics.coverageGapHives : null,
+                    projected_pollination_revenue_usd: economicMetrics.hasData ? projectedPollinationRevenue : null,
+                    deployment_cost_usd: deploymentCost,
+                    projected_roi_pct: economicMetrics.hasData ? projectedRoi : null,
+                    recommendation: economicMetrics.recommendation,
+                },
+                deployment_logistics: {
+                    hives_per_pallet: hivesPerPallet,
+                    deployment_speed_kmh: deploymentSpeed,
+                    lane_turns: laneTurns,
+                    site_spacing_meters: siteSpacingMeters,
+                    pallets_required: palletsRequired,
+                    route_distance_km: routeDistanceKm,
+                    field_hours: fieldHours,
+                    overlap_risk_pct: overlapRisk,
+                },
+            },
+        };
+    }, [
+        bloomIntensity,
+        contractPrice,
+        cropValuePerAcre,
+        dailyFeedLiters,
+        deploymentCost,
+        deploymentSpeed,
+        economicAcres,
+        economicFrames,
+        economicHives,
+        economicMetrics,
+        feedColonies,
+        feedDays,
+        feedRatio,
+        fieldHours,
+        forageCondition,
+        healthInputs,
+        healthyHiveMetrics,
+        hivesPerPallet,
+        iotHealth.connectedDeviceCount,
+        iotHealth.hasConnectedIoT,
+        iotHealth.statusLabel,
+        laneTurns,
+        overlapRisk,
+        palletsRequired,
+        projectedPollinationRevenue,
+        projectedRoi,
+        proteinGrams,
+        proteinPattiesKg,
+        routeDistanceKm,
+        siteSpacingMeters,
+        sugarKg,
+        syrupLiters,
+        targetFpa,
+        weatherRisk,
+    ]);
+
+    const handleExportPlanJson = React.useCallback(() => {
+        const snap = buildCalculatorSnapshot();
+        exportJsonFile(`beeyield-calculator-plan-${snap.dateStamp}.json`, snap.payload);
+        toast.success('Calculator plan exported as JSON');
+    }, [buildCalculatorSnapshot]);
+
+    const handleExportPlanCsv = React.useCallback(() => {
+        const snap = buildCalculatorSnapshot();
+        const p = snap.payload;
+        const rows: Array<[string, string, string | number | boolean | null, string, string]> = [
+            ['Provenance', 'sensors_connected', p.sensors_connected, 'bool', snap.provenanceLabel],
+            ['Provenance', 'iot_connected_devices', p.iot_connected_devices, 'devices', snap.provenanceLabel],
+            ['Nutritional', 'feed_ratio', p.nutritional.feed_ratio, 'ratio', 'calculator_input'],
+            ['Nutritional', 'total_syrup_liters', p.nutritional.total_syrup_liters, 'L', 'calculator_output'],
+            ['Nutritional', 'dry_sugar_kg', p.nutritional.dry_sugar_kg, 'kg', 'calculator_output'],
+            ['Nutritional', 'protein_patties_kg', p.nutritional.protein_patties_kg, 'kg', 'calculator_output'],
+            ['Treatment / Healthy Hive Index', 'healthy_hive_index_pct', p.treatment_healthy_hive_index.healthy_hive_index_pct, '%', 'calculator_output'],
+            ['Treatment / Healthy Hive Index', 'weather_normalized_flight_score_pct', p.treatment_healthy_hive_index.weather_normalized_flight_score_pct, '%', 'calculator_output'],
+            ['Treatment / Healthy Hive Index', 'colony_strength_score_pct', p.treatment_healthy_hive_index.colony_strength_score_pct, '%', 'calculator_output'],
+            ['Treatment / Healthy Hive Index', 'brood_health_score_pct', p.treatment_healthy_hive_index.brood_health_score_pct, '%', 'calculator_output'],
+            ['Treatment / Healthy Hive Index', 'deployment_readiness', p.treatment_healthy_hive_index.deployment_readiness, 'tier', 'calculator_output'],
+            ['Economic ROI', 'orchard_acres', p.economic_roi.orchard_acres, 'acres', 'calculator_input'],
+            ['Economic ROI', 'colonies_deployed', p.economic_roi.colonies_deployed, 'hives', snap.provenanceLabel],
+            ['Economic ROI', 'readiness_score_pct', p.economic_roi.readiness_score_pct ?? 'awaiting_iot', '%', snap.provenanceLabel],
+            ['Economic ROI', 'effective_hives_per_acre', p.economic_roi.effective_hives_per_acre ?? 'awaiting_iot', 'hives/ac', snap.provenanceLabel],
+            ['Economic ROI', 'effective_fpa', p.economic_roi.effective_fpa ?? 'awaiting_iot', 'fpa', snap.provenanceLabel],
+            ['Economic ROI', 'projected_pollination_revenue_usd', p.economic_roi.projected_pollination_revenue_usd ?? 'awaiting_iot', 'USD', snap.provenanceLabel],
+            ['Economic ROI', 'deployment_cost_usd', p.economic_roi.deployment_cost_usd, 'USD', 'calculator_output'],
+            ['Economic ROI', 'projected_roi_pct', p.economic_roi.projected_roi_pct ?? 'awaiting_iot', '%', snap.provenanceLabel],
+            ['Deployment Logistics', 'pallets_required', p.deployment_logistics.pallets_required, 'pallets', 'calculator_output'],
+            ['Deployment Logistics', 'route_distance_km', p.deployment_logistics.route_distance_km, 'km', 'calculator_output'],
+            ['Deployment Logistics', 'field_hours', p.deployment_logistics.field_hours, 'hours', 'calculator_output'],
+            ['Deployment Logistics', 'overlap_risk_pct', p.deployment_logistics.overlap_risk_pct, '%', 'calculator_output'],
+        ];
+        exportCsvFile(
+            `beeyield-calculator-plan-${snap.dateStamp}.csv`,
+            ['Section', 'Metric', 'Value', 'Unit', 'Provenance'],
+            rows,
+        );
+        toast.success('Calculator plan exported as CSV');
+    }, [buildCalculatorSnapshot]);
+
     return (
         <BeeYieldPageShell className="space-y-6">
             <SEO
@@ -176,16 +355,38 @@ const BeeCalculatorSuite = () => {
                 title={<>Precision <span className="text-[#1B9157]">Forecasting</span></>}
                 subtitle="Feeding math · Weather-normalized pollination · Deployment calculus"
                 actions={
-                    <Button
-                        type="button"
-                        onClick={() => void refreshIoTHealth()}
-                        className={cn(glass.btnSecondary, 'h-9 text-xs')}
-                        aria-label="Refresh live IoT data"
-                        title="Refresh live IoT data"
-                    >
-                        <History className="w-3.5 h-3.5 text-[#1B9157]" />
-                        Refresh Live Sync
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            onClick={handleExportPlanJson}
+                            className={cn(glass.btnSecondary, 'h-9 text-xs')}
+                            aria-label="Export Plan (JSON)"
+                            title="Export Plan (JSON)"
+                        >
+                            <FileJson className="w-3.5 h-3.5 text-[#1B9157]" />
+                            Export Plan (JSON)
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleExportPlanCsv}
+                            className={cn(glass.btnSecondary, 'h-9 text-xs')}
+                            aria-label="Export Plan (CSV)"
+                            title="Export Plan (CSV)"
+                        >
+                            <Download className="w-3.5 h-3.5 text-[#1B9157]" />
+                            Export Plan (CSV)
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => void refreshIoTHealth()}
+                            className={cn(glass.btnSecondary, 'h-9 text-xs')}
+                            aria-label="Refresh live IoT data"
+                            title="Refresh live IoT data"
+                        >
+                            <History className="w-3.5 h-3.5 text-[#1B9157]" />
+                            Refresh Live Sync
+                        </Button>
+                    </div>
                 }
             />
 
@@ -222,12 +423,12 @@ const BeeCalculatorSuite = () => {
                         <Card className={cn(glass.card, 'xl:col-span-5 bg-white dark:bg-card border-border/80 rounded-2xl')}>
                             <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Pollination contract optimizer</CardTitle></CardHeader>
                             <CardContent className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <NumberField label="Orchard size" value={economicAcres} min={10} step={5} suffix="ac" onChange={setEconomicAcres} />
-                                <NumberField label="Colonies deployed" value={economicHives} min={1} step={1} suffix="hives" onChange={setEconomicHives} />
+                                <NumberField label="Orchard size" value={economicAcres} min={10} max={1000000} step={5} suffix="ac" onChange={setEconomicAcres} />
+                                <NumberField label="Colonies deployed" value={economicHives} min={1} max={100000} step={1} suffix="hives" onChange={setEconomicHives} />
                                 <NumberField label="Average frames per hive" value={economicFrames} min={5} max={16} step={1} suffix="frames" onChange={setEconomicFrames} />
                                 <NumberField label="Target frames per acre" value={targetFpa} min={4} max={16} step={1} suffix="fpa" onChange={setTargetFpa} />
-                                <NumberField label="Contract price per hive" value={contractPrice} min={80} step={5} suffix="usd" onChange={setContractPrice} />
-                                <NumberField label="Crop value per acre" value={cropValuePerAcre} min={100} step={50} suffix="usd" onChange={setCropValuePerAcre} />
+                                <NumberField label="Contract price per hive" value={contractPrice} min={80} max={10000} step={5} suffix="usd" onChange={setContractPrice} />
+                                <NumberField label="Crop value per acre" value={cropValuePerAcre} min={100} max={1000000} step={50} suffix="usd" onChange={setCropValuePerAcre} />
                                 <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                                     <RangeField label="Bloom intensity" value={bloomIntensity} onChange={setBloomIntensity} />
                                     <RangeField label="Forage condition" value={forageCondition} onChange={setForageCondition} />
@@ -333,12 +534,12 @@ const BeeCalculatorSuite = () => {
                             <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Feeding inventory planner</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <NumberField label="Colonies" value={feedColonies} min={1} step={1} suffix="hives" onChange={setFeedColonies} />
-                                    <NumberField label="Feed days" value={feedDays} min={1} step={1} suffix="days" onChange={setFeedDays} />
+                                    <NumberField label="Colonies" value={feedColonies} min={1} max={100000} step={1} suffix="hives" onChange={setFeedColonies} />
+                                    <NumberField label="Feed days" value={feedDays} min={1} max={365} step={1} suffix="days" onChange={setFeedDays} />
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <NumberField label="Daily syrup per hive" value={dailyFeedLiters} min={0.1} step={0.05} suffix="liters" onChange={setDailyFeedLiters} />
-                                    <NumberField label="Protein grams per hive" value={proteinGrams} min={50} step={10} suffix="grams" onChange={setProteinGrams} />
+                                    <NumberField label="Daily syrup per hive" value={dailyFeedLiters} min={0.1} max={25} step={0.05} suffix="liters" onChange={setDailyFeedLiters} />
+                                    <NumberField label="Protein grams per hive" value={proteinGrams} min={50} max={5000} step={10} suffix="grams" onChange={setProteinGrams} />
                                 </div>
                                 <label className="space-y-2 block">
                                     <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Syrup ratio</span>

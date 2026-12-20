@@ -43,7 +43,7 @@ Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:
 ## Company, Impact & Conservation
 
 - [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 140+ hives and 21 live IoT units.
-- [Team](https://www.beeyield.com/team): Meet founders Timothy Nduva, Agatha Nduva, Carole Nduva, and our apiculture and engineering team.
+- [Team](https://www.beeyield.com/team): Meet founders Timothy Nduva (Chief AI Officer & CEO — who steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide.), Agatha Nduva (CTO), Carole Nduva (COO), and our apiculture and engineering team.
 - [Impact Report (2020–2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests, pollinated acres, colony survival, and farmer livelihoods.
 - [ESG & UN SDGs](https://www.beeyield.com/esg): Environmental, social, and governance practices across 8 UN Sustainable Development Goals.
 - [Project Panda Miti](https://www.beeyield.com/panda-miti): Planting 45,000 native bee-forage trees (2,500+ planted) in Makueni County.

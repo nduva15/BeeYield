@@ -1384,6 +1384,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         hives_synced = 0
         total_points_recorded = 0
         per_user_agg: Dict[str, Dict[str, Any]] = {}
+        agronomic_metrics: List[Dict[str, Any]] = []
 
         for ap in apiaries:
             uid = str(ap.get("user_id") or ap.get("farmer_id") or ap.get("owner_id") or "").strip()
@@ -1565,6 +1566,43 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
             hive_hours_total = len(ap_hives) * min(24, len(times))
             daily_vars_est = hive_hours_total * vars_per_hr
+            ap_gdd = (
+                round(max(0.0, ((max(temps) + min(temps)) / 2.0) - 10.0), 2)
+                if temps
+                else None
+            )
+            if normalized_sat_status == "valid":
+                sat_ndvi_forage = sat.get("ndvi_forage_1500m")
+                sat_ybi = sat.get("yellowness_bloom_index")
+                if isinstance(sat_ndvi_forage, (int, float)) and not isinstance(sat_ndvi_forage, bool) and math.isfinite(sat_ndvi_forage):
+                    veg_comp = max(0.0, min(1.0, (float(sat_ndvi_forage) - 0.15) / 0.55))
+                    bloom_comp = (
+                        max(0.0, min(1.0, float(sat_ybi) / 0.25))
+                        if isinstance(sat_ybi, (int, float)) and not isinstance(sat_ybi, bool) and math.isfinite(sat_ybi)
+                        else 0.5
+                    )
+                    flight_comp = max(0.0, min(1.0, float(optimal_hrs) / 8.0))
+                    ap_bloom_sync: Optional[float] = round(0.45 * veg_comp + 0.35 * bloom_comp + 0.20 * flight_comp, 3)
+                else:
+                    ap_bloom_sync = None
+                if ap_bloom_sync is not None and ap_bloom_sync >= 0.6 and dearth_risk == "low" and (ap_gdd is None or ap_gdd >= 8.0):
+                    ap_nectar_readiness = "high"
+                elif ap_bloom_sync is not None and ap_bloom_sync >= 0.35 and dearth_risk != "high":
+                    ap_nectar_readiness = "moderate"
+                else:
+                    ap_nectar_readiness = "low"
+            else:
+                ap_bloom_sync = None
+                ap_nectar_readiness = normalized_sat_status
+
+            agronomic_metrics.append({
+                "apiary_id": aid,
+                "satellite_status": normalized_sat_status,
+                "gdd": ap_gdd,
+                "bloom_window_sync_score": ap_bloom_sync,
+                "nectar_flow_readiness": ap_nectar_readiness,
+            })
+
             _sb_upsert(
                 "user_daily_reports",
                 [{
@@ -1624,6 +1662,39 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             m = _train_ceba_model_for_user(uid)
             trained_versions[uid] = str(m.get("model_version") or "ceba-user-v1")
 
+        daily_manifest_id: Optional[str] = None
+        daily_update: Optional[Dict[str, Any]] = None
+        try:
+            try:
+                from api._ceba_training_pipeline import generate_daily_training_manifest
+            except ImportError:
+                from _ceba_training_pipeline import generate_daily_training_manifest  # type: ignore
+            manifest = generate_daily_training_manifest(today_str)
+            daily_manifest_id = manifest.get("manifest_id")
+            daily_update = manifest.get("daily_update")
+        except Exception as exc:
+            logger.warning("Daily manifest generation failed during daily-sync: %s", exc)
+
+        gdd_vals = [m["gdd"] for m in agronomic_metrics if isinstance(m.get("gdd"), (int, float))]
+        bloom_vals = [
+            m["bloom_window_sync_score"]
+            for m in agronomic_metrics
+            if isinstance(m.get("bloom_window_sync_score"), (int, float))
+        ]
+        summary_gdd = round(sum(gdd_vals) / len(gdd_vals), 2) if gdd_vals else None
+        summary_bloom_sync = round(sum(bloom_vals) / len(bloom_vals), 3) if bloom_vals else None
+        if summary_bloom_sync is not None:
+            if any(m.get("nectar_flow_readiness") == "high" for m in agronomic_metrics):
+                summary_nectar_readiness: Optional[str] = "high"
+            elif any(m.get("nectar_flow_readiness") == "moderate" for m in agronomic_metrics):
+                summary_nectar_readiness = "moderate"
+            else:
+                summary_nectar_readiness = "low"
+        elif agronomic_metrics:
+            summary_nectar_readiness = str(agronomic_metrics[0].get("nectar_flow_readiness") or "awaiting_pass")
+        else:
+            summary_nectar_readiness = None
+
         summary = _compute_combined_daily_summary()
         return JSONResponse(
             content={
@@ -1638,6 +1709,12 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "hives_synced": hives_synced,
                 "daily_datapoints_recorded": total_points_recorded,
                 "combined_daily_datapoints": summary["combined_daily_datapoints"],
+                "gdd": summary_gdd,
+                "bloom_window_sync_score": summary_bloom_sync,
+                "nectar_flow_readiness": summary_nectar_readiness,
+                "agronomic_metrics": agronomic_metrics,
+                "daily_manifest_id": daily_manifest_id,
+                "daily_update": daily_update,
                 "training_mode": "automatic_per_user_zero_upload",
                 "sensors_connected": False,
             },

@@ -69,8 +69,8 @@ async def team_members(token: Optional[str] = Depends(get_token)):
         { 
             "id": "team-1",
             "name": "Timothy Nduva", 
-            "role": "CEO & Founder", 
-            "bio": "Visionary leader driving BeeYield's mission to revolutionize pollination through technology.",
+            "role": "Chief AI Officer, CEO & Founder", 
+            "bio": "As Chief AI Officer and CEO at BeeYield, Timothy steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide.",
             "image_url": "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=400",
             "linkedin_url": "https://www.linkedin.com/in/timothynduva/",
             "is_leadership": True,

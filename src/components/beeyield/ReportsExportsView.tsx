@@ -1,8 +1,10 @@
 import React from 'react';
 import {
+    Brain,
     Calendar,
     Download,
     FileBarChart,
+    FileJson,
     FileSpreadsheet,
     FileText,
     Loader2,
@@ -25,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import beeyieldService from '@/services/beeyieldService';
+import { API_V1_URL, getAuthHeaders } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApiaries, useHives } from '@/hooks/useApiaries';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,6 +40,8 @@ import {
     useUpdateScheduledReport,
 } from '@/hooks/useReports';
 import { getApiaryDisplayName, getHiveDisplayName } from '@/lib/beeyieldDisplay';
+import { exportJsonFile, sanitizeFiniteNumber } from '@/lib/dashboardExport';
+import { getCebaTrainedPointCount, getStoredUserDailyReports } from '@/services/hourlyDataPointService';
 
 interface ReportsExportsViewProps {
     onTabChange?: (tab: string, message?: string, action?: string) => void;
@@ -58,7 +63,17 @@ const SCOPE_PRESETS = [
     { label: 'Full Year (365d)', value: '365' },
 ];
 
-const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) => {
+interface CebaTrainingDigest {
+    source: 'live_api' | 'local_offline';
+    status: string;
+    hourly_headline: string;
+    daily_headline: string;
+    trained_points_queued: number;
+    latest_report_date: string | null;
+    sensors_connected: false;
+}
+
+const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange: _onTabChange }) => {
     const { user, beeyieldUser } = useAuth();
     const userId = beeyieldUser?.id || user?.id;
     const { data: apiaries = [] } = useApiaries();
@@ -76,6 +91,19 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
     const [selectedHive, setSelectedHive] = React.useState<string>('all');
     const [isGenerating, setIsGenerating] = React.useState(false);
     const [isGeneratingInsights, setIsGeneratingInsights] = React.useState(false);
+    const [cebaDigest, setCebaDigest] = React.useState<CebaTrainingDigest>(() => {
+        const localReports = getStoredUserDailyReports(userId || 'guest-farmer');
+        const localPoints = getCebaTrainedPointCount(userId || 'guest-farmer');
+        return {
+            source: 'local_offline',
+            status: localPoints > 0 ? 'local_cache_ready' : 'standby',
+            hourly_headline: localPoints > 0 ? `${localPoints} hourly telemetry points queued locally` : 'Ceba hourly training ready (0 * * * *)',
+            daily_headline: localReports[0]?.summary_text || 'Offline-ready daily summary digest',
+            trained_points_queued: localPoints,
+            latest_report_date: localReports[0]?.report_date || null,
+            sensors_connected: false,
+        };
+    });
     const [editingScheduleId, setEditingScheduleId] = React.useState<string | null>(null);
     const [scheduleDraft, setScheduleDraft] = React.useState({
         name: '',
@@ -110,8 +138,111 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
         .filter(([, enabled]) => enabled)
         .map(([key]) => key);
 
+    const refreshCebaDigest = React.useCallback(async () => {
+        const fallbackUid = userId || 'guest-farmer';
+        const localReports = getStoredUserDailyReports(fallbackUid);
+        const localPoints = getCebaTrainedPointCount(fallbackUid);
+        try {
+            const headers = await getAuthHeaders();
+            if (headers.Authorization) {
+                const resp = await fetch(`${API_V1_URL}/ceba/training/updates`, {
+                    method: 'GET',
+                    headers,
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    setCebaDigest({
+                        source: 'live_api',
+                        status: String(data?.status || 'active'),
+                        hourly_headline: String(
+                            data?.hourly_update?.headline ||
+                                data?.latest_hourly_update?.headline ||
+                                `${localPoints} hourly points queued`,
+                        ),
+                        daily_headline: String(
+                            data?.daily_update?.headline ||
+                                data?.latest_daily_update?.headline ||
+                                localReports[0]?.summary_text ||
+                                'Daily manifest synced',
+                        ),
+                        trained_points_queued: localPoints,
+                        latest_report_date: data?.daily_manifest?.manifest_date || localReports[0]?.report_date || null,
+                        sensors_connected: false,
+                    });
+                    return;
+                }
+            }
+        } catch {
+            // Silent offline fallback below
+        }
+        setCebaDigest({
+            source: 'local_offline',
+            status: localPoints > 0 ? 'local_cache_ready' : 'standby',
+            hourly_headline:
+                localPoints > 0
+                    ? `${localPoints} hourly telemetry points queued locally`
+                    : 'Ceba hourly training ready (0 * * * *)',
+            daily_headline: localReports[0]?.summary_text || 'Offline-ready daily summary digest',
+            trained_points_queued: localPoints,
+            latest_report_date: localReports[0]?.report_date || null,
+            sensors_connected: false,
+        });
+    }, [userId]);
+
+    React.useEffect(() => {
+        void refreshCebaDigest();
+    }, [refreshCebaDigest]);
+
+    const handleQuickJsonExport = React.useCallback(() => {
+        const scopeDays = sanitizeFiniteNumber(reportScope, 1, 3650, 30);
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        exportJsonFile(`beeyield-reports-digest-${dateStamp}.json`, {
+            exported_at: new Date().toISOString(),
+            offline_resilient: true,
+            sensors_connected: false,
+            scope_days: scopeDays,
+            filters: {
+                place_id: selectedPlace,
+                hive_id: selectedHive,
+                sections: selectedSections,
+            },
+            summary: {
+                total_filtered_reports: filteredReports.length,
+                active_schedules: filteredSchedules.filter((s) => s.is_active).length,
+                apiaries_count: apiaries.length,
+                hives_count: hives.length,
+            },
+            ceba_training_digest: cebaDigest,
+            filtered_reports: filteredReports.map((r) => ({
+                id: r.id,
+                report_type: r.report_type,
+                file_format: r.file_format,
+                status: r.status,
+                file_name: r.file_name,
+                created_at: r.created_at,
+            })),
+            schedules: filteredSchedules.map((s) => ({
+                id: s.id,
+                name: s.name,
+                frequency: s.frequency,
+                is_active: s.is_active,
+            })),
+        });
+        toast.success('Quick JSON export downloaded');
+    }, [
+        apiaries.length,
+        cebaDigest,
+        filteredReports,
+        filteredSchedules,
+        hives.length,
+        reportScope,
+        selectedHive,
+        selectedPlace,
+        selectedSections,
+    ]);
+
     const reportParameters = {
-        scope_days: parseInt(reportScope, 10) || 30,
+        scope_days: sanitizeFiniteNumber(reportScope, 1, 3650, 30),
         sections: selectedSections,
         place_id: selectedPlace === 'all' ? undefined : selectedPlace,
         hive_id: selectedHive === 'all' ? undefined : selectedHive,
@@ -121,6 +252,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
     const handleRefreshAll = () => {
         void refetchReports();
         void refetchSchedules();
+        void refreshCebaDigest();
         toast.success('Reports and schedules refreshed');
     };
 
@@ -289,7 +421,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             onClick={handleRefreshAll}
                             disabled={reportsLoading || schedulesLoading}
@@ -297,6 +429,15 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                             title="Refresh reports and schedules"
                         >
                             <RefreshCw className={cn("w-4 h-4", (reportsLoading || schedulesLoading) && "animate-spin text-amber-500")} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleQuickJsonExport}
+                            className="h-9 px-3.5 rounded-xl border border-border bg-card hover:bg-accent/10 text-foreground text-xs font-bold flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
+                            title="Offline-resilient JSON export of filtered report metadata and Ceba training digest"
+                        >
+                            <FileJson className="w-3.5 h-3.5 text-[#1B9157]" />
+                            <span>Quick JSON Export</span>
                         </button>
                         <button
                             onClick={() => handleGenerate('full_summary', 'PDF')}
@@ -315,6 +456,31 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                             <span>AI Diagnostic Report</span>
                         </button>
                     </div>
+                </div>
+
+                {/* Ceba AI Latest Training Digest Strip (Offline-Resilient) */}
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                        <Brain className="w-4 h-4 text-[#1B9157] mt-0.5 shrink-0" />
+                        <div className="min-w-0 space-y-0.5">
+                            <p className="text-xs font-bold text-foreground truncate">
+                                Ceba Training Digest · {cebaDigest.hourly_headline}
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">
+                                {cebaDigest.daily_headline}
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleQuickJsonExport}
+                        className="h-8 px-3 rounded-lg border-border text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                    >
+                        <FileJson className="w-3.5 h-3.5 text-[#1B9157]" />
+                        <span>Export Digest JSON</span>
+                    </Button>
                 </div>
 
                 {/* Quick Stats Grid - Matching Inspections Page Ledger Aesthetics */}

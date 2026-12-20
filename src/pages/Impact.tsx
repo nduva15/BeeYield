@@ -41,12 +41,12 @@ const PAGE_FAQS = [
   {
     question: "What measurable impact has BeeYield delivered from 2020 to 2026?",
     answer:
-      "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 140+ managed hives, pollinated 105+ farm acres across 7 crops with 9–18% observed yield lift, trained 50+ farmers and beekeepers, deployed 21 live IoT units, and planted 2,500+ native trees under Project Panda Miti.",
+      "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 140+ managed hives, pollinated 105+ farm acres across 7 crops with 9 to 18% observed yield lift, trained 50+ farmers and beekeepers, deployed 21 live IoT units, and planted 2,500+ native trees under Project Panda Miti.",
   },
   {
     question: "How does BeeYield measure crop pollination lift in Makueni County?",
     answer:
-      "Across 105+ pollinated acres of mango, citrus, sunflower, beans, maize, vegetables, and agroforestry blocks, BeeYield uses calibrated hives-per-acre placement and field tracking—recording a 9–18% observed yield lift for partner farms.",
+      "Across 105+ pollinated acres of mango, citrus, sunflower, beans, maize, vegetables, and agroforestry blocks, BeeYield uses calibrated hives-per-acre placement and field tracking, recording a 9 to 18% observed yield lift for partner farms.",
   },
   {
     question: "What IoT hardware powers BeeYield's live impact tracking?",
@@ -56,7 +56,27 @@ const PAGE_FAQS = [
   {
     question: "How does BeeYield support local farmers and reforestation?",
     answer:
-      "BeeYield has trained 50+ local farmers and beekeepers in modern beekeeping and pollinator-safe practices, and has planted 2,500+ native dryland trees toward a 45,000-tree goal under Project Panda Miti—offsetting an estimated 3.0 tons of CO₂ per year.",
+      "BeeYield has trained 50+ local farmers and beekeepers in modern beekeeping and pollinator-safe practices, and has planted 2,500+ native dryland trees toward a 45,000-tree goal under Project Panda Miti, offsetting an estimated 3.0 tons of CO2 per year.",
+  },
+  {
+    question: "How many honey bees are protected across BeeYield's apiaries?",
+    answer:
+      "Across 140+ managed colonies in Makueni County, BeeYield protects an estimated 2.4M+ honey bees under a 100% chemical-free apiary baseline with raised predator-safe stands and acacia shade.",
+  },
+  {
+    question: "What percentage of BeeYield hives show normal acoustic baselines?",
+    answer:
+      "Internal monitoring tracks three core yard metrics: 95% healthy habitat around our hives, 100% of hives kept free of harsh chemicals, and 88% of hives showing normal acoustic baselines.",
+  },
+  {
+    question: "How does BeeYield maintain data uptime in rural Kibwezi?",
+    answer:
+      "Field hubs pair solar LTE gateways with offline data buffering so sensor packets are stored locally during intermittent network drops, supporting 99.9% data uptime across Kibwezi and Makueni.",
+  },
+  {
+    question: "What are BeeYield's verified goals for 2030?",
+    answer:
+      "By 2030, BeeYield plans to monitor 10,000+ beehives with sensors, plant and track 45,000+ Kibwezi trees toward 100,000 regionally, run 100% of field gateways on solar power, and partner with 200+ rural beekeepers and commercial orchards.",
   },
 ];
 
@@ -81,10 +101,10 @@ const Impact = () => {
   ];
 
   return (
-    <BeeYieldPageShell className="min-h-screen bg-background p-0">
+    <BeeYieldPageShell className="min-h-screen bg-background p-0 overflow-x-clip">
       <SEO
-        title="2020–2026 Impact Report — Verified Field Proof"
-        description="2020–2026 BeeYield results in Makueni, Kenya: 140+ hives, 105+ pollinated acres (9–18% yield lift), 21 live IoT units, 50+ farmers, 2,500+ trees."
+        title="2020 to 2026 Impact Report: Verified Field Proof"
+        description="2020 to 2026 BeeYield results in Makueni, Kenya: 140+ hives, 105+ pollinated acres (9 to 18% yield lift), 21 live IoT units, 50+ farmers, 2,500+ trees."
         keywords="BeeYield impact report, Kenya precision pollination results, 50/50 honey harvest, Project Panda Miti, Apisense IoT Makueni, protecting African bees"
         url="/impact"
         image="/images/story/apisense-bees-cluster-1.png"
@@ -95,13 +115,11 @@ const Impact = () => {
         faqs={PAGE_FAQS}
       />
 
-      {/* ═══════════════════════════════════════════════════════════════
-          1. HERO SECTION
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="relative py-24 overflow-hidden border-b border-neutral-100">
+      {/* Hero Section */}
+      <section className="relative py-16 sm:py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
 
-        <div className="container mx-auto px-4 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -109,23 +127,33 @@ const Impact = () => {
           >
             <Badge className="mb-6 bg-primary/10 text-primary border-primary/20">
               <Globe className="w-3 h-3 mr-2" />
-              2020–2026 Impact Report
+              2020 to 2026 Impact Report
             </Badge>
-            <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight text-foreground">
               What We&apos;ve Built <br /> From 2020 to 2026
             </h1>
-            <p data-aeo-summary="true" className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
-              Real numbers from six years in Makueni County, Kenya: 140+ managed hives, 21 live IoT sensors, 105+ pollinated farm acres across 7 crops (9–18% observed yield lift), 50+ farmers &amp; beekeepers trained, and 2,500+ native Panda Miti trees planted.
+            <p data-aeo-summary="true" className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8">
+              Real numbers from six years in Makueni County, Kenya: 140+ managed hives, 21 live IoT sensors, 105+ pollinated farm acres across 7 crops (9 to 18% observed yield lift), 50+ farmers &amp; beekeepers trained, and 2,500+ native Panda Miti trees planted.
             </p>
 
-            <Button
-              size="lg"
-              className="shadow-xl shadow-beeyield-green/25"
-              onClick={() => setReportModalOpen(true)}
-            >
-              <Mail className="h-4 w-4" />
-              Download 7-Page 2020–2026 Impact Report (PDF)
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Button
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[200px] shadow-md shadow-beeyield-green/20"
+                onClick={() => setReportModalOpen(true)}
+              >
+                <Mail className="h-4 w-4" />
+                Download Impact Report (PDF)
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto sm:min-w-[200px] bg-white border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green"
+                asChild
+              >
+                <Link to="/panda-miti">Explore Project Panda Miti</Link>
+              </Button>
+            </div>
           </motion.div>
         </div>
       </section>
@@ -224,7 +252,7 @@ const Impact = () => {
                     <p className="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-2">
                       4. What We Have Achieved
                     </p>
-                    <p className="text-xs text-emerald-950 font-medium leading-relaxed">{pillar.achieved}</p>
+                    <p className="text-sm text-neutral-900 font-medium leading-relaxed">{pillar.achieved}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -244,18 +272,20 @@ const Impact = () => {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
             >
-              <Card className="border-none shadow-lg overflow-hidden">
-                <div className="aspect-[4/5] bg-muted">
-                  <img
-                    src={IMPACT_IMAGES.deployedHive2}
-                    alt="BeeYield data hardware fitted on a Kenyan beehive in Kibwezi"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-1">Makueni, Kenya • Active Since June 2026</p>
-                  <h4 className="text-xl font-bold text-foreground">21 Live IoT Devices (20 Apisense + 1 PLIP) • 105+ Acres</h4>
-                </CardContent>
+              <Card className="border border-neutral-200 bg-white shadow-sm overflow-hidden rounded-3xl">
+                <figure>
+                  <div className="aspect-[4/5] bg-neutral-100">
+                    <img
+                      src={IMPACT_IMAGES.deployedHive2}
+                      alt="BeeYield partner IoT sensor antenna mounted on a wooden beehive in Kibwezi, Makueni County"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <figcaption className="p-5 sm:p-6 bg-white border-t border-neutral-200">
+                    <p className="text-sm text-neutral-600 mb-1">Makueni, Kenya • Active Since June 2026</p>
+                    <h4 className="text-lg sm:text-xl font-bold text-neutral-900">21 Live IoT Devices (20 Apisense + 1 PLIP) • 105+ Acres</h4>
+                  </figcaption>
+                </figure>
               </Card>
             </motion.div>
 
@@ -269,11 +299,11 @@ const Impact = () => {
                 <Badge className="mb-3 bg-beeyield-green/10 text-beeyield-green border-none">
                   IoT Data Stack
                 </Badge>
-                <h2 className="text-4xl font-bold mb-5 text-foreground">
+                <h2 className="text-3xl sm:text-4xl font-bold mb-5 text-foreground">
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) alongside live weather &amp; Sentinel-2 satellite telemetry—streaming <strong>{liveDaily.formattedDailyCount} daily data points</strong> into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) alongside live weather &amp; Sentinel-2 satellite telemetry, streaming <strong>{liveDaily.formattedDailyCount} daily data points</strong> into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
@@ -325,20 +355,18 @@ const Impact = () => {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          6. PROJECT PANDA MITI
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 bg-primary text-primary-foreground">
-        <div className="container mx-auto px-4 max-w-4xl text-center">
-          <div className="inline-flex items-center gap-2 mb-4 text-sm font-medium opacity-90">
+      {/* Project Panda Miti */}
+      <section className="py-16 sm:py-20 bg-[#F9F7F2] border-y border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center">
+          <div className="inline-flex items-center gap-2 mb-4 text-sm font-semibold text-beeyield-green">
             <TreePine className="h-4 w-4" />
             Project Panda Miti • 3.0 Tons CO2/yr Offset
           </div>
-          <h2 className="text-3xl font-bold mb-6">Panda Miti: 2,500+ Planted Toward 45,000 Trees for Kibwezi</h2>
-          <p className="text-lg opacity-90 leading-relaxed mb-8">
-            We plant deep-rooted native species—<em>Acacia tortilis</em>, <em>Acacia mellifera</em>, <em>Melia volkensii</em> (Mukau), and <em>Moringa oleifera</em>—cooling apiary microclimates by up to 6 °C, recharging dryland aquifers, and supplying year-round bee forage.
+          <h2 className="text-2xl sm:text-3xl font-bold mb-5 text-neutral-900">Panda Miti: 2,500+ Planted Toward 45,000 Trees for Kibwezi</h2>
+          <p className="text-base sm:text-lg text-neutral-700 leading-relaxed mb-8">
+            We plant deep-rooted native species, including <em>Acacia tortilis</em>, <em>Acacia mellifera</em>, <em>Melia volkensii</em> (Mukau), and <em>Moringa oleifera</em>, cooling apiary microclimates by up to 6 °C, recharging dryland aquifers, and supplying year-round bee forage.
           </p>
-          <Button size="lg" variant="secondary" asChild>
+          <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px]" asChild>
             <Link to="/panda-miti">Explore Project Panda Miti <ArrowRight className="h-4 w-4" /></Link>
           </Button>
         </div>
@@ -398,12 +426,12 @@ const Impact = () => {
             <p className="text-lg text-muted-foreground leading-relaxed mb-8">
               Whether you buy our traceable 2026 honey, partner with us for orchard pollination, or support Panda Miti reforestation, we&apos;d love to work together.
             </p>
-            <div className="flex flex-wrap justify-center gap-4">
-              <Button size="lg" asChild className="shadow-xl gap-2">
+            <div className="flex flex-col sm:flex-row justify-center gap-3">
+              <Button size="lg" asChild className="w-full sm:w-auto sm:min-w-[200px] shadow-md gap-2">
                 <Link to="/contact">Contact Us <ArrowRight className="h-4 w-4" /></Link>
               </Button>
-              <Button size="lg" variant="outline" onClick={() => setReportModalOpen(true)} className="gap-2">
-                <Mail className="h-4 w-4" /> Download / Email 2020–2026 Impact Report
+              <Button size="lg" variant="outline" onClick={() => setReportModalOpen(true)} className="w-full sm:w-auto sm:min-w-[200px] gap-2 bg-white border-neutral-300 text-neutral-900">
+                <Mail className="h-4 w-4" /> Email 2020 to 2026 Report
               </Button>
             </div>
           </div>

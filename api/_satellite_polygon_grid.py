@@ -1591,7 +1591,7 @@ def analyze_polygon_satellite_grid(
         "%Y-%m-%dT%H:%M:%SZ"
     )
 
-    return {
+    payload: Dict[str, Any] = {
         "polygon_hash": grid["polygon_hash"],
         "source": source_used,
         "provider": provider,
@@ -1641,6 +1641,117 @@ def analyze_polygon_satellite_grid(
         },
         "sensors_connected": False,
         "generated_at": generated_iso,
+    }
+    payload["agronomic_summary"] = summarize_polygon_grid_agronomy(payload)
+    return payload
+
+
+def summarize_polygon_grid_agronomy(grid_payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Summarize polygon-level Sentinel-2 agronomy without altering or fabricating
+    absent spectral observations.
+
+    Computes:
+      - `valid_spectral_cells`: count of grid cells with finite NDVI
+      - `drought_breakdown`: cell counts across drought categories
+      - `bloom_active_cells`: cells with bloom_probability >= 0.50
+      - `mean_ndvi` & `mean_ndmi`: mean across valid cells (or summary if live), else None
+      - `drop_point_audit`: status (`optimal_canopy`, `low_vigor_warning`,
+        `awaiting_spectral_data`) + per-tier counts (strictly `awaiting_spectral_data`
+        when NDVI is None)
+      - `geojson_export`: True when valid GeoJSON features are present
+    """
+    if not isinstance(grid_payload, dict):
+        grid_payload = {}
+
+    spectral_status = str(grid_payload.get("spectral_status") or "")
+    summary = grid_payload.get("summary") if isinstance(grid_payload.get("summary"), dict) else {}
+    grid_geojson = (
+        grid_payload.get("grid_geojson")
+        if isinstance(grid_payload.get("grid_geojson"), dict)
+        else {}
+    )
+    features = grid_geojson.get("features") if isinstance(grid_geojson.get("features"), list) else []
+
+    drought_breakdown: Dict[str, int] = {
+        "severe_drought": 0,
+        "moderate_water_stress": 0,
+        "adequate_moisture": 0,
+        "optimal_hydration": 0,
+    }
+    ndvi_vals: List[float] = []
+    ndmi_vals: List[float] = []
+    bloom_active_cells = 0
+    optimal_canopy_cnt = 0
+    low_vigor_cnt = 0
+    awaiting_cnt = 0
+
+    for feat in features:
+        if not isinstance(feat, dict):
+            continue
+        props = feat.get("properties") if isinstance(feat.get("properties"), dict) else {}
+        cell_ndvi = props.get("ndvi")
+        cell_ndmi = props.get("ndmi")
+        cell_bloom = props.get("bloom_probability")
+        cell_drought = props.get("drought_stress")
+
+        if _is_finite_number(cell_ndvi):
+            v_ndvi = float(cell_ndvi)
+            ndvi_vals.append(v_ndvi)
+            if v_ndvi >= 0.45:
+                optimal_canopy_cnt += 1
+            else:
+                low_vigor_cnt += 1
+        else:
+            awaiting_cnt += 1
+
+        if _is_finite_number(cell_ndmi):
+            ndmi_vals.append(float(cell_ndmi))
+
+        if _is_finite_number(cell_bloom) and float(cell_bloom) >= 0.50:
+            bloom_active_cells += 1
+
+        if isinstance(cell_drought, str) and cell_drought in drought_breakdown:
+            drought_breakdown[cell_drought] += 1
+
+    valid_spectral_cells = len(ndvi_vals)
+
+    mean_ndvi: Optional[float] = None
+    if ndvi_vals:
+        mean_ndvi = round(sum(ndvi_vals) / len(ndvi_vals), 6)
+    elif spectral_status == "live_cdse_sentinel2" and _is_finite_number(summary.get("ndvi")):
+        mean_ndvi = round(float(summary["ndvi"]), 6)
+
+    mean_ndmi: Optional[float] = None
+    if ndmi_vals:
+        mean_ndmi = round(sum(ndmi_vals) / len(ndmi_vals), 6)
+    elif spectral_status == "live_cdse_sentinel2" and _is_finite_number(summary.get("ndmi")):
+        mean_ndmi = round(float(summary["ndmi"]), 6)
+
+    if mean_ndvi is None:
+        audit_status = "awaiting_spectral_data"
+    elif mean_ndvi >= 0.45:
+        audit_status = "optimal_canopy"
+    else:
+        audit_status = "low_vigor_warning"
+
+    geojson_export = bool(
+        grid_geojson.get("type") == "FeatureCollection" and len(features) > 0
+    )
+
+    return {
+        "valid_spectral_cells": valid_spectral_cells,
+        "drought_breakdown": drought_breakdown,
+        "bloom_active_cells": bloom_active_cells,
+        "mean_ndvi": mean_ndvi,
+        "mean_ndmi": mean_ndmi,
+        "drop_point_audit": {
+            "status": audit_status,
+            "optimal_canopy": optimal_canopy_cnt,
+            "low_vigor_warning": low_vigor_cnt,
+            "awaiting_spectral_data": awaiting_cnt,
+        },
+        "geojson_export": geojson_export,
     }
 
 
@@ -1896,6 +2007,8 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
             mem_entry = _POLYGON_GRID_CACHE.get(cache_key)
             if mem_entry and (now_ts - mem_entry["ts"]) < POLYGON_GRID_CACHE_TTL_S:
                 cached_resp = dict(mem_entry["data"])
+                if "agronomic_summary" not in cached_resp:
+                    cached_resp["agronomic_summary"] = summarize_polygon_grid_agronomy(cached_resp)
                 cached_resp["cache"] = {
                     **mem_entry["data"].get("cache", {}),
                     "hit": True,
@@ -1911,6 +2024,8 @@ def register_satellite_polygon_routes(app: FastAPI) -> None:
                 max_cells=max_cells,
             )
             if sb_cached is not None:
+                if "agronomic_summary" not in sb_cached:
+                    sb_cached["agronomic_summary"] = summarize_polygon_grid_agronomy(sb_cached)
                 if len(_POLYGON_GRID_CACHE) > 250:
                     _POLYGON_GRID_CACHE.clear()
                 _POLYGON_GRID_CACHE[cache_key] = {"ts": now_ts, "data": sb_cached}
@@ -1957,4 +2072,5 @@ __all__ = [
     "point_in_polygon",
     "polygon_area_m2",
     "register_satellite_polygon_routes",
+    "summarize_polygon_grid_agronomy",
 ]

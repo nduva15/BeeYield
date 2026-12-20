@@ -6,16 +6,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
@@ -110,18 +105,38 @@ const SectionHeader = ({ badge, title, highlight, intro }: { badge: string; titl
   </div>
 );
 
-const FAQS = [
+const PAGE_FAQS = [
   {
     question: "Why does counting frames per acre work better than counting hive boxes?",
     answer: "A strong 16-frame colony delivers roughly 30% more foraging bees than two weak 8-frame hives. Measuring active frames of bees and brood guarantees real pollination power on your crop.",
   },
   {
     question: "What do BeeYield's in-hive sensors measure during bloom?",
-    answer: "Each connected hive tracks brood temperature (optimal 34–36 °C), humidity, colony weight, sound patterns, GPS location, and theft/movement alerts so weak or stressed hives are fixed immediately.",
+    answer: "Each connected hive tracks brood temperature (optimal 34 to 36 °C), humidity, colony weight, sound patterns, GPS location, and theft or movement alerts so weak or stressed hives are fixed immediately.",
   },
   {
     question: "How accurate are BeeYield's Image and Sound Analysis models?",
-    answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur/noise/lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks.",
+    answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur, noise, and lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks.",
+  },
+  {
+    question: "What yield improvements have BeeYield partner farms observed?",
+    answer: "Across 105+ pollinated acres and 140+ managed hives in Kibwezi and across Makueni County, partner farms have observed 9 to 18% higher mango yields alongside stronger fruit set and uniform sizing on citrus, beans, sunflower, and vegetables.",
+  },
+  {
+    question: "When should colonies be delivered into the orchard?",
+    answer: "BeeYield deploys graded colonies at 10 to 20% crop bloom. Delivering too early pushes bees toward competing wildflowers, while arriving late misses the peak receptive blossoms.",
+  },
+  {
+    question: "What happens if a hive becomes weak or stops performing mid-bloom?",
+    answer: "Sensor alerts flag brood temperature drops, weight loss, or abnormal acoustics early. BeeYield technicians inspect the hive physically and replace non-performing colonies with stronger graded units before the bloom window closes.",
+  },
+  {
+    question: "How does BeeYield prevent hive theft and unauthorized movement in the field?",
+    answer: "Our 20 Apisense VitalSensors and PLIP cellular gateway hardware include GPS tracking and motion alerts so any unexpected tilt, shake, or relocation triggers an immediate notification to our field team.",
+  },
+  {
+    question: "What does the post-bloom pollination report include?",
+    answer: "Growers receive a clear summary covering verified active frames placed per acre, flight-window weather conditions, sensor health logs, any colony replacements made, and seasonal recommendations for the next flowering cycle.",
   },
 ];
 
@@ -129,10 +144,10 @@ const PrecisionPollination = () => {
   const scrollToForm = () => document.getElementById("in-hive-form")?.scrollIntoView({ behavior: "smooth" });
 
   return (
-    <BeeYieldPageShell className="bg-background text-foreground">
+    <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
       <SEO
         title="Precision Pollination & Frames-Per-Acre Model"
-        description="Stop renting empty hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors for stronger pollination and 9–18% higher crop yields."
+        description="Stop renting empty hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors for stronger pollination and 9 to 18% higher crop yields."
         keywords="precision pollination Kenya, frames per acre model, hives per acre, in-hive sensors, Apisense VitalSensor, commercial orchard pollination, BeeYield"
         url="/precision-pollination"
         image="/images/pollination/gateway-solar-node.png"
@@ -141,7 +156,7 @@ const PrecisionPollination = () => {
           { name: "Pollination Services", path: "/pollination-services" },
           { name: "Precision Pollination", path: "/precision-pollination" },
         ]}
-        faqs={FAQS}
+        faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
@@ -158,12 +173,12 @@ const PrecisionPollination = () => {
       />
 
       {/* ═══ HERO ═══ */}
-      <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-28 overflow-hidden border-b border-neutral-100">
+      <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-28 overflow-hidden border-b border-neutral-100">
         <div className="absolute inset-0">
-          <img src="/images/story/bee-colony-device-wide.jpg" alt="Real in-hive sensor device operating beside an active honeybee colony in Makueni" className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
+          <img src="/images/story/bee-colony-device-wide.jpg" alt="Real in-hive Apisense VitalSensor device operating beside an active honeybee colony in Makueni County, Kenya" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/92 via-white/85 to-white/96" />
         </div>
-        <div className="container mx-auto px-4 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 relative z-10">
           <Breadcrumbs
             items={[
               { name: "Home", path: "/" },
@@ -173,19 +188,22 @@ const PrecisionPollination = () => {
             className="mb-4 max-w-4xl mx-auto"
           />
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
-            <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield Logo" className="h-20 md:h-28 w-auto mb-10 drop-shadow-2xl" />
-            <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
+            <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield precision pollination logo" className="h-16 sm:h-20 md:h-28 w-auto mb-8 sm:mb-10 drop-shadow-2xl" />
+            <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
               In-Hive Technology
             </Badge>
-            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
               Precision <span className="text-beeyield-green">Pollination</span>
             </motion.h1>
-            <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto">
-              Simple idea: pay for active, healthy bees—not empty wooden boxes. We count live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
+            <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-base sm:text-lg md:text-xl text-neutral-700 font-normal leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto">
+              Simple idea: pay for active, healthy bees, not empty wooden boxes. We count live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
             </motion.p>
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-              <Button size="lg" className="shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
+              <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
                 Get a Free Consultation <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50" asChild>
+                <Link to="/crops-we-pollinate">Explore Supported Crops</Link>
               </Button>
             </motion.div>
           </div>
@@ -193,18 +211,18 @@ const PrecisionPollination = () => {
       </section>
 
       {/* ═══ AEO ANSWER, COMPARISON & 4-STEP PROCESS ═══ */}
-      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-precision-pollination">
-        <div className="container mx-auto px-4 max-w-5xl space-y-12">
-          <div className="bg-white rounded-2xl border border-neutral-200/80 p-8 md:p-10 shadow-sm">
+      <section className="py-14 sm:py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-precision-pollination">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-10 sm:space-y-12">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 sm:p-8 md:p-10 shadow-sm">
             <h2 id="aeo-precision-pollination" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-4">
               What is precision pollination?
             </h2>
-            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-base md:text-lg">
+            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-sm sm:text-base md:text-lg">
               Precision pollination is a data-driven agricultural service that grades honeybee colonies by active frames of bees and brood rather than wooden box count. Using in-hive IoT sensors, GPS tracking, and bloom-timed deployment, growers receive verified foraging strength, early stress detection, and post-bloom yield reporting for stronger fruit set and higher harvests.
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 sm:p-6 md:p-8 shadow-sm">
             <h3 className="text-xl md:text-2xl font-bold tracking-tight text-neutral-900 mb-2">
               Traditional Hive Rental vs. BeeYield Frames-Per-Acre Precision Pollination
             </h3>
@@ -212,7 +230,7 @@ const PrecisionPollination = () => {
               Side-by-side comparison of standard box-count rentals against BeeYield&apos;s verified frames-per-acre model.
             </p>
             <div className="overflow-x-auto rounded-xl border border-neutral-200">
-              <table className="w-full text-left border-collapse text-sm">
+              <table className="w-full min-w-[540px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-emerald-50/70 border-b border-neutral-200 text-neutral-900">
                     <th scope="col" className="py-3.5 px-4 font-bold">Metric</th>
@@ -234,7 +252,7 @@ const PrecisionPollination = () => {
                   <tr>
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Placement Timing</th>
                     <td className="py-3.5 px-4">Scheduled broadly by calendar date or truck availability.</td>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">Delivered at 10–20% crop bloom to focus foraging on target flowers.</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">Delivered at 10 to 20% crop bloom to focus foraging on target flowers.</td>
                   </tr>
                   <tr className="bg-[#F9F7F2]/60">
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Disease Detection</th>
@@ -251,11 +269,11 @@ const PrecisionPollination = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-5 sm:p-6 md:p-8 shadow-sm">
             <h3 className="text-xl md:text-2xl font-bold tracking-tight text-neutral-900 mb-6">
               How BeeYield Deploys Precision Pollination (4 Steps)
             </h3>
-            <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none p-0 m-0">
               {[
                 {
                   step: "1",
@@ -270,7 +288,7 @@ const PrecisionPollination = () => {
                 {
                   step: "3",
                   title: "Bloom Placement & 24/7 IoT Monitoring",
-                  body: "Hives arrive at 10–20% bloom with Apisense sensors tracking colony health, weight, and GPS.",
+                  body: "Hives arrive at 10 to 20% bloom with Apisense sensors tracking colony health, weight, and GPS.",
                 },
                 {
                   step: "4",
@@ -278,7 +296,7 @@ const PrecisionPollination = () => {
                   body: "Growers receive a clear summary of foraging strength, hive replacements, and pollination outcomes.",
                 },
               ].map((item) => (
-                <li key={item.step} className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                <li key={item.step} className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-4 sm:p-5 flex flex-col gap-2">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-beeyield-green text-white text-sm font-bold">
                     {item.step}
                   </span>
@@ -302,7 +320,7 @@ const PrecisionPollination = () => {
           />
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {PROBLEMS.map((p, i) => (
-              <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-8 bg-neutral-50 rounded-2xl border border-neutral-100">
+              <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-5 sm:p-8 bg-neutral-50 rounded-2xl border border-neutral-100">
                 <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mb-6">
                   <p.icon className="h-6 w-6" />
                 </div>
@@ -326,7 +344,7 @@ const PrecisionPollination = () => {
           <BeeMathGraphic />
           <div className="grid md:grid-cols-3 gap-6 mt-14">
             {POLLINATION_ADVANTAGES.map((adv, i) => (
-              <motion.div key={adv.title} {...fadeUp(i * 0.1)} className="p-8 bg-white rounded-2xl border border-neutral-100 shadow-sm">
+              <motion.div key={adv.title} {...fadeUp(i * 0.1)} className="p-5 sm:p-8 bg-white rounded-2xl border border-neutral-100 shadow-sm">
                 <div className="h-12 w-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center mb-6">
                   <adv.icon className="h-6 w-6" />
                 </div>
@@ -349,7 +367,7 @@ const PrecisionPollination = () => {
           />
           <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
             <div className="h-14 w-14 rounded-2xl bg-white border border-neutral-200/80 p-2.5 flex items-center justify-center shadow-sm">
-              <img src="/partners/apisense.png" alt="Apisense logo" loading="lazy" className="h-full w-full object-contain" />
+              <img src="/partners/apisense.png" alt="Apisense Global Field Partner logo" loading="lazy" className="h-full w-full object-contain" />
             </div>
             <span className="text-sm font-semibold text-neutral-700">Official Apisense Global Field Partner · 20 in-hive sensors live in Kenyan apiaries</span>
             <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-sm font-bold text-beeyield-green hover:underline inline-flex items-center gap-1">
@@ -377,7 +395,7 @@ const PrecisionPollination = () => {
               <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-neutral-600 pt-1">
                 <span className="inline-flex items-center gap-2">
                   <Mic className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module — coming soon.</span>
+                  <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module (coming soon).</span>
                 </span>
                 <span className="text-[11px] text-neutral-500">
                   All F1 scores are measured on real held-out / unseen-hive benchmarks; AI alerts always pair with physical inspection.
@@ -411,14 +429,14 @@ const PrecisionPollination = () => {
               </motion.div>
             ))}
           </div>
-          <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
-            <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
+          <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-5 sm:p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
+            <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
             <div className="text-center sm:text-left">
-              <p className="text-xl font-bold text-neutral-900 italic leading-relaxed flex gap-2">
+              <p className="text-lg sm:text-xl font-bold text-neutral-900 italic leading-relaxed flex gap-2">
                 <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20 mt-1" />
-                Pollination powers the planet—precision sustains it.
+                Pollination powers the planet. Precision sustains it.
               </p>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mt-2">Timothy Nduva • Founder &amp; CEO</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mt-2">Timothy Nduva • Founder, Chief AI Officer &amp; CEO</p>
             </div>
           </div>
           <ul className="max-w-3xl mx-auto mt-10 grid sm:grid-cols-2 gap-3">
@@ -437,41 +455,22 @@ const PrecisionPollination = () => {
       </section>
 
       {/* ═══ FAQ ═══ */}
-      <section className="py-20 bg-white border-b border-neutral-100" aria-labelledby="precision-pollination-faq">
-        <div className="container mx-auto px-4 max-w-3xl">
-          <SectionHeader
-            badge="FAQ"
-            title="Frequently Asked"
-            highlight="Questions"
-            intro="Straight answers on frames per acre, Apisense in-hive sensors, and our screening models."
-          />
-          <Accordion type="single" collapsible className="w-full space-y-3">
-            {FAQS.map((faq, index) => (
-              <AccordionItem
-                key={faq.question}
-                value={`faq-${index}`}
-                className="border border-neutral-200/80 rounded-2xl px-6 overflow-hidden bg-neutral-50/70"
-              >
-                <AccordionTrigger className="text-left font-bold text-base text-neutral-900 py-5 hover:no-underline">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent className="text-neutral-600 leading-relaxed text-sm md:text-base pb-5">
-                  {faq.answer}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </section>
+      <PageFaqSection
+        id="precision-pollination-faq"
+        heading="Frequently Asked Questions"
+        subheading="Straight answers on frames per acre, Apisense in-hive sensors, and our screening models."
+        faqs={PAGE_FAQS}
+        className="bg-white border-t-0 border-b border-neutral-100"
+      />
 
       {/* ═══ CONTACT ═══ */}
-      <section className="py-24 bg-neutral-50" id="in-hive-form">
-        <div className="container mx-auto px-4">
-          <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
+      <section className="py-16 sm:py-24 bg-neutral-50" id="in-hive-form">
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="max-w-2xl mx-auto bg-white p-5 sm:p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
             <PollinationContactForm
               type="in_hive"
               title="Try BeeYield In-Hive in your apiary"
-              description="Contact us to discuss how Precision Pollination can revolutionize your crop yield and deliver full accountability for your operation."
+              description="Contact us to discuss how Precision Pollination can improve your crop yield and deliver full accountability for your operation."
             />
             <p className="text-center text-sm text-neutral-600 mt-8">
               Or email <a href="mailto:info@beeyield.com" className="text-beeyield-green font-semibold hover:underline">info@beeyield.com</a> ·{" "}

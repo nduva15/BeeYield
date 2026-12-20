@@ -32,9 +32,17 @@ L.Marker.prototype.options.icon = DefaultIcon;
 
 const MapController = ({ center, zoom }: { center: [number, number]; zoom: number }) => {
     const map = useMap();
+    const [lat, lng] = center;
+    const lastKeyRef = React.useRef<string>('');
     React.useEffect(() => {
-        map.flyTo(center, zoom, { duration: 1.5 });
-    }, [center, zoom, map]);
+        const key = `${lat},${lng},${zoom}`;
+        if (lastKeyRef.current === key) return;
+        lastKeyRef.current = key;
+        const rafId = window.requestAnimationFrame(() => {
+            map.flyTo([lat, lng], zoom, { duration: 1.5 });
+        });
+        return () => window.cancelAnimationFrame(rafId);
+    }, [lat, lng, zoom, map]);
     return null;
 };
 
@@ -198,15 +206,19 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                 <div className="space-y-5">
                     <div className="space-y-4">
                         <div className="relative h-64 rounded-2xl overflow-hidden border border-border/ shadow-inner group">
-                            <MapContainer 
-                                center={[formData.latitude || -2.42, formData.longitude || 37.97]} 
-                                zoom={13} 
+                            <MapContainer
+                                preferCanvas
+                                center={[formData.latitude || -2.42, formData.longitude || 37.97]}
+                                zoom={13}
                                 style={{ height: '100%', width: '100%' }}
                                 zoomControl={false}
                             >
                                 <TileLayer
                                     url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
                                     attribution="&copy; Google Maps Hybrid"
+                                    updateWhenZooming={false}
+                                    updateWhenIdle={true}
+                                    keepBuffer={2}
                                 />
                                 <MapController 
                                     center={[formData.latitude || -2.42, formData.longitude || 37.97]} 

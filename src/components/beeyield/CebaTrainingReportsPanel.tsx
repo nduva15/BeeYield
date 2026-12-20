@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Brain,
+  CalendarDays,
   CheckCircle2,
   Clock,
   Download,
+  FileJson,
+  Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -42,6 +45,47 @@ interface CebaTrainingReportPayload {
   sensors_connected: false;
 }
 
+interface ConciseHourlyUpdate {
+  headline: string;
+  summary: string;
+  bullets: string[];
+  emitted_at: string;
+}
+
+interface ConciseDailyUpdate {
+  headline: string;
+  summary: string;
+  highlights: string[];
+  next_action: string;
+  sensors_connected: false;
+}
+
+interface DailyManifestSummary {
+  schema_version?: string;
+  manifest_id?: string;
+  manifest_date?: string;
+  manifest_sha256?: string;
+  hourly_runs_count?: number;
+  cron_schedule_hourly?: string;
+  cron_schedule_daily?: string;
+  totals?: {
+    records_trained?: number;
+    users_trained?: number;
+    hives_covered?: number;
+    hourly_datapoints_queued?: number;
+  };
+}
+
+interface CebaTrainingUpdatesPayload {
+  status: string;
+  run_id: string | null;
+  run_hour: string | null;
+  hourly_update: ConciseHourlyUpdate | null;
+  daily_update: ConciseDailyUpdate | null;
+  daily_manifest: DailyManifestSummary | null;
+  sensors_connected: false;
+}
+
 export interface CebaTrainingReportsPanelProps {
   /** Set true inside AdminDashboard so admins always see it */
   forceVisible?: boolean;
@@ -51,7 +95,7 @@ export interface CebaTrainingReportsPanelProps {
 async function getActiveAdminBearerToken(): Promise<string> {
   for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
     try {
-      const sessionResp = await (client as any)?.auth?.getSession?.();
+      const sessionResp = await (client as { auth?: { getSession?: () => Promise<{ data?: { session?: { access_token?: string } } }> } })?.auth?.getSession?.();
       const accessToken = sessionResp?.data?.session?.access_token;
       if (accessToken) {
         return String(accessToken);
@@ -75,6 +119,16 @@ function formatTrainedTimestamp(iso: string | null | undefined): string {
   });
 }
 
+function triggerJsonDownload(filename: string, payload: unknown): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> = ({
   forceVisible = false,
   className = "",
@@ -84,9 +138,27 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
   const authorized = forceVisible || canAccessCebaTrainingReports(email);
 
   const [report, setReport] = useState<CebaTrainingReportPayload | null>(null);
+  const [updates, setUpdates] = useState<CebaTrainingUpdatesPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [trainingNow, setTrainingNow] = useState(false);
+  const [runningHourly, setRunningHourly] = useState(false);
+  const [downloadingManifest, setDownloadingManifest] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchUpdates = useCallback(async (tokenOverride?: string) => {
+    if (!authorized) return;
+    try {
+      const token = tokenOverride ?? (await getActiveAdminBearerToken());
+      const res = await fetch(`${API_BASE_URL}/ceba/training/updates`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as CebaTrainingUpdatesPayload;
+      setUpdates(data);
+    } catch {
+      // silent fallback so existing report view keeps working if updates endpoint is unavailable
+    }
+  }, [authorized]);
 
   const fetchReport = useCallback(async () => {
     if (!authorized) return;
@@ -94,9 +166,12 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     setError(null);
     try {
       const token = await getActiveAdminBearerToken();
-      const res = await fetch(`${API_BASE_URL}/ceba/training/reports`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      const [res] = await Promise.all([
+        fetch(`${API_BASE_URL}/ceba/training/reports`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+        fetchUpdates(token),
+      ]);
       if (!res.ok) {
         if (res.status === 401 || res.status === 404) {
           throw new Error(
@@ -113,7 +188,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     } finally {
       setLoading(false);
     }
-  }, [authorized]);
+  }, [authorized, fetchUpdates]);
 
   useEffect(() => {
     fetchReport();
@@ -156,15 +231,68 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     }
   };
 
+  const handleRunHourlyTraining = async () => {
+    setRunningHourly(true);
+    setError(null);
+    try {
+      const token = await getActiveAdminBearerToken();
+      const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const runRes = await fetch(`${API_BASE_URL}/ceba/training/hourly-run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({}),
+      });
+      if (!runRes.ok) {
+        if (runRes.status === 401 || runRes.status === 404) {
+          throw new Error("Sole-admin authorization required to run hourly CEBA AI training.");
+        }
+        const j = await runRes.json().catch(() => ({}));
+        throw new Error(j.error || `Hourly training run failed (HTTP ${runRes.status})`);
+      }
+      await fetchReport();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Hourly training trigger failed");
+    } finally {
+      setRunningHourly(false);
+    }
+  };
+
+  const handleDownloadDailyManifest = async () => {
+    setDownloadingManifest(true);
+    setError(null);
+    try {
+      const token = await getActiveAdminBearerToken();
+      const res = await fetch(`${API_BASE_URL}/ceba/training/daily-manifest`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({}),
+      });
+      if (res.ok) {
+        const manifest = await res.json();
+        const dateTag = String(manifest?.manifest_date || report?.report_date || new Date().toISOString().slice(0, 10));
+        triggerJsonDownload(`ceba-daily-manifest-${dateTag}.json`, manifest);
+        await fetchUpdates(token);
+        return;
+      }
+      if (updates?.daily_manifest) {
+        const dateTag = String(updates.daily_manifest.manifest_date || new Date().toISOString().slice(0, 10));
+        triggerJsonDownload(`ceba-daily-manifest-${dateTag}.json`, updates.daily_manifest);
+        return;
+      }
+      throw new Error(`Daily manifest download failed (HTTP ${res.status})`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to download daily manifest");
+    } finally {
+      setDownloadingManifest(false);
+    }
+  };
+
   const downloadJsonReport = () => {
     if (!report) return;
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ceba-ai-training-report-${report.report_date}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerJsonDownload(`ceba-ai-training-report-${report.report_date}.json`, report);
   };
 
   if (!authorized) return null;
@@ -188,11 +316,22 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
           </div>
           <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
             <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-            <span>Auto-trains daily via cron ({report?.daily_cron_schedule || "05:00 UTC / 08:00 EAT"}) · Zero manual upload · Zero fake sensor data</span>
+            <span>
+              Hourly Vercel cron (0 * * * *) + daily manifest ({report?.daily_cron_schedule || "05:00 UTC"}) · Zero manual upload · Zero fake sensor data
+            </span>
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleRunHourlyTraining}
+            disabled={runningHourly}
+            className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Play className={`w-3.5 h-3.5 ${runningHourly ? "animate-pulse" : ""}`} />
+            {runningHourly ? "Running Hourly..." : "Run Hourly Training"}
+          </button>
           <button
             type="button"
             onClick={handleTrainNow}
@@ -201,6 +340,15 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
           >
             <Sparkles className={`w-3.5 h-3.5 ${trainingNow ? "animate-spin" : ""}`} />
             {trainingNow ? "Training CEBA AI..." : "Sync & Train Now"}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadDailyManifest}
+            disabled={downloadingManifest}
+            className="h-8 px-3 rounded-lg border border-emerald-500/35 bg-emerald-500/8 hover:bg-emerald-500/15 text-xs font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <FileJson className="w-3.5 h-3.5" />
+            {downloadingManifest ? "Preparing..." : "Download Daily Manifest (JSON)"}
           </button>
           <button
             type="button"
@@ -226,6 +374,69 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
         <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
           {error}
         </p>
+      )}
+
+      {(updates?.hourly_update || updates?.daily_update) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {updates.hourly_update && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  <Clock className="w-3.5 h-3.5" />
+                  Concise Hourly Update
+                </span>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {updates.run_id || formatTrainedTimestamp(updates.hourly_update.emitted_at)}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-foreground">{updates.hourly_update.headline}</p>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">{updates.hourly_update.summary}</p>
+              {updates.hourly_update.bullets?.length > 0 && (
+                <ul className="space-y-0.5 pt-0.5">
+                  {updates.hourly_update.bullets.slice(0, 3).map((b, idx) => (
+                    <li key={idx} className="text-[11px] text-foreground/90 flex items-start gap-1.5">
+                      <span className="text-amber-600 font-bold">•</span>
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {updates.daily_update && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  Concise Daily Update
+                </span>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {updates.daily_manifest?.manifest_sha256
+                    ? `sha256:${updates.daily_manifest.manifest_sha256.slice(0, 8)}`
+                    : updates.daily_manifest?.manifest_date || "Daily"}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-foreground">{updates.daily_update.headline}</p>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">{updates.daily_update.summary}</p>
+              {updates.daily_update.highlights?.length > 0 && (
+                <ul className="space-y-0.5 pt-0.5">
+                  {updates.daily_update.highlights.slice(0, 4).map((h, idx) => (
+                    <li key={idx} className="text-[11px] text-foreground/90 flex items-start gap-1.5">
+                      <span className="text-emerald-600 font-bold">•</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {updates.daily_update.next_action && (
+                <p className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium pt-0.5">
+                  Next: {updates.daily_update.next_action}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {report && (

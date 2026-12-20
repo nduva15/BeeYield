@@ -213,7 +213,7 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   doc.setFontSize(8.8);
   doc.setTextColor(...COLORS.body);
   doc.text("Issued by BeeYield Engineering & Agronomy Directorate • Kibwezi & Nairobi, Kenya", 14, y);
-  doc.text("Leadership: Timothy Nduva (CEO & Lead Farmer) • Agatha Nduva (CTO) • Carole Nduva (COO)", 14, y + 5.5);
+  doc.text("Leadership: Timothy Nduva (Chief AI Officer, CEO & Lead Farmer) • Agatha Nduva (CTO) • Carole Nduva (COO)", 14, y + 5.5);
   doc.text("Contact: info@beeyield.com • https://www.beeyield.com", 14, y + 11);
 
   drawFooter(doc, 2, 2);

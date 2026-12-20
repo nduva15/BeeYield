@@ -18,10 +18,10 @@ const buttonVariants = cva(
         link: "text-beeyield-green underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-5 py-2 text-sm",
-        sm: "h-9 rounded-lg px-3.5 text-xs",
-        lg: "h-11 sm:h-12 rounded-xl px-6 sm:px-7 text-sm sm:text-[15px]",
-        icon: "h-10 w-10 rounded-xl",
+        default: "h-11 min-h-[44px] px-5 py-2 text-sm",
+        sm: "h-10 min-h-[40px] rounded-xl px-4 text-xs",
+        lg: "h-12 min-h-[48px] rounded-xl px-6 text-sm sm:text-[15px]",
+        icon: "h-11 w-11 rounded-xl",
       },
     },
     defaultVariants: {

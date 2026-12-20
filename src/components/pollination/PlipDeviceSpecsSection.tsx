@@ -44,10 +44,10 @@ const SPEC_GROUPS: SpecGroup[] = [
         icon: Scale,
         rows: [
             ["Device type", "Electronic hive scale with integrated IoT data"],
-            ["Weight", "Up to 150 kg · 0.1 kg resolution · accuracy ±1–5 %"],
+            ["Weight", "Up to 150 kg · 0.1 kg resolution · accuracy ±1 to 5 %"],
             ["Scale TCO", "0.1 % F.S / 10 °C"],
-            ["Temperature sensor", "−50 °C to +120 °C (±0.1 °C)"],
-            ["Humidity sensor", "0–100 % RH (±0.1 % RH), −40 °C to +80 °C"],
+            ["Temperature sensor", "-50 °C to +120 °C (±0.1 °C)"],
+            ["Humidity sensor", "0 to 100 % RH (±0.1 % RH), -40 °C to +80 °C"],
             ["Acoustic sensor", "Bee activity analysis, frequency range up to 3 kHz"],
         ],
     },
@@ -102,7 +102,7 @@ const SPEC_GROUPS: SpecGroup[] = [
         rows: [
             ["Enclosure", "Weather-resistant, IP66"],
             ["Materials", "Industrial ABS casing with aluminium support frame"],
-            ["Operating temperature", "−20 °C to +50 °C"],
+            ["Operating temperature", "-20 °C to +50 °C"],
             ["Certifications", "Wi-Fi Alliance, BQB, FCC, RE Directive 2014/53/EU"],
         ],
     },
@@ -121,17 +121,17 @@ export const PlipDeviceSpecsSection = () => {
     const [open, setOpen] = useState(true);
 
     return (
-        <section id="plip-device" className="py-28 bg-white relative overflow-hidden">
-            <div className="container mx-auto px-4">
+        <section id="plip-device" className="py-14 sm:py-24 bg-white relative overflow-x-clip">
+            <div className="container mx-auto px-4 sm:px-6">
                 {/* Header */}
-                <div className="text-center max-w-3xl mx-auto mb-16">
-                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
+                <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16">
+                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 sm:mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                         BeeYield PLIP Device
                     </Badge>
-                    <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-4 sm:mb-6">
                         How the <span className="text-beeyield-green">PLIP device</span> works
                     </h2>
-                    <p className="text-lg text-muted-foreground leading-relaxed">
+                    <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
                         The BeeYield PLIP device is a smart electronic hive scale with its own cellular connection.
                         It weighs the hive, listens to the colony, tracks temperature and humidity, and reports
                         everything to the <strong className="text-neutral-900">BeeYield Dashboard</strong>, so you know
@@ -140,18 +140,18 @@ export const PlipDeviceSpecsSection = () => {
                 </div>
 
                 {/* Highlights strip */}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 max-w-6xl mx-auto mb-20">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 max-w-6xl mx-auto mb-12 sm:mb-16">
                     {HIGHLIGHTS.map(({ icon: Icon, label, sub }) => (
-                        <div key={label} className="rounded-2xl border border-neutral-100 bg-neutral-50/60 p-5 text-center">
-                            <Icon className="h-5 w-5 text-beeyield-green mx-auto mb-3" />
-                            <div className="text-lg font-bold text-neutral-900">{label}</div>
-                            <div className="text-[11px] text-neutral-500 font-medium">{sub}</div>
+                        <div key={label} className="rounded-2xl border border-neutral-200/80 bg-[#FAFAF8] p-4 sm:p-5 text-center min-w-0">
+                            <Icon className="h-5 w-5 text-beeyield-green mx-auto mb-2.5" />
+                            <div className="text-base sm:text-lg font-bold text-neutral-900">{label}</div>
+                            <div className="text-xs text-neutral-600 font-medium">{sub}</div>
                         </div>
                     ))}
                 </div>
 
                 {/* Step-by-step */}
-                <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6 max-w-7xl mx-auto mb-20">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6 max-w-7xl mx-auto mb-12 sm:mb-16">
                     {HOW_STEPS.map(({ icon: Icon, title, body }, i) => (
                         <motion.div
                             key={title}
@@ -159,27 +159,29 @@ export const PlipDeviceSpecsSection = () => {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.08 }}
-                            className="rounded-2xl border border-neutral-100 bg-white p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:border-beeyield-green/20 transition-colors"
+                            className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-xs hover:border-beeyield-green/30 transition-colors min-w-0"
                         >
-                            <div className="inline-flex p-4 rounded-2xl bg-beeyield-green/10 text-beeyield-green mb-5">
-                                <Icon className="h-6 w-6" />
+                            <div className="inline-flex p-3.5 rounded-xl bg-beeyield-green/10 text-beeyield-green mb-4">
+                                <Icon className="h-5 w-5" />
                             </div>
-                            <h3 className="text-base font-bold text-neutral-900 mb-3">{title}</h3>
-                            <p className="text-sm text-muted-foreground leading-relaxed">{body}</p>
+                            <h3 className="text-base font-bold text-neutral-900 mb-2.5">{title}</h3>
+                            <p className="text-sm text-neutral-700 leading-relaxed">{body}</p>
                         </motion.div>
                     ))}
                 </div>
 
                 {/* Dashboard callout */}
-                <div className="max-w-5xl mx-auto mb-16 rounded-2xl bg-neutral-900 text-white p-8 md:p-10 grid md:grid-cols-3 gap-6">
+                <div className="max-w-5xl mx-auto mb-12 sm:mb-16 rounded-2xl bg-[#F9F7F2] border border-amber-200/70 text-neutral-900 p-5 sm:p-8 md:p-10 grid grid-cols-1 md:grid-cols-3 gap-6 shadow-xs">
                     <div className="md:col-span-1">
-                        <LayoutDashboard className="h-7 w-7 text-beeyield-green mb-4" />
-                        <h3 className="text-xl font-bold mb-2">Data & App</h3>
-                        <p className="text-sm text-neutral-400">
+                        <div className="inline-flex p-3 rounded-xl bg-beeyield-green/10 text-beeyield-green mb-4">
+                            <LayoutDashboard className="h-6 w-6" />
+                        </div>
+                        <h3 className="text-xl font-bold text-neutral-900 mb-2">Data &amp; App</h3>
+                        <p className="text-sm text-neutral-700 leading-relaxed">
                             Readings are uploaded automatically to the BeeYield Cloud.
                         </p>
                     </div>
-                    <ul className="md:col-span-2 grid sm:grid-cols-2 gap-4 text-sm">
+                    <ul className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
                         {[
                             [LayoutDashboard, "BeeYield Dashboard (web)"],
                             [Cpu, "BeeYield mobile app (Android / iOS)"],
@@ -188,9 +190,9 @@ export const PlipDeviceSpecsSection = () => {
                         ].map(([Icon, text]) => {
                             const I = Icon as typeof Scale;
                             return (
-                                <li key={text as string} className="flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3">
+                                <li key={text as string} className="flex items-center gap-3 rounded-xl bg-white border border-amber-200/60 px-4 py-3 text-neutral-900 font-medium shadow-xs min-w-0">
                                     <I className="h-4 w-4 text-beeyield-green shrink-0" />
-                                    <span>{text as string}</span>
+                                    <span className="min-w-0">{text as string}</span>
                                 </li>
                             );
                         })}
@@ -202,29 +204,29 @@ export const PlipDeviceSpecsSection = () => {
                     <button
                         type="button"
                         onClick={() => setOpen((o) => !o)}
-                        className="w-full flex items-center justify-between rounded-2xl border border-neutral-200 px-6 py-4 mb-6 text-left hover:bg-neutral-50 transition-colors"
+                        className="w-full min-h-[48px] flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 sm:px-6 py-3.5 sm:py-4 mb-6 text-left hover:bg-neutral-50 transition-colors"
                         aria-expanded={open}
                     >
-                        <span className="flex items-center gap-3">
-                            <Zap className="h-5 w-5 text-beeyield-green" />
-                            <span className="font-bold text-neutral-900">PLIP Device: Full Technical Specifications</span>
+                        <span className="flex items-center gap-3 min-w-0">
+                            <Zap className="h-5 w-5 text-beeyield-green shrink-0" />
+                            <span className="font-bold text-sm sm:text-base text-neutral-900">PLIP Device: Full Technical Specifications</span>
                         </span>
-                        <ChevronDown className={`h-5 w-5 text-neutral-500 transition-transform ${open ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`h-5 w-5 text-neutral-600 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
                     </button>
 
                     {open && (
-                        <div className="grid md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                             {SPEC_GROUPS.map(({ title, icon: Icon, rows }) => (
-                                <div key={title} className="rounded-2xl border border-neutral-100 bg-neutral-50/40 overflow-hidden">
-                                    <div className="flex items-center gap-3 px-6 py-4 border-b border-neutral-100 bg-white">
-                                        <Icon className="h-4 w-4 text-beeyield-green" />
-                                        <h4 className="text-sm font-bold text-neutral-900 uppercase tracking-wider">{title}</h4>
+                                <div key={title} className="rounded-2xl border border-neutral-200/80 bg-[#FAFAF8] overflow-hidden min-w-0">
+                                    <div className="flex items-center gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-200/80 bg-white">
+                                        <Icon className="h-4 w-4 text-beeyield-green shrink-0" />
+                                        <h4 className="text-xs sm:text-sm font-bold text-neutral-900 uppercase tracking-wider">{title}</h4>
                                     </div>
-                                    <dl className="divide-y divide-neutral-100">
+                                    <dl className="divide-y divide-neutral-200/70">
                                         {rows.map(([k, v]) => (
-                                            <div key={k} className="grid grid-cols-5 gap-4 px-6 py-3 text-sm">
-                                                <dt className="col-span-2 text-neutral-500 font-medium">{k}</dt>
-                                                <dd className="col-span-3 text-neutral-900">{v}</dd>
+                                            <div key={k} className="grid grid-cols-1 sm:grid-cols-5 gap-1 sm:gap-4 px-4 sm:px-6 py-3 text-sm">
+                                                <dt className="sm:col-span-2 text-neutral-600 font-medium">{k}</dt>
+                                                <dd className="sm:col-span-3 text-neutral-900 break-words min-w-0">{v}</dd>
                                             </div>
                                         ))}
                                     </dl>

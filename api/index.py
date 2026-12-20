@@ -2589,6 +2589,22 @@ except ImportError:
 
 register_active_learning_routes(app)
 
+# Register CEBA AI Hourly Training Pipeline, Daily Manifests & Concise Updates
+try:
+    from api._ceba_training_pipeline import register_ceba_training_pipeline_routes  # type: ignore
+except ImportError:
+    from _ceba_training_pipeline import register_ceba_training_pipeline_routes  # type: ignore
+
+register_ceba_training_pipeline_routes(app)
+
+# Register BeeYield Swarm & Supervisor Governance Endpoints
+try:
+    from api._swarm_governance import register_swarm_governance_routes  # type: ignore
+except ImportError:
+    from _swarm_governance import register_swarm_governance_routes  # type: ignore
+
+register_swarm_governance_routes(app)
+
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
 # ---------------------------------------------------------------------------

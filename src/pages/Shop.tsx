@@ -163,15 +163,15 @@ const ProductCard = memo(({
         <Heart className={`h-5 w-5 ${isWishlisted ? "fill-current" : ""}`} />
       </button>
 
-      <CardContent className="p-8 pt-4">
+      <CardContent className="p-5 sm:p-6 pt-4">
         <div className="flex justify-between items-start mb-2">
           {renderStars(product.rating, product.review_count)}
         </div>
 
-        <h3 className="text-2xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors line-clamp-1 flex items-center gap-2">
+        <h3 className="text-xl sm:text-2xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors line-clamp-1 flex items-center gap-2">
           {product.name}
         </h3>
-        <p className="text-sm text-muted-foreground font-medium mb-3 line-clamp-2 leading-relaxed h-10">
+        <p className="text-sm text-muted-foreground font-medium mb-3 line-clamp-2 leading-relaxed min-h-[2.5rem]">
           {product.description}
         </p>
 
@@ -281,7 +281,7 @@ const PAGE_FAQS: SEOFaqItem[] = [
   {
     question: "How do I verify my jar of honey with HoneyTrace QR?",
     answer:
-      "Every sealed BeeYield honey jar carries a unique QR batch code. Scan the code or enter it on the Verify or Traceability page to view the hive origin, floral source, harvest date, moisture reading, and 50/50 bee-first reserve record—no app download required.",
+      "Every sealed BeeYield honey jar carries a unique QR batch code. Scan the code or enter it on the Verify or Traceability page to view the hive origin, floral source, harvest date, moisture reading, and 50/50 bee-first reserve record. No app download is required.",
   },
   {
     question: "What payment methods does the BeeYield Shop accept?",
@@ -292,6 +292,26 @@ const PAGE_FAQS: SEOFaqItem[] = [
     question: "What else can I buy besides traceable honey?",
     answer:
       "Alongside traceable honey jars, the BeeYield Shop includes Sensors & Tech (in-hive monitoring equipment and precision hardware) and Bee Academy (educational beekeeping resources).",
+  },
+  {
+    question: "Can I verify a product batch code before buying it?",
+    answer:
+      "Yes. Click any product card in the shop to open its detail view, then select Verify Product. For traceable honey jars, BeeYield queries the live traceability ledger so you can confirm the apiary, hive code, and harvest record before checkout.",
+  },
+  {
+    question: "How does BeeYield update stock availability?",
+    answer:
+      "Inventory counts on each product card come directly from the live store catalog. When only 5 or fewer units remain in a selected size or edition, the card displays a low-stock indicator so you can order before a harvest batch sells out.",
+  },
+  {
+    question: "Are bulk or corporate gift honey orders available?",
+    answer:
+      "Yes. Businesses, hotels, and gift buyers can order multiple jars or contact BeeYield for branded harvest runs tied to specific Kibwezi apiary batches and QR-verified origin certificates.",
+  },
+  {
+    question: "How should I store raw BeeYield honey after delivery?",
+    answer:
+      "Keep the jar tightly sealed at room temperature away from direct sunlight and moisture. Properly sealed raw honey with moisture below 18% stays fresh naturally without refrigeration.",
   },
 ];
 
@@ -486,7 +506,7 @@ const Shop = () => {
   }, [liveProducts, activeCategory]);
 
   return (
-    <BeeYieldPageShell className="bg-background">
+    <BeeYieldPageShell className="bg-background overflow-x-clip">
       <SEO
         title="Traceable Honey Shop"
         description="Shop 100% pure raw traceable honey from hive to jar, IoT in-hive pollination sensors, and beekeeping supplies supporting Kenya apiaries and bee health."
@@ -514,19 +534,19 @@ const Shop = () => {
         <div className="flex items-end justify-between gap-6 flex-wrap mb-8">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-muted-foreground">BeeYield Shop</p>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tighter text-foreground">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground">
               Traceable <span className="text-[#F4D03F]">Honey</span>
             </h1>
-            <p className="text-sm text-muted-foreground max-w-xl">
-              100% pure, raw traceable honey from hive to jar—plus precision monitoring tools and Bee Academy resources.
+            <p className="text-sm sm:text-base text-muted-foreground max-w-xl leading-relaxed">
+              100% pure, raw traceable honey from hive to jar, plus precision monitoring tools and Bee Academy resources.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
             <Button
               variant="outline"
               size="default"
-              className="border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] shadow-sm"
+              className="h-11 w-full sm:w-auto border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] shadow-sm"
               asChild
             >
               <Link to="/verify">
@@ -540,7 +560,7 @@ const Shop = () => {
               variant="outline"
               size="default"
               onClick={toggleCart}
-              className="border-border/60 bg-card hover:bg-muted/50 text-foreground relative"
+              className="h-11 w-full sm:w-auto border-border/60 bg-card hover:bg-muted/50 text-foreground relative"
               aria-label="Open shopping cart"
             >
               <ShoppingBag className="h-4 w-4 text-primary" />
@@ -554,7 +574,7 @@ const Shop = () => {
 
             <Button
               size="default"
-              className="shadow-md shadow-beeyield-green/20"
+              className="h-11 w-full sm:w-auto shadow-md shadow-beeyield-green/20"
               asChild
             >
               <Link to="/checkout">
@@ -566,7 +586,7 @@ const Shop = () => {
             <Button
               variant="outline"
               size="default"
-              className="border-border/50 bg-card hover:bg-muted/50 text-foreground"
+              className="h-11 w-full sm:w-auto border-border/50 bg-card hover:bg-muted/50 text-foreground"
               asChild
             >
               <Link to="/my-account">
@@ -616,7 +636,7 @@ const Shop = () => {
             ))}
           </div>
         ) : isProductsError ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:bg-rose-950/20 dark:border-rose-800/40 p-10 text-center max-w-xl mx-auto space-y-4">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-6 sm:p-10 text-center max-w-xl mx-auto space-y-4">
             <AlertCircle className="h-10 w-10 text-rose-600 mx-auto" />
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-foreground">Unable to load products</h2>
@@ -689,7 +709,7 @@ const Shop = () => {
           <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && handleCloseProduct()}>
             <DialogContent className="max-w-4xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-0 rounded-2xl border border-border/60 shadow-2xl">
               <div className="grid md:grid-cols-12 gap-0">
-                {/* Left Column — Product Image & Badges */}
+                {/* Left Column: Product Image & Badges */}
                 <div className="md:col-span-5 bg-muted/30 p-5 sm:p-6 flex flex-col justify-between gap-4 relative">
                   <div className="relative">
                     <BrandedProductImage
@@ -742,7 +762,7 @@ const Shop = () => {
                       </p>
                     ) : (
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        Direct from BeeYield — verified catalog item with full quality assurance and support.
+                        Direct from BeeYield. Verified catalog item with full quality assurance and support.
                       </p>
                     )}
                     {selectedProduct.traceability_features && selectedProduct.traceability_features.length > 0 && (
@@ -761,7 +781,7 @@ const Shop = () => {
                   </div>
                 </div>
 
-                {/* Right Column — Price, Variants, Verify Product (Pre-Purchase), Cart & Checkout */}
+                {/* Right Column: Price, Variants, Verify Product (Pre-Purchase), Cart & Checkout */}
                 <div className="md:col-span-7 p-6 sm:p-8 flex flex-col gap-5">
                   <DialogHeader className="text-left space-y-2 pr-6">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -937,9 +957,9 @@ const Shop = () => {
 
                     {/* Live Verification Result */}
                     {verifiedTrace && (
-                      <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-2.5 animate-in fade-in duration-200">
+                      <div className="rounded-2xl bg-emerald-50 border border-emerald-300/80 p-3.5 sm:p-4 space-y-2.5 animate-in fade-in duration-200">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             Authenticity Confirmed · {verifiedTrace.batch_code}
                           </span>
@@ -949,7 +969,7 @@ const Shop = () => {
                             </Badge>
                           )}
                         </div>
-                        <div className="grid sm:grid-cols-2 gap-1.5 text-[11px] text-emerald-950/90 dark:text-emerald-100/90">
+                        <div className="grid sm:grid-cols-2 gap-1.5 text-xs text-emerald-900">
                           {verifiedTrace.farmer?.name && (
                             <div>
                               <span className="opacity-70">Beekeeper: </span>
@@ -994,17 +1014,17 @@ const Shop = () => {
                     )}
 
                     {verifiedCatalogOnly && !verifiedTrace && (
-                      <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-1.5 animate-in fade-in duration-200">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-300/80 p-3.5 space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                           Verified Authentic BeeYield Product (SKU: BY-{selectedProduct.id.toUpperCase()})
                         </div>
-                        <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 leading-relaxed">
+                        <p className="text-xs text-emerald-800 leading-relaxed">
                           Supplied directly through BeeYield&apos;s verified catalog with full authenticity assurance.
                         </p>
                         <Link
                           to="/verify"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline pt-0.5"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline pt-0.5"
                         >
                           <span>Open Traceability &amp; Verification Hub</span>
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -1013,12 +1033,12 @@ const Shop = () => {
                     )}
 
                     {verifyError && (
-                      <div className="rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300/70 dark:border-rose-700/60 p-3.5 space-y-1.5 animate-in fade-in duration-200">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-300">
+                      <div className="rounded-xl bg-rose-50 border border-rose-300/80 p-3.5 space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-900">
                           <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
                           <span>Verification Unavailable</span>
                         </div>
-                        <p className="text-[11px] text-rose-900/80 dark:text-rose-200/80 leading-relaxed">
+                        <p className="text-xs text-rose-800 leading-relaxed">
                           {verifyError}
                         </p>
                       </div>
@@ -1037,15 +1057,15 @@ const Shop = () => {
                     )}
                   </div>
 
-                  {/* Purchase Buttons — Add to Cart + Direct Checkout */}
-                  <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                  {/* Purchase Buttons: Add to Cart + Direct Checkout */}
+                  <div className="flex flex-col sm:flex-row gap-3 pt-1">
                     <Button
                       type="button"
                       size="lg"
                       variant="outline"
                       disabled={!modalInStock}
                       onClick={() => handleAddToCart(selectedProduct, modalSize, modalQuantity)}
-                      className="border-primary/40 hover:bg-primary/10"
+                      className="w-full sm:flex-1 h-12 border-primary/40 hover:bg-primary/10"
                     >
                       <ShoppingCart className="h-4 w-4" />
                       <span>{modalInStock ? "Add to Cart" : "Sold Out"}</span>
@@ -1056,7 +1076,7 @@ const Shop = () => {
                       size="lg"
                       disabled={!modalInStock}
                       onClick={() => handleBuyNow(selectedProduct, modalSize, modalQuantity)}
-                      className="shadow-lg shadow-beeyield-green/25"
+                      className="w-full sm:flex-1 h-12 shadow-lg shadow-beeyield-green/25"
                     >
                       <CreditCard className="h-4 w-4" />
                       <span>Buy &amp; Checkout</span>
@@ -1093,39 +1113,39 @@ const Shop = () => {
 
       {/* Sticky Bottom Cart & Checkout Bar (accessible while browsing Shop) */}
       {totalItems > 0 && (
-        <div className="sticky bottom-4 z-40 px-4 pb-2 pointer-events-none">
-          <div className="pointer-events-auto max-w-2xl mx-auto rounded-2xl bg-neutral-900/95 text-white backdrop-blur-xl border border-white/15 shadow-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="sticky bottom-4 z-40 px-3 sm:px-4 pb-2 pointer-events-none">
+          <div className="pointer-events-auto max-w-2xl mx-auto rounded-2xl bg-white/95 text-neutral-900 backdrop-blur-xl border border-neutral-200 shadow-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-beeyield-gold/20 text-beeyield-gold flex items-center justify-center relative shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center relative shrink-0">
                 <ShoppingBag className="h-5 w-5" />
-                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-beeyield-gold text-[#17210d] text-xs font-bold flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-beeyield-gold text-neutral-900 text-xs font-bold flex items-center justify-center border border-white shadow-sm">
                   {totalItems}
                 </span>
               </div>
               <div>
-                <p className="text-xs text-white/70 font-medium">
+                <p className="text-xs text-neutral-600 font-medium">
                   {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
                 </p>
-                <p className="text-base font-bold text-white leading-tight">
+                <p className="text-base font-bold text-neutral-900 leading-tight">
                   {formatPrice(totalPrice)}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
               <Button
                 type="button"
-                size="default"
+                size="lg"
                 variant="outline"
                 onClick={toggleCart}
-                className="border-white/25 bg-white/10 hover:bg-white/20 text-white"
+                className="w-full sm:w-auto sm:min-w-[140px] border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900"
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>View Cart</span>
               </Button>
               <Button
-                size="default"
-                className="shadow-lg"
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[140px] bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md"
                 asChild
               >
                 <Link to="/checkout">

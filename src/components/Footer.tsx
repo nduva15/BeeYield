@@ -18,30 +18,30 @@ const LinkedinIcon = ({ className }: { className?: string }) => (
 
 const Footer = () => {
   return (
-    <footer className="border-t border-border/40 bg-muted/30">
-      <div className="container mx-auto px-4 sm:px-6 py-5 sm:py-10 lg:py-12">
-        <div className="grid gap-5 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="border-t border-neutral-200 bg-[#FAFAF8] overflow-x-clip">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 lg:py-12">
+        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {/* Logo & Tagline */}
-          <div className="space-y-2 sm:space-y-4 text-center sm:text-left">
+          <div className="space-y-3 sm:space-y-4 text-center sm:text-left">
             <div className="flex items-center space-x-2 justify-center sm:justify-start">
               <img
                 src={Logo}
-                alt="BeeYield logo"
-                className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
+                alt="BeeYield logo: precision pollination and traceable raw honey"
+                className="h-8 w-8 object-contain"
               />
-              <span className="text-lg sm:text-xl font-bold text-foreground">BeeYield</span>
+              <span className="text-lg sm:text-xl font-bold text-neutral-900">BeeYield</span>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground max-w-xs mx-auto sm:mx-0">
+            <p className="text-sm text-neutral-600 max-w-xs mx-auto sm:mx-0">
               Your partner in pollination.
             </p>
-            <div className="flex items-center gap-1.5 justify-center sm:justify-start pt-1 sm:pt-3">
+            <div className="flex items-center gap-2 justify-center sm:justify-start pt-1 sm:pt-2">
               <a
                 href="https://www.facebook.com/share/1LghmZd2Jb/"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Facebook"
                 aria-label="Visit BeeYield on Facebook"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 hover:text-beeyield-green hover:border-beeyield-green/40 hover:bg-beeyield-green/5 transition-colors"
               >
                 <FacebookIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -51,7 +51,7 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Instagram (@beeyield_)"
                 aria-label="Visit BeeYield on Instagram"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 hover:text-beeyield-green hover:border-beeyield-green/40 hover:bg-beeyield-green/5 transition-colors"
               >
                 <InstagramIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -61,7 +61,7 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Threads (@beeyield_)"
                 aria-label="Visit BeeYield on Threads"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 hover:text-beeyield-green hover:border-beeyield-green/40 hover:bg-beeyield-green/5 transition-colors"
               >
                 <ThreadsIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -71,7 +71,7 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Visit BeeYield on LinkedIn"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 hover:text-beeyield-green hover:border-beeyield-green/40 hover:bg-beeyield-green/5 transition-colors"
               >
                 <LinkedinIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
@@ -80,35 +80,35 @@ const Footer = () => {
 
           {/* Quick Links */}
           <nav aria-label="Footer solutions" className="text-center sm:text-left">
-            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Solutions</h3>
-            <ul className="grid grid-cols-3 sm:grid-cols-1 gap-x-2 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Solutions</h3>
+            <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 sm:gap-y-2 text-sm max-w-xs mx-auto sm:mx-0">
               <li>
-                <Link to="/honey" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/honey" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   Honey
                 </Link>
               </li>
               <li>
-                <Link to="/technology" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/technology" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   Technology
                 </Link>
               </li>
               <li>
-                <Link to="/traceability" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/traceability" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   Traceability
                 </Link>
               </li>
               <li>
-                <Link to="/shop" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/shop" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   Shop
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/about" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   About Us
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="text-muted-foreground hover:text-primary transition-colors">
+                <Link to="/contact" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
                   Contact
                 </Link>
               </li>
@@ -116,37 +116,36 @@ const Footer = () => {
           </nav>
 
           {/* Contact & Location */}
-          <div className="text-center sm:text-left">
-            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Contact & Location</h3>
-            <ul className="flex flex-wrap justify-center sm:flex-col sm:items-start gap-x-4 gap-y-1.5 sm:gap-y-3 text-xs sm:text-sm">
-              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
-                <MessageSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
-                <a href="mailto:info@beeyield.com" className="hover:text-primary transition-colors">info@beeyield.com</a>
+          <div className="text-center sm:text-left min-w-0">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Contact &amp; Location</h3>
+            <ul className="flex flex-col items-center sm:items-start gap-2 sm:gap-3 text-sm">
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <MessageSquare className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <a href="mailto:info@beeyield.com" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors break-all">info@beeyield.com</a>
               </li>
-              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
-                <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
-                <a href="tel:+254742004187" className="hover:text-primary transition-colors">+254 742 004 187</a>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <Phone className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <a href="tel:+254742004187" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">+254 742 004 187</a>
               </li>
-              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <MapPin className="h-4 w-4 shrink-0 text-beeyield-green" />
                 <span>Kibwezi, Makueni County, Kenya</span>
               </li>
             </ul>
           </div>
 
           {/* Stay Connected / Newsletter */}
-          <div className="text-center sm:text-left">
-            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Stay Updated</h3>
+          <div className="text-center sm:text-left min-w-0">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Stay Updated</h3>
             <Newsletter />
           </div>
         </div>
 
-
-        <div className="mt-5 sm:mt-6 border-t border-border/40 pt-4 sm:pt-6 flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
+        <div className="mt-8 border-t border-neutral-200 pt-5 sm:pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4 text-xs sm:text-sm text-neutral-600">
           <p>&copy; {new Date().getFullYear()} BeeYield. All rights reserved.</p>
-          <nav aria-label="Legal" className="flex gap-6">
-            <Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-primary transition-colors">Terms of Service</Link>
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-6">
+            <Link to="/privacy" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Privacy Policy</Link>
+            <Link to="/terms" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Terms of Service</Link>
           </nav>
         </div>
       </div>

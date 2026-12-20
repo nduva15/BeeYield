@@ -10,6 +10,7 @@ Provides:
 from __future__ import annotations
 
 import base64
+import cmath
 import hashlib
 import hmac
 import io
@@ -44,6 +45,7 @@ MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
 MIN_PROMOTION_BEE_GATE_ROC_AUC = 0.70
 MIN_MAGNITUDE_FLATNESS_MEAN = 0.005
 MAX_TRIAGE_PROMPT_CHARS = 12000
+MAX_POLLINATION_PAM_WAV_BYTES = 10 * 1024 * 1024  # 10 MB cap for serverless WAV upload
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
     re.IGNORECASE,
@@ -1384,3 +1386,491 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             },
             headers=cors,
         )
+
+    @app.options("/api/v1/acoustic/pollination-pam")
+    async def options_pollination_pam(request: Request):
+        return JSONResponse(
+            status_code=200,
+            content={"ok": True},
+            headers=strict_cors_headers(request),
+        )
+
+    @app.post("/api/v1/acoustic/pollination-pam")
+    async def score_pollination_pam(request: Request):
+        cors = strict_cors_headers(request)
+        user_data, err = await _require_beeyield_acoustic_user(request)
+        if err or not user_data:
+            return err
+
+        uid = str(user_data["id"])
+        client_ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+        if not check_rate_limit(
+            f"acoustic_pollination_pam:{uid}:{client_ip}",
+            max_requests=30,
+            window_seconds=60,
+        ):
+            return JSONResponse(
+                status_code=429,
+                content={"ok": False, "detail": "Rate limit exceeded; retry in one minute"},
+                headers=cors,
+            )
+
+        content_length_hdr = request.headers.get("content-length")
+        if content_length_hdr:
+            try:
+                if int(content_length_hdr) > MAX_POLLINATION_PAM_WAV_BYTES + 4096:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"ok": False, "detail": "WAV payload exceeds 10 MB limit"},
+                        headers=cors,
+                    )
+            except ValueError:
+                pass
+
+        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        audio_bytes: bytes = b""
+        if content_type == "multipart/form-data":
+            try:
+                form = await request.form()
+                upload = form.get("file") or form.get("audio")
+                if upload is not None and hasattr(upload, "read"):
+                    audio_bytes = await upload.read()
+                elif isinstance(upload, (bytes, bytearray)):
+                    audio_bytes = bytes(upload)
+            except Exception:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "detail": "Invalid multipart WAV upload"},
+                    headers=cors,
+                )
+        else:
+            raw_body = await request.body()
+            if content_type == "application/json":
+                try:
+                    parsed = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                except Exception:
+                    return JSONResponse(
+                        status_code=400,
+                        content={"ok": False, "detail": "Malformed JSON payload"},
+                        headers=cors,
+                    )
+                if not isinstance(parsed, dict) or not isinstance(parsed.get("audio_b64"), str):
+                    return JSONResponse(
+                        status_code=400,
+                        content={"ok": False, "detail": "JSON payload must include base64 'audio_b64'"},
+                        headers=cors,
+                    )
+                try:
+                    audio_bytes = base64.b64decode(parsed["audio_b64"].strip(), validate=True)
+                except Exception:
+                    return JSONResponse(
+                        status_code=400,
+                        content={"ok": False, "detail": "Invalid base64 in 'audio_b64'"},
+                        headers=cors,
+                    )
+            else:
+                audio_bytes = raw_body
+
+        if len(audio_bytes) > MAX_POLLINATION_PAM_WAV_BYTES:
+            return JSONResponse(
+                status_code=413,
+                content={"ok": False, "detail": "WAV payload exceeds 10 MB limit"},
+                headers=cors,
+            )
+        if not audio_bytes:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": "Empty WAV payload"},
+                headers=cors,
+            )
+
+        try:
+            pam_result = analyze_pollination_pam_wav(audio_bytes)
+        except ValueError as exc:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": str(exc)},
+                headers=cors,
+            )
+
+        return JSONResponse(
+            status_code=200,
+            content={"ok": True, **pam_result},
+            headers=cors,
+        )
+
+
+def _pam_sigmoid(x: float) -> float:
+    if x >= 0.0:
+        return 1.0 / (1.0 + math.exp(-x))
+    z = math.exp(x)
+    return z / (1.0 + z)
+
+
+def _stdlib_rfft_power(frame: List[float]) -> List[float]:
+    """Pure-stdlib Cooley-Tukey radix-2 FFT returning one-sided power spectrum."""
+    n = len(frame)
+    # Bit-reversal permutation
+    x = [complex(v, 0.0) for v in frame]
+    j = 0
+    for i in range(1, n):
+        bit = n >> 1
+        while j & bit:
+            j ^= bit
+            bit >>= 1
+        j ^= bit
+        if i < j:
+            x[i], x[j] = x[j], x[i]
+
+    length = 2
+    while length <= n:
+        half = length >> 1
+        wlen = cmath.exp(-2j * math.pi / length)
+        for i in range(0, n, length):
+            w = 1.0 + 0.0j
+            for k in range(half):
+                u = x[i + k]
+                v = x[i + k + half] * w
+                x[i + k] = u + v
+                x[i + k + half] = u - v
+                w *= wlen
+        length <<= 1
+
+    half_n = n // 2 + 1
+    return [(x[k].real * x[k].real + x[k].imag * x[k].imag) for k in range(half_n)]
+
+
+def analyze_pollination_pam_wav(audio_bytes: bytes) -> Dict[str, Any]:
+    """
+    Pure-Python (NumPy-optional) Track B Field/Orchard Pollination PAM scorer over
+    uncompressed PCM WAV bytes (1-s sliding windows).
+
+    Rejects broadband wind (Wiener flatness >= 0.45), cicada/cricket choruses
+    (3.5-7.5 kHz / 140-460 Hz ratio > 2.5), and impulsive rain drops (crest > 18 dB).
+    Detects pollinator flight buzzes (140-460 Hz with 2nd harmonic support) and
+    floral sonication bursts (275-460 Hz with strong 2nd harmonic).
+    """
+    if not audio_bytes or len(audio_bytes) < 44:
+        raise ValueError("Invalid or truncated WAV payload")
+    if len(audio_bytes) > MAX_POLLINATION_PAM_WAV_BYTES:
+        raise ValueError("WAV payload exceeds 10 MB limit")
+    if not (audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE"):
+        raise ValueError("Audio must be an uncompressed RIFF/WAVE (.wav) file")
+
+    try:
+        with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            nchannels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            framerate = wf.getframerate()
+            nframes = wf.getnframes()
+            comptype = wf.getcomptype()
+            if comptype != "NONE" or framerate < 4000 or nchannels <= 0 or sampwidth not in (1, 2, 3, 4):
+                raise ValueError("Unsupported WAV format (requires PCM >= 4000 Hz, 8/16/24/32-bit)")
+            if nframes <= 0:
+                raise ValueError("WAV file contains zero audio frames")
+            duration_sec = nframes / float(framerate)
+            frames_to_read = min(nframes, int(framerate * 60))
+            raw_frames = wf.readframes(frames_to_read)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Could not parse WAV audio header") from exc
+
+    n_fft = 1024
+    hop_length = 256
+    window_sec = 1.0
+    min_buzz_prob = 0.72
+    max_wind_flatness = 0.45
+    max_cicada_ratio = 2.5
+    min_harmonic_prom_db = 8.0
+    min_rms = 1e-4
+    max_rain_crest_db = 18.0
+    win_samples = max(n_fft, int(round(window_sec * framerate)))
+    hop_samples = win_samples
+
+    # Decode PCM samples to mono [-1.0, 1.0]
+    use_numpy = False
+    try:
+        import numpy as np  # type: ignore
+
+        if sampwidth == 1:
+            samples = (np.frombuffer(raw_frames, dtype=np.uint8).astype(np.float64) - 128.0) / 128.0
+        elif sampwidth == 2:
+            samples = np.frombuffer(raw_frames, dtype="<i2").astype(np.float64) / 32768.0
+        elif sampwidth == 3:
+            raw_u8 = np.frombuffer(raw_frames, dtype=np.uint8)
+            n_vals = len(raw_u8) // 3
+            raw_u8 = raw_u8[: n_vals * 3].reshape(n_vals, 3)
+            vals = (
+                raw_u8[:, 0].astype(np.int32)
+                | (raw_u8[:, 1].astype(np.int32) << 8)
+                | (raw_u8[:, 2].astype(np.int32) << 16)
+            )
+            vals = np.where(vals >= 0x800000, vals - 0x1000000, vals)
+            samples = vals.astype(np.float64) / 8388608.0
+        else:
+            samples = np.frombuffer(raw_frames, dtype="<i4").astype(np.float64) / 2147483648.0
+
+        if nchannels > 1:
+            usable = (len(samples) // nchannels) * nchannels
+            mono_np = samples[:usable].reshape(-1, nchannels).mean(axis=1)
+        else:
+            mono_np = samples
+        total_samples = int(mono_np.size)
+        use_numpy = True
+    except ImportError:
+        mono_list: List[float] = []
+        frame_bytes = nchannels * sampwidth
+        n_dec = len(raw_frames) // frame_bytes
+        if sampwidth == 1:
+            raw_vals = struct.unpack(f"<{n_dec * nchannels}B", raw_frames[: n_dec * frame_bytes])
+            norm = 128.0
+            offset = 128.0
+        elif sampwidth == 2:
+            raw_vals = struct.unpack(f"<{n_dec * nchannels}h", raw_frames[: n_dec * frame_bytes])
+            norm = 32768.0
+            offset = 0.0
+        elif sampwidth == 4:
+            raw_vals = struct.unpack(f"<{n_dec * nchannels}i", raw_frames[: n_dec * frame_bytes])
+            norm = 2147483648.0
+            offset = 0.0
+        else:
+            # 24-bit signed little-endian PCM
+            tmp_vals: List[int] = []
+            for idx in range(0, n_dec * frame_bytes, 3):
+                b0, b1, b2 = raw_frames[idx], raw_frames[idx + 1], raw_frames[idx + 2]
+                v = b0 | (b1 << 8) | (b2 << 16)
+                if v >= 0x800000:
+                    v -= 0x1000000
+                tmp_vals.append(v)
+            raw_vals = tuple(tmp_vals)
+            norm = 8388608.0
+            offset = 0.0
+
+        if nchannels == 1:
+            mono_list = [(v - offset) / norm for v in raw_vals]
+        else:
+            for i in range(0, len(raw_vals) - nchannels + 1, nchannels):
+                mono_list.append(sum((raw_vals[i + c] - offset) / norm for c in range(nchannels)) / nchannels)
+        total_samples = len(mono_list)
+
+    if total_samples < 32:
+        raise ValueError("WAV file contains insufficient audio samples")
+
+    window_starts = (
+        [0]
+        if total_samples <= win_samples
+        else list(range(0, total_samples - win_samples + 1, hop_samples))
+    )
+
+    total_windows = len(window_starts)
+    rejected_noise_windows = 0
+    verified_buzz_windows = 0
+    sonication_windows = 0
+
+    if use_numpy:
+        import numpy as np  # type: ignore
+
+        hann = np.hanning(n_fft)[None, :]
+        freqs = np.fft.rfftfreq(n_fft, d=1.0 / float(framerate))
+        flat_mask = (freqs >= 100.0) & (freqs <= 3500.0)
+        flight_mask = (freqs >= 140.0) & (freqs <= 460.0)
+        cicada_mask = (freqs >= 3500.0) & (freqs <= 7500.0)
+        ref_mask = (freqs >= 100.0) & (freqs <= 2000.0)
+
+        for start in window_starts:
+            seg = mono_np[start : min(total_samples, start + win_samples)]
+            rms = float(np.sqrt(np.mean(seg * seg))) if seg.size else 0.0
+            if seg.size < n_fft or rms < min_rms:
+                rejected_noise_windows += 1
+                continue
+
+            n_fr = 1 + (seg.size - n_fft) // hop_length
+            idx = np.arange(n_fft)[None, :] + np.arange(n_fr)[:, None] * hop_length
+            frames = seg[idx] * hann
+            spec = np.fft.rfft(frames, n=n_fft, axis=1)
+            power = (spec.real * spec.real + spec.imag * spec.imag).T
+            mean_psd = np.mean(power, axis=1)
+
+            flat_band = np.maximum(power[flat_mask, :], 0.0)
+            arith = np.mean(flat_band, axis=0)
+            rel_eps = np.maximum(arith * 1e-12, 1e-30)
+            geom = np.exp(np.mean(np.log(flat_band + rel_eps[None, :]), axis=0))
+            flatness = float(
+                np.clip(
+                    np.median(np.where(arith > 0.0, geom / np.maximum(arith, 1e-30), 1.0)),
+                    0.0,
+                    1.0,
+                )
+            )
+            flight_mean = float(np.mean(mean_psd[flight_mask])) if np.any(flight_mask) else 1e-8
+            cicada_mean = float(np.mean(mean_psd[cicada_mask])) if np.any(cicada_mask) else 0.0
+            cicada_ratio = float(cicada_mean / max(flight_mean, 1e-12))
+
+            frame_energy = np.mean(power, axis=0) + 1e-12
+            rain_crest_db = float(
+                10.0 * math.log10(float(np.max(frame_energy)) / max(float(np.median(frame_energy)), 1e-12))
+            )
+
+            if (
+                flatness >= max_wind_flatness
+                or cicada_ratio > max_cicada_ratio
+                or rain_crest_db > max_rain_crest_db
+            ):
+                rejected_noise_windows += 1
+                continue
+
+            band_freqs = freqs[flight_mask]
+            band_psd = mean_psd[flight_mask]
+            peak_idx = int(np.argmax(band_psd))
+            f0 = float(band_freqs[peak_idx])
+            p_f0 = float(band_psd[peak_idx])
+
+            h2_mask = (freqs >= 2.0 * f0 - 25.0) & (freqs <= 2.0 * f0 + 25.0)
+            trough_mask = (freqs >= 1.4 * f0) & (freqs <= 1.6 * f0)
+            p_h2 = float(np.max(mean_psd[h2_mask])) if np.any(h2_mask) else 0.0
+            p_trough = float(np.median(mean_psd[trough_mask])) if np.any(trough_mask) else 1e-12
+
+            ref_med = float(np.median(mean_psd[ref_mask])) if np.any(ref_mask) else 1e-12
+            f0_prom_db = float(10.0 * math.log10(max(p_f0, 1e-12) / max(ref_med, 1e-12)))
+            h2_support_db = float(10.0 * math.log10(max(p_h2, 1e-12) / max(p_trough, 1e-12)))
+
+            buzz_logit = (
+                0.24 * (f0_prom_db - min_harmonic_prom_db)
+                + 0.18 * (h2_support_db - 4.0)
+                - 5.5 * (flatness - 0.15)
+                - 0.8 * cicada_ratio
+                - 0.35
+            )
+            prob = _pam_sigmoid(buzz_logit)
+            detected = (
+                prob >= min_buzz_prob
+                and f0_prom_db >= min_harmonic_prom_db
+                and h2_support_db >= 3.0
+            )
+            if detected:
+                verified_buzz_windows += 1
+                if 275.0 <= f0 <= 460.0 and h2_support_db >= 5.0:
+                    sonication_windows += 1
+    else:
+        hann_py = [0.5 * (1.0 - math.cos(2.0 * math.pi * k / (n_fft - 1))) for k in range(n_fft)]
+        df = framerate / float(n_fft)
+        n_bins = n_fft // 2 + 1
+        freqs_py = [k * df for k in range(n_bins)]
+        flat_idx = [i for i, f in enumerate(freqs_py) if 100.0 <= f <= 3500.0]
+        flight_idx = [i for i, f in enumerate(freqs_py) if 140.0 <= f <= 460.0]
+        cicada_idx = [i for i, f in enumerate(freqs_py) if 3500.0 <= f <= 7500.0]
+        ref_idx = [i for i, f in enumerate(freqs_py) if 100.0 <= f <= 2000.0]
+
+        for start in window_starts:
+            seg_py = mono_list[start : min(total_samples, start + win_samples)]
+            if len(seg_py) < n_fft:
+                rejected_noise_windows += 1
+                continue
+            rms = math.sqrt(sum(v * v for v in seg_py) / len(seg_py))
+            if rms < min_rms:
+                rejected_noise_windows += 1
+                continue
+
+            n_fr = 1 + (len(seg_py) - n_fft) // hop_length
+            mean_psd_py = [0.0] * n_bins
+            frame_flat_vals: List[float] = []
+            frame_energies: List[float] = []
+            for fr_i in range(n_fr):
+                off = fr_i * hop_length
+                win_frame = [seg_py[off + k] * hann_py[k] for k in range(n_fft)]
+                pwr = _stdlib_rfft_power(win_frame)
+                for b_i in range(n_bins):
+                    mean_psd_py[b_i] += pwr[b_i]
+                frame_energies.append(sum(pwr) / n_bins + 1e-12)
+                fb_vals = [max(pwr[i], 0.0) for i in flat_idx]
+                arith = sum(fb_vals) / max(1, len(fb_vals))
+                if arith > 0.0:
+                    rel_eps = max(arith * 1e-12, 1e-30)
+                    geom = math.exp(sum(math.log(v + rel_eps) for v in fb_vals) / len(fb_vals))
+                    frame_flat_vals.append(max(0.0, min(1.0, geom / max(arith, 1e-30))))
+                else:
+                    frame_flat_vals.append(1.0)
+
+            mean_psd_py = [v / max(1, n_fr) for v in mean_psd_py]
+            sorted_fl = sorted(frame_flat_vals)
+            flatness = sorted_fl[len(sorted_fl) // 2]
+            flight_mean = sum(mean_psd_py[i] for i in flight_idx) / max(1, len(flight_idx)) if flight_idx else 1e-8
+            cicada_mean = sum(mean_psd_py[i] for i in cicada_idx) / max(1, len(cicada_idx)) if cicada_idx else 0.0
+            cicada_ratio = cicada_mean / max(flight_mean, 1e-12)
+
+            sorted_en = sorted(frame_energies)
+            med_en = sorted_en[len(sorted_en) // 2]
+            rain_crest_db = 10.0 * math.log10(max(frame_energies) / max(med_en, 1e-12))
+
+            if (
+                flatness >= max_wind_flatness
+                or cicada_ratio > max_cicada_ratio
+                or rain_crest_db > max_rain_crest_db
+            ):
+                rejected_noise_windows += 1
+                continue
+
+            best_i = max(flight_idx, key=lambda i: mean_psd_py[i])
+            f0 = freqs_py[best_i]
+            p_f0 = mean_psd_py[best_i]
+            h2_vals = [mean_psd_py[i] for i, f in enumerate(freqs_py) if 2.0 * f0 - 25.0 <= f <= 2.0 * f0 + 25.0]
+            tr_vals = sorted(mean_psd_py[i] for i, f in enumerate(freqs_py) if 1.4 * f0 <= f <= 1.6 * f0)
+            p_h2 = max(h2_vals) if h2_vals else 0.0
+            p_trough = tr_vals[len(tr_vals) // 2] if tr_vals else 1e-12
+            ref_sorted = sorted(mean_psd_py[i] for i in ref_idx)
+            ref_med = ref_sorted[len(ref_sorted) // 2] if ref_sorted else 1e-12
+            f0_prom_db = 10.0 * math.log10(max(p_f0, 1e-12) / max(ref_med, 1e-12))
+            h2_support_db = 10.0 * math.log10(max(p_h2, 1e-12) / max(p_trough, 1e-12))
+
+            buzz_logit = (
+                0.24 * (f0_prom_db - min_harmonic_prom_db)
+                + 0.18 * (h2_support_db - 4.0)
+                - 5.5 * (flatness - 0.15)
+                - 0.8 * cicada_ratio
+                - 0.35
+            )
+            prob = _pam_sigmoid(buzz_logit)
+            detected = (
+                prob >= min_buzz_prob
+                and f0_prom_db >= min_harmonic_prom_db
+                and h2_support_db >= 3.0
+            )
+            if detected:
+                verified_buzz_windows += 1
+                if 275.0 <= f0 <= 460.0 and h2_support_db >= 5.0:
+                    sonication_windows += 1
+
+    valid_windows = total_windows - rejected_noise_windows
+    valid_minutes = (valid_windows * window_sec) / 60.0
+    pai = float(verified_buzz_windows / valid_minutes) if valid_minutes > 0.0 else 0.0
+    sonication_ratio = float(sonication_windows / verified_buzz_windows) if verified_buzz_windows > 0 else 0.0
+
+    if valid_windows == 0:
+        tier = "insufficient_signal"
+    elif pai >= 18.0:
+        tier = "high"
+    elif pai >= 6.0:
+        tier = "moderate"
+    else:
+        tier = "low"
+
+    return {
+        "duration_sec": round(duration_sec, 2),
+        "sample_rate_hz": framerate,
+        "total_windows": total_windows,
+        "valid_windows": valid_windows,
+        "rejected_noise_windows": rejected_noise_windows,
+        "verified_buzz_windows": verified_buzz_windows,
+        "sonication_windows": sonication_windows,
+        "pollination_activity_index": round(pai, 2),
+        "floral_sonication_ratio": round(sonication_ratio, 4),
+        "activity_tier": tier,
+        "evidence_tier": "pollination-telemetry",
+        "pam_weights_loaded": False,
+        "domain_validation_status": "dsp-screening-no-pam-weights",
+        "sensors_connected": False,
+    }

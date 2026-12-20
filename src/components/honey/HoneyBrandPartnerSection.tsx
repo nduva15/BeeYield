@@ -64,7 +64,7 @@ const PROGRAMME_OFFERINGS = [
     title: "Honey premiumization & product innovation",
     subtitle: "Turn origin into a product experience.",
     description:
-      "Explore premium single-origin honey ranges (Acacia, Citrus Blossom, Dryland Multiflora), honey-based product concepts, and extensions to your portfolio — connecting product ambition directly with field production.",
+      "Explore premium single-origin honey ranges (Acacia, Citrus Blossom, Dryland Multiflora), honey-based product concepts, and extensions to your portfolio, connecting product ambition directly with field production.",
     icon: Droplets,
   },
   {
@@ -208,23 +208,23 @@ export const HoneyBrandPartnerSection: React.FC = () => {
   const [selectedStoryId, setSelectedStoryId] = useState<string>("hive");
 
   return (
-    <div id="honey-partner-program" className="scroll-mt-20">
+    <div id="honey-partner-program" className="scroll-mt-20 overflow-x-clip">
       {/* 1. Partner Program Hero + Bloom -> Hive -> Jar Chain */}
-      <section className="pt-10 sm:pt-16 pb-20 lg:pb-24 bg-[#FFF9F0]">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-14">
-            <div className="lg:col-span-8 space-y-4">
+      <section className="pt-8 sm:pt-16 pb-14 sm:pb-24 bg-[#FFF9F0]">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-12 sm:mb-14">
+            <div className="lg:col-span-8 space-y-4 min-w-0">
               <Badge className="bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
                 BeeYield Honey Brand Partner Program
               </Badge>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.06]">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.08]">
                 Bring fresh energy to your brand.{" "}
                 <span className="text-beeyield-green">
                   Build connections through bees.
                 </span>
               </h1>
-              <p className="text-base md:text-lg text-neutral-600 font-normal max-w-2xl leading-relaxed">
-                Product innovation. Compelling storytelling. Consumer experiences
+              <p className="text-base sm:text-lg text-neutral-700 font-normal max-w-2xl leading-relaxed">
+                Product innovation, clear storytelling, and consumer experiences
                 rooted in the field. BeeYield helps food brands, hospitality groups,
                 and retailers turn beekeeping into a platform for branded hive
                 programmes, premium Kenyan honey products, and interactive origin
@@ -232,37 +232,40 @@ export const HoneyBrandPartnerSection: React.FC = () => {
               </p>
             </div>
 
-            <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-3">
+            <div className="lg:col-span-4 flex flex-col gap-3 w-full">
               <Button
                 asChild
-                className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-5"
+                size="lg"
+                className="w-full justify-center bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/contact?topic=honey-partner">
-                  <span>Explore your brand’s bee opportunity</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <span>Partner with BeeYield</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
               <Button
                 type="button"
+                size="lg"
                 variant="outline"
-                className="rounded-2xl border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold px-5"
+                className="w-full justify-center border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
                 onClick={() =>
                   document
                     .getElementById("scan-the-jar")
                     ?.scrollIntoView({ behavior: "smooth" })
                 }
               >
-                <QrCode className="w-4 h-4 mr-1.5" />
-                Scan the jar ↓
+                <QrCode className="w-4 h-4 shrink-0" />
+                <span>Scan the jar</span>
               </Button>
               <Button
                 asChild
+                size="lg"
                 variant="outline"
-                className="rounded-2xl border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100 font-bold px-5"
+                className="w-full justify-center border-amber-300 bg-amber-50/80 text-amber-950 hover:bg-amber-100 font-bold"
               >
                 <Link to="/shop">
                   <span>Shop Raw Honey</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
             </div>
@@ -274,16 +277,16 @@ export const HoneyBrandPartnerSection: React.FC = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
                 From flowering landscapes to exceptional honey
               </p>
-              <p className="text-xs font-semibold text-neutral-500">
+              <p className="text-xs font-semibold text-neutral-600">
                 One programme · New ways to connect
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {ORIGIN_CHAIN.map((item) => (
                 <div
                   key={item.step}
-                  className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm flex flex-col justify-between space-y-5"
+                  className="rounded-3xl border border-neutral-200 bg-white p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5 min-w-0"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -321,17 +324,17 @@ export const HoneyBrandPartnerSection: React.FC = () => {
       </section>
 
       {/* 2. What We Can Build Together (4 Partner Pillars) */}
-      <section className="py-20 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+      <section className="py-14 sm:py-20 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-12">
             <div className="max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
                 Your Programme
               </p>
-              <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-neutral-900">
                 What we can build together
               </h2>
-              <p className="text-base text-neutral-600 font-normal mt-3 leading-relaxed">
+              <p className="text-base text-neutral-700 font-normal mt-3 leading-relaxed">
                 We combine local Kenyan beekeeping expertise, field delivery, and
                 BeeYield IoT technology to build the real programme behind your brand
                 campaign.
@@ -339,27 +342,28 @@ export const HoneyBrandPartnerSection: React.FC = () => {
             </div>
             <Button
               type="button"
+              size="lg"
               variant="outline"
-              className="rounded-2xl border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+              className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
               onClick={() =>
                 document
                   .getElementById("scan-the-jar")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
             >
-              See it on a jar ↓
+              See it on a jar
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {PROGRAMME_OFFERINGS.map((item) => {
               const Icon = item.icon;
               return (
                 <Card
                   key={item.num}
-                  className="bg-[#FFF9F0]/60 border-neutral-200 rounded-3xl shadow-sm hover:border-beeyield-green transition-colors"
+                  className="bg-[#FFF9F0]/60 border-neutral-200 rounded-3xl shadow-sm hover:border-beeyield-green transition-colors min-w-0"
                 >
-                  <CardContent className="p-7 space-y-4">
+                  <CardContent className="p-5 sm:p-7 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-2xl font-bold text-beeyield-green">
                         {item.num}
@@ -390,12 +394,12 @@ export const HoneyBrandPartnerSection: React.FC = () => {
       {/* 3. Connected Consumer Experiences: Interactive "Scan the Jar" Preview */}
       <section
         id="scan-the-jar"
-        className="scroll-mt-24 py-20 bg-[#FFF9F0] border-t border-neutral-200"
+        className="scroll-mt-24 py-14 sm:py-20 bg-[#FFF9F0] border-t border-neutral-200"
       >
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-center">
             {/* Left: Co-branded Jar Label Mockup + Copy */}
-            <div className="lg:col-span-5 space-y-6">
+            <div className="lg:col-span-5 space-y-6 min-w-0">
               <div className="space-y-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
                   Connected Consumer Experiences
@@ -403,7 +407,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                 <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900 leading-tight">
                   A story they can taste, scan and follow
                 </h2>
-                <p className="text-sm md:text-base text-neutral-600 font-normal leading-relaxed">
+                <p className="text-sm sm:text-base text-neutral-700 font-normal leading-relaxed">
                   Connect packaging and campaigns to QR-linked stories, live
                   programme updates, and selected field telemetry. Give customers a
                   reason to explore your brand and return as the season unfolds.
@@ -411,58 +415,59 @@ export const HoneyBrandPartnerSection: React.FC = () => {
               </div>
 
               {/* Co-Branded Jar Label Card */}
-              <div className="rounded-3xl border-2 border-amber-300/80 bg-white p-6 shadow-md space-y-4">
+              <div className="rounded-3xl border-2 border-amber-300/80 bg-white p-5 sm:p-6 shadow-md space-y-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-amber-800">
                       Your Brand × BeeYield
                     </p>
-                    <h3 className="text-xl font-bold text-neutral-900 mt-0.5">
+                    <h3 className="text-lg sm:text-xl font-bold text-neutral-900 mt-0.5">
                       Citrus &amp; Acacia Blossom Honey
                     </h3>
-                    <p className="text-xs text-neutral-600 mt-0.5">
+                    <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
                       From a Makueni sourcing region you can follow
                     </p>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-neutral-950 text-white shrink-0">
+                  <div className="p-2.5 rounded-xl bg-[#F9F7F2] border border-amber-200/70 text-neutral-900 shrink-0 shadow-xs">
                     <QrCode className="w-8 h-8" />
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs pt-3 border-t border-neutral-100">
-                  <span className="font-mono text-neutral-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-3 border-t border-neutral-100">
+                  <span className="font-mono text-neutral-700">
                     Batch KIB-042 · Raw &lt;35°C
                   </span>
                   <span className="font-bold text-beeyield-green">
-                    Scan to meet the hive →
+                    Scan to meet the hive
                   </span>
                 </div>
               </div>
 
               <Button
                 asChild
-                className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-6"
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/contact?topic=honey-partner">
-                  <span>Explore your brand’s bee opportunity</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <span>Explore your brand’s opportunity</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
             </div>
 
             {/* Right: Interactive Mobile Origin Story Preview */}
-            <div className="lg:col-span-7">
-              <div className="mx-auto max-w-md rounded-[2.25rem] border-[6px] border-neutral-900 bg-white shadow-2xl overflow-hidden">
+            <div className="lg:col-span-7 min-w-0">
+              <div className="mx-auto max-w-md rounded-[2rem] border-[6px] border-neutral-200 bg-white shadow-xl overflow-hidden">
                 {/* Phone Status Bar */}
-                <div className="bg-neutral-900 text-white px-6 py-2.5 flex items-center justify-between text-xs font-mono">
+                <div className="bg-[#F9F7F2] border-b border-neutral-200 text-neutral-800 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 text-xs font-mono">
                   <span>9:41</span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-300">
-                    <Smartphone className="w-3 h-3" />
-                    Origin story · Scanned from jar
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-beeyield-green">
+                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    <span>Origin story · Scanned from jar</span>
                   </span>
                 </div>
 
                 {/* Story Feed */}
-                <div className="p-5 space-y-3 bg-[#FAFAF8]">
+                <div className="p-4 sm:p-5 space-y-3 bg-[#FAFAF8]">
                   {JAR_STORY_CARDS.map((card) => {
                     const active = selectedStoryId === card.id;
                     return (
@@ -474,37 +479,40 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                           "w-full text-left rounded-2xl border p-4 transition-all space-y-1.5",
                           active
                             ? "border-beeyield-green bg-white shadow-sm ring-1 ring-beeyield-green/30"
-                            : "border-neutral-200 bg-white/70 hover:bg-white"
+                            : "border-neutral-200 bg-white/80 hover:bg-white"
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-beeyield-green">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-beeyield-green">
                             {card.badge}
                           </span>
-                          <span className="text-[10px] font-mono text-neutral-500">
+                          <span className="text-[11px] font-mono text-neutral-600">
                             {card.meta}
                           </span>
                         </div>
                         <p className="text-sm font-bold text-neutral-900">
                           {card.title}
                         </p>
-                        <p className="text-xs text-neutral-600 leading-relaxed">
+                        <p className="text-xs sm:text-[13px] text-neutral-700 leading-relaxed">
                           {card.body}
                         </p>
                       </button>
                     );
                   })}
 
-                  <Link
-                    to="/traceability"
-                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-beeyield-green px-4 py-2.5 text-xs font-bold text-white hover:bg-beeyield-green-dark transition-colors"
+                  <Button
+                    asChild
+                    size="default"
+                    className="mt-2 w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
                   >
-                    <span>Follow the programme</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                    <Link to="/traceability">
+                      <span>Follow the programme</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </Link>
+                  </Button>
                 </div>
               </div>
-              <p className="text-center text-[11px] text-neutral-500 mt-3">
+              <p className="text-center text-xs text-neutral-600 mt-3">
                 Illustrative example · Real consumer stories come directly from your
                 programme’s verified field updates.
               </p>
@@ -513,29 +521,29 @@ export const HoneyBrandPartnerSection: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. How We Work — 4 Steps from Brand Ambition to Activation */}
-      <section className="py-20 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="max-w-2xl mb-12">
+      {/* 4. How We Work: 4 Steps from Brand Ambition to Activation */}
+      <section className="py-14 sm:py-20 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="max-w-2xl mb-10 sm:mb-12">
             <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
               How We Work
             </p>
             <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900">
               From brand ambition to activation
             </h2>
-            <p className="text-base text-neutral-600 font-normal mt-2 leading-relaxed">
+            <p className="text-base text-neutral-700 font-normal mt-2 leading-relaxed">
               Four steps, from your first idea to a honey programme your customers
               can taste, scan, and follow.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {ACTIVATION_STEPS.map((s) => {
               const Icon = s.icon;
               return (
                 <div
                   key={s.step}
-                  className="rounded-2xl border border-neutral-200 bg-[#FFF9F0]/50 p-6 space-y-3"
+                  className="rounded-2xl border border-neutral-200 bg-[#FFF9F0]/50 p-5 sm:p-6 space-y-3 min-w-0"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-2xl font-bold text-beeyield-green">
@@ -544,7 +552,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     <Icon className="w-5 h-5 text-beeyield-green" />
                   </div>
                   <h3 className="text-lg font-bold text-neutral-900">{s.title}</h3>
-                  <p className="text-xs text-neutral-600 font-normal leading-relaxed">
+                  <p className="text-sm text-neutral-700 font-normal leading-relaxed">
                     {s.description}
                   </p>
                 </div>
@@ -555,11 +563,11 @@ export const HoneyBrandPartnerSection: React.FC = () => {
       </section>
 
       {/* 5. Why BeeYield + Live Honey Programme Campaign Dashboard */}
-      <section className="py-20 bg-[#FAFAF8] border-t border-neutral-200">
-        <div className="container mx-auto px-4 max-w-6xl">
+      <section className="py-14 sm:py-20 bg-[#FAFAF8] border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Why BeeYield */}
-            <div className="lg:col-span-5 space-y-6">
+            <div className="lg:col-span-5 space-y-6 min-w-0">
               <div className="space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
                   Why BeeYield
@@ -592,11 +600,11 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     className="rounded-2xl border border-neutral-200 bg-white p-4 flex items-start gap-3"
                   >
                     <CheckCircle2 className="w-5 h-5 text-beeyield-green shrink-0 mt-0.5" />
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-bold text-neutral-900">
                         {pt.title}
                       </p>
-                      <p className="text-xs text-neutral-600 mt-0.5 leading-relaxed">
+                      <p className="text-sm text-neutral-700 mt-0.5 leading-relaxed">
                         {pt.desc}
                       </p>
                     </div>
@@ -606,19 +614,20 @@ export const HoneyBrandPartnerSection: React.FC = () => {
 
               <Button
                 asChild
-                className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-6"
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/contact?topic=honey-partner">
-                  <span>Discuss your brand innovation project</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <span>Discuss your honey project</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
             </div>
 
             {/* Right: Illustrative Honey Programme · Brand Campaign Snapshot */}
-            <div className="lg:col-span-7 rounded-3xl border border-neutral-200 bg-white p-6 md:p-8 shadow-sm space-y-6">
+            <div className="lg:col-span-7 rounded-3xl border border-neutral-200 bg-white p-5 sm:p-6 md:p-8 shadow-sm space-y-6 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-neutral-200">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
                     Honey Programme · Brand Campaign
                   </p>
@@ -626,21 +635,21 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     Makueni Sourcing Region · Season 1
                   </p>
                 </div>
-                <Badge className="bg-emerald-600 text-white border-none px-3 py-1 text-xs font-bold">
+                <Badge className="bg-emerald-600 text-white border-none px-3 py-1 text-xs font-bold shrink-0">
                   Live
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-3.5 sm:p-4">
                   <p className="text-2xl font-bold text-neutral-900">8</p>
                   <p className="text-xs text-neutral-600 font-semibold">Apiaries</p>
                 </div>
-                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4">
+                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-3.5 sm:p-4">
                   <p className="text-2xl font-bold text-neutral-900">14</p>
                   <p className="text-xs text-neutral-600 font-semibold">Beekeepers</p>
                 </div>
-                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4">
+                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-3.5 sm:p-4">
                   <p className="text-2xl font-bold text-neutral-900">36</p>
                   <p className="text-xs text-neutral-600 font-semibold">
                     Field stories published
@@ -650,7 +659,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
 
               {/* Ready Channel Content */}
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                <p className="text-xs font-bold uppercase tracking-wider text-neutral-600">
                   Story content ready for your channels
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -663,14 +672,14 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                       >
                         <div className="flex items-center justify-between">
                           <Icon className="w-4 h-4 text-beeyield-green" />
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                             Ready
                           </span>
                         </div>
                         <p className="text-xs font-bold text-neutral-900">
                           {c.title}
                         </p>
-                        <p className="text-[11px] text-neutral-500">{c.meta}</p>
+                        <p className="text-[11px] text-neutral-600">{c.meta}</p>
                       </div>
                     );
                   })}
@@ -679,18 +688,18 @@ export const HoneyBrandPartnerSection: React.FC = () => {
 
               {/* Recent Activities */}
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                <p className="text-xs font-bold uppercase tracking-wider text-neutral-600">
                   Recent Activities
                 </p>
                 {CAMPAIGN_ACTIVITIES.map((act) => (
                   <div
                     key={act.title}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-[#FAFAF8] px-3.5 py-2.5 text-xs"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 rounded-xl border border-neutral-200 bg-[#FAFAF8] px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-bold text-neutral-900">{act.title}</span>
                     <span className="text-neutral-600 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-beeyield-green" />
-                      {act.detail}
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-beeyield-green" />
+                      <span>{act.detail}</span>
                     </span>
                   </div>
                 ))}
@@ -723,8 +732,8 @@ export const HoneyBrandPartnerSection: React.FC = () => {
       </section>
 
       {/* 6. Other Ambitions + Partner Program CTA */}
-      <section className="py-20 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 max-w-6xl space-y-12">
+      <section className="py-14 sm:py-20 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-10 sm:space-y-12">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
               Four Ambitions. One Field Partner.
@@ -734,14 +743,14 @@ export const HoneyBrandPartnerSection: React.FC = () => {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {OTHER_AMBITIONS.map((item) => {
               const Icon = item.icon;
               return (
                 <Link
                   key={item.code}
                   to={item.to}
-                  className="group rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-6 flex flex-col justify-between space-y-4 hover:border-beeyield-green hover:bg-white transition-all"
+                  className="group rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-5 sm:p-6 flex flex-col justify-between space-y-4 hover:border-beeyield-green hover:bg-white transition-all min-w-0"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
@@ -753,7 +762,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     <h3 className="text-lg font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-neutral-600 leading-relaxed">
+                    <p className="text-sm text-neutral-700 leading-relaxed">
                       {item.description}
                     </p>
                   </div>
@@ -766,36 +775,36 @@ export const HoneyBrandPartnerSection: React.FC = () => {
             })}
           </div>
 
-          <div className="rounded-3xl bg-beeyield-green text-white p-8 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="rounded-3xl bg-[#F9F7F2] border border-amber-200/70 text-neutral-900 p-6 sm:p-8 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xs">
             <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-yellow">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
                 Let’s Talk
               </p>
-              <h3 className="text-2xl md:text-3xl font-bold tracking-tight">
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
                 Give your customers a new way to connect with your brand.
               </h3>
-              <p className="text-sm md:text-base text-white/90 font-normal leading-relaxed">
+              <p className="text-sm sm:text-base text-neutral-700 font-normal leading-relaxed">
                 Tell us your audience, sourcing regions, and next honey innovation or
-                campaign ambition. Together, we’ll explore how BeeYield bees can
-                bring it to life.
+                campaign goal. Together, we will plan how BeeYield bees can bring it
+                to life.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 shrink-0">
+            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
               <Button
                 asChild
                 size="lg"
-                className="rounded-2xl bg-beeyield-yellow hover:bg-beeyield-yellow/90 text-neutral-950 font-bold px-6"
+                className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/contact?topic=honey-partner">
-                  <span>Discuss your brand innovation project</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                  <span>Start a honey project</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
               <Button
                 asChild
                 size="lg"
                 variant="outline"
-                className="rounded-2xl border-white/40 bg-transparent text-white hover:bg-white/10 font-bold px-5"
+                className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
               >
                 <Link to="/media#how-we-do-it">See all solutions</Link>
               </Button>

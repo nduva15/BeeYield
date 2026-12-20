@@ -376,8 +376,14 @@ Required sections:
         <div className={embedded ? "grid grid-cols-1 md:grid-cols-5 min-h-[600px] md:h-[75vh]" : "flex-1 grid grid-cols-1 md:grid-cols-5 overflow-hidden"}>
           {/* Map */}
           <div ref={mapWrapRef} className="md:col-span-3 relative min-h-[360px] border-b md:border-b-0 md:border-r border-border">
-            <MapContainer center={center} zoom={15} style={{ width: "100%", height: "100%" }}>
-              <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Esri Satellite" />
+            <MapContainer preferCanvas center={center} zoom={15} style={{ width: "100%", height: "100%" }}>
+              <TileLayer
+                url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                attribution="Esri Satellite"
+                updateWhenZooming={false}
+                updateWhenIdle={true}
+                keepBuffer={2}
+              />
               {polygon.length >= 3 && <Polygon positions={polygon} pathOptions={{ color: "#facc15", fillOpacity: 0.15 }} />}
               {hives.map((h, i) => (
                 <Marker

@@ -56,6 +56,26 @@ const PAGE_FAQS: SEOFaqItem[] = [
     answer:
       "Active roles are loaded live from BeeYield's hiring board. If no openings are listed right now, check back regularly as we grow in Makueni County, or follow updates on The Buzz Blog.",
   },
+  {
+    question: "Do field roles require prior beekeeping experience with African honeybees?",
+    answer:
+      "Hands-on apiary roles benefit from familiarity with Apis mellifera scutellata handling and protective gear, while engineering, software, and commercial roles receive structured field orientation at our Kibwezi apiary.",
+  },
+  {
+    question: "Does BeeYield offer internships or graduate placements in Kenya?",
+    answer:
+      "Yes. As openings arise in agronomy, IT, IoT data analysis, and field operations, we post seasonal and graduate opportunities directly on this board for candidates based in Kenya.",
+  },
+  {
+    question: "What format should my CV be when applying online?",
+    answer:
+      "Please upload your CV as a PDF file under 5 MB. Including a phone number with country code (+254) and an optional LinkedIn profile helps our hiring team review your application faster.",
+  },
+  {
+    question: "How soon will I hear back after submitting an application?",
+    answer:
+      "Once your PDF resume is submitted, our hiring team records your application under your email address and reviews candidates on a rolling basis as each role moves into interviews.",
+  },
 ];
 
 const Careers = () => {
@@ -360,35 +380,40 @@ const Careers = () => {
   }
 
   return (
-    <BeeYieldPageShell className="min-h-screen bg-background p-0">
+    <BeeYieldPageShell className="min-h-screen bg-background p-0 overflow-x-clip">
       {seoElement}
       {/* Hero Section */}
-      <section className="relative py-24 overflow-hidden border-b border-neutral-100">
+      <section className="relative py-16 sm:py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
-        <div className="container mx-auto px-4 relative z-10 text-center max-w-4xl">
+        <div className="container mx-auto px-4 sm:px-6 relative z-10 text-center max-w-4xl">
           <Badge className="mb-6 bg-primary/10 text-primary border-primary/20">
             Join the Hive
           </Badge>
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-foreground">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight text-foreground">
             Join Us to Make <br /> an Impact
           </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
+          <p className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8">
             We're a team on a mission to help protect the global food supply.
           </p>
-          <Button size="lg" className="shadow-xl h-14 text-lg" onClick={() => document.getElementById('openings')?.scrollIntoView({ behavior: 'smooth' })}>
-            View Openings
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] shadow-md" onClick={() => document.getElementById('openings')?.scrollIntoView({ behavior: 'smooth' })}>
+              View Openings
+            </Button>
+            <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[200px] bg-white border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green" asChild>
+              <Link to="/our-story">Read Our Story</Link>
+            </Button>
+          </div>
         </div>
       </section>
 
       {/* Intro Section */}
-      <section className="py-24 bg-background">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="grid md:grid-cols-2 gap-16 items-start">
+      <section className="py-16 sm:py-24 bg-background">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
+          <div className="grid md:grid-cols-2 gap-10 sm:gap-16 items-start">
             <div>
-              <h2 className="text-6xl font-bold mb-6 text-primary">Hi!</h2>
-              <p className="text-lg text-muted-foreground leading-relaxed mb-6">
-                We get it. Choosing your next job is one of the most important decisions you get to make. After all there's a ton of companies to choose from. All with different cultures and vibes, different levels of compensation, different missions, so in the end it comes down to this — what matters to you, is what matters.
+              <h2 className="text-4xl sm:text-6xl font-bold mb-6 text-primary">Hi!</h2>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mb-6">
+                We get it. Choosing your next job is one of the most important decisions you get to make. There are many companies to choose from, each with different cultures, compensation, and missions. In the end it comes down to this: what matters to you is what matters.
               </p>
             </div>
             <div className="bg-secondary/30 p-8 rounded-2xl border border-secondary">
@@ -493,13 +518,13 @@ const Careers = () => {
       </section>
 
       {/* Innovation DNA Extra Section */}
-      <section className="py-20 bg-primary text-primary-foreground">
-        <div className="container mx-auto px-4 max-w-4xl text-center">
-          <h2 className="text-3xl font-bold mb-6">Built for Progress</h2>
-          <p className="text-lg opacity-90 leading-relaxed mb-8">
-            Using data analytics, we're studying colony behavior to better understand and support bee health. At the same time, growers are using our advanced pollination platform to boost crop outcomes.
+      <section className="py-16 sm:py-20 bg-[#F9F7F2] border-y border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center">
+          <h2 className="text-3xl font-bold mb-5 text-neutral-900">Built for Progress</h2>
+          <p className="text-base sm:text-lg text-neutral-700 leading-relaxed mb-8">
+            Using data analytics, we're studying colony behavior to better understand and support bee health. At the same time, growers are using our precision pollination platform to strengthen crop outcomes across Makueni County.
           </p>
-          <Button variant="secondary" className="gap-2 font-bold" asChild>
+          <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] gap-2 font-bold" asChild>
             <Link to="/blogs">
               Check out The Buzz Blog <ArrowRight className="h-4 w-4" />
             </Link>
@@ -539,28 +564,28 @@ const Careers = () => {
                 <div
                   key={job.id}
                   onClick={() => setSelectedJob(job)}
-                  className="group border border-border rounded-xl p-6 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex items-center justify-between bg-card"
+                  className="group border border-border rounded-xl p-4 sm:p-6 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4 bg-card min-w-0"
                 >
-                  <div>
-                    <h3 className="text-xl font-bold text-foreground group-hover:text-primary transition-colors">{job.title}</h3>
-                    <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {job.location}</span>
-                      <span className="flex items-center gap-1"><Briefcase className="h-3 w-3" /> {job.type}</span>
-                      <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {job.department}</span>
+                  <div className="min-w-0">
+                    <h3 className="text-lg sm:text-xl font-bold text-foreground group-hover:text-primary transition-colors">{job.title}</h3>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" /> {job.location}</span>
+                      <span className="flex items-center gap-1"><Briefcase className="h-3.5 w-3.5 shrink-0" /> {job.type}</span>
+                      <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5 shrink-0" /> {job.department}</span>
                     </div>
                   </div>
-                  <div className="hidden md:flex items-center text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="hidden md:flex items-center text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                     View Details <ArrowRight className="h-4 w-4 ml-2" />
                   </div>
                   {/* Mobile view arrow */}
-                  <div className="md:hidden text-muted-foreground">
+                  <div className="md:hidden text-muted-foreground shrink-0">
                     <ArrowRight className="h-4 w-4" />
                   </div>
                 </div>
               ))
             )}
 
-            {/* Fail-safe if jobs are empty but no loading (DB connection fail) - handled by catch block using fallback */}
+            {/* Empty-state fallback is handled in the catch block */}
           </div>
 
           <div className="mt-12 text-center">

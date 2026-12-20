@@ -41,8 +41,8 @@ export interface BlogPost {
 
 export const TIMOTHY_AUTHOR: BlogAuthor = {
   name: "Timothy Nduva",
-  role: "Founder & Lead Agronomist, BeeYield",
-  bio: "Finance & Marketing graduate from Strathmore University, veteran beekeeper, and founder of BeeYield. Building precision apiculture and IoT pollinator monitoring across Kibwezi and Makueni, Kenya.",
+  role: "Chief AI Officer, CEO & Founder, BeeYield",
+  bio: "Chief AI Officer and CEO at BeeYield, stepping up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide. Finance & Marketing graduate from Strathmore University and veteran beekeeper in Kibwezi and Makueni, Kenya.",
   avatar: TIMOTHY_PHOTO,
 };
 
@@ -51,8 +51,8 @@ export const BLOG_POSTS: BlogPost[] = [
     id: "beeyield-problem-solution-technology-guide-2026",
     slug: "beeyield-problem-solution-technology-guide-2026",
     title: "BeeYield Explained Simply: Precision Pollination, Bee Health AI & Traceable Honey",
-    subtitle: "A straightforward guide to the three problems BeeYield solves for farmers, beekeepers, and honey buyers—backed by live 2026 field numbers from Kibwezi, Kenya.",
-    excerpt: "BeeYield replaces blind hive rentals with sensor-verified precision pollination (9–18% yield lift), spots bee disease early with IoT & AI, and proves honey purity via QR codes.",
+    subtitle: "A straightforward guide to the three problems BeeYield solves for farmers, beekeepers, and honey buyers, backed by live 2026 field numbers from Kibwezi, Kenya.",
+    excerpt: "BeeYield replaces blind hive rentals with sensor-verified precision pollination (9 to 18% yield lift), spots bee disease early with IoT & AI, and proves honey purity via QR codes.",
     date: "2026-12-14",
     displayDate: "December 2026",
     readTime: "6 min read",
@@ -74,7 +74,7 @@ export const BLOG_POSTS: BlogPost[] = [
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Managed Hives", value: "140+" },
-      { label: "Observed Yield Lift", value: "9–18%" },
+      { label: "Observed Yield Lift", value: "9 to 18%" },
       { label: "Live IoT Sensors", value: "21 Units" },
       { label: "Traced Honey", value: "843 kg" },
     ],
@@ -82,7 +82,7 @@ export const BLOG_POSTS: BlogPost[] = [
 
 Modern farming and beekeeping across East Africa face three simple but costly problems:
 
-1. **Farmers pay for wooden hive boxes without knowing if the bees are working.** Traditional hive rentals charge per box. From the outside, a weak 2-frame hive looks identical to a strong 10-frame colony—so growers often discover pollination failed only weeks later at harvest.
+1. **Farmers pay for wooden hive boxes without knowing if the bees are working.** Traditional hive rentals charge per box. From the outside, a weak 2-frame hive looks identical to a strong 10-frame colony, so growers often discover pollination failed only weeks later at harvest.
 2. **Honey bee colonies die before anyone sees the warning signs.** Kenyan beekeepers lost an average of **27.2% of managed colonies in a single active season** (icipe, 2023/24) due to *Varroa destructor* mites, brood disease, safari ants, midday heat stress, and queen failure.
 3. **Honey buyers cannot tell pure honey from sugar-syrup blends.** Widespread honey adulteration breaks consumer trust and pushes down prices for honest rural beekeepers.
 
@@ -93,8 +93,8 @@ Modern farming and beekeeping across East Africa face three simple but costly pr
 ### 1. Precision Pollination: Count Active Bees, Not Empty Boxes
 Instead of guessing box counts, BeeYield uses a [frames-per-acre precision pollination model](/precision-pollination). A single strong 16-frame hive delivers roughly **30% more foraging force** than two weak 8-frame hives.
 
-- We grade every colony before delivery and place hives at **10–20% crop bloom**.
-- Across **105+ pollinated acres** in Kibwezi and Makueni County (mangoes, citrus, oranges, sunflower, beans, maize, and vegetables), partner farms have observed **9–18% higher crop yields**.
+- We grade every colony before delivery and place hives at **10 to 20% crop bloom**.
+- Across **105+ pollinated acres** in Kibwezi and Makueni County (mangoes, citrus, oranges, sunflower, beans, maize, and vegetables), partner farms have observed **9 to 18% higher crop yields**.
 - Explore exact crop stocking rates on our [Crops We Pollinate](/crops-we-pollinate) page or [book a custom farm pollination plan](/pollination-request).
 
 ### 2. 24/7 Hive Sensors + Smartphone Bee Health AI
@@ -102,16 +102,16 @@ Waiting for monthly manual inspections is too slow when a pest or queen loss hit
 
 | Layer | Tool / Partner | What It Does Simply |
 | :--- | :--- | :--- |
-| **In-Hive IoT Sensors** | **20 Apisense VitalSensors** (Global Field Partner, June 2026) + **1 BeeYield PLIP Scale** | Tracks brood temperature (34–36 °C), humidity, hive weight (0.1 kg), acoustics, and theft alerts 24/7. |
+| **In-Hive IoT Sensors** | **20 Apisense VitalSensors** (Global Field Partner, June 2026) + **1 BeeYield PLIP Scale** | Tracks brood temperature (34 to 36 °C), humidity, hive weight (0.1 kg), acoustics, and theft alerts 24/7. |
 | **Smartphone Photo AI** | **BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm)** | Screens comb photos for Varroa mites, brood diseases, and capped-brood coverage calibrated for African honey bees (*Apis mellifera scutellata*). |
 | **Smartphone Audio AI** | **BeeSound Edge Acoustics v4.1** | Uses a 10-second audio check to flag queenless roaring, swarm piping, or colony agitation. |
-| **4-Modality Colony Fusion** | **BeeYield Dashboard Command Center** | Combines vision, sound, hive air, and weight into one clear alert—never spamming farmers on noisy single-sensor glitches. |
+| **4-Modality Colony Fusion** | **BeeYield Dashboard Command Center** | Combines vision, sound, hive air, and weight into one clear alert without spamming farmers on noisy single-sensor glitches. |
 | **Plain-Language Copilot** | **Ceba AI (English, Kiswahili & Finnish)** | Turns live hive data, local weather flight windows, and [organic bee-disease IPM rules](/diseases) into simple daily instructions. |
 
 ### 3. Pure, QR-Traceable Raw Kenyan Honey (HoneyTrace)
 Every jar of [BeeYield raw honey](/honey) is harvested under our **50/50 Ethical Harvest Rule** (*the bees always eat first*), cold-extracted below **35 °C**, and tested below **18% moisture** (averaging **16.8%** in 2026).
 
-- **843.0 kg** harvested and logged across **423 verified batches** (2020–2026).
+- **843.0 kg** harvested and logged across **423 verified batches** (2020 to 2026).
 - Scan the QR label or enter any batch code at [HoneyTrace Verification](/traceability) to inspect the Kibwezi apiary origin, floral source, harvest date, and cold-extraction record.
 - Every harvest also supports [Project Panda Miti](/panda-miti), which has planted **2,500+ native bee-forage trees** toward our **45,000-tree** goal in Makueni County.
 
@@ -143,7 +143,7 @@ Scan the QR code on the jar or type the batch code (for example \`BEE-2026-01-04
 - [What Is BeeYield? Our Story From 4 Hives to 140+ Colonies](/blogs/what-is-beeyield)
 - [Africa’s 90% Honey Paradox: Precision Apiculture & Traceable Value Chains](/blogs/africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains)
 - [BeeYield × Apisense Partnership: 20 Live In-Hive Devices in the Field](/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field)
-- [Explore Our 2020–2026 Impact Report](/impact)
+- [Explore Our 2020 to 2026 Impact Report](/impact)
 `,
   },
   {
@@ -186,7 +186,7 @@ Scan the QR code on the jar or type the batch code (for example \`BEE-2026-01-04
       {
         src: "/images/story/apisense-bees-cluster-1.png",
         alt: "Worker bees clustering naturally around an active Apisense VitalSensor IoT device",
-        caption: "In-Hive Apisense VitalSensors verify brood thermoregulation (34.5–35.5°C) and foraging readiness alongside ambient orchard weather.",
+        caption: "In-Hive Apisense VitalSensors verify brood thermoregulation (34.5 to 35.5°C) and foraging readiness alongside ambient orchard weather.",
       },
       {
         src: "/images/pollination/beeyield-apisense-gateway-field.png",
@@ -201,7 +201,7 @@ Scan the QR code on the jar or type the batch code (for example \`BEE-2026-01-04
     ],
     content: `## Moving Commercial Fruit Production Beyond Pollination Assumptions
 
-Effective pollination drives **fruit set, uniform berry and orchard sizing, and marketable yield**, yet most commercial fruit decisions still rest on brief visual field checks and static hive-per-acre formulas. As weather swings intensify and wild pollinator populations shift from block to block, guesswork leaves silent pollination gaps unaddressed until harvest—when it is already too late to act.
+Effective pollination drives **fruit set, uniform berry and orchard sizing, and marketable yield**, yet most commercial fruit decisions still rest on brief visual field checks and static hive-per-acre formulas. As weather swings intensify and wild pollinator populations shift from block to block, guesswork leaves silent pollination gaps unaddressed until harvest, when it is already too late to act.
 
 At **BeeYield**, our precision pollination stack replaces assumptions with continuous, block-level measurement. By combining **in-field IoT hive and bioacoustic sensors**, **microclimate telemetry**, and **spatial field mapping**, growers connect real-time pollinator activity directly to fruit crop performance.
 
@@ -213,7 +213,7 @@ At **BeeYield**, our precision pollination stack replaces assumptions with conti
 
 Rather than guessing whether flowers are receiving enough visits based on a midday stroll or a weather forecast, acoustic and entrance-counter sensors measure pollination continuously across the entire bloom window.
 
-AI sound-classification models separate distinct acoustic signatures—tracking managed **honeybees** alongside wild pollinators such as **bumblebees, solitary bees, and hoverflies** across high-value fruit crops including **mangoes, avocados, citrus, strawberries, blueberries, raspberries, blackberries, and cherries**.
+AI sound-classification models separate distinct acoustic signatures, tracking managed **honeybees** alongside wild pollinators such as **bumblebees, solitary bees, and hoverflies** across high-value fruit crops including **mangoes, avocados, citrus, strawberries, blueberries, raspberries, blackberries, and cherries**.
 
 Continuous sensing delivers three immediate operational advantages:
 - **True temporal visibility:** See exact hour-by-hour foraging peaks, midday heat pauses, and wind-induced slowdowns rather than single-point snapshots.
@@ -226,7 +226,7 @@ Continuous sensing delivers three immediate operational advantages:
 
 ## Fusing Pollinator Telemetry with NDVI and Aerial Field Mapping
 
-The real breakthrough for commercial agronomy happens when **pollinator activity data is layered onto existing precision agriculture workflows**—including **drone imagery, satellite NDVI canopy maps, and field-level microclimate stations**.
+The real breakthrough for commercial agronomy happens when **pollinator activity data is layered onto existing precision agriculture workflows**, including **drone imagery, satellite NDVI canopy maps, and field-level microclimate stations**.
 
 When a grower sees a low-yield patch at harvest, traditional scouting struggles to separate **pollination shortfalls** from **irrigation stress, soil nutrient deficiency, or pest pressure**. Layering pollinator telemetry with NDVI and microclimate data solves that attribution problem cleanly:
 
@@ -246,7 +246,7 @@ Connecting pollinator telemetry to fruit-set outcomes turns pollination from a b
 1. **Faster, targeted field scouting:** Agronomists walk straight to under-pollinated blocks flagged by live sensor alerts instead of sampling acres at random.
 2. **In-season intervention while flowers are open:** Growers relocate hives, adjust spray timing to protect active flight hours, or modify protected-tunnel airflow before bloom closes.
 3. **Verifiable ROI and compliance:** Multi-season pollination logs tie hive rental spend directly to fruit set, pack-out grade, and buyer traceability records.
-4. **Pollinator-smart varietal selection:** Linking block-level visitation to specific fruit cultivars reveals which varieties attract stronger pollinator traffic through nectar chemistry, floral scent, and bloom timing—guiding both grower replanting and plant-breeding programs.
+4. **Pollinator-smart varietal selection:** Linking block-level visitation to specific fruit cultivars reveals which varieties attract stronger pollinator traffic through nectar chemistry, floral scent, and bloom timing, guiding both grower replanting and plant-breeding programs.
 
 ---
 
@@ -292,7 +292,7 @@ Whether you manage export orchards, berry blocks, or smallholder fruit cooperati
       {
         src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Apisense VitalSensor live inside a Makueni honeybee colony",
-        caption: "In-Hive VitalSensors measure brood temperature (34.5–35.5°C), humidity, VOCs, and acoustics without disturbing the colony.",
+        caption: "In-Hive VitalSensors measure brood temperature (34.5 to 35.5°C), humidity, VOCs, and acoustics without disturbing the colony.",
       },
       {
         src: "/images/pollination/hive-scale-loadcell.png",
@@ -312,7 +312,7 @@ Whether you manage export orchards, berry blocks, or smallholder fruit cooperati
     ],
     content: `## Replacing Pollination Assumptions with BeeYield's Full-Stack Architecture
 
-Successful pollination drives **fruit set, uniform sizing, sweetness, and marketable pack-out yield**. Yet across commercial fruit farms—from mangoes, citrus, avocados, and papaya to strawberries, blueberries, raspberries, blackberries, and cherries—growers still rely on visual field checks and generic hive-per-acre rules.
+Successful pollination drives **fruit set, uniform sizing, sweetness, and marketable pack-out yield**. Yet across commercial fruit farms (from mangoes, citrus, avocados, and papaya to strawberries, blueberries, raspberries, blackberries, and cherries), growers still rely on visual field checks and generic hive-per-acre rules.
 
 Greater weather variability, shifting pollinator populations, and hidden colony sickness make manual guesswork unreliable. **BeeYield turns precision pollination into a daily production tool** by uniting three field-proven pillars: **In-Hive IoT Intelligence**, **PLIP (Pollination Landscape Intelligence Platform)**, and **Proactive Bee Disease Surveillance for Healthy Colonies**.
 
@@ -325,15 +325,15 @@ Growers often pay for wooden boxes without knowing whether the colonies inside a
 ![Apisense VitalSensor live inside a Makueni honeybee colony](/images/story/apisense-bees-closeup-2.png)
 
 Inside every monitored hive, BeeYield continuously tracks:
-- **Brood-nest thermoregulation:** Verifies the **34.5–35.5°C** biological target and fires immediate alerts on heat stress (**>=37°C**), brood chill (**<=32°C**), or pre-swarm thermal spikes (**+1.5–3.4°C**).
-- **Frames-per-acre foraging power:** Proves true colony strength before bloom—because one strong **16-frame colony** delivers roughly **30% more foraging force** than two weak 8-frame hives.
+- **Brood-nest thermoregulation:** Verifies the **34.5 to 35.5°C** biological target and fires immediate alerts on heat stress (**>=37°C**), brood chill (**<=32°C**), or pre-swarm thermal spikes (**+1.5 to 3.4°C**).
+- **Frames-per-acre foraging power:** Proves true colony strength before bloom, because one strong **16-frame colony** delivers roughly **30% more foraging force** than two weak 8-frame hives.
 - **Humidity, VOC/pheromones & internal acoustics:** Confirms queen presence and brood vigor non-invasively while fruit blossoms are open.
 
 ---
 
 ## 2. PLIP (Pollination Landscape Intelligence Platform): Real-Time Weight, Bloom & Microclimate
 
-While In-Hive sensors verify biological health inside the brood nest, **BeeYield PLIP** captures external landscape and nectar-flow performance at the orchard edge. Built as an **IP66 weatherproof smart under-hive electronic scale** (aluminium frame + industrial ABS housing, **150 kg** capacity at **0.1 kg** resolution), PLIP connects directly over **LTE Cat-M1 / NB-IoT / 2G** with **GPS/GLONASS anti-theft** and solar battery autonomy—requiring zero farm Wi-Fi.
+While In-Hive sensors verify biological health inside the brood nest, **BeeYield PLIP** captures external landscape and nectar-flow performance at the orchard edge. Built as an **IP66 weatherproof smart under-hive electronic scale** (aluminium frame + industrial ABS housing, **150 kg** capacity at **0.1 kg** resolution), PLIP connects directly over **LTE Cat-M1 / NB-IoT / 2G** with **GPS/GLONASS anti-theft** and solar battery autonomy, requiring zero farm Wi-Fi.
 
 ![BeeYield PLIP under-hive electronic scale measuring orchard nectar flow](/images/pollination/hive-scale-loadcell.png)
 
@@ -346,12 +346,12 @@ PLIP links pollinator activity directly to fruit-crop bloom windows:
 
 ## 3. Bee Diseases & Healthy Colonies: Why Pollination Starts with Biosecurity
 
-Precision pollination only works when colonies are **healthy, resilient, and disease-free**. Sick or parasitized hives drastically reduce foraging flights, abandon brood, and collapse mid-bloom—leaving fruit growers with misshapen produce and low pack-out yields.
+Precision pollination only works when colonies are **healthy, resilient, and disease-free**. Sick or parasitized hives drastically reduce foraging flights, abandon brood, and collapse mid-bloom, leaving fruit growers with misshapen produce and low pack-out yields.
 
 BeeYield protects colony health through a dedicated **Bee Diseases & Colony Health Surveillance** layer ([Explore BeeYield Diseases](/diseases)):
 
-- **Early Pathogen Screening (25-Disease Library):** Detects early thermal and acoustic anomalies across **7 priority risks**—*Varroa destructor*, **American & European Foulbrood (AFB/EFB)**, ***Nosema***, **Chalkbrood** (triggered near **30°C** brood chill), **queen loss**, **swarming**, and **robbing/pests**—weeks before visible comb collapse.
-- **On-Device Edge Sound Analysis:** Runs BeeYield's **128-Mel MFCC** bioacoustic pipeline directly on a farmer's phone or browser (zero cloud audio upload), classifying colonies into **Healthy, Queenless, Swarming, or Stressed** states and flagging distress hum (**>=270 Hz**) and queen piping (**300–500 Hz**) in seconds.
+- **Early Pathogen Screening (25-Disease Library):** Detects early thermal and acoustic anomalies across **7 priority risks** (*Varroa destructor*, **American & European Foulbrood (AFB/EFB)**, ***Nosema***, **Chalkbrood** triggered near **30°C** brood chill, **queen loss**, **swarming**, and **robbing/pests**) weeks before visible comb collapse.
+- **On-Device Edge Sound Analysis:** Runs BeeYield's **128-Mel MFCC** bioacoustic pipeline directly on a farmer's phone or browser (zero cloud audio upload), classifying colonies into **Healthy, Queenless, Swarming, or Stressed** states and flagging distress hum (**>=270 Hz**) and queen piping (**300 to 500 Hz**) in seconds.
 - **Zero-Chemical Physical Biosecurity & Ceba AI Guardrails:** Galvanized honey-badger trunk guards (**0% honey-badger loss over 5+ years**), anti-termite stands, indigenous shade trees, and **Ceba AI** biosecurity rules (which block miticide use during honey flow and auto-escalate serious disease alerts) keep colonies thriving naturally.
 
 ![Ceba AI beekeeping assistant and acoustic disease diagnostics view](/images/dashboard/dashboard-beeyield-ai.png)
@@ -362,7 +362,7 @@ BeeYield protects colony health through a dedicated **Bee Diseases & Colony Heal
 
 | BeeYield Layer | What It Monitors | Direct Impact on Fruit Set & Quality |
 |---|---|---|
-| **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5–35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
+| **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5 to 35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
 | **PLIP Smart Scale ([In-Land](/in-land-pollination))** | **0.1 kg** hive weight curves, microclimate, GPS & 3 kHz acoustics | Maps bloom surges, detects swarm loss, and flags under-pollinated rows |
 | **Diseases & Edge Sound ([Diseases](/diseases))** | **25-disease** library, 7 acoustic risk targets & distress hum | Keeps colonies healthy and prevents silent mid-bloom colony collapse |
 | **Ceba AI & Fruit-Set Logs ([Dashboard](/beeyield-dashboard))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
@@ -438,24 +438,24 @@ By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pa
     ],
     content: `## The Drip Irrigation Parallel: Why Pollination Is Agriculture's Next Leap
 
-Agricultural progress has always advanced when precision technology reinforces biology. In the 20th century, **drip irrigation** reshaped global farming by delivering water directly to crop roots—cutting farm water use by **up to 60%** and turning semi-arid landscapes into thriving commercial orchards.
+Agricultural progress has always advanced when precision technology reinforces biology. In the 20th century, **drip irrigation** reshaped global farming by delivering water directly to crop roots, cutting farm water use by **up to 60%** and turning semi-arid landscapes into thriving commercial orchards.
 
-In the 21st century, **precision pollination** is delivering that same leap for flowering crops. Roughly **75% of global food crop types** rely on animal pollination—primarily by bees—yet traditional pollination still suffers from declining wild pollinator populations, erratic weather windows, and unmeasured hive quality.
+In the 21st century, **precision pollination** is delivering that same leap for flowering crops. Roughly **75% of global food crop types** rely on animal pollination (primarily by bees), yet traditional pollination still suffers from declining wild pollinator populations, erratic weather windows, and unmeasured hive quality.
 
 ![Drip-irrigated Makueni farm rows combining precision water and precision pollination](/images/pollination/maize-vegetable-intercrop-drip.jpg)
 
 ---
 
-## What Is Precision Pollination—and Why Does It Matter?
+## What Is Precision Pollination, and Why Does It Matter?
 
 Precision pollination applies **IoT sensors, artificial intelligence, acoustic diagnostics, and field coordination platforms** to ensure crops receive the right pollination intensity at the exact moment flowers are receptive.
 
 ### 6 Core Benefits for Growers and Beekeepers
 
-1. **Real-Time Colony Monitoring:** In-hive sensors track brood temperature (**34.5–35.5°C**), humidity, weight curves, and colony acoustics so stress or queen loss is caught *before* bloom peaks.
+1. **Real-Time Colony Monitoring:** In-hive sensors track brood temperature (**34.5 to 35.5°C**), humidity, weight curves, and colony acoustics so stress or queen loss is caught *before* bloom peaks.
 2. **Better Regional Coordination:** Digital platforms align hive placement, bloom phenology, and orchard spray windows across farms so colonies stay safe and productive.
 3. **Higher Predictability:** Quantified flight hours and verified colony strength replace guesswork with reliable harvest forecasting.
-4. **Improved Crop Quality & Uniformity:** Even, thorough flower visitation produces fruits and vegetables with more uniform size, shape, and ripeness—directly improving market pack-out grade.
+4. **Improved Crop Quality & Uniformity:** Even, thorough flower visitation produces fruits and vegetables with more uniform size, shape, and ripeness, directly improving market pack-out grade.
 5. **Weather & Climate Resilience:** Pairing live local weather and wind feeds with colony telemetry helps farmers adapt placement and timing when cold snaps, heatwaves, or high winds compress the bloom window.
 6. **Lower Manual Labor Costs:** Automating pollination monitoring and optimizing live colony deployment reduces expensive manual hand-pollination in high-value orchards and greenhouses.
 
@@ -471,7 +471,7 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 | **AI & Machine Learning** | Analyzes weather, bloom stage, and colony signals for timing | **CEBA AI** daily weather/wind briefings & IPM triage |
 | **Edge Bioacoustics** | Detects swarming intent, queenlessness, and stress by sound | On-device **128-Mel** browser acoustic DSP & baseline drift |
 | **Coordination Platforms** | Matches verified hives per acre to crop bloom windows | **BeeYield In-Land & HPA Optimizer** + flight-range maps |
-| **Supplemental Robotics & Pollen Systems** | Drones and automated dispensers tested for greenhouse/specialty gaps | Complements—rather than replaces—healthy managed honeybee fleets |
+| **Supplemental Robotics & Pollen Systems** | Drones and automated dispensers tested for greenhouse/specialty gaps | Complements rather than replaces healthy managed honeybee fleets |
 
 ![Apisense VitalSensor operating live inside a Makueni honeybee colony](/images/story/apisense-bees-closeup-2.png)
 
@@ -487,7 +487,7 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 
 ---
 
-## Honest Challenges—and How BeeYield Solves Them
+## Honest Challenges and How BeeYield Solves Them
 
 Scaling precision pollination is not without hurdles: hardware cost, rural connectivity, data overload, and keeping bees genuinely healthy remain real challenges for small and mid-sized farms.
 
@@ -495,7 +495,7 @@ That is why **BeeYield** is built **offline-first, solar-ready, and mobile-acces
 - Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
 - Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](/in-land-pollination) and [Precision Pollination](/precision-pollination).
 
-> *Precision pollination is where technology meets nature—ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
+> *Precision pollination is where technology meets nature, ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
 
 Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our team on [Contact Us](https://www.beeyield.com/contact).
 `,
@@ -527,8 +527,8 @@ Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyie
     stats: [
       { label: "Pollen-Limited Systems", value: "Up to 61%", sub: "Studied crop systems showing local pollen shortfall" },
       { label: "Crop Types vs. Volume", value: "75% / 35%", sub: "75% of crop types; ~35% of global food volume (FAO)" },
-      { label: "Global Economic Value", value: "$235B–$577B", sub: "Annual direct crop value from pollinators (IPBES)" },
-      { label: "Brood Nest Band", value: "34.5–35.5°C", sub: "Continuous thermal baseline monitored by Apisense" },
+      { label: "Global Economic Value", value: "$235B to $577B", sub: "Annual direct crop value from pollinators (IPBES)" },
+      { label: "Brood Nest Band", value: "34.5 to 35.5°C", sub: "Continuous thermal baseline monitored by Apisense" },
     ],
     mediaGallery: [
       {
@@ -559,14 +559,14 @@ According to the UN Food and Agriculture Organization (FAO), approximately **75%
 
 ## 6 Evidence-Backed Facts Reshaping Precision Pollination in 2026
 
-### 1. Local Field-Level Pollen Limitation Is Real—Even When Global Yield Curves Are Nuanced
-A landmark August 2026 reanalysis in *Annals of Botany* examined 63 years of FAO yield data across up to 141 crops and 188 countries. Its conclusion deserves careful reading: while wild pollinator diversity has genuinely declined, there is limited evidence of an accelerating global yield collapse yet—largely because managed honeybees, generalist pollinators, and modern crop breeding buffer global aggregates. **Crucially, however, the same research confirms that field-level pollen limitation constrains fruit or seed set in up to 61% of studied crop systems**, with crops such as coffee, apples, almonds, avocados, and mangoes especially sensitive.
+### 1. Local Field-Level Pollen Limitation Is Real, Even When Global Yield Curves Are Nuanced
+A landmark August 2026 reanalysis in *Annals of Botany* examined 63 years of FAO yield data across up to 141 crops and 188 countries. Its conclusion deserves careful reading: while wild pollinator diversity has genuinely declined, there is limited evidence of an accelerating global yield collapse yet, largely because managed honeybees, generalist pollinators, and modern crop breeding buffer global aggregates. **Crucially, however, the same research confirms that field-level pollen limitation constrains fruit or seed set in up to 61% of studied crop systems**, with crops such as coffee, apples, almonds, avocados, and mangoes especially sensitive.
 
 ### 2. The Real ROI Lives on *Your* Specific Acreage, Not Abstract Slogans
-For a commercial grower, the practical question isn't an abstract global narrative—it is: *“Will stronger, verified colonies placed at the right density during peak bloom measurably increase fruit set, size, and pack-out grade on my farm?”* Across controlled orchard and oilseed trials worldwide, data-driven pollination management has demonstrated **double-digit yield improvements** alongside **fewer wasted or underperforming hives**.
+For a commercial grower, the practical question is a concrete field question: *“Will stronger, verified colonies placed at the right density during peak bloom measurably increase fruit set, size, and pack-out grade on my farm?”* Across controlled orchard and oilseed trials worldwide, data-driven pollination management has demonstrated **double-digit yield improvements** alongside **fewer wasted or underperforming hives**.
 
 ### 3. In-Hive Sensors Catch Colony Stress Days Before Visual Inspections
-Opening a hive interrupts brood thermoregulation and is unsafe below **12°C**. Continuous in-hive monitoring tracks **brood-nest homeostasis (34.5–35.5°C)**, internal humidity, scale weight curves, and **on-device 128-Mel acoustic signatures**—flagging queenlessness, swarming prep, or robbing stress days before a colony collapses in the middle of bloom.
+Opening a hive interrupts brood thermoregulation and is unsafe below **12°C**. Continuous in-hive monitoring tracks **brood-nest homeostasis (34.5 to 35.5°C)**, internal humidity, scale weight curves, and **on-device 128-Mel acoustic signatures**, flagging queenlessness, swarming prep, or robbing stress days before a colony collapses in the middle of bloom.
 
 ![Worker bees clustering naturally around an active Apisense VitalSensor IoT device](/images/story/apisense-bees-cluster-1.png)
 
@@ -574,12 +574,12 @@ Opening a hive interrupts brood thermoregulation and is unsafe below **12°C**. 
 Two hives sitting side by side can deliver vastly different pollination power. A weak box with three frames of bees does a fraction of the foraging of an eight-frame colony. Modern precision pollination shifts the metric from **“boxes per acre”** to **verified active brood frames and foraging strength per acre**, giving growers transparent proof of pollination capacity.
 
 ### 5. Weather and Wind Govern Effective Bee Flight Hours
-Even the strongest colony cannot pollinate if morning chill (<12–14°C), heavy rain, or sustained wind (>25 km/h) keeps foragers inside. By pairing local Open-Meteo microclimate feeds with hive telemetry, **BeeYield's CEBA AI** calculates daily **Bee Flight Hours (BFH)** and alerts farmers when bloom overlap and weather windows require extra colony support or spray-window adjustments.
+Even the strongest colony cannot pollinate if morning chill (<12 to 14°C), heavy rain, or sustained wind (>25 km/h) keeps foragers inside. By pairing local Open-Meteo microclimate feeds with hive telemetry, **BeeYield's CEBA AI** calculates daily **Bee Flight Hours (BFH)** and alerts farmers when bloom overlap and weather windows require extra colony support or spray-window adjustments.
 
 ![Off-grid solar BeeYield telemetry gateway deployed beside commercial crop rows](/images/pollination/beeyield-apisense-gateway-field.png)
 
-### 6. Technology Augments Skilled Beekeepers—It Never Replaces Biology
-Sensors, load cells, and AI diagnostics do not replace ethical beekeeping. They give apiarists early warning so colonies survive dearth seasons, avoid pesticide exposure, and enter every bloom strong—turning beekeeping from guesswork into a verifiable, bankable agricultural service.
+### 6. Technology Augments Skilled Beekeepers Without Replacing Biology
+Sensors, load cells, and AI diagnostics do not replace ethical beekeeping. They give apiarists early warning so colonies survive dearth seasons, avoid pesticide exposure, and enter every bloom strong, turning beekeeping from guesswork into a verifiable, bankable agricultural service.
 
 ---
 
@@ -587,7 +587,7 @@ Sensors, load cells, and AI diagnostics do not replace ethical beekeeping. They 
 
 | Factor | Traditional Hive Rental | BeeYield Precision Pollination |
 |---|---|---|
-| **Colony Monitoring** | Periodic manual frame checks | Continuous brood temp (**34.5–35.5°C**), weight scale & edge acoustic scans |
+| **Colony Monitoring** | Periodic manual frame checks | Continuous brood temp (**34.5 to 35.5°C**), weight scale & edge acoustic scans |
 | **Deployment Metric** | Flat-rate box count per acre | Crop-calibrated **Hives & Active Frames Per Acre** + radial flight mapping |
 | **Weather Integration** | Unmeasured | Live **Bee Flight Hours (BFH)** factoring temperature, wind & rain |
 | **Anomaly Detection** | Discovered after colony loss or harvest | Early alerts for queen loss, chilled/overheated brood & swarming cues |
@@ -597,9 +597,9 @@ Sensors, load cells, and AI diagnostics do not replace ethical beekeeping. They 
 
 ## How Growers Should Evaluate Precision Pollination Evidence
 
-1. **Separate crop types from food volume:** Remember that ~75% of crop *types* depend on pollinators, while ~35% of global food *volume* does—high-value fruits, nuts, coffee, oilseeds, and seed crops sit squarely in the high-dependency group.
+1. **Separate crop types from food volume:** Remember that ~75% of crop *types* depend on pollinators, while ~35% of global food *volume* does. High-value fruits, nuts, coffee, oilseeds, and seed crops sit squarely in the high-dependency group.
 2. **Ask for crop- and region-specific data:** Yield lift depends on crop variety, bloom synchrony, local wild pollinator density, and weather during flowering.
-3. **Inspect colony strength, not just box count:** Verify brood health, queen presence, and active flight hours during peak bloom.
+3. **Inspect colony strength rather than box count alone:** Verify brood health, queen presence, and active flight hours during peak bloom.
 4. **Protect spray windows:** Coordinate orchard inputs with live flight-hour forecasts so pollinators are never exposed during active foraging.
 
 ![BeeYield PLIP under-hive electronic weight scale measuring colony nectar flow](/images/pollination/hive-scale-loadcell.png)
@@ -615,7 +615,7 @@ It is the use of in-hive sensors, acoustic analysis, weather-driven flight model
 No. It equips beekeepers and growers with continuous visibility so colonies stay healthier, losses drop, and growers get verified pollination performance.
 
 **3. Which crops benefit most from precision pollination?**  
-Pollinator-dependent orchards and seed crops—including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
+Pollinator-dependent orchards and seed crops, including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
 
 **4. How does BeeYield help farmers get started?**  
 Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [Contact Us](/contact).
@@ -648,14 +648,14 @@ Through our [Precision Pollination Platform](/precision-pollination), [In-Land P
     stats: [
       { label: "Pollinator-Dependent Crops", value: "~75%", sub: "Of major global food crops rely on insect pollination" },
       { label: "Reported Yield Potential", value: "Up to 30%", sub: "Literature-reported lift under precision pollination" },
-      { label: "Global Pollination Value", value: "$235B–$577B", sub: "Annual economic contribution (IPBES estimate)" },
-      { label: "Brood Nest Target", value: "34.5–35.5°C", sub: "Optimal thermal homeostasis tracked in-hive" },
+      { label: "Global Pollination Value", value: "$235B to $577B", sub: "Annual economic contribution (IPBES estimate)" },
+      { label: "Brood Nest Target", value: "34.5 to 35.5°C", sub: "Optimal thermal homeostasis tracked in-hive" },
     ],
     mediaGallery: [
       {
         src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Apisense VitalSensor operating live inside a working Makueni honeybee colony",
-        caption: "In-hive Apisense telemetry turns hidden colony dynamics—brood temperature, humidity, and acoustic health—into live alerts.",
+        caption: "In-hive Apisense telemetry turns hidden colony dynamics (brood temperature, humidity, and acoustic health) into live alerts.",
       },
       {
         src: "/images/pollination/hive-scale-loadcell.png",
@@ -670,30 +670,30 @@ Through our [Precision Pollination Platform](/precision-pollination), [In-Land P
     ],
     content: `## Why Commercial Pollination Has Historically Been a Black Box
 
-About **75% of the world's major food crops**—including mangoes, avocados, macadamia, almonds, blueberries, sunflowers, cucurbits, and seed crops—rely on insect pollinators, with honeybees doing the heaviest lifting. Globally, insect pollination underpins an estimated **$235 billion to $577 billion** in annual agricultural output (IPBES), including roughly **$18 billion per year** in US crops alone and **AUD $4–6 billion annually** in Australia.
+About **75% of the world's major food crops** (including mangoes, avocados, macadamia, almonds, blueberries, sunflowers, cucurbits, and seed crops) rely on insect pollinators, with honeybees doing the heaviest lifting. Globally, insect pollination underpins an estimated **$235 billion to $577 billion** in annual agricultural output (IPBES), including roughly **$18 billion per year** in US crops alone and **AUD $4 to 6 billion annually** in Australia.
 
-Yet despite its economic importance, pollination has long been the least measured input on the farm. Growers meticulously meter irrigation, fertilizer, and spray schedules—then rent beehives without knowing:
+Yet despite its economic importance, pollination has long been the least measured input on the farm. Growers meticulously meter irrigation, fertilizer, and spray schedules, then rent beehives without knowing:
 
 - Whether each delivered hive actually contains a strong, laying queen and active brood frames.
 - How many **effective foraging hours** weather and wind permitted during peak bloom.
 - Which orchard blocks are receiving dense flower visits and which corners are under-pollinated.
 - Whether a colony is weakening from Varroa, heat stress, or pesticide drift *before* bloom ends.
 
-With managed honeybee colony losses reaching **30%–40% annually** in major agricultural regions, flying blind is no longer viable for growers or beekeepers.
+With managed honeybee colony losses reaching **30% to 40% annually** in major agricultural regions, flying blind is no longer viable for growers or beekeepers.
 
 ![Peak mango panicle bloom across Makueni partner orchards](/images/pollination/mango-orchard-pink-panicles.png)
 
 ---
 
-## How Precision Pollination Unlocks Measurable Yield Gains
+## How Precision Pollination Delivers Measurable Yield Gains
 
-Crop fruit set and seed fill depend directly on **flower visitation rate during the narrow bloom window**. Peer-reviewed precision pollination research—including recent commercial orchard studies—suggests that pairing continuous colony telemetry with field-level activity monitoring can drive **up to 30% higher crop yields** while cutting preventable colony losses through early anomaly detection.
+Crop fruit set and seed fill depend directly on **flower visitation rate during the narrow bloom window**. Peer-reviewed precision pollination research, including recent commercial orchard studies, suggests that pairing continuous colony telemetry with field-level activity monitoring can drive **up to 30% higher crop yields** while cutting preventable colony losses through early anomaly detection.
 
 At **BeeYield**, precision pollination brings transparency both **inside the hive** and **across the field**:
 
 | Dimension | Traditional Pollination | BeeYield Precision Pollination |
 |---|---|---|
-| **Colony Verification** | Manual spot-checks or unverified box counts | Continuous brood-nest thermal tracking (**34.5–35.5°C**) & acoustic health audits |
+| **Colony Verification** | Manual spot-checks or unverified box counts | Continuous brood-nest thermal tracking (**34.5 to 35.5°C**) & acoustic health audits |
 | **Placement & Density** | Guesswork along field edges | Crop-calibrated **Hives Per Acre (HPA)** & radial flight-range mapping |
 | **Weather & Flight Window** | Unmeasured | Live Open-Meteo **Bee Flight Hours (BFH)** factoring temp, wind speed & rain |
 | **Issue Detection** | Discovered weeks later at harvest | Real-time alerts for queen loss, chilled/overheated brood, or nectar dearth |
@@ -706,15 +706,15 @@ At **BeeYield**, precision pollination brings transparency both **inside the hiv
 ## Inside the Hive and Beyond It: The Three-Layer Telemetry Stack
 
 ### 1. In-Hive Colony Readiness (Apisense + Edge Sound Analysis)
-A hive box is only as valuable as the foraging workforce inside it. BeeYield monitors colony strength using brood-nest temperature stability, precision **load-cell hive scales**, and on-device **128-Mel acoustic spectral analysis** to flag queenlessness, swarming intent, or colony stress early—giving beekeepers time to intervene before bloom peaks.
+A hive box is only as valuable as the foraging workforce inside it. BeeYield monitors colony strength using brood-nest temperature stability, precision **load-cell hive scales**, and on-device **128-Mel acoustic spectral analysis** to flag queenlessness, swarming intent, or colony stress early, giving beekeepers time to intervene before bloom peaks.
 
 ![Precision load-cell hive scale measuring daily nectar inflow and colony weight](/images/pollination/hive-scale-loadcell.png)
 
 ### 2. Weather-Normalized Flight Viability (Bee Flight Hours)
-Honeybees rarely forage efficiently below **12–14°C**, in heavy rain, or in high winds above **25–30 km/h**. By syncing live local microclimate feeds to each apiary's exact GPS coordinates, **CEBA AI** calculates daily safe foraging windows and sends scheduled weather, wind, and hive readiness briefings directly to the farmer's notifications.
+Honeybees rarely forage efficiently below **12 to 14°C**, in heavy rain, or in high winds above **25 to 30 km/h**. By syncing live local microclimate feeds to each apiary's exact GPS coordinates, **CEBA AI** calculates daily safe foraging windows and sends scheduled weather, wind, and hive readiness briefings directly to the farmer's notifications.
 
 ### 3. Grower-Beekeeper Alignment Under Bee-Friendly Standards
-When growers and apiarists share objective data—colony strength, flight hours, bloom overlap, and spray-window timing—everyone wins:
+When growers and apiarists share objective data (colony strength, flight hours, bloom overlap, and spray-window timing), everyone wins:
 
 - **Growers** verify pollination coverage in real time and spot under-visited orchard blocks early enough to adjust hive placement.
 - **Beekeepers** protect their colonies from pesticide exposure, heat stress, and starvation while proving the true value of strong, healthy hives.
@@ -726,7 +726,7 @@ When growers and apiarists share objective data—colony strength, flight hours,
 
 ## Bringing Precision Pollination to East Africa and Beyond
 
-Across Kenya and East Africa—from semi-arid mango orchards in Makueni to highland avocado, macadamia, coffee, and seed farms—precision pollination represents one of the highest-ROI upgrades in climate-smart agriculture. Better pollination doesn't require more land or synthetic inputs; it maximizes the yield of every flower already blooming on the tree.
+Across Kenya and East Africa, from semi-arid mango orchards in Makueni to highland avocado, macadamia, coffee, and seed farms, precision pollination represents one of the highest-ROI upgrades in climate-smart agriculture. Better pollination doesn't require more land or synthetic inputs; it maximizes the yield of every flower already blooming on the tree.
 
 Ready to turn pollination from guesswork into measurable performance?
 
@@ -738,9 +738,9 @@ Ready to turn pollination from guesswork into measurable performance?
   {
     id: "africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains",
     slug: "africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains",
-    title: "Africa’s 90% Honey Paradox: How Precision Apiculture, Forage Corridors, and Traceable Value Chains Unlock a Sleeping Giant",
-    subtitle: "Africa is the evolutionary home of Apis mellifera—yet harvests less than 10% of its honey potential. A field-level blueprint translating the 2025 Frontiers in Bee Science Africa review into practical upgrades for East African beekeepers, cooperatives, and growers.",
-    excerpt: "Africa holds one of the richest wild floral corridors and bee lineages on earth, yet still captures under 10% of its honey capacity and 25% of its beeswax potential. Drawing on the 2025 Frontiers in Bee Science continental review and BeeYield’s Kibwezi field deployments, here is the five-lever playbook—from 10-frame Langstroth transitions and agroforestry corridors to Apisense IoT telemetry, preventive IPM, and Golden Thread traceability—that turns smallholder hives into resilient agribusinesses.",
+    title: "Africa’s 90% Honey Paradox: How Precision Apiculture, Forage Corridors, and Traceable Value Chains Close the Gap",
+    subtitle: "Africa is the evolutionary home of Apis mellifera, yet harvests less than 10% of its honey potential. A field-level blueprint translating the 2025 Frontiers in Bee Science Africa review into practical upgrades for East African beekeepers, cooperatives, and growers.",
+    excerpt: "Africa holds one of the richest wild floral corridors and bee lineages on earth, yet still captures under 10% of its honey capacity and 25% of its beeswax potential. Drawing on the 2025 Frontiers in Bee Science continental review and BeeYield’s Kibwezi field deployments, here is the five-lever playbook (covering 10-frame Langstroth transitions, agroforestry corridors, Apisense IoT telemetry, preventive IPM, and Golden Thread traceability) that turns smallholder hives into resilient agribusinesses.",
     date: "2026-12-07",
     displayDate: "December 2026",
     readTime: "10 min read",
@@ -761,7 +761,7 @@ Ready to turn pollination from guesswork into measurable performance?
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Untapped Potential", value: ">90%", sub: "Africa currently harvests <10% of honey capacity" },
-      { label: "Modern Hive Lift", value: "30%–50%", sub: "Higher annual yield with KTBH & Langstroth hives" },
+      { label: "Modern Hive Lift", value: "30% to 50%", sub: "Higher annual yield with KTBH & Langstroth hives" },
       { label: "Pollination Impact", value: "3.5× Seeds", sub: "Measured gain in honeybee-pollinated Tanzanian plots" },
       { label: "East Africa IPM ROI", value: "8:1 Ratio", sub: "$500M net present value protecting pollinators" },
     ],
@@ -774,7 +774,7 @@ Ready to turn pollination from guesswork into measurable performance?
       {
         src: "/images/story/hives/apiary-langstroth-row.jpg",
         alt: "Modern Langstroth beehives lined along an East African forage corridor",
-        caption: "Movable-frame Langstroth and Kenyan Top-Bar hives unlock non-destructive harvests, cleaner wax capping, and routine brood inspections.",
+        caption: "Movable-frame Langstroth and Kenyan Top-Bar hives enable non-destructive harvests, cleaner wax capping, and routine brood inspections.",
       },
       {
         src: "/images/story/deployed-hive-antenna-1.png",
@@ -787,11 +787,11 @@ Ready to turn pollination from guesswork into measurable performance?
         caption: "Protective equipment, farmer field schools, and cooperative extraction centers turn seasonal honey hunting into reliable year-round agribusiness.",
       },
     ],
-    content: `Stand beneath a flowering *Acacia* canopy in Kibwezi at 6:30 a.m. and you can hear the future of African agriculture humming overhead. Africa is not a newcomer to beekeeping—it is the evolutionary birthplace of *Apis mellifera*, blessed with hardy indigenous bee lineages, vast uncultivated woodlands, and more than a hundred nectar-rich native plant species in East Africa alone.
+    content: `Stand beneath a flowering *Acacia* canopy in Kibwezi at 6:30 a.m. and you can hear the future of African agriculture humming overhead. Africa is not a newcomer to beekeeping; it is the evolutionary birthplace of *Apis mellifera*, blessed with hardy indigenous bee lineages, vast uncultivated woodlands, and more than a hundred nectar-rich native plant species in East Africa alone.
 
 Yet a landmark 2025 continental synthesis published in *Frontiers in Bee Science* by Etsemeskel Tadele and colleagues (*Comprehensive review on improved honey production: techniques, challenges, opportunities, and future prospects in Africa*) puts a sobering number on what field practitioners see every season: **Africa currently harvests less than 10% of its honey potential and roughly 25% of its beeswax potential.**
 
-Global honey production climbed **236.2% between 1961 and 2017**, and one-third of all food on earth depends on animal pollination. So why is the continent with the strongest natural advantage leaving 90% of its hive economy on the table—and what actually works on the ground to close that gap?
+Global honey production climbed **236.2% between 1961 and 2017**, and one-third of all food on earth depends on animal pollination. So why is the continent with the strongest natural advantage leaving 90% of its hive economy on the table, and what actually works on the ground to close that gap?
 
 At [BeeYield](/blogs/what-is-beeyield), we live inside this exact transition across Kenyan apiaries and partner orchards every day. Below is our field-tested synthesis of the continental research, translated into **five concrete levers** for African beekeepers, cooperatives, and commercial growers.
 
@@ -799,12 +799,12 @@ At [BeeYield](/blogs/what-is-beeyield), we live inside this exact transition acr
 
 ## The Continental Map: Rich Ecosystems, Uneven Execution
 
-Across Africa, apiculture already carries quiet macroeconomic weight—especially in arid and semi-arid lands (ASALs) where rain-fed row crops frequently fail:
+Across Africa, apiculture already carries quiet macroeconomic weight, especially in arid and semi-arid lands (ASALs) where rain-fed row crops frequently fail:
 
 - **Ethiopia** leads the continent in total output, where beekeeping contributes **1.3% of agricultural GDP** and honeybees generate an estimated **$815 million annually in pollination value across 62.2% of crops**.
 - **Kenya** blends deep indigenous knowledge with rapidly growing commercial apiaries in Makueni, Baringo, Kitui, and Meru, turning drought-tolerant bushland into steady household cash flow (see our deep dive on [the importance of pollination in Kenyan agriculture](/blogs/importance-of-pollination-in-kenyan-agriculture)).
 - **Tanzania** sits on vast Miombo forest reserves capable of certified organic honey, while field trials there recorded **3.5× higher seed yields** in honeybee-pollinated plots compared to pollinator-excluded plots.
-- **Cameroon, Uganda, Nigeria, and Morocco** hold distinctive regional honeys—from Cameroon’s Geographical Indication (GI) **Oku White Honey** to Morocco’s high-value desert and thyme honeys—yet face recurring colony repopulation, processing, and market-access bottlenecks.
+- **Cameroon, Uganda, Nigeria, and Morocco** hold distinctive regional honeys, from Cameroon’s Geographical Indication (GI) **Oku White Honey** to Morocco’s high-value desert and thyme honeys, yet face recurring colony repopulation, processing, and market-access bottlenecks.
 
 The paradox is unmistakable: **Africa does not have a bee shortage or a flower shortage. It has a systems, infrastructure, and visibility gap.**
 
@@ -812,12 +812,12 @@ The paradox is unmistakable: **Africa does not have a bee shortage or a flower s
 
 ## Four Silent Yield Thieves Holding Back African Apiaries
 
-When researchers audited a decade of studies (2010–2024) across Scopus, Web of Science, and PubMed, four interlocking bottlenecks kept surfacing across every region:
+When researchers audited a decade of studies (2010 to 2024) across Scopus, Web of Science, and PubMed, four interlocking bottlenecks kept surfacing across every region:
 
 1. **Destructive Traditional Harvesting:** Bark and hollowed-log hives require minimal upfront cash, which is why they remain widespread. However, harvesting fixed combs crushes brood, triggers absconding, contaminates honey with smoke and pollen debris, and caps annual yields far below colony potential.
-2. **Shrinking Forage Windows & Rainfall Whiplash:** Land clearing, urbanization, and erratic rainy seasons shift bloom calendars unpredictably. Across East Africa, nearly **40% of annual forage demand goes unmet** during dry troughs—starving colonies right before main nectar flows.
+2. **Shrinking Forage Windows & Rainfall Whiplash:** Land clearing, urbanization, and erratic rainy seasons shift bloom calendars unpredictably. Across East Africa, nearly **40% of annual forage demand goes unmet** during dry troughs, starving colonies right before main nectar flows.
 3. **Flying Blind on Colony Health & Pests:** Without protective suits, routine frame checks, or in-hive sensors, stressors like *Varroa destructor*, *Nosema*, hive beetles, and brood chilling go unseen until a colony collapses or absconds.
-4. **Informal Markets Without Proof of Purity:** Smallholders selling ungraded bucket honey to middlemen cannot prove floral origin, moisture compliance (<18%–20%), or residue-free handling—locking them out of premium domestic retail and export buyers.
+4. **Informal Markets Without Proof of Purity:** Smallholders selling ungraded bucket honey to middlemen cannot prove floral origin, moisture compliance (<18% to 20%), or residue-free handling, locking them out of premium domestic retail and export buyers.
 
 Buying shiny wooden boxes alone rarely fixes all four. What works is upgrading the entire loop.
 
@@ -827,23 +827,23 @@ Buying shiny wooden boxes alone rarely fixes all four. What works is upgrading t
 
 ### Lever 1: Right-Size Hive Architecture (From Survival to Surplus)
 
-Peer-reviewed field comparisons across East Africa consistently show **30%–50% higher honey yields**—alongside dramatically cleaner comb—when beekeepers transition from traditional log hives to **Kenyan Top-Bar Hives (KTBH)** or **10-frame Langstroth hives**:
+Peer-reviewed field comparisons across East Africa consistently show **30% to 50% higher honey yields**, alongside dramatically cleaner comb, when beekeepers transition from traditional log hives to **Kenyan Top-Bar Hives (KTBH)** or **10-frame Langstroth hives**:
 
 - In **Sidama, Ethiopia**, adopting frame and transitional hives lifted annual output from **10.5 kg to 25.5 kg per hive**.
 - In **Jimma Zone**, transitional hives moved yields from **6.0 kg to 17.4 kg per hive**, while adopters in Southern Ethiopia recorded a **19.5% jump in technical efficiency**.
 
-The secret isn’t just the wooden box—it’s **removable comb**. Movable frames let a beekeeper leave the brood nest untouched, spin out capped honey supers cleanly with a centrifugal extractor, return drawn wax comb immediately (saving bees weeks of wax-building calories), and build stronger, denser foraging populations. We break down the colony physics behind box sizing in [Why 10-Frame Hives Mean Better Pollination for Your Crops](/blogs/why-10-frame-hives-mean-better-pollination) and [Hive Quality Over Quantity: Lessons from Mango Orchards](/blogs/hive-quality-over-quantity-future-of-pollination-lessons-from-mango-orchards).
+The real advantage comes from **removable comb**. Movable frames let a beekeeper leave the brood nest untouched, spin out capped honey supers cleanly with a centrifugal extractor, return drawn wax comb immediately (saving bees weeks of wax-building calories), and build stronger, denser foraging populations. We break down the colony physics behind box sizing in [Why 10-Frame Hives Mean Better Pollination for Your Crops](/blogs/why-10-frame-hives-mean-better-pollination) and [Hive Quality Over Quantity: Lessons from Mango Orchards](/blogs/hive-quality-over-quantity-future-of-pollination-lessons-from-mango-orchards).
 
 ---
 
 ### Lever 2: Plant Forage Corridors & Map Local Flowering Calendars
 
-Honey production follows rainfall and bloom continuity almost one-to-one. In Ethiopia’s documented floral calendars, **98–122 melliferous plant species** sustain colonies—yet forage critically tightens between December and August. In South Africa’s fynbos biome, **54 distinct native species** carry nectar and pollen supply.
+Honey production follows rainfall and bloom continuity almost one-to-one. In Ethiopia’s documented floral calendars, **98 to 122 melliferous plant species** sustain colonies, yet forage critically tightens between December and August. In South Africa’s fynbos biome, **54 distinct native species** carry nectar and pollen supply.
 
 High-performing African apiaries stop treating forage as luck and start engineering **year-round floral corridors**:
 
 - Plant drought-hardy, multipurpose native nectar trees such as ***Croton macrostachyus***, ***Annona senegalensis***, and indigenous *Acacia* species along farm boundaries and degraded watersheds.
-- Pair apiaries with agroforestry and watershed restoration—an approach we champion through [BeeYield’s Panda Miti reforestation initiative](/panda-miti)—so communities earn honey revenue directly from keeping trees standing.
+- Pair apiaries with agroforestry and watershed restoration (an approach we champion through [BeeYield’s Panda Miti reforestation initiative](/panda-miti)), so communities earn honey revenue directly from keeping trees standing.
 - Coordinate colony buildup with orchard bloom schedules using our guide to [Best Practices Before, During, and After Bloom](/blogs/best-practices-before-during-and-after-bloom).
 
 ---
@@ -852,37 +852,37 @@ High-performing African apiaries stop treating forage as luck and start engineer
 
 One of the clearest themes in the 2025 *Frontiers* review is that **smart hives and Integrated Pest Management (IPM)** are shifting beekeeping from guesswork to precision biology.
 
-When colonies are monitored continuously for **brood temperature (34.5°C–35.5°C), humidity, weight gain, and acoustic frequency**, beekeepers catch queen loss, swarming preparation, heat stress, and robbing days before the colony absconds:
+When colonies are monitored continuously for **brood temperature (34.5°C to 35.5°C), humidity, weight gain, and acoustic frequency**, beekeepers catch queen loss, swarming preparation, heat stress, and robbing days before the colony absconds:
 
 - Read how our live 20-device East African sensor rollout works in [BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field](/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field).
 - Learn how thermal signatures reveal brood health in [What Hive Temperature Tells You About a Honey Bee Colony](/blogs/what-hive-temperature-tells-you-about-a-honey-bee-colony).
 
-Just as critical is **Integrated Pest Management (IPM)**. Regional economic analyses show East African IPM programs deliver a **$500 million net present value with an 8:1 benefit–cost ratio**, strengthening food security for over **641,000 people** while cutting pesticide exposure and controlling *Varroa destructor* and *Nosema*. For step-by-step timing and non-chemical protocols, read our [Varroa Treatment Timeline](/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost) and [Varroa Treatment & IPM Guide](/blogs/varroa-treatment-guide-methods-timing-and-best-practices).
+Just as critical is **Integrated Pest Management (IPM)**. Regional economic analyses show East African IPM programs deliver a **$500 million net present value with an 8:1 benefit-cost ratio**, strengthening food security for over **641,000 people** while cutting pesticide exposure and controlling *Varroa destructor* and *Nosema*. For step-by-step timing and non-chemical protocols, read our [Varroa Treatment Timeline](/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost) and [Varroa Treatment & IPM Guide](/blogs/varroa-treatment-guide-methods-timing-and-best-practices).
 
 ---
 
 ### Lever 4: Treat Pollination as Your Second Harvest
 
-Too many African honey producers count only kilograms in a bucket—ignoring the far larger economic engine sitting inside their hives: **commercial crop pollination**.
+Too many African honey producers count only kilograms in a bucket, ignoring the far larger economic engine sitting inside their hives: **commercial crop pollination**.
 
-When managed colonies are deployed strategically into orchards and seed crops—mangoes, avocados, macadamia, citrus, berries, and sunflowers—growers see dramatic gains in fruit set, uniformity, and export grade:
+When managed colonies are deployed strategically into orchards and seed crops (mangoes, avocados, macadamia, citrus, berries, and sunflowers), growers see dramatic gains in fruit set, uniformity, and export grade:
 
 - Explore the continental case for commercial bee logistics in [The Future of African Agricultural Production Depends on Pollination Infrastructure](/blogs/future-of-african-production-depends-on-pollination-infrastructure).
 - See the crop-level yield science in [Enhancing Yield Quality and Quantity](/blogs/enhancing-yield-quality-and-quantity), [From Flowers to Fruit: Maximizing Berry Yields](/blogs/from-flowers-to-fruit-maximizing-berry-yields-with-beeyield), [How Bees Help Mango Trees Produce Fruit](/blogs/how-bees-help-mango-trees-produce-fruit), and [Mango Tree Pollination: From Blooms to Fruit](/blogs/mango-tree-pollination-blooms-to-fruit).
 - Growers ready to book verified, sensor-monitored colonies can explore [BeeYield Precision Pollination Services](/pollination-services).
 
-Dual-revenue beekeepers—earning both **pollination service fees** during bloom and **premium varietal honey** after bloom—insulate their households against drought years and price swings.
+Dual-revenue beekeepers, earning both **pollination service fees** during bloom and **premium varietal honey** after bloom, insulate their households against drought years and price swings.
 
 ---
 
 ### Lever 5: Clean Processing, Value Addition & Verifiable Traceability
 
-Harvesting clean honey is only half the battle. Value is won—or lost—between the super and the shelf:
+Harvesting clean honey is only half the battle. Value is won or lost between the super and the shelf:
 
-1. **Hygienic Post-Harvest Handling:** Harvest only frames that are at least 75% wax-capped (keeping moisture safely below 18%–20%), use stainless-steel radial extractors and 200 µm strainers, and store in food-grade airtight drums to preserve natural diastase and invertase enzymes.
+1. **Hygienic Post-Harvest Handling:** Harvest only frames that are at least 75% wax-capped (keeping moisture safely below 18% to 20%), use stainless-steel radial extractors and 200 µm strainers, and store in food-grade airtight drums to preserve natural diastase and invertase enzymes.
 2. **Diversify Beyond Bulk Honey:** Beeswax (currently at ~25% of African potential), propolis, bee pollen, royal jelly, and single-origin varietal honeys open cosmetics, nutraceutical, and specialty-food margins.
 3. **Aggregate via Cooperatives & Prove Origin:** Ethiopian smallholder alliances that paired training with cooperative aggregation and organic certification **quadrupled honey output** and unlocked international buyers. Similarly, Geographical Indication (GI) protection lifted prices for Cameroon’s Oku White Honey.
-4. **Make Quality Verifiable on Every Jar:** Modern buyers—from Nairobi supermarkets to European importers—demand proof against adulteration. That is why every BeeYield harvest links apiary coordinates, farmer identity, and harvest date into a scannable provenance record. Read how it works in [Honey Traceability: Building Trust from Hive to Home](/blogs/honey-traceability-building-trust-from-hive-to-home), test a live batch code on our [Traceability Portal](/traceability), or taste single-origin Kenyan harvests in the [BeeYield Honey Shop](/shop).
+4. **Make Quality Verifiable on Every Jar:** Modern buyers, from Nairobi supermarkets to European importers, demand proof against adulteration. That is why every BeeYield harvest links apiary coordinates, farmer identity, and harvest date into a scannable provenance record. Read how it works in [Honey Traceability: Building Trust from Hive to Home](/blogs/honey-traceability-building-trust-from-hive-to-home), test a live batch code on our [Traceability Portal](/traceability), or taste single-origin Kenyan harvests in the [BeeYield Honey Shop](/shop).
 
 ---
 
@@ -891,7 +891,7 @@ Harvesting clean honey is only half the battle. Value is won—or lost—between
 | Dimension | Traditional System | Improved Precision Apiculture (BeeYield Model) |
 | :--- | :--- | :--- |
 | **Hive Design** | Fixed-comb log or bark hives | Movable-frame Langstroth & Kenyan Top-Bar Hives (KTBH) |
-| **Typical Annual Yield** | 5–10 kg / hive (comb crushed during harvest) | 17–25+ kg / hive (30%–50% higher with reusable drawn comb) |
+| **Typical Annual Yield** | 5 to 10 kg / hive (comb crushed during harvest) | 17 to 25+ kg / hive (30% to 50% higher with reusable drawn comb) |
 | **Colony Monitoring** | Infrequent visual checks; blind to absconding | 24/7 IoT temperature/humidity/weight + edge sound analysis & Ceba AI |
 | **Pest & Disease Control** | Reactive or untreated | Preventive IPM (8:1 ROI) with timed *Varroa* & brood inspections |
 | **Forage Strategy** | Passive reliance on wild rainfall | Mapped floral calendars + planted agroforestry corridors |
@@ -914,16 +914,16 @@ Inside the [BeeYield Dashboard](/beeyield-dashboard), farmers already combine di
 Despite being the evolutionary home of *Apis mellifera* and holding vast floral diversity, most African apiaries still rely on fixed-comb traditional hives, experience severe dry-season forage deficits, lack protective gear and hygienic extraction centers, and sell into unstructured local markets without quality certification or traceability.
 
 ### How much more honey do Langstroth and Kenyan Top-Bar hives produce compared to traditional log hives?
-Peer-reviewed East African studies synthesized in the 2025 *Frontiers in Bee Science* review report **30%–50% higher yields** on average—with field transitions in Ethiopia lifting annual harvests from 10.5 kg to 25.5 kg per hive in Sidama and from 6.0 kg to 17.4 kg per hive in Jimma Zone—while dramatically improving honey cleanliness and colony survival.
+Peer-reviewed East African studies synthesized in the 2025 *Frontiers in Bee Science* review report **30% to 50% higher yields** on average (with field transitions in Ethiopia lifting annual harvests from 10.5 kg to 25.5 kg per hive in Sidama and from 6.0 kg to 17.4 kg per hive in Jimma Zone), while dramatically improving honey cleanliness and colony survival.
 
 ### How do smart hive sensors and AI help smallholder African beekeepers?
-In-hive temperature, humidity, weight, and acoustic sensors detect brood chilling, queenlessness, swarming preparation, and robbing early—allowing beekeepers to intervene before a colony absconds. Paired with mobile tools like BeeYield’s Ceba AI and edge sound analysis, farmers gain continuous extension guidance even in remote rural apiaries.
+In-hive temperature, humidity, weight, and acoustic sensors detect brood chilling, queenlessness, swarming preparation, and robbing early, allowing beekeepers to intervene before a colony absconds. Paired with mobile tools like BeeYield’s Ceba AI and edge sound analysis, farmers gain continuous extension guidance even in remote rural apiaries.
 
 ### Why is pollination services an important income stream alongside honey production?
-Honeybees multiply seed and fruit set—delivering up to 3.5× higher seed yields in Tanzanian trials and an estimated $815 million per year in crop pollination value in Ethiopia. Offering verified pollination contracts to mango, avocado, berry, citrus, and sunflower growers creates a second, drought-resilient revenue stream for beekeepers.
+Honeybees multiply seed and fruit set, delivering up to 3.5× higher seed yields in Tanzanian trials and an estimated $815 million per year in crop pollination value in Ethiopia. Offering verified pollination contracts to mango, avocado, berry, citrus, and sunflower growers creates a second, drought-resilient revenue stream for beekeepers.
 
 ### How can African honey producers access premium local and export markets?
-Combining hygienic stainless-steel extraction (keeping moisture below 18%–20%), cooperative aggregation, value-added hive products (beeswax, propolis, royal jelly), Geographical Indication or organic certification, and QR batch traceability builds buyer trust and unlocks higher-margin retail and export channels.
+Combining hygienic stainless-steel extraction (keeping moisture below 18% to 20%), cooperative aggregation, value-added hive products (beeswax, propolis, royal jelly), Geographical Indication or organic certification, and QR batch traceability builds buyer trust and opens higher-margin retail and export channels.
 
 ---
 
@@ -935,7 +935,7 @@ Combining hygienic stainless-steel extraction (keeping moisture below 18%–20%)
     slug: "beeyield-x-apisense-partnership-20-devices-live-in-field",
     title: "BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026",
     subtitle: "Official field partnership announcement: BeeYield and Apisense (Poland) have deployed 20 active in-hive data devices across East African colonies to deliver continuous bee health monitoring, early disease detection, and verifiable pollination intelligence",
-    excerpt: "Effective June 2026, BeeYield has officially partnered with Apisense (Poland) under their Global Field Partner Program—bringing 20 active in-hive monitoring devices, an in-land IoT device, and weight data directly into working colonies across Kibwezi and Makueni, Kenya. Read what the live deployment is proving in the field and what it unlocks for growers, beekeepers, and investors.",
+    excerpt: "Effective June 2026, BeeYield has officially partnered with Apisense (Poland) under their Global Field Partner Program, bringing 20 active in-hive monitoring devices, an in-land IoT device, and weight data directly into working colonies across Kibwezi and Makueni, Kenya. Read what the live deployment is proving in the field and what it delivers for growers, beekeepers, and investors.",
     date: "2026-06-12",
     displayDate: "June 2026",
     readTime: "6 min read",
@@ -985,9 +985,9 @@ Combining hygienic stainless-steel extraction (keeping moisture below 18%–20%)
     content: `
 # BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026
 
-We are proud to officially announce the **BeeYield × Apisense Partnership**, active in the field since **June 2026**. Through Apisense's **Global Field Partner Program**, **20 live Apisense in-hive monitoring devices**—paired with in-land field sensing and colony weight data—are now actively operating inside working honey bee colonies across BeeYield's yards in Kibwezi and Makueni, Kenya.
+We are proud to officially announce the **BeeYield × Apisense Partnership**, active in the field since **June 2026**. Through Apisense's **Global Field Partner Program**, **20 live Apisense in-hive monitoring devices**, paired with in-land field sensing and colony weight data, are now actively operating inside working honey bee colonies across BeeYield's yards in Kibwezi and Makueni, Kenya.
 
-This milestone marks a turning point for East African precision apiculture: world-class European bee-health hardware is no longer sitting in a laboratory or confined to temperate European orchards—it is running day and night inside real African colonies, under 38 °C dryland skies, generating continuous biological intelligence.
+This milestone marks a turning point for East African precision apiculture: world-class European bee-health hardware is no longer sitting in a laboratory or confined to temperate European orchards; it is running day and night inside real African colonies, under 38 °C dryland skies, generating continuous biological intelligence.
 
 ![Live African honey bee resting on a biocompatible Apisense sensor board inside a BeeYield colony](/images/story/apisense-bees-closeup-2.png)
 
@@ -1002,7 +1002,7 @@ Both teams share one core conviction: **you cannot protect pollinators or guaran
 By combining Apisense's biocompatible in-hive sensing hardware with BeeYield's tropical field operations, Hives-Per-Acre pollination models, and local apiary stewardship, the partnership directly tackles the biggest threats facing commercial pollination and bee survival:
 
 - **Early disease and brood stress detection** before visible colony collapse
-- **Continuous brood thermoregulation tracking** (34–36 °C target vs. chilling/chalkbrood risk and >40 °C heat stress)
+- **Continuous brood thermoregulation tracking** (34 to 36 °C target vs. chilling/chalkbrood risk and >40 °C heat stress)
 - **Pre-swarming thermal and acoustic alerts** before valuable pollination biomass departs
 - **Verifiable pollination proof** for partner farms and institutional investors
 
@@ -1010,10 +1010,10 @@ By combining Apisense's biocompatible in-hive sensing hardware with BeeYield's t
 
 ## 20 Devices Live in the Field: What We Are Measuring
 
-Since June 2026, all **20 deployed Apisense devices** have been working continuously inside live colonies—covering both **modern Langstroth pollination hives** and **traditional Kenyan log hives**:
+Since June 2026, all **20 deployed Apisense devices** have been working continuously inside live colonies, covering both **modern Langstroth pollination hives** and **traditional Kenyan log hives**:
 
 1. **Zero-Disruption Biocompatibility:** Field inspections confirm that African honey bees (*Apis mellifera scutellata*) cluster naturally around the IoT devices without alarm behavior, comb rejection, or propolis clogging over sensor vents.
-2. **Real-Time Microclimate & Acoustic Streams:** Each device continuously logs brood-zone temperature, relative humidity, and internal hive acoustic patterns—eliminating the blind spots of single-point manual checks.
+2. **Real-Time Microclimate & Acoustic Streams:** Each device continuously logs brood-zone temperature, relative humidity, and internal hive acoustic patterns, eliminating the blind spots of single-point manual checks.
 3. **Dryland Resilience:** Running in Kibwezi's demanding semi-arid climate stress-tests hardware endurance, solar-assisted connectivity, and thermal alerting in conditions far harsher than temperate European apiaries.
 
 ![Hundreds of worker bees clustering naturally around a live Apisense IoT device in Kibwezi](/images/story/apisense-bees-cluster-1.png)
@@ -1024,7 +1024,7 @@ Since June 2026, all **20 deployed Apisense devices** have been working continuo
 
 ## What This Means for Growers, Beekeepers, and Investors
 
-- **For Commercial Growers:** Pollination services are backed by live, continuous proof of colony vitality and brood activity—not just wooden boxes dropped along a field boundary.
+- **For Commercial Growers:** Pollination services are backed by live, continuous proof of colony vitality and brood activity, rather than wooden boxes dropped along a field boundary.
 - **For Beekeepers & Apiary Stewards:** Fewer invasive box openings, faster intervention when a colony cools or overheats, and healthier overwintering/dearth survival rates.
 - **For Investors & Ecosystem Partners:** A proven, field-validated cross-continental technology stack (Kenya × Poland) ready to scale from our initial 20-device live fleet across hundreds of commercial pollination hives in East Africa.
 
@@ -1034,7 +1034,7 @@ Since June 2026, all **20 deployed Apisense devices** have been working continuo
 
 ## Building the Future of Pollinator Infrastructure
 
-Having 20 Apisense devices live in the field since June 2026 is only Chapter One. Together, BeeYield and Apisense are proving that data-driven **Bee Health** and **Pollination Intelligence** can thrive across Africa's most vital agricultural corridors—protecting millions of bees while lifting farm harvests season after season.
+Having 20 Apisense devices live in the field since June 2026 is only Chapter One. Together, BeeYield and Apisense are proving that data-driven **Bee Health** and **Pollination Intelligence** can thrive across Africa's most vital agricultural corridors, protecting millions of bees while lifting farm harvests season after season.
 
 *Interested in deploying monitored pollination on your farm or partnering with BeeYield's expanding data network? Explore our [In-Hive Intelligence](/precision-pollination) platform or [reach out to our team](/contact).*
 `,
@@ -1066,7 +1066,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
     stats: [
       { label: "Active Hives", value: "140+", sub: "Scaled from 4 origin hives in Kibwezi" },
       { label: "Acres Pollinated", value: "105+", sub: "Verified commercial & smallholder farms" },
-      { label: "Observed Yield Lift", value: "9–18%", sub: "Stronger fruit set & harvest consistency" },
+      { label: "Observed Yield Lift", value: "9 to 18%", sub: "Stronger fruit set & harvest consistency" },
       { label: "Colony Data Depth", value: "300%", sub: "More continuous in-hive health visibility" },
     ],
     mediaGallery: [
@@ -1096,7 +1096,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
 
 **BeeYield** is an East African **Pollination Intelligence, Bee Health, and Verified Honey** company headquartered in Kibwezi, Makueni County, Kenya. Founded in December 2020 with just four traditional hives, BeeYield has grown into an operational network of **140+ active hives** and **105+ pollinated acres**, turning honey bee colonies from an overlooked side-activity into measurable, data-backed agricultural infrastructure.
 
-At its core, BeeYield exists for a simple reason: **agriculture cannot feed a growing continent without healthy, measurable pollination—and bees cannot thrive unless protecting them makes clear economic sense for farmers and beekeepers alike.**
+At its core, BeeYield exists for a simple reason: **agriculture cannot feed a growing continent without healthy, measurable pollination, and bees cannot thrive unless protecting them makes clear economic sense for farmers and beekeepers alike.**
 
 ![BeeYield yellow Langstroth apiary hub on raised stands in Kibwezi, Kenya](/images/apiary/beeyield-apiary-29.jpg)
 
@@ -1107,10 +1107,10 @@ At its core, BeeYield exists for a simple reason: **agriculture cannot feed a gr
 Across Kenya and East Africa, farmers, beekeepers, and food buyers face three deeply connected breakdowns:
 
 ### 1. Blind Pollination Leaves Yields on the Table
-Roughly three-quarters of high-value crops—including avocados, macadamia, berries, melons, coffee, sunflowers, and seed vegetables—depend heavily on insect pollination. Yet most farms either hope wild pollinators show up or rent unmonitored bee boxes placed along fence lines by guesswork. Growers have **zero proof** of whether colonies are strong enough to forage during peak bloom, how many active frames per acre are working the field, or whether pesticides and heat are suppressing flight.
+Roughly three-quarters of high-value crops (including avocados, macadamia, berries, melons, coffee, sunflowers, and seed vegetables) depend heavily on insect pollination. Yet most farms either hope wild pollinators show up or rent unmonitored bee boxes placed along fence lines by guesswork. Growers have **zero proof** of whether colonies are strong enough to forage during peak bloom, how many active frames per acre are working the field, or whether pesticides and heat are suppressing flight.
 
 ### 2. Silent Colony Losses and Late Disease Detection
-Traditional visual inspections happen weeks apart and disturb the brood nest every time a lid is cracked open. By the time a beekeeper spots chilled brood, chalkbrood (*Ascosphaera apis*), Varroa pressure, extreme heat stress, or an impending swarm, the colony has often already lost half its workforce—or absconded completely.
+Traditional visual inspections happen weeks apart and disturb the brood nest every time a lid is cracked open. By the time a beekeeper spots chilled brood, chalkbrood (*Ascosphaera apis*), Varroa pressure, extreme heat stress, or an impending swarm, the colony has often already lost half its workforce or absconded completely.
 
 ### 3. Broken Trust in Honey Markets
 Honest rural beekeepers compete against cheap, syrup-adulterated imports and opaque middlemen. Without verifiable origin records, consumers cannot tell raw single-origin honey from blended sugar syrup, trapping smallholder producers in low-margin commodity pricing.
@@ -1124,13 +1124,13 @@ Honest rural beekeepers compete against cheap, syrup-adulterated imports and opa
 BeeYield solves all three gaps through one connected field-to-dashboard ecosystem:
 
 ### 1. Pollination Intelligence (In-Land & In-Hive)
-- **In-Land Pollination:** We map farm topography, microclimate, and crop bloom windows to calculate exact **Hives-Per-Acre** density and strategic hive orientation—eliminating dead zones across large orchards and open fields.
-- **In-Hive Pollination:** Biocompatible internal IoT devices and under-hive load-cell scales track brood-nest temperature, relative humidity, acoustic frequency signatures, and real-time colony weight. Growers receive live, verifiable pollination records showing colony strength and foraging activity from hive drop-off to removal. Partner farms observe **9–18% higher crop yields** and **300% more colony data** than unmonitored setups.
+- **In-Land Pollination:** We map farm topography, microclimate, and crop bloom windows to calculate exact **Hives-Per-Acre** density and strategic hive orientation, eliminating dead zones across large orchards and open fields.
+- **In-Hive Pollination:** Biocompatible internal IoT devices and under-hive load-cell scales track brood-nest temperature, relative humidity, acoustic frequency signatures, and real-time colony weight. Growers receive live, verifiable pollination records showing colony strength and foraging activity from hive drop-off to removal. Partner farms observe **9 to 18% higher crop yields** and **300% more colony data** than unmonitored setups.
 
 ![Instrumented BeeYield hive with data antenna operating in the field](/images/story/deployed-hive-antenna-1.png)
 
 ### 2. Bee Health & Early Disease Screening
-Instead of reacting after a colony collapses, BeeYield monitors the subtle biological signals inside the nest—detecting abnormal brood cooling, pre-swarming heat spikes, acoustic distress, and overheating above 40 °C before visual symptoms appear. Combined with mechanical biosecurity (anti-termite stands and honey-badger trunk guards) and AI-assisted brood diagnostics, our teams protect colonies without relying on harsh chemical shortcuts.
+Instead of reacting after a colony collapses, BeeYield monitors the subtle biological signals inside the nest, detecting abnormal brood cooling, pre-swarming heat spikes, acoustic distress, and overheating above 40 °C before visual symptoms appear. Combined with mechanical biosecurity (anti-termite stands and honey-badger trunk guards) and AI-assisted brood diagnostics, our teams protect colonies without relying on harsh chemical shortcuts.
 
 ### 3. HoneyTrace™ Verified Pure Honey & Panda Miti Conservation
 Every jar of BeeYield cold-spun wild Acacia honey carries a unique **HoneyTrace™ QR seal** linking straight back to the registered apiary, harvest batch, moisture reading, and purity check. Alongside every season's harvest, our **Panda Miti** reforestation initiative plants indigenous nectar-bearing trees to restore dryland pollinator corridors across Makueni.
@@ -1142,9 +1142,9 @@ Every jar of BeeYield cold-spun wild Acacia honey carries a unique **HoneyTrace�
 Plenty of companies either sell wooden bee boxes or build software dashboards far removed from tropical fields. BeeYield stands apart on four pillars:
 
 1. **Built for African Field Realities, Powered by Global Deep-Tech:** Western precision-beekeeping sensors are rarely tested in 38 °C semi-arid bushland or inside traditional carved log hives. BeeYield has validated biocompatible IoT hardware across **both modern Langstroth yards and traditional Kenyan log hives** in live African honey bee colonies.
-2. **Verifiable Proof, Not Promises:** Farmers do not pay for empty boxes parked at the edge of a shamba. Every pollination deployment is backed by auditable data—frames-per-acre strength, brood stability, and active flight-window records.
-3. **Full-Stack Circular Economics:** Better pollination boosts farm harvests, healthier colonies produce higher-grade traceable honey, and digital provenance unlocks export-ready premiums that reward both beekeepers and landowners.
-4. **Multi-Sensor Biological Context:** Because two thermometers in the same hive can differ by 20 °C, BeeYield never relies on a single naive reading—combining temperature, acoustics, humidity, weight, and local weather to deliver clear, zero-guesswork decisions.
+2. **Verifiable Proof, Not Promises:** Farmers do not pay for empty boxes parked at the edge of a shamba. Every pollination deployment is backed by auditable data: frames-per-acre strength, brood stability, and active flight-window records.
+3. **Full-Stack Circular Economics:** Better pollination boosts farm harvests, healthier colonies produce higher-grade traceable honey, and digital provenance opens export-ready premiums that reward both beekeepers and landowners.
+4. **Multi-Sensor Biological Context:** Because two thermometers in the same hive can differ by 20 °C, BeeYield never relies on a single naive reading, combining temperature, acoustics, humidity, weight, and local weather to deliver clear, zero-guesswork decisions.
 
 ![Live worker bee on a biocompatible Apisense IoT device inside a BeeYield hive](/images/story/apisense-bees-closeup-2.png)
 
@@ -1154,8 +1154,8 @@ Plenty of companies either sell wooden bee boxes or build software dashboards fa
 
 Scaling precision apiculture across East Africa requires pairing deep local ecological mastery with world-class hardware and bee science. BeeYield is proud to build alongside dedicated international and community partners:
 
-- **Apisense (Poland) — IoT Disease Detection & Bee Health Partner:** Through our official partnership in Apisense's **Global Field Partner Program** (launched June 12), BeeYield deployed 20 in-hive IoT devices, an in-land field station, and hive weight sensors directly into Kibwezi colonies—co-validating real-time bee health and disease-detection data under East African conditions.
-- **Intelligent Hives (Poland) — Precision Hardware & Data Partner:** Partnering since June 23, Intelligent Hives collaborated with BeeYield to field our first operational precision-pollination in-land unit and continuous under-hive load-cell scale, establishing the hardware backbone for verifiable field pollination metrics.
+- **Apisense (Poland): IoT Disease Detection & Bee Health Partner:** Through our official partnership in Apisense's **Global Field Partner Program** (launched June 12), BeeYield deployed 20 in-hive IoT devices, an in-land field station, and hive weight sensors directly into Kibwezi colonies, co-validating real-time bee health and disease-detection data under East African conditions.
+- **Intelligent Hives (Poland): Precision Hardware & Data Partner:** Partnering since June 23, Intelligent Hives collaborated with BeeYield to field our first operational precision-pollination in-land unit and continuous under-hive load-cell scale, establishing the hardware backbone for verifiable field pollination metrics.
 - **Commercial Growers, Orchards & Community Stewards (Kenya & East Africa):** Our most important partners are the farmers, orchard managers, and trained local apiary stewards across Kibwezi, Makueni, and Kenya's agricultural corridors who co-design every deployment and share directly in higher crop yields and healthier ecosystems.
 
 ![Frontline beekeeper inspection at the BeeYield Kibwezi apiary hub](/images/apiary/beeyield-apiary-41.jpg)
@@ -1164,15 +1164,15 @@ Scaling precision apiculture across East Africa requires pairing deep local ecol
 
 ## Looking Ahead
 
-BeeYield started with four hives and a conviction that data, biology, and rural stewardship belong together. Whether you are a **commercial grower** seeking reliable yield lift, a **beekeeper** protecting your colonies from disease and heat stress, a **honey buyer** demanding 100% traceable purity, or an **investor** backing climate-resilient African food infrastructure—BeeYield is building the living network that keeps harvests thriving.
+BeeYield started with four hives and a conviction that data, biology, and rural stewardship belong together. Whether you are a **commercial grower** seeking reliable yield lift, a **beekeeper** protecting your colonies from disease and heat stress, a **honey buyer** demanding 100% traceable purity, or an **investor** backing climate-resilient African food infrastructure, BeeYield is building the living network that keeps harvests thriving.
 `,
   },
   {
     id: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     slug: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     title: "What Hive Temperature Tells You About a Honey Bee Colony",
-    subtitle: "Why two sensors in the same hive can differ by 20 °C and both be right—and how BeeYield reads thermoregulation, brood risk, swarming, and heat stress through multi-sensor data",
-    excerpt: "A single thermometer inside a beehive never tells the full story. From holding pupae at a strict 34–36 °C to triggering chalkbrood when chilled, spiking before a swarm, or activating heat-shock proteins above 40 °C, learn how honey bees engineer their microclimate and why true in-hive intelligence combines temperature with acoustics, humidity, and weight.",
+    subtitle: "Why two sensors in the same hive can differ by 20 °C and both be right, plus how BeeYield reads thermoregulation, brood risk, swarming, and heat stress through multi-sensor data",
+    excerpt: "A single thermometer inside a beehive never tells the full story. From holding pupae at a strict 34 to 36 °C to triggering chalkbrood when chilled, spiking before a swarm, or activating heat-shock proteins above 40 °C, learn how honey bees engineer their microclimate and why true in-hive intelligence combines temperature with acoustics, humidity, and weight.",
     date: "2026-11-30",
     displayDate: "November 30, 2026",
     readTime: "10 min read",
@@ -1192,9 +1192,9 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     coverAlt: "Dense honey bee colony clustering naturally around an in-hive BeeYield IoT device",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Brood Target", value: "34–36 °C", sub: "Optimal thermal band for healthy pupae" },
+      { label: "Brood Target", value: "34 to 36 °C", sub: "Optimal thermal band for healthy pupae" },
       { label: "Spatial Variance", value: "Up to 20 °C", sub: "Simultaneous gap across the same hive box" },
-      { label: "Pre-Swarm Spike", value: "+1.5–3.4 °C", sub: "Rapid rise 8–20 min before departure" },
+      { label: "Pre-Swarm Spike", value: "+1.5 to 3.4 °C", sub: "Rapid rise 8 to 20 min before departure" },
       { label: "Chalkbrood Optimum", value: "~30 °C", sub: "Fungal sweet spot when brood cools" },
     ],
     mediaGallery: [
@@ -1222,7 +1222,7 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     content: `
 # What Hive Temperature Tells You About a Honey Bee Colony
 
-Place two calibrated sensors inside the very same beehive at the exact same moment, and they can disagree by **twenty degrees Celsius**—and both readings can be completely accurate. Inside a living honey bee nest, heat is never evenly distributed. The center of a brood comb can hum steadily near 35 °C while an outer frame or bottom corner sits close to the ambient air outside.
+Place two calibrated sensors inside the very same beehive at the exact same moment, and they can disagree by **twenty degrees Celsius**, and both readings can be completely accurate. Inside a living honey bee nest, heat is never evenly distributed. The center of a brood comb can hum steadily near 35 °C while an outer frame or bottom corner sits close to the ambient air outside.
 
 Across our instrumented yards in Kibwezi and Makueni, this is one of the first lessons every grower and beekeeper discovers when stepping into precision apiculture. A temperature IoT device does not output a simple "healthy" or "sick" label. It captures the thermal physics of one exact coordinate inside a moving, breathing superorganism. Collecting sensor numbers has become easy; turning those raw curves into trustworthy biological decisions is where real in-hive intelligence begins.
 
@@ -1232,9 +1232,9 @@ Across our instrumented yards in Kibwezi and Makueni, this is one of the first l
 
 ## The Colony as a Superorganism
 
-An individual honey bee (*Apis mellifera*) is too small to stay warm on its own—its body temperature swings sharply with the surrounding weather. Yet each worker can generate metabolic heat on demand by vibrating its thoracic flight muscles without beating its wings (Heinrich, 1979; Stabentheiner et al., 2010).
+An individual honey bee (*Apis mellifera*) is too small to stay warm on its own; its body temperature swings sharply with the surrounding weather. Yet each worker can generate metabolic heat on demand by vibrating its thoracic flight muscles without beating its wings (Heinrich, 1979; Stabentheiner et al., 2010).
 
-When thousands of workers coordinate through chemical signaling, division of labor, and shared movement, the colony acts as a single integrated **superorganism** (Seeley, 1989; Hölldobler & Wilson, 2009). Together, those workers defend internal thermal stability across the brood nest—holding it remarkably close to **34–36 °C** even as outdoor weather swings from cool dawns to scorching savanna afternoons (Kleinhenz et al., 2003; Stabentheiner et al., 2021).
+When thousands of workers coordinate through chemical signaling, division of labor, and shared movement, the colony acts as a single integrated **superorganism** (Seeley, 1989; Hölldobler & Wilson, 2009). Together, those workers defend internal thermal stability across the brood nest, holding it remarkably close to **34 to 36 °C** even as outdoor weather swings from cool dawns to scorching savanna afternoons (Kleinhenz et al., 2003; Stabentheiner et al., 2021).
 
 ---
 
@@ -1243,7 +1243,7 @@ When thousands of workers coordinate through chemical signaling, division of lab
 Colony thermoregulation is a constant balancing act between active heating and active cooling:
 
 - **Generating and conserving heat:** When temperatures drop, workers pack tightly into a living insulating mantle. Bees inside the core shiver their flight muscles to produce heat, while nurse bees press their warm thoraxes directly onto capped brood cells and climb into empty heater cells to warm neighboring pupae (Bujok et al., 2002; Stabentheiner et al., 2003; Kleinhenz et al., 2003).
-- **Ventilation and evaporative cooling:** When heat climbs—a daily reality across East African drylands—workers align at the entrance and across frames to fan air through the nest, while water-foragers spread droplets over comb surfaces so evaporation pulls excess heat out of the brood zone (Stabentheiner et al., 2021). That same airflow also ripens incoming nectar into honey.
+- **Ventilation and evaporative cooling:** When heat climbs, a daily reality across East African drylands, workers align at the entrance and across frames to fan air through the nest, while water-foragers spread droplets over comb surfaces so evaporation pulls excess heat out of the brood zone (Stabentheiner et al., 2021). That same airflow also ripens incoming nectar into honey.
 
 Remarkably, thermal stability does not depend solely on headcount. Colonies with richer genetic diversity among their workforce respond at staggered thresholds, smoothing out temperature swings far better than genetically uniform colonies (Jones et al., 2004).
 
@@ -1251,21 +1251,21 @@ Remarkably, thermal stability does not depend solely on headcount. Colonies with
 
 ---
 
-## Why 35 °C Matters—and What a Few Degrees Cost the Brood
+## Why 35 °C Matters and What a Few Degrees Cost the Brood
 
 Maintaining 35 °C day and night consumes huge stores of honey and worker energy. Bees pay that price because developing pupae are exquisitely sensitive to temperature:
 
-- **Brain wiring and foraging skill:** Pupae incubated at 32 °C, 34.5 °C, and 36 °C emerge as fundamentally different adults. Bees raised at the warmer, optimal end perform stronger waggle dances and retain memories more reliably (Tautz et al., 2003). At the neurological level, pupal temperature shapes synaptic organization inside the mushroom bodies—the insect brain's learning center (Groh et al., 2004). Even minor thermal drift reduces developmental stability and weakens foraging accuracy (Jones et al., 2005).
-- **The pathogen tipping point (Chalkbrood):** When brood loses heat, fungal disease steps straight into the gap. Experimental chilling of fifth-instar larvae to 18 °C for 24 hours before capping, followed by holding at 25 °C, drives chalkbrood (*Ascosphaera apis*) mummification rates close to **95 percent** (Flores et al., 1996). *Ascosphaera apis* grows between roughly 22 °C and 37 °C with a peak optimum near **30 °C** (Mráz et al., 2021)—precisely the thermal zone a struggling colony slides into when it can no longer defend its brood core (von Knoblauch et al., 2024). Chilling is not just associated with chalkbrood; it is the biological trigger.
+- **Brain wiring and foraging skill:** Pupae incubated at 32 °C, 34.5 °C, and 36 °C emerge as fundamentally different adults. Bees raised at the warmer, optimal end perform stronger waggle dances and retain memories more reliably (Tautz et al., 2003). At the neurological level, pupal temperature shapes synaptic organization inside the mushroom bodies, the insect brain's learning center (Groh et al., 2004). Even minor thermal drift reduces developmental stability and weakens foraging accuracy (Jones et al., 2005).
+- **The pathogen tipping point (Chalkbrood):** When brood loses heat, fungal disease steps straight into the gap. Experimental chilling of fifth-instar larvae to 18 °C for 24 hours before capping, followed by holding at 25 °C, drives chalkbrood (*Ascosphaera apis*) mummification rates close to **95 percent** (Flores et al., 1996). *Ascosphaera apis* grows between roughly 22 °C and 37 °C with a peak optimum near **30 °C** (Mráz et al., 2021), precisely the thermal zone a struggling colony slides into when it can no longer defend its brood core (von Knoblauch et al., 2024). Chilling directly triggers chalkbrood.
 
 ---
 
 ## Reading Temperature Drops Without False Alarms
 
-A falling temperature curve is usually the first alert that alarms a beekeeper—but context determines whether it is routine biology or an emergency:
+A falling temperature curve is usually the first alert that alarms a beekeeper, but context determines whether it is routine biology or an emergency:
 
 1. **Normal seasonal shifts or cluster movement:** During dearth periods or cold seasons when brood rearing pauses, colonies do not heat the entire box to 35 °C. A sudden dip at a single IoT device can simply mean the cluster shifted two frames away from the sensor.
-2. **Loss of thermal cohesion:** When brood is active, sustained cooling in the nest center—or widening thermal instability across multiple points in the box—is a genuine red flag. Multi-sensor field studies of overwintering hives demonstrate that spatial thermal heterogeneity reliably separates surviving colonies from those heading toward collapse (Minaud et al., 2024b).
+2. **Loss of thermal cohesion:** When brood is active, sustained cooling in the nest center, or widening thermal instability across multiple points in the box, is a genuine red flag. Multi-sensor field studies of overwintering hives demonstrate that spatial thermal heterogeneity reliably separates surviving colonies from those heading toward collapse (Minaud et al., 2024b).
 
 In short, a single cool snapshot proves very little. Duration, magnitude, IoT device position, and season turn raw cooling data into an actionable early warning for brood disease or colony decline.
 
@@ -1275,18 +1275,18 @@ In short, a single cool snapshot proves very little. Duration, magnitude, IoT de
 
 ## Rising Temperatures: Brood Growth, Swarming, or Heat Stress?
 
-Just like a drop, a warming hive can mean three completely different biological events—one healthy, one reproductive, and one dangerous:
+Just like a drop, a warming hive can mean three completely different biological events: one healthy, one reproductive, and one dangerous:
 
 ### 1. Resumption and Expansion of Brood Rearing
-As nectar and pollen return after rain or seasonal warming, colonies transition from broodless rest back into intensive egg-laying. That shift shows up as a **gradual, sustained rise** that locks onto a tight, flat 34–36 °C plateau (Stalidzans & Berzonis, 2013; Nürnberger et al., 2018). For pollination managers, this steady plateau is proof of a strong, growing workforce.
+As nectar and pollen return after rain or seasonal warming, colonies transition from broodless rest back into intensive egg-laying. That shift shows up as a **gradual, sustained rise** that locks onto a tight, flat 34 to 36 °C plateau (Stalidzans & Berzonis, 2013; Nürnberger et al., 2018). For pollination managers, this steady plateau is proof of a strong, growing workforce.
 
 ### 2. The Pre-Swarming Thermal Spike
-Right before a colony divides and casts a swarm, intense worker agitation and flight-muscle warm-up produce a sharp, short-lived heat surge. Monitoring studies in *Apis mellifera* documented temperature jumps of **1.5 to 3.4 °C** during the final **8 to 20 minutes** prior to departure—pushing readings above the brood nest from 34–35 °C up to **37–38 °C**, followed by an immediate drop once the swarm takes wing (Zacepins et al., 2016). Parallel acoustic shifts occur alongside this thermal burst, making combined temperature-and-sound tracking far more reliable than temperature alone (Ferrari et al., 2008).
+Right before a colony divides and casts a swarm, intense worker agitation and flight-muscle warm-up produce a sharp, short-lived heat surge. Monitoring studies in *Apis mellifera* documented temperature jumps of **1.5 to 3.4 °C** during the final **8 to 20 minutes** prior to departure, pushing readings above the brood nest from 34 to 35 °C up to **37 to 38 °C**, followed by an immediate drop once the swarm takes wing (Zacepins et al., 2016). Parallel acoustic shifts occur alongside this thermal burst, making combined temperature-and-sound tracking far more reliable than temperature alone (Ferrari et al., 2008).
 
-Studies in Eastern honey bees (*Apis cerana*) echo the same principle—and highlight why IoT device placement matters. Zhu et al. (2019) recorded pre-swarm heating accelerating from 0.069 °C/min to 0.314 °C/min, with the clearest signal appearing near the hive entrance between the outer wall and the first frame rather than deep in the brood center.
+Studies in Eastern honey bees (*Apis cerana*) echo the same principle and highlight why IoT device placement matters. Zhu et al. (2019) recorded pre-swarm heating accelerating from 0.069 °C/min to 0.314 °C/min, with the clearest signal appearing near the hive entrance between the outer wall and the first frame rather than deep in the brood center.
 
 ### 3. Ambient Heat Stress and Cellular Defense
-During extreme heatwaves—especially in exposed, unshaded yards—fanning and water evaporation can fall behind external heat load. When adult honey bees are exposed to **40–45 °C** for several hours, they upregulate protective **heat shock proteins** (such as the Hsp70 family) to prevent cellular protein damage, with response levels varying across nurse bees, foragers, and subspecies (Alqarni et al., 2019). Even while adult workers appear active at the entrance, prolonged overheating inside the box silently compromises sensitive larvae and pupae.
+During extreme heatwaves, especially in exposed, unshaded yards, fanning and water evaporation can fall behind external heat load. When adult honey bees are exposed to **40 to 45 °C** for several hours, they upregulate protective **heat shock proteins** (such as the Hsp70 family) to prevent cellular protein damage, with response levels varying across nurse bees, foragers, and subspecies (Alqarni et al., 2019). Even while adult workers appear active at the entrance, prolonged overheating inside the box silently compromises sensitive larvae and pupae.
 
 ![Dappled acacia canopy shade and sheltered yellow Langstroth hives in Kibwezi protecting brood microclimates](/images/apiary/beeyield-apiary-24.jpg)
 
@@ -1297,13 +1297,13 @@ During extreme heatwaves—especially in exposed, unshaded yards—fanning and w
 The core lesson for precision beekeeping is simple: **similar temperature numbers can come from completely different biological realities.**
 
 - A **gradual, steady climb** to 35 °C signals thriving brood expansion.
-- A **fast 10–20 minute spike** to 37–38 °C paired with rising hive buzz signals imminent swarming.
+- A **fast 10 to 20 minute spike** to 37 to 38 °C paired with rising hive buzz signals imminent swarming.
 - **Prolonged high readings** tracking hot ambient weather signal dangerous heat stress and an urgent need for shade or water.
 - **Persistent cooling** inside an active brood zone signals weakened colony mass and high vulnerability to chilled brood and chalkbrood.
 
 ![Shaded yellow Langstroth hives on raised stands in Kibwezi equipped for continuous data](/images/apiary/beeyield-apiary-36.jpg)
 
-That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive sensing hardware in the field as part of our partnership—never reads temperature in isolation. By combining internal thermal profiles with **ambient weather, relative humidity, acoustic frequency signatures, and under-hive scale weight**, our platform gives beekeepers and commercial orchards clear, verified insight into what their colonies are actually doing—before a swarm leaves, before chalkbrood takes hold, and before heat stress costs a harvest.
+That is why **BeeYield In-Hive Intelligence**, deploying **Apisense** in-hive sensing hardware in the field as part of our partnership, never reads temperature in isolation. By combining internal thermal profiles with **ambient weather, relative humidity, acoustic frequency signatures, and under-hive scale weight**, our platform gives beekeepers and commercial orchards clear, verified insight into what their colonies are actually doing, before a swarm leaves, before chalkbrood takes hold, and before heat stress costs a harvest.
 
 ---
 
@@ -1334,8 +1334,8 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
     id: "honey-traceability-building-trust-from-hive-to-home",
     slug: "honey-traceability-building-trust-from-hive-to-home",
     title: "Honey Traceability: Building Trust from Hive to Home",
-    subtitle: "How digital batch serialization, Apisense IoT data, and BeeYield HoneyTrace™ defeat global honey adulteration and unlock premium export markets",
-    excerpt: "Honey is one of the most adulterated food products in the world, threatened by cheap sugar syrups, resin filtration, and origin laundering. Discover how end-to-end digital traceability—from apiary GPS coordinates and hive data to cold extraction logs and consumer QR verification—restores authenticity, protects consumer health, and guarantees fair premiums for beekeepers.",
+    subtitle: "How digital batch serialization, Apisense IoT data, and BeeYield HoneyTrace™ defeat global honey adulteration and open premium export markets",
+    excerpt: "Honey is one of the most adulterated food products in the world, threatened by cheap sugar syrups, resin filtration, and origin laundering. Discover how end-to-end digital traceability (from apiary GPS coordinates and hive data to cold extraction logs and consumer QR verification) restores authenticity, protects consumer health, and guarantees fair premiums for beekeepers.",
     date: "2026-10-07",
     displayDate: "October 7, 2026",
     readTime: "9 min read",
@@ -1385,7 +1385,7 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
     content: `
 # Honey Traceability: Building Trust from Hive to Home
 
-Honey is one of nature’s most miraculous gifts. For millennia, raw honey has been revered across continents as an essential nutrient, an ancient medicine, and a cornerstone of cultural heritage. From the sun-baked acacia woodlands of Kibwezi and Makueni to the highland forests of the Rift Valley, beekeeping sustains rural livelihoods and anchors local pollinator biodiversity.
+Honey is one of nature’s most miraculous gifts. For millennia, raw honey has been revered across continents as an essential nutrient, an ancient medicine, and a central part of cultural heritage. From the sun-baked acacia woodlands of Kibwezi and Makueni to the highland forests of the Rift Valley, beekeeping sustains rural livelihoods and anchors local pollinator biodiversity.
 
 Yet behind the golden amber glow of retail honey shelves lies a harsh and escalating global scandal: **honey is now the third most faked and adulterated food commodity on planet Earth**, trailing only milk and olive oil. 
 
@@ -1401,7 +1401,7 @@ To protect consumer health, rescue ethical beekeepers from economic ruin, and me
 
 ## What Is Honey Traceability?
 
-Honey traceability is the systematic ability to follow and verify every droplet of honey through its entire journey across the agricultural and commercial ecosystem — **from the specific apiary and individual colony to processing, field validation, packaging, and final retail delivery**.
+Honey traceability is the systematic ability to follow and verify every droplet of honey through its entire journey across the agricultural and commercial ecosystem: **from the specific apiary and individual colony to processing, field validation, packaging, and final retail delivery**.
 
 True traceability is not a vague paper certificate or a generic "100% Pure Honey" marketing claim printed on a sticker. True traceability is a **verifiable, tamper-evident digital custody chain** where every physical batch of honey is permanently linked to immutable biological, geographic, and chemical records:
 
@@ -1550,13 +1550,13 @@ Gentle mechanical straining through fine mesh or cheesecloth removes bee parts a
 
 Beekeeping is not simply a business; it is a sacred covenant with nature. When a colony of 50,000 honeybees visits over two million flowers to produce a single pound of honey, that golden liquid represents the pinnacle of ecological balance and tireless labor.
 
-Allowing industrial counterfeiters to undercut that miracle with cheap, sugary syrup is not merely commercial fraud — it is an insult to the bees, a betrayal of consumers, and an economic death sentence for hardworking rural beekeepers.
+Allowing industrial counterfeiters to undercut that miracle with cheap, sugary syrup is commercial fraud. It harms the bees, a betrayal of consumers, and an economic death sentence for hardworking rural beekeepers.
 
 ![Timothy Nduva, Founder of BeeYield inspecting apiaries](/images/story/timothy-ceo.jpg)
 
 At BeeYield, we believe that **trust cannot be claimed; it must be verified**. By combining the physical wisdom of traditional beekeeping with modern Apisense IoT monitoring, rigorous field data, and transparent digital custody ledgers, we are building a world where every jar of honey tells its true story.
 
-When you hold a jar of verified, traceable honey in your hands, you hold the pure, unadulterated essence of wild blossoms, clean soil, and honest labor — exactly as nature intended.
+When you hold a jar of verified, traceable honey in your hands, you hold the pure, unadulterated essence of wild blossoms, clean soil, and honest labor, exactly as nature intended.
     `,
   },
   {
@@ -1615,7 +1615,7 @@ Whether cultivating everbearing strawberries on elevated tabletop gutters or man
 
 ## The Power of Buzz Pollination
 
-Bumblebees (*Bombus*) are nature’s most efficient berry pollinators. Unlike honeybees, bumblebees execute **"buzz pollination"** (sonication) — rapidly vibrating their powerful thoracic flight muscles at frequencies between 200 and 400 Hz while grasping the flower.
+Bumblebees (*Bombus*) are nature’s most efficient berry pollinators. Unlike honeybees, bumblebees execute **"buzz pollination"** (sonication), rapidly vibrating their powerful thoracic flight muscles at frequencies between 200 and 400 Hz while grasping the flower.
 
 This intense sonic vibration releases tightly held pollen grains from tubular flower anthers that wind or gentle honeybee visits cannot dislodge. In strawberries, raspberries, and blackberries, complete fertilization requires hundreds of individual pollen grains to land across dozens of receptive pistils on a single receptacle. 
 
@@ -1681,7 +1681,7 @@ Recent commercial trials demonstrate the immediate return on investment when gro
 
 ## BeeYield's Ambition and Mission: Scaling Biological Intelligence
 
-At BeeYield, our roots trace back to Kibwezi and Makueni County, Kenya, where our founder, **Timothy Nduva**, started with a handful of hives and a clear mission: **protect pollinators, empower growers, and ensure sustainable food security through data**. 
+At BeeYield, our roots trace back to Kibwezi and Makueni County, Kenya, where our founder, **Timothy Nduva**, started with a handful of hives and a clear mission: **protect pollinators, support growers, and ensure sustainable food security through data**. 
 
 When agrochemical drift and climate volatility devastated traditional beekeeping in our region in 2025, we didn't back down. We pivoted into precision apiculture, integrating IoT hardware, acoustic machine learning, and agronomic intelligence. Today, with over 140+ hives owned, 22 active IoT sensor hubs, 105 and counting acres pollinated, and partnerships spanning from smallholder Kenyan apiaries to European IoT pioneers, BeeYield is proving that nature and technology are strongest together.
 
@@ -1694,7 +1694,7 @@ Our ambition is to make precision pollination standard practice across Africa an
 
 ## Turn Natural Biology into Predictable Profit
 
-Precision pollination turns natural biological processes into predictable, high-value harvests — boosting your farm margins while supporting pollinator vitality.
+Precision pollination turns natural biological processes into predictable, high-value harvests, boosting your farm margins while supporting pollinator vitality.
 
 Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense IoT monitoring in your berry tunnels and watch your flowers transform into record-breaking Class I fruit.
     `,
@@ -1704,7 +1704,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
     slug: "importance-of-pollination-in-kenyan-agriculture",
     title: "The Importance of Pollination in Kenyan Agriculture: Why Precision Protection Matters",
     subtitle: "Protecting and strengthening native and managed pollinators with AI, IoT sensors, and data analytics",
-    excerpt: "Roughly three-quarters of the world's food crops rely on animal pollinators. For Kenya's agricultural export powerhouses — avocados, macadamia, coffee, and mangoes — precision pollination monitoring is transforming erratic harvests into predictable, high-grade yields.",
+    excerpt: "Roughly three-quarters of the world's food crops rely on animal pollinators. For Kenya's agricultural export powerhouses (avocados, macadamia, coffee, and mangoes), precision pollination monitoring is transforming erratic harvests into predictable, high-grade yields.",
     date: "2026-09-15",
     displayDate: "September 15, 2026",
     readTime: "7 min read",
@@ -1745,7 +1745,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
     content: `
 # The Importance of Pollination in Kenyan Agriculture
 
-Pollination sits at the heart of plant reproduction, driving the production of fruits, vegetables, and seeds across every farming region in Kenya. Roughly three-quarters of the world's food crops rely on animal pollinators, bees chief among them, and Kenya's own export crops — from avocados and macadamia to coffee and mangoes — are no exception. 
+Pollination sits at the heart of plant reproduction, driving the production of fruits, vegetables, and seeds across every farming region in Kenya. Roughly three-quarters of the world's food crops rely on animal pollinators, bees chief among them, and Kenya's own export crops, from avocados and macadamia to coffee and mangoes, are no exception. 
 
 ![Full bloom mango tree in Makueni, Kenya with dense floral panicles](/images/blog/mango-tree-full-bloom.jpg)
 
@@ -1760,22 +1760,22 @@ At BeeYield, we help Kenyan farms of every size gain real insight into, and cont
 By combining AI, IoT sensors, and data analytics, precision pollinator protection delivers benefits that guesswork and manual hive checks simply can't match:
 
 ### 1. Real-Time Hive Monitoring
-IoT devices track hive health, temperature, humidity, and colony activity as they happen, giving beekeepers and growers the information they need to catch problems early — before a colony collapses or a hive weakens beyond recovery.
+IoT devices track hive health, temperature, humidity, and colony activity as they happen, giving beekeepers and growers the information they need to catch problems early, before a colony collapses or a hive weakens beyond recovery.
 
 ### 2. Coordinated Field Deployments
 A shared data platform lets BeeYield align hive placement and beekeeper action with each farm's planting calendar, improving coordination between growers and the beekeepers who supply their pollination services.
 
 ### 3. Predictable Yield Outcomes
-With better data on colony strength and forage conditions comes better forecasting — growers can anticipate pollination coverage and yields more confidently, allocating resources to protect hives where they're needed most.
+With better data on colony strength and forage conditions comes better forecasting. Growers can anticipate pollination coverage and yields more confidently, allocating resources to protect hives where they're needed most.
 
 ---
 
 ## How Bee Protection Raises Pollination Efficiency
 
 - **Early Disease and Pest Detection**: Continuous hive monitoring flags signs of disease, parasites like Varroa destructor, or colony stress early, allowing intervention before it spreads or weakens the colony's pollination capacity.
-- **A Direct Response to Pollinator Decline**: As bee populations shrink under pressure from habitat loss, agrochemicals, and disease, targeted protection — better nutrition support, safer pesticide timing, disease surveillance — helps colonies stay strong enough to pollinate reliably, season after season.
-- **Resilience to Weather Fluctuations**: Kenya's varied climate — from highland cold snaps to coastal humidity — can stress hives and disrupt bee activity for days at a time. Monitoring lets beekeepers respond quickly, adjusting hive conditions or placement to keep colonies healthy through adverse weather.
-- **Higher, More Uniform Crop Quality**: Stronger, better-protected bee populations pollinate more consistently, producing fruit that is more even in size, shape, and ripeness — a real advantage for growers selling into demanding export markets.
+- **A Direct Response to Pollinator Decline**: As bee populations shrink under pressure from habitat loss, agrochemicals, and disease, targeted protection (better nutrition support, safer pesticide timing, and disease surveillance) helps colonies stay strong enough to pollinate reliably, season after season.
+- **Resilience to Weather Fluctuations**: Kenya's varied climate, from highland cold snaps to coastal humidity, can stress hives and disrupt bee activity for days at a time. Monitoring lets beekeepers respond quickly, adjusting hive conditions or placement to keep colonies healthy through adverse weather.
+- **Higher, More Uniform Crop Quality**: Stronger, better-protected bee populations pollinate more consistently, producing fruit that is more even in size, shape, and ripeness, giving a real advantage to growers selling into demanding export markets.
 - **Lower Losses, Lower Operational Costs**: Colony collapse and hive loss are costly, both in replacement bees and lost pollination contracts. Early detection and proactive hive care reduce these losses, protecting a farm's most valuable biological asset.
 
 ---
@@ -1806,7 +1806,7 @@ Our end-to-end stack combines ruggedized field hardware with intelligent machine
 
 Protecting pollinators offers a genuine path toward stronger food security, both for Kenyan farms and the global export markets they supply. Achieving this requires collaboration between commercial growers, smallholder beekeepers, agronomists, and researchers.
 
-At BeeYield, we believe every flower deserves the chance to be pollinated by a strong, healthy colony — and that technology, applied thoughtfully, is how we protect the bees that make our harvests possible.
+At BeeYield, we believe every flower deserves the chance to be pollinated by a strong, healthy colony, and that technology, applied thoughtfully, is how we protect the bees that make our harvests possible.
     `,
   },
   {
@@ -1828,7 +1828,7 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
       { label: "Global Fruit Lost", value: "44M MT", sub: "Annual shortfall from poor pollination" },
       { label: "Yield Capacity", value: "+30%", sub: "Maximum yield boost with precision management" },
       { label: "African Ag Value", value: "$18B", sub: "Annual economic value from bee pollination" },
-      { label: "Colony Loss Threat", value: "40%", sub: "Managed colonies lost between 2021–2026" },
+      { label: "Colony Loss Threat", value: "40%", sub: "Managed colonies lost between 2021 and 2026" },
     ],
     mediaGallery: [
       {
@@ -1839,7 +1839,7 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
       {
         src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Western Honey Bee (Apis mellifera)",
-        caption: "Western Honey Bee (Apis mellifera) — the primary pollinator delivering $18B in annual value to African agriculture.",
+        caption: "Western Honey Bee (Apis mellifera), the primary pollinator delivering $18B in annual value to African agriculture.",
       },
       {
         src: "/images/pollination/mango-bloom-pollination.jpg",
@@ -1869,12 +1869,12 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
       {
         src: "/partners/apisense.png",
         alt: "Apisense.io Global Partner",
-        caption: "Global Partner: Apisense.io (Poland) — Collaborating with BeeYield on IoT disease detection and hive data.",
+        caption: "Global Partner: Apisense.io (Poland), collaborating with BeeYield on IoT disease detection and hive data.",
       },
       {
         src: "/partners/intelligenthives.png",
         alt: "Intelligent Hives Partner",
-        caption: "Global Partner: Intelligent Hives (Poland) — Precision pollination in-land data & automated weight scales.",
+        caption: "Global Partner: Intelligent Hives (Poland), precision pollination in-land data & automated weight scales.",
       },
     ],
     content: `
@@ -2011,9 +2011,9 @@ We’re proud and grateful to work with a diverse group of commercial and non-fo
 | **Intelligent Hives** | Precision pollination in-land data & automated weight scales | Poland |
 | **BeeYield Partner Farmers** | 40+ enrolled commercial and smallholder farms across Makueni & Kibwezi | Kenya |
 
-![Apisense.io - Global Field Partner](/partners/apisense.png)
+![Apisense.io Global Field Partner](/partners/apisense.png)
 
-![Intelligent Hives - Technology Partner](/partners/intelligenthives.png)
+![Intelligent Hives Technology Partner](/partners/intelligenthives.png)
 
 Together with our technology partners and local farming cooperatives, we are building a resilient, data-driven pollination infrastructure for Africa and the world.
 
@@ -2030,7 +2030,7 @@ Are you a commercial grower seeking to increase Class I fruit packout, maximize 
     id: "why-10-frame-hives-mean-better-pollination",
     slug: "why-10-frame-hives-mean-better-pollination",
     title: "Why 10-Frame Hives Mean Better Pollination for Your Crops",
-    subtitle: "Larger bee colonies don't just have more bees — they're exponentially more efficient pollinators. Discover why hive strength and colony biomass outperform raw hive counts.",
+    subtitle: "Larger bee colonies hold more bees and pollinate far more efficiently per frame. Discover why hive strength and colony biomass outperform raw hive counts.",
     excerpt: "When investing in pollination services for your operation, colony biomass and frame coverage matter far more than raw hive count. Discover how 10-frame colonies provide 2x the field foragers, start foraging 45 minutes earlier, and deliver exponentially higher fruit set across commercial crops.",
     date: "2026-08-04",
     displayDate: "August 4, 2026",
@@ -2051,7 +2051,7 @@ Are you a commercial grower seeking to increase Class I fruit packout, maximize 
       {
         src: "/images/pollination/hive-comb-inspection-6.png",
         alt: "Full 10-frame comb covered in active worker bees",
-        caption: "A healthy 10-frame hive displaying robust comb coverage, excellent brood solidness, and high worker density.",
+        caption: "A healthy 10-frame hive displaying dense comb coverage, solid brood patterns, and high worker density.",
       },
       {
         src: "/images/pollination/hive-comb-inspection-7.png",
@@ -2082,13 +2082,13 @@ At **BeeYield**, we manage commercial pollination with an agronomist's disciplin
 
 ## The Efficiency of Larger Colonies
 
-A 10-frame bee colony is not just slightly larger than a 6-frame box — it functions as an exponentially more effective **superorganism**. 
+A 10-frame bee colony works far more effectively than a 6-frame box as a coordinated **superorganism**. 
 
 These colonies are dramatically more productive because the internal ratio of "house bees" (nurses, cleaners, and guards) to "field bees" (active foragers) shifts in favor of crop pollination:
 
 1. **Fixed Thermal Overhead**: In every honeybee colony, a minimum baseline population must stay inside the hive around the clock to incubate the brood nest at exactly 34.5°C to 35.5°C. In a 6-frame hive, up to 70% of the bee population is tied down with domestic nursing and heating duties.
-2. **Surplus Foraging Biomass**: In a robust 10-frame hive containing 40,000 to 50,000 bees, the fixed heating demand is easily satisfied by a fraction of the population. The surplus bees — often **over 50% of the total workforce** — are released into the field as active foragers.
-3. **The 2x Multiplier**: While a 6-frame colony might muster 3,000 to 5,000 field foragers on a warm morning, a 10-frame colony reliably deploys **12,000 to 20,000 field foragers** — up to **four times the active flower-visiting capacity**!
+2. **Surplus Foraging Biomass**: In a strong 10-frame hive containing 40,000 to 50,000 bees, the fixed heating demand is easily satisfied by a fraction of the population. The surplus bees, often **over 50% of the total workforce**, are released into the field as active foragers.
+3. **The 2x Multiplier**: While a 6-frame colony might muster 3,000 to 5,000 field foragers on a warm morning, a 10-frame colony reliably deploys **12,000 to 20,000 field foragers**, up to **four times the active flower-visiting capacity**!
 
 ---
 
@@ -2127,7 +2127,7 @@ Deploying fewer, stronger hives delivers measurable operational cost savings:
 
 | Agronomic Metric | 6-Frame Weak Colonies | 10-Frame Strong Colonies (BeeYield) |
 | :--- | :--- | :--- |
-| **Active Field Foragers** | 3,000 – 5,000 bees | 12,000 – 20,000 bees |
+| **Active Field Foragers** | 3,000 to 5,000 bees | 12,000 to 20,000 bees |
 | **Morning Flight Start** | Delayed until mid-morning | Starts 45 minutes earlier |
 | **Weather Resilience** | Stalls during mild wind or overcast skies | Strong flight persistence |
 | **Hives Needed Per Acre** | 4 to 6 hives | 2 to 3 hives |
@@ -2167,7 +2167,7 @@ When you contract pollination services with BeeYield, our service level agreemen
     stats: [
       { label: "Mite Doubling Rate", value: "Every 3-4 Wks", sub: "During active brood rearing" },
       { label: "Critical Threshold", value: "3% Infestation", sub: "Winter mortality spikes by 50%" },
-      { label: "Sensor Early Warning", value: "14–21 Days", sub: "Acoustic alert before physical DWV signs" },
+      { label: "Sensor Early Warning", value: "14 to 21 Days", sub: "Acoustic alert before physical DWV signs" },
       { label: "Winter Bee Protection", value: "August Window", sub: "Preserving fat bodies & vitellogenin" },
     ],
     mediaGallery: [
@@ -2206,9 +2206,9 @@ A honey bee colony that enters April with just 50 mites has roughly 500 by June.
 
 At that point, virtually every emerging bee is parasitized during its delicate pupal metamorphosis. **Deformed Wing Virus (DWV)**, vectored and amplified by the mites, runs rampant through the hive. The colony collapses before the new year arrives. 
 
-Treating in late October cannot save the colony — because the **winter bees** were already permanently damaged inside their capped cells during August and September. Damaged winter bees simply cannot hold a warm 35°C thermal cluster through cold winter snaps.
+Treating in late October cannot save the colony, because the **winter bees** were already permanently damaged inside their capped cells during August and September. Damaged winter bees simply cannot hold a warm 35°C thermal cluster through cold winter snaps.
 
-The mite has a schedule. Understanding that schedule — and deploying modern **Apisense IoT sensors** to catch infestations before irreversible damage occurs — is the difference between keeping bees and buying replacement packages every spring.
+The mite has a schedule. Understanding that schedule, and deploying modern **Apisense IoT sensors** to catch infestations before irreversible damage occurs, is the difference between keeping bees and buying replacement packages every spring.
 
 ---
 
@@ -2217,7 +2217,7 @@ The mite has a schedule. Understanding that schedule — and deploying modern **
 The biological reproductive cycle of *Varroa destructor* is mathematically synchronized with the honey bee's brood cycle:
 - **12-Day Capped Brood Phase**: A foundress mite invades a worker brood cell roughly 15 to 30 hours before capping.
 - **1.5 Viable Offspring per Cycle**: Once sealed inside with the bee pupa, the foundress feeds on the pupal fat body tissue and lays an unfertilized male egg followed by sequential female eggs. After brother-sister mating, approximately **1.5 to 1.8 mature, mated female mites emerge** alongside the adult bee.
-- **Drone Brood Multiplier**: Because drone brood remains capped for 14.5 to 15 days, foundress mites produce an average of **2.5 to 3.0 viable daughters** in drone cells — explaining why mites infest drone comb at 5 to 10 times the rate of worker comb.
+- **Drone Brood Multiplier**: Because drone brood remains capped for 14.5 to 15 days, foundress mites produce an average of **2.5 to 3.0 viable daughters** in drone cells, explaining why mites infest drone comb at 5 to 10 times the rate of worker comb.
 
 With overlapping generations and uninterrupted brood rearing from spring through autumn, **the mite population doubles roughly every 3 to 4 weeks**.
 
@@ -2225,7 +2225,7 @@ With overlapping generations and uninterrupted brood rearing from spring through
 
 ## The Threshold Question: When Must You Treat?
 
-Every managed colony has Varroa mites. The question is never *if* you have mites — it is *how many mites per hundred bees*.
+Every managed colony has Varroa mites. The question is never *if* you have mites, but *how many mites per hundred bees*.
 
 ![Close inspection of capped worker brood checking for mite damage](/images/pollination/hive-comb-inspection-8.png)
 
@@ -2233,8 +2233,8 @@ The gold standard for manual field sampling is the **alcohol wash** (or CO2 shak
 
 | Infestation Level | Mite Count (per 300 Bees) | Agronomic Status & Recommended Action |
 | :--- | :--- | :--- |
-| **< 1% (Low)** | 0 – 2 mites | Acceptable baseline. Continue monthly monitoring. |
-| **1% – 2.9% (Caution)** | 3 – 8 mites | Caution zone. Plan treatment, especially if entering late summer. |
+| **< 1% (Low)** | 0 to 2 mites | Acceptable baseline. Continue monthly monitoring. |
+| **1% to 2.9% (Caution)** | 3 to 8 mites | Caution zone. Plan treatment, especially if entering late summer. |
 | **≥ 3% (Critical)** | 9+ mites | **Treat immediately.** Longitudinal university studies show colonies entering winter above 3% suffer 50% higher mortality. |
 | **≥ 5% (Severe)** | 15+ mites | Severe damage already occurring. Shortened worker lifespans, viral spikes, brood culling. |
 
@@ -2244,32 +2244,32 @@ The gold standard for manual field sampling is the **alcohol wash** (or CO2 shak
 
 Varroa management must strictly follow the biological calendar of the colony, not the beekeeper's convenience:
 
-### 1. Spring (March – May): The Low Baseline
+### 1. Spring (March to May): The Low Baseline
 Mite populations are at their seasonal low following winter brood breaks. As colonies expand brood rearing, mites begin multiplying. Spring treatments are generally only required if fall treatments failed.
 
-### 2. Early Summer (June – Mid-July): Honey Flow
+### 2. Early Summer (June to Mid-July): Honey Flow
 Colonies focus on surplus nectar storage. Most chemical miticides cannot be applied while honey supers are installed. Monitor closely to ensure the colony does not cross 2% infestation before supers are pulled.
 
-### 3. Late Summer (Late July – August): The Decisive "August Rule"
+### 3. Late Summer (Late July to August): The Decisive "August Rule"
 **If there is a single rule that determines colony survival, it is this: Treat after the honey harvest, before the winter bees are raised.**
 
-The bees raised in August and September are the **diutinus "winter bees"** — physiologically specialized bees with large fat bodies and high concentrations of **vitellogenin** that allow them to live 4 to 6 months rather than the 6-week lifespan of summer workers.
+The bees raised in August and September are the **diutinus "winter bees"**, physiologically specialized bees with large fat bodies and high concentrations of **vitellogenin** that allow them to live 4 to 6 months rather than the 6-week lifespan of summer workers.
 
 If mites feed on pupae developing into winter bees, those bees emerge with depleted fat bodies, impaired immune function, and shortened lifespans. Even if you kill every mite in late October, the damage was already locked in inside the sealed wax cells.
 
 ![Live BeeYield Apisense IoT mobile dashboard tracking hive internal humidity, brood temperature, and colony health indexes](/images/blog/apisense-iot-telemetry.jpg)
 
-### 4. Fall (September – October): Re-Infestation Check
-Collapse of neighboring, unmanaged feral or backyard colonies leads to **"mite bombs"** — healthy colonies rob dying hives and return with hundreds of hitchhiking mites. A follow-up wash ensures mite loads remain below 1%.
+### 4. Fall (September to October): Re-Infestation Check
+Collapse of neighboring, unmanaged feral or backyard colonies leads to **"mite bombs"**, where healthy colonies rob dying hives and return with hundreds of hitchhiking mites. A follow-up wash ensures mite loads remain below 1%.
 
-### 5. Winter (November – January): Broodless Clean-Up
+### 5. Winter (November to January): Broodless Clean-Up
 In temperate regions or during tropical dearth breaks, queens pause brood rearing. When 100% of mites are phoretic (riding on adult bees), an oxalic acid application achieves a **90% to 95% kill rate in a single pass**, giving the apiary a clean slate for spring.
 
 ---
 
 ## Where Human Inspection Fails: The Hidden Brood Trap
 
-During the active foraging season, **over 80% of the mites in a hive reside safely underneath sealed wax cappings**, invisible to the naked eye. By the time a beekeeper notices physical symptoms — bees with crumpled wings crawling in the grass, spotty "shotgun" brood patterns, or uncapped, chewed-out pupae (Parasitic Mite Syndrome) — the colony is already in critical distress.
+During the active foraging season, **over 80% of the mites in a hive reside safely underneath sealed wax cappings**, invisible to the naked eye. By the time a beekeeper notices physical symptoms (bees with crumpled wings crawling in the grass, spotty "shotgun" brood patterns, or uncapped, chewed-out pupae known as Parasitic Mite Syndrome), the colony is already in critical distress.
 
 Manual monthly alcohol washes require opening the hive, finding nurse frames, avoiding the queen, and sacrificing hundreds of bees. In commercial operations with dozens or hundreds of hives, manual washing every 4 weeks is labor-prohibitive.
 
@@ -2307,15 +2307,15 @@ A delay of just 3 to 4 weeks in late-summer Varroa treatment carries severe fina
 
 | Management Approach | Late Summer Status | Winter Survival Rate | Spring Outcome |
 | :--- | :--- | :--- | :--- |
-| **Treated on Time (August)** | Mites < 1%, Winter bees healthy | **85% – 95% Survival** | Strong 10-frame colonies ready for spring crop pollination ($120+ rental value) |
-| **Delayed Treatment (October)** | Mites 8%+, Winter bees damaged | **30% – 45% Survival** | Weak, dwindled cluster; high spring replacement package costs ($150+ per colony) |
+| **Treated on Time (August)** | Mites < 1%, Winter bees healthy | **85% to 95% Survival** | Strong 10-frame colonies ready for spring crop pollination ($120+ rental value) |
+| **Delayed Treatment (October)** | Mites 8%+, Winter bees damaged | **30% to 45% Survival** | Weak, dwindled cluster; high spring replacement package costs ($150+ per colony) |
 | **Untreated / Unmonitored** | Mites 15%+, DWV epidemic | **< 15% Survival** | Total deadout, contaminated comb, lost pollination contracts |
 
 ---
 
 ## Protect Your Apiary with BeeYield and Apisense
 
-The mite has a biological calendar — but with **BeeYield and Apisense IoT data**, you have the technology to stay weeks ahead of it.
+The mite has a biological calendar, and with **BeeYield and Apisense IoT data**, you have the technology to stay weeks ahead of it.
 
 Connect with our agronomists today to deploy intelligent hive monitoring across your apiaries and ensure your colonies enter every season healthy, strong, and productive.
 
@@ -2338,9 +2338,9 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
     coverAlt: "Apisense IoT device inserted into comb frames during colony health inspection",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Oxalic Efficacy", value: "90% – 95%", sub: "During winter broodless periods" },
+      { label: "Oxalic Efficacy", value: "90% to 95%", sub: "During winter broodless periods" },
       { label: "Formic Brood Reach", value: "100%", sub: "Vapor penetrates capped cells" },
-      { label: "Drone Trapping Drop", value: "30% – 40%", sub: "Mite load reduction without chemicals" },
+      { label: "Drone Trapping Drop", value: "30% to 40%", sub: "Mite load reduction without chemicals" },
       { label: "Overwinter Survival", value: "+40%", sub: "Colony retention with timely IPM" },
     ],
     mediaGallery: [
@@ -2372,7 +2372,7 @@ Varroa mites (*Varroa destructor*) remain the single greatest biological threat 
 
 ![Apisense IoT device measuring internal hive conditions during comb inspection](/images/pollination/apisense-sensor-comb-inspection.png)
 
-At **BeeYield**, our mission is to combine biological beekeeping science with precision IoT monitoring to safeguard pollinators. There is no single "magic bullet" treatment for Varroa — only the right treatment applied at the right biological moment.
+At **BeeYield**, our mission is to combine biological beekeeping science with precision IoT monitoring to safeguard pollinators. There is no single "magic bullet" treatment for Varroa, only the right treatment applied at the right biological moment.
 
 This comprehensive guide breaks down the primary treatment methods, the critical seasonal windows, the threat of miticide resistance, and how our **Apisense IoT sensor platform** provides the data backbone for modern Integrated Pest Management (IPM).
 
@@ -2389,8 +2389,8 @@ Beekeepers have a diverse toolkit of chemical and non-chemical treatments, each 
 Organic acids occur naturally in honey and bee biology. Because they act through broad-spectrum chemical and respiratory mechanisms rather than single metabolic pathways, **mites cannot easily evolve resistance** to them:
 
 #### A. Formic Acid (Formic Pro, MAQS)
-- **Mode of Action**: Formic acid vapors penetrate wax cappings to kill reproductive mites inside sealed brood cells — a capability unique among common treatments.
-- **Application Window**: Late summer (post-harvest) or spring when brood is present and ambient temperatures are between **10°C and 29°C (50°F – 85°F)**.
+- **Mode of Action**: Formic acid vapors penetrate wax cappings to kill reproductive mites inside sealed brood cells, a capability unique among common treatments.
+- **Application Window**: Late summer (post-harvest) or spring when brood is present and ambient temperatures are between **10°C and 29°C (50°F to 85°F)**.
 - **Key Considerations**: Safe for use with honey supers in place under approved formulations. However, high ambient temperatures (>30°C) can cause excessive vapor release, risking queen mortality or brood absconding in 2% to 5% of hives.
 
 #### B. Oxalic Acid (Api-Bioxal, VarroxSan)
@@ -2405,7 +2405,7 @@ Organic acids occur naturally in honey and bee biology. Because they act through
 ### 2. Essential Oils: Thymol (Apiguard, ApiLife VAR)
 
 Derived from natural thyme extract, thymol acts as a fumigant that disrupts mite respiration and neural function:
-- **Application Window**: Late summer or early autumn when ambient temperatures are between **15°C and 38°C (60°F – 100°F)** over a 2- to 4-week treatment span.
+- **Application Window**: Late summer or early autumn when ambient temperatures are between **15°C and 38°C (60°F to 100°F)** over a 2- to 4-week treatment span.
 - **Key Considerations**: Does not penetrate capped brood. Should not be used during major honey flows as thymol can taint the aroma and taste of surplus honey. Colonies must be strong enough to fan the vapors through the hive.
 
 ---
@@ -2467,7 +2467,7 @@ Traditional IPM relies on periodic visual inspections and manual alcohol washes 
 
 ## Conclusion: Data-Driven Bee Health
 
-Managing Varroa destructor is not a once-a-year chemical application — it is a year-round discipline rooted in colony biology.
+Managing Varroa destructor is not a once-a-year chemical application; it is a year-round discipline rooted in colony biology.
 
 By combining proven cultural practices, thoughtful miticide rotation, and **BeeYield Apisense IoT data**, commercial beekeepers and pollination partners can eradicate mite-induced colony collapse, preserve healthy winter clusters, and ensure high-strength 10-frame colonies ready for the spring bloom.
 
@@ -2492,7 +2492,7 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
     stats: [
       { label: "Food Demand by 2050", value: "+60%", sub: "Increase needed globally" },
       { label: "African Ag Value", value: "$18B", sub: "Annual economic contribution of bees" },
-      { label: "Colony Loss Threat", value: "40% – 62%", sub: "Severe annual losses in stressed regions" },
+      { label: "Colony Loss Threat", value: "40% to 62%", sub: "Severe annual losses in stressed regions" },
       { label: "Yield Capacity", value: "+30%", sub: "Boost achievable via precision stocking" },
     ],
     mediaGallery: [
@@ -2555,7 +2555,7 @@ Without insect pollination, billions of dollars spent on hybrid seeds, drip fert
 
 ## Born in Kibwezi: Our 2025 Crisis and Technological Pivot
 
-At BeeYield, our journey into precision apiculture wasn't conceived in a laboratory — it was forged through crisis. 
+At BeeYield, our journey into precision apiculture wasn't conceived in a laboratory. It grew out of a real field crisis. 
 
 In early **2025**, in **Kibwezi, Makueni County, Kenya**, our founding apiary was hit by massive colony mortality caused by off-target pesticide spraying on neighboring farms. Decades of beekeeping heritage were wiped out in a single afternoon.
 
@@ -2589,7 +2589,7 @@ Feeding 10 billion people by 2050 without destroying our planet's remaining biod
 
 Precision pollination infrastructure provides the bridge: maximizing crop potential, protecting vital pollinator species, and empowering commercial growers with actionable data.
 
-At BeeYield, we are building the digital nervous system for sustainable agriculture — starting in Kenya, and scaling to the world.
+At BeeYield, we are building the digital nervous system for sustainable agriculture, starting in Kenya and scaling across East Africa and beyond.
     `,
   },
   {
@@ -2656,13 +2656,13 @@ Drawing from commercial trials across mango orchards in Makueni and citrus grove
 
 ---
 
-## Phase 1: Before Bloom — Preparation & Logistics
+## Phase 1: Before Bloom, Preparation & Logistics
 
 ### 1. Communication & Planning
 Communication is key! Clear communication before bloom sets expectations and prevents costly missteps once bees are placed on-site:
 - **Establish a Primary Point of Contact (POC)**: Ensure all contact information between farm managers, agronomists, and the BeeYield team is shared well ahead of flowering.
 - **Pre-Bloom Coordination**: Communicate early and often about gate access codes, water availability, pesticide application schedules, and block flowering dates.
-- **Apiary Staging**: Lock in colony delivery dates to ensure hives arrive at **10% anthesis** (first open florets) — arriving too early risks bees foraging outside your orchard, while arriving too late misses early king blossoms.
+- **Apiary Staging**: Lock in colony delivery dates to ensure hives arrive at **10% anthesis** (first open florets). Arriving too early risks bees foraging outside your orchard, while arriving too late misses early king blossoms.
 
 ### 2. Site Preparation & Access
 Beekeepers typically move hives overnight to minimize bee stress and prevent disoriented flight. Ensuring zero surprises is critical:
@@ -2689,7 +2689,7 @@ Bees get thirsty, too! A commercial 10-frame colony consumes several liters of w
 
 ---
 
-## Phase 2: During Bloom — Operational Execution
+## Phase 2: During Bloom, Operational Execution
 
 ![A mature mango canopy in full bloom](/images/pollination/mango-bloom-canopy-wide.jpg)
 
@@ -2716,7 +2716,7 @@ Protecting pollinators during bloom is non-negotiable. Chemical exposure can dec
 
 ---
 
-## Phase 3: After Bloom — Review & Future Planning
+## Phase 3: After Bloom, Review & Future Planning
 
 Post-bloom evaluation translates this season's field data into smarter, more profitable decisions for the next harvest cycle.
 
@@ -2804,7 +2804,7 @@ Planning ahead for next season and looking to improve fruit set, eliminate bloss
     content: `
 # Hive Quality Over Quantity is the Future of Pollination: Lessons from Mango Orchards
 
-Every year when spring flowering arrives across Kenya's mango heartlands — from Makueni and Machakos to Kilifi and Embu — orchards explode into magnificent golden-pink floral panicles. This brief, intense anthesis window determines the harvest yield for the entire upcoming year.
+Every year when spring flowering arrives across Kenya's mango heartlands, from Makueni and Machakos to Kilifi and Embu, orchards explode into magnificent golden-pink floral panicles. This brief, intense anthesis window determines the harvest yield for the entire upcoming year.
 
 ![Honeybee foraging vigorously on flowering mango panicle](/images/pollination/mango-bloom-pollination.jpg)
 
@@ -2815,7 +2815,7 @@ However, recent seasons have revealed growing operational strains:
 - Orchard input costs have surged, forcing growers to scrutinize every shilling spent.
 - Diminishing margins mean growers can no longer afford to pay for substandard, weak colonies that sit idle during prime flight hours.
 
-As commercial trials across our monitored acreage have proven, the key differentiator in fruit set is not hive count — **it is hive quality**.
+As commercial trials across our monitored acreage have proven, the key differentiator in fruit set is **hive quality**, not raw hive count.
 
 ---
 
@@ -2894,9 +2894,9 @@ Pollination is no longer an informal, last-minute transaction arranged days befo
 
 Despite encouraging advances in precision apiculture, threats from pesticide exposure, parasitic mites, and habitat fragmentation continue to challenge pollinator health. 
 
-The path forward requires not just resilience, but smarter deployment of that resilience:
+The path forward requires resilience paired with smarter deployment:
 - Growers can no longer afford to gamble on random hive counts.
-- The future of pollination isn't about expansion — **it is about optimization**.
+- The future of pollination focuses on **optimization** over raw expansion.
 - It lies in efficiency: fewer colonies that are stronger, healthier, thoughtfully placed, and electronically monitored.
 
 For mango growers in Kenya and fruit producers worldwide, ensuring hive quality must be treated as a core pillar of orchard and yield management.
@@ -2930,7 +2930,7 @@ Ready to replace guesswork with verified colony strength? Contact the BeeYield t
     stats: [
       { label: "Flowers per Tree", value: "10,000+", sub: "Across hundreds of branch panicles" },
       { label: "Effective Visits", value: "300+", sub: "Flowers visited daily per active forager" },
-      { label: "Optimal Temp", value: "22°C – 30°C", sub: "Peak nectar flow & bee flight window" },
+      { label: "Optimal Temp", value: "22°C to 30°C", sub: "Peak nectar flow & bee flight window" },
       { label: "Fruit Set Boost", value: "+30% to 45%", sub: "With managed apiary placement" },
     ],
     mediaGallery: [
@@ -2963,7 +2963,7 @@ Ready to replace guesswork with verified colony strength? Contact the BeeYield t
     content: `
 # How Bees Help Mango Trees Produce Fruit: The Science of Blossom Anthesis
 
-When people think about growing delicious mangoes, they often picture healthy orchards, fertile red soil, warm sunshine, and skilled farmers. While all these factors are essential, there is another hardworking contributor that often goes unnoticed — **the humble bee**. 
+When people think about growing delicious mangoes, they often picture healthy orchards, fertile red soil, warm sunshine, and skilled farmers. While all these factors are essential, there is another hardworking contributor that often goes unnoticed: **the humble bee**. 
 
 These tiny pollinators play a vital role in the life cycle of mango trees (*Mangifera indica*) and are one of nature's most valuable partners in commercial fruit production. Without effective insect pollination, many mango flowers would never develop into the juicy, aromatic fruits enjoyed across Kenya and exported worldwide. 
 
@@ -2977,7 +2977,7 @@ Bees transfer pollen from one flower to another, enabling fertilization to take 
 
 Pollination is the natural process of transferring pollen from the male organ of a flower (the anther) to the female receptive organ (the stigma). This transfer enables fertilization to occur, leading to seed formation and the subsequent expansion of sweet fruit pulp.
 
-For mango growers in Kenya's primary belts — including Makueni, Machakos, Kilifi, and Embu — successful pollination is the single most decisive event on the farming calendar:
+For mango growers in Kenya's primary belts, including Makueni, Machakos, Kilifi, and Embu, successful pollination is the single most decisive event on the farming calendar:
 - **Initiates Fruit Development**: Triggers rapid cell division inside the ovary.
 - **Improves Fruit Set**: Prevents premature floret abscission and shedding.
 - **Supports Complete Seed Formation**: Stimulates auxin synthesis, ensuring uniform fruit filling.
@@ -2990,7 +2990,7 @@ Although wind and other generalist insects assist to a minor extent, bees are by
 
 ## Why Mango Flowers Desperately Need Pollinators
 
-A single mature mango tree can produce **hundreds of inflorescence panicles**, bearing anywhere from **10,000 to over 50,000 individual florets** during peak bloom. However, only a tiny fraction — typically less than 1% — naturally develop into mature fruits.
+A single mature mango tree can produce **hundreds of inflorescence panicles**, bearing anywhere from **10,000 to over 50,000 individual florets** during peak bloom. However, only a tiny fraction (typically less than 1%) naturally develop into mature fruits.
 
 Several factors dictate whether a blossom successfully transitions into a fruit:
 1. **Weather Conditions**: Sudden rains wash sticky pollen grains off stigmas, while excessive cold stalls insect flight.
@@ -2998,7 +2998,7 @@ Several factors dictate whether a blossom successfully transitions into a fruit:
 3. **Tree Nutrition**: Balanced levels of Boron, Zinc, and Potassium are required for pollen grain viability and pollen tube growth.
 4. **Pollinator Density**: Without high insect traffic during the brief 48-hour window when a floret's stigma is receptive, the flower simply withers and drops.
 
-Bees dramatically elevate the probability that hermaphrodite flowers receive viable pollen during peak receptivity.
+Bees dramatically increase the probability that hermaphrodite flowers receive viable pollen during peak receptivity.
 
 ---
 
@@ -3022,7 +3022,7 @@ A single honey bee can visit **over 300 to 500 flowers in a single foraging trip
 Orchard biodiversity is critical for resilient pollination. In Kenya, four primary bee groups work together in mango groves:
 
 ### 1. Western Honey Bees (*Apis mellifera scutellata*)
-The cornerstone of managed pollination. Their large colony populations, systematic foraging patterns, and sophisticated waggle-dance communication allow them to saturate hundreds of trees simultaneously.
+The backbone of managed pollination. Their large colony populations, systematic foraging patterns, and sophisticated waggle-dance communication allow them to saturate hundreds of trees simultaneously.
 
 ### 2. Stingless Bees (*Meliponula ferruginea* & *Hypotrigona*)
 Native tropical bees uniquely adapted to small mango florets. Because of their compact body size, stingless bees navigate dense inner panicle florets effortlessly and remain active even during midday heat when larger bees rest.
@@ -3117,10 +3117,10 @@ By understanding floral biology, respecting pollinator behavior, and protecting 
     coverAlt: "Branch with flowering mango panicles and budding leaves",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Natural Fruit Set", value: "0.1% – 0.25%", sub: "Of flowers naturally produce mature fruit" },
-      { label: "Hermaphrodite Ratio", value: "5% – 35%", sub: "Varies by cultivar & ambient night temps" },
-      { label: "Grafted Maturity", value: "3 – 4 Years", sub: "Time to first commercial harvest" },
-      { label: "Optimal Stocking", value: "2 – 4 Hives/Ac", sub: "Recommended for commercial fruit set" },
+      { label: "Natural Fruit Set", value: "0.1% to 0.25%", sub: "Of flowers naturally produce mature fruit" },
+      { label: "Hermaphrodite Ratio", value: "5% to 35%", sub: "Varies by cultivar & ambient night temps" },
+      { label: "Grafted Maturity", value: "3 to 4 Years", sub: "Time to first commercial harvest" },
+      { label: "Optimal Stocking", value: "2 to 4 Hives/Ac", sub: "Recommended for commercial fruit set" },
     ],
     mediaGallery: [
       {
@@ -3181,7 +3181,7 @@ Mango inflorescences exhibit a distinctive botanical trait: they are **monoeciou
 1. **Male (Staminate) Flowers**: Feature a single fertile stamen that sheds pollen from its anther, alongside four reduced, non-functional staminodes.
 2. **Hermaphroditic (Bisexual or Perfect) Flowers**: Contain both a functional pollen-producing stamen and a prominent green ovary topped with a slender style and receptive stigma.
 
-Each large panicle can hold between **1,000 and 6,000 individual florets**. However, the proportion of hermaphrodite flowers varies widely — from as low as **5% to over 35%** — depending on cultivar genetics and ambient night temperatures during floral initiation. Cool night temperatures (12°C to 15°C) during bud break stimulate higher percentages of perfect hermaphrodite flowers, whereas high night temperatures favor male staminate flowers.
+Each large panicle can hold between **1,000 and 6,000 individual florets**. However, the proportion of hermaphrodite flowers varies widely (from as low as **5% to over 35%**) depending on cultivar genetics and ambient night temperatures during floral initiation. Cool night temperatures (12°C to 15°C) during bud break stimulate higher percentages of perfect hermaphrodite flowers, whereas high night temperatures favor male staminate flowers.
 
 ---
 
@@ -3224,10 +3224,10 @@ While a solitary mango tree can self-pollinate, planting complementary cultivars
 
 | Cultivar | Flowering Timing | Hermaphrodite % | Key Pollination Role |
 | :--- | :--- | :--- | :--- |
-| **Apple Mango** | Early to Mid-Season | 15% – 25% | High nectar flow, highly attractive to bees |
-| **Kent** | Mid to Late-Season | 20% – 32% | Extended bloom window, outstanding cross-pollen donor |
-| **Ngowe** | Early Season | 12% – 20% | Indigenous coastal vigour, heavy staminate pollen producer |
-| **Tommy Atkins** | Early Season | 10% – 18% | Highly synchronized bloom, early market premium |
+| **Apple Mango** | Early to Mid-Season | 15% to 25% | High nectar flow, highly attractive to bees |
+| **Kent** | Mid to Late-Season | 20% to 32% | Extended bloom window, outstanding cross-pollen donor |
+| **Ngowe** | Early Season | 12% to 20% | Indigenous coastal vigour, heavy staminate pollen producer |
+| **Tommy Atkins** | Early Season | 10% to 18% | Highly synchronized bloom, early market premium |
 
 ### 1. Hybrid Vigour (Heterosis)
 Cross-pollinated fruits consistently develop larger seeds, higher pulp-to-seed ratios, and superior Brix sweetness compared to selfed fruits.
@@ -3284,7 +3284,7 @@ Grafted commercial mango trees begin bearing commercial harvests within **3 to 4
 No. Because mango trees are monoecious and contain hermaphrodite flowers, a single isolated tree can self-pollinate and produce fruit. However, planting two or more compatible cultivars in close proximity increases cross-pollination rates, boosting fruit set by 30% to 50%.
 
 ### How do you pollinate a mango tree naturally?
-Natural pollination is accomplished primarily by insects — honey bees, stingless bees, carpenter bees, and hoverflies — that visit blossoms for nectar. Planting bee-friendly forage, providing water, and placing managed hives in the orchard ensures thorough pollination.
+Natural pollination is accomplished primarily by insects (honey bees, stingless bees, carpenter bees, and hoverflies) that visit blossoms for nectar. Planting bee-friendly forage, providing water, and placing managed hives in the orchard ensures thorough pollination.
 
 ### How can you tell if a mango tree is male or female?
 Mango trees are neither strictly male nor female; every tree produces both male and hermaphrodite flowers on the same panicle. The difference is only at the individual flower level: male flowers have stamens only, while hermaphrodite flowers possess both stamens and a central ovary with a style.

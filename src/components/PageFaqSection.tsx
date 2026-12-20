@@ -32,10 +32,10 @@ export function PageFaqSection({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className={cn("py-14 sm:py-20 bg-[#F9F7F2] border-t border-amber-200/40", className)}
+      className={cn("py-12 sm:py-20 bg-[#F9F7F2] border-t border-amber-200/40 overflow-x-clip", className)}
     >
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="text-center mb-10">
+      <div className="container mx-auto px-4 sm:px-6 max-w-4xl">
+        <div className="text-center mb-8 sm:mb-10">
           <h2
             id={`${id}-heading`}
             className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900"
@@ -43,7 +43,7 @@ export function PageFaqSection({
             {heading}
           </h2>
           {subheading && (
-            <p className="mt-2 text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto">
+            <p className="mt-2.5 text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto leading-relaxed">
               {subheading}
             </p>
           )}
@@ -54,14 +54,14 @@ export function PageFaqSection({
             <AccordionItem
               key={`${id}-item-${idx}`}
               value={`${id}-item-${idx}`}
-              className="rounded-xl border border-amber-200/60 bg-white px-5 shadow-xs"
+              className="rounded-xl border border-amber-200/60 bg-white px-4 sm:px-5 shadow-xs min-w-0"
             >
-              <AccordionTrigger className="text-left text-sm sm:text-base font-semibold text-neutral-900 hover:text-emerald-700 hover:no-underline py-4">
+              <AccordionTrigger className="text-left text-sm sm:text-base font-semibold text-neutral-900 hover:text-emerald-700 hover:no-underline py-4 gap-3 min-h-[48px]">
                 {faq.question}
               </AccordionTrigger>
               <AccordionContent
                 data-aeo-summary="true"
-                className="text-sm sm:text-[15px] leading-relaxed text-neutral-700 pb-4"
+                className="text-sm sm:text-[15px] leading-relaxed text-neutral-700 pb-4 pt-1 break-words"
               >
                 {faq.answer}
               </AccordionContent>

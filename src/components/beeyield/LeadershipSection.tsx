@@ -28,13 +28,13 @@ type Leader = {
 const LEADERS: Leader[] = [
   {
     name: "Timothy Nduva",
-    role: "CEO & Co-Founder",
-    department: "Executive & Directorate",
-    description: "Pioneering the intersection of traditional apiculture and IoT precision. Directs ecosystem strategy, sensor data, and Kibwezi field operations.",
+    role: "Chief AI Officer, CEO & Co-Founder",
+    department: "Executive, AI & Directorate",
+    description: "As Chief AI Officer and CEO at BeeYield, Timothy steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide.",
     image: TIMOTHY_PHOTO,
     linkedin: "https://linkedin.com/in/timothynduva",
     email: "timothy@beeyield.com",
-    tags: ["Vision Lead", "Architecture Head", "Global Strategy", "Field Beekeeper"],
+    tags: ["Chief AI Officer", "Biological Intelligence", "CEO & Co-Founder", "Field Beekeeper"],
   },
   {
     name: "Carole Mumbe",

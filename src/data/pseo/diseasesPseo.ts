@@ -181,9 +181,9 @@ const DISEASE_PSEO_SEEDS: DiseasePseoSeed[] = [
     summaryAnswer:
       "Chalkbrood is a fungal brood disease caused by Ascosphaera apis that turns larvae into hard, white or grey chalk-like mummies often found on the bottom board and hive entrance. Resolve it by scraping debris, improving hive ventilation, tilting hives forward for drainage, and removing heavily infected frames.",
     sensorSignature:
-      "Apisense flags persistent high relative humidity (>75%) paired with brood-edge chilling (<32°C)—the exact microclimate that activates Ascosphaera apis spores. BeeVision helps spot chalky mummies on landing boards and bottom-board inspection photos.",
+      "Apisense flags persistent high relative humidity (>75%) paired with brood-edge chilling (<32°C), the exact microclimate that activates Ascosphaera apis spores. BeeVision helps spot chalky mummies on landing boards and bottom-board inspection photos.",
     eastAfricaNotes:
-      "During Kenya's long and short rainy seasons, shaded or low-lying apiary sites around Makueni trap ground moisture inside timber hives. Elevating Langstroth stands off damp soil and clearing overhanging bush sharply reduces chalkbrood recurrence.",
+      "During Kenya's long and short rainy seasons, shaded or low-lying apiary sites around Makueni trap ground moisture inside timber hives. Raising Langstroth stands off damp soil and clearing overhanging bush sharply reduces chalkbrood recurrence.",
     differentialSlugs: ["stonebrood", "european-foulbrood", "sacbrood-virus"],
     relatedBlogSlug: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     relatedBlogTitle: "What Hive Temperature Tells You About a Honey Bee Colony",
@@ -191,7 +191,7 @@ const DISEASE_PSEO_SEEDS: DiseasePseoSeed[] = [
       {
         question: "What do chalkbrood mummies look like?",
         answer:
-          "They are hard, shrunken, chalk-like larval remains—white when uninfected by fruiting bodies, or speckled grey-black when fungal spores are present—scattered in cells or on the bottom board.",
+          "They are hard, shrunken, chalk-like larval remains (white when uninfected by fruiting bodies, or speckled grey-black when fungal spores are present) scattered in cells or on the bottom board.",
       },
       {
         question: "Is chalkbrood fatal to a honey bee colony?",
@@ -263,7 +263,7 @@ const DISEASE_PSEO_SEEDS: DiseasePseoSeed[] = [
     sensorSignature:
       "Apisense hive scales record gradual biomass decline without sudden robbing drops, while entrance traffic sensors show fewer returning foragers. BeeSound detects weakened, thinner chorus energy compared to healthy peak-bloom colonies.",
     eastAfricaNotes:
-      "Commercial orchard pollination moves expose East African colonies to pesticide mixtures and temporary forage monocultures that amplify Nosema ceranae immune fatigue. Providing clean shared waterers and diverse native flora borders keeps gut immunity robust.",
+      "Commercial orchard pollination moves expose East African colonies to pesticide mixtures and temporary forage monocultures that amplify Nosema ceranae immune fatigue. Providing clean shared waterers and diverse native flora borders keeps gut immunity strong.",
     differentialSlugs: ["varroa-destructor", "deformed-wing-virus", "stonebrood"],
     relatedBlogSlug: "beeyield-x-apisense-partnership-20-devices-live-in-field",
     relatedBlogTitle: "BeeYield x Apisense Partnership: 20 Devices Live in Field",
@@ -322,7 +322,7 @@ const DISEASE_PSEO_SEEDS: DiseasePseoSeed[] = [
       {
         question: "How do you salvage frames with early SHB eggs or larvae?",
         answer:
-          "Remove affected frames promptly and freeze them solid for 24–48 hours to kill eggs and larvae. Heavily slimed comb should be washed or rendered rather than returned wet.",
+          "Remove affected frames promptly and freeze them solid for 24 to 48 hours to kill eggs and larvae. Heavily slimed comb should be washed or rendered rather than returned wet.",
       },
       {
         question: "What is the best preventive ratio against Small Hive Beetle?",

@@ -38,15 +38,31 @@ const PAGE_FAQS = [
   },
   {
     question: "How quickly does BeeYield respond to inquiries?",
-    answer: "Our team responds to quick messages, pollination quotes, honey orders, and partnership inquiries at our earliest convenience—typically within 24 hours for booking requests."
+    answer: "Our team responds to quick messages, pollination quotes, honey orders, and partnership inquiries at our earliest convenience, typically within 24 hours for booking requests."
   },
   {
     question: "How do I inquire about commercial pollination or pure honey orders?",
-    answer: "Use the Grower Inquiries tab for commercial pollination across mango, citrus, avocado, and field crops (140+ hives serving 105+ acres with 9–18% yield lifts), or email info@beeyield.com for traceable pure honey batches (843.0 kg / 423 batches recorded)."
+    answer: "Use the Grower Inquiries tab for commercial pollination across mango, citrus, avocado, and field crops (140+ hives serving 105+ acres with 9 to 18% observed yield lifts), or email info@beeyield.com for traceable pure honey batches (843.0 kg across 423 batches recorded)."
   },
   {
     question: "Can beekeepers or researchers contact BeeYield about hive sensors and partnerships?",
     answer: "Yes. Select the Beekeeper Inquiries or Diseases Inquiry tab to ask about our 21 live IoT units, PLIP hive scales, disease monitoring, or collaboration with our Makueni County apiary network."
+  },
+  {
+    question: "Which crops do you cover for pollination bookings in Kenya?",
+    answer: "We schedule commercial and smallholder pollination across mango, oranges, citrus, maize, vegetables, beans, and sunflower farms in Makueni County and nearby corridors."
+  },
+  {
+    question: "What details should growers include when requesting a pollination quote?",
+    answer: "Share your farm name, primary crop, total acreage, town or county, and expected bloom window so our agronomy team can estimate colony density using our frames-per-acre model."
+  },
+  {
+    question: "Can I report suspected honey bee pests or brood disease through this page?",
+    answer: "Yes. Use the Diseases Inquiry tab to select concerns such as Varroa mite, American or European foulbrood, Nosema, chalkbrood, sacbrood, small hive beetle, wax moths, or tracheal mites."
+  },
+  {
+    question: "Who should use the General Inquiries tab?",
+    answer: "Journalists, sustainability partners, prospective team members, and organizations with press, research, or general questions can send details through the General Inquiries tab or email info@beeyield.com."
   }
 ];
 
@@ -234,9 +250,9 @@ const Contact = () => {
   };
 
   return (
-    <BeeYieldPageShell className="min-h-screen py-20 bg-background">
+    <BeeYieldPageShell className="min-h-screen py-14 sm:py-20 bg-background overflow-x-clip">
       <SEO 
-        title="Contact Us — Pollination & Honey Orders"
+        title="Contact Us: Pollination & Honey Orders"
         description="Contact BeeYield in Kibwezi, Kenya for commercial precision pollination, frames-per-acre plans, pure honey orders, and apiary sensor partnerships."
         keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, contact BeeYield, Kenya pollination service"
         url="/contact"
@@ -268,12 +284,12 @@ const Contact = () => {
           "url": "https://www.beeyield.com/contact"
         }}
       />
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-4 sm:px-6">
 
         {/* Header */}
-        <div className="mx-auto max-w-3xl text-center mb-12">
-          <h1 className="mb-6 text-5xl font-bold tracking-tight">Contact Us Today</h1>
-          <p className="mb-12 text-xl text-muted-foreground">
+        <div className="mx-auto max-w-3xl text-center mb-10 sm:mb-12">
+          <h1 className="mb-4 sm:mb-6 text-3xl sm:text-5xl font-bold tracking-tight">Contact Us Today</h1>
+          <p className="mb-6 sm:mb-10 text-base sm:text-xl text-muted-foreground">
             Fill in the form, and we will get back to you at our earliest convenience.
           </p>
         </div>
@@ -300,10 +316,10 @@ const Contact = () => {
           })}
         </div>
 
-        {/* Quick Message Form — PRD Contact Messages */}
+        {/* Quick Message Form (PRD Contact Messages) */}
         {activeTab === "quick" && (
           <Card className={`max-w-xl mx-auto animate-in fade-in slide-in-from-bottom-3 duration-500 ${FORM_CARD_CLASS}`}>
-            <CardContent className="p-8 md:p-10">
+            <CardContent className="p-5 sm:p-8 md:p-10">
               {quickSent ? (
                 <FormSuccessState
                   title="Message Sent!"
@@ -319,7 +335,7 @@ const Contact = () => {
                       Quick Contact
                     </div>
                     <h2 className="text-2xl font-bold text-neutral-900">Send Us a Message</h2>
-                    <p className="text-neutral-600 text-sm mt-1">Sales, Support, or Partnerships — we're here to help.</p>
+                    <p className="text-neutral-600 text-sm mt-1">Sales, support, or partnerships: we're here to help.</p>
                   </div>
 
                   <div className="space-y-1.5">
@@ -405,7 +421,7 @@ const Contact = () => {
         {/* Detailed Inquiry Forms */}
         {activeTab !== "quick" && (
           <Card className={`max-w-4xl mx-auto ${FORM_CARD_CLASS}`}>
-            <CardContent className="p-8 md:p-10">
+            <CardContent className="p-5 sm:p-8 md:p-10">
               {formSubmitted ? (
                 <FormSuccessState
                   title="Inquiry Received!"

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA"]);
+const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "IMG", "SVG", "PATH", "CANVAS"]);
+const LEAFLET_SKIP_SELECTOR = ".leaflet-tile-pane, .leaflet-shadow-pane, .leaflet-overlay-pane";
 const TRANSLATABLE_ATTRS = ["placeholder", "title", "aria-label"] as const;
 
 const PORTAL_SELECTOR = [
@@ -252,8 +253,18 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       }
     };
 
+    const isInsideLeafletGraphicsPane = (node: Node | null): boolean => {
+      if (!node) return false;
+      const el =
+        node.nodeType === Node.ELEMENT_NODE
+          ? (node as Element)
+          : node.parentElement;
+      if (!el) return false;
+      return Boolean(el.closest(LEAFLET_SKIP_SELECTOR));
+    };
+
     const schedule = (node: Node) => {
-      if (cancelled) return;
+      if (cancelled || isInsideLeafletGraphicsPane(node)) return;
       pendingNodes.add(node);
       if (!rafId && !timerId) {
         // Yield past the paint frame so DOM translation never stalls interaction INP
@@ -283,8 +294,11 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
 
       observer = new MutationObserver((mutations) => {
         for (const m of mutations) {
+          if (isInsideLeafletGraphicsPane(m.target)) continue;
           if (m.type === "childList") {
-            m.addedNodes.forEach((n) => schedule(n));
+            m.addedNodes.forEach((n) => {
+              if (!isInsideLeafletGraphicsPane(n)) schedule(n);
+            });
           } else if (m.type === "characterData" && m.target) {
             schedule(m.target);
           } else if (m.type === "attributes" && m.target) {

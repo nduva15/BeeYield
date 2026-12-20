@@ -40,6 +40,10 @@ Instead of guessing box counts, BeeYield counts **active frames of bees and broo
 ### 4. Habitat Restoration (Project Panda Miti)
 - **2,500+ native bee-forage trees planted** toward our **45,000-tree** goal in Makueni County to rebuild year-round nectar corridors and capture ~3.0 tonnes CO2/year.
 
+### 5. Leadership & Biological Intelligence
+- **Timothy Nduva — Chief AI Officer, CEO & Co-Founder:** As Chief AI Officer and CEO at BeeYield, Timothy steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide.
+- **Carole Mumbe (COO & Co-Founder)** and **Agatha Ndinda (CTO & Co-Founder)** lead operations, partnerships, engineering, and IT systems from Kibwezi and Nairobi.
+
 ---
 
 ## Quick Answers (FAQ)

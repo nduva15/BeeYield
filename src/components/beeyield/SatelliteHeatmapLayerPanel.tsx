@@ -238,11 +238,11 @@ function getEffectiveCellProperties(
  * is `null` (cloud occlusion, STAC scene metadata only, or offline), renders a subtle
  * neutral dashed outline with an honest tooltip rather than fake green/red colors.
  */
-export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = ({
+export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = React.memo(function SatelliteGridMapOverlay({
   grid,
   layerMode,
   selectedWindow = 'latest',
-}) => {
+}) {
   const activeWindow = useMemo(
     () => findTemporalWindow(grid, selectedWindow),
     [grid, selectedWindow],
@@ -265,12 +265,30 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = (
           activeWindow,
         );
         const fillColor = getSatelliteCellColor(layerMode, props);
+        const hasRealSpectral = fillColor !== null;
+        const pathOptions = hasRealSpectral
+          ? {
+              color: fillColor,
+              weight: 1,
+              opacity: 0.85,
+              fillColor,
+              fillOpacity: 0.46,
+            }
+          : {
+              color: '#64748b',
+              weight: 1,
+              opacity: 0.55,
+              dashArray: '3 3',
+              fillColor: '#94a3b8',
+              fillOpacity: 0.08,
+            };
 
         return {
           key: `${feature.id ?? props.cell_id ?? index}-${layerMode}-${selectedWindow}`,
           positions,
           props,
-          fillColor,
+          hasRealSpectral,
+          pathOptions,
           isWindowComposite,
         };
       })
@@ -291,25 +309,7 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = (
 
   return (
     <>
-      {renderedCells.map(({ key, positions, props, fillColor, isWindowComposite }) => {
-        const hasRealSpectral = fillColor !== null;
-        const pathOptions = hasRealSpectral
-          ? {
-              color: fillColor,
-              weight: 1,
-              opacity: 0.85,
-              fillColor,
-              fillOpacity: 0.46,
-            }
-          : {
-              color: '#64748b',
-              weight: 1,
-              opacity: 0.55,
-              dashArray: '3 3',
-              fillColor: '#94a3b8',
-              fillOpacity: 0.08,
-            };
-
+      {renderedCells.map(({ key, positions, props, hasRealSpectral, pathOptions, isWindowComposite }) => {
         return (
           <Polygon key={key} positions={positions} pathOptions={pathOptions}>
             <Tooltip sticky direction="top" opacity={0.96}>
@@ -394,7 +394,7 @@ export const SatelliteGridMapOverlay: React.FC<SatelliteGridMapOverlayProps> = (
       })}
     </>
   );
-};
+});
 
 interface StatusBadgeDescriptor {
   label: string;

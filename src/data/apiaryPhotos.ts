@@ -4,6 +4,7 @@ export interface ApiaryPhoto {
   src: string;
   title: string;
   subtitle: string;
+  alt?: string;
   category: 'team' | 'story' | 'media' | 'in_land' | 'in_hive' | 'diseases' | 'blogs';
   tags: string[];
   location: string;
@@ -18,11 +19,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-01.jpg",
     title: "Ancestral Acacia Canopy Apiary",
     subtitle: "Traditional log hives suspended high in mature acacia branches",
+    alt: "Traditional Kenyan log beehives suspended in a mature acacia tree canopy in Kibwezi, Makueni County, Kenya",
     category: "story",
     tags: ["heritage", "traditional", "canopy", "kibwezi", "story", "in_hive"],
     location: "Kibwezi, Makueni County",
     badge: "Origin Roots",
-    description: "Traditional log hives suspended high in the branches of savannah acacia trees, safe from ground predators, ants, and direct sun."
+    description: "Traditional log hives suspended high in the branches of savanna acacia trees, keeping colonies safe from ground predators, ants, and direct sun."
   },
   {
     id: "apiary-02",
@@ -30,11 +32,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-02.jpg",
     title: "Frontline Beekeeper Field Gear",
     subtitle: "Protective apiary veil and suit ready for canopy hive inspections",
+    alt: "BeeYield beekeeper protective mesh veil and field suit prepared for canopy hive inspection in Makueni County, Kenya",
     category: "team",
     tags: ["team", "gear", "stewardship", "safety", "inspection"],
     location: "BeeYield Field Yard, Makueni",
     badge: "Field Stewardship",
-    description: "Official protective headgear with mesh veil used by our apiary teams during tree canopy inspections and night harvests."
+    description: "Protective headgear with fine mesh veil worn by BeeYield apiary teams during tree canopy inspections and dusk harvests in Makueni County."
   },
   {
     id: "apiary-03",
@@ -42,11 +45,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-03.jpg",
     title: "Solitary Acacia In-Land Apiary Station",
     subtitle: "Dryland savanna ecosystem with multi-hive acacia nesting",
+    alt: "Solitary acacia tree hosting multiple hanging log beehives across dryland savanna in Makueni County, Kenya",
     category: "in_land",
     tags: ["in_land", "savanna", "forage", "pollination", "ecology"],
     location: "Makueni Dryland Corridor",
     badge: "In-Land Eco-Station",
-    description: "Vast semi-arid forage habitat where wild acacia and desert date provide premier single-origin nectar flows for resilient colonies."
+    description: "Semi-arid forage habitat where wild acacia and desert date trees supply single-origin nectar flows for local African honey bee colonies."
   },
   {
     id: "apiary-04",
@@ -54,11 +58,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-04.jpg",
     title: "Suspended Cedar Log Hive",
     subtitle: "Wire-hung horizontal log cavity with natural thermal buffering",
+    alt: "Wire-hung horizontal wooden log beehive suspended under shade at Kibwezi Demonstration Apiary, Makueni County",
     category: "in_hive",
     tags: ["in_hive", "log_hive", "insulation", "microclimate"],
     location: "Kibwezi Demonstration Apiary",
     badge: "Thermal Defense",
-    description: "Thick hand-carved wood maintains internal brood cluster temperatures between 34.5°C and 35.5°C even when outside ambient heat tops 38°C."
+    description: "Thick hand-carved timber maintains internal brood cluster temperatures between 34.5°C and 35.5°C even when outside ambient heat tops 38°C."
   },
   {
     id: "apiary-05",
@@ -66,11 +71,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-05.jpg",
     title: "Fork-Mounted Traditional Hive",
     subtitle: "Secure natural tree fork placement in dryland thicket",
+    alt: "Traditional log beehive resting securely in an indigenous thorn tree fork in Makueni bushland, Kenya",
     category: "in_land",
     tags: ["in_land", "placement", "savanna", "traditional"],
     location: "Makueni Bushland",
     badge: "Natural Anchorage",
-    description: "Nestled in the multi-stem branch fork of indigenous thorn trees to withstand seasonal high wind gusts across open terrain."
+    description: "Nestled in the multi-stem branch fork of indigenous thorn trees to withstand seasonal high wind gusts across open dryland terrain."
   },
   {
     id: "apiary-06",
@@ -78,23 +84,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-06.jpg",
     title: "Predator Guard Sheet Installation",
     subtitle: "Metal tin guard wrapped around acacia trunk to prevent pest access",
+    alt: "Galvanized tin predator guard sheet wrapped around an acacia trunk to protect beehives in Kibwezi, Makueni County",
     category: "diseases",
     tags: ["diseases", "predator_defense", "honey_badgers", "ants", "biosecurity"],
     location: "Kibwezi Apiary Perimeter",
     badge: "Pest & Predator Barrier",
-    description: "Galvanized tin sheet wrapped around tree trunks prevents honey badgers, safari ants (Dorylus), and lizards from climbing up to invade colonies."
+    description: "Galvanized tin sheet wrapped around tree trunks stops honey badgers, safari ants (Dorylus), and lizards from climbing up to raid colonies."
   },
   {
     id: "apiary-07",
     index: 7,
     src: "/images/apiary/beeyield-apiary-07.jpg",
     title: "Savanna Bloom Forage Landscape",
-    subtitle: "Expansive arid landscape under monsoon rain clouds",
+    subtitle: "Expansive arid landscape under seasonal rain clouds",
+    alt: "Dryland acacia savanna bee forage landscape beneath rain clouds in Makueni County, Kenya",
     category: "in_land",
     tags: ["in_land", "forage", "bloom", "phenology", "ecology"],
     location: "Makueni Savanna Buffer",
     badge: "Floral Corridor",
-    description: "Rich native bee forage dominated by Acacia tortilis, Commiphora, and seasonal wildflowers, creating high-purity medicinal honey."
+    description: "Native bee forage dominated by Acacia tortilis, Commiphora, and seasonal wildflowers that support clean, single-origin dryland honey."
   },
   {
     id: "apiary-08",
@@ -102,23 +110,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-08.jpg",
     title: "Precision Wire Suspension",
     subtitle: "Single-point wire hung log hive swaying safely above scrub",
+    alt: "Single-point wire-suspended log beehive hanging above dry scrub at Kibwezi forest edge, Makueni County",
     category: "in_hive",
     tags: ["in_hive", "acoustics", "suspension", "traditional"],
     location: "Kibwezi Forest Edge",
     badge: "Anti-Ant Rig",
-    description: "Hanging by grease-coated wire breaks ant trails, stopping destructive termite and army ant migrations before they reach the flight hole."
+    description: "Hanging by grease-coated wire breaks ant trails, stopping termite and army ant columns before they reach the hive flight hole."
   },
   {
     id: "apiary-09",
     index: 9,
     src: "/images/apiary/beeyield-apiary-09.jpg",
     title: "High-Canopy Apiary Cluster",
-    subtitle: "Looking up into the dense shade of a century-old acacia",
+    subtitle: "Looking up into the dense shade of a mature acacia",
+    alt: "Looking up into high acacia canopy shade sheltering suspended log beehives near Kibwezi River Basin, Kenya",
     category: "media",
     tags: ["media", "canopy", "heritage", "photography"],
     location: "Kibwezi River Basin",
     badge: "Canopy Yard",
-    description: "High canopy placements take advantage of cooling river-basin breezes and dense leaf cover to protect bee colonies from midday sun."
+    description: "High canopy placements use cooling river-basin breezes and dense leaf cover to shield honey bee colonies from intense midday sun."
   },
   {
     id: "apiary-10",
@@ -126,11 +136,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-10.jpg",
     title: "Communal Umbrella Apiary Yard",
     subtitle: "Multiple log hives suspended from single acacia near stone perimeter",
+    alt: "Traditional multi-hive umbrella acacia tree apiary yard at a family homestead in Kibwezi, Makueni County",
     category: "story",
     tags: ["story", "community", "heritage", "kibwezi"],
     location: "Family Homestead, Kibwezi",
     badge: "Ancestral Apiary",
-    description: "The traditional multi-hive tree setup: up to 6 hives hung from one massive acacia, forming a community colony collective."
+    description: "Traditional multi-hive tree layout with up to 6 log hives hung from one mature acacia, forming a shared community apiary site."
   },
   {
     id: "apiary-11",
@@ -138,11 +149,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-11.jpg",
     title: "Canopy Flight Horizon",
     subtitle: "Log hive positioned for optimal morning sun flight vector",
+    alt: "Log beehive oriented toward the morning sun flight path in Makueni Valley dryland woodland, Kenya",
     category: "in_land",
     tags: ["in_land", "flight_path", "orientation"],
     location: "Makueni Valley",
     badge: "Orientation",
-    description: "Entrances faced toward the rising sun encourage earlier morning forager departures, maximizing pollination during morning anthesis."
+    description: "Entrances angled toward the rising sun encourage earlier morning forager departures, improving pollination during peak morning flower opening."
   },
   {
     id: "apiary-12",
@@ -150,11 +162,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-12.jpg",
     title: "Thicket Branch Suspension",
     subtitle: "Horizontally balanced log hive in thorny acacia branches",
+    alt: "Horizontally balanced wooden log beehive hung with braided wire in thorny acacia branches, Makueni County",
     category: "in_hive",
     tags: ["in_hive", "log_hive", "kamba_tradition"],
     location: "Dryland Apiary Plot 2",
     badge: "Equilibrium",
-    description: "Carefully balanced with hand-braided wire to keep honey comb bars vertical, preventing structural comb collapse in high heat."
+    description: "Balanced with hand-braided wire to keep honey comb vertical inside the cylinder, reducing the risk of comb collapse in high heat."
   },
   {
     id: "apiary-13",
@@ -162,11 +175,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-13.jpg",
     title: "Thornwood Fork Cradle",
     subtitle: "Deep log placement in interlocking branch forks",
+    alt: "Traditional log beehive cradled inside interlocking acacia branch forks in eastern Makueni thickets, Kenya",
     category: "in_land",
     tags: ["in_land", "camouflage", "natural_habitat"],
     location: "Eastern Makueni Thickets",
     badge: "Cradle Mount",
-    description: "Natural branch cradles minimize vibrational stress on developing pupae while naturally shading the hive body."
+    description: "Natural branch cradles reduce wind vibration around developing brood while shading the timber hive body during hot afternoons."
   },
   {
     id: "apiary-14",
@@ -174,23 +188,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-14.jpg",
     title: "Twin Hive Branch Array",
     subtitle: "Two log hives suspended in tandem from parallel boughs",
+    alt: "Two Kenyan log beehives hung side by side from parallel acacia boughs at Kibwezi Demonstration Site",
     category: "media",
     tags: ["media", "tandem", "apiary_layout"],
     location: "Kibwezi Demonstration Site",
     badge: "Tandem Rig",
-    description: "Tandem placement allows side-by-side acoustic comparison between swarmed colonies and established queenright colonies."
+    description: "Tandem placement lets field stewards compare colony strength and acoustic activity side by side between newly settled and established hives."
   },
   {
     id: "apiary-15",
     index: 15,
     src: "/images/apiary/beeyield-apiary-15.jpg",
     title: "Crown Canopy Multi-Hive Rig",
-    subtitle: "Spectacular canopy array with four distinct log hives",
+    subtitle: "Four-hive canopy array suspended inside mature acacia cover",
+    alt: "Four traditional log beehives suspended at staggered heights in upper Kibwezi woodland canopy, Makueni County",
     category: "media",
     tags: ["media", "crown_canopy", "gallery", "photography"],
     location: "Upper Kibwezi Woodlands",
     badge: "Canopy Sanctuary",
-    description: "A complete crown apiary: multiple hives hanging at staggered heights create a resilient micro-ecosystem protected by thorn cover."
+    description: "A crown canopy apiary where four hives hang at staggered heights, buffered by thorny branches and shaded foliage."
   },
   {
     id: "apiary-16",
@@ -198,11 +214,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-16.jpg",
     title: "Hand-Hewn Entrance Profile",
     subtitle: "Crafted timber hive cap with dedicated bee flight entry notch",
+    alt: "Hand-carved timber beehive end-cap with flight entrance notch crafted at Makueni woodworking site, Kenya",
     category: "team",
     tags: ["team", "craftsmanship", "carpentry", "kamba"],
     location: "Makueni Workshop",
     badge: "Artisan Craft",
-    description: "Carved by local elders with tight-fitting removable end-caps for low-stress seasonal inspection without breaking brood comb."
+    description: "Carved by local elders with tight-fitting removable end-caps that allow low-stress seasonal checks without damaging the brood comb."
   },
   {
     id: "apiary-17",
@@ -210,23 +227,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-17.jpg",
     title: "Bio-Security Trunk Collar",
     subtitle: "Corrugated metal shield repelling creeping pests and predators",
+    alt: "Corrugated metal biosecurity collar wrapped around tree trunk at Kibwezi apiary perimeter, Makueni County",
     category: "diseases",
     tags: ["diseases", "biosecurity", "predator_guard", "honey_badgers"],
     location: "Kibwezi Apiary Perimeter",
     badge: "Mechanical Biosecurity",
-    description: "Slick metal collars prevent climbing predators from clawing their way into high-yield colonies, eliminating honey badger casualties."
+    description: "Smooth metal collars block climbing predators from reaching canopy colonies, sharply lowering losses from nocturnal honey badgers."
   },
   {
     id: "apiary-18",
     index: 18,
     src: "/images/apiary/beeyield-apiary-18.jpg",
     title: "Suspended Hive in Dry Savanna",
-    subtitle: "Horizontal log hive floating above dry season forage bushes",
+    subtitle: "Horizontal log hive hanging above dry season forage bushes",
+    alt: "Horizontal log beehive hanging above dry-season forage scrub in Makueni savanna, Kenya",
     category: "blogs",
     tags: ["blogs", "dryland_beekeeping", "seasonal_adaptation"],
     location: "Makueni Savanna",
     badge: "Drought Resilience",
-    description: "Demonstrating how African honeybees thrive during dry spells when thick tree canopies provide cool thermal pockets."
+    description: "African honey bees remain active through dry spells when shaded tree canopies preserve cooler air pockets around the hive cavity."
   },
   {
     id: "apiary-19",
@@ -234,11 +253,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-19.jpg",
     title: "Carved End-Cap and Wedge Closure",
     subtitle: "Traditional Kamba wedge sealing system for humidity control",
+    alt: "Close-up of traditional Kamba carved wooden beehive end-cap and wedge closure sealed with propolis in Makueni",
     category: "blogs",
     tags: ["blogs", "propolis", "humidity", "traditional_tech"],
     location: "Makueni Apiary Research Site",
     badge: "Propolis Seal",
-    description: "Bees naturally coat the inner joints with medicinal propolis, sealing out moisture and preventing viral fungal spores."
+    description: "Bees coat the interior timber joints with natural propolis, sealing out rain moisture and discouraging fungal spores inside the nest."
   },
   {
     id: "apiary-20",
@@ -246,11 +266,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-20.jpg",
     title: "Branch-Tethered Colony Hive",
     subtitle: "Secure wire harness protecting against high winds and monkeys",
+    alt: "Branch-tethered traditional log beehive secured with wire harness in Kibwezi woodlands, Makueni County",
     category: "in_land",
     tags: ["in_land", "security", "canopy"],
     location: "Kibwezi Woodlands",
     badge: "Canopy Security",
-    description: "Heavy wire binding prevents baboons and vervet monkeys from dislodging hives, keeping the brood structure undisturbed."
+    description: "Heavy wire binding keeps baboons and vervet monkeys from tipping or dislodging hives, keeping the brood nest undisturbed."
   },
   {
     id: "apiary-21",
@@ -258,11 +279,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-21.jpg",
     title: "Heavy-Gauge Trunk Barrier",
     subtitle: "Full-circumference predator sheet around mature acacia trunk",
+    alt: "Full-circumference metal predator barrier protecting a mature acacia apiary tree in Makueni County, Kenya",
     category: "diseases",
     tags: ["diseases", "predator_sheet", "badger_defense", "biosecurity"],
     location: "Makueni Apiary Hub",
-    badge: "Apex Pest Shield",
-    description: "Proven across 5+ years of field operations: trees fitted with trunk sheets suffer 0% damage from nocturnal climbing honey badgers."
+    badge: "Full Trunk Shield",
+    description: "Across more than 5 years of field operations, trees fitted with trunk sheets have recorded 0% damage from climbing honey badgers."
   },
   {
     id: "apiary-22",
@@ -270,11 +292,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-22.jpg",
     title: "Low Canopy Shrub Nesting",
     subtitle: "Log hive positioned at intermediate branch height for easy monitoring",
+    alt: "Low-canopy log beehive positioned at accessible branch height for monitoring on a Makueni dryland farm",
     category: "in_land",
     tags: ["in_land", "monitoring", "inspection"],
     location: "Dryland Farm Buffer",
     badge: "Inspection Height",
-    description: "Placed at accessible reach for rapid acoustic stethoscope checks without requiring ladder climbs in thorny brush."
+    description: "Hung at reachable height so stewards can perform quick acoustic checks without carrying ladders through thorny brush."
   },
   {
     id: "apiary-23",
@@ -282,11 +305,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-23.jpg",
     title: "Rocky Terrain Apiary",
     subtitle: "Log hive suspended above volcanic rocky dryland ground",
+    alt: "Log beehive suspended above rocky volcanic soils near the Chyulu Hills buffer in Kibwezi, Makueni County",
     category: "in_land",
     tags: ["in_land", "volcanic_soils", "makueni", "forage"],
     location: "Chyulu Hills Buffer, Kibwezi",
     badge: "Volcanic Flora",
-    description: "Rich volcanic minerals in the soil feed mineral-rich wild herbs, giving our honey its distinct dark amber color and high enzyme count."
+    description: "Volcanic soils around the Chyulu Hills support hardy wild herbs that shape the dark amber color and floral aroma of local raw honey."
   },
   {
     id: "apiary-24",
@@ -294,11 +318,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-24.jpg",
     title: "Horizontal Log Hive in Acacia Foliage",
     subtitle: "Natural dappled sun filtration across hive surface",
+    alt: "Horizontal log beehive shaded by dappled acacia foliage at Kibwezi Apiary Site 3, Makueni County",
     category: "in_hive",
     tags: ["in_hive", "sunlight", "temperature_control"],
     location: "Kibwezi Apiary Site 3",
     badge: "Solar Buffer",
-    description: "Leaves filter 70% of direct UV and thermal radiation, keeping hive internals well below the critical 36°C brood stress threshold."
+    description: "Canopy leaves filter 70% of direct UV and radiant heat, helping keep hive internals below the critical 36°C brood stress threshold."
   },
   {
     id: "apiary-25",
@@ -306,11 +331,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-25.jpg",
     title: "Triple Log Hive Line at Fence Line",
     subtitle: "Three hand-carved hives strung along protected perimeter fence",
+    alt: "Three hand-carved Kenyan log beehives lined along a farm security fence at Kibwezi Demonstration Farm",
     category: "team",
     tags: ["team", "field_work", "apiary_setup", "security"],
     location: "Kibwezi Demonstration Farm",
     badge: "Perimeter Line",
-    description: "Installed along apiary security fence lines to create a natural bee fence that protects farm crops from wildlife encroachment."
+    description: "Placed along farm perimeter fences to form a living bee fence that deters wildlife crop raids while supporting nearby pollination."
   },
   {
     id: "apiary-26",
@@ -318,11 +344,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-26.jpg",
     title: "Suspended Log in Dry Thicket",
     subtitle: "Wire suspension maintaining level horizontal alignment",
+    alt: "Level wire-suspended wooden log beehive hanging inside dryland thicket in Makueni County, Kenya",
     category: "in_hive",
     tags: ["in_hive", "alignment", "comb_architecture"],
     location: "Makueni Bush",
     badge: "Comb Stability",
-    description: "Level horizontal stability ensures bees draw uniform comb sheets along the ceiling of the hollow cylinder."
+    description: "Level horizontal alignment helps worker bees draw straight, uniform comb sheets inside the hollow wooden cylinder."
   },
   {
     id: "apiary-27",
@@ -330,11 +357,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-27.jpg",
     title: "Natural V-Fork Tree Placement",
     subtitle: "Log hive wedged firmly in three-way tree branch junction",
+    alt: "Traditional log beehive wedged firmly inside a natural V-fork tree junction on the outskirts of Makueni, Kenya",
     category: "in_land",
     tags: ["in_land", "natural_architecture", "anchorage"],
     location: "Makueni Outskirts",
     badge: "Fork Mount",
-    description: "Traditional beekeepers identify natural branch crotches where wood expands, creating a locked position without damaging the live tree."
+    description: "Local beekeepers select natural branch forks where thick bark supports the log securely without cutting or damaging the living tree."
   },
   {
     id: "apiary-28",
@@ -342,11 +370,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-28.jpg",
     title: "Acacia Branch Canopy Cradle",
     subtitle: "Hanging log hive amid fine acacia feather foliage",
+    alt: "Hanging log beehive surrounded by fine acacia foliage in Kibwezi woodlands, Makueni County, Kenya",
     category: "media",
     tags: ["media", "foliage", "aesthetic", "nature"],
     location: "Kibwezi Woodlands",
     badge: "Nature Harmony",
-    description: "Coexistence of ancient beekeeping practices and nature: zero deforestation, zero chemical treatments, zero synthetic plastic."
+    description: "Low-impact canopy beekeeping practiced with zero deforestation, zero chemical hive treatments, and zero synthetic plastic inserts."
   },
   {
     id: "apiary-29",
@@ -354,11 +383,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-29.jpg",
     title: "Modern Yellow Langstroth Apiary Row",
     subtitle: "Three bright yellow Langstroth hives on anti-termite raised stand under shelter",
+    alt: "Row of three yellow Langstroth beehives mounted on raised anti-termite wooden poles under shade shelter in Kibwezi, Makueni County",
     category: "story",
     tags: ["story", "modern_scale", "langstroth", "growth", "termite_defense"],
     location: "BeeYield Central Apiary Hub, Kibwezi",
     badge: "Modern Scale · 140+ Hives",
-    description: "Our modern Langstroth yard with bright yellow hives built on raised anti-termite poles under natural timber shade shelters, scaled from our 4 origin hives."
+    description: "Yellow Langstroth hives mounted on raised anti-termite poles under natural timber shade shelters, part of BeeYield's growth from 4 origin hives to 140+ tracked colonies."
   },
   {
     id: "apiary-30",
@@ -366,11 +396,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-30.jpg",
     title: "Double Suspended Hive Setup",
     subtitle: "Paired log hives sharing a high-capacity acacia limb",
+    alt: "Paired Kenyan log beehives suspended together from an acacia limb near Kibwezi River Zone, Makueni County",
     category: "media",
     tags: ["media", "tandem_apiary", "canopy"],
     location: "Kibwezi River Zone",
     badge: "Paired Rig",
-    description: "Twin hive branches maximize nectar collection density around concentrated acacia and desert palm bloom zones."
+    description: "Twin hive rigs place two colonies along productive acacia and desert palm bloom corridors to increase local foraging density."
   },
   {
     id: "apiary-31",
@@ -378,11 +409,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-31.jpg",
     title: "Carved Hives Near Tree Trunk",
     subtitle: "Log hives hung with wire ropes in dryland shrub zone",
+    alt: "Carved wooden log beehives suspended with wire ropes near an acacia trunk at Makueni Apiary Station 4",
     category: "team",
     tags: ["team", "installation", "apiary_stewardship"],
     location: "Makueni Apiary Station 4",
     badge: "Apiary Steward Rig",
-    description: "Maintained and inspected weekly by local trained apiary stewards who know every colony's temperament and forage radius."
+    description: "Maintained and checked weekly by trained local stewards who track each colony's temperament, brood strength, and forage radius."
   },
   {
     id: "apiary-32",
@@ -390,11 +422,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-32.jpg",
     title: "Deep Shade Canopy Nest",
     subtitle: "Log hive positioned deep in the heart of dense acacia boughs",
+    alt: "Log beehive nestled deep inside shaded acacia canopy boughs in Kibwezi bushland, Makueni County, Kenya",
     category: "in_land",
     tags: ["in_land", "shade_management", "microclimate"],
     location: "Kibwezi Bushland",
     badge: "Deep Shade",
-    description: "Thermal cameras show in-canopy ambient temperature remains up to 6°C cooler than open ground, preventing comb melting."
+    description: "Thermal readings show in-canopy ambient air stays up to 6°C cooler than sunlit ground, helping prevent wax comb from softening in heatwaves."
   },
   {
     id: "apiary-33",
@@ -402,11 +435,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-33.jpg",
     title: "Canopy Looking Upward with Multiple Hives",
     subtitle: "Four hives suspended across spreading umbrella acacia canopy",
+    alt: "Upward view of four suspended log beehives spread across an umbrella acacia canopy in Kibwezi, Makueni County",
     category: "media",
     tags: ["media", "canopy_vista", "traditional_apiary"],
     location: "Kibwezi Central Apiary",
     badge: "Panoramic Canopy",
-    description: "Showcases the scale of traditional communal apiculture in Kenya: turning high trees into thriving multi-colony apiaries."
+    description: "Traditional communal apiculture in Kenya turns single mature shade trees into multi-colony apiaries above grazing land."
   },
   {
     id: "apiary-34",
@@ -414,11 +448,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-34.jpg",
     title: "Close-Up of Yellow Langstroth Hive on Stand",
     subtitle: "Hand-crafted yellow hive box on anti-termite wooden support beam",
+    alt: "Close-up of a painted yellow Langstroth beehive on an elevated anti-termite wooden stand at Kibwezi Apiary Yard, Makueni County",
     category: "in_hive",
     tags: ["in_hive", "langstroth", "craftsmanship", "termite_guard"],
     location: "Kibwezi Apiary Yard",
     badge: "Termite-Proof Stand",
-    description: "Elevated timber beams isolated with grease bowls and zinc sheeting prevent destructive underground termites from consuming hive boxes."
+    description: "Elevated timber beams isolated with grease barriers and zinc sheeting prevent subterranean termites from damaging wooden hive boxes."
   },
   {
     id: "apiary-35",
@@ -426,11 +461,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-35.jpg",
     title: "Savanna Edge Hanging Hive",
     subtitle: "Log hive suspended overlooking the sprawling dryland hills",
+    alt: "Log beehive hanging at the savanna edge overlooking dryland hills in Makueni County, Kenya",
     category: "blogs",
     tags: ["blogs", "hills", "forage_corridors", "pollination"],
     location: "Makueni Hillside Apiary",
     badge: "Highland Buffer",
-    description: "Positioned along natural pollinator migration flight paths connecting mountain forests to lowland agricultural crop fields."
+    description: "Positioned along natural pollinator corridors connecting hillside woodlands to lowland mango, citrus, and vegetable farms."
   },
   {
     id: "apiary-36",
@@ -438,11 +474,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-36.jpg",
     title: "Shaded Langstroth Apiary Station",
     subtitle: "Full view of yellow Langstroth hives on anti-termite poles under shelter roof",
+    alt: "Sheltered apiary station with yellow Langstroth beehives raised on anti-termite poles in Kibwezi, Makueni County, Kenya",
     category: "in_land",
     tags: ["in_land", "langstroth_station", "shelter", "modern"],
     location: "Central Demonstration Apiary, Kibwezi",
     badge: "Sheltered Apiary",
-    description: "Timber roof shelter deflects torrential tropical rain and harsh midday sun, prolonging equipment life and stabilizing colony brood."
+    description: "A timber roof shelter deflects heavy seasonal rain and harsh midday sun, extending hive lifespan and keeping brood temperature steady."
   },
   {
     id: "apiary-37",
@@ -450,23 +487,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-37.jpg",
     title: "Fork-Wedged Log Hive Close View",
     subtitle: "Carved end-cap of traditional log hive resting in three-way tree branch",
+    alt: "Close view of a carved traditional log beehive end-cap wedged into a three-way acacia fork in Kibwezi bushland, Kenya",
     category: "story",
     tags: ["story", "heritage_tool", "end_cap", "kamba"],
     location: "Kibwezi Bushland",
     badge: "Ancestral Design",
-    description: "The very design taught to Timothy by his father: tight wood joints, carved hollow trunk, and natural beeswax baiting."
+    description: "The same log hive construction taught to Timothy by his father: tight wood joints, hollow trunk body, and natural beeswax baiting."
   },
   {
     id: "apiary-38",
     index: 38,
     src: "/images/apiary/beeyield-apiary-38.jpg",
     title: "Canopy Silhouette with Suspended Hives",
-    subtitle: "Dramatic silhouette of log hives against bright African sky",
+    subtitle: "Evening silhouette of log hives against the bright African sky",
+    alt: "Evening silhouette of hanging Kenyan log beehives framed by acacia branches against the sky in Makueni County",
     category: "media",
     tags: ["media", "silhouette", "canopy", "gallery"],
     location: "Makueni Sunset Zone",
     badge: "Silhouette",
-    description: "Evening view as African honeybee foragers return from acacia blossoms, clustering at entrance slits before nightfall."
+    description: "Dusk view as African honey bee foragers return from acacia blossoms and cluster along the hive entrance slit before nightfall."
   },
   {
     id: "apiary-39",
@@ -474,23 +513,25 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-39.jpg",
     title: "Suspended Log Hive in Low Acacia Tree",
     subtitle: "Level wire-hung log hive in dry shrubland",
+    alt: "Wire-hung log beehive inside a low acacia tree at an acoustic monitoring test site in Makueni County, Kenya",
     category: "blogs",
     tags: ["blogs", "microclimate", "acoustic_monitoring"],
     location: "Makueni Apiary Yard",
     badge: "Acoustic IoT Device",
-    description: "Ideal test site for non-invasive audio frequency sensors monitoring colony queen piping and pre-swarm humming."
+    description: "Test site suited for non-invasive audio frequency sensors that track queen piping and pre-swarm humming without opening the cavity."
   },
   {
     id: "apiary-40",
     index: 40,
     src: "/images/apiary/beeyield-apiary-40.jpg",
     title: "High Canopy Log Hives Under Rain Clouds",
-    subtitle: "Traditional hives high in acacia branches against dramatic savanna sky",
+    subtitle: "Traditional hives high in acacia branches against savanna sky",
+    alt: "Traditional log beehives high in acacia branches beneath gathering rain clouds in Kibwezi bushland, Makueni County",
     category: "media",
     tags: ["media", "storm", "rain_clouds", "landscape", "canopy"],
     location: "Kibwezi Bushland",
     badge: "Savanna Sky",
-    description: "Rain clouds gathering over the drylands — signaling the start of the heavy acacia blossoming season when hives fill with wild honey."
+    description: "Rain clouds gathering over the drylands signal the start of the heavy acacia flowering season when hives begin filling with wild honey."
   },
   {
     id: "apiary-41",
@@ -498,11 +539,12 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     src: "/images/apiary/beeyield-apiary-41.jpg",
     title: "Beekeeper Veil at Yellow Langstroth Apiary Station",
     subtitle: "Protective suit veil overlooking yellow Langstroth hives on anti-termite poles",
+    alt: "BeeYield beekeeper wearing protective mesh veil facing four yellow Langstroth hives on raised poles in Kibwezi, Makueni County",
     category: "team",
     tags: ["team", "stewardship", "langstroth", "inspection", "gear"],
     location: "BeeYield Central Apiary Hub, Kibwezi",
     badge: "Frontline Leadership",
-    description: "Frontline inspection view: beekeeper veil facing 4 yellow Langstroth hives on elevated anti-termite wooden poles under natural acacia shelter."
+    description: "Field inspection view showing a protective beekeeper veil facing 4 yellow Langstroth hives on elevated anti-termite poles under acacia shade."
   }
 ];
 

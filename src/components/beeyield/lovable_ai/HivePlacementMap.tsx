@@ -1,4 +1,4 @@
-import { Fragment, useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { Fragment, startTransition, useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
   X,
   MapPin,
@@ -235,9 +235,13 @@ type FocusPoint = {
 };
 
 function ClickHandler({ onClick }: { onClick: (latlng: LatLng) => void }) {
+  const onClickRef = useRef(onClick);
+  useEffect(() => {
+    onClickRef.current = onClick;
+  }, [onClick]);
   useMapEvents({
     click(event) {
-      onClick({ lat: event.latlng.lat, lng: event.latlng.lng });
+      onClickRef.current({ lat: event.latlng.lat, lng: event.latlng.lng });
     },
   });
   return null;
@@ -251,13 +255,24 @@ function MapInvalidator({ trigger }: { trigger: number }) {
   return null;
 }
 
-function FitBounds({ points }: { points: LatLng[] }) {
+function FitBounds({ points, triggerKey }: { points: LatLng[]; triggerKey: number }) {
   const map = useMap();
+  const pointsRef = useRef(points);
   useEffect(() => {
-    if (points.length === 0) return;
-    const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng] as [number, number]));
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
-  }, [points, map]);
+    pointsRef.current = points;
+  }, [points]);
+  const lastFittedKeyRef = useRef<number>(-1);
+  useEffect(() => {
+    if (triggerKey === lastFittedKeyRef.current) return;
+    lastFittedKeyRef.current = triggerKey;
+    const pts = pointsRef.current;
+    if (pts.length === 0) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const bounds = L.latLngBounds(pts.map((point) => [point.lat, point.lng] as [number, number]));
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], animate: false });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [triggerKey, map]);
   return null;
 }
 
@@ -326,6 +341,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
   const [blooms, setBlooms] = useState<BloomObservation[]>([]);
   const [flights, setFlights] = useState<FlightLog[]>([]);
   const [focus, setFocus] = useState<FocusPoint | null>(null);
+  const [fitTrigger, setFitTrigger] = useState(0);
   const [moaFilters, setMoaFilters] = useState<MoaFilters>(DEFAULT_MOA_FILTERS("Almonds"));
 
   // PRD-10 (BV-GEO-v4.0) live Copernicus DEM topography, Sentinel-2 grid, exclusion zones, IoT & Field-Drop state
@@ -349,6 +365,12 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
   const hydratingFiltersRef = useRef(false);
   const fieldRef = useRef<LatLng[]>(field);
   fieldRef.current = field;
+  const modeRef = useRef<Mode>(mode);
+  const readOnlyRef = useRef(readOnly);
+  useEffect(() => {
+    modeRef.current = mode;
+    readOnlyRef.current = readOnly;
+  }, [mode, readOnly]);
   const defaultCenter: [number, number] = [-2.4, 37.95];
   const radius = resolveCropRadius(cropKey);
 
@@ -652,10 +674,12 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
     if (!layout) {
       setField([]);
       setHives([]);
+      setFitTrigger((n) => n + 1);
       return;
     }
     setField(coercePoints(layout.field));
     setHives(coercePoints(layout.hives));
+    setFitTrigger((n) => n + 1);
     if (layout.crop) setCropKey(normalizeCropLabel(layout.crop));
     if (layout.framesPerHive) setFramesPerHive(layout.framesPerHive);
   }, []);
@@ -839,13 +863,16 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
     return () => clearTimeout(timeout);
   }, [savedRunId, selectedVersion, moaFilters, readOnly]);
 
-  const handleClick = (point: LatLng) => {
-    if (readOnly && mode !== "comment") return;
-    if (mode === "field") setField((prev) => [...prev, point]);
-    else if (mode === "hive") setHives((prev) => [...prev, point]);
-    else if (mode === "exclusion") setDraftExclusion((prev) => [...prev, point]);
-    else if (mode === "comment") setDraftAnchor(point);
-  };
+  const handleClick = useCallback((point: LatLng) => {
+    const activeMode = modeRef.current;
+    if (readOnlyRef.current && activeMode !== "comment") return;
+    startTransition(() => {
+      if (activeMode === "field") setField((prev) => [...prev, point]);
+      else if (activeMode === "hive") setHives((prev) => [...prev, point]);
+      else if (activeMode === "exclusion") setDraftExclusion((prev) => [...prev, point]);
+      else if (activeMode === "comment") setDraftAnchor(point);
+    });
+  }, []);
 
   const reset = () => {
     setField([]);
@@ -854,6 +881,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
     setDraftExclusion([]);
     setAiPlacement(null);
     setFocus(null);
+    setFitTrigger((n) => n + 1);
   };
 
   const persistToRun = async (asVersion: boolean) => {
@@ -1094,6 +1122,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
       if (!res) return;
       setAiPlacement(res);
       setHives(res.pads.map((p) => ({ lat: p.lat, lng: p.lng })));
+      setFitTrigger((n) => n + 1);
       cachePlacementPlanOffline({
         id: savedRunId ? `run-${savedRunId}` : `plan-${res.crop.id}-${Date.now()}`,
         name: `${res.crop.name} Tactical Plan (${res.hectares.toFixed(1)} ha)`,
@@ -1298,6 +1327,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
   const loadMakueniDemo = useCallback(() => {
     setCropKey("Mango");
     setField(DEMO_MAKUENI_ORCHARD_POLYGON);
+    setFitTrigger((n) => n + 1);
     runCebaPlacement(DEMO_MAKUENI_ORCHARD_POLYGON, "Mango");
   }, [runCebaPlacement]);
 
@@ -1643,13 +1673,27 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
               />
             )}
             <div ref={mapWrapRef} className="rounded-xl overflow-hidden border border-border" style={{ height: 560 }}>
-              <MapContainer center={defaultCenter} zoom={13} style={{ height: "100%", width: "100%" }}>
+              <MapContainer preferCanvas center={defaultCenter} zoom={13} style={{ height: "100%", width: "100%" }}>
                 <MapInvalidator trigger={isOpen ? 1 : 0} />
-                <FitBounds points={combinedFitPoints} />
+                <FitBounds points={combinedFitPoints} triggerKey={fitTrigger} />
                 {tile === "sat" ? (
-                  <TileLayer attribution='Tiles © Esri' url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" crossOrigin />
+                  <TileLayer
+                    attribution='Tiles © Esri'
+                    url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                    crossOrigin
+                    updateWhenZooming={false}
+                    updateWhenIdle={true}
+                    keepBuffer={2}
+                  />
                 ) : (
-                  <TileLayer attribution='© OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{y}/{x}.png" crossOrigin />
+                  <TileLayer
+                    attribution='© OpenStreetMap contributors'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{y}/{x}.png"
+                    crossOrigin
+                    updateWhenZooming={false}
+                    updateWhenIdle={true}
+                    keepBuffer={2}
+                  />
                 )}
                 <ClickHandler onClick={handleClick} />
 

@@ -9,7 +9,7 @@ import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
   QrCode, MapPin, Calendar, Leaf, Shield, Droplets, Home, Users, Award, ClipboardList,
   Box, Activity, Thermometer, Loader2, X, Search, Globe, ShieldCheck, Zap, Lock as LockIcon, FileDown, Scale, Cpu,
-  Check, Truck, Layers, AlertTriangle, ShieldAlert, Eye, Clock, HelpCircle, ArrowLeftRight, ChevronDown
+  Check, Truck, Layers, AlertTriangle, ShieldAlert, Eye, Clock, ArrowLeftRight
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Html5QrcodeScanner } from "html5-qrcode";
@@ -29,7 +29,8 @@ import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/servi
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import SEO from "@/components/SEO";
+import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { ApiaryWeatherSummary } from "@/services/beeyieldService";
 import { getCompanyStory, CompanyStory } from "@/services/companyService";
 import { getESGMetrics, ESGMetric } from "@/services/servicesService";
@@ -77,7 +78,6 @@ const Traceability = () => {
   const [companyStory, setCompanyStory] = useState<CompanyStory | null>(null);
   const [esgMetrics, setEsgMetrics] = useState<ESGMetric[]>([]);
   const [selectedStakeholder, setSelectedStakeholder] = useState<"all" | "beekeepers" | "exporters" | "importers" | "packers">("all");
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -135,7 +135,7 @@ const Traceability = () => {
     try {
       // Fetch trace data
       const data = await traceBatch(code);
-      if (!data) throw new Error("Batch not found - Please check the code.");
+      if (!data) throw new Error("Batch not found. Please check the code.");
 
       setTraceData(data);
 
@@ -324,7 +324,7 @@ const Traceability = () => {
     { icon: Calendar, label: "Digital Harvest Logbooks", description: "Records of every harvest with moisture levels, weights, and dates" },
     { icon: Shield, label: "Compliance Records", description: "Clear, audit-ready paperwork for food safety and export rules" },
     { icon: Globe, label: "Mapped Farm Locations", description: "Real farm and apiary location recorded for every hive and harvest" },
-    { icon: LockIcon, label: "Permanent Records", description: "Clear history showing who harvested what, when, and where — saved permanently" },
+    { icon: LockIcon, label: "Permanent Records", description: "Clear history showing who harvested what, when, and where, saved permanently" },
     { icon: Leaf, label: "Real Hive Conditions", description: "Weather, wild flowers, and bee health recorded right at the hive" },
   ];
 
@@ -428,26 +428,46 @@ const Traceability = () => {
     },
   ];
 
-  const honeyTraceabilityFaqs = [
+  const honeyTraceabilityFaqs: SEOFaqItem[] = [
     {
-      q: "What is a honey traceability system?",
-      a: "A honey traceability system is a documented record that tracks honey at every step from the beehive to the consumer. Everyone involved—beekeepers, processors, and bottlers—keeps track of who they received honey from and where it was sent next, ensuring total honesty across the entire journey.",
+      question: "What is a honey traceability system?",
+      answer:
+        "A honey traceability system is a documented record that tracks honey at every step from the beehive to the consumer. Everyone involved (beekeepers, processors, and bottlers) keeps track of who they received honey from and where it was sent next, ensuring clear accountability across the journey.",
     },
     {
-      q: "How does BeeYield Trace isolate problems in the supply chain?",
-      a: "Because every jar is tied to farm-level records, if any quality problem arises, the system immediately pinpoints the exact hive and harvest date involved. This lets producers address issues quickly before honey is bottled or sent to customers.",
+      question: "How does BeeYield Trace isolate problems in the supply chain?",
+      answer:
+        "Because every jar is tied to farm-level records, if any quality problem arises, the system immediately pinpoints the exact hive and harvest date involved. Producers can address issues quickly before honey is bottled or sent to customers.",
     },
     {
-      q: "Why is a traceability system better than spot testing alone for combating fake honey?",
-      a: "Random spot checks alone are expensive and can easily miss hidden syrups or diluted honey. A full traceability system proves real origin at every step, showing a clear, verified journey from beehive to your jar.",
+      question: "Why is a traceability system better than spot testing alone for combating fake honey?",
+      answer:
+        "Random spot checks alone are expensive and can easily miss hidden syrups or diluted honey. A full traceability system proves real origin at every step, showing a clear, verified journey from beehive to jar.",
     },
     {
-      q: "How does BeeYield Trace connect with quality standards?",
-      a: "BeeYield Trace connects with standard food safety and export rules. This links official origin papers, health inspections, and export permits directly to the batch record.",
+      question: "How does BeeYield Trace connect with quality standards?",
+      answer:
+        "BeeYield Trace connects with standard food safety and export rules. It links official origin papers, health inspections, and export permits directly to the batch record.",
     },
     {
-      q: "Can smallholder beekeepers implement this system at low cost?",
-      a: "Yes. BeeYield Trace is designed to be affordable and practical for everyday beekeepers. Local farmers and beekeeping groups can use paper logs or basic mobile phones that sync automatically, giving full traceability without expensive equipment.",
+      question: "Can smallholder beekeepers implement this system at low cost?",
+      answer:
+        "Yes. BeeYield Trace is built to be practical and affordable for everyday beekeepers. Local farmers and beekeeping groups can use paper logs or basic mobile phones that sync automatically, giving full traceability without expensive equipment.",
+    },
+    {
+      question: "Where do I find the batch code on a BeeYield honey jar?",
+      answer:
+        "Look for the printed batch code and QR label on your jar (for example, BEE-2026-01-0420). You can scan the QR code with any phone camera or type the code directly into the verification box above.",
+    },
+    {
+      question: "Can I download a proof certificate for a verified batch?",
+      answer:
+        "Yes. After verifying any 2026 batch, click the PDF certificate button inside the report modal to download a 3-page summary showing only real available apiary, harvest, weather, and inspection records.",
+    },
+    {
+      question: "What does the 50/50 ethical harvest reserve mean on my batch report?",
+      answer:
+        "Under BeeYield's 50/50 rule, at most half of a colony's surplus honey is harvested and the other half remains inside the hive to sustain bee nutrition through dry seasons. Each batch report records this bee-first commitment.",
     },
   ];
 
@@ -464,10 +484,10 @@ const Traceability = () => {
   });
 
   return (
-    <BeeYieldPageShell className="bg-background">
+    <BeeYieldPageShell className="bg-background overflow-x-clip">
       <SEO
-        title="HoneyTrace QR — Verify Pure Kenyan Honey Batch"
-        description="Scan your jar's QR code or enter a batch code to verify 100% pure raw Kenyan honey—origin, floral source, moisture (<18%), and harvest date included."
+        title="HoneyTrace QR: Verify Pure Kenyan Honey Batch"
+        description="Scan your jar's QR code or enter a batch code to verify 100% pure raw Kenyan honey, including origin, floral source, moisture (<18%), and harvest date."
         keywords="HoneyTrace QR, verify Kenyan honey, honey traceability Kenya, pure raw honey verification, Kibwezi apiary honey, BeeYield trace"
         url="/traceability"
         image="/og-image.png"
@@ -476,6 +496,7 @@ const Traceability = () => {
           { name: "Traceable Honey", path: "/honey" },
           { name: "HoneyTrace QR Verification", path: "/traceability" },
         ]}
+        faqs={honeyTraceabilityFaqs}
         schema={{
           "@context": "https://schema.org",
           "@graph": [
@@ -504,17 +525,6 @@ const Traceability = () => {
                   "text": "Review the exact Kibwezi apiary location, beekeeper record, floral source, moisture percentage, and cold-extraction date."
                 }
               ]
-            },
-            {
-              "@type": "FAQPage",
-              "mainEntity": honeyTraceabilityFaqs.map((faq) => ({
-                "@type": "Question",
-                "name": faq.q,
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": faq.a
-                }
-              }))
             }
           ]
         }}
@@ -631,7 +641,7 @@ const Traceability = () => {
                 to="/blogs/honey-traceability-building-trust-from-hive-to-home"
                 className="font-semibold text-beeyield-green hover:underline underline-offset-4"
               >
-                Read: Honey Traceability — Building Trust from Hive to Home
+                Read: Honey Traceability: Building Trust from Hive to Home
               </Link>
             </p>
           </div>
@@ -741,27 +751,27 @@ const Traceability = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-[100] bg-neutral-950/95 backdrop-blur-2xl flex items-center justify-center"
+                  className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-xl text-neutral-900 flex items-center justify-center p-4"
                 >
                   <motion.div
                     initial={{ scale: 0.9, y: 20 }}
                     animate={{ scale: 1, y: 0 }}
                     exit={{ scale: 1.1, opacity: 0 }}
                     transition={{ type: "spring", bounce: 0.4 }}
-                    className="max-w-md w-full px-8 text-center"
+                    className="max-w-md w-full px-6 sm:px-8 text-center"
                   >
-                    <div className="relative mb-12">
-                      <div className="absolute inset-0 bg-[#F4D03F] rounded-full blur-[120px] opacity-60"></div>
+                    <div className="relative mb-10">
+                      <div className="absolute inset-0 bg-amber-200 rounded-full blur-[90px] opacity-50"></div>
 
-                      {/* High-Tech Scanner Visual */}
-                      <div className="relative h-56 w-56 mx-auto bg-neutral-900 rounded-2xl shadow-2xl flex items-center justify-center border border-[#F4D03F]/20 overflow-hidden group">
-                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,#15803d_0%,transparent_70%)] opacity-20"></div>
+                      {/* Light Frosted Scanner Visual */}
+                      <div className="relative h-52 w-52 sm:h-56 sm:w-56 mx-auto bg-gradient-to-br from-[#F9F7F2] to-white rounded-2xl shadow-2xl flex items-center justify-center border border-emerald-200 overflow-hidden group">
+                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(27,145,87,0.12)_0%,transparent_70%)]"></div>
 
                         {/* Scanning Line */}
                         <motion.div
                           animate={{ y: ["-100%", "100%", "-100%"] }}
                           transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                          className="absolute inset-0 bg-gradient-to-b from-transparent via-green-500/50 to-transparent h-16 w-full z-20 shadow-[0_0_30px_rgba(34,197,94,0.4)]"
+                          className="absolute inset-0 bg-gradient-to-b from-transparent via-emerald-400/40 to-transparent h-16 w-full z-20"
                         />
 
                         <div className="relative z-10 flex flex-col items-center">
@@ -769,15 +779,15 @@ const Traceability = () => {
                             animate={{ scale: [1, 1.1, 1] }}
                             transition={{ duration: 2, repeat: Infinity }}
                           >
-                            <Cpu className="h-16 w-16 text-[#F4D03F] mb-3" />
+                            <Cpu className="h-16 w-16 text-amber-600 mb-3" />
                           </motion.div>
                           <div className="flex gap-1.5">
                             {[1, 2, 3].map(i => (
-                              <div key={i} className="h-1 w-6 rounded-full bg-[#1B9157] overflow-hidden">
+                              <div key={i} className="h-1 w-6 rounded-full bg-emerald-100 overflow-hidden">
                                 <motion.div
                                   animate={{ x: ["-100%", "100%"] }}
                                   transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-                                  className="h-full bg-green-500 w-1/2"
+                                  className="h-full bg-beeyield-green w-1/2"
                                 />
                               </div>
                             ))}
@@ -785,16 +795,16 @@ const Traceability = () => {
                         </div>
 
                         {/* Corner Accents */}
-                        <div className="absolute top-6 left-6 w-6 h-6 border-t-2 border-l-2 border-amber-500/30 rounded-tl-xl"></div>
-                        <div className="absolute top-6 right-6 w-6 h-6 border-t-2 border-r-2 border-amber-500/30 rounded-tr-xl"></div>
-                        <div className="absolute bottom-6 left-6 w-6 h-6 border-b-2 border-l-2 border-amber-500/30 rounded-bl-xl"></div>
-                        <div className="absolute bottom-6 right-6 w-6 h-6 border-b-2 border-r-2 border-amber-500/30 rounded-br-xl"></div>
+                        <div className="absolute top-6 left-6 w-6 h-6 border-t-2 border-l-2 border-amber-500/50 rounded-tl-xl"></div>
+                        <div className="absolute top-6 right-6 w-6 h-6 border-t-2 border-r-2 border-amber-500/50 rounded-tr-xl"></div>
+                        <div className="absolute bottom-6 left-6 w-6 h-6 border-b-2 border-l-2 border-amber-500/50 rounded-bl-xl"></div>
+                        <div className="absolute bottom-6 right-6 w-6 h-6 border-b-2 border-r-2 border-amber-500/50 rounded-br-xl"></div>
                       </div>
                     </div>
 
                     <div className="space-y-4">
-                      <h3 className="text-3xl font-bold tracking-tight text-white italic">Verifying</h3>
-                      <p className="text-neutral-300 font-bold text-xs">
+                      <h3 className="text-3xl font-bold tracking-tight text-neutral-900">Verifying</h3>
+                      <p className="text-neutral-600 font-bold text-xs">
                         Checking this batch
                       </p>
 
@@ -914,7 +924,7 @@ const Traceability = () => {
                         Today, our operations span thriving Kenyan apiary networks adhering to our radical commitment: we harvest only surplus honey, leaving ample nourishment in every hive for colony health and vitality.
                       </p>
                       <p className="text-neutral-600 font-normal">
-                        Our apiculture and engineering teams pair traditional beekeeping stewardship with in-hive sensor intelligence — ensuring end-to-end transparency, protecting the African honeybee, and safeguarding biodiversity across Kenya.
+                        Our apiculture and engineering teams pair traditional beekeeping stewardship with in-hive sensor intelligence, supporting end-to-end transparency, African honeybee protection, and biodiversity across Kenya.
                       </p>
                     </div>
 
@@ -1055,13 +1065,13 @@ const Traceability = () => {
                               <div>
                                 <p className="text-xs font-bold text-slate-400">Selected Hives</p>
                                 <p className="text-lg font-bold text-[#1A1A1A]">
-                                  <span className="text-[#1B9157]">{textOrMissing(traceData?.impact_stats?.harvested_hives, "—")}</span> <span className="text-slate-400 text-sm">/ {textOrMissing(traceData?.impact_stats?.hive_count?.replace(/\D/g, ''), "—")}</span>
+                                  <span className="text-[#1B9157]">{textOrMissing(traceData?.impact_stats?.harvested_hives, "N/A")}</span> <span className="text-slate-400 text-sm">/ {textOrMissing(traceData?.impact_stats?.hive_count?.replace(/\D/g, ''), "N/A")}</span>
                                 </p>
                               </div>
                               <div>
                                 <p className="text-xs font-bold text-slate-400">Total Harvest</p>
                                 <p className="text-lg font-bold text-[#1A1A1A]">
-                                  {textOrMissing(traceData?.impact_stats?.total_honey_kg, "—")} kg
+                                  {textOrMissing(traceData?.impact_stats?.total_honey_kg, "N/A")} kg
                                 </p>
                               </div>
                               <div className="col-span-2 md:col-span-1 border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
@@ -1552,7 +1562,7 @@ const Traceability = () => {
 
 
                     <div className="space-y-12 relative px-4 sm:px-12">
-                      {/* The Golden Thread - High Fidelity Animated Line */}
+                      {/* The Golden Thread: Animated Line */}
                       <div className="absolute left-[4rem] sm:left-[6rem] top-4 bottom-4 w-1 bg-neutral-100 overflow-hidden rounded-full">
                         <motion.div
                           className="absolute inset-0 bg-gradient-to-b from-transparent via-beeyield-gold to-transparent opacity-80"
@@ -1599,7 +1609,7 @@ const Traceability = () => {
                         </div>
                       )}
 
-                      {/* 2. Flora Step - Connecting the Thread to Botanical Origin */}
+                      {/* 2. Flora Step: Connecting the Thread to Botanical Origin */}
                       <div className="flex gap-8 sm:gap-14 group relative">
                         <div className="relative z-10 shrink-0">
                           <motion.div
@@ -1774,7 +1784,7 @@ const Traceability = () => {
             </h2>
             <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-6 rounded-full" />
             <p className="text-base sm:text-lg text-neutral-600 leading-relaxed max-w-3xl mx-auto font-medium">
-              Honey is one of the most adulterated food products in the world. When you scan your 2026 BeeYield jar above, see what is broken in conventional honey supply chains—and how BeeYield connects every batch directly to real dashboard records.
+              Honey is one of the most adulterated food products in the world. When you scan your 2026 BeeYield jar above, see what is broken in conventional honey supply chains and how BeeYield connects every batch directly to real dashboard records.
             </p>
           </div>
 
@@ -1790,12 +1800,12 @@ const Traceability = () => {
                   Adulterated Honey &amp; Blind Supply Chains
                 </h3>
                 <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
-                  European Commission &ldquo;From the Hives&rdquo; testing found nearly 46% of imported honey samples suspected of syrup dilution or origin laundering—undercutting honest Kenyan beekeepers and misleading families.
+                  European Commission &ldquo;From the Hives&rdquo; testing found nearly 46% of imported honey samples suspected of syrup dilution or origin laundering, undercutting honest Kenyan beekeepers and misleading families.
                 </p>
                 <div className="space-y-3 mb-6">
                   {[
                     "Dilution with cheap corn, rice, and beet syrups disguised as pure honey",
-                    "Unknown farm origin—no link to the actual apiary, hive, or beekeeper",
+                    "Unknown farm origin with no link to the actual apiary, hive, or beekeeper",
                     "High-heat processing and ultrafiltration stripping raw enzymes and pollen",
                     "Zero visibility into colony health, forage sources, or ethical harvesting",
                   ].map((risk, i) => (
@@ -1824,14 +1834,14 @@ const Traceability = () => {
                   Real Dashboard Data Linked to Every 2026 Jar
                 </h3>
                 <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
-                  <strong className="text-neutral-900 font-bold">BeeYield Verify</strong> ties every 2026 60 kg season batch (30 batches × 2.0 kg) directly to our live BeeYield Dashboard—so you inspect real apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes, and colony health records.
+                  <strong className="text-neutral-900 font-bold">BeeYield Verify</strong> ties every 2026 60 kg season batch (30 batches × 2.0 kg) directly to our live BeeYield Dashboard so you inspect real apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes, and colony health records.
                 </p>
                 <div className="space-y-3 mb-6">
                   {[
                     "Strictly 2026 60 kg verified reserve (30 individual 2.0 kg batches, KIB-001 to KIB-030)",
                     "Direct BeeYield Dashboard sync: daily temperature averages, humidity, weight changes & inspections",
                     "Cold-extracted below 35 °C with 50% honey left in every hive for bee nutrition",
-                    "Per-batch downloadable 3-page PDF certificate showing only real available records—zero made-up data",
+                    "Per-batch downloadable 3-page PDF certificate showing only real available records and zero made-up data",
                   ].map((feature, i) => (
                     <div key={i} className="flex items-start gap-3">
                       <div className="h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
@@ -1864,7 +1874,7 @@ const Traceability = () => {
             </h2>
             <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-8 rounded-full" />
             <p className="text-lg sm:text-xl text-neutral-700 leading-relaxed max-w-3xl mx-auto font-medium">
-              We keep a clear record at each step—from the bee box to the bottle—so you always know who made your honey and where it came from.
+              We keep a clear record at each step, from the bee box to the bottle, so you always know who made your honey and where it came from.
             </p>
           </div>
 
@@ -1944,7 +1954,7 @@ const Traceability = () => {
                 </p>
               </div>
               <div className="p-4 bg-amber-50/60 rounded-2xl border border-amber-200/50 text-xs font-semibold text-amber-900">
-                Pinpoint root-cause issues down to the village apiary within minutes — avoiding massive product recalls and isolating risk before batch blending.
+                Pinpoint root-cause issues down to the village apiary within minutes, avoiding massive product recalls and isolating risk before batch blending.
               </div>
             </div>
 
@@ -1986,7 +1996,7 @@ const Traceability = () => {
             </h2>
             <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-8 rounded-full" />
             <p className="text-lg sm:text-xl text-neutral-600 leading-relaxed max-w-3xl mx-auto font-medium">
-              BeeYield Trace gives you complete peace of mind. With data available 24/7, you can follow your honey at every step—from the farm apiary to healthy hive checks and clean glass bottling.
+              BeeYield Trace gives you complete peace of mind. With data available 24/7, you can follow your honey at every step, from the farm apiary to healthy hive checks and clean glass bottling.
             </p>
           </div>
 
@@ -2088,10 +2098,10 @@ const Traceability = () => {
                   key={tab.id}
                   onClick={() => setSelectedStakeholder(tab.id as any)}
                   className={cn(
-                    "px-5 py-2 rounded-full text-xs font-bold transition-all shadow-sm",
+                    "px-5 py-2.5 rounded-full text-xs font-bold transition-all shadow-sm border",
                     selectedStakeholder === tab.id
-                      ? "bg-neutral-900 text-white shadow-md scale-105"
-                      : "bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200"
+                      ? "bg-beeyield-green text-white border-beeyield-green shadow-md"
+                      : "bg-white hover:bg-emerald-50 text-neutral-700 border-neutral-200"
                   )}
                 >
                   {tab.label}
@@ -2222,59 +2232,14 @@ const Traceability = () => {
         </div>
       </section>
 
-      {/* ─── FAQ & SEO STRUCTURED KNOWLEDGE ─── */}
-      <section className="py-24 bg-[#FAF9F5] relative overflow-hidden border-b border-neutral-100">
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-4xl mx-auto text-center mb-16">
-            <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full mb-6 inline-flex items-center gap-2">
-              <HelpCircle className="h-3.5 w-3.5 text-amber-600" />
-              Frequently Asked Questions
-            </Badge>
-            <h2 className="text-3xl sm:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
-              Honey Traceability & <span className="text-beeyield-green">Authenticity FAQs</span>
-            </h2>
-            <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-8 rounded-full" />
-            <p className="text-lg sm:text-xl text-neutral-600 leading-relaxed max-w-3xl mx-auto font-medium">
-              Key insights into implementing one-step-forward / one-step-backward systems, isolating batch issues, and combating food fraud.
-            </p>
-          </div>
-
-          <div className="max-w-4xl mx-auto space-y-4">
-            {honeyTraceabilityFaqs.map((faq, index) => {
-              const isOpen = openFaq === index;
-              return (
-                <div
-                  key={index}
-                  className="bg-white rounded-3xl border border-neutral-200/80 overflow-hidden shadow-sm transition-all"
-                >
-                  <button
-                    onClick={() => setOpenFaq(isOpen ? null : index)}
-                    className="w-full p-6 sm:p-8 text-left flex items-center justify-between gap-4 focus:outline-none"
-                  >
-                    <span className="text-lg font-bold text-neutral-900">{faq.q}</span>
-                    <div className={cn(
-                      "h-8 w-8 rounded-full bg-neutral-100 flex items-center justify-center shrink-0 transition-transform duration-300",
-                      isOpen && "rotate-180 bg-beeyield-green/10 text-beeyield-green"
-                    )}>
-                      <ChevronDown className="h-4 w-4" />
-                    </div>
-                  </button>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="px-6 pb-6 sm:px-8 sm:pb-8 pt-0 text-neutral-600 leading-relaxed font-medium text-sm sm:text-base border-t border-neutral-100"
-                    >
-                      {faq.a}
-                    </motion.div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* FAQ & SEO STRUCTURED KNOWLEDGE */}
+      <PageFaqSection
+        id="faq"
+        heading="Honey Traceability & Authenticity FAQs"
+        subheading="Key details on batch tracking, isolating quality issues, QR certificates, and protecting honest beekeepers."
+        faqs={honeyTraceabilityFaqs}
+        className="bg-[#FAF9F5] border-y border-neutral-100 py-16 sm:py-24"
+      />
 
       {/* ─── TECHNICAL FIELD FEATURES ─── */}
       <section className="py-24 bg-white relative overflow-hidden border-b border-neutral-100">
@@ -2286,7 +2251,7 @@ const Traceability = () => {
             </h2>
             <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
             <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              BeeYield's verified operations platform captures real harvest data where it happens — with verified farm origins, simple logging, and clear quality records for every jar.
+              BeeYield's verified operations platform captures real harvest data where it happens, with verified farm origins, simple logging, and clear quality records for every jar.
             </p>
           </div>
 
@@ -2341,7 +2306,7 @@ const Traceability = () => {
               >
                 <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green relative">
                   <item.icon className="h-7 w-7" />
-                  <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-neutral-900 text-white text-xs font-bold flex items-center justify-center shadow-md">
+                  <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-beeyield-green text-white text-xs font-bold flex items-center justify-center shadow-md">
                     {item.step}
                   </div>
                 </div>
@@ -2365,7 +2330,7 @@ const Traceability = () => {
             <p className="text-lg text-neutral-600 leading-relaxed mb-12 max-w-2xl mx-auto">
               Enjoy honest honey with verified farm records, wild flower origins, and total transparency from hive to table.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3.5 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button
                 type="button"
                 size="lg"
@@ -2374,7 +2339,7 @@ const Traceability = () => {
                   traceSection?.scrollIntoView({ behavior: "smooth" });
                   traceSection?.focus();
                 }}
-                className="shadow-xl shadow-beeyield-green/25"
+                className="h-12 w-full sm:w-auto sm:min-w-[220px] shadow-xl shadow-beeyield-green/25"
               >
                 <Search className="h-4 w-4" />
                 Trace a Batch Now
@@ -2384,7 +2349,7 @@ const Traceability = () => {
                 size="lg"
                 variant="outline"
                 onClick={() => navigate("/beeyield-dashboard")}
-                className="border-beeyield-green/30 bg-white/85 text-neutral-900 hover:bg-white hover:border-beeyield-green"
+                className="h-12 w-full sm:w-auto sm:min-w-[220px] border-beeyield-green/30 bg-white/95 text-neutral-900 hover:bg-white hover:border-beeyield-green"
               >
                 Explore BeeYield Dashboard
               </Button>

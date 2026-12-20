@@ -43,20 +43,20 @@ const FeatureShowcaseSection = () => {
     const current = SHOWCASE_SLIDES[activeSlide];
 
     return (
-        <section className="py-32 bg-white relative overflow-hidden">
+        <section className="py-16 sm:py-24 lg:py-32 bg-white relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-100 to-transparent" />
-            <div className="container mx-auto px-4">
-                <div className="text-center max-w-3xl mx-auto mb-20">
-                    <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-xs rounded-full">
+            <div className="container mx-auto px-4 sm:px-6">
+                <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-20">
+                    <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                         BeeYield PLIP Platform
                     </Badge>
                     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
                         Gain time before the <span className="text-beeyield-green">swarm takes it away.</span>
                     </h2>
-                    <p className="text-lg text-muted-foreground leading-relaxed">
-                        Catch swarm signs, weak colonies, and weather delays early—without opening every box every day. BeeYield Dashboard and PLIP hive scales save hours of field travel and keep your colonies safe all season.
+                    <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                        Catch swarm signs, weak colonies, and weather delays early without opening every box every day. BeeYield Dashboard and PLIP hive scales save hours of field travel and keep your colonies safe all season.
                     </p>
-                    <p className="text-lg text-neutral-900 font-semibold mt-4">
+                    <p className="text-base sm:text-lg text-neutral-900 font-semibold mt-4">
                         Simple, live field visibility so you act before a colony fails.
                     </p>
                 </div>
@@ -199,7 +199,7 @@ const PAGE_FAQS = [
     },
     {
         question: "What does the BeeYield PLIP device measure?",
-        answer: "PLIP is BeeYield's cellular hive scale with 0.1 kg weight resolution, internal temperature and humidity, hive acoustics, and GPS—sending live data automatically to the BeeYield Dashboard."
+        answer: "PLIP is BeeYield's cellular hive scale with 0.1 kg weight resolution, internal temperature and humidity, hive acoustics, and GPS. It sends live data automatically to the BeeYield Dashboard."
     },
     {
         question: "How do coverage maps and weather-adjusted bloom tracking help eliminate cold spots?",
@@ -207,7 +207,23 @@ const PAGE_FAQS = [
     },
     {
         question: "Where is BeeYield's In-Land Pollination Platform available?",
-        answer: "BeeYield operates out of Kibwezi in Makueni County, Kenya, supporting 140+ hives across 105+ acres with 21 live IoT units and measurable 9–18% yield lifts on partner orchards."
+        answer: "BeeYield operates out of Kibwezi in Makueni County, Kenya, supporting 140+ hives across 105+ acres with 21 live IoT units (20 Apisense VitalSensors and 1 PLIP station with 2 scales) and measurable 9 to 18% yield lifts on partner mango orchards."
+    },
+    {
+        question: "How does PLIP distinguish bee flight sounds from farm machinery or wind?",
+        answer: "PLIP captures acoustic signatures up to 3 kHz and runs spectral frequency filtering (FFT) to separate honey bee wingbeat patterns from background tractor engines, voices, and wind gusts."
+    },
+    {
+        question: "How is the PLIP device powered in remote orchards without grid electricity?",
+        answer: "Each unit runs on two 18650 lithium cells paired with solar MPPT charging, providing up to 5 months of battery autonomy in off-grid East African field conditions."
+    },
+    {
+        question: "What connectivity does PLIP use to upload data?",
+        answer: "PLIP includes a built-in LTE Cat-M1 / NB-IoT cellular modem designed for low-power agricultural sites, automatically syncing weight, microclimate, acoustic, and GPS telemetry to the BeeYield Dashboard."
+    },
+    {
+        question: "How can I request a PLIP demonstration on my orchard?",
+        answer: "Complete the inquiry form on this page or email info@beeyield.com with your farm location, crop type, and acreage. Our team will follow up to plan sensor placement and bloom coverage tracking."
     }
 ];
 
@@ -233,7 +249,7 @@ const InLandPollination = () => {
         },
         {
             title: "BeeYield Dashboard",
-            description: "All key data — visits per minute, forage rates, synchronized bloom, and coverage density — processed and displayed for complete in-land accountability.",
+            description: "All key data, including visits per minute, forage rates, synchronized bloom, and coverage density, processed and displayed for complete in-land accountability.",
             icon: <LayoutDashboard className="h-7 w-7" />,
         },
     ];
@@ -242,7 +258,7 @@ const InLandPollination = () => {
         {
             feature: "Per-Flower Bee Visits",
             technology: "Acoustic sensors count individual bee visits at collection points across the field.",
-            benefit: "Exact pollination efficacy measurement — not estimates, but real visit counts.",
+            benefit: "Exact pollination efficacy measurement based on real visit counts instead of estimates.",
             icon: <Activity className="h-5 w-5" />,
         },
         {
@@ -266,13 +282,13 @@ const InLandPollination = () => {
         {
             feature: "Battery & Solar Status",
             technology: "Device battery level and solar charging status monitored continuously for proactive maintenance.",
-            benefit: "Plan logistics and maintenance proactively — continuous operation with solar add-on.",
+            benefit: "Plan logistics and maintenance proactively with continuous operation via the solar add-on.",
             icon: <Zap className="h-5 w-5" />,
         },
     ];
 
     return (
-        <BeeYieldPageShell className="bg-background text-foreground">
+        <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO
                 title="In-Land Pollination Platform & Field Maps"
                 description="Track where bees fly across your farm, spot pollination cold spots early, and monitor hive weight and weather live with BeeYield's In-Land Pollination Platform."
@@ -302,37 +318,38 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           HERO SECTION
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
+            <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 <div className="absolute inset-0">
-                    <img src={BEEHUB_APIARY_HERO} alt="BeeYield PLIP devices deployed in lavender apiary" className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
+                    <img src={BEEHUB_APIARY_HERO} alt="BeeYield PLIP devices deployed in a flowering apiary for field pollination monitoring" className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/92 via-white/85 to-white/96" />
                 </div>
-                <div className="container mx-auto px-4 relative z-10">
+                <div className="container mx-auto px-4 sm:px-6 relative z-10">
                     <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
                         <motion.img
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             src={LOGO}
-                            alt="BeeYield Logo"
-                            className="h-24 md:h-36 w-auto mb-12 drop-shadow-2xl"
+                            alt="BeeYield precision pollination logo"
+                            className="h-16 sm:h-24 md:h-36 w-auto mb-8 sm:mb-12 drop-shadow-2xl"
                         />
-                        <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
+                        <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
                             In-Land Technology
                         </Badge>
                         <motion.h1
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.1 }}
-                            className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900"
+                            className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900"
                         >
                             Pollination Land <br />
                             <span className="text-beeyield-green">Insight Platform</span>
                         </motion.h1>
                         <motion.p
+                            data-aeo-summary="true"
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
-                            className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto"
+                            className="text-base sm:text-lg md:text-xl text-neutral-700 font-normal leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto"
                         >
                             PLIP delivers key in-land data on per-flower bee visits to evaluate pollination efficacy. See how many bees are actually pollinating your crop and get data in real time.
                         </motion.p>
@@ -340,11 +357,11 @@ const InLandPollination = () => {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.3 }}
-                            className="flex flex-col sm:flex-row gap-4 justify-center"
+                            className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center"
                         >
                             <Button
                                 size="lg"
-                                className="shadow-xl shadow-beeyield-green/25"
+                                className="h-12 w-full sm:w-auto sm:min-w-[220px] shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('in-land-form')?.scrollIntoView({ behavior: 'smooth' })}
                             >
                                 Book Pollination Service <ArrowRight className="h-4 w-4" />
@@ -352,7 +369,7 @@ const InLandPollination = () => {
                             <Button
                                 size="lg"
                                 variant="outline"
-                                className="border-neutral-200 text-neutral-900 hover:bg-neutral-50 shadow-sm"
+                                className="h-12 w-full sm:w-auto sm:min-w-[220px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50 shadow-sm"
                                 asChild
                             >
                                 <Link to="/precision-pollination"><Play className="h-4 w-4" /> View Hive Sensors</Link>
@@ -363,86 +380,83 @@ const InLandPollination = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-          WHAT IS PLIP — NARRATIVE + TIMOTHY NDUVA QUOTE
+          WHAT IS PLIP: NARRATIVE + TIMOTHY NDUVA QUOTE
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 lg:py-48 relative overflow-hidden bg-white">
+            <section className="py-16 sm:py-24 lg:py-32 relative overflow-hidden bg-white">
                 <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-100 to-transparent" />
-                <div className="container mx-auto px-4">
-                    <div className="grid lg:grid-cols-2 gap-24 items-center">
+                <div className="container mx-auto px-4 sm:px-6">
+                    <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
                         <motion.div
                             initial={{ opacity: 0, x: -30 }}
                             whileInView={{ opacity: 1, x: 0 }}
                             viewport={{ once: true }}
                             className="relative"
                         >
-                            <div className="relative rounded-2xl overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-900 group">
-                                <img
-                                    src={BEEHUB_DEPLOYED}
-                                    alt="BeeYield PLIP device deployed on active hive with bees"
-                                    className="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform"
-                                    style={{ transitionDuration: '2000ms' }}
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/20 to-transparent" />
-                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-neutral-950/80 backdrop-blur-2xl rounded-2xl border border-white/15 shadow-2xl">
-                                    <div className="flex items-center gap-3 mb-4">
+                            <figure className="rounded-2xl overflow-hidden shadow-lg border border-neutral-200 bg-white">
+                                <div className="aspect-[4/3] overflow-hidden bg-neutral-100 group">
+                                    <img
+                                        src={BEEHUB_DEPLOYED}
+                                        alt="BeeYield PLIP electronic hive scale deployed on an active Kenyan honey bee colony"
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                                    />
+                                </div>
+                                <figcaption className="p-5 sm:p-8 bg-[#F9F7F2] border-t border-neutral-200">
+                                    <div className="flex items-center gap-3 mb-3">
                                         <Quote className="w-5 h-5 text-beeyield-green shrink-0 fill-beeyield-green/20" />
                                         <div className="h-0.5 w-10 bg-beeyield-green" />
-                                        <span className="text-xs sm:text-xs font-bold uppercase tracking-wider text-beeyield-green">Timothy Nduva • Founder & CEO</span>
+                                        <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Timothy Nduva • Founder, Chief AI Officer &amp; CEO</span>
                                     </div>
-                                    <p className="text-white text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
+                                    <p className="text-neutral-900 text-base sm:text-lg font-bold leading-relaxed tracking-tight italic">
                                         “Pollination is mission-critical to fruit production, but it is still too often managed through assumption. Our goal is to make precision pollination scalable across crops and useful as a day-to-day production tool.”
                                     </p>
-                                    <div className="mt-4 flex items-center gap-3 pt-3 border-t border-white/10">
-                                        <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-9 h-9 rounded-full object-cover border-2 border-beeyield-green/40 shadow-sm" />
+                                    <div className="mt-4 flex items-center gap-3 pt-3 border-t border-neutral-200">
+                                        <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-10 h-10 rounded-full object-cover border-2 border-beeyield-green/40 shadow-sm shrink-0" />
                                         <div>
-                                            <div className="font-bold text-white text-sm flex items-center gap-2">
+                                            <div className="font-bold text-neutral-900 text-sm flex flex-wrap items-center gap-2">
                                                 Timothy Nduva
-                                                <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">Founder & CEO</span>
+                                                <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200">Founder, Chief AI Officer &amp; CEO</span>
                                             </div>
-                                            <div className="text-xs text-white/60">BeeYield Precision Pollination</div>
+                                            <div className="text-xs text-neutral-600">BeeYield Precision Pollination</div>
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-                            {/* Decorative corners */}
-                            <div className="absolute -top-6 -left-6 w-32 h-32 border-t-2 border-l-2 border-beeyield-green/20 rounded-tl-[3rem] -z-10" />
-                            <div className="absolute -bottom-6 -right-6 w-32 h-32 border-b-2 border-r-2 border-amber-400/20 rounded-br-[3rem] -z-10" />
+                                </figcaption>
+                            </figure>
                         </motion.div>
 
-                        <div className="space-y-12">
+                        <div className="space-y-8 sm:space-y-10">
                             <div>
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-xs">
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-xs">
                                     In-Land Solution
                                 </Badge>
-                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-8">
+                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
                                     PLIP. <br />
                                     <span className="text-beeyield-green">BeeYield's In-Land Solution</span>
                                 </h2>
-                                <p className="text-lg text-muted-foreground leading-relaxed mb-6">
+                                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mb-5">
                                     BeeYield's Pollination Land Insight Platform (PLIP) measures bee activity in crops. You see how many bees are <strong className="text-neutral-900">actually pollinating your crop</strong> and get data in real time so you can act on it.
                                 </p>
-                                <p className="text-lg text-muted-foreground leading-relaxed">
-                                    Accurate information about forage rates allows for real-time responses. You can see actual pollinator visits on the flower, efficiency of the pollination process, and data on synchronized bloom — <strong className="text-neutral-900">all in real-time</strong>.
+                                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                                    Accurate information about forage rates allows for real-time responses. You can see actual pollinator visits on the flower, efficiency of the pollination process, and data on synchronized bloom, <strong className="text-neutral-900">all in real-time</strong>.
                                 </p>
                             </div>
 
-                            <div className="grid gap-8 pt-6">
-                                <div className="flex items-start gap-6 group">
-                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-beeyield-green group-hover:border-beeyield-green transition-all shadow-sm">
+                            <div className="grid gap-6 pt-2">
+                                <div className="flex items-start gap-4 sm:gap-6 group">
+                                    <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-center group-hover:bg-beeyield-green group-hover:border-beeyield-green transition-all shadow-sm">
                                         <Signal className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">We Can Hear Bees!</h3>
-                                        <p className="text-neutral-600 font-normal leading-relaxed">Our outdoor sensor features custom analysis that can distinguish a bee's acoustic signature from a tractor engine on the same frequency.</p>
+                                        <h3 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight mb-1.5">We Can Hear Bees!</h3>
+                                        <p className="text-sm sm:text-base text-neutral-600 font-normal leading-relaxed">Our outdoor sensor features custom analysis that can distinguish a bee's acoustic signature from a tractor engine on the same frequency.</p>
                                     </div>
                                 </div>
-                                <div className="flex items-start gap-6 group">
-                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-amber-400 group-hover:border-amber-400 transition-all shadow-sm">
-                                        <Map className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
+                                <div className="flex items-start gap-4 sm:gap-6 group">
+                                    <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-center group-hover:bg-amber-400 group-hover:border-amber-400 transition-all shadow-sm">
+                                        <Map className="w-6 h-6 text-amber-600 group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Visibility Into Every Land</h3>
-                                        <p className="text-neutral-600 font-normal leading-relaxed">See actual pollinator visits on the flower, pollination efficiency, and synchronized bloom occurrence — all from the PLIP dashboard.</p>
+                                        <h3 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight mb-1.5">Visibility Into Every Land</h3>
+                                        <p className="text-sm sm:text-base text-neutral-600 font-normal leading-relaxed">See actual pollinator visits on the flower, pollination efficiency, and synchronized bloom occurrence right from the PLIP dashboard.</p>
                                     </div>
                                 </div>
                             </div>
@@ -456,10 +470,10 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           HOW IT WORKS GRID + PRODUCT SHOWCASE
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
+            <section className="py-16 sm:py-24 lg:py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
-                <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-24">
+                <div className="container mx-auto px-4 sm:px-6 relative z-10">
+                    <div className="text-center mb-14 sm:mb-20">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Core Technology
                         </Badge>
@@ -470,40 +484,40 @@ const InLandPollination = () => {
                         </p>
                     </div>
 
-                    {/* Product showcase grid — Queen detail + Sense unit */}
-                    <div className="grid md:grid-cols-2 gap-8 mb-20 max-w-4xl mx-auto">
-                        <motion.div
+                    {/* Product showcase grid: Queen detail + Sense unit */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 mb-14 sm:mb-20 max-w-4xl mx-auto">
+                        <motion.figure
                             initial={{ opacity: 0, y: 20 }}
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
-                            className="rounded-2xl overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
+                            className="rounded-2xl overflow-hidden border border-neutral-200 shadow-sm bg-white group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
-                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeYield PLIP device with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeYield PLIP electronic hive scale with sensors, solar MPPT module, and weatherproof cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                             </div>
-                            <div className="p-6 bg-white">
+                            <figcaption className="p-5 sm:p-6 bg-white border-t border-neutral-100">
                                 <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[11px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield PLIP Device</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">Smart hive scale with LTE Cat-M1 / NB-IoT modem, 2×18650 batteries with solar MPPT charging, and up to 5 months autonomy.</p>
-                            </div>
-                        </motion.div>
-                        <motion.div
+                                <p className="text-sm text-neutral-600 font-medium leading-relaxed">Smart hive scale with LTE Cat-M1 / NB-IoT modem, 2×18650 batteries with solar MPPT charging, and up to 5 months autonomy.</p>
+                            </figcaption>
+                        </motion.figure>
+                        <motion.figure
                             initial={{ opacity: 0, y: 20 }}
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: 0.1 }}
-                            className="rounded-2xl overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
+                            className="rounded-2xl overflow-hidden border border-neutral-200 shadow-sm bg-white group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
-                                <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700 p-6 bg-neutral-50" />
+                                <img src={BEEHUB_SENSE_UNIT} alt="BeeYield Sense expansion sensor module for extra temperature and humidity monitoring" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700 p-6 bg-neutral-50" />
                             </div>
-                            <div className="p-6 bg-white">
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[11px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">Upcoming BeeYield expansion module with extra T/RH sensors, industrial inputs, and flexible field add-ons.</p>
-                            </div>
-                        </motion.div>
+                            <figcaption className="p-5 sm:p-6 bg-white border-t border-neutral-100">
+                                <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 text-[11px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
+                                <p className="text-sm text-neutral-600 font-medium leading-relaxed">Upcoming BeeYield expansion module with extra T/RH sensors, industrial inputs, and flexible field add-ons.</p>
+                            </figcaption>
+                        </motion.figure>
                     </div>
 
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
                         {howItWorks.map((item, index) => (
                             <motion.div
                                 key={index}
@@ -511,17 +525,17 @@ const InLandPollination = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="bg-white p-12 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
+                                className="bg-white p-5 sm:p-8 rounded-2xl border border-neutral-200/80 shadow-sm hover:shadow-md hover:border-beeyield-green/30 transition-all duration-500 group"
                             >
-                                <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
+                                <div className="mb-6 inline-flex items-center justify-center p-4 bg-neutral-50 rounded-2xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                                     {item.icon}
                                 </div>
-                                <h3 className="text-xl font-bold text-neutral-900 mb-5 tracking-tight">{item.title}</h3>
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900 mb-3 tracking-tight">{item.title}</h3>
                                 <p className="text-sm text-muted-foreground leading-relaxed">
                                     {item.description}
                                 </p>
                             </motion.div>
-                        ))/* End of map */}
+                        ))}
                     </div>
                 </div>
             </section>
@@ -589,8 +603,8 @@ const InLandPollination = () => {
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
                             Easy-to-Read <span className="text-beeyield-green">Dashboards</span>
                         </h2>
-                        <p className="text-lg text-muted-foreground leading-relaxed">
-                            Real-time Open-Meteo microclimate tracking, flight-window analytics, hourly weather curves, and verified apiary ledger yields &mdash; structured into clear, readable dashboards for growers and beekeepers.
+                        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                            Real-time Open-Meteo microclimate tracking, flight-window analytics, hourly weather curves, and verified apiary ledger yields, structured into clear, readable dashboards for growers and beekeepers.
                         </p>
                     </div>
 
@@ -697,17 +711,17 @@ const InLandPollination = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-          BEEHUB FEATURE SHOWCASE — "Gain time before the swarm"
+          BEEHUB FEATURE SHOWCASE: "Gain time before the swarm"
       ═══════════════════════════════════════════════════════════════ */}
             <FeatureShowcaseSection />
 
             {/* ═══════════════════════════════════════════════════════════════
           CONTACT FORM
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50 relative overflow-hidden" id="in-land-form">
+            <section className="py-16 sm:py-24 lg:py-32 bg-neutral-50 relative overflow-hidden" id="in-land-form">
                 <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-200 to-transparent" />
-                <div className="container mx-auto px-4">
-                    <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
+                <div className="container mx-auto px-4 sm:px-6">
+                    <div className="max-w-2xl mx-auto bg-white p-5 sm:p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
                         <PollinationContactForm
                             type="in_land"
                             title="Try BeeYield In-Land in your fields"
@@ -781,23 +795,23 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           CUSTOMER SUCCESS
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-24 bg-white relative overflow-hidden line-bottom border-y border-neutral-100">
-                <div className="container mx-auto px-4 max-w-4xl text-center">
+            <section className="py-16 sm:py-24 bg-white relative overflow-hidden line-bottom border-y border-neutral-100">
+                <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center">
                     <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-8">
                         We Don’t Succeed <span className="text-beeyield-green">Unless You Succeed</span>
                     </h2>
                     <img
                         src={TIMOTHY_PHOTO}
-                        alt="Nduva, Head of Customer Success"
+                        alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield"
                         className="w-28 h-28 rounded-full object-cover mx-auto mb-6 border-4 border-beeyield-green/30 shadow-lg"
                     />
-                    <p className="text-lg text-muted-foreground leading-relaxed mb-8">
-                        We want our partnership with you to be as smooth and stress free as possible. Meet Nduva, Head of Customer Success; her team is ready to provide you with all the help you need, from onboarding, to making sure all your contract paperwork is buttoned up.
+                    <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mb-8">
+                        We want our partnership with you to be as smooth and stress free as possible. Meet Timothy Nduva, Founder, Chief AI Officer &amp; CEO; his team is ready to provide you with all the help you need, from onboarding to making sure all your contract paperwork is buttoned up.
                     </p>
-                    <p className="text-lg text-neutral-900 font-semibold mb-8">
+                    <p className="text-base sm:text-lg text-neutral-900 font-semibold mb-8">
                         Get in touch for any reason at all: <a href="mailto:info@beeyield.com" className="text-beeyield-green hover:underline">info@beeyield.com</a>
                     </p>
-                    <p className="text-base text-muted-foreground leading-relaxed border-t border-neutral-100 pt-8">
+                    <p className="text-sm sm:text-base text-muted-foreground leading-relaxed border-t border-neutral-100 pt-8">
                         With PLIP you can compare the impact of pollination activity among different genetic strains of the same varietal, filter by different production practices and treatments, and track and correlate output rates, quality levels and germination rates.
                     </p>
                 </div>
@@ -806,21 +820,21 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           FINAL CTA
       ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-24 lg:py-32 bg-gradient-to-b from-[#f0f7f0] to-[#e8f4e8] text-center relative overflow-hidden border-t border-emerald-100">
+            <section className="py-16 sm:py-24 lg:py-32 bg-gradient-to-b from-[#f0f7f0] to-[#e8f4e8] text-center relative overflow-hidden border-t border-emerald-100">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-10 pointer-events-none" />
-                <div className="container mx-auto px-4 max-w-3xl relative z-10">
+                <div className="container mx-auto px-4 sm:px-6 max-w-3xl relative z-10">
                     <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-xs rounded-full">
                         Ready to Transform Your Land?
                     </Badge>
-                    <h2 className="text-4xl lg:text-5xl font-bold mb-8 text-neutral-900 tracking-tight">Ready to get more from your land?</h2>
-                    <p className="text-xl text-neutral-600 mb-12 font-medium max-w-xl mx-auto leading-relaxed">
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-6 sm:mb-8 text-neutral-900 tracking-tight">Ready to get more from your land?</h2>
+                    <p className="text-base sm:text-xl text-neutral-600 mb-10 sm:mb-12 font-medium max-w-xl mx-auto leading-relaxed">
                         Start getting actionable data on your pollination efficacy today. Fill in some basic information and we'll be in touch shortly.
                     </p>
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                        <Button size="lg" className="shadow-xl shadow-beeyield-green/25" asChild>
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center w-full sm:w-auto">
+                        <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[220px] shadow-xl shadow-beeyield-green/25" asChild>
                             <Link to="/contact">Contact Us Today <ArrowRight className="h-4 w-4" /></Link>
                         </Button>
-                        <Button size="lg" variant="outline" className="border-beeyield-green/30 bg-white/85 text-neutral-900 hover:bg-white hover:border-beeyield-green" asChild>
+                        <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[220px] border-beeyield-green/30 bg-white text-neutral-900 hover:bg-white hover:border-beeyield-green" asChild>
                             <Link to="/precision-pollination">Explore In-Hive Solution <ChevronRight className="h-4 w-4" /></Link>
                         </Button>
                     </div>

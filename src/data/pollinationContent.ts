@@ -51,7 +51,7 @@ export const SHOWCASE_SLIDES: ShowcaseSlide[] = [
     image: '/images/dashboard/dashboard-apiary-tasks.png',
     title: 'Apiary Field Operations & Task Scheduling',
     description:
-      'Streamlined field task management allowing apiary operators to schedule colony feeding, mite treatments, super box rotations, and routine yard workflows with real-time priority tracking.',
+      'Organized field task management allowing apiary operators to schedule colony feeding, mite treatments, super box rotations, and routine yard workflows with real-time priority tracking.',
   },
   {
     image: '/images/dashboard/dashboard-commerce-integrations.png',
@@ -121,7 +121,7 @@ export const HOW_IT_WORKS: HowItWorksItem[] = [
   {
     title: 'Dashboard Visibility',
     description:
-      'All key metrics — hive weight, sound spectrum/FFT, GPS location, battery level, and solar charging status — processed and displayed for complete accountability.',
+      'All key metrics, including hive weight, sound spectrum/FFT, GPS location, battery level, and solar charging status, processed and displayed for complete accountability.',
     icon: LayoutDashboard,
   },
 ];
@@ -196,7 +196,7 @@ export const ADVANTAGE_TABLE: AdvantageRow[] = [
   {
     feature: 'Battery & Solar Status',
     technology: 'Device battery level and solar charging status monitored continuously for proactive maintenance.',
-    benefit: 'Plan logistics and maintenance proactively — continuous operation with solar add-on.',
+    benefit: 'Plan logistics and maintenance proactively, with continuous operation through the solar add-on.',
     icon: Activity,
   },
 ];
@@ -204,11 +204,11 @@ export const ADVANTAGE_TABLE: AdvantageRow[] = [
 /* ── AI Capabilities List ──────────────────────────────────────── */
 
 export const AI_CAPABILITIES: string[] = [
-  'Precision Calculation — accurate frames-per-acre modeling based on hive data',
-  'Financial Prudence — pay for actual pollination power, not just boxes',
-  'Accountability — rapid deployment and replacement of non-performing hives',
-  'Interactive Reporting — easy-to-understand metrics for drop points and activity',
-  'Complete Transparency — insight from the day bees are delivered until removal',
+  'Precision Calculation: accurate frames-per-acre modeling based on hive data',
+  'Financial Prudence: pay for actual pollination power rather than empty boxes',
+  'Accountability: rapid deployment and replacement of non-performing hives',
+  'Interactive Reporting: easy-to-understand metrics for drop points and activity',
+  'Complete Transparency: insight from the day bees are delivered until removal',
 ];
 
 /* ── BeeHUB Product Image Paths (Authentic Devices, Hives & Bees Only) ────────── */
@@ -284,7 +284,7 @@ export const IN_HIVE_FIELD_SLIDES: InHiveFieldSlide[] = [
     title: 'Early Disease & Pathogen Defense',
     subtitle: 'Gas & VOC monitoring for Foulbrood, Varroa, and Nosema',
     badge: 'Pathogen Defense',
-    description: 'Continuous chemical signatures detect microbial decay and pathogen presence up to 2-3 weeks before visual symptoms manifest.',
+    description: 'Continuous chemical signatures detect microbial decay and pathogen presence up to 2 to 3 weeks before visual symptoms manifest.',
   },
   {
     image: '/images/pollination/hive-comb-inspection-8.png',

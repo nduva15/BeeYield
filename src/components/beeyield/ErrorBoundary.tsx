@@ -1,10 +1,52 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 
+const CHUNK_RELOAD_KEY = "beeyield_chunk_reload_at";
+const CHUNK_RELOAD_COOLDOWN_MS = 10_000;
+
+const CHUNK_ERROR_PATTERNS = [
+  "dynamically imported module",
+  "importing a module script failed",
+  "loading chunk",
+  "loading css chunk",
+  "chunkloaderror",
+  "failed to fetch",
+  "mime type",
+  "module script",
+];
+
+export function isChunkLoadError(error?: unknown): boolean {
+  const msg = String(error instanceof Error ? error.message : error ?? "").toLowerCase();
+  const name = error instanceof Error ? error.name.toLowerCase() : "";
+  return CHUNK_ERROR_PATTERNS.some((pat) => msg.includes(pat) || name.includes(pat));
+}
+
+export function triggerFreshChunkReload(tabHint?: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const now = Date.now();
+    const last = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+    if (now - last < CHUNK_RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+    const nextUrl = new URL(window.location.href);
+    if (tabHint) {
+      nextUrl.searchParams.set("tab", tabHint);
+    }
+    nextUrl.searchParams.set("_v", String(now));
+    window.location.replace(nextUrl.toString());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
   resetKey?: string | number;
+  onReset?: () => void;
 }
 
 interface State {
@@ -28,8 +70,19 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    if (isChunkLoadError(error) && triggerFreshChunkReload()) {
+      return;
+    }
     console.error("Uncaught error in dashboard component:", error, errorInfo);
   }
+
+  private handleTryAgain = () => {
+    if (isChunkLoadError(this.state.error) && triggerFreshChunkReload()) {
+      return;
+    }
+    this.props.onReset?.();
+    this.setState({ hasError: false, error: undefined });
+  };
 
   public render() {
     if (this.state.hasError) {
@@ -44,14 +97,16 @@ class ErrorBoundary extends Component<Props, State> {
           </p>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => this.setState({ hasError: false, error: undefined })}
-              className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg text-sm font-medium transition-all"
+              type="button"
+              onClick={this.handleTryAgain}
+              className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg text-sm font-medium transition-colors"
             >
               Try Again
             </button>
             <button
+              type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-primary text-primary-foreground hover:opacity-90 rounded-lg text-sm font-medium transition-all"
+              className="px-4 py-2 bg-primary text-primary-foreground hover:opacity-90 rounded-lg text-sm font-medium transition-opacity"
             >
               Reload Page
             </button>

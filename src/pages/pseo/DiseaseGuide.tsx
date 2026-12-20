@@ -128,7 +128,7 @@ export default function DiseaseGuide() {
   };
 
   return (
-    <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900 min-h-screen">
+    <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900 min-h-screen overflow-x-clip">
       <SEO
         title={disease.title}
         description={disease.metaDescription}
@@ -142,14 +142,14 @@ export default function DiseaseGuide() {
 
       {/* Breadcrumbs bar */}
       <div className="border-b border-amber-200/60 bg-[#F9F7F2]/95">
-        <div className="container mx-auto max-w-5xl px-4 py-3">
+        <div className="container mx-auto max-w-5xl px-4 sm:px-6 py-3">
           <Breadcrumbs items={breadcrumbs} />
         </div>
       </div>
 
       {/* Hero Section */}
-      <header className="relative overflow-hidden border-b border-amber-200/60 bg-gradient-to-b from-amber-50/70 via-[#F9F7F2] to-[#F9F7F2]">
-        <div className="container mx-auto max-w-5xl px-4 py-10 sm:py-14">
+      <header className="relative overflow-x-clip border-b border-amber-200/60 bg-gradient-to-b from-amber-50/70 via-[#F9F7F2] to-[#F9F7F2]">
+        <div className="container mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14">
           <div className="flex flex-wrap items-center gap-2.5 mb-5">
             <Badge
               variant="outline"
@@ -177,10 +177,11 @@ export default function DiseaseGuide() {
             {disease.metaDescription}
           </p>
 
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-7 flex flex-col sm:flex-row gap-3">
             <Button
+              size="lg"
               asChild
-              className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full px-5"
+              className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white"
             >
               <a href="#ipm-protocol">
                 <ClipboardList className="h-4 w-4 mr-2" />
@@ -188,9 +189,10 @@ export default function DiseaseGuide() {
               </a>
             </Button>
             <Button
+              size="lg"
               asChild
               variant="outline"
-              className="border-amber-300 bg-white hover:bg-amber-50 text-neutral-900 rounded-full px-5"
+              className="w-full sm:w-auto sm:min-w-[200px] border-amber-300 bg-white hover:bg-amber-50 text-neutral-900"
             >
               <Link to="/diseases">
                 <ArrowLeft className="h-4 w-4 mr-2" />
@@ -201,11 +203,11 @@ export default function DiseaseGuide() {
         </div>
       </header>
 
-      <main className="container mx-auto max-w-5xl px-4 py-10 sm:py-14 space-y-12">
+      <main className="container mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
         {/* AEO Direct Answer */}
         <section
           aria-labelledby="aeo-direct-answer"
-          className="rounded-2xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-xs"
+          className="rounded-2xl border border-emerald-200 bg-white p-4 sm:p-8 shadow-xs"
         >
           <div className="flex items-center gap-2 text-emerald-800 text-xs font-semibold uppercase tracking-wider mb-2">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -267,11 +269,11 @@ export default function DiseaseGuide() {
                     >
                       <th
                         scope="row"
-                        className="py-4 px-5 text-sm font-semibold text-neutral-900 align-top whitespace-nowrap"
+                        className="py-4 px-4 sm:px-5 text-sm font-semibold text-neutral-900 align-top min-w-[130px]"
                       >
                         {row.label}
                       </th>
-                      <td className="py-4 px-5 text-sm sm:text-[15px] leading-relaxed text-neutral-700">
+                      <td className="py-4 px-4 sm:px-5 text-sm sm:text-[15px] leading-relaxed text-neutral-700">
                         {row.value}
                       </td>
                     </tr>
@@ -286,7 +288,7 @@ export default function DiseaseGuide() {
         <section
           id="ipm-protocol"
           aria-labelledby="ipm-protocol-heading"
-          className="rounded-2xl border border-amber-200/80 bg-white p-6 sm:p-8 shadow-xs"
+          className="rounded-2xl border border-amber-200/80 bg-white p-4 sm:p-8 shadow-xs"
         >
           <div className="flex items-center gap-2.5 mb-2">
             <ShieldCheck className="h-5 w-5 text-emerald-700" aria-hidden="true" />
@@ -323,41 +325,42 @@ export default function DiseaseGuide() {
         {/* Early IoT & AI Detection Card */}
         <section
           aria-labelledby="iot-detection-heading"
-          className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-900 to-emerald-950 p-6 sm:p-8 text-white shadow-sm"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-5 sm:p-8 text-neutral-900 shadow-xs"
         >
-          <div className="flex flex-wrap items-center gap-2 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-3">
+          <div className="flex flex-wrap items-center gap-2 text-emerald-800 text-xs font-semibold uppercase tracking-wider mb-3">
             <Radio className="h-4 w-4" aria-hidden="true" />
             Early IoT &amp; AI Detection
           </div>
           <h2
             id="iot-detection-heading"
-            className="text-2xl font-bold tracking-tight text-white"
+            className="text-2xl font-bold tracking-tight text-neutral-900"
           >
             How Apisense, BeeVision &amp; BeeSound Catch {disease.name} Early
           </h2>
-          <p className="mt-3 text-sm sm:text-base leading-relaxed text-emerald-50/90 max-w-3xl">
+          <p className="mt-3 text-sm sm:text-base leading-relaxed text-neutral-700 max-w-3xl">
             {disease.sensorSignature}
           </p>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5 text-emerald-50">
-              <Cpu className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div className="flex items-center gap-2 rounded-xl bg-white border border-emerald-200/80 px-3.5 py-2.5 text-neutral-900 shadow-2xs">
+              <Cpu className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
               <span>Apisense In-Hive Telemetry</span>
             </div>
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5 text-emerald-50">
-              <Activity className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-xl bg-white border border-emerald-200/80 px-3.5 py-2.5 text-neutral-900 shadow-2xs">
+              <Activity className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
               <span>BeeSound Acoustic AI</span>
             </div>
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2.5 text-emerald-50">
-              <CheckCircle2 className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-xl bg-white border border-emerald-200/80 px-3.5 py-2.5 text-neutral-900 shadow-2xs">
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
               <span>BeeVision Frame Screening</span>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <Button
+              size="lg"
               asChild
-              className="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold rounded-full px-5"
+              className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
             >
               <Link to="/technology">
                 Explore BeeYield Sensors
@@ -365,9 +368,10 @@ export default function DiseaseGuide() {
               </Link>
             </Button>
             <Button
+              size="lg"
               asChild
               variant="outline"
-              className="border-emerald-400/50 bg-transparent text-white hover:bg-white/10 hover:text-white rounded-full px-5"
+              className="w-full sm:w-auto sm:min-w-[200px] border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50"
             >
               <Link to="/diseases">Back to Disease Hub</Link>
             </Button>
@@ -377,7 +381,7 @@ export default function DiseaseGuide() {
         {/* East Africa Field Context */}
         <section
           aria-labelledby="east-africa-heading"
-          className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-6 sm:p-8"
+          className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4 sm:p-8"
         >
           <div className="flex items-center gap-2 text-amber-900 text-xs font-semibold uppercase tracking-wider mb-2">
             <MapPin className="h-4 w-4" aria-hidden="true" />
@@ -489,24 +493,26 @@ export default function DiseaseGuide() {
 
       {/* Bottom CTA */}
       <section className="border-t border-amber-200/60 bg-white py-12 sm:py-16">
-        <div className="container mx-auto max-w-4xl px-4 text-center">
+        <div className="container mx-auto max-w-4xl px-4 sm:px-6 text-center">
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
             Need Field Help Diagnosing a Hive?
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto">
             Explore our complete honey bee disease hub or talk directly with the BeeYield apiculture team about sensor deployment and colony health support.
           </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Button
+              size="lg"
               asChild
-              className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full px-6"
+              className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white"
             >
               <Link to="/contact">Contact BeeYield Team</Link>
             </Button>
             <Button
+              size="lg"
               asChild
               variant="outline"
-              className="border-amber-300 bg-[#F9F7F2] hover:bg-amber-50 text-neutral-900 rounded-full px-6"
+              className="w-full sm:w-auto sm:min-w-[200px] border-amber-300 bg-[#F9F7F2] hover:bg-amber-50 text-neutral-900"
             >
               <Link to="/diseases">Explore All Bee Diseases</Link>
             </Button>

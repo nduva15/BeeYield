@@ -116,11 +116,20 @@ const HeatLayer = ({ points, visible }: { points: HeatPoint[]; visible: boolean 
 
 const SetView = ({ center }: { center: [number, number] }) => {
     const map = useMap();
+    const [lat, lng] = center;
+    const lastKeyRef = useRef<string>('');
     useEffect(() => {
-        if (center && typeof center[0] === 'number' && isFinite(center[0]) && typeof center[1] === 'number' && isFinite(center[1]) && center[0] !== 0 && center[1] !== 0) {
-            map.setView(center, map.getZoom(), { animate: true });
+        if (typeof lat !== 'number' || !isFinite(lat) || typeof lng !== 'number' || !isFinite(lng) || lat === 0 || lng === 0) {
+            return;
         }
-    }, [center, map]);
+        const key = `${lat},${lng}`;
+        if (lastKeyRef.current === key) return;
+        lastKeyRef.current = key;
+        const rafId = window.requestAnimationFrame(() => {
+            map.setView([lat, lng], map.getZoom(), { animate: true });
+        });
+        return () => window.cancelAnimationFrame(rafId);
+    }, [lat, lng, map]);
     return null;
 };
 
@@ -580,6 +589,62 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         if (fromUserZones.length > 0) return fromUserZones;
         return flightArea?.map?.forage_zone_points || [];
     }, [apiaryScopedForageZones, flightArea?.map?.forage_zone_points]);
+    const iotCrossingData = React.useMemo(() => {
+        const activeZones = (forageZonePoints || []).filter(
+            (z: any) => z && Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng))
+        );
+        const syncedNodes =
+            iotDevices.length > 0
+                ? iotDevices.slice(0, 8).map((dev: any, idx: number) => {
+                      const devReading = iotReadings.find((r: any) => r.device_id === dev.id) as
+                          | { brood_temp?: number | null; temperature?: number | null }
+                          | undefined;
+                      return {
+                          id: dev.id || `iot-${idx}`,
+                          serial: dev.serial_number || dev.device_name || `IoT-${idx + 1}`,
+                          lat: Number(dev.latitude) || mapLat + ((idx % 3) - 1) * 0.0008,
+                          lng: Number(dev.longitude) || mapLng + (Math.floor(idx / 3) - 1) * 0.0008,
+                          temp: devReading?.brood_temp ?? devReading?.temperature ?? null,
+                      };
+                  })
+                : [
+                      {
+                          id: 'apiary-iot-anchor',
+                          serial: 'ApiSense / PLIP Anchor',
+                          lat: mapLat,
+                          lng: mapLng,
+                          temp: iotReadings[0]?.temperature ?? null,
+                      },
+                  ];
+
+        return syncedNodes.flatMap((node) =>
+            activeZones.slice(0, 5).map((zone: any, zIdx: number) => {
+                const zLat = Number(zone.lat);
+                const zLng = Number(zone.lng);
+                const midLat = (node.lat + zLat) / 2;
+                const midLng = (node.lng + zLng) / 2;
+                const dLatM = (zLat - node.lat) * 111320;
+                const dLngM =
+                    (zLng - node.lng) *
+                    111320 *
+                    Math.cos((node.lat * Math.PI) / 180);
+                const distM = Math.round(Math.hypot(dLatM, dLngM));
+                return {
+                    key: `cross-${node.id}-${zone.id || zIdx}`,
+                    nodeLat: node.lat,
+                    nodeLng: node.lng,
+                    zoneLat: zLat,
+                    zoneLng: zLng,
+                    midLat,
+                    midLng,
+                    zoneName: zone.name || 'Forage Corridor',
+                    serial: node.serial,
+                    distM,
+                    temp: node.temp,
+                };
+            })
+        );
+    }, [forageZonePoints, iotDevices, iotReadings, mapLat, mapLng]);
     const allApiaries = React.useMemo(
         () =>
             (flightArea?.map?.all_apiaries || []).filter((a: any) => {
@@ -1361,8 +1426,14 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     </div>
 
                     <div className="h-[520px] w-full relative">
-                        <MapContainer center={mapCenter} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
-                            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
+                        <MapContainer preferCanvas center={mapCenter} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
+                            <TileLayer
+                                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                attribution="&copy; OpenStreetMap contributors"
+                                updateWhenZooming={false}
+                                updateWhenIdle={true}
+                                keepBuffer={2}
+                            />
                             <HeatLayer points={heatmapPoints} visible={showHeatmap} />
                             <SetView center={mapCenter} />
                             {showMaximumRange && flightEnvelope.maxReachRadiusM > 0 ? (
@@ -1506,88 +1577,45 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 />
                             ) : null}
                             {showIotCrossings &&
-                                (() => {
-                                    const activeZones = (forageZonePoints || []).filter(
-                                        (z: any) => z && Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng))
-                                    );
-                                    const syncedNodes =
-                                        iotDevices.length > 0
-                                            ? iotDevices.slice(0, 8).map((dev: any, idx: number) => {
-                                                  const devReading = iotReadings.find((r: any) => r.device_id === dev.id) as
-                                                      | { brood_temp?: number | null; temperature?: number | null }
-                                                      | undefined;
-                                                  return {
-                                                      id: dev.id || `iot-${idx}`,
-                                                      serial: dev.serial_number || dev.device_name || `IoT-${idx + 1}`,
-                                                      lat: Number(dev.latitude) || mapCenter[0] + (idx % 3 - 1) * 0.0008,
-                                                      lng: Number(dev.longitude) || mapCenter[1] + (Math.floor(idx / 3) - 1) * 0.0008,
-                                                      temp: devReading?.brood_temp ?? devReading?.temperature ?? null,
-                                                  };
-                                              })
-                                            : [
-                                                  {
-                                                      id: 'apiary-iot-anchor',
-                                                      serial: 'ApiSense / PLIP Anchor',
-                                                      lat: mapCenter[0],
-                                                      lng: mapCenter[1],
-                                                      temp: iotReadings[0]?.temperature ?? null,
-                                                  },
-                                              ];
-
-                                    return syncedNodes.flatMap((node) =>
-                                        activeZones.slice(0, 5).map((zone: any, zIdx: number) => {
-                                            const zLat = Number(zone.lat);
-                                            const zLng = Number(zone.lng);
-                                            const midLat = (node.lat + zLat) / 2;
-                                            const midLng = (node.lng + zLng) / 2;
-                                            const dLatM = (zLat - node.lat) * 111320;
-                                            const dLngM =
-                                                (zLng - node.lng) *
-                                                111320 *
-                                                Math.cos((node.lat * Math.PI) / 180);
-                                            const distM = Math.round(Math.hypot(dLatM, dLngM));
-                                            return (
-                                                <React.Fragment key={`cross-${node.id}-${zone.id || zIdx}`}>
-                                                    <Polyline
-                                                        positions={[
-                                                            [node.lat, node.lng],
-                                                            [zLat, zLng],
-                                                        ]}
-                                                        pathOptions={{
-                                                            color: '#f59e0b',
-                                                            weight: 2.5,
-                                                            opacity: 0.78,
-                                                            dashArray: '5 6',
-                                                        }}
-                                                    />
-                                                    <CircleMarker
-                                                        center={[midLat, midLng]}
-                                                        radius={4.5}
-                                                        pathOptions={{
-                                                            color: '#92400e',
-                                                            fillColor: '#fbbf24',
-                                                            fillOpacity: 0.95,
-                                                            weight: 1.5,
-                                                        }}
-                                                    >
-                                                        <Popup>
-                                                            <div className="space-y-1 p-1 text-slate-800 text-xs">
-                                                                <div className="font-bold">
-                                                                    Bee Crossing: {zone.name || 'Forage Corridor'}
-                                                                </div>
-                                                                <div>Synced IoT: {node.serial}</div>
-                                                                <div>Corridor Distance: {distM} m</div>
-                                                                {node.temp != null && (
-                                                                    <div>Brood Temp: {Number(node.temp).toFixed(1)}°C</div>
-                                                                )}
-                                                            </div>
-                                                        </Popup>
-                                                    </CircleMarker>
-                                                </React.Fragment>
-                                            );
-                                        })
-                                    );
-                                })()}
+                                iotCrossingData.map((item) => (
+                                    <React.Fragment key={item.key}>
+                                        <Polyline
+                                            positions={[
+                                                [item.nodeLat, item.nodeLng],
+                                                [item.zoneLat, item.zoneLng],
+                                            ]}
+                                            pathOptions={{
+                                                color: '#f59e0b',
+                                                weight: 2.5,
+                                                opacity: 0.78,
+                                                dashArray: '5 6',
+                                            }}
+                                        />
+                                        <CircleMarker
+                                            center={[item.midLat, item.midLng]}
+                                            radius={4.5}
+                                            pathOptions={{
+                                                color: '#92400e',
+                                                fillColor: '#fbbf24',
+                                                fillOpacity: 0.95,
+                                                weight: 1.5,
+                                            }}
+                                        >
+                                            <Popup>
+                                                <div className="space-y-1 p-1 text-slate-800 text-xs">
+                                                    <div className="font-bold">
+                                                        Bee Crossing: {item.zoneName}
+                                                    </div>
+                                                    <div>Synced IoT: {item.serial}</div>
+                                                    <div>Corridor Distance: {item.distM} m</div>
+                                                    {item.temp != null && (
+                                                        <div>Brood Temp: {Number(item.temp).toFixed(1)}°C</div>
+                                                    )}
+                                                </div>
+                                            </Popup>
+                                        </CircleMarker>
+                                    </React.Fragment>
+                                ))}
                         </MapContainer>
                     </div>
 
@@ -1950,12 +1978,19 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
 
                 <div className="h-[340px] rounded-xl overflow-hidden border border-border relative">
                     <MapContainer
+                        preferCanvas
                         center={allApiaries.length > 0 ? [Number(allApiaries[0].latitude), Number(allApiaries[0].longitude)] : mapCenter}
                         zoom={6}
                         style={{ height: '100%', width: '100%' }}
                         scrollWheelZoom={false}
                     >
-                        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
+                        <TileLayer
+                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                            attribution="&copy; OpenStreetMap contributors"
+                            updateWhenZooming={false}
+                            updateWhenIdle={true}
+                            keepBuffer={2}
+                        />
                         <FitApiaries points={allApiaries} />
                         {allApiaries.map((apiary: any) => (
                             <React.Fragment key={apiary.id}>

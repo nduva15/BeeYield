@@ -51,6 +51,65 @@ except ImportError:
     from _security_guards import require_beeyield_user, strict_cors_headers as _strict_dash_cors  # type: ignore
 
 
+_DEFAULT_POLLINATION_PAM: Dict[str, Any] = {
+    "available": True,
+    "pam_weights_loaded": False,
+    "evidence_tier": "pollination-telemetry",
+    "domain_validation_status": "dsp-screening-no-pam-weights",
+    "window_sec": 1.0,
+    "target_precision": 0.90,
+}
+
+
+def _load_ceba_training_summary() -> Dict[str, Any]:
+    try:
+        try:
+            from api._ceba_training_pipeline import get_pipeline_status_summary  # type: ignore
+        except ImportError:
+            from _ceba_training_pipeline import get_pipeline_status_summary  # type: ignore
+        summary = get_pipeline_status_summary()
+        if isinstance(summary, dict):
+            return summary
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.warning("Could not load ceba_training status summary: %s", exc)
+    return {
+        "available": False,
+        "status": "standby",
+        "hourly_cron": "0 * * * *",
+        "daily_cron": "0 5 * * *",
+        "hourly_runs_recorded": 0,
+        "daily_manifests_recorded": 0,
+        "latest_hourly_update": None,
+        "latest_daily_update": None,
+        "sensors_connected": False,
+    }
+
+
+def _load_swarm_governance_summary() -> Dict[str, Any]:
+    try:
+        try:
+            from api._swarm_governance import get_governance_summary  # type: ignore
+        except ImportError:
+            from _swarm_governance import get_governance_summary  # type: ignore
+        summary = get_governance_summary()
+        if isinstance(summary, dict):
+            return summary
+    except ImportError:
+        pass
+    except Exception as exc:
+        logger.warning("Could not load swarm_governance status summary: %s", exc)
+    return {
+        "available": False,
+        "status": "standby",
+        "swarms_count": 0,
+        "invariants_valid": True,
+        "overall_supervisor": "Chief AI & Engineering Supervisor",
+        "governance_endpoint": "/api/v1/swarms/governance",
+    }
+
+
 def build_dashboard_system_status() -> Dict[str, Any]:
     """Assemble live AI model, database, and backend readiness metadata (never fabricated)."""
     vision = _load_beehealth_status()
@@ -63,6 +122,13 @@ def build_dashboard_system_status() -> Dict[str, Any]:
     gemini_ready = bool(
         (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
     )
+    cdse_configured = bool(
+        (os.environ.get("CDSE_CLIENT_ID") or "").strip()
+        and (os.environ.get("CDSE_CLIENT_SECRET") or "").strip()
+    )
+    pollination_pam = acoustic.get("pollination_pam")
+    if not isinstance(pollination_pam, dict):
+        pollination_pam = dict(_DEFAULT_POLLINATION_PAM)
 
     return {
         "status": "operational",
@@ -82,9 +148,20 @@ def build_dashboard_system_status() -> Dict[str, Any]:
             "engine": acoustic.get("engine", "conditioned-dsp-gaussian-v3"),
             "version": acoustic.get("version", "3.0.0-dsp"),
             "checkpoint_loaded": bool(acoustic.get("checkpoint_loaded")),
+            "checkpoint_quarantined": bool(acoustic.get("checkpoint_quarantined")),
+            "quarantine_reason": acoustic.get("quarantine_reason"),
             "loho_benchmark": acoustic.get("loho_benchmark"),
             "bee_gate_benchmark": acoustic.get("bee_gate_benchmark"),
+            "pollination_pam": dict(pollination_pam),
         },
+        "satellite": {
+            "provider": "Copernicus Sentinel-2 L2A (CDSE) + Element84 STAC",
+            "cdse_configured": cdse_configured,
+            "stac_fallback_ready": True,
+            "polygon_grid_endpoint": "/api/v1/satellite/polygon-grid",
+        },
+        "ceba_training": _load_ceba_training_summary(),
+        "swarm_governance": _load_swarm_governance_summary(),
         "infrastructure": {
             "supabase_configured": bool(sb_url and (sb_anon or sb_service)),
             "cnpg_rw_configured": cnpg_rw,

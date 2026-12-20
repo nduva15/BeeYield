@@ -2,12 +2,6 @@ import { useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
   Quote, ArrowRight,
@@ -21,21 +15,42 @@ import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
+import { PageFaqSection } from "@/components/PageFaqSection";
 import { BiologicalIntelligenceSection } from "@/components/beeyield/BiologicalIntelligenceSection";
 
 
-const FAQS = [
+const PAGE_FAQS = [
   {
     question: "How many beehives per acre do mangoes need in Kenya?",
-    answer: "Mango orchards (such as Apple and Ngowe varieties) typically need 1 to 2 strong beehives per acre placed just as 10–15% of panicles open to maximize fruit set.",
+    answer: "Mango orchards (such as Apple and Ngowe varieties) typically need 1 to 2 strong beehives per acre placed just as 10 to 15% of panicles open to maximize fruit set.",
   },
   {
     question: "Which Kenyan crops benefit most from honey bee pollination?",
-    answer: "Avocados (2–4 hives/acre), sunflowers (1.5–3 hives/acre), macadamia and citrus (2–3 hives/acre), watermelon and beans (1.5–2.5 hives/acre), and mangoes (1–2 hives/acre) all show major fruit-set and weight gains with strong managed colonies.",
+    answer: "Avocados (2 to 4 hives per acre), sunflowers (1.5 to 3 hives per acre), macadamia and citrus (2 to 3 hives per acre), watermelon and beans (1.5 to 2.5 hives per acre), and mangoes (1 to 2 hives per acre) all show major fruit-set and weight gains with strong managed colonies.",
   },
   {
     question: "When should hives arrive in my orchard?",
-    answer: "Deliver hives at 10–20% crop bloom. Bringing them too early locks bees onto competing weeds; bringing them too late misses peak king-bloom flowers.",
+    answer: "Deliver hives at 10 to 20% crop bloom. Bringing them too early locks bees onto competing weeds; bringing them too late misses peak king-bloom flowers.",
+  },
+  {
+    question: "How does BeeYield place hives across uneven terrain or large orchards?",
+    answer: "Rather than dropping every box at one gate, we distribute graded colonies in wind-sheltered clusters across orchard blocks so far rows receive balanced foraging coverage during morning and afternoon flight windows.",
+  },
+  {
+    question: "Do citrus and orange trees really need managed bees?",
+    answer: "Yes. While some citrus varieties partially self-pollinate, active honey bee foraging improves fruit circumference, juice content, sugar Brix levels, and packout uniformity across commercial blocks.",
+  },
+  {
+    question: "Can honey bees help beans, vegetables, and sunflowers on smallholder farms?",
+    answer: "Yes. Managed colonies improve cross-row pollen transfer on sunflowers, support uniform pod fill on beans, and increase market-grade shape and seed quality across drip-irrigated vegetable plots.",
+  },
+  {
+    question: "What makes BeeYield's frames-per-acre plan better than guessing a box count?",
+    answer: "Two weak colonies do not equal one strong 16-frame hive. By counting active frames of bees and brood before delivery and monitoring brood temperature with Apisense sensors, growers get verified pollination density matched to each crop.",
+  },
+  {
+    question: "How do farmers book pollination for a crop not listed on this page?",
+    answer: "Use the pollination request form or email info@beeyield.com with your crop variety, acreage, location, and expected bloom date. Our Kibwezi agronomy team will prepare a custom hive density and timing plan.",
   },
 ];
 
@@ -56,10 +71,10 @@ const CropsWePollinate = () => {
   const geoUrl = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
   return (
-    <BeeYieldPageShell className="min-h-screen bg-background p-0">
+    <BeeYieldPageShell className="min-h-screen overflow-x-clip bg-background p-0">
       <SEO
-        title="Crops We Pollinate — Hives Per Acre Guide"
-        description="Simple hives-per-acre pollination plans for mango, avocado, citrus, oranges, sunflower, beans, and vegetables in Kenya—backed by strong bees and live sensors."
+        title="Crops We Pollinate: Hives Per Acre Guide"
+        description="Simple hives-per-acre pollination plans for mango, avocado, citrus, oranges, sunflower, beans, and vegetables in Kenya, backed by strong bees and live sensors."
         keywords="crops we pollinate Kenya, mango pollination hives per acre, avocado pollination Kenya, sunflower pollination, citrus pollination, frames per acre model, BeeYield"
         url="/crops-we-pollinate"
         image="/images/pollination/mango-panicles-close-bloom.png"
@@ -68,7 +83,7 @@ const CropsWePollinate = () => {
           { name: "Pollination Services", path: "/pollination-services" },
           { name: "Crops We Pollinate", path: "/crops-we-pollinate" },
         ]}
-        faqs={FAQS}
+        faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
@@ -84,10 +99,10 @@ const CropsWePollinate = () => {
       />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden py-20 md:py-32 border-b border-neutral-100">
+      <section className="relative overflow-hidden py-14 sm:py-20 md:py-32 border-b border-neutral-100">
         <StoryHeroBackground />
 
-        <div className="container mx-auto px-4 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 relative z-10">
           <Breadcrumbs
             items={[
               { name: "Home", path: "/" },
@@ -96,16 +111,16 @@ const CropsWePollinate = () => {
             ]}
             className="mb-4"
           />
-          <div className="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
-            <div className="space-y-8">
-              <Badge className="bg-green-100 text-[#1B9157] border-green-200 rounded-full px-4 py-1.5 text-sm font-bold">
+          <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+            <div className="space-y-6 sm:space-y-8 min-w-0">
+              <Badge className="bg-green-100 text-[#1B9157] border-green-200 rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold">
                 Precision Agriculture • Active Field Deployments
               </Badge>
-              <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900">
                 Get Data-Driven <br />
                 <span className="text-[#1B9157]">Crop Pollination</span>
               </h1>
-              <p data-aeo-summary="true" className="max-w-xl text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
+              <p data-aeo-summary="true" className="max-w-xl text-base sm:text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
                 Different crops need different numbers of bees at the exact right week of bloom. We calculate your frames per acre, bring strong colonies on time, and prove the bees worked your flowers.
               </p>
               {/* Timothy Nduva Executive Crop Quote */}
@@ -117,76 +132,77 @@ const CropsWePollinate = () => {
                       “Many plants are dependent on pollination from a pollinator.”
                     </p>
                     <div className="flex items-center gap-2 mt-2.5 pt-2 border-t border-neutral-100">
-                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-7 h-7 rounded-full object-cover border border-[#1B9157]/50 shadow-xs" />
+                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-7 h-7 rounded-full object-cover border border-[#1B9157]/50 shadow-xs" />
                       <span className="text-xs font-bold text-neutral-900">Timothy Nduva</span>
-                      <span className="text-[11px] text-neutral-500 font-medium">• Founder & CEO, BeeYield</span>
+                      <span className="text-[11px] text-neutral-600 font-medium">• Founder, Chief AI Officer &amp; CEO, BeeYield</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3.5">
-                <Button size="lg" className="shadow-xl shadow-beeyield-green/25" asChild>
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-xl shadow-beeyield-green/25" asChild>
                   <Link to="/contact">Get a Free Consultation</Link>
                 </Button>
-                <Button size="lg" variant="outline" className="border-neutral-200 text-neutral-900 hover:bg-[#F9F7F2]" asChild>
+                <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:bg-[#F9F7F2]" asChild>
                   <Link to="/media">Explore Crops</Link>
                 </Button>
               </div>
             </div>
 
             <div className="relative hidden lg:block">
-              {/* Decorative grid of authentic latest field photos */}
-              <div className="absolute -right-4 -top-4 h-32 w-32 rounded-2xl bg-[#1B9157] blur-3xl animate-pulse" />
-              <div className="absolute -bottom-8 -left-8 h-40 w-40 rounded-full bg-[#F4D03F] blur-3xl animate-pulse delay-1000" />
               <div className="grid grid-cols-2 gap-4">
-                <div className="relative group overflow-hidden rounded-3xl shadow-2xl border-4 border-[#F4D03F]/100">
-                  <img
-                    src="/images/pollination/mango-panicles-close-bloom.png"
-                    alt="Mango Panicles in Bloom"
-                    className="h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-white">
-                    🥭 Mango Bloom Panicles
-                  </span>
-                </div>
+                <figure className="overflow-hidden rounded-2xl bg-white shadow-lg border border-amber-200 group">
+                  <div className="bg-neutral-100 overflow-hidden">
+                    <img
+                      src="/images/pollination/mango-panicles-close-bloom.png"
+                      alt="Close-up of Apple and Ngowe mango flower panicles opening in Makueni County, Kenya"
+                      className="h-44 w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <figcaption className="px-3.5 py-2.5 bg-white border-t border-neutral-100 text-xs font-bold text-neutral-900">
+                    Mango Bloom Panicles
+                  </figcaption>
+                </figure>
 
-                <div className="relative group overflow-hidden rounded-3xl shadow-2xl border-4 border-[#F4D03F]/100 mt-8">
-                  <img
-                    src="/images/pollination/mango-orchard-pink-panicles.png"
-                    alt="Flowering Mango Orchard in Peak Anthesis"
-                    className="h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-white">
-                    🥭 Flowering Mango Orchard
-                  </span>
-                </div>
+                <figure className="overflow-hidden rounded-2xl bg-white shadow-lg border border-amber-200 mt-8 group">
+                  <div className="bg-neutral-100 overflow-hidden">
+                    <img
+                      src="/images/pollination/mango-orchard-pink-panicles.png"
+                      alt="Flowering commercial mango orchard in peak anthesis supported by BeeYield hives"
+                      className="h-44 w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <figcaption className="px-3.5 py-2.5 bg-white border-t border-neutral-100 text-xs font-bold text-neutral-900">
+                    Flowering Mango Orchard
+                  </figcaption>
+                </figure>
 
-                <div className="relative group overflow-hidden rounded-3xl shadow-2xl border-4 border-[#F4D03F]/100 -mt-4">
-                  <img
-                    src="/images/pollination/mango-flowering-branch.jpg"
-                    alt="Mango Floral Anthesis and Panicles"
-                    className="h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-white">
-                    🥭 Mango Floral Anthesis
-                  </span>
-                </div>
+                <figure className="overflow-hidden rounded-2xl bg-white shadow-lg border border-amber-200 -mt-4 group">
+                  <div className="bg-neutral-100 overflow-hidden">
+                    <img
+                      src="/images/pollination/mango-flowering-branch.jpg"
+                      alt="Mango branch showing healthy floral anthesis and open florets ready for honey bees"
+                      className="h-44 w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <figcaption className="px-3.5 py-2.5 bg-white border-t border-neutral-100 text-xs font-bold text-neutral-900">
+                    Mango Floral Anthesis
+                  </figcaption>
+                </figure>
 
-                <div className="relative group overflow-hidden rounded-3xl shadow-2xl border-4 border-[#F4D03F]/100 mt-4">
-                  <img
-                    src="/images/pollination/mango-tree-full-blossom.png"
-                    alt="Mature Mango Tree Canopy in Full Bloom"
-                    className="h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-white">
-                    🥭 Full Bloom Canopy
-                  </span>
-                </div>
+                <figure className="overflow-hidden rounded-2xl bg-white shadow-lg border border-amber-200 mt-4 group">
+                  <div className="bg-neutral-100 overflow-hidden">
+                    <img
+                      src="/images/pollination/mango-tree-full-blossom.png"
+                      alt="Mature mango tree canopy in full bloom across a Kibwezi partner farm"
+                      className="h-44 w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <figcaption className="px-3.5 py-2.5 bg-white border-t border-neutral-100 text-xs font-bold text-neutral-900">
+                    Full Bloom Canopy
+                  </figcaption>
+                </figure>
               </div>
             </div>
           </div>
@@ -197,17 +213,17 @@ const CropsWePollinate = () => {
 
 
       {/* AEO Crop Pollination Stocking Rate Table */}
-      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-stocking-rates">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-10 shadow-sm">
+      <section className="py-14 sm:py-20 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-stocking-rates">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 sm:p-6 md:p-10 shadow-sm">
             <h2 id="aeo-stocking-rates" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-4">
               How many beehives per acre do Kenyan crops need?
             </h2>
-            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-base md:text-lg mb-8">
-              Most bee-dependent Kenyan crops need 1 to 4 strong beehives per acre, timed to 10–20% bloom for peak foraging. Mangoes, avocados, citrus, and vegetables generally require 2 to 4 hives per acre, while sunflowers need 1.5 to 3 and beans perform well with 1 to 2 strong colonies.
+            <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-sm sm:text-base md:text-lg mb-8">
+              Most bee-dependent Kenyan crops need 1 to 4 strong beehives per acre, timed to 10 to 20% bloom for peak foraging. Mangoes, avocados, citrus, and vegetables generally require 2 to 4 hives per acre, while sunflowers need 1.5 to 3 and beans perform well with 1 to 2 strong colonies.
             </p>
             <div className="overflow-x-auto rounded-xl border border-neutral-200">
-              <table className="w-full text-left border-collapse text-sm">
+              <table className="w-full min-w-[540px] text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-emerald-50/70 border-b border-neutral-200 text-neutral-900">
                     <th scope="col" className="py-3.5 px-4 font-bold">Crop</th>
@@ -219,31 +235,31 @@ const CropsWePollinate = () => {
                 <tbody className="divide-y divide-neutral-200/80 text-neutral-700">
                   <tr>
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Mango</th>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
-                    <td className="py-3.5 px-4">Place at 10–15% open panicles</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 to 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Place at 10 to 15% open panicles</td>
                     <td className="py-3.5 px-4">Up to 38% higher fruit set, stronger retention, and more uniform export sizing.</td>
                   </tr>
                   <tr className="bg-[#F9F7F2]/60">
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Avocado</th>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 to 4 Hives / Acre</td>
                     <td className="py-3.5 px-4">Daily male/female flower openings during peak bloom</td>
                     <td className="py-3.5 px-4">Higher fruit set per tree, fewer seedless “cukes,” and market-standard fruit sizes.</td>
                   </tr>
                   <tr>
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Citrus / Oranges</th>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 – 4 Hives / Acre</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">2 to 4 Hives / Acre</td>
                     <td className="py-3.5 px-4">Peak blossom opening across orchard rows</td>
                     <td className="py-3.5 px-4">Larger fruit diameter, consistent rind quality, and improved sweetness (Brix) and juice content.</td>
                   </tr>
                   <tr className="bg-[#F9F7F2]/60">
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Sunflower</th>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">1.5 – 3 Hives / Acre</td>
-                    <td className="py-3.5 px-4">Early head opening (10–20% bloom)</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">1.5 to 3 Hives / Acre</td>
+                    <td className="py-3.5 px-4">Early head opening (10 to 20% bloom)</td>
                     <td className="py-3.5 px-4">Maximizes cross-row seed fill; adequate pollination can double oil yield per acre.</td>
                   </tr>
                   <tr>
                     <th scope="row" className="py-3.5 px-4 font-semibold text-neutral-900">Beans &amp; Vegetables</th>
-                    <td className="py-3.5 px-4 font-medium text-emerald-900">1 – 2 (Beans) · 2 – 4 (Vegetables)</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-900">1 to 2 (Beans) · 2 to 4 (Vegetables)</td>
                     <td className="py-3.5 px-4">Active flowering through pod/fruit set</td>
                     <td className="py-3.5 px-4">Stronger pod fill, uniform market-grade shape, and higher seed quality.</td>
                   </tr>
@@ -365,25 +381,24 @@ const CropsWePollinate = () => {
                 </ComposableMap>
               </div>
 
-              {/* Legend */}
-              <div className="absolute bottom-4 left-4 bg-card/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border">
-                <p className="text-sm font-semibold mb-3 flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-primary" />
-                  Active Regions
-                </p>
-                <div className="space-y-2">
+              {/* Legend & Stats (stacked cleanly below map on phone, overlaid on desktop) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 md:mt-0">
+                <div className="md:absolute md:bottom-4 md:left-4 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-sm border border-neutral-200">
+                  <p className="text-sm font-semibold mb-2 flex items-center gap-2 text-neutral-900">
+                    <MapPin className="w-4 h-4 text-primary" />
+                    Active Regions
+                  </p>
                   <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-full bg-primary animate-pulse" />
-                    <span className="text-sm text-muted-foreground">Kenya (Headquarters)</span>
+                    <div className="w-3.5 h-3.5 rounded-full bg-primary shrink-0" />
+                    <span className="text-sm text-neutral-700">Kenya (Headquarters)</span>
                   </div>
                 </div>
-              </div>
 
-              {/* Stats overlay */}
-              <div className="absolute top-4 right-4 bg-card/95 backdrop-blur-sm rounded-xl p-4 shadow-lg border">
-                <p className="text-xs text-muted-foreground mb-1">Operating in</p>
-                <p className="text-2xl font-bold text-primary">1 Country</p>
-                <p className="text-xs text-muted-foreground mt-1">East Africa</p>
+                <div className="md:absolute md:top-4 md:right-4 bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-sm border border-neutral-200">
+                  <p className="text-xs text-neutral-600 mb-1">Operating in</p>
+                  <p className="text-2xl font-bold text-primary">1 Country</p>
+                  <p className="text-xs text-neutral-600 mt-1">East Africa</p>
+                </div>
               </div>
             </div>
           </div>
@@ -417,38 +432,39 @@ const CropsWePollinate = () => {
               const targetHash = ["mangoes", "oranges", "citrus", "maize", "vegetables", "beans", "sunflowers", "avocados"].find(c => cropLower.includes(c)) || "latest-pollination";
 
               return (
-                <Card id={`crop-card-${index}`} key={index} className="scroll-mt-24 overflow-hidden border-none shadow-lg hover:shadow-2xl transition-all group bg-[#FFF9F0] flex flex-col justify-between">
-                  <div className="relative h-64 overflow-hidden">
-                    <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-1.5">
-                      <Badge className="bg-[#1B9157] text-white backdrop-blur-md border-none px-3 py-1 font-bold">
-                        {crop.beeDependence}
-                      </Badge>
-                      {isSpotlightCrop && (
-                        <Badge className="bg-amber-500/95 text-white backdrop-blur-md border-none px-2.5 py-0.5 text-xs font-bold shadow">
-                          ⭐ Authentic Dispatch
+                <Card id={`crop-card-${index}`} key={index} className="scroll-mt-24 overflow-hidden border border-neutral-200 shadow-sm hover:shadow-lg transition-all group bg-white flex flex-col justify-between">
+                  <div>
+                    <div className="relative h-56 sm:h-60 overflow-hidden bg-neutral-100">
+                      <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-1.5">
+                        <Badge className="bg-white/95 text-[#1B9157] border border-emerald-200 px-3 py-1 font-bold shadow-sm">
+                          {crop.beeDependence}
                         </Badge>
-                      )}
+                        {isSpotlightCrop && (
+                          <Badge className="bg-white/95 text-amber-900 border border-amber-200 px-2.5 py-0.5 text-xs font-bold shadow-sm">
+                            Field Dispatch
+                          </Badge>
+                        )}
+                      </div>
+                      <img
+                        src={crop.image}
+                        alt={`${crop.cropName} pollination in Kenyan orchards with BeeYield managed honey bee colonies`}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
                     </div>
-                    <img
-                      src={crop.image}
-                      alt={crop.cropName}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A2612]/90 via-[#0A2612]/25 to-transparent" />
-                    <div className="absolute bottom-5 left-5 right-5 space-y-1">
-                      <h3 className="text-[2.2rem] font-bold text-white leading-none tracking-tighter drop-shadow-md">{crop.cropName}</h3>
-                      <p className="text-xs text-white/80 line-clamp-1">{crop.beeyieldAdvantage}</p>
+                    <div className="p-4 sm:p-5 bg-white space-y-1.5">
+                      <h3 className="text-2xl font-bold text-neutral-900 leading-tight tracking-tight">{crop.cropName}</h3>
+                      <p className="text-sm text-neutral-600 leading-relaxed">{crop.beeyieldAdvantage}</p>
                     </div>
                   </div>
 
                   {/* Micro Plantation Gallery for Spotlight Crops */}
                   {crop.galleryImages && crop.galleryImages.length > 0 && (
-                    <div className="p-4 bg-amber-50/70 border-t border-amber-100/80">
+                    <div className="p-4 bg-[#F9F7F2] border-t border-neutral-200/80">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-bold text-neutral-800 flex items-center gap-1">
-                          <Camera className="w-3 h-3 text-[#1B9157]" /> Plantation Photos
+                        <span className="text-xs font-bold text-neutral-800 flex items-center gap-1">
+                          <Camera className="w-3.5 h-3.5 text-[#1B9157]" /> Plantation Photos
                         </span>
-                        <span className="text-xs font-bold text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-bold text-amber-900 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full">
                           {crop.galleryImages.length} Field Photos
                         </span>
                       </div>
@@ -457,18 +473,17 @@ const CropsWePollinate = () => {
                           <Link
                             key={imgIdx}
                             to={`/media#${targetHash}`}
-                            className="relative w-16 h-12 rounded-lg overflow-hidden border border-neutral-300 flex-shrink-0 group/mini hover:scale-105 transition-transform shadow-xs"
+                            className="relative w-16 h-12 rounded-lg overflow-hidden border border-neutral-200 flex-shrink-0 group/mini hover:scale-105 transition-transform shadow-xs bg-neutral-100"
                           >
-                            <img src={img} alt={`${crop.cropName} photo ${imgIdx + 1}`} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/15 group-hover/mini:bg-transparent transition-colors" />
+                            <img src={img} alt={`${crop.cropName} field deployment photo ${imgIdx + 1} in Makueni County`} className="w-full h-full object-cover" />
                           </Link>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  <div className="p-4 border-t border-border/40 flex items-center justify-between bg-card/50">
-                    <span className="text-xs font-semibold text-neutral-600">
+                  <div className="p-4 border-t border-neutral-200/80 flex flex-wrap items-center justify-between gap-2 bg-neutral-50/70">
+                    <span className="text-xs font-semibold text-neutral-700">
                       {crop.optimalHivesPerAcre}
                     </span>
                     <Link
@@ -485,7 +500,7 @@ const CropsWePollinate = () => {
         </div>
       </section>
 
-      {/* Turning Nature into Intelligence — Biological Intelligence story */}
+      {/* Turning Nature into Intelligence: Biological Intelligence story */}
       <BiologicalIntelligenceSection id="crops-biological-intelligence" />
 
       {/* Missing Crop CTA */}
@@ -508,7 +523,7 @@ const CropsWePollinate = () => {
           <p className="max-w-2xl mx-auto text-primary-foreground/80 mb-8">
             If your crop depends on bees, we’d like to hear from you. We can help with hive placement, timing of bee removal, and more efficient, cost-effective pollination.
           </p>
-          <Button size="lg" variant="secondary" asChild>
+          <Button size="lg" variant="secondary" className="h-12 w-full sm:w-auto sm:min-w-[240px]" asChild>
             <a href="mailto:info@beeyield.com">
               <Mail className="h-4 w-4" /> Email Our Customer Success Team
             </a>
@@ -518,37 +533,12 @@ const CropsWePollinate = () => {
 
 
       {/* FAQ Section */}
-      <section className="py-20 bg-[#F9F7F2] border-t border-neutral-200/60" aria-labelledby="crops-faq-heading">
-        <div className="container mx-auto px-4 max-w-3xl">
-          <div className="text-center mb-12">
-            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-5 py-2 font-semibold text-xs uppercase tracking-wider rounded-full">
-              FAQ
-            </Badge>
-            <h2 id="crops-faq-heading" className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 mb-3">
-              Frequently Asked <span className="text-beeyield-green">Questions</span>
-            </h2>
-            <p className="text-muted-foreground leading-relaxed">
-              Practical answers on hive stocking rates, responsive crops, and bloom delivery timing in Kenya.
-            </p>
-          </div>
-          <Accordion type="single" collapsible className="w-full space-y-3">
-            {FAQS.map((faq, index) => (
-              <AccordionItem
-                key={faq.question}
-                value={`faq-${index}`}
-                className="border border-neutral-200/80 rounded-2xl px-6 overflow-hidden bg-white shadow-sm"
-              >
-                <AccordionTrigger className="text-left font-bold text-base text-neutral-900 py-5 hover:no-underline">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent className="text-neutral-600 leading-relaxed text-sm md:text-base pb-5">
-                  {faq.answer}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </section>
+      <PageFaqSection
+        id="crops-faq"
+        heading="Frequently Asked Questions"
+        subheading="Practical answers on hive stocking rates, responsive crops, and bloom delivery timing in Kenya."
+        faqs={PAGE_FAQS}
+      />
 
     </BeeYieldPageShell>
   );

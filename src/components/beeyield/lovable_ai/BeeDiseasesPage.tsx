@@ -187,7 +187,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
         <p className="text-xs sm:text-sm font-medium text-foreground italic">
           “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
           <span className="ml-2 font-bold text-emerald-600 dark:text-emerald-400 not-italic text-xs sm:text-xs tracking-wide">
-            — Timothy Nduva, Founder & CEO
+            — Timothy Nduva, Founder, Chief AI Officer & CEO
           </span>
         </p>
       </div>

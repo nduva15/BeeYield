@@ -8,6 +8,8 @@ import {
   Compass,
   Copy,
   Download,
+  Droplets,
+  FileJson,
   FileText,
   Hexagon,
   LayoutGrid,
@@ -37,6 +39,7 @@ import {
   type StoredUserDailyReport,
 } from "@/services/hourlyDataPointService";
 import { CebaTrainingReportsPanel } from "@/components/beeyield/CebaTrainingReportsPanel";
+import { exportCsvFile, exportJsonFile } from "@/lib/dashboardExport";
 
 export interface UserHourlyDataHubProps {
   apiaryId: string;
@@ -401,6 +404,64 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     };
   }, [visibleHourly, apiaryDailySummary]);
 
+  const nectarFlowReadiness = useMemo(() => {
+    const optimalHoursCount = visibleHourly.filter((p) => p.flight_verdict === "optimal").length;
+    const daytimeTemps = visibleHourly.filter((p) => p.is_day).map((p) => p.temp_c);
+    const meanDayTempC =
+      daytimeTemps.length > 0
+        ? daytimeTemps.reduce((acc, t) => acc + t, 0) / daytimeTemps.length
+        : weather?.tempC ?? null;
+    const totalPrecipMm = visibleHourly.reduce((acc, p) => acc + (p.precip_mm ?? 0), 0);
+
+    const hasValidSatellite =
+      forage?.satellite_status === "valid" &&
+      typeof forage?.ndmi_canopy_moisture === "number" &&
+      Number.isFinite(forage.ndmi_canopy_moisture);
+    const ndmi = hasValidSatellite ? Number(forage!.ndmi_canopy_moisture) : null;
+
+    if (!hasValidSatellite || ndmi === null) {
+      let weatherTier = "Weather Constrained";
+      let tone = "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30";
+      if (optimalHoursCount >= 6 && totalPrecipMm < 3) {
+        weatherTier = "Favorable Weather Window";
+        tone = "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25";
+      } else if (optimalHoursCount >= 3 && totalPrecipMm < 8) {
+        weatherTier = "Moderate Weather Window";
+      }
+      return {
+        mode: "weather_only" as const,
+        statusLabel: "Weather-Only (Awaiting CDSE)",
+        readinessTier: weatherTier,
+        tone,
+        ndmi: null,
+        optimalHoursCount,
+        meanDayTempC: meanDayTempC !== null ? Number(meanDayTempC.toFixed(1)) : null,
+        detail: `Live weather: ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}. Satellite NDMI awaiting CDSE pass.`,
+      };
+    }
+
+    let readinessTier = "Moderate Nectar Flow";
+    let tone = "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30";
+    if (ndmi >= 0.15 && optimalHoursCount >= 5 && totalPrecipMm < 5) {
+      readinessTier = "High Nectar Flow Readiness";
+      tone = "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25";
+    } else if (ndmi < 0 || optimalHoursCount < 2) {
+      readinessTier = "Moisture / Weather Constrained";
+      tone = "bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/25";
+    }
+
+    return {
+      mode: "weather_and_satellite" as const,
+      statusLabel: "Live Weather + Sentinel-2 NDMI",
+      readinessTier,
+      tone,
+      ndmi,
+      optimalHoursCount,
+      meanDayTempC: meanDayTempC !== null ? Number(meanDayTempC.toFixed(1)) : null,
+      detail: `Sentinel-2 NDMI ${ndmi.toFixed(2)} + ${optimalHoursCount}h optimal flight${meanDayTempC !== null ? ` · ${meanDayTempC.toFixed(1)}°C daytime avg` : ""}.`,
+    };
+  }, [visibleHourly, weather?.tempC, forage]);
+
   const exportCsv = () => {
     if (visibleHourly.length === 0) return;
     const headers = [
@@ -428,40 +489,73 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
       "flight_verdict",
       "plain_advice",
     ];
-    const rows = visibleHourly.map((p) =>
-      [
-        p.report_date,
-        p.hour_label,
-        `"${p.hive_name}"`,
-        p.latitude,
-        p.longitude,
-        p.temp_c,
-        p.dewpoint_c ?? "",
-        p.humidity_pct ?? "",
-        p.vpd_kpa ?? "",
-        p.wind_10m_kph ?? "",
-        p.wind_80m_kph ?? "",
-        p.wind_gust_kph ?? "",
-        p.pressure_msl_hpa ?? "",
-        p.surface_pressure_hpa ?? "",
-        p.precip_mm ?? "",
-        p.rain_prob_pct ?? "",
-        p.cloud_pct ?? "",
-        p.et0_mm ?? "",
-        p.soil_temp_6cm_c ?? "",
-        p.soil_moisture_3_to_9 ?? "",
-        p.us_aqi ?? "",
-        p.flight_verdict,
-        `"${p.plain_advice}"`,
-      ].join(",")
+    const rows = visibleHourly.map((p) => [
+      p.report_date,
+      p.hour_label,
+      p.hive_name,
+      p.latitude,
+      p.longitude,
+      p.temp_c,
+      p.dewpoint_c ?? "",
+      p.humidity_pct ?? "",
+      p.vpd_kpa ?? "",
+      p.wind_10m_kph ?? "",
+      p.wind_80m_kph ?? "",
+      p.wind_gust_kph ?? "",
+      p.pressure_msl_hpa ?? "",
+      p.surface_pressure_hpa ?? "",
+      p.precip_mm ?? "",
+      p.rain_prob_pct ?? "",
+      p.cloud_pct ?? "",
+      p.et0_mm ?? "",
+      p.soil_temp_6cm_c ?? "",
+      p.soil_moisture_3_to_9 ?? "",
+      p.us_aqi ?? "",
+      p.flight_verdict,
+      p.plain_advice,
+    ]);
+    exportCsvFile(
+      `beeyield-hourly-datapoints-${apiaryName.toLowerCase().replace(/\s+/g, "-")}.csv`,
+      headers,
+      rows,
     );
-    const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `beeyield-hourly-datapoints-${apiaryName.toLowerCase().replace(/\s+/g, "-")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  };
+
+  const exportJson = () => {
+    const slug = apiaryName.toLowerCase().replace(/\s+/g, "-") || "apiary";
+    const satelliteValid = forage?.satellite_status === "valid";
+    exportJsonFile(`beeyield-hourly-forage-${slug}.json`, {
+      exported_at: new Date().toISOString(),
+      sensors_connected: false,
+      apiary: {
+        id: apiaryId,
+        name: apiaryName,
+        latitude,
+        longitude,
+      },
+      active_hive: {
+        id: activeHiveId,
+        name: activeHiveName,
+      },
+      nectar_flow_readiness: nectarFlowReadiness,
+      satellite_provenance: {
+        provider: forage?.satellite_provider ?? "Copernicus Sentinel-2 L2A (CDSE)",
+        satellite_status: forage?.satellite_status ?? "awaiting_cdse_credentials",
+        satellite_scene_date: forage?.satellite_scene_date ?? null,
+        scene_age_days: forage?.scene_age_days ?? null,
+        cloud_cover_pct: forage?.cloud_cover_pct ?? null,
+        ndvi_core_250m: satelliteValid ? (forage?.ndvi_core_250m ?? null) : null,
+        ndvi_forage_1500m: satelliteValid ? (forage?.ndvi_forage_1500m ?? null) : null,
+        ndvi_delta_14d: satelliteValid ? (forage?.ndvi_delta_14d ?? null) : null,
+        evi_forage_1500m: satelliteValid ? (forage?.evi_forage_1500m ?? null) : null,
+        ndmi_canopy_moisture: satelliteValid ? (forage?.ndmi_canopy_moisture ?? null) : null,
+        ndwi_surface_water: satelliteValid ? (forage?.ndwi_surface_water ?? null) : null,
+        yellowness_bloom_index: satelliteValid ? (forage?.yellowness_bloom_index ?? null) : null,
+      },
+      spatial_heatmap_3x3: forage?.spatial_heatmap ?? [],
+      forage_features: forage?.features ?? [],
+      hourly_rows: visibleHourly,
+    });
   };
 
   const copyReportText = async (rep: StoredUserDailyReport) => {
@@ -535,6 +629,14 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <Download className="w-3.5 h-3.5" />
             Export CSV
           </button>
+          <button
+            type="button"
+            onClick={exportJson}
+            className="h-8 px-3 rounded-full border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileJson className="w-3.5 h-3.5 text-[#1B9157]" />
+            Export JSON
+          </button>
         </div>
       </div>
 
@@ -581,6 +683,25 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           </div>
         </div>
       )}
+
+      {/* Nectar Flow Readiness Indicator (Live Weather + Valid Sentinel-2 NDMI Only) */}
+      <div className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Droplets className="w-4 h-4 text-[#1B9157] shrink-0" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-foreground">Nectar Flow Readiness:</span>
+              <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold", nectarFlowReadiness.tone)}>
+                {nectarFlowReadiness.readinessTier}
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground truncate">{nectarFlowReadiness.detail}</p>
+          </div>
+        </div>
+        <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shrink-0">
+          {nectarFlowReadiness.statusLabel}
+        </span>
+      </div>
 
       {/* Per-Hive Switcher Strip (Every Registered Hive in This Apiary) */}
       {hiveChoices.length > 0 ? (
@@ -1050,6 +1171,15 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   ? `Latest clear Sentinel-2 pass: ${forage.satellite_scene_date} (${forage.scene_age_days ?? 0}d ago).`
                   : "Zero fake NDVI numbers: add CDSE_CLIENT_ID & CDSE_CLIENT_SECRET in Vercel to activate live 10 m Sentinel-2 passes."}
               </p>
+              <div className="rounded-lg border border-border bg-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                <span className="font-semibold text-foreground inline-flex items-center gap-1">
+                  <Droplets className="w-3.5 h-3.5 text-[#1B9157]" />
+                  Nectar Flow Readiness
+                </span>
+                <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold", nectarFlowReadiness.tone)}>
+                  {nectarFlowReadiness.statusLabel}
+                </span>
+              </div>
             </div>
 
             {(forage?.spatial_heatmap || []).length === 9 && (

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Hexagon, MapPin, Search, X } from 'lucide-react';
+import { Activity, ArrowRight, FileBarChart, Hexagon, MapPin, Search, Shield, X } from 'lucide-react';
 import { BEEYIELD_NAV_GROUPS, type BeeYieldNavEntry } from '@/config/beeyieldNavigation';
 import { useBeeYieldWorkspace } from '@/contexts/BeeYieldWorkspaceContext';
 import { cn } from '@/lib/utils';
@@ -57,6 +57,59 @@ export const DashboardCommandPalette: React.FC<DashboardCommandPaletteProps> = (
   const actions = useMemo<PaletteAction[]>(() => {
     const q = query.trim().toLowerCase();
     const list: PaletteAction[] = [];
+
+    // 0. Quick Biological Intelligence & System Commands
+    const quickCommands: Array<{
+      key: string;
+      label: string;
+      subtitle: string;
+      tab: string;
+      icon: React.ComponentType<{ className?: string }>;
+      keywords: string[];
+    }> = [
+      {
+        key: 'quick-swarm-governance',
+        label: 'Swarm Governance',
+        subtitle: 'Inspect Overall Supervisor, Swarm Supervisors, Assistants & Mid/Senior roles',
+        tab: 'about-ai',
+        icon: Shield,
+        keywords: ['swarm', 'governance', 'supervisor', 'assistant', 'about', 'ai', 'roles', 'hierarchy'],
+      },
+      {
+        key: 'quick-system-diagnostics',
+        label: 'System & Model Diagnostics',
+        subtitle: 'View live Vision, Acoustic quarantine/PAM, Satellite EO & Ceba training readiness',
+        tab: 'home',
+        icon: Activity,
+        keywords: ['system', 'diagnostics', 'models', 'vision', 'acoustic', 'satellite', 'status', 'health'],
+      },
+      {
+        key: 'quick-exports-daily-updates',
+        label: 'Exports & Daily Updates',
+        subtitle: 'Export CSV/JSON snapshots, scheduled reports & Ceba training updates',
+        tab: 'reports-exports',
+        icon: FileBarChart,
+        keywords: ['export', 'exports', 'daily', 'updates', 'json', 'csv', 'reports', 'ceba', 'manifest'],
+      },
+    ];
+
+    for (const cmd of quickCommands) {
+      const hay = `${cmd.label} ${cmd.subtitle} ${cmd.keywords.join(' ')}`.toLowerCase();
+      if (!q || hay.includes(q)) {
+        list.push({
+          key: cmd.key,
+          group: 'Quick Actions',
+          label: cmd.label,
+          subtitle: cmd.subtitle,
+          icon: cmd.icon,
+          isActive: activeTab === cmd.tab,
+          onSelect: () => {
+            onTabChange(cmd.tab);
+            onOpenChange(false);
+          },
+        });
+      }
+    }
 
     // 1. All canonical tools/views
     for (const group of BEEYIELD_NAV_GROUPS) {

@@ -18,6 +18,10 @@ import {
     Camera,
     Volume2,
     Target,
+    RefreshCw,
+    Satellite,
+    Brain,
+    Activity,
 } from 'lucide-react';
 import { glass, PageHeader } from './GlassTheme';
 import { cn } from '@/lib/utils';
@@ -52,6 +56,44 @@ import {
 import { ColonyCommandCenterSection } from './ColonyCommandCenterSection';
 import { ApiaryWeatherApp } from './ApiaryWeatherApp';
 import { UserHourlyDataHub } from './UserHourlyDataHub';
+import { dashboardCommandService, type DashboardSystemStatus } from '@/services/dashboardCommandService';
+
+interface ExtendedDashboardSystemStatus extends DashboardSystemStatus {
+    acoustic: DashboardSystemStatus['acoustic'] & {
+        checkpoint_quarantined?: boolean;
+        quarantine_reason?: string | null;
+        pollination_pam?: {
+            available?: boolean;
+            pam_weights_loaded?: boolean;
+            evidence_tier?: string;
+            window_sec?: number;
+            target_precision?: number;
+        };
+    };
+    satellite?: {
+        provider?: string;
+        cdse_configured?: boolean;
+        stac_fallback_ready?: boolean;
+        polygon_grid_endpoint?: string;
+    };
+    ceba_training?: {
+        available?: boolean;
+        status?: string;
+        hourly_cron?: string;
+        daily_cron?: string;
+        hourly_runs_recorded?: number;
+        daily_manifests_recorded?: number;
+        latest_hourly_update?: { headline?: string } | null;
+        latest_daily_update?: { headline?: string } | null;
+        sensors_connected?: boolean;
+    };
+    swarm_governance?: {
+        available?: boolean;
+        status?: string;
+        swarms_count?: number;
+        invariants_valid?: boolean;
+    };
+}
 
 interface DashboardHomeViewProps {
     devices?: IoTDevice[];
@@ -290,6 +332,29 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     const [weather, setWeather] = React.useState<LiveWeatherData | null>(null);
     const [selectedCrop, setSelectedCrop] = React.useState<string>('none');
     const [isWeatherLoading, setIsWeatherLoading] = React.useState(false);
+    const [systemStatus, setSystemStatus] = React.useState<ExtendedDashboardSystemStatus | null>(null);
+    const [isSystemStatusLoading, setIsSystemStatusLoading] = React.useState(false);
+
+    const loadSystemStatus = React.useCallback(async (isManual = false) => {
+        setIsSystemStatusLoading(true);
+        try {
+            const payload = (await dashboardCommandService.getSystemStatus()) as ExtendedDashboardSystemStatus | null;
+            if (payload) {
+                setSystemStatus(payload);
+                if (isManual) {
+                    toast.success('System & model diagnostics refreshed');
+                }
+            }
+        } catch {
+            // Silent offline fallback
+        } finally {
+            setIsSystemStatusLoading(false);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        void loadSystemStatus(false);
+    }, [loadSystemStatus]);
     const [isSyncingGps, setIsSyncingGps] = React.useState(false);
     const [syncedGps, setSyncedGps] = React.useState<SyncedGpsRecord | null>(() =>
         isApiarySyncedToLiveGps(primaryApiary?.id, primaryApiary?.latitude, primaryApiary?.longitude),
@@ -798,6 +863,111 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 broodTempC={agronomicInputs.temperature_c}
                 onTabChange={onTabChange}
             />
+
+            {/* 3b. BIOLOGICAL INTELLIGENCE & SYSTEM DIAGNOSTICS STRIP */}
+            <section
+                aria-label="Biological Intelligence & System Diagnostics"
+                className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            >
+                <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-[#1B9157]">
+                        <Activity className="w-4 h-4" />
+                    </div>
+                    <div>
+                        <p className="text-xs font-bold text-foreground">
+                            Biological Intelligence &amp; System Diagnostics
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                            {systemStatus
+                                ? `Live readiness · Checked ${new Date(systemStatus.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                : 'Offline / Standby fallback · Zero fabricated telemetry'}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Vision */}
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('beevision-lab')}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                    >
+                        <Camera className="w-3 h-3 text-[#1B9157]" />
+                        <span>Vision:</span>
+                        <span className={systemStatus?.vision?.onnx_deployed ? 'text-[#1B9157] dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
+                            {systemStatus
+                                ? systemStatus.vision.onnx_deployed
+                                    ? `ONNX (${systemStatus.vision.class_count} cls)`
+                                    : 'Standby'
+                                : 'Offline'}
+                        </span>
+                    </button>
+
+                    {/* Acoustic */}
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('sound-analysis')}
+                        title={systemStatus?.acoustic?.quarantine_reason || 'BeeSound Edge Acoustic DSP & Pollination PAM'}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                    >
+                        <Volume2 className="w-3 h-3 text-amber-600" />
+                        <span>Acoustic:</span>
+                        <span className={systemStatus?.acoustic?.checkpoint_quarantined ? 'text-amber-700 dark:text-amber-300' : 'text-[#1B9157] dark:text-emerald-400'}>
+                            {systemStatus
+                                ? systemStatus.acoustic.checkpoint_quarantined
+                                    ? 'Quarantined · DSP + PAM'
+                                    : systemStatus.acoustic.checkpoint_loaded
+                                      ? 'Model + PAM Active'
+                                      : 'DSP + PAM Ready'
+                                : 'DSP Standby'}
+                        </span>
+                    </button>
+
+                    {/* Satellite EO */}
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('forage-zones')}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                    >
+                        <Satellite className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                        <span>Satellite EO:</span>
+                        <span className={systemStatus?.satellite?.cdse_configured ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                            {systemStatus
+                                ? systemStatus.satellite?.cdse_configured
+                                    ? 'CDSE + STAC Live'
+                                    : 'STAC Ready · Awaiting CDSE'
+                                : 'Standby'}
+                        </span>
+                    </button>
+
+                    {/* Ceba Hourly Training */}
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('reports-exports')}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#FAF8F3] dark:bg-muted/30 hover:border-[#1B9157]/40 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+                    >
+                        <Brain className="w-3 h-3 text-[#1B9157]" />
+                        <span>Ceba Training:</span>
+                        <span className={systemStatus?.ceba_training?.available ? 'text-[#1B9157] dark:text-emerald-400' : 'text-muted-foreground'}>
+                            {systemStatus?.ceba_training?.available
+                                ? `${systemStatus.ceba_training.hourly_runs_recorded ?? 0} runs (${systemStatus.ceba_training.status || 'active'})`
+                                : 'Standby (0 * * * *)'}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => void loadSystemStatus(true)}
+                        disabled={isSystemStatusLoading}
+                        aria-label="Refresh system diagnostics"
+                        title="Refresh system diagnostics"
+                        className="h-7 px-2.5 rounded-full border border-border bg-white dark:bg-card hover:bg-neutral-50 dark:hover:bg-muted text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                        <RefreshCw className={cn('w-3 h-3 text-[#1B9157]', isSystemStatusLoading && 'animate-spin')} />
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </section>
 
             {/* 4. REAL-TIME MICROCLIMATE WEATHER (8 COLS) + ACTIVE APIARY PROFILE (4 COLS) */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start">

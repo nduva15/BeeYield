@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import AvatarPickerDialog from "@/components/beeyield/AvatarPickerDialog";
 import { PRESET_AVATARS } from "@/lib/preset-avatars";
 import RegionalPreferencesCard from "@/components/beeyield/RegionalPreferencesCard";
+import { SwarmGovernancePanel } from "@/components/beeyield/SwarmGovernancePanel";
 
 type Tab = "profile" | "preferences" | "modules" | "alerting" | "security" | "billing" | "about";
 
@@ -1270,6 +1271,9 @@ export default function SettingsPage({
                 </div>
               </div>
             </div>
+
+            {/* Swarm & Supervisor Governance */}
+            <SwarmGovernancePanel />
 
             {/* Our Story Banner & Links */}
             <div className="p-4 sm:p-5 rounded-2xl border border-border bg-gradient-to-r from-amber-500/10 via-honey/5 to-transparent flex flex-col sm:flex-row items-center justify-between gap-4">
