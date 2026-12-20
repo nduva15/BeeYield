@@ -49,15 +49,19 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     const isSwahili = language === "SW";
     document.documentElement.lang = isSwahili ? "sw" : "en";
 
+    const skipElementCache = new WeakMap<Element, boolean>();
     const shouldSkipElement = (el: Element | null): boolean => {
-      let cur: Element | null = el;
-      while (cur) {
-        if (SKIP_TAGS.has(cur.tagName) || cur.hasAttribute("data-no-translate")) {
-          return true;
-        }
-        cur = cur.parentElement;
+      if (!el) return false;
+      const cached = skipElementCache.get(el);
+      if (cached !== undefined) return cached;
+      let skip = false;
+      if (SKIP_TAGS.has(el.tagName) || el.hasAttribute("data-no-translate")) {
+        skip = true;
+      } else if (el.parentElement) {
+        skip = shouldSkipElement(el.parentElement);
       }
-      return false;
+      skipElementCache.set(el, skip);
+      return skip;
     };
 
     const translateText = (text: string) => {
@@ -145,17 +149,40 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     let cancelled = false;
     let rafId = 0;
     let timerId = 0;
+    let idleId = 0;
     let observer: MutationObserver | null = null;
     let bodyObserver: MutationObserver | null = null;
     const pendingNodes = new Set<Node>();
     let activeQueue: Node[] = [];
     let activeWalker: TreeWalker | null = null;
-    const CHUNK_BUDGET_MS = 10;
+    const CHUNK_BUDGET_MS = 4;
+
+    const hasIdleCallback =
+      typeof window !== "undefined" && typeof window.requestIdleCallback === "function";
+
+    const cancelScheduled = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (timerId) {
+        window.clearTimeout(timerId);
+        timerId = 0;
+      }
+      if (idleId && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+        idleId = 0;
+      }
+    };
 
     const enqueueUniqueNodes = () => {
       if (pendingNodes.size === 0) return;
       const incoming = Array.from(pendingNodes).filter((n) => n.isConnected);
       pendingNodes.clear();
+      if (incoming.length === 1 && activeQueue.length === 0) {
+        activeQueue.push(incoming[0]);
+        return;
+      }
       for (const n of incoming) {
         let coveredByAncestor = false;
         for (const existing of activeQueue) {
@@ -171,8 +198,17 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     };
 
     const scheduleNextChunk = () => {
-      if (!cancelled && !rafId && !timerId) {
-        timerId = window.setTimeout(flush, 0);
+      if (cancelled || rafId || timerId || idleId) return;
+      if (hasIdleCallback) {
+        idleId = window.requestIdleCallback(
+          () => {
+            idleId = 0;
+            flush();
+          },
+          { timeout: 120 }
+        );
+      } else {
+        timerId = window.setTimeout(flush, 16);
       }
     };
 
@@ -232,18 +268,18 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
     const schedule = (node: Node) => {
       if (cancelled || isInsideLeafletGraphicsPane(node)) return;
       pendingNodes.add(node);
-      if (!rafId && !timerId) {
-        // Yield past the paint frame so DOM translation/restore never stalls interaction INP
+      if (!rafId && !timerId && !idleId) {
+        // Yield past the paint frame and schedule work during idle slices to protect INP
         rafId = window.requestAnimationFrame(() => {
           rafId = 0;
           if (cancelled) return;
-          timerId = window.setTimeout(flush, 0);
+          scheduleNextChunk();
         });
       }
     };
 
     if (!isSwahili) {
-      // Restore English originals asynchronously in 10ms chunks instead of blocking the click frame
+      // Restore English originals asynchronously in 4ms idle chunks instead of blocking the click frame
       schedule(root);
       document.querySelectorAll(PORTAL_SELECTOR).forEach((el) => {
         if (!root.contains(el)) {
@@ -252,8 +288,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       });
       return () => {
         cancelled = true;
-        if (rafId) window.cancelAnimationFrame(rafId);
-        if (timerId) window.clearTimeout(timerId);
+        cancelScheduled();
       };
     }
 
@@ -281,8 +316,18 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
               if (!isInsideLeafletGraphicsPane(n)) schedule(n);
             });
           } else if (m.type === "characterData" && m.target) {
+            const textNode = m.target as Text;
+            if (lastWrittenTextMap.current.get(textNode) === textNode.nodeValue) {
+              continue;
+            }
             schedule(m.target);
-          } else if (m.type === "attributes" && m.target) {
+          } else if (m.type === "attributes" && m.target && m.attributeName) {
+            const el = m.target as Element;
+            const written = lastWrittenAttrMap.current.get(el);
+            const attrName = m.attributeName;
+            if (written && written[attrName] === el.getAttribute(attrName)) {
+              continue;
+            }
             schedule(m.target);
           }
         }
@@ -318,8 +363,7 @@ export const DashboardSwahiliTranslator: React.FC<{ children: React.ReactNode }>
       cancelled = true;
       observer?.disconnect();
       bodyObserver?.disconnect();
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (timerId) window.clearTimeout(timerId);
+      cancelScheduled();
     };
   }, [language]);
 

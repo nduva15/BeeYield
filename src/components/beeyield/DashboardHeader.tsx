@@ -40,6 +40,7 @@ import {
 import { NavItem } from "./DashboardSidebar";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import type { LanguageCode } from "@/lib/translations";
 import { useUnits } from "@/contexts/UnitContext";
 import RegionalPreferencesCard from "./RegionalPreferencesCard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -116,17 +117,40 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const handleProfileMenuOpenChange = React.useCallback((open: boolean) => {
     React.startTransition(() => setProfileMenuOpen(open));
   }, []);
+  const [displayLang, setDisplayLang] = React.useState<LanguageCode>(language);
+  const langTimerRef = React.useRef<number | null>(null);
+  const langRafRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    setDisplayLang(language);
+  }, [language]);
+
+  React.useEffect(() => {
+    return () => {
+      if (langRafRef.current !== null) window.cancelAnimationFrame(langRafRef.current);
+      if (langTimerRef.current !== null) window.clearTimeout(langTimerRef.current);
+    };
+  }, []);
+
   const handleLanguageSwitch = React.useCallback(
-    (code: "EN" | "SW" | "FI", toastMsg?: string) => {
-      if (code === language) return;
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          setLanguage(code);
+    (code: LanguageCode, toastMsg?: string) => {
+      if (code === displayLang && code === language) return;
+      // Paint the active pill immediately on the click frame (<16ms)
+      setDisplayLang(code);
+      if (langRafRef.current !== null) window.cancelAnimationFrame(langRafRef.current);
+      if (langTimerRef.current !== null) window.clearTimeout(langTimerRef.current);
+      langRafRef.current = window.requestAnimationFrame(() => {
+        langRafRef.current = null;
+        langTimerRef.current = window.setTimeout(() => {
+          langTimerRef.current = null;
+          React.startTransition(() => {
+            setLanguage(code);
+          });
           if (toastMsg) toast.success(toastMsg);
         }, 0);
       });
     },
-    [language, setLanguage]
+    [displayLang, language, setLanguage]
   );
   const [scrolled, setScrolled] = React.useState(false);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = React.useState(false);
@@ -725,7 +749,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             onClick={() => handleLanguageSwitch("EN")}
             className={cn(
               "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation select-none",
-              language !== "SW"
+              displayLang !== "SW"
                 ? "bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-xs"
                 : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
             )}
@@ -737,7 +761,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             onClick={() => handleLanguageSwitch("SW")}
             className={cn(
               "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation select-none",
-              language === "SW"
+              displayLang === "SW"
                 ? "bg-emerald-600 text-white shadow-xs"
                 : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
             )}
