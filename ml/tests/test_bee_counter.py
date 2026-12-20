@@ -39,6 +39,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import time
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -365,3 +366,75 @@ def test_ml_api_analyze_comb_three_pass_uses_bee_counter_and_preserves_abstained
             sys.modules.pop(k, None)
         sys.modules.update(saved_app_mods)
         sys.path[:] = orig_sys_path
+
+
+def _make_hex_comb_rgb(width: int = 480, height: int = 320, *, pitch: int = 32) -> np.ndarray:
+    yy, xx = np.mgrid[0:height, 0:width]
+    hex_wave = (
+        np.cos(2.0 * np.pi * xx / float(pitch))
+        + np.cos(2.0 * np.pi * (0.5 * xx + 0.8660254 * yy) / float(pitch))
+        + np.cos(2.0 * np.pi * (-0.5 * xx + 0.8660254 * yy) / float(pitch))
+    )
+    cell_tone = np.clip(0.5 + 0.35 * hex_wave, 0.0, 1.0).astype(np.float32)
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    rgb[:, :, 0] = (130 + 70 * cell_tone).astype(np.uint8)
+    rgb[:, :, 1] = (92 + 52 * cell_tone).astype(np.uint8)
+    rgb[:, :, 2] = (32 + 22 * cell_tone).astype(np.uint8)
+    return rgb
+
+
+def test_bee_counter_negative_and_boundary_regressions() -> None:
+    # 1. Periodic bee-free hexagonal comb grid (pitch 32 & 48) -> 0 bees
+    for pitch in (32, 48):
+        hex_comb = _make_hex_comb_rgb(480, 320, pitch=pitch)
+        res_hex = count_bees_in_frame(hex_comb)
+        assert res_hex.bee_count == 0
+        assert res_hex.candidates == []
+
+    # 2. Warm-amber comb with flat dark 40x60 cavity patch -> 0 bees
+    rng = np.random.default_rng(7)
+    cavity_comb = np.zeros((320, 480, 3), dtype=np.uint8)
+    cavity_comb[:, :, 0] = rng.integers(175, 225, size=(320, 480), dtype=np.uint8)
+    cavity_comb[:, :, 1] = rng.integers(115, 155, size=(320, 480), dtype=np.uint8)
+    cavity_comb[:, :, 2] = rng.integers(40, 75, size=(320, 480), dtype=np.uint8)
+    cavity_comb[::4, ::4, :] = (cavity_comb[::4, ::4, :].astype(np.int16) - 40).clip(0, 255).astype(np.uint8)
+    cavity_comb[120:160, 200:260, :] = 35
+    res_cav = count_bees_in_frame(cavity_comb)
+    assert res_cav.bee_count == 0
+    assert res_cav.candidates == []
+
+    # 3. Tiny 2x2 and 15x15 frames -> 0 bees
+    for dim in (2, 15):
+        tiny = rng.integers(0, 255, size=(dim, dim, 3), dtype=np.uint8)
+        res_tiny = count_bees_in_frame(tiny)
+        assert res_tiny.bee_count == 0
+        assert res_tiny.candidates == []
+
+    # 4. All-False comb_mask -> 0 bees; mismatched-shape comb_mask -> ValueError
+    bees_rgb = _make_comb_with_bees_rgb(800, 600, num_bees=16, seed=19)
+    res_false_mask = count_bees_in_frame(bees_rgb, comb_mask=np.zeros((600, 800), dtype=bool))
+    assert res_false_mask.bee_count == 0
+    assert res_false_mask.candidates == []
+    with pytest.raises(ValueError):
+        count_bees_in_frame(bees_rgb, comb_mask=np.ones((100, 100), dtype=bool))
+
+    # 5. FrameSenseV3Pipeline(use_bee_counter=True) returns 0 bees on optical-rejected and comb_found=False frames
+    pipe = FrameSenseV3Pipeline(FrameSenseV3Config(use_bee_counter=True))
+    res_rej = pipe.run(np.full((480, 640, 3), 12, dtype=np.uint8), return_overlay=False)
+    assert res_rej.optical_gate.passed is False
+    assert res_rej.adult_bee_count == 0
+
+    blue_sky = np.zeros((480, 640, 3), dtype=np.uint8)
+    blue_sky[:, :, 2] = 210
+    blue_sky[::8, ::8, 2] = 150
+    res_no_comb = pipe.run(blue_sky, return_overlay=False)
+    assert res_no_comb.comb_found is False
+    assert res_no_comb.adult_bee_count == 0
+
+    # 6. 4000x3000 frame runs in <= 500 ms on CPU without count explosion
+    huge_rgb = _make_comb_with_bees_rgb(4000, 3000, num_bees=24, seed=55)
+    t0 = time.perf_counter()
+    res_huge = count_bees_in_frame(huge_rgb)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert elapsed_ms <= 500.0, f"4000x3000 inference took {elapsed_ms:.1f} ms (>500 ms)"
+    assert 1 <= res_huge.bee_count <= 200

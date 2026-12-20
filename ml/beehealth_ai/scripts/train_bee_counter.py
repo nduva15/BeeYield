@@ -370,17 +370,23 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
 
 
 def deduplicate_entries(entries: Sequence[SampleEntry], max_hamming: int = 4) -> Tuple[List[SampleEntry], int]:
-    """Drop exact SHA-256 and near-duplicate dHash <= 4 samples."""
+    """Drop exact SHA-256 and near-duplicate dHash <= 4 samples (preserving distinct solid-color zero-bee negatives)."""
     seen_sha: set[str] = set()
     seen_dhash: List[int] = []
     kept: List[SampleEntry] = []
     dropped = 0
     for e in entries:
-        if e.sha256 in seen_sha or any(hamming_distance_64(e.dhash, dh) <= max_hamming for dh in seen_dhash):
+        is_dhash_dup = (
+            e.dhash != 0
+            and e.density_tier != "zero"
+            and any(hamming_distance_64(e.dhash, dh) <= max_hamming for dh in seen_dhash)
+        )
+        if e.sha256 in seen_sha or is_dhash_dup:
             dropped += 1
             continue
         seen_sha.add(e.sha256)
-        seen_dhash.append(e.dhash)
+        if e.dhash != 0 and e.density_tier != "zero":
+            seen_dhash.append(e.dhash)
         kept.append(e)
     return kept, dropped
 
@@ -503,17 +509,24 @@ def _fit_and_select_model(
 
     candidates: List[Tuple[float, str, Dict[str, Any]]] = []
 
-    # 1. Pure-NumPy weighted Ridge candidates (always available, zero sklearn needed)
-    for alpha in (0.1, 0.5, 2.0, 8.0, 25.0):
+    # Pure-NumPy weighted Ridge candidates (linear priority to preserve high-density scaling + bounded log1p)
+    raw_va = np.round(X_va[:, 7]).astype(np.float64)
+    for alpha in (2.0, 8.0, 25.0, 75.0, 200.0):
         for use_log in (False, True):
+            if use_log and alpha < 8.0:
+                continue
             yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
             b = float(np.average(yt, weights=sw))
             Xw = X_tr_s * sw[:, None]
             xtx = Xw.T @ X_tr_s + alpha * np.eye(X_tr_s.shape[1])
             w = np.linalg.solve(xtx, Xw.T @ (yt - b))
-            pred_va = X_va_s @ w + b
+            pred_va = np.clip(X_va_s, -4.0, 4.0) @ w + b
             if use_log:
-                pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
+                pred_va = np.expm1(np.clip(pred_va, 0.0, 7.0))
+            pred_va = np.maximum(0.0, pred_va)
+            pos = raw_va > 0
+            pred_va[pos] = np.clip(pred_va[pos], np.maximum(1.0, 0.25 * raw_va[pos]), np.maximum(12.0, 3.5 * raw_va[pos]))
+            pred_va[~pos] = 0.0
             score = _balanced_val_score(y_va, pred_va, tiers_va)
             candidates.append((
                 score,
@@ -528,59 +541,40 @@ def _fit_and_select_model(
                 },
             ))
 
-    if SKLEARN_AVAILABLE:
-        rep = np.clip(np.round(sw * 3.0).astype(int), 1, 10)
-        X_rep = np.repeat(X_tr_s, rep, axis=0)
-        for hidden in ((16, 8),):
-            for alpha in (1.0, 5.0):
-                for use_log in (True, False):
-                    yt_base = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
-                    yt_rep = np.repeat(yt_base, rep, axis=0)
-                    mlp = MLPRegressor(
-                        hidden_layer_sizes=hidden,
-                        activation="relu",
-                        solver="lbfgs",
-                        alpha=alpha,
-                        max_iter=500,
-                        random_state=42,
-                    )
-                    mlp.fit(X_rep, yt_rep)
-                    pred_va = mlp.predict(X_va_s)
-                    if use_log:
-                        pred_va = np.expm1(np.clip(pred_va, 0.0, 10.0))
-                    score = _balanced_val_score(y_va, pred_va, tiers_va)
-                    candidates.append((
-                        score,
-                        f"mlp_{hidden[0]}x{hidden[1]}_a{alpha}_{'log1p' if use_log else 'lin'}",
-                        {
-                            "model_type": "mlp",
-                            "target_transform": "log1p" if use_log else "linear",
-                            "scaler_mean": [round(float(v), 6) for v in mean],
-                            "scaler_scale": [round(float(v), 6) for v in scale],
-                            "layers": [
-                                {
-                                    "W": [[round(float(v), 5) for v in row] for row in mlp.coefs_[i]],
-                                    "b": [round(float(v), 5) for v in mlp.intercepts_[i]],
-                                }
-                                for i in range(len(mlp.coefs_))
-                            ],
-                        },
-                    ))
-
     candidates.sort(key=lambda item: item[0])
     _, best_name, best_payload = candidates[0]
     return best_payload, best_name
+
+
+def _entries_to_fit_arrays(entries: Sequence[SampleEntry]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[str]]:
+    """Convert all entries (full >=1200px frames via per-tile mean target + crops) into fit arrays."""
+    X = np.vstack([e.features for e in entries])
+    y = np.array(
+        [e.true_count / float(len(e.tile_features)) if e.tile_features else float(e.true_count) for e in entries],
+        dtype=np.float64,
+    )
+    return X, y, _compute_stratum_weights(entries), [e.density_tier for e in entries]
 
 
 def _predict_entries(entries: Sequence[SampleEntry], payload: Dict[str, Any]) -> np.ndarray:
     """Predict counts matching count_bees_in_frame (summing 2x2 tile predictions for >=1200px frames)."""
     out = np.zeros(len(entries), dtype=np.float64)
     for idx, e in enumerate(entries):
-        if e.tile_features:
-            tile_preds = _predict_batch(np.stack(e.tile_features, axis=0), payload)
+        if e.raw_candidates == 0 and e.density_tier == "zero":
+            out[idx] = 0.0
+        elif e.tile_features:
+            t_arr = np.stack(e.tile_features, axis=0)
+            t_peaks = np.maximum(1.0, np.round(t_arr[:, 7]))
+            tile_preds = _predict_batch(t_arr, payload, raw_peaks=t_peaks)
             out[idx] = float(np.round(np.sum(tile_preds)))
         else:
-            out[idx] = float(_predict_batch(e.features[None, :], payload)[0])
+            out[idx] = float(
+                _predict_batch(
+                    e.features[None, :],
+                    payload,
+                    raw_peaks=np.array([e.raw_candidates], dtype=np.float64),
+                )[0]
+            )
     return out
 
 
@@ -599,20 +593,17 @@ def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
     for idx, held_g in enumerate(comb_groups):
         val_g = comb_groups[(idx + 1) % len(comb_groups)]
         test_rows = [e for e in entries if e.group_id == held_g]
-        val_rows = [e for e in entries if e.group_id == val_g and not e.tile_features] + non_comb[::5]
+        val_rows = [e for e in entries if e.group_id == val_g] + non_comb[::5]
         train_rows = [
             e for e in entries
-            if e.density_tier == "comb_frame" and e.group_id not in (held_g, val_g) and not e.tile_features
+            if e.density_tier == "comb_frame" and e.group_id not in (held_g, val_g)
         ] + [e for j, e in enumerate(non_comb) if j % 5 != 0]
-        X_tr = np.vstack([e.features for e in train_rows])
-        y_tr = np.array([e.true_count for e in train_rows], dtype=np.float64)
-        w_tr = _compute_stratum_weights(train_rows)
-        X_va = np.vstack([e.features for e in val_rows])
-        y_va = np.array([e.true_count for e in val_rows], dtype=np.float64)
+        X_tr, y_tr, w_tr, _ = _entries_to_fit_arrays(train_rows)
+        X_va, y_va, _, tiers_va = _entries_to_fit_arrays(val_rows)
         y_te = np.array([e.true_count for e in test_rows], dtype=np.float64)
 
         payload, est_name = _fit_and_select_model(
-            X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=[e.density_tier for e in val_rows]
+            X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=tiers_va
         )
         pred_te = _predict_entries(test_rows, payload)
         base_te = np.array([e.raw_candidates for e in test_rows], dtype=np.float64)
@@ -640,21 +631,22 @@ def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
     }
 
 
-def _predict_batch(X: np.ndarray, payload: Dict[str, Any]) -> np.ndarray:
+def _predict_batch(
+    X: np.ndarray, payload: Dict[str, Any], raw_peaks: Optional[np.ndarray] = None
+) -> np.ndarray:
     mean = np.asarray(payload["scaler_mean"], dtype=np.float64)
     scale = np.maximum(np.asarray(payload["scaler_scale"], dtype=np.float64), 1e-6)
-    xs = (X.astype(np.float64) - mean) / scale
-    if payload.get("model_type") == "mlp":
-        h = xs
-        layers = payload["layers"]
-        for layer in layers[:-1]:
-            h = np.maximum(0.0, h @ np.asarray(layer["W"], dtype=np.float64) + np.asarray(layer["b"], dtype=np.float64))
-        last = layers[-1]
-        out = (h @ np.asarray(last["W"], dtype=np.float64) + np.asarray(last["b"], dtype=np.float64)).reshape(-1)
-    else:
-        out = xs @ np.asarray(payload["coef"], dtype=np.float64) + float(payload["intercept"])
+    xs = np.clip((X.astype(np.float64) - mean) / scale, -4.0, 4.0)
+    out = xs @ np.asarray(payload["coef"], dtype=np.float64) + float(payload["intercept"])
     if payload.get("target_transform") == "log1p":
-        out = np.expm1(np.clip(out, 0.0, 10.0))
+        out = np.expm1(np.clip(out, 0.0, 7.0))
+    out = np.maximum(0.0, out)
+    if raw_peaks is not None:
+        pos = raw_peaks > 0
+        out[pos] = np.clip(
+            out[pos], np.maximum(1.0, 0.25 * raw_peaks[pos]), np.maximum(12.0, 3.5 * raw_peaks[pos])
+        )
+        out[~pos] = 0.0
     return np.maximum(0.0, np.round(out))
 
 
@@ -665,6 +657,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--max-images-per-source", type=int, default=120)
     parser.add_argument("--include-zenodo-varroa", action="store_true", default=False)
     parser.add_argument("--kaggle-dir", type=Path, default=DEFAULT_KAGGLE_BEEIMAGE_DIR)
+    parser.add_argument(
+        "--strict-disk-guard",
+        action="store_true",
+        default=False,
+        help="Block even <5 MB GitHub image fetches when free disk < 250 MB.",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     t0 = time.time()
@@ -687,9 +685,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if shutil.disk_usage(tmp_dir).free < MIN_FREE_DISK_BYTES:
             print(
                 f"[DiskGuard] Free space {free_mb_before} MB < 250 MB; "
-                "blocking >10 MB archive downloads and keeping local cache + <5 MB files only."
+                "blocking >10 MB archive downloads"
+                + (" and tiny GitHub fetches (--strict-disk-guard)." if args.strict_disk_guard else " (allowing <5 MB GitHub files).")
             )
-        raw_entries.extend(_ingest_tsurutana_github(tmp_dir))
+        if not args.strict_disk_guard or shutil.disk_usage(tmp_dir).free >= MIN_FREE_DISK_BYTES:
+            raw_entries.extend(_ingest_tsurutana_github(tmp_dir))
         raw_entries.extend(_ingest_local_beeimage(args.kaggle_dir, max_images=args.max_images_per_source))
         if args.include_zenodo_varroa:
             raw_entries.extend(_ingest_zenodo_varroa_subset(tmp_dir, max_images=args.max_images_per_source))
@@ -700,17 +700,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dedup_entries, dropped_dups = deduplicate_entries(raw_entries, max_hamming=4)
     splits = split_grouped_70_15_15(dedup_entries, seed=42)
 
-    train_fit_entries = [e for e in splits["train"] if not e.tile_features]
-    val_fit_entries = [e for e in splits["val"] if not e.tile_features]
-    X_tr = np.vstack([e.features for e in train_fit_entries])
-    y_tr = np.array([e.true_count for e in train_fit_entries], dtype=np.float64)
-    w_tr = _compute_stratum_weights(train_fit_entries)
-    X_va = np.vstack([e.features for e in val_fit_entries])
-    y_va = np.array([e.true_count for e in val_fit_entries], dtype=np.float64)
+    X_tr, y_tr, w_tr, _ = _entries_to_fit_arrays(splits["train"])
+    X_va, y_va, _, tiers_va = _entries_to_fit_arrays(splits["val"])
     y_te = np.array([e.true_count for e in splits["test"]], dtype=np.float64)
 
     best_payload, best_name = _fit_and_select_model(
-        X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=[e.density_tier for e in val_fit_entries]
+        X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=tiers_va
     )
     comb_loocv = run_comb_frame_loocv(dedup_entries)
     pred_va = _predict_entries(splits["val"], best_payload)

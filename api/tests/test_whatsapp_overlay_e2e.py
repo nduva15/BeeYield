@@ -516,9 +516,19 @@ async def test_proxy_comb_422_maps_both_rejection_schemas_without_overlay(
 async def test_local_fallback_preserves_overlay_on_provider_unavailable_and_comb_found_false(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("ML_API_URL", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("ROBOFLOW_API_KEY", raising=False)
+    for var in (
+        "ML_API_URL",
+        "GEMINI_API_KEY",
+        "GEMINI_FALLBACK_API_KEY",
+        "GOOGLE_API_KEY",
+        "OPENAI_API_KEY",
+        "GROQ_API_KEY",
+        "OPENROUTER_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "ROBOFLOW_API_KEY",
+    ):
+        monkeypatch.delenv(var, raising=False)
 
     comb_bytes = _make_comb_jpeg(1600, 1200)
 
@@ -532,8 +542,17 @@ async def test_local_fallback_preserves_overlay_on_provider_unavailable_and_comb
     assert res_unavail["health_score"] is None
     assert res_unavail["varroa_ile_pct"] is None
     assert res_unavail["predicted_health_class"] is None
-    assert isinstance(res_unavail.get("overlay_image_bytes"), bytes)
-    assert len(res_unavail["overlay_image_bytes"]) > 0
+    ov_bytes = res_unavail.get("overlay_image_bytes")
+    assert isinstance(ov_bytes, bytes)
+    assert 0 < len(ov_bytes) <= 409_600
+    with Image.open(io.BytesIO(ov_bytes)) as ov_img, Image.open(io.BytesIO(comb_bytes)) as src_img:
+        assert ov_img.format == "JPEG"
+        assert ov_img.mode == "RGB"
+        ow, oh = ov_img.size
+        assert max(ow, oh) <= 1280
+        ov_arr = np.asarray(ov_img, dtype=np.uint8)
+        src_scaled = np.asarray(src_img.convert("RGB").resize((ow, oh), Image.Resampling.LANCZOS), dtype=np.uint8)
+        assert float(np.mean(np.abs(ov_arr.astype(np.float32) - src_scaled.astype(np.float32)))) > 0.0
 
     # B) comb_found=False with bee detections -> still renders & preserves overlay_image_bytes
     def _mock_fs_no_comb(rgb: Any, **_kw: Any) -> FrameSenseResult:
@@ -707,30 +726,52 @@ def test_ml_api_analyze_comb_whatsapp_channel_produces_bounded_colored_jpeg() ->
         main_mod = importlib.import_module("app.main")
         client = TestClient(main_mod.app)
 
-        raw_jpeg = _make_comb_jpeg(2000, 1500)
-        resp = client.post(
-            "/v1/analyze/comb",
-            files={"image": ("comb_hd.jpg", raw_jpeg, "image/jpeg")},
-            data={"hive_id": "H-ML-1", "include_overlay": "true", "channel": "whatsapp"},
-        )
-        assert resp.status_code == 200
-        body = resp.json()
-        ov_b64 = body.get("overlayImageB64")
-        assert isinstance(ov_b64, str) and ov_b64
-        ov_bytes = base64.b64decode(ov_b64)
-        assert 0 < len(ov_bytes) <= 409_600
+        for raw_jpeg in (_make_comb_jpeg(2000, 1500), _make_comb_jpeg(1200, 1600)):
+            resp = client.post(
+                "/v1/analyze/comb",
+                files={"image": ("comb_hd.jpg", raw_jpeg, "image/jpeg")},
+                data={"hive_id": "H-ML-1", "include_overlay": "true", "channel": "whatsapp"},
+            )
+            assert resp.status_code == 200
+            body = resp.json()
+            ov_b64 = body.get("overlayImageB64")
+            assert isinstance(ov_b64, str) and ov_b64
+            ov_bytes = base64.b64decode(ov_b64)
+            assert 0 < len(ov_bytes) <= 409_600
 
-        with Image.open(io.BytesIO(ov_bytes)) as ov_img, Image.open(io.BytesIO(raw_jpeg)) as src_img:
-            assert ov_img.format == "JPEG"
-            assert ov_img.mode == "RGB"
-            w, h = ov_img.size
-            assert max(w, h) <= 1280
-            ov_arr = np.asarray(ov_img, dtype=np.uint8)
-            src_scaled = np.asarray(src_img.convert("RGB").resize((w, h), Image.Resampling.LANCZOS), dtype=np.uint8)
-            diff = float(np.mean(np.abs(ov_arr.astype(np.float32) - src_scaled.astype(np.float32))))
-            assert diff > 2.0, f"Expected colored overlay modification on WhatsApp channel, got diff={diff:.3f}"
+            with Image.open(io.BytesIO(ov_bytes)) as ov_img, Image.open(io.BytesIO(raw_jpeg)) as src_img:
+                assert ov_img.format == "JPEG"
+                assert ov_img.mode == "RGB"
+                w, h = ov_img.size
+                assert max(w, h) <= 1280
+                ov_arr = np.asarray(ov_img, dtype=np.uint8)
+                src_scaled = np.asarray(src_img.convert("RGB").resize((w, h), Image.Resampling.LANCZOS), dtype=np.uint8)
+                diff = float(np.mean(np.abs(ov_arr.astype(np.float32) - src_scaled.astype(np.float32))))
+                assert diff > 2.0, f"Expected colored overlay modification on WhatsApp channel, got diff={diff:.3f}"
     finally:
         for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
             sys.modules.pop(k, None)
         sys.modules.update(saved_app_mods)
         sys.path[:] = orig_sys_path
+
+
+def test_proxy_relative_overlay_path_and_zero_signal_abstained_regression() -> None:
+    assert media_mod._is_safe_relative_overlay_path("/\\evil.com/x") is False
+    assert media_mod._is_safe_relative_overlay_path("/v1/inspections/123/overlay.jpg") is True
+
+    res = media_mod._build_ml_api_comb_response(
+        payload={
+            "tier": "OPTIMAL",
+            "gate": {"tier": "OPTIMAL", "resolution_mode": "hd", "pipeline_mode": "mode_b"},
+            "diagnostics": {"brood_solidity_pct": 0.0, "adult_bees": {"count": 0}, "cell_counts": {}},
+        },
+        image_bytes=_make_comb_jpeg(800, 600),
+        hive_id="H-ZERO",
+        hive_name="Zero Signal",
+        hive_label="Zero Signal",
+        caption="",
+        lang="en",
+    )
+    assert res["abstained"] is True
+    assert res["predicted_health_class"] is None
+    assert res["health_score"] is None

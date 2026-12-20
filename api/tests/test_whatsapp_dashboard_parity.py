@@ -260,6 +260,18 @@ def test_messaging_and_whatsapp_ceba_test_endpoints_preserve_dashboard_pressure(
     assert "1013 hPa MSL" in body_status["reply"]
 
     # WhatsApp ceba-test natural-language pressure query with no LLM key -> scoped fallback uses exact pressure 1
+    for env_key in (
+        "GEMINI_API_KEY",
+        "GEMINI_FALLBACK_API_KEY",
+        "GOOGLE_API_KEY",
+        "OPENAI_API_KEY",
+        "GROQ_API_KEY",
+        "OPENROUTER_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "DEEPSEEK_API_KEY",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
     res_chat = client.post(
         "/api/v1/whatsapp/ceba-test",
         headers={"Authorization": "Bearer tok-parity"},

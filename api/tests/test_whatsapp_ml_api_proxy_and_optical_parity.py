@@ -252,7 +252,7 @@ async def test_local_fallback_overlay_wires_queen_cells_issues_and_bees_without_
     assert len(captured_render_calls) == 1
     call = captured_render_calls[0]
     assert call["queen_cells_type"] is list
-    assert call["max_dim"] == 1920
+    assert call["max_dim"] == 1280
     assert call["bee_boxes_len"] >= 1
     assert any("varroa" in str(i.get("label", "")).lower() for i in call["issues"])
     assert not any("healthy bee" in str(i.get("label", "")).lower() for i in call["issues"])

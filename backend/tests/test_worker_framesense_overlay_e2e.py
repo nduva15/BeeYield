@@ -799,3 +799,34 @@ def test_dual_renderers_whatsapp_channel_jpeg_quality_and_visual_markers(
         pipeline_mode=pipeline_mode,
     )
     _assert_rendered_whatsapp_visual_markers(pillow_jpeg, raw_rgb, expect_footer_taller=True)
+
+
+@pytest.mark.parametrize("dims", [(1536, 2048), (2048, 2048)])
+def test_pillow_renderer_portrait_and_square_whatsapp_bounds_and_tiny_ml_frame(
+    dims: Tuple[int, int],
+) -> None:
+    w, h = dims
+    raw_bytes = _encode_jpeg(_make_comb_rgb(h, w, uniform=False), quality=88)
+    payload = OverlayPayload(
+        cells=[PointDetection(0.25, 0.35, "capped_worker_brood", 0.92)],
+        bees=[PointDetection(0.50, 0.50, "adult_bee", 0.94)],
+        issues=[BoxDetection(0.40, 0.40, 0.55, 0.55, "varroa_mite", severity="critical", confidence=0.90)],
+        readable_pct=88.0,
+        resolution_mode="hd",
+        pipeline_mode="mode_b",
+    )
+    ov_bytes = pillow_render_framesense_overlay(raw_bytes, payload, channel="whatsapp", pipeline_mode="mode_b")
+    assert 0 < len(ov_bytes) <= 409_600
+    with Image.open(io.BytesIO(ov_bytes)) as img:
+        assert img.format == "JPEG"
+        assert img.mode == "RGB"
+        assert max(img.size) <= 1280
+
+    # 1x1 frame on ML renderer must produce a valid RGB JPEG without crashing
+    tiny_rgb = np.array([[[160, 115, 45]]], dtype=np.uint8)
+    tiny_res = FrameSenseResult(comb_found=False, comb_area_fraction=0.0, total_cells_detected=0, total_bees=0)
+    tiny_jpeg = ml_render_framesense_overlay(tiny_rgb, tiny_res, channel="whatsapp")
+    assert len(tiny_jpeg) > 0
+    with Image.open(io.BytesIO(tiny_jpeg)) as tiny_img:
+        assert tiny_img.format == "JPEG"
+        assert tiny_img.mode == "RGB"
