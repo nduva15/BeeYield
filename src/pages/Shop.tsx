@@ -1,4 +1,5 @@
-import { useState, useTransition, useCallback, useMemo, memo } from "react";
+import { useState, useTransition, useCallback, useMemo, useRef, useEffect, memo } from "react";
+import { deferAfterPaint } from "@/lib/yieldToMain";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -107,7 +108,7 @@ const ProductCard = memo(({
         }
       }}
       className={cn(
-        "group relative overflow-hidden border-none transition-all duration-500 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "group relative overflow-hidden border-none transition-colors duration-300 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [contain:layout_style]",
         "bg-card hover:bg-[#F9F7F2]"
       )}
     >
@@ -118,13 +119,13 @@ const ProductCard = memo(({
           category={product.category}
           badge={product.badge}
           className={cn(
-            "aspect-square m-2 rounded-2xl transition-all duration-700 group-hover:scale-105 group-hover:rotate-1",
+            "aspect-square m-2 rounded-2xl transition-transform duration-500 group-hover:scale-105",
             "bg-muted"
           )}
         />
 
-        <div className="absolute top-8 right-8 z-30 animate-in fade-in zoom-in duration-1000 delay-300">
-          <Badge className="bg-[#FFF9F0]/90 backdrop-blur-sm text-primary border-primary/20 shadow-sm hover:bg-[#FFF9F0] transition-all flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold text-xs tracking-wider">
+        <div className="absolute top-8 right-8 z-30">
+          <Badge className="bg-[#FFF9F0]/95 text-primary border-primary/20 shadow-sm hover:bg-[#FFF9F0] transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold text-xs tracking-wider">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Quality
           </Badge>
@@ -134,11 +135,11 @@ const ProductCard = memo(({
         <div className="absolute bottom-8 right-8 z-30">
           <Badge
             className={cn(
-              "backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
+              "shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
               inStock
                 ? stockQty <= 5
                   ? "bg-amber-50/95 text-amber-800 border-amber-200"
-                  : "bg-emerald-50/90 text-emerald-700 border-emerald-200"
+                  : "bg-emerald-50/95 text-emerald-700 border-emerald-200"
                 : "bg-rose-50/95 text-rose-700 border-rose-200"
             )}
           >
@@ -369,10 +370,183 @@ const CANONICAL_HONEY_SCHEMA_PRODUCTS = [
   },
 ];
 
+const SHOP_BREADCRUMBS = [
+  { name: "Home", path: "/" },
+  { name: "Traceable Honey", path: "/honey" },
+  { name: "Shop", path: "/shop" },
+];
+
+const SHOP_CATEGORIES = [
+  { id: "honey", label: "Traceable Honey", Icon: Container },
+  { id: "hardware", label: "Sensors & Tech", Icon: Cpu },
+  { id: "education", label: "Bee Academy", Icon: BookOpen },
+] as const;
+
+interface ShopCatalogSectionProps {
+  liveProducts: Product[];
+  isLoadingProducts: boolean;
+  isProductsError: boolean;
+  productsError: unknown;
+  refetchProducts: () => Promise<unknown>;
+  selectedSizes: Record<string, string>;
+  onSizeChange: (productId: string, size: string) => void;
+  onAddToCart: (product: Product, size: string) => void;
+  onToggleWishlist: (product: Product, size: string) => void;
+  onSelectProduct: (product: Product) => void;
+  isInWishlist: (productId: string) => boolean;
+  formatPrice: (price: number) => string;
+  renderStars: (rating: number, count: number) => React.ReactNode;
+}
+
+/**
+ * Isolated catalog section so switching category tabs only updates the tab pills
+ * immediately (< 2 ms) and defers the heavier product grid swap past the current
+ * paint frame via `deferAfterPaint` + `useTransition`, avoiding INP blocking and
+ * preventing unnecessary re-renders of `<SEO>`, FAQs, and surrounding page sections.
+ */
+const ShopCatalogSection = memo(({
+  liveProducts,
+  isLoadingProducts,
+  isProductsError,
+  productsError,
+  refetchProducts,
+  selectedSizes,
+  onSizeChange,
+  onAddToCart,
+  onToggleWishlist,
+  onSelectProduct,
+  isInWishlist,
+  formatPrice,
+  renderStars,
+}: ShopCatalogSectionProps) => {
+  const [activeCategory, setActiveCategory] = useState<string>("honey");
+  const [renderedCategory, setRenderedCategory] = useState<string>("honey");
+  const [, startCategoryTransition] = useTransition();
+  const cancelDeferredRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cancelDeferredRef.current?.();
+      cancelDeferredRef.current = null;
+    };
+  }, []);
+
+  const handleSelectCategory = useCallback((categoryId: string) => {
+    setActiveCategory(categoryId);
+    cancelDeferredRef.current?.();
+    cancelDeferredRef.current = deferAfterPaint(() => {
+      cancelDeferredRef.current = null;
+      startCategoryTransition(() => {
+        setRenderedCategory(categoryId);
+      });
+    });
+  }, []);
+
+  const productsByCategory = useMemo(() => {
+    const grouped: Record<string, Product[]> = {};
+    for (const product of liveProducts) {
+      const key = (product.category || "").toLowerCase();
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(product);
+    }
+    return grouped;
+  }, [liveProducts]);
+
+  const visibleProducts = productsByCategory[renderedCategory.toLowerCase()] ?? [];
+
+  return (
+    <>
+      {/* Category Tabs */}
+      <div className="flex items-center gap-4 mb-12 overflow-x-auto pb-4 scrollbar-hide">
+        {SHOP_CATEGORIES.map(({ id, label, Icon }) => {
+          const isActive = activeCategory === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => handleSelectCategory(id)}
+              className={cn(
+                "flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-xs transition-colors duration-200 border whitespace-nowrap",
+                isActive
+                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20"
+                  : "bg-card text-muted-foreground border-border/50 hover:bg-muted/50"
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {isLoadingProducts ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8" aria-label="Loading products">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Card key={idx} className="overflow-hidden border-none rounded-2xl bg-card shadow-premium">
+              <div className="aspect-square m-2 rounded-2xl bg-muted animate-pulse" />
+              <CardContent className="p-8 pt-4 space-y-4">
+                <div className="h-4 w-24 rounded bg-muted animate-pulse" />
+                <div className="h-6 w-3/4 rounded bg-muted animate-pulse" />
+                <div className="h-10 w-full rounded bg-muted animate-pulse" />
+                <div className="h-12 w-full rounded-xl bg-muted animate-pulse" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : isProductsError ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-6 sm:p-10 text-center max-w-xl mx-auto space-y-4">
+          <AlertCircle className="h-10 w-10 text-rose-600 mx-auto" />
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-foreground">Unable to load products</h2>
+            <p className="text-sm text-muted-foreground">
+              {(productsError as Error)?.message || "We could not reach the store catalog. Please check your connection and try again."}
+            </p>
+          </div>
+          <Button
+            type="button"
+            onClick={() => void refetchProducts()}
+            className="rounded-xl gap-2 font-bold"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry
+          </Button>
+        </div>
+      ) : visibleProducts.length === 0 ? (
+        <div className="rounded-2xl border border-border/60 bg-card p-12 text-center max-w-lg mx-auto space-y-3">
+          <ShoppingBag className="h-10 w-10 text-muted-foreground/50 mx-auto" />
+          <h2 className="text-xl font-bold text-foreground">No products in this category yet</h2>
+          <p className="text-sm text-muted-foreground">
+            Check back soon or explore another category tab above.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          {visibleProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              selectedSize={selectedSizes[product.id] || (product.variants && product.variants.length > 0 ? product.variants[0].size : "")}
+              onSizeChange={onSizeChange}
+              onAddToCart={onAddToCart}
+              onToggleWishlist={onToggleWishlist}
+              onSelectProduct={onSelectProduct}
+              isWishlisted={isInWishlist(product.id)}
+              formatPrice={formatPrice}
+              renderStars={renderStars}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+});
+
+ShopCatalogSection.displayName = "ShopCatalogSection";
+
 const Shop = () => {
   const navigate = useNavigate();
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
-  const [activeCategory, setActiveCategory] = useState<string>("honey");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [modalQuantity, setModalQuantity] = useState<number>(1);
   const [verifyingProduct, setVerifyingProduct] = useState<boolean>(false);
@@ -555,10 +729,6 @@ const Shop = () => {
     );
   }, []);
 
-  const visibleProducts = useMemo(() => {
-    return liveProducts.filter((p) => (p.category || "").toLowerCase() === activeCategory.toLowerCase());
-  }, [liveProducts, activeCategory]);
-
   const shopSchema = useMemo(() => {
     const toAbsImage = (img?: string) => {
       if (!img) return "https://www.beeyield.com/images/products/beeyield_honey_500g.png";
@@ -677,21 +847,13 @@ const Shop = () => {
         modifiedTime="2026-12-21"
         image="/images/products/beeyield_honey_500g.png"
         faqs={PAGE_FAQS}
-        breadcrumbs={[
-          { name: "Home", path: "/" },
-          { name: "Traceable Honey", path: "/honey" },
-          { name: "Shop", path: "/shop" },
-        ]}
+        breadcrumbs={SHOP_BREADCRUMBS}
         schema={shopSchema}
       />
       {/* Shop */}
       <section className="container mx-auto px-4 py-10">
         <Breadcrumbs
-          items={[
-            { name: "Home", path: "/" },
-            { name: "Traceable Honey", path: "/honey" },
-            { name: "Shop", path: "/shop" },
-          ]}
+          items={SHOP_BREADCRUMBS}
           className="mb-4"
         />
         <div className="flex items-end justify-between gap-6 flex-wrap mb-8">
@@ -796,88 +958,21 @@ const Shop = () => {
 
         <h2 className="sr-only">BeeYield Product Catalog</h2>
 
-        {/* Category Tabs */}
-        <div className="flex items-center gap-4 mb-12 overflow-x-auto pb-4 scrollbar-hide">
-          {[
-            { id: "honey", label: "Traceable Honey", icon: <Container className="h-4 w-4" /> },
-            { id: "hardware", label: "Sensors & Tech", icon: <Cpu className="h-4 w-4" /> },
-            { id: "education", label: "Bee Academy", icon: <BookOpen className="h-4 w-4" /> }
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setActiveCategory(cat.id)}
-              className={cn(
-                "flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-xs transition-all duration-300 border whitespace-nowrap",
-                activeCategory === cat.id
-                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-105"
-                  : "bg-card text-muted-foreground border-border/50 hover:bg-muted/50"
-              )}
-            >
-              {cat.icon}
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        {isLoadingProducts ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8" aria-label="Loading products">
-            {Array.from({ length: 4 }).map((_, idx) => (
-              <Card key={idx} className="overflow-hidden border-none rounded-2xl bg-card shadow-premium">
-                <div className="aspect-square m-2 rounded-2xl bg-muted animate-pulse" />
-                <CardContent className="p-8 pt-4 space-y-4">
-                  <div className="h-4 w-24 rounded bg-muted animate-pulse" />
-                  <div className="h-6 w-3/4 rounded bg-muted animate-pulse" />
-                  <div className="h-10 w-full rounded bg-muted animate-pulse" />
-                  <div className="h-12 w-full rounded-xl bg-muted animate-pulse" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : isProductsError ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-6 sm:p-10 text-center max-w-xl mx-auto space-y-4">
-            <AlertCircle className="h-10 w-10 text-rose-600 mx-auto" />
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold text-foreground">Unable to load products</h2>
-              <p className="text-sm text-muted-foreground">
-                {(productsError as Error)?.message || "We could not reach the store catalog. Please check your connection and try again."}
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={() => void refetchProducts()}
-              className="rounded-xl gap-2 font-bold"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Retry
-            </Button>
-          </div>
-        ) : visibleProducts.length === 0 ? (
-          <div className="rounded-2xl border border-border/60 bg-card p-12 text-center max-w-lg mx-auto space-y-3">
-            <ShoppingBag className="h-10 w-10 text-muted-foreground/50 mx-auto" />
-            <h2 className="text-xl font-bold text-foreground">No products in this category yet</h2>
-            <p className="text-sm text-muted-foreground">
-              Check back soon or explore another category tab above.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {visibleProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                selectedSize={selectedSizes[product.id] || (product.variants && product.variants.length > 0 ? product.variants[0].size : "")}
-                onSizeChange={handleSizeChange}
-                onAddToCart={handleAddToCart}
-                onToggleWishlist={handleToggleWishlist}
-                onSelectProduct={handleOpenProduct}
-                isWishlisted={isInWishlist(product.id)}
-                formatPrice={formatPrice}
-                renderStars={renderStars}
-              />
-            ))}
-          </div>
-        )}
+        <ShopCatalogSection
+          liveProducts={liveProducts}
+          isLoadingProducts={isLoadingProducts}
+          isProductsError={isProductsError}
+          productsError={productsError}
+          refetchProducts={refetchProducts}
+          selectedSizes={selectedSizes}
+          onSizeChange={handleSizeChange}
+          onAddToCart={handleAddToCart}
+          onToggleWishlist={handleToggleWishlist}
+          onSelectProduct={handleOpenProduct}
+          isInWishlist={isInWishlist}
+          formatPrice={formatPrice}
+          renderStars={renderStars}
+        />
       </section>
 
       {/* Product Detail & Pre-Purchase Verification Modal */}

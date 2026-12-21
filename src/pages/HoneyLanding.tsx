@@ -18,7 +18,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { HoneyBrandPartnerSection } from "@/components/honey/HoneyBrandPartnerSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -335,15 +334,6 @@ const HoneyLanding = () => {
                 ],
               },
             ]}
-          />
-
-          <ExpertQuoteBlock
-            quote="Under the Codex Standard for Honey, genuine honey must not have any food ingredient or additive added, and its moisture content should remain below 20% for general floral honey. Pairing those international benchmarks with batch-level hive traceability protects consumers and rewards honest beekeepers."
-            author="FAO/WHO Codex Alimentarius Commission"
-            role="International Food Standards Framework"
-            organization="Codex Standard for Honey (CXS 12-1981)"
-            sourceUrl="https://www.fao.org/fao-who-codexalimentarius/"
-            sourceLabel="Codex Alimentarius"
           />
 
         </div>

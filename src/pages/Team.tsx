@@ -35,7 +35,6 @@ import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import LOGO from "@/assets/Logo.png";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 
 const TEAM_IMAGE_DIMS: Record<string, [number, number]> = {
   "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -798,14 +797,6 @@ const Team = () => {
                                 </div>
                             </motion.div>
                         ))}
-                    </div>
-                    <div className="mt-12 max-w-4xl mx-auto">
-                        <ExpertQuoteBlock
-                            quote="Every sensor model and pollination recommendation we ship is tested first inside our own Kibwezi hives alongside the beekeepers and growers who depend on healthy colonies."
-                            author="Timothy Nduva"
-                            role="Chief AI Officer, CEO & Co-Founder"
-                            organization="BeeYield"
-                        />
                     </div>
                 </div>
             </section>

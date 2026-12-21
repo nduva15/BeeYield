@@ -41,10 +41,6 @@ import {
   FORM_SUBMIT_BUTTON_CLASS,
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
-import {
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
 
 export const richFloraData = [
   {
@@ -1122,18 +1118,6 @@ export default function PandaMitiPage() {
               </Link>
             </div>
           </div>
-        </div>
-      </section>
-      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 max-w-6xl space-y-8">
-          <ExpertQuoteBlock
-            quote="Maintaining diverse, flowering native habitats around agricultural landscapes strengthens both wild and managed pollinator populations while buffering farms against climate variability."
-            author="IPBES Pollination Assessment"
-            role="Pollinators, Pollination & Food Production"
-            organization="Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services"
-            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.IPBES.url}
-            sourceLabel="IPBES Assessment"
-          />
         </div>
       </section>
       <PageFaqSection faqs={PAGE_FAQS} />

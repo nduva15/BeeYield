@@ -21,10 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
-import {
   getFloralHoneyPseoBySlug,
   HONEY_PACK_PRICES,
   HONEY_RETAIL_KES_PER_KG,
@@ -555,15 +551,6 @@ export default function FloralHoneyGuide() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </Link>
-
-          <ExpertQuoteBlock
-            quote="Honey must not have any food ingredient added to it, must not be heated to destroy essential enzymes, and its moisture content should remain below 20 percent under international Codex standards."
-            author="Codex Standard for Honey (CXS 12-1981)"
-            role="International Food Quality Framework"
-            organization="FAO / WHO Codex Alimentarius"
-            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY.url}
-            sourceLabel="Codex Honey Standard"
-          />
 
         </div>
       </section>

@@ -16,7 +16,6 @@ import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 const PAGE_FAQS = [
@@ -1295,42 +1294,6 @@ const PollinationServices = () => {
                             </Link>
                         </article>
                     </div>
-                </div>
-            </section>
-
-            {/* ── 9. EXPERT CITATIONS & AUTHORITATIVE RESEARCH ── */}
-            <section id="authoritative-research" className="py-16 sm:py-24 bg-white border-t border-neutral-200/70">
-                <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
-                    <div className="max-w-3xl space-y-3">
-                        <Badge className="bg-amber-500/10 text-amber-800 border border-amber-200 px-3.5 py-1 text-xs font-bold uppercase tracking-wider rounded-full">
-                            Verified Evidence &amp; Research
-                        </Badge>
-                        <h2 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
-                            Expert Citations &amp;{" "}
-                            <span className="text-[#1B9157]">Authoritative Research</span>
-                        </h2>
-                        <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
-                            Our pollination protocols and colony monitoring standards draw on field observations in Makueni County alongside public research from recognized global agricultural and bee health organizations.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <ExpertQuoteBlock
-                            quote="More than 75 percent of global food crops depend at least in part on animal pollination, and pollinators affect 35 percent of global crop production volume across 87 leading food crops worldwide."
-                            author="FAO Pollination Program"
-                            role="Global Action on Pollination Services"
-                            organization="Food and Agriculture Organization of the United Nations"
-                            sourceUrl="https://www.fao.org/pollination/en/"
-                            sourceLabel="fao.org/pollination"
-                        />
-                        <ExpertQuoteBlock
-                            quote="Many plants are dependent on pollination from a pollinator."
-                            author="Timothy Nduva"
-                            role="Co-Founder, Chief AI Officer & CEO"
-                            organization="BeeYield"
-                        />
-                    </div>
-
                 </div>
             </section>
 

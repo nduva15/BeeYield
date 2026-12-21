@@ -50,7 +50,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import {
     FORM_CARD_CLASS,
     FORM_INPUT_CLASS,
@@ -1971,15 +1970,6 @@ const Diseases = () => {
                                 ],
                             },
                         ]}
-                    />
-
-                    <ExpertQuoteBlock
-                        quote="Regular standardized monitoring of Varroa levels, brood vitality, and environmental stressors is the single most effective defense against avoidable honey bee colony losses."
-                        author="USDA Agricultural Research Service"
-                        role="Bee Research & Colony Health Programs"
-                        organization="USDA ARS"
-                        sourceUrl="https://www.ars.usda.gov/"
-                        sourceLabel="USDA ARS Research"
                     />
 
                 </div>

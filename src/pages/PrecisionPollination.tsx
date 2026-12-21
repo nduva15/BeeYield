@@ -13,7 +13,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
@@ -719,21 +718,6 @@ const PrecisionPollination = () => {
               </Link>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ═══ AUTHORITATIVE RESEARCH & CITATIONS ═══ */}
-      <section className="py-14 sm:py-16 bg-white border-b border-neutral-100">
-        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
-          <ExpertQuoteBlock
-            quote="Managed honey bee colony health and standardized field monitoring are foundational to sustaining crop pollination services as seasonal pests and climate swings intensify."
-            author="COLOSS Honey Bee Research Association"
-            role="Global Colony Monitoring Network"
-            organization="COLOSS"
-            sourceUrl="https://coloss.org/"
-            sourceLabel="coloss.org"
-          />
-
         </div>
       </section>
 

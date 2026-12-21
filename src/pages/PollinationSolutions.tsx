@@ -21,7 +21,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import {
   FORM_CARD_CLASS,
@@ -551,15 +550,6 @@ const PollinationSolutions = () => {
                 ],
               },
             ]}
-          />
-
-          <ExpertQuoteBlock
-            quote="Over three-quarters of the world's leading food crops depend at least in part on animal pollination for yield and quality, making active monitoring of managed honey bees essential to farm resilience."
-            author="FAO Global Action on Pollination Services"
-            role="International Agricultural Reference"
-            organization="Food and Agriculture Organization of the United Nations"
-            sourceUrl="https://www.fao.org/pollination/en/"
-            sourceLabel="fao.org/pollination"
           />
 
         </div>

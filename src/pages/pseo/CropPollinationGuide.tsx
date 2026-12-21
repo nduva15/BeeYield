@@ -23,10 +23,6 @@ import { getCropPseoBySlug } from "@/data/pseo/cropsPseo";
 import { getCountyPseoBySlug } from "@/data/pseo/countiesPseo";
 import { BLOG_POSTS } from "@/data/blogPosts";
 import NotFound from "@/pages/NotFound";
-import {
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
 
 const CROP_IMAGE_DIMS: Record<string, [number, number]> = {
   "/images/pollination/citrus-bloom-buds-closeup.jpg": [461, 1024],
@@ -554,20 +550,6 @@ const CropPollinationGuide = () => {
               </Button>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Scientific References & Expert Citation */}
-      <section className="py-12 sm:py-16 bg-white border-t border-amber-200/40">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-8">
-          <ExpertQuoteBlock
-            quote="Effective crop pollination depends not only on hive count per acre, but on colony strength, active brood frames, bloom synchronization, and pesticide-free foraging windows."
-            author="FAO Pollination Services"
-            role="Global Action on Pollination"
-            organization="Food and Agriculture Organization of the United Nations"
-            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
-            sourceLabel="FAO Pollination"
-          />
         </div>
       </section>
 

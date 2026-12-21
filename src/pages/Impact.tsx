@@ -21,10 +21,6 @@ import {
   type ImpactLiveStats,
 } from "@/lib/impact-report";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
-import {
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
 
 /* ── Authentic Field Photos (Zero AI Renders) ─────────────────── */
 const IMPACT_IMAGES = {
@@ -514,15 +510,6 @@ const Impact = () => {
               </div>
             </div>
           </div>
-
-          <ExpertQuoteBlock
-            quote="Over 75% of leading global food crops depend to some extent on animal pollination, making healthy managed and wild pollinator habitats essential for resilient farm yields and food security."
-            author="FAO Pollination Services"
-            role="Global Action on Pollination"
-            organization="Food and Agriculture Organization of the United Nations"
-            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
-            sourceLabel="FAO Pollination"
-          />
         </div>
       </section>
 

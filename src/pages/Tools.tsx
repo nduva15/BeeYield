@@ -25,7 +25,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 
 const BREADCRUMBS: SEOBreadcrumb[] = [
   { name: "Home", path: "/" },
@@ -1688,15 +1687,6 @@ const Tools = () => {
               </div>
             </div>
           </div>
-
-          <ExpertQuoteBlock
-            quote="Standardized honey bee monitoring combines repeatable visual inspections, quantitative mite assessments, and continuous environmental records so beekeepers can compare colony health across seasons and act before losses cascade."
-            author="COLOSS Honey Bee Research Association"
-            role="Global Colony Health Monitoring Standards"
-            organization="COLOSS BEEBOOK Protocols"
-            sourceUrl="https://coloss.org/"
-            sourceLabel="COLOSS Standards"
-          />
 
         </div>
       </section>

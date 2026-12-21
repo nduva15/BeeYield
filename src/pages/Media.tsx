@@ -38,7 +38,6 @@ import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { cn } from "@/lib/utils";
 
 type MediaTab = "bee" | "honey";
@@ -2099,15 +2098,6 @@ const Media: React.FC = () => {
                 ],
               },
             ]}
-          />
-
-          <ExpertQuoteBlock
-            quote="Managing crop pollination sustainably requires reliable field data linking floral bloom timing, healthy managed colonies, and local environmental conditions."
-            author="FAO Global Action on Pollination Services"
-            role="International Pollination Guidance"
-            organization="Food and Agriculture Organization of the United Nations"
-            sourceUrl="https://www.fao.org/pollination/en/"
-            sourceLabel="FAO Pollination"
           />
 
         </div>

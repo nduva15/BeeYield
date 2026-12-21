@@ -17,7 +17,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
-import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { BiologicalIntelligenceSection } from "@/components/beeyield/BiologicalIntelligenceSection";
 
 const LANDSCAPE_POLLINATION_IMAGES = new Set([
@@ -673,21 +672,6 @@ const CropsWePollinate = () => {
         </div>
       </section>
 
-
-      {/* Authoritative Research & Scientific References */}
-      <section className="py-14 sm:py-16 bg-white border-b border-neutral-100">
-        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
-          <ExpertQuoteBlock
-            quote="Pollination is an essential regulating service for global agriculture; safeguarding both managed and wild pollinators directly strengthens crop yield stability, nutrition, and farm incomes."
-            author="IPBES Assessment Report"
-            role="Pollinators, Pollination & Food Production"
-            organization="Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services"
-            sourceUrl="https://www.ipbes.net/"
-            sourceLabel="ipbes.net"
-          />
-
-        </div>
-      </section>
 
       {/* FAQ Section */}
       <PageFaqSection

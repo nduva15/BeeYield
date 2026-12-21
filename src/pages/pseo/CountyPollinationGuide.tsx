@@ -22,10 +22,6 @@ import SEO from "@/components/SEO";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
 import { getCountyPseoBySlug, type CountyPseoPage } from "@/data/pseo/countiesPseo";
 import { getCropPseoBySlug } from "@/data/pseo/cropsPseo";
 import NotFound from "@/pages/NotFound";
@@ -520,15 +516,6 @@ export default function CountyPollinationGuide() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </span>
           </Link>
-
-          <ExpertQuoteBlock
-            quote="A strong 16-frame honey bee colony delivers roughly 30 percent more active foraging force than two weak 8-frame hives, making Frames Per Acre the most reliable measure for commercial orchards."
-            author="BeeYield Pollination Standards"
-            role="Kibwezi Precision Apiculture Team"
-            organization="Grounded in Farrar (1937) & Delaplane & Mayer (2000)"
-            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
-            sourceLabel="FAO Pollination"
-          />
 
         </div>
       </section>
