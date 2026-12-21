@@ -1,8 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { adminService, AccountRecord } from '@/services/adminService';
 import { supabase } from '@/integrations/supabase/client';
 import { supabaseBeeYield } from '@/lib/supabase';
@@ -14,24 +11,31 @@ import {
     safeFormatDate,
 } from '@/lib/adminFarmerLinkage';
 import {
-    Loader2,
     Users,
     RefreshCw,
     Sprout,
     Box,
     Briefcase,
-    Search,
     ChevronRight,
     CheckCircle2,
     Clock,
     Download,
-    X,
     MapPin,
     Phone,
     ArrowUpDown,
     ShieldCheck,
-} from "lucide-react";
-import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
+    AlertCircle,
+} from 'lucide-react';
+import {
+    ADMIN_CARD_CLASS,
+    ADMIN_SECONDARY_BTN_CLASS,
+    AdminSectionHeader,
+    AdminKpiCard,
+    AdminSearchToolbar,
+    AdminEmptyState,
+    getAdminStatusBadgeClass,
+    downloadCsvFile,
+} from '@/components/admin/AdminUiPrimitives';
 import { cn } from '@/lib/utils';
 
 type OccupationFilter = 'all' | 'farmer' | 'apiarist' | 'pollination';
@@ -40,18 +44,30 @@ type SortOption = 'newest' | 'yield_desc' | 'hives_desc' | 'name_asc';
 
 const occupationBadgeStyle = (occ?: string | null) => {
     const norm = normalizeBeeYieldOccupation(occ);
-    if (norm === 'farmer') return 'border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300';
-    if (norm === 'apiarist') return 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300';
-    if (norm === 'pollination') return 'border-teal-500/35 bg-teal-500/10 text-teal-700 dark:text-teal-300';
-    return 'border-border bg-muted/50 text-muted-foreground';
+    if (norm === 'farmer') {
+        return 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/30';
+    }
+    if (norm === 'apiarist') {
+        return 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30';
+    }
+    if (norm === 'pollination') {
+        return 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-500/30';
+    }
+    return 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200/80 dark:border-stone-700';
 };
 
 const occupationAvatarStyle = (occ?: string | null) => {
     const norm = normalizeBeeYieldOccupation(occ);
-    if (norm === 'farmer') return 'bg-[#1B9157]/12 border-[#1B9157]/30 text-[#1B9157] dark:text-emerald-300';
-    if (norm === 'apiarist') return 'bg-amber-500/12 border-amber-500/30 text-amber-700 dark:text-amber-300';
-    if (norm === 'pollination') return 'bg-teal-500/12 border-teal-500/30 text-teal-700 dark:text-teal-300';
-    return 'bg-muted/60 border-border text-muted-foreground';
+    if (norm === 'farmer') {
+        return 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+    }
+    if (norm === 'apiarist') {
+        return 'bg-amber-50 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30 text-amber-800 dark:text-amber-300';
+    }
+    if (norm === 'pollination') {
+        return 'bg-sky-50 dark:bg-sky-500/15 border-sky-200/80 dark:border-sky-500/30 text-sky-700 dark:text-sky-300';
+    }
+    return 'bg-stone-100 dark:bg-stone-800 border-stone-200/80 dark:border-stone-700 text-stone-600 dark:text-stone-300';
 };
 
 interface AccountsTabProps {
@@ -66,6 +82,7 @@ export function AccountsTab({
     onRefreshParent,
 }: AccountsTabProps) {
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [accounts, setAccounts] = useState<AccountRecord[]>([]);
     const [stats, setStats] = useState<any>(null);
     const [occupationFilter, setOccupationFilter] = useState<OccupationFilter>('all');
@@ -74,19 +91,33 @@ export function AccountsTab({
     const [searchQuery, setSearchQuery] = useState('');
 
     const loadData = useCallback(async (silent = false) => {
-        if (!silent) setLoading(true);
-        try {
-            const [accountsData, statsData] = await Promise.all([
-                adminService.getAccountRegistry().catch(() => []),
-                adminService.getAccountStats().catch(() => null),
-            ]);
-            setAccounts(Array.isArray(accountsData) ? accountsData : []);
-            setStats(statsData);
-        } catch (error) {
-            console.error(error);
-        } finally {
-            if (!silent) setLoading(false);
+        if (!silent) {
+            setLoading(true);
+            setError(null);
         }
+
+        const [accountsResult, statsResult] = await Promise.allSettled([
+            adminService.getAccountRegistry(),
+            adminService.getAccountStats(),
+        ]);
+
+        if (accountsResult.status === 'fulfilled') {
+            setAccounts(Array.isArray(accountsResult.value) ? accountsResult.value : []);
+            setError(null);
+        } else {
+            console.error('Failed to load account registry:', accountsResult.reason);
+            if (!silent) {
+                setError('Could not reach the live account registry endpoint. Showing linked directory data if available.');
+            }
+        }
+
+        if (statsResult.status === 'fulfilled' && statsResult.value && typeof statsResult.value === 'object') {
+            setStats(statsResult.value);
+        } else if (!silent) {
+            setStats(null);
+        }
+
+        if (!silent) setLoading(false);
     }, []);
 
     useEffect(() => {
@@ -106,7 +137,7 @@ export function AccountsTab({
                         { event: '*', schema: 'public', table: 'profiles' },
                         () => {
                             void loadData(true);
-                        }
+                        },
                     )
                     .subscribe();
                 channels.push({ client, ch });
@@ -197,9 +228,18 @@ export function AccountsTab({
             if (item.isVerified) derived.verified++;
         }
         return {
-            farmer: stats?.occupation_counts?.farmer ?? derived.farmer,
-            apiarist: stats?.occupation_counts?.apiarist ?? derived.apiarist,
-            pollination: stats?.occupation_counts?.pollination ?? derived.pollination,
+            farmer:
+                typeof stats?.occupation_counts?.farmer === 'number'
+                    ? stats.occupation_counts.farmer
+                    : derived.farmer,
+            apiarist:
+                typeof stats?.occupation_counts?.apiarist === 'number'
+                    ? stats.occupation_counts.apiarist
+                    : derived.apiarist,
+            pollination:
+                typeof stats?.occupation_counts?.pollination === 'number'
+                    ? stats.occupation_counts.pollination
+                    : derived.pollination,
             unspecified: derived.unspecified,
             verified: derived.verified,
         };
@@ -251,160 +291,209 @@ export function AccountsTab({
         );
     }, [filteredAccounts]);
 
-    const totalAccountCount = stats?.total_accounts ?? effectiveAccounts.length;
+    const totalAccountCount =
+        typeof stats?.total_accounts === 'number' && !Number.isNaN(stats.total_accounts)
+            ? stats.total_accounts
+            : effectiveAccounts.length;
     const distributionDenom = Math.max(
         1,
-        occupationCounts.farmer + occupationCounts.apiarist + occupationCounts.pollination + occupationCounts.unspecified,
+        occupationCounts.farmer +
+            occupationCounts.apiarist +
+            occupationCounts.pollination +
+            occupationCounts.unspecified,
     );
-    const verifiedPct = effectiveAccounts.length > 0
-        ? Math.round((occupationCounts.verified / effectiveAccounts.length) * 100)
-        : 0;
+    const verifiedPct =
+        effectiveAccounts.length > 0
+            ? Math.round((occupationCounts.verified / effectiveAccounts.length) * 100)
+            : 0;
+
+    const occupationFilterOptions = useMemo(
+        () => [
+            { id: 'all', label: 'All', count: effectiveAccounts.length },
+            { id: 'farmer', label: formatBeeYieldOccupation('farmer') || 'Farmer', count: occupationCounts.farmer },
+            {
+                id: 'apiarist',
+                label: formatBeeYieldOccupation('apiarist') || 'Apiarist',
+                count: occupationCounts.apiarist,
+            },
+            {
+                id: 'pollination',
+                label: formatBeeYieldOccupation('pollination') || 'Pollination',
+                count: occupationCounts.pollination,
+            },
+        ],
+        [effectiveAccounts.length, occupationCounts],
+    );
+
+    const handleRefresh = useCallback(() => {
+        void loadData(false);
+        onRefreshParent?.();
+    }, [loadData, onRefreshParent]);
 
     const handleExportCsv = useCallback(() => {
-        const headers = [
-            'Name',
-            'Email',
-            'Phone',
-            'Occupation',
-            'Farm / Region',
-            'Apiaries',
-            'Hives',
-            'Harvest (kg)',
-            'Harvests',
-            'Batches',
-            'Status',
-            'Joined',
-        ];
-        const escapeCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-        const rows = filteredAccounts.map((r) => [
-            r.displayName,
-            r.acc.email || '',
-            r.acc.phone || '',
-            formatBeeYieldOccupation(r.rawOcc) || 'Unspecified',
-            r.acc.farm_name || r.acc.region || '',
-            r.apiariesCount,
-            r.hivesCount,
-            r.totalHarvestKg.toFixed(1),
-            r.harvestsCount,
-            r.batchesCount,
-            r.isVerified ? 'Verified' : 'Pending',
-            safeFormatDate(r.acc.created_at),
-        ]);
-        const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `beeyield-accounts-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsvFile(
+            `beeyield-accounts-${new Date().toISOString().slice(0, 10)}.csv`,
+            [
+                'Name',
+                'Email',
+                'Phone',
+                'Occupation',
+                'Farm / Region',
+                'Apiaries',
+                'Hives',
+                'Harvest (kg)',
+                'Harvests',
+                'Batches',
+                'Status',
+                'Joined',
+            ],
+            filteredAccounts.map((r) => [
+                r.displayName,
+                r.acc.email || '',
+                r.acc.phone || '',
+                formatBeeYieldOccupation(r.rawOcc) || 'Unspecified',
+                r.acc.farm_name || r.acc.region || '',
+                r.apiariesCount,
+                r.hivesCount,
+                r.totalHarvestKg.toFixed(1),
+                r.harvestsCount,
+                r.batchesCount,
+                r.isVerified ? 'Verified' : 'Pending',
+                safeFormatDate(r.acc.created_at),
+            ]),
+        );
     }, [filteredAccounts]);
 
-    const hasActiveFilters = Boolean(searchQuery.trim()) || occupationFilter !== 'all' || verificationFilter !== 'all';
+    const hasActiveFilters =
+        Boolean(searchQuery.trim()) || occupationFilter !== 'all' || verificationFilter !== 'all';
 
     return (
         <div className="space-y-5 animate-in fade-in duration-300">
-            <PageHeader
+            <AdminSectionHeader
                 icon={Users}
-                label="Identity & Accounts"
                 title="User Account Registry"
                 subtitle="Live BeeYield member directory linked to occupation, apiaries, hives, harvests, and traceability batches."
+                badge={totalAccountCount}
+                onRefresh={handleRefresh}
+                refreshing={loading}
                 actions={
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className={glass.btnSecondary}
-                            onClick={handleExportCsv}
-                            disabled={filteredAccounts.length === 0}
-                        >
-                            <Download className="h-3.5 w-3.5 text-[#1B9157]" />
-                            <span className="hidden sm:inline">Export CSV</span>
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className={glass.btnSecondary}
-                            onClick={() => {
-                                void loadData(false);
-                                onRefreshParent?.();
-                            }}
-                        >
-                            <RefreshCw className={cn("h-3.5 w-3.5 text-[#1B9157]", loading && "animate-spin")} />
-                            <span>Refresh</span>
-                        </Button>
-                    </div>
+                    <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        disabled={filteredAccounts.length === 0}
+                        className={ADMIN_SECONDARY_BTN_CLASS}
+                    >
+                        <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Export CSV</span>
+                    </button>
                 }
             />
 
+            {error && effectiveAccounts.length === 0 && (
+                <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-rose-700 dark:text-rose-300">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p className="text-xs sm:text-sm font-medium">{error}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleRefresh}
+                        disabled={loading}
+                        className={cn(ADMIN_SECONDARY_BTN_CLASS, 'h-8 px-3 text-xs shrink-0')}
+                    >
+                        <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+                        <span>Sync</span>
+                    </button>
+                </div>
+            )}
+
             {/* KPI Strip */}
-            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-                <GlassStatCard
+            <div className="grid gap-3.5 grid-cols-2 lg:grid-cols-4">
+                <AdminKpiCard
                     label="Total Accounts"
                     value={totalAccountCount}
+                    hint={`${verifiedPct}% verified`}
                     icon={Users}
-                    color="text-[#1B9157]"
-                    sub={`${verifiedPct}% verified`}
+                    tone="emerald"
+                    onClick={() => setOccupationFilter('all')}
                 />
-                <GlassStatCard
+                <AdminKpiCard
                     label="Farmers"
                     value={occupationCounts.farmer}
+                    hint={`${Math.round((occupationCounts.farmer / distributionDenom) * 100)}% of network`}
                     icon={Sprout}
-                    color="text-emerald-600"
-                    index={1}
+                    tone="emerald"
+                    onClick={() => setOccupationFilter('farmer')}
                 />
-                <GlassStatCard
+                <AdminKpiCard
                     label="Apiarists"
                     value={occupationCounts.apiarist}
+                    hint={`${Math.round((occupationCounts.apiarist / distributionDenom) * 100)}% of network`}
                     icon={Box}
-                    color="text-amber-600"
-                    index={2}
+                    tone="amber"
+                    onClick={() => setOccupationFilter('apiarist')}
                 />
-                <GlassStatCard
+                <AdminKpiCard
                     label="Pollination"
                     value={occupationCounts.pollination}
+                    hint={`${Math.round((occupationCounts.pollination / distributionDenom) * 100)}% of network`}
                     icon={Briefcase}
-                    color="text-teal-600"
-                    index={3}
+                    tone="sky"
+                    onClick={() => setOccupationFilter('pollination')}
                 />
             </div>
 
-            {/* BeeYield Portfolio & Occupation Distribution Strip */}
-            <div className={cn(glass.section, "p-4 space-y-3")}>
+            {/* Portfolio & Occupation Distribution Strip */}
+            <div className={cn(ADMIN_CARD_CLASS, 'p-4 sm:p-5 space-y-3')}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#1B9157]/12 text-[#1B9157]">
-                            <ShieldCheck className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
+                            <ShieldCheck className="w-4 h-4" />
                         </span>
                         <div>
-                            <p className="text-xs font-bold text-foreground">Network Mix &amp; Active Footprint</p>
-                            <p className="text-[11px] text-muted-foreground">
-                                Showing <span className="font-mono font-semibold text-foreground">{filteredAccounts.length}</span> of{' '}
-                                <span className="font-mono font-semibold text-foreground">{effectiveAccounts.length}</span> accounts
+                            <p className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                                Network Mix &amp; Active Footprint
+                            </p>
+                            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                                Showing{' '}
+                                <span className="font-mono font-semibold text-stone-900 dark:text-stone-100">
+                                    {filteredAccounts.length}
+                                </span>{' '}
+                                of{' '}
+                                <span className="font-mono font-semibold text-stone-900 dark:text-stone-100">
+                                    {effectiveAccounts.length}
+                                </span>{' '}
+                                accounts
                             </p>
                         </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums">
-                        <span className="text-muted-foreground">
-                            Sites: <strong className="text-foreground">{summaryTotals.apiaries}</strong>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                        <span>
+                            Sites:{' '}
+                            <strong className="text-stone-900 dark:text-stone-100">{summaryTotals.apiaries}</strong>
                         </span>
-                        <span className="text-muted-foreground">
-                            Hives: <strong className="text-foreground">{summaryTotals.hives}</strong>
+                        <span>
+                            Hives:{' '}
+                            <strong className="text-stone-900 dark:text-stone-100">{summaryTotals.hives}</strong>
                         </span>
-                        <span className="text-muted-foreground">
-                            Yield: <strong className="text-[#1B9157]">{summaryTotals.harvestKg.toFixed(1)} kg</strong>
+                        <span>
+                            Yield:{' '}
+                            <strong className="text-emerald-700 dark:text-emerald-400">
+                                {summaryTotals.harvestKg.toFixed(1)} kg
+                            </strong>
                         </span>
-                        <span className="text-muted-foreground">
-                            Batches: <strong className="text-amber-600 dark:text-amber-400">{summaryTotals.batches}</strong>
+                        <span>
+                            Batches:{' '}
+                            <strong className="text-amber-700 dark:text-amber-400">{summaryTotals.batches}</strong>
                         </span>
                     </div>
                 </div>
 
                 {/* Segmented Distribution Bar */}
-                <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden flex">
+                <div className="h-2 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex">
                     {occupationCounts.farmer > 0 && (
                         <div
-                            className="h-full bg-[#1B9157] transition-all duration-500"
+                            className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500"
                             style={{ width: `${(occupationCounts.farmer / distributionDenom) * 100}%` }}
                             title={`Farmers: ${occupationCounts.farmer}`}
                         />
@@ -418,23 +507,23 @@ export function AccountsTab({
                     )}
                     {occupationCounts.pollination > 0 && (
                         <div
-                            className="h-full bg-teal-500 transition-all duration-500"
+                            className="h-full bg-sky-500 transition-all duration-500"
                             style={{ width: `${(occupationCounts.pollination / distributionDenom) * 100}%` }}
                             title={`Pollination: ${occupationCounts.pollination}`}
                         />
                     )}
                     {occupationCounts.unspecified > 0 && (
                         <div
-                            className="h-full bg-stone-400/50 transition-all duration-500"
+                            className="h-full bg-stone-400/60 dark:bg-stone-600 transition-all duration-500"
                             style={{ width: `${(occupationCounts.unspecified / distributionDenom) * 100}%` }}
                             title={`Other / Unspecified: ${occupationCounts.unspecified}`}
                         />
                     )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-500 dark:text-stone-400">
                     <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#1B9157]" />
+                        <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-500" />
                         Farmers ({Math.round((occupationCounts.farmer / distributionDenom) * 100)}%)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -442,145 +531,162 @@ export function AccountsTab({
                         Apiarists ({Math.round((occupationCounts.apiarist / distributionDenom) * 100)}%)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-teal-500" />
+                        <span className="w-2 h-2 rounded-full bg-sky-500" />
                         Pollination ({Math.round((occupationCounts.pollination / distributionDenom) * 100)}%)
                     </span>
                     {occupationCounts.unspecified > 0 && (
                         <span className="inline-flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-stone-400/70" />
+                            <span className="w-2 h-2 rounded-full bg-stone-400 dark:bg-stone-500" />
                             Other ({Math.round((occupationCounts.unspecified / distributionDenom) * 100)}%)
                         </span>
                     )}
                 </div>
             </div>
 
-            {/* Search, Filter & Sort Controls */}
-            <div className={cn(glass.filterBar, "flex-col lg:flex-row lg:items-center justify-between gap-3")}>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
-                    <div className="relative w-full sm:w-64">
-                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search name, email, phone, region..."
-                            className="h-9 pl-9 pr-8 text-xs rounded-lg bg-background border-border focus-visible:ring-[#1B9157]/40"
-                        />
-                        {searchQuery && (
-                            <button
-                                type="button"
-                                onClick={() => setSearchQuery('')}
-                                aria-label="Clear search"
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                            >
-                                <X className="w-3.5 h-3.5" />
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="inline-flex items-center rounded-lg border border-border bg-muted/30 p-0.5 self-start">
-                        {(['all', 'verified', 'pending'] as const).map((vKey) => (
-                            <button
-                                key={vKey}
-                                type="button"
-                                onClick={() => setVerificationFilter(vKey)}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors",
-                                    verificationFilter === vKey
-                                        ? "bg-[#1B9157] text-white shadow-xs"
-                                        : "text-muted-foreground hover:text-foreground",
-                                )}
-                            >
-                                {vKey}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {(['all', 'farmer', 'apiarist', 'pollination'] as const).map((filterKey) => {
-                            const active = occupationFilter === filterKey;
-                            return (
+            {/* Search, Occupation, Verification & Sort Controls */}
+            <AdminSearchToolbar
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                placeholder="Search name, email, phone, farm, region..."
+                filters={occupationFilterOptions}
+                activeFilter={occupationFilter}
+                onFilterChange={(id) => setOccupationFilter(id as OccupationFilter)}
+                rightSlot={
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <div className="inline-flex items-center rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-100/70 dark:bg-stone-900 p-0.5">
+                            {(['all', 'verified', 'pending'] as const).map((vKey) => (
                                 <button
-                                    key={filterKey}
+                                    key={vKey}
                                     type="button"
-                                    onClick={() => setOccupationFilter(filterKey)}
+                                    onClick={() => setVerificationFilter(vKey)}
                                     className={cn(
-                                        "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border",
-                                        active
-                                            ? "bg-[#1B9157]/12 border-[#1B9157]/40 text-[#1B9157] dark:text-emerald-300"
-                                            : "bg-background border-border text-muted-foreground hover:text-foreground hover:bg-muted/60",
+                                        'px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-colors cursor-pointer',
+                                        verificationFilter === vKey
+                                            ? 'bg-emerald-600 text-white shadow-xs'
+                                            : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100',
                                     )}
                                 >
-                                    {filterKey === 'all'
-                                        ? `All (${effectiveAccounts.length})`
-                                        : `${formatBeeYieldOccupation(filterKey)} (${occupationCounts[filterKey]})`}
+                                    {vKey}
                                 </button>
-                            );
-                        })}
-                    </div>
+                            ))}
+                        </div>
 
-                    <div className="inline-flex items-center gap-1.5 text-xs">
-                        <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <select
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as SortOption)}
-                            aria-label="Sort accounts"
-                            className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-[#1B9157]/40"
-                        >
-                            <option value="newest">Newest joined</option>
-                            <option value="yield_desc">Highest yield (kg)</option>
-                            <option value="hives_desc">Most hives</option>
-                            <option value="name_asc">Name A–Z</option>
-                        </select>
+                        <div className="inline-flex items-center gap-1.5">
+                            <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                            <select
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                                aria-label="Sort accounts"
+                                className="h-9 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-2.5 text-xs font-medium text-stone-800 dark:text-stone-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition-all cursor-pointer"
+                            >
+                                <option value="newest">Newest joined</option>
+                                <option value="yield_desc">Highest yield (kg)</option>
+                                <option value="hives_desc">Most hives</option>
+                                <option value="name_asc">Name A–Z</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
-            </div>
+                }
+            />
 
             {/* Accounts Table */}
-            <div className={cn(glass.table)}>
+            <div className={cn(ADMIN_CARD_CLASS, 'overflow-hidden')}>
                 <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow className="bg-muted/40 border-b border-border hover:bg-muted/40">
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Account &amp; Contact</TableHead>
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Occupation &amp; Farm</TableHead>
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Apiaries / Hives</TableHead>
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Harvest Yield</TableHead>
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Status</TableHead>
-                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Joined</TableHead>
+                            <TableRow className="bg-stone-50/80 dark:bg-stone-900/60 border-b border-stone-200/80 dark:border-stone-800 hover:bg-stone-50/80 dark:hover:bg-stone-900/60">
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                    Account &amp; Contact
+                                </TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                    Occupation &amp; Farm
+                                </TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 text-right">
+                                    Apiaries / Hives
+                                </TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 text-right">
+                                    Harvest Yield
+                                </TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                    Status
+                                </TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 text-right">
+                                    Joined
+                                </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {loading && filteredAccounts.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="py-16 text-center">
-                                        <Loader2 className="h-7 w-7 animate-spin text-[#1B9157] mx-auto" />
-                                        <p className="mt-3 text-xs font-medium text-muted-foreground">Loading BeeYield account registry...</p>
-                                    </TableCell>
-                                </TableRow>
+                            {loading && effectiveAccounts.length === 0 ? (
+                                Array.from({ length: 6 }).map((_, idx) => (
+                                    <TableRow
+                                        key={`skeleton-${idx}`}
+                                        className="border-b border-stone-100 dark:border-stone-800/70 last:border-0"
+                                    >
+                                        <TableCell className="px-4 py-3.5">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                                <div className="space-y-1.5">
+                                                    <div className="h-3.5 w-28 rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                                    <div className="h-3 w-36 rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3.5">
+                                            <div className="space-y-1.5">
+                                                <div className="h-5 w-20 rounded-full bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                                <div className="h-3 w-24 rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3.5 text-right">
+                                            <div className="h-3.5 w-14 ml-auto rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3.5 text-right">
+                                            <div className="h-3.5 w-16 ml-auto rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3.5">
+                                            <div className="h-5 w-20 rounded-full bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3.5 text-right">
+                                            <div className="h-3.5 w-20 ml-auto rounded-md bg-stone-100 dark:bg-stone-800 animate-pulse" />
+                                        </TableCell>
+                                    </TableRow>
+                                ))
                             ) : filteredAccounts.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="py-16 text-center">
-                                        <Users className="h-7 w-7 text-muted-foreground/30 mx-auto mb-2" />
-                                        <p className="text-sm font-semibold text-foreground">No matching accounts</p>
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            Try adjusting your search or filter selections.
-                                        </p>
-                                        {hasActiveFilters && (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="mt-3 h-8 text-xs"
-                                                onClick={() => {
-                                                    setSearchQuery('');
-                                                    setOccupationFilter('all');
-                                                    setVerificationFilter('all');
-                                                }}
-                                            >
-                                                Reset filters
-                                            </Button>
-                                        )}
+                                    <TableCell colSpan={6} className="p-0">
+                                        <AdminEmptyState
+                                            icon={Users}
+                                            title={hasActiveFilters ? 'No matching accounts' : 'No accounts registered yet'}
+                                            description={
+                                                hasActiveFilters
+                                                    ? 'Try adjusting your search query, occupation filter, or verification status.'
+                                                    : 'Registered BeeYield farmers, apiarists, and pollination partners will appear here.'
+                                            }
+                                            action={
+                                                hasActiveFilters ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSearchQuery('');
+                                                            setOccupationFilter('all');
+                                                            setVerificationFilter('all');
+                                                        }}
+                                                        className={ADMIN_SECONDARY_BTN_CLASS}
+                                                    >
+                                                        Reset filters
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleRefresh}
+                                                        className={ADMIN_SECONDARY_BTN_CLASS}
+                                                    >
+                                                        <RefreshCw className="w-3.5 h-3.5" />
+                                                        <span>Sync directory</span>
+                                                    </button>
+                                                )
+                                            }
+                                        />
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -608,32 +714,32 @@ export function AccountsTab({
                                             key={acc.id}
                                             onClick={handleRowClick}
                                             className={cn(
-                                                "border-b border-border/60 last:border-0 transition-colors",
+                                                'border-b border-stone-100 dark:border-stone-800/70 last:border-0 transition-colors',
                                                 onSelectFarmer
-                                                    ? "hover:bg-[#1B9157]/[0.05] cursor-pointer group"
-                                                    : "hover:bg-muted/20",
+                                                    ? 'hover:bg-emerald-50/50 dark:hover:bg-emerald-500/[0.06] cursor-pointer group'
+                                                    : 'hover:bg-stone-50/80 dark:hover:bg-stone-900/50',
                                             )}
                                         >
                                             <TableCell className="px-4 py-3">
                                                 <div className="flex items-center gap-3">
                                                     <div
                                                         className={cn(
-                                                            "w-9 h-9 rounded-xl border flex items-center justify-center text-xs font-extrabold shrink-0 transition-transform group-hover:scale-105",
+                                                            'w-9 h-9 rounded-xl border flex items-center justify-center text-xs font-bold shrink-0 transition-transform group-hover:scale-105',
                                                             occupationAvatarStyle(rawOcc),
                                                         )}
                                                     >
                                                         {initials || 'U'}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-bold text-foreground truncate group-hover:text-[#1B9157] transition-colors">
+                                                        <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
                                                             {displayName}
                                                         </p>
-                                                        <p className="text-[11px] text-muted-foreground truncate max-w-[230px]">
+                                                        <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate max-w-[230px]">
                                                             {acc.email || '—'}
                                                         </p>
                                                         {acc.phone && (
-                                                            <p className="text-xs font-mono text-muted-foreground/80 inline-flex items-center gap-1 mt-0.5">
-                                                                <Phone className="w-2.5 h-2.5 text-[#1B9157]/70" />
+                                                            <p className="text-[11px] font-mono text-stone-500 dark:text-stone-400 inline-flex items-center gap-1 mt-0.5">
+                                                                <Phone className="w-2.5 h-2.5 text-emerald-600/80 dark:text-emerald-400/80" />
                                                                 {acc.phone}
                                                             </p>
                                                         )}
@@ -641,72 +747,72 @@ export function AccountsTab({
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-4 py-3">
-                                                <Badge
-                                                    variant="outline"
+                                                <span
                                                     className={cn(
-                                                        "text-xs font-semibold px-2 py-0.5 rounded-md",
+                                                        'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
                                                         occupationBadgeStyle(rawOcc),
                                                     )}
                                                 >
                                                     {occLabel}
-                                                </Badge>
-                                                <div className="text-[11px] text-muted-foreground mt-1 truncate max-w-[190px] flex items-center gap-1">
+                                                </span>
+                                                <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 truncate max-w-[190px] flex items-center gap-1">
                                                     {(acc.farm_name || acc.region) && (
-                                                        <MapPin className="w-3 h-3 shrink-0 text-muted-foreground/60" />
+                                                        <MapPin className="w-3 h-3 shrink-0 text-stone-400" />
                                                     )}
                                                     <span className="truncate">
-                                                        {acc.farm_name || acc.region || (acc.heard_from ? `via ${acc.heard_from}` : '—')}
+                                                        {acc.farm_name ||
+                                                            acc.region ||
+                                                            (acc.heard_from ? `via ${acc.heard_from}` : '—')}
                                                     </span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
-                                                <div className="text-xs font-bold text-foreground">
+                                                <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
                                                     {row.apiariesCount}{' '}
-                                                    <span className="font-sans font-normal text-muted-foreground">sites</span>
+                                                    <span className="font-sans font-normal text-stone-500 dark:text-stone-400">
+                                                        sites
+                                                    </span>
                                                 </div>
-                                                <div className="text-[11px] text-muted-foreground">
+                                                <div className="text-[11px] text-stone-500 dark:text-stone-400">
                                                     {row.hivesCount} hives
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
-                                                <div className="text-xs font-bold text-[#1B9157] dark:text-emerald-400">
+                                                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                                                     {row.totalHarvestKg.toFixed(1)} kg
                                                 </div>
                                                 {yieldBarPct > 0 && (
-                                                    <div className="mt-1 ml-auto h-1.5 w-20 rounded-full bg-muted overflow-hidden">
+                                                    <div className="mt-1 ml-auto h-1.5 w-20 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
                                                         <div
-                                                            className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-amber-500"
+                                                            className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-500"
                                                             style={{ width: `${yieldBarPct}%` }}
                                                         />
                                                     </div>
                                                 )}
-                                                <div className="text-xs font-sans text-muted-foreground mt-0.5">
+                                                <div className="text-[11px] font-sans text-stone-500 dark:text-stone-400 mt-0.5">
                                                     {row.harvestsCount} harvests · {row.batchesCount} batches
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-4 py-3">
-                                                <Badge
-                                                    variant="outline"
+                                                <span
                                                     className={cn(
-                                                        "text-xs font-semibold px-2 py-0.5 rounded-md",
-                                                        isVerified
-                                                            ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
-                                                            : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
+                                                        'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
+                                                        getAdminStatusBadgeClass(isVerified ? 'verified' : 'pending'),
                                                     )}
                                                 >
                                                     {isVerified ? (
-                                                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                                                        <CheckCircle2 className="w-3 h-3" />
                                                     ) : (
-                                                        <Clock className="w-3 h-3 mr-1" />
+                                                        <Clock className="w-3 h-3" />
                                                     )}
                                                     {isVerified ? 'Verified' : 'Pending'}
-                                                </Badge>
+                                                </span>
                                             </TableCell>
                                             <TableCell className="px-4 py-3 text-right">
-                                                <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground font-mono tabular-nums">
+                                                <div className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 font-mono tabular-nums">
                                                     <span>{safeFormatDate(acc.created_at)}</span>
                                                     {onSelectFarmer && (
-                                                        <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-[#1B9157] group-hover:translate-x-0.5 transition-all" />
+                                                        <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
                                                     )}
                                                 </div>
                                             </TableCell>
@@ -720,16 +826,19 @@ export function AccountsTab({
 
                 {/* Totals Footer */}
                 {filteredAccounts.length > 0 && (
-                    <div className="px-4 py-2.5 bg-muted/30 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <div className="px-4 py-2.5 bg-stone-50/70 dark:bg-stone-900/50 border-t border-stone-200/80 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
                         <span>
-                            Showing <strong className="text-foreground font-mono">{filteredAccounts.length}</strong>{' '}
+                            Showing{' '}
+                            <strong className="text-stone-900 dark:text-stone-100 font-mono tabular-nums">
+                                {filteredAccounts.length}
+                            </strong>{' '}
                             {filteredAccounts.length === 1 ? 'account' : 'accounts'}
                             {hasActiveFilters ? ` (filtered from ${effectiveAccounts.length})` : ''}
                         </span>
                         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
                             <span>{summaryTotals.apiaries} sites</span>
                             <span>{summaryTotals.hives} hives</span>
-                            <span className="text-[#1B9157] dark:text-emerald-400 font-semibold">
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                                 {summaryTotals.harvestKg.toFixed(1)} kg total
                             </span>
                             <span>{summaryTotals.batches} batches</span>

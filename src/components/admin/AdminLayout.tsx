@@ -4,13 +4,15 @@ import AdminSidebar, { AdminNavItem } from './AdminSidebar';
 import AdminHeader from './AdminHeader';
 import { OfflineStatusBanner } from '@/components/common/OfflineStatusBanner';
 
-interface AdminLayoutProps {
+export interface AdminLayoutProps {
     children: React.ReactNode;
     activeTab: string;
     onTabChange: (tab: string) => void;
     onLogout: () => void;
     navItems: AdminNavItem[];
     onRefresh?: () => void;
+    lastSyncedAt?: string | null;
+    isSyncing?: boolean;
 }
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({
@@ -20,6 +22,8 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
     onLogout,
     navItems,
     onRefresh,
+    lastSyncedAt = null,
+    isSyncing = false,
 }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const closeSidebar = useCallback(() => setSidebarOpen(false), []);
@@ -41,7 +45,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
     }, [navItems, activeTab]);
 
     return (
-        <div className="flex h-[100dvh] min-h-[100dvh] w-full bg-background overflow-hidden font-sans antialiased text-foreground selection:bg-primary/30 selection:text-foreground">
+        <div className="flex h-[100dvh] min-h-[100dvh] w-full bg-[#F8F7F4] dark:bg-[#0E0D0B] overflow-hidden font-sans antialiased text-stone-900 dark:text-stone-100 selection:bg-emerald-500/20 selection:text-emerald-950 dark:selection:text-emerald-100">
             <AdminSidebar
                 activeTab={activeTab}
                 onTabChange={onTabChange}
@@ -50,7 +54,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
                 open={sidebarOpen}
                 onClose={closeSidebar}
             />
-            <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+            <main className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative bg-[#F8F7F4] dark:bg-[#0E0D0B]">
                 <OfflineStatusBanner />
                 <AdminHeader
                     onLogout={onLogout}
@@ -60,10 +64,12 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
                     onToggleSidebar={toggleSidebar}
                     onTabChange={onTabChange}
                     onRefresh={onRefresh}
+                    lastSyncedAt={lastSyncedAt}
+                    isSyncing={isSyncing}
                 />
-                {/* Content Area — exact BeeYield Dashboard viewport rhythm */}
-                <div className="flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-muted/10 touch-pan-y">
-                    <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 md:px-6 py-2.5 sm:py-4 md:py-6 relative z-10 overflow-x-hidden">
+                {/* Content Canvas */}
+                <div className="flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-[#F8F7F4] dark:bg-[#0E0D0B] touch-pan-y">
+                    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 relative z-10 overflow-x-hidden">
                         <motion.div
                             initial={{ opacity: 0, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
