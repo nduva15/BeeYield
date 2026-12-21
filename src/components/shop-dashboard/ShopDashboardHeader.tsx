@@ -1,18 +1,16 @@
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { deferAfterPaint } from "@/lib/yieldToMain";
+import React, { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
-  Check,
   ChevronDown,
   CreditCard,
   Heart,
   LogIn,
   LogOut,
   MapPin,
+  Menu,
   Package,
   RefreshCw,
-  Search,
   ShoppingBag,
   Sparkles,
   User,
@@ -25,13 +23,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { deferAfterPaint } from "@/lib/yieldToMain";
 import { cn } from "@/lib/utils";
-import type { ShopNavGroup, ShopNavItem, ShopTabType } from "./types";
+import type { ShopNavItem, ShopTabType } from "./types";
 
 export interface ShopDashboardHeaderProps {
   activeTab: ShopTabType;
   onSelectTab: (tab: ShopTabType) => void;
-  navGroups: ShopNavGroup[];
   currentTabItem: ShopNavItem;
   cartCount: number;
   ordersCount: number;
@@ -47,6 +45,7 @@ export interface ShopDashboardHeaderProps {
   } | null;
   loading: boolean;
   embedded?: boolean;
+  onOpenMobileSidebar?: () => void;
   onClose?: () => void;
   onRefresh: () => void;
   onOpenCeba: () => void;
@@ -73,7 +72,6 @@ function getUserInitials(fullName?: string | null, email?: string | null): strin
 const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
   activeTab,
   onSelectTab,
-  navGroups,
   currentTabItem,
   cartCount,
   ordersCount,
@@ -84,17 +82,15 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
   shopUser,
   loading,
   embedded = false,
+  onOpenMobileSidebar,
   onClose,
   onRefresh,
   onOpenCeba,
   onOpenSignIn,
   onSignOut,
 }: ShopDashboardHeaderProps) {
-  const [open, setOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const cancelMenuRef = useRef<(() => void) | null>(null);
   const cancelAccountRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -103,22 +99,8 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
 
   useEffect(() => {
     return () => {
-      cancelMenuRef.current?.();
       cancelAccountRef.current?.();
     };
-  }, []);
-
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    cancelMenuRef.current?.();
-    cancelMenuRef.current = deferAfterPaint(() => {
-      cancelMenuRef.current = null;
-      startTransition(() => {
-        setOpen(nextOpen);
-        if (!nextOpen) {
-          setSearchQuery("");
-        }
-      });
-    });
   }, []);
 
   const handleAccountOpenChange = useCallback((nextOpen: boolean) => {
@@ -130,25 +112,6 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
       });
     });
   }, []);
-
-  const filteredNavGroups = useMemo(() => {
-    const normalized = searchQuery.trim().toLowerCase();
-    if (!normalized) return navGroups;
-
-    return navGroups
-      .map((group) => {
-        const groupMatches = group.title.toLowerCase().includes(normalized);
-        const items = groupMatches
-          ? group.items
-          : group.items.filter(
-              (item) =>
-                item.label.toLowerCase().includes(normalized) ||
-                item.description.toLowerCase().includes(normalized),
-            );
-        return { ...group, items };
-      })
-      .filter((group) => group.items.length > 0);
-  }, [navGroups, searchQuery]);
 
   const CurrentIcon = currentTabItem.icon;
   const displayName = shopUser?.full_name?.trim() || "BeeYield Account";
@@ -169,203 +132,23 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
     { tab: "profile", label: "Profile", icon: User },
   ];
 
-  const handleSelectNav = useCallback(
-    (tab: ShopTabType) => {
-      cancelMenuRef.current?.();
-      startTransition(() => {
-        setOpen(false);
-        setSearchQuery("");
-      });
-      deferAfterPaint(() => {
-        onSelectTab(tab);
-      });
-    },
-    [onSelectTab],
-  );
-
   return (
     <header className="sticky top-0 z-40 w-full h-16 bg-white border-b border-neutral-200/80">
-      <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-        {/* FAR LEFT: Fixed All-Pages Dropdown + Minimal Wordmark */}
+      <div className="max-w-[1440px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+        {/* FAR LEFT: Mobile Sidebar Toggle + Brand + Active Section */}
         <div className="flex items-center gap-3 min-w-0">
-          <DropdownMenu modal={false} open={open} onOpenChange={handleOpenChange}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={`All Pages: ${currentTabItem.label}`}
-                className={cn(
-                  "group inline-flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border bg-white text-left transition-colors touch-manipulation cursor-pointer select-none",
-                  "border-neutral-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]",
-                  "hover:bg-neutral-50/90 hover:border-neutral-300/90",
-                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green/20 focus-visible:border-beeyield-green",
-                  open && "border-beeyield-green/60 bg-neutral-50/70 ring-2 ring-beeyield-green/10",
-                )}
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-beeyield-green border border-emerald-200/70 pointer-events-none">
-                  <CurrentIcon className="h-4 w-4" />
-                </span>
-                <span className="flex flex-col min-w-0 max-w-[132px] sm:max-w-[180px] pointer-events-none">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-neutral-500 leading-none">
-                    All Pages
-                  </span>
-                  <span className="text-sm font-semibold tracking-tight text-neutral-900 leading-tight truncate mt-0.5">
-                    {currentTabItem.label}
-                  </span>
-                </span>
-                <ChevronDown
-                  className={cn(
-                    "h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150 group-hover:text-neutral-600 pointer-events-none",
-                    open && "rotate-180 text-beeyield-green",
-                  )}
-                />
-              </button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent
-              align="start"
-              sideOffset={8}
-              className="w-[min(calc(100vw-24px),340px)] rounded-2xl border border-neutral-200 bg-white p-2.5 shadow-xl max-h-[78vh] overflow-y-auto z-[120]"
+          {onOpenMobileSidebar && (
+            <button
+              type="button"
+              onClick={onOpenMobileSidebar}
+              aria-label="Open navigation menu"
+              className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-700 transition-colors cursor-pointer touch-manipulation shrink-0"
             >
-              {/* Search Filter */}
-              <div
-                className="relative mb-2"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-              >
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  placeholder="Search all pages..."
-                  aria-label="Search all pages"
-                  className="w-full h-9 rounded-xl border border-neutral-200 bg-[#FAFAF8] pl-9 pr-8 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-beeyield-green focus:ring-2 focus:ring-beeyield-green/15 transition-all"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSearchQuery("");
-                    }}
-                    aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
+              <Menu className="h-4 w-4 pointer-events-none" />
+            </button>
+          )}
 
-              {/* Grouped Navigation Items */}
-              {filteredNavGroups.length === 0 ? (
-                <div className="py-8 px-4 text-center">
-                  <p className="text-sm font-medium text-neutral-700 mb-0.5">
-                    No pages found
-                  </p>
-                  <p className="text-xs text-neutral-500 mb-0">
-                    Try a different keyword.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {filteredNavGroups.map((group, groupIndex) => (
-                    <div key={group.title}>
-                      {groupIndex > 0 && (
-                        <DropdownMenuSeparator className="my-2 bg-neutral-100" />
-                      )}
-                      <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                        {group.title}
-                      </div>
-                      <div className="space-y-0.5">
-                        {group.items.map((item) => {
-                          const Icon = item.icon;
-                          const isActive = item.id === activeTab;
-                          const hasBadge =
-                            typeof item.badge === "number" && item.badge > 0;
-
-                          return (
-                            <DropdownMenuItem
-                              key={item.id}
-                              onSelect={() => handleSelectNav(item.id)}
-                              className={cn(
-                                "flex items-center gap-3 rounded-xl px-2.5 py-2 cursor-pointer transition-colors border",
-                                isActive
-                                  ? "bg-emerald-50/90 border-emerald-200/80 text-emerald-900 focus:bg-emerald-50 focus:text-emerald-900"
-                                  : "border-transparent text-neutral-800 hover:bg-neutral-50 focus:bg-neutral-50 focus:text-neutral-900",
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
-                                  isActive
-                                    ? "bg-white border-emerald-200 text-beeyield-green shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-                                    : "bg-[#FAFAF8] border-neutral-200/70 text-neutral-600",
-                                )}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </span>
-
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-center gap-1.5">
-                                  <span
-                                    className={cn(
-                                      "text-sm truncate",
-                                      isActive
-                                        ? "font-semibold text-emerald-900"
-                                        : "font-medium text-neutral-900",
-                                    )}
-                                  >
-                                    {item.label}
-                                  </span>
-                                </span>
-                                <span
-                                  className={cn(
-                                    "block text-xs truncate mt-0.5",
-                                    isActive
-                                      ? "text-emerald-700"
-                                      : "text-neutral-500",
-                                  )}
-                                >
-                                  {item.description}
-                                </span>
-                              </span>
-
-                              <span className="flex items-center gap-1.5 shrink-0">
-                                {hasBadge && (
-                                  <span
-                                    className={cn(
-                                      "inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums",
-                                      isActive
-                                        ? "bg-beeyield-green text-white"
-                                        : "bg-neutral-100 text-neutral-700",
-                                    )}
-                                  >
-                                    {item.badge}
-                                  </span>
-                                )}
-                                {isActive && (
-                                  <Check className="h-4 w-4 text-beeyield-green" />
-                                )}
-                              </span>
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Subtle Divider + Minimal BeeYield My Account Wordmark (md+) */}
-          <div
-            className="hidden md:block h-6 w-px bg-neutral-200/80 shrink-0"
-            aria-hidden="true"
-          />
-          <div className="hidden md:flex items-center gap-2.5 min-w-0 select-none">
+          <div className="flex items-center gap-2.5 min-w-0 select-none">
             <span
               className="h-2.5 w-2.5 rounded-full bg-beeyield-green ring-4 ring-emerald-50 shrink-0"
               aria-hidden="true"
@@ -373,8 +156,20 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
             <span className="text-sm font-semibold tracking-tight text-neutral-900 whitespace-nowrap">
               BeeYield
             </span>
-            <span className="text-xs font-medium text-neutral-500 whitespace-nowrap">
-              My Account
+            <span className="hidden sm:inline text-xs font-medium text-neutral-500 whitespace-nowrap">
+              Shop Account
+            </span>
+          </div>
+
+          <div
+            className="hidden md:block h-5 w-px bg-neutral-200/80 shrink-0"
+            aria-hidden="true"
+          />
+
+          <div className="hidden md:inline-flex items-center gap-2 min-w-0 px-2.5 py-1 rounded-lg bg-emerald-50/70 border border-emerald-200/60">
+            <CurrentIcon className="h-3.5 w-3.5 text-beeyield-green shrink-0" />
+            <span className="text-xs font-semibold text-emerald-900 truncate">
+              {currentTabItem.label}
             </span>
           </div>
         </div>
@@ -399,7 +194,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
               cartCount > 0 ? `Cart (${cartCount} items)` : "Open cart"
             }
             className={cn(
-              "relative inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-medium transition-colors",
+              "relative inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer touch-manipulation",
               activeTab === "checkout"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                 : "border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-800",
@@ -418,7 +213,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
           <button
             type="button"
             onClick={onOpenCeba}
-            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-amber-200/80 bg-amber-50 hover:bg-amber-100/80 text-amber-700 text-xs sm:text-sm font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-amber-200/80 bg-amber-50 hover:bg-amber-100/80 text-amber-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer touch-manipulation"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">Ask CEBA</span>
@@ -432,7 +227,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
             disabled={loading}
             aria-label="Refresh dashboard"
             title="Refresh"
-            className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-600 hover:text-neutral-900 disabled:opacity-60 transition-colors"
+            className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-600 hover:text-neutral-900 disabled:opacity-60 transition-colors cursor-pointer touch-manipulation"
           >
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </button>
@@ -559,7 +354,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
             <button
               type="button"
               onClick={onOpenSignIn}
-              className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 bg-beeyield-green hover:bg-beeyield-green-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all active:scale-[0.99]"
+              className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 bg-beeyield-green hover:bg-beeyield-green-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors active:scale-[0.99] cursor-pointer touch-manipulation"
             >
               <LogIn className="h-3.5 w-3.5 shrink-0" />
               <span>Sign In</span>
@@ -573,7 +368,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
               onClick={onClose}
               aria-label="Close dashboard"
               title="Close"
-              className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-500 hover:text-neutral-900 transition-colors"
+              className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer touch-manipulation"
             >
               <X className="h-4 w-4" />
             </button>

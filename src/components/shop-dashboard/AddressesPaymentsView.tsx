@@ -51,6 +51,7 @@ export interface PaymentsViewProps {
     brand?: string;
     exp_month?: number;
     exp_year?: number;
+    cardholderName?: string;
   }) => Promise<void>;
   onSetDefault: (pm: PaymentMethod) => Promise<void>;
   onDeletePayment: (pm: PaymentMethod) => void;
@@ -595,6 +596,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
             <div className="rounded-xl bg-[#FAFAF8] border border-neutral-200/70 p-4 sm:p-5">
               <StripeCardForm
                 mode="save"
+                onSwitchToMpesa={() => onFormTypeChange("mpesa")}
                 onSuccess={(pm) => {
                   void onStripeCardSaved(pm);
                 }}
@@ -733,7 +735,9 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               const isMpesa = pm.type === "mpesa";
               const expiry = getPaymentExpiry(pm);
               const primaryLabel = isMpesa
-                ? `M-Pesa${pm.last4 ? ` •••• ${pm.last4}` : ""}`
+                ? pm.phone
+                  ? `M-Pesa · +${pm.phone}`
+                  : `M-Pesa${pm.last4 ? ` •••• ${pm.last4}` : ""}`
                 : `${pm.brand || pm.provider || "Card"}${pm.last4 ? ` •••• ${pm.last4}` : ""}`;
               const secondaryParts = isMpesa
                 ? [pm.provider || "Safaricom M-Pesa"]

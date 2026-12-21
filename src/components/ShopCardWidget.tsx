@@ -131,6 +131,13 @@ export default function ShopCardWidget({
 
   useEffect(() => {
     void loadWalletAndCards();
+    const handleSync = () => {
+      void loadWalletAndCards();
+    };
+    window.addEventListener("beeyield:payment-methods-changed", handleSync);
+    return () => {
+      window.removeEventListener("beeyield:payment-methods-changed", handleSync);
+    };
   }, [loadWalletAndCards]);
 
   const activeCard: ShopCard | undefined = cards[selectedCardIndex] || cards[0];

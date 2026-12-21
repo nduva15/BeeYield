@@ -69,6 +69,7 @@ import {
   addPaymentMethod,
   updatePaymentMethod,
   deletePaymentMethod,
+  normalizeKenyanMpesaPhone,
   initializeCheckout,
   cancelOrder,
   validateCoupon,
@@ -92,6 +93,7 @@ import {
 
 import { deferAfterPaint } from "@/lib/yieldToMain";
 import ShopDashboardHeader from "@/components/shop-dashboard/ShopDashboardHeader";
+import ShopDashboardSidebar from "@/components/shop-dashboard/ShopDashboardSidebar";
 import OverviewView from "@/components/shop-dashboard/OverviewView";
 import OrdersView from "@/components/shop-dashboard/OrdersView";
 import {
@@ -274,6 +276,10 @@ function ShopDashboardInner({
     }
     return "overview";
   });
+
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const openMobileSidebar = useCallback(() => setMobileSidebarOpen(true), []);
+  const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   const handleSelectTab = useCallback((tab: ShopTabType) => {
     deferAfterPaint(() => {
@@ -463,6 +469,15 @@ function ShopDashboardInner({
           payData[0];
         setSelectedPaymentMethodId(defCard.id);
       }
+
+      if (payData && payData.length > 0) {
+        const savedMpesa =
+          payData.find((p) => p.type === "mpesa" && p.is_default && p.phone) ||
+          payData.find((p) => p.type === "mpesa" && p.phone);
+        if (savedMpesa?.phone) {
+          setMpesaPhone((prev) => prev || savedMpesa.phone || "");
+        }
+      }
     } catch (e) {
       console.warn("Error loading shop data:", e);
     } finally {
@@ -604,17 +619,21 @@ function ShopDashboardInner({
       toast.error("Your cart is empty. Add products before checking out.");
       return;
     }
+    const chosenAddr = addresses.find((a) => a.id === selectedAddressId) || {
+      name: addressDraft.name,
+      phone: addressDraft.phone,
+      street: addressDraft.street,
+      city: addressDraft.city,
+      county: addressDraft.county,
+      postal_code: addressDraft.postal_code,
+    };
+    const resolvedMpesaPhone = mpesaPhone.trim() || chosenAddr.phone?.trim() || "";
+    if (paymentMethodType === "mpesa" && !resolvedMpesaPhone) {
+      toast.error("Please enter your M-Pesa phone number to complete your order.");
+      return;
+    }
     setCheckoutSubmitting(true);
     try {
-      const chosenAddr = addresses.find((a) => a.id === selectedAddressId) || {
-        name: addressDraft.name,
-        phone: addressDraft.phone,
-        street: addressDraft.street,
-        city: addressDraft.city,
-        county: addressDraft.county,
-        postal_code: addressDraft.postal_code,
-      };
-
       const payload: CheckoutOrder = {
         shipping_address: {
           first_name: chosenAddr.name ? chosenAddr.name.split(" ")[0] : "",
@@ -622,7 +641,7 @@ function ShopDashboardInner({
             ? chosenAddr.name.split(" ").slice(1).join(" ")
             : "",
           email: user?.email || "",
-          phone: chosenAddr.phone || mpesaPhone,
+          phone: chosenAddr.phone || resolvedMpesaPhone,
           address: chosenAddr.street || "",
           city: chosenAddr.city || "",
           county: chosenAddr.county || "",
@@ -633,11 +652,17 @@ function ShopDashboardInner({
           paymentMethodType === "card"
             ? selectedPaymentMethodId || undefined
             : undefined,
+        mpesa_phone:
+          paymentMethodType === "mpesa" ? resolvedMpesaPhone : undefined,
         delivery_method: deliveryMethod,
         items: cart.map((c) => ({
           product_id: c.productId,
           variant_id: c.variantId,
           quantity: c.quantity,
+          unit_price: c.price,
+          product_name: c.name,
+          product_image: c.image,
+          variant_size: c.size,
         })),
         total_kes: cartTotal,
         coupon_code: couponDiscount?.code,
@@ -962,15 +987,30 @@ function ShopDashboardInner({
       return;
     }
     try {
+      const normalizedPhone = normalizeKenyanMpesaPhone(paymentDraft.phone);
       const added = await addPaymentMethod({
         type: "mpesa",
-        phone: paymentDraft.phone.trim(),
+        phone: normalizedPhone,
         brand: "M-Pesa",
         is_default: paymentDraft.is_default,
       });
-      setPaymentMethods((prev) => [added, ...prev]);
+      const fresh = await getPaymentMethods().catch(() => null);
+      if (fresh && fresh.length > 0) {
+        setPaymentMethods(fresh);
+      } else {
+        setPaymentMethods((prev) => [
+          added,
+          ...prev
+            .map((p) => (added.is_default ? { ...p, is_default: false } : p))
+            .filter((p) => p.id !== added.id),
+        ]);
+      }
+      if (added.is_default || !mpesaPhone) {
+        setMpesaPhone(normalizedPhone);
+      }
+      setPaymentDraft((prev) => ({ ...prev, phone: "", is_default: false }));
       setShowPaymentForm(false);
-      toast.success("M-Pesa number saved");
+      toast.success(`M-Pesa number ${normalizedPhone} saved`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save M-Pesa number");
     }
@@ -983,23 +1023,45 @@ function ShopDashboardInner({
     brand?: string;
     exp_month?: number;
     exp_year?: number;
+    cardholderName?: string;
   }) => {
     try {
+      const tokenId = pm.paymentMethodId || pm.id;
+      if (!tokenId) {
+        throw new Error("Stripe did not return a valid payment method token.");
+      }
       const added = await addPaymentMethod({
         type: "card",
-        brand: pm.brand || "Card",
-        last4: pm.last4 || "4242",
+        brand: pm.brand ? pm.brand.charAt(0).toUpperCase() + pm.brand.slice(1) : undefined,
+        last4: pm.last4,
+        expiry_month: pm.exp_month,
+        expiry_year: pm.exp_year,
         expiry:
           pm.exp_month && pm.exp_year
             ? `${String(pm.exp_month).padStart(2, "0")}/${String(pm.exp_year).slice(-2)}`
             : undefined,
-        card_holder_name: paymentDraft.card_holder_name || profile?.full_name || "",
-        stripe_payment_method_id: pm.paymentMethodId || pm.id,
+        card_holder_name: pm.cardholderName || paymentDraft.card_holder_name || profile?.full_name || "",
+        stripe_payment_method_id: tokenId,
         is_default: paymentMethods.length === 0,
       });
-      setPaymentMethods((prev) => [added, ...prev]);
+      const fresh = await getPaymentMethods().catch(() => null);
+      if (fresh && fresh.length > 0) {
+        setPaymentMethods(fresh);
+      } else {
+        setPaymentMethods((prev) => [
+          added,
+          ...prev
+            .map((p) => (added.is_default ? { ...p, is_default: false } : p))
+            .filter((p) => p.id !== added.id),
+        ]);
+      }
+      setSelectedPaymentMethodId(added.id);
       setShowPaymentForm(false);
-      toast.success("Card saved securely");
+      toast.success(
+        added.last4
+          ? `${added.brand || "Card"} •••• ${added.last4} saved securely`
+          : "Card saved securely"
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save card");
     }
@@ -1223,11 +1285,10 @@ function ShopDashboardInner({
 
   const dashboardShell = (
     <div className="min-h-screen bg-[#F9F7F2] text-neutral-900 flex flex-col">
-      {/* Sticky Full-Width Header with Fixed Left All-Pages Dropdown */}
+      {/* Sticky Full-Width Header */}
       <ShopDashboardHeader
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        navGroups={navGroups}
         currentTabItem={currentTabItem}
         cartCount={cart.length}
         ordersCount={orders.length}
@@ -1238,6 +1299,7 @@ function ShopDashboardInner({
         shopUser={shopUser}
         loading={loading}
         embedded={embedded}
+        onOpenMobileSidebar={openMobileSidebar}
         onClose={onClose}
         onRefresh={() => void loadAllData()}
         onOpenCeba={() => openCebaDrawer()}
@@ -1252,8 +1314,18 @@ function ShopDashboardInner({
         }}
       />
 
-      {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      {/* Left Sidebar + Main Content */}
+      <div className="flex-1 flex w-full max-w-[1440px] mx-auto">
+        <ShopDashboardSidebar
+          navGroups={navGroups}
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={closeMobileSidebar}
+        />
+
+        {/* Main Content Container */}
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {activeTab === "overview" && (
           <OverviewView
             customerName={customerName}
@@ -1519,7 +1591,8 @@ function ShopDashboardInner({
             />
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Modals & Drawers */}
       <LiveTrackingModal

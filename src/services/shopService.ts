@@ -146,6 +146,7 @@ export interface PaymentMethod {
     provider?: string;
     brand?: string;
     last4?: string;
+    phone?: string;
     expiry_month?: number;
     expiry_year?: number;
     expiry?: string;
@@ -346,25 +347,83 @@ const buildAddressPayload = (address: any) => ({
     is_default: Boolean(address?.is_default ?? address?.isDefault),
 });
 
+export const normalizeKenyanMpesaPhone = (raw: string): string => {
+    const digits = toString(raw).replace(/\D/g, "");
+    if (digits.startsWith("0") && digits.length === 10 && (digits[1] === "7" || digits[1] === "1")) {
+        return `254${digits.slice(1)}`;
+    }
+    if (digits.startsWith("254") && digits.length === 12 && (digits[3] === "7" || digits[3] === "1")) {
+        return digits;
+    }
+    if (digits.length === 9 && (digits[0] === "7" || digits[0] === "1")) {
+        return `254${digits}`;
+    }
+    throw new Error("Enter a valid Kenyan M-Pesa number (e.g. 0712 345 678 or 254712345678).");
+};
+
+const emitPaymentMethodsChanged = () => {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("beeyield:payment-methods-changed"));
+    }
+};
+
+const resolveAuthenticatedPaymentClient = async (): Promise<{ client: any; user: any } | null> => {
+    const candidates = [getShopClient(), supabaseShop, supabaseMain, supabaseBeeYield].filter(Boolean);
+    const seen = new Set<any>();
+    for (const candidate of candidates) {
+        if (seen.has(candidate)) continue;
+        seen.add(candidate);
+        try {
+            const { data } = await candidate.auth.getUser();
+            if (data?.user?.id) {
+                return { client: candidate, user: data.user };
+            }
+        } catch {
+            // Try next Supabase client
+        }
+    }
+    return null;
+};
+
 const normalizePaymentMethod = (method: any): PaymentMethod => {
     const type = toString(method?.type, "card").toLowerCase() === "mpesa" ? "mpesa" : "card";
+    const holder = method?.card_holder_name ? toString(method.card_holder_name) : undefined;
+    const rawPhone = method?.phone ? toString(method.phone) : undefined;
+    let resolvedPhone = rawPhone;
+    if (!resolvedPhone && type === "mpesa" && holder) {
+        const digits = holder.replace(/\D/g, "");
+        if (digits.length === 12 && digits.startsWith("254")) {
+            resolvedPhone = digits;
+        }
+    }
 
     return {
-        id: toString(method?.id || method?.stripe_payment_method_id || "payment-method"),
+        id: toString(method?.id || method?.stripe_payment_method_id || `pm_${Date.now()}`),
         type,
-        provider: method?.provider ? toString(method.provider) : undefined,
-        brand: method?.brand ? toString(method.brand) : undefined,
-        last4: method?.last4 ? toString(method.last4) : undefined,
+        provider: method?.provider ? toString(method.provider) : type === "mpesa" ? "M-Pesa" : undefined,
+        brand: method?.brand
+            ? toString(method.brand)
+            : method?.provider
+                ? toString(method.provider)
+                : type === "mpesa"
+                    ? "M-Pesa"
+                    : undefined,
+        last4: method?.last4
+            ? toString(method.last4)
+            : resolvedPhone
+                ? resolvedPhone.slice(-4)
+                : undefined,
+        phone: resolvedPhone,
         expiry_month: method?.expiry_month ? toNumber(method.expiry_month) : undefined,
         expiry_year: method?.expiry_year ? toNumber(method.expiry_year) : undefined,
         expiry: method?.expiry
             ? toString(method.expiry)
             : method?.expiry_month && method?.expiry_year
-                ? `${method.expiry_month}/${method.expiry_year}`
+                ? `${String(method.expiry_month).padStart(2, "0")}/${String(method.expiry_year).slice(-2)}`
                 : undefined,
-        card_holder_name: method?.card_holder_name ? toString(method.card_holder_name) : undefined,
+        card_holder_name: holder,
         is_default: Boolean(method?.is_default ?? method?.isDefault),
-        status: method?.status ? toString(method.status) : undefined,
+        status: method?.status ? toString(method.status) : "active",
         created_at: method?.created_at ? toString(method.created_at) : undefined,
         stripe_payment_method_id: method?.stripe_payment_method_id
             ? toString(method.stripe_payment_method_id)
@@ -374,11 +433,19 @@ const normalizePaymentMethod = (method: any): PaymentMethod => {
 
 const buildPaymentMethodPayload = (method: any) => {
     const type = toString(method?.type, "card").toLowerCase() === "mpesa" ? ("mpesa" as const) : ("card" as const);
+    let normalizedPhone: string | undefined;
+    if (type === "mpesa" && (method?.phone || method?.card_holder_name)) {
+        const rawCandidate = toString(method?.phone || method?.card_holder_name).trim();
+        if (rawCandidate) {
+            normalizedPhone = normalizeKenyanMpesaPhone(rawCandidate);
+        }
+    }
+
     const rawLast4 = toString(method?.last4).replace(/\D/g, "");
     const last4 = rawLast4.length >= 4
         ? rawLast4.slice(-4)
-        : type === "mpesa"
-            ? toString(method?.phone).replace(/\D/g, "").slice(-4) || undefined
+        : type === "mpesa" && normalizedPhone
+            ? normalizedPhone.slice(-4)
             : undefined;
 
     const brand = toString(method?.brand || method?.provider) || (type === "mpesa" ? "M-Pesa" : undefined);
@@ -390,11 +457,14 @@ const buildPaymentMethodPayload = (method: any) => {
         : expiryMonthRaw
             ? toNumber(expiryMonthRaw)
             : undefined;
-    const parsedYear = method?.expiry_year
+    let parsedYear = method?.expiry_year
         ? toNumber(method.expiry_year)
         : expiryYearRaw
             ? toNumber(expiryYearRaw)
             : undefined;
+    if (parsedYear && parsedYear < 100) {
+        parsedYear += 2000;
+    }
 
     return {
         id: method?.id || method?.stripe_payment_method_id || undefined,
@@ -402,11 +472,14 @@ const buildPaymentMethodPayload = (method: any) => {
         type,
         provider: brand,
         brand,
+        phone: normalizedPhone,
         last4,
-        expiry: expiry || (parsedMonth && parsedYear ? `${parsedMonth}/${parsedYear}` : undefined),
+        expiry: expiry || (parsedMonth && parsedYear ? `${String(parsedMonth).padStart(2, "0")}/${String(parsedYear).slice(-2)}` : undefined),
         expiry_month: parsedMonth && parsedMonth >= 1 && parsedMonth <= 12 ? parsedMonth : undefined,
         expiry_year: parsedYear && parsedYear >= 2000 ? parsedYear : undefined,
-        card_holder_name: method?.card_holder_name ? toString(method.card_holder_name) : "",
+        card_holder_name: type === "mpesa"
+            ? (normalizedPhone || toString(method?.card_holder_name))
+            : (method?.card_holder_name ? toString(method.card_holder_name) : ""),
         is_default: Boolean(method?.is_default ?? method?.isDefault),
         status: "active",
         created_at: method?.created_at || new Date().toISOString(),
@@ -753,8 +826,15 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
         }
     } catch (err: any) {
         apiError = err;
-        // If server explicitly returned a 4xx business validation error, surface it immediately
-        if (err?.status && err.status >= 400 && err.status < 500) {
+        // Surface genuine 4xx business/auth validation errors immediately,
+        // while letting 404/405 gateway/routing misses fall back to direct Supabase settlement.
+        if (
+            err?.status &&
+            err.status >= 400 &&
+            err.status < 500 &&
+            err.status !== 404 &&
+            err.status !== 405
+        ) {
             throw new Error(err.message || "Checkout validation failed.", { cause: err });
         }
         console.warn("API checkout unavailable, falling back to direct Supabase settlement:", err);
@@ -1387,54 +1467,43 @@ export const deleteAddress = async (addressId: string) => {
 };
 
 export const getPaymentMethods = async (): Promise<PaymentMethod[]> => {
-    const getLocalCards = (): PaymentMethod[] => {
-        try {
-            const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
-            return toArray<any>(stored).map(normalizePaymentMethod);
-        } catch {
-            return [];
-        }
-    };
-
     const map = new Map<string, PaymentMethod>();
 
-    // 1. Load cached local cards
-    getLocalCards().forEach(c => map.set(c.id, c));
-
-    // 2. Try REST API endpoint
+    // 1. Try REST API endpoint (Vercel / FastAPI)
     try {
         const data = await apiGet<any[]>("/shop/payment-methods");
         if (data && Array.isArray(data)) {
-            data.map(normalizePaymentMethod).forEach(c => map.set(c.id, c));
+            data.map(normalizePaymentMethod).forEach((c) => map.set(c.id, c));
         }
     } catch (_) {}
 
-    // 3. Query Supabase database (authenticated user metadata + database table)
-    const client = getShopClient();
-    try {
-        const { data: authData } = await client.auth.getUser();
-        const user = authData?.user;
-
-        // A. Read payment methods vaulted in Supabase auth user database
-        if (user?.user_metadata?.payment_methods) {
-            const metaCards = toArray<any>(user.user_metadata.payment_methods).map(normalizePaymentMethod);
-            metaCards.forEach(c => map.set(c.id, c));
-        }
-
-        // B. Read from payment_methods table if table exists
+    // 2. Query authenticated Supabase database (payment_methods table + user_metadata)
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    if (authCtx) {
+        const { client, user } = authCtx;
         try {
             const { data, error: sbError } = await (client as any)
                 .from("payment_methods")
                 .select("*")
+                .eq("user_id", user.id)
                 .eq("status", "active")
                 .order("is_default", { ascending: false })
                 .order("created_at", { ascending: false });
 
-            if (!sbError && data) {
-                toArray<any>(data).map(normalizePaymentMethod).forEach(c => map.set(c.id, c));
+            if (!sbError && Array.isArray(data)) {
+                data.map(normalizePaymentMethod).forEach((c) => map.set(c.id, c));
             }
         } catch (_) {}
-    } catch (_) {}
+
+        if (user?.user_metadata?.payment_methods) {
+            const metaCards = toArray<any>(user.user_metadata.payment_methods).map(normalizePaymentMethod);
+            metaCards.forEach((c) => {
+                if (!map.has(c.id)) {
+                    map.set(c.id, c);
+                }
+            });
+        }
+    }
 
     const result = Array.from(map.values()).sort((a, b) => {
         if (a.is_default && !b.is_default) return -1;
@@ -1442,17 +1511,29 @@ export const getPaymentMethods = async (): Promise<PaymentMethod[]> => {
         return (new Date(b.created_at || 0).getTime()) - (new Date(a.created_at || 0).getTime());
     });
 
+    try {
+        localStorage.setItem("shop_vaulted_cards", JSON.stringify(result));
+    } catch (_) {}
+
     return result;
 };
 
 export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMethod> => {
     const payload = buildPaymentMethodPayload(paymentMethod);
+
+    if (payload.type === "mpesa" && !payload.phone) {
+        throw new Error("Enter a valid Kenyan M-Pesa number (e.g. 0712 345 678 or 254712345678).");
+    }
+    if (payload.type === "card" && !payload.stripe_payment_method_id) {
+        throw new Error("A verified Stripe card token is required to save a card.");
+    }
+
     let createdRecord: PaymentMethod | null = null;
     let apiOk = false;
     let sbOk = false;
     let lastError: string | null = null;
 
-    // 1. Attempt API creation
+    // 1. Attempt REST API creation (resolves real Stripe brand/last4/expiry server-side when card)
     try {
         const data = await apiPost<any>("/shop/payment-methods", payload);
         if (data) {
@@ -1463,37 +1544,39 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
         lastError = err?.message || "API payment method save failed";
     }
 
-    // 2. Get active user from Supabase client
-    const client = getShopClient();
-    let user: any = null;
-    try {
-        const { data: authData } = await client.auth.getUser();
-        user = authData?.user;
-    } catch (_) {}
+    // 2. Sync to authenticated Supabase database if API did not already persist it
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    if (authCtx && !apiOk) {
+        const { client, user } = authCtx;
 
-    if (!user) {
-        try {
-            const { data: shopAuthData } = await supabaseShop.auth.getUser();
-            user = shopAuthData?.user;
-        } catch (_) {}
-    }
+        if (payload.type === "card" && (!payload.last4 || payload.last4.length !== 4)) {
+            throw new Error(lastError || "Unable to verify card details with Stripe. Please try again.");
+        }
 
-    // 3. Sync to Supabase PostgreSQL payment_methods table if available
-    if (user) {
         try {
+            if (payload.is_default) {
+                await (client as any)
+                    .from("payment_methods")
+                    .update({ is_default: false })
+                    .eq("user_id", user.id);
+            }
+
+            const dbRow: Record<string, any> = {
+                type: payload.type,
+                provider: payload.provider || (payload.type === "mpesa" ? "M-Pesa" : "Card"),
+                last4: payload.last4,
+                expiry_month: payload.expiry_month ?? null,
+                expiry_year: payload.expiry_year ?? null,
+                card_holder_name: payload.card_holder_name || "",
+                is_default: Boolean(payload.is_default),
+                stripe_payment_method_id: payload.stripe_payment_method_id ?? null,
+                status: "active",
+                user_id: user.id,
+            };
+
             const { data, error: sbError } = await (client as any)
                 .from("payment_methods")
-                .insert({
-                    type: payload.type,
-                    provider: payload.provider,
-                    last4: payload.last4,
-                    expiry_month: payload.expiry_month,
-                    expiry_year: payload.expiry_year,
-                    card_holder_name: payload.card_holder_name,
-                    is_default: payload.is_default,
-                    stripe_payment_method_id: payload.stripe_payment_method_id,
-                    user_id: user.id,
-                })
+                .insert(dbRow)
                 .select()
                 .single();
 
@@ -1507,23 +1590,30 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
             lastError = e?.message || lastError;
         }
 
-        const normalizedNew = createdRecord || normalizePaymentMethod(payload);
-        try {
-            const current = toArray<any>(user.user_metadata?.payment_methods || []);
-            const adjusted = payload.is_default
-                ? current.map((m: any) => ({ ...m, is_default: false }))
-                : current;
-            const updated = [normalizedNew, ...adjusted.filter((m: any) => m.id !== normalizedNew.id)];
-
-            const { error: metaErr } = await client.auth.updateUser({
-                data: {
-                    payment_methods: updated,
-                },
+        if (!sbOk) {
+            const fallbackRecord = createdRecord || normalizePaymentMethod({
+                ...payload,
+                id: payload.id || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pm_${Date.now()}`),
             });
-            if (!metaErr) sbOk = true;
-            else if (!lastError) lastError = metaErr.message;
-        } catch (authErr: any) {
-            lastError = authErr?.message || lastError;
+            try {
+                const current = toArray<any>(user.user_metadata?.payment_methods || []);
+                const adjusted = payload.is_default
+                    ? current.map((m: any) => ({ ...m, is_default: false }))
+                    : current;
+                const updated = [fallbackRecord, ...adjusted.filter((m: any) => m.id !== fallbackRecord.id)];
+
+                const { error: metaErr } = await client.auth.updateUser({
+                    data: { payment_methods: updated },
+                });
+                if (!metaErr) {
+                    createdRecord = fallbackRecord;
+                    sbOk = true;
+                } else if (!lastError) {
+                    lastError = metaErr.message;
+                }
+            } catch (authErr: any) {
+                lastError = authErr?.message || lastError;
+            }
         }
     }
 
@@ -1533,17 +1623,18 @@ export const addPaymentMethod = async (paymentMethod: any): Promise<PaymentMetho
 
     const normalizedNew = createdRecord || normalizePaymentMethod(payload);
 
-    // 5. Update LocalStorage cache for immediate instant rendering
+    // 3. Refresh local cache & notify widgets
     try {
-        const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
+        const stored = JSON.parse(localStorage.getItem("shop_vaulted_cards") || "[]");
         const existing = toArray<any>(stored);
-        const adjusted = payload.is_default
+        const adjusted = normalizedNew.is_default
             ? existing.map((c: any) => ({ ...c, is_default: false }))
             : existing;
         const nextList = [normalizedNew, ...adjusted.filter((c: any) => c.id !== normalizedNew.id)];
-        localStorage.setItem('shop_vaulted_cards', JSON.stringify(nextList));
+        localStorage.setItem("shop_vaulted_cards", JSON.stringify(nextList));
     } catch (_) {}
 
+    emitPaymentMethodsChanged();
     return normalizedNew;
 };
 
@@ -1552,7 +1643,7 @@ export const deletePaymentMethod = async (paymentId: string) => {
     let sbOk = false;
     let lastError: string | null = null;
 
-    // 1. Try API delete
+    // 1. Try REST API delete
     try {
         await apiDelete<{ status: string }>(`/shop/payment-methods/${paymentId}`);
         apiOk = true;
@@ -1561,103 +1652,136 @@ export const deletePaymentMethod = async (paymentId: string) => {
     }
 
     // 2. Remove from Supabase database & user metadata
-    const client = getShopClient();
-    try {
-        const { data: authData } = await client.auth.getUser();
-        const user = authData?.user;
-        if (user) {
-            const { error: tableErr } = await (client as any).from("payment_methods").delete().eq("id", paymentId);
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    if (authCtx) {
+        const { client, user } = authCtx;
+        try {
+            const { error: tableErr } = await (client as any)
+                .from("payment_methods")
+                .delete()
+                .eq("id", paymentId)
+                .eq("user_id", user.id);
             if (!tableErr) sbOk = true;
             else lastError = tableErr.message;
 
             if (user.user_metadata?.payment_methods) {
                 const current = toArray<any>(user.user_metadata.payment_methods);
                 const remaining = current.filter((m: any) => m.id !== paymentId);
-                const { error: metaErr } = await client.auth.updateUser({
-                    data: {
-                        payment_methods: remaining,
-                    },
-                });
-                if (!metaErr) sbOk = true;
-                else if (!lastError) lastError = metaErr.message;
+                if (remaining.length !== current.length) {
+                    const { error: metaErr } = await client.auth.updateUser({
+                        data: { payment_methods: remaining },
+                    });
+                    if (!metaErr) sbOk = true;
+                    else if (!lastError) lastError = metaErr.message;
+                }
             }
+        } catch (e: any) {
+            lastError = e?.message || lastError;
         }
-    } catch (e: any) {
-        lastError = e?.message || lastError;
     }
 
     if (!apiOk && !sbOk) {
         throw new Error(lastError || "Unable to remove payment method. Please sign in and try again.");
     }
 
-    // 3. Remove from LocalStorage
+    // 3. Remove from LocalStorage & notify widgets
     try {
-        const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
+        const stored = JSON.parse(localStorage.getItem("shop_vaulted_cards") || "[]");
         const updated = toArray<any>(stored).filter((c: any) => c.id !== paymentId);
-        localStorage.setItem('shop_vaulted_cards', JSON.stringify(updated));
+        localStorage.setItem("shop_vaulted_cards", JSON.stringify(updated));
     } catch (_) {}
 
+    emitPaymentMethodsChanged();
     return { status: "success" };
 };
 
 export const updatePaymentMethod = async (paymentId: string, paymentMethod: any): Promise<PaymentMethod> => {
     const payload = buildPaymentMethodPayload({ ...paymentMethod, id: paymentId });
+    const dbPatch: Record<string, any> = {
+        is_default: Boolean(payload.is_default),
+    };
+    if (payload.card_holder_name) dbPatch.card_holder_name = payload.card_holder_name;
+    if (payload.status) dbPatch.status = payload.status;
+
+    let updatedRecord: PaymentMethod | null = null;
     let apiOk = false;
     let sbOk = false;
     let lastError: string | null = null;
 
-    // 1. Try API
+    // 1. Try REST API
     try {
-        await apiPut<any>(`/shop/payment-methods/${paymentId}`, payload);
-        apiOk = true;
+        const res = await apiPut<any>(`/shop/payment-methods/${paymentId}`, dbPatch);
+        if (res) {
+            updatedRecord = normalizePaymentMethod(res);
+            apiOk = true;
+        }
     } catch (err: any) {
         lastError = err?.message || "API payment method update failed";
     }
 
-    // 2. Sync to Supabase auth user_metadata & database table
-    const client = getShopClient();
-    try {
-        const { data: authData } = await client.auth.getUser();
-        const user = authData?.user;
+    // 2. Sync to Supabase database table & user_metadata using ONLY real table columns
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    if (authCtx && !apiOk) {
+        const { client, user } = authCtx;
+        try {
+            if (dbPatch.is_default) {
+                await (client as any)
+                    .from("payment_methods")
+                    .update({ is_default: false })
+                    .eq("user_id", user.id);
+            }
 
-        if (user) {
-            const { error: tableErr } = await (client as any).from("payment_methods").update(payload).eq("id", paymentId);
-            if (!tableErr) sbOk = true;
-            else lastError = tableErr.message;
+            const { data, error: tableErr } = await (client as any)
+                .from("payment_methods")
+                .update(dbPatch)
+                .eq("id", paymentId)
+                .eq("user_id", user.id)
+                .select()
+                .maybeSingle();
+
+            if (!tableErr && data) {
+                updatedRecord = normalizePaymentMethod(data);
+                sbOk = true;
+            } else if (tableErr) {
+                lastError = tableErr.message;
+            }
 
             if (user.user_metadata?.payment_methods) {
                 const current = toArray<any>(user.user_metadata.payment_methods);
-                const adjusted = payload.is_default
+                const adjusted = dbPatch.is_default
                     ? current.map((m: any) => ({ ...m, is_default: false }))
                     : current;
-                const updated = adjusted.map((m: any) => (m.id === paymentId ? { ...m, ...payload } : m));
+                const updated = adjusted.map((m: any) => (m.id === paymentId ? { ...m, ...dbPatch } : m));
                 const { error: metaErr } = await client.auth.updateUser({
                     data: { payment_methods: updated },
                 });
                 if (!metaErr) sbOk = true;
                 else if (!lastError) lastError = metaErr.message;
             }
+        } catch (e: any) {
+            lastError = e?.message || lastError;
         }
-    } catch (e: any) {
-        lastError = e?.message || lastError;
     }
 
     if (!apiOk && !sbOk) {
         throw new Error(lastError || "Unable to update payment method. Please sign in and try again.");
     }
 
-    // 3. Cache locally
+    const finalRecord = updatedRecord || normalizePaymentMethod(payload);
+
+    // 3. Cache locally & notify widgets
     try {
-        const stored = JSON.parse(localStorage.getItem('shop_vaulted_cards') || '[]');
+        const stored = JSON.parse(localStorage.getItem("shop_vaulted_cards") || "[]");
         const existing = toArray<any>(stored);
-        const adjusted = payload.is_default
+        const adjusted = finalRecord.is_default
             ? existing.map((c: any) => ({ ...c, is_default: false }))
             : existing;
-        const nextList = adjusted.map((c: any) => (c.id === paymentId ? { ...c, ...payload } : c));
-        localStorage.setItem('shop_vaulted_cards', JSON.stringify(nextList));
+        const nextList = adjusted.map((c: any) => (c.id === paymentId ? { ...c, ...finalRecord } : c));
+        localStorage.setItem("shop_vaulted_cards", JSON.stringify(nextList));
     } catch (_) {}
 
-    return normalizePaymentMethod(payload);
+    emitPaymentMethodsChanged();
+    return finalRecord;
 };
 
 export const getOrderTracking = async (orderId: string): Promise<TrackingInfo> => {
@@ -2256,8 +2380,60 @@ export const createStripePaymentIntent = async (amount: number, currency = "kes"
     return data;
 };
 
+export interface StripePublicConfig {
+    configured: boolean;
+    server_ready?: boolean;
+    publishable_key: string | null;
+}
+
+let cachedStripeConfigPromise: Promise<StripePublicConfig> | null = null;
+
+export const getStripePublicConfig = async (): Promise<StripePublicConfig> => {
+    const envKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "").trim();
+    if (envKey.startsWith("pk_")) {
+        return { configured: true, publishable_key: envKey };
+    }
+    if (!cachedStripeConfigPromise) {
+        cachedStripeConfigPromise = (async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/payments/stripe/config`, {
+                    method: "GET",
+                    headers: { Accept: "application/json" },
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const key = typeof data?.publishable_key === "string" ? data.publishable_key.trim() : "";
+                    if (key.startsWith("pk_")) {
+                        return {
+                            configured: true,
+                            server_ready: Boolean(data?.server_ready),
+                            publishable_key: key,
+                        };
+                    }
+                }
+            } catch {
+                // Endpoint unavailable
+            }
+            return { configured: false, publishable_key: null };
+        })();
+    }
+    return cachedStripeConfigPromise;
+};
+
 export const createStripeSetupIntent = async (): Promise<StripeSetupIntent> => {
-    const client = getPaymentsClient();
+    // 1. Prefer Vercel / FastAPI REST endpoint
+    try {
+        const data = await apiPost<StripeSetupIntent>("/payments/stripe/setup-intent", {});
+        if (data?.client_secret) {
+            return data;
+        }
+    } catch {
+        // Fallback to Supabase Edge Function below
+    }
+
+    // 2. Fallback to Supabase Edge Function
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    const client = authCtx?.client || getPaymentsClient();
     const { data, error } = await client.functions.invoke("process-payment", {
         body: { action: "create_setup_intent" },
     });

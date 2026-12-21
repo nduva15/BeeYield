@@ -1102,6 +1102,15 @@ except ImportError:
 
 register_dashboard_command_routes(app)
 
+# Register BeeYield Vercel-Native Shop Checkout & Order Settlement Endpoints BEFORE api_router
+# so `/api/v1/shop/checkout/*` and `/api/v1/shop/orders/{order_id}/cancel` never return 405 on Vercel.
+try:
+    from api._shop_checkout import register_shop_checkout_routes  # noqa: E402
+except ImportError:
+    from _shop_checkout import register_shop_checkout_routes  # type: ignore # noqa: E402
+
+register_shop_checkout_routes(app)
+
 
 # Include API routes with /api/v1 prefix
 _api_router_loaded = False
@@ -2258,6 +2267,47 @@ async def vercel_payment_webhook(request: Request):
         "order_updated": bool(hook_result.get("order_updated")),
         "subscription_synced": synced_subscription,
     }
+
+
+# ---------------------------------------------------------------------------
+# Shop Payment Methods & Stripe SetupIntent Endpoints (Vercel-native)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/v1/payments/stripe/config")
+async def vercel_stripe_config():
+    from _shop_payments import handle_stripe_config
+    return await handle_stripe_config()
+
+
+@app.post("/api/v1/payments/stripe/setup-intent")
+@app.post("/api/v1/payments/setup-intent")
+async def vercel_stripe_setup_intent(request: Request):
+    from _shop_payments import handle_create_setup_intent
+    return await handle_create_setup_intent(request)
+
+
+@app.get("/api/v1/shop/payment-methods")
+async def vercel_list_payment_methods(request: Request):
+    from _shop_payments import handle_list_payment_methods
+    return await handle_list_payment_methods(request)
+
+
+@app.post("/api/v1/shop/payment-methods")
+async def vercel_add_payment_method(request: Request):
+    from _shop_payments import handle_add_payment_method
+    return await handle_add_payment_method(request)
+
+
+@app.put("/api/v1/shop/payment-methods/{method_id}")
+async def vercel_update_payment_method(request: Request, method_id: str):
+    from _shop_payments import handle_update_payment_method
+    return await handle_update_payment_method(request, method_id)
+
+
+@app.delete("/api/v1/shop/payment-methods/{method_id}")
+async def vercel_delete_payment_method(request: Request, method_id: str):
+    from _shop_payments import handle_delete_payment_method
+    return await handle_delete_payment_method(request, method_id)
 
 
 def _build_heuristic_label_pack(
