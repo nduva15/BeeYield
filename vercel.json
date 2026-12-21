@@ -258,7 +258,7 @@
       ]
     },
     {
-      "source": "/(images|partners|learn-pdfs)/(.*\\.(png|jpg|jpeg|webp|avif|svg|gif|ico|pdf|mp4|webm))",
+      "source": "/(images|partners|learn-pdfs)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
