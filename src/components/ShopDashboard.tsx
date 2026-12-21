@@ -90,6 +90,7 @@ import {
   type MpesaPaymentStatusResponse,
 } from "@/services/shopService";
 
+import { deferAfterPaint } from "@/lib/yieldToMain";
 import ShopDashboardHeader from "@/components/shop-dashboard/ShopDashboardHeader";
 import OverviewView from "@/components/shop-dashboard/OverviewView";
 import OrdersView from "@/components/shop-dashboard/OrdersView";
@@ -275,12 +276,14 @@ function ShopDashboardInner({
   });
 
   const handleSelectTab = useCallback((tab: ShopTabType) => {
-    startTransition(() => {
-      setActiveTab(tab);
+    deferAfterPaint(() => {
+      startTransition(() => {
+        setActiveTab(tab);
+      });
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
     });
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
   }, []);
 
   // Backend Data State

@@ -636,15 +636,18 @@ class ImageAnalysisService:
 
                     bee_counter_res = count_bees_in_frame(np.asarray(image_rgb, dtype=np.uint8))
                     if bee_counter_res.bee_count > 0 and bee_counter_res.candidates:
-                        for idx, cand in enumerate(bee_counter_res.candidates[:200], start=1):
-                            if cand.confidence < max(0.25, float(confidence_threshold) * 0.75):
+                        min_cand_conf = max(0.25, float(confidence_threshold) * 0.75)
+                        for cand in bee_counter_res.candidates[:1200]:
+                            if not getattr(cand, "is_bee", True):
+                                continue
+                            if cand.confidence < min_cand_conf:
                                 continue
                             bx = max(0, int(round(cand.x1_norm * width)))
                             by = max(0, int(round(cand.y1_norm * height)))
                             bw = max(1, int(round((cand.x2_norm - cand.x1_norm) * width)))
                             bh = max(1, int(round((cand.y2_norm - cand.y1_norm) * height)))
                             detections.append({
-                                "id": idx,
+                                "id": len(detections) + 1,
                                 "label": "adult_bee",
                                 "confidence": round(float(cand.confidence), 2),
                                 "bbox": {"x": bx, "y": by, "width": bw, "height": bh},
@@ -697,8 +700,6 @@ class ImageAnalysisService:
         disease_indicators: List[Dict[str, Any]] = []
         varroa_dets = [d for d in detections if _is_varroa_detection(d)]
         bee_only_count = sum(1 for d in detections if _is_bee_detection(d))
-        if bee_counter_res is not None and bee_counter_res.bee_count > bee_only_count:
-            bee_only_count = int(bee_counter_res.bee_count)
         varroa_count = len(varroa_dets)
         varroa_rate_pct = round((varroa_count / float(bee_only_count)) * 100.0, 2) if bee_only_count > 0 else 0.0
 

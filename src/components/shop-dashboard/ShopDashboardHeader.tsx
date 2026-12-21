@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deferAfterPaint } from "@/lib/yieldToMain";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -69,7 +70,7 @@ function getUserInitials(fullName?: string, email?: string): string {
   return "BY";
 }
 
-export default function ShopDashboardHeader({
+const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
   activeTab,
   onSelectTab,
   navGroups,
@@ -90,19 +91,45 @@ export default function ShopDashboardHeader({
   onSignOut,
 }: ShopDashboardHeaderProps) {
   const [open, setOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const cancelMenuRef = useRef<(() => void) | null>(null);
+  const cancelAccountRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setAvatarFailed(false);
   }, [shopUser?.avatar_url]);
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (!nextOpen) {
-      setSearchQuery("");
-    }
-  };
+  useEffect(() => {
+    return () => {
+      cancelMenuRef.current?.();
+      cancelAccountRef.current?.();
+    };
+  }, []);
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    cancelMenuRef.current?.();
+    cancelMenuRef.current = deferAfterPaint(() => {
+      cancelMenuRef.current = null;
+      startTransition(() => {
+        setOpen(nextOpen);
+        if (!nextOpen) {
+          setSearchQuery("");
+        }
+      });
+    });
+  }, []);
+
+  const handleAccountOpenChange = useCallback((nextOpen: boolean) => {
+    cancelAccountRef.current?.();
+    cancelAccountRef.current = deferAfterPaint(() => {
+      cancelAccountRef.current = null;
+      startTransition(() => {
+        setAccountMenuOpen(nextOpen);
+      });
+    });
+  }, []);
 
   const filteredNavGroups = useMemo(() => {
     const normalized = searchQuery.trim().toLowerCase();
@@ -142,14 +169,22 @@ export default function ShopDashboardHeader({
     { tab: "profile", label: "Profile", icon: User },
   ];
 
-  const handleSelectNav = (tab: ShopTabType) => {
-    onSelectTab(tab);
-    setOpen(false);
-    setSearchQuery("");
-  };
+  const handleSelectNav = useCallback(
+    (tab: ShopTabType) => {
+      cancelMenuRef.current?.();
+      startTransition(() => {
+        setOpen(false);
+        setSearchQuery("");
+      });
+      deferAfterPaint(() => {
+        onSelectTab(tab);
+      });
+    },
+    [onSelectTab],
+  );
 
   return (
-    <header className="sticky top-0 z-40 w-full h-16 bg-white/95 backdrop-blur-xl border-b border-neutral-200/80">
+    <header className="sticky top-0 z-40 w-full h-16 bg-white border-b border-neutral-200/80">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
         {/* FAR LEFT: Fixed All-Pages Dropdown + Minimal Wordmark */}
         <div className="flex items-center gap-3 min-w-0">
@@ -159,17 +194,17 @@ export default function ShopDashboardHeader({
                 type="button"
                 aria-label={`All Pages: ${currentTabItem.label}`}
                 className={cn(
-                  "group inline-flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border bg-white text-left transition-all",
+                  "group inline-flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border bg-white text-left transition-colors touch-manipulation cursor-pointer select-none",
                   "border-neutral-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]",
                   "hover:bg-neutral-50/90 hover:border-neutral-300/90",
                   "focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green/20 focus-visible:border-beeyield-green",
                   open && "border-beeyield-green/60 bg-neutral-50/70 ring-2 ring-beeyield-green/10",
                 )}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-beeyield-green border border-emerald-200/70">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-beeyield-green border border-emerald-200/70 pointer-events-none">
                   <CurrentIcon className="h-4 w-4" />
                 </span>
-                <span className="flex flex-col min-w-0 max-w-[132px] sm:max-w-[180px]">
+                <span className="flex flex-col min-w-0 max-w-[132px] sm:max-w-[180px] pointer-events-none">
                   <span className="text-[10px] font-medium uppercase tracking-wider text-neutral-500 leading-none">
                     All Pages
                   </span>
@@ -179,7 +214,7 @@ export default function ShopDashboardHeader({
                 </span>
                 <ChevronDown
                   className={cn(
-                    "h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 group-hover:text-neutral-600",
+                    "h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150 group-hover:text-neutral-600 pointer-events-none",
                     open && "rotate-180 text-beeyield-green",
                   )}
                 />
@@ -189,6 +224,7 @@ export default function ShopDashboardHeader({
             <DropdownMenuContent
               align="start"
               sideOffset={8}
+              onOpenAutoFocus={(e) => e.preventDefault()}
               className="w-[min(calc(100vw-24px),340px)] rounded-2xl border border-neutral-200 bg-white p-2.5 shadow-xl max-h-[78vh] overflow-y-auto z-[120]"
             >
               {/* Search Filter */}
@@ -404,32 +440,38 @@ export default function ShopDashboardHeader({
 
           {/* Customer Account Avatar Dropdown OR Sign In CTA */}
           {isAuthenticated ? (
-            <DropdownMenu modal={false}>
+            <DropdownMenu
+              modal={false}
+              open={accountMenuOpen}
+              onOpenChange={handleAccountOpenChange}
+            >
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   aria-label="Account menu"
-                  className="inline-flex items-center gap-1.5 h-9 pl-1 pr-1.5 sm:pr-2 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green/20 focus-visible:border-beeyield-green"
+                  className="inline-flex items-center gap-1.5 h-9 pl-1 pr-1.5 sm:pr-2 rounded-xl border border-neutral-200/80 bg-white hover:bg-neutral-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green/20 focus-visible:border-beeyield-green touch-manipulation cursor-pointer select-none"
                 >
                   {showAvatarImage ? (
                     <img
                       src={shopUser?.avatar_url}
                       alt={displayName}
+                      decoding="async"
                       onError={() => setAvatarFailed(true)}
-                      className="h-7 w-7 rounded-lg object-cover border border-neutral-200/80"
+                      className="h-7 w-7 rounded-lg object-cover border border-neutral-200/80 pointer-events-none select-none"
                     />
                   ) : (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-beeyield-green border border-emerald-200/70 text-xs font-semibold">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-beeyield-green border border-emerald-200/70 text-xs font-semibold pointer-events-none">
                       {initials}
                     </span>
                   )}
-                  <ChevronDown className="hidden sm:block h-3.5 w-3.5 text-neutral-400" />
+                  <ChevronDown className="hidden sm:block h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
                 </button>
               </DropdownMenuTrigger>
 
               <DropdownMenuContent
                 align="end"
                 sideOffset={8}
+                onOpenAutoFocus={(e) => e.preventDefault()}
                 className="w-64 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl z-[120]"
               >
                 <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#FAFAF8] border border-neutral-200/60 mb-1.5">
@@ -541,4 +583,6 @@ export default function ShopDashboardHeader({
       </div>
     </header>
   );
-}
+});
+
+export default ShopDashboardHeader;

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-import json, math
+from dataclasses import dataclass, field
+import json
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
@@ -13,31 +14,76 @@ from PIL import Image, ImageFilter
 _DEFAULT_WEIGHTS = Path(__file__).resolve().parents[1] / "weights" / "bee_counter_v1.json"
 _WEIGHTS_CACHE: Dict[str, Optional[Dict[str, Any]]] = {}
 _SCUTELLATA_BEE_LEN_MM = 11.5
+_MAX_TILE_PROPOSALS = 600
+_MAX_FRAME_PROPOSALS = 1600
+_MAX_POSITIVE_CANDIDATES = 1200
+_SEAM_BAND_NORM = 0.003
+_SEAM_DEDUP_D2_NORM = 0.0001
+FEATURE_DIMS = 24
+
 
 @dataclass(frozen=True)
 class BeeCandidate:
-    x1_norm: float; y1_norm: float; x2_norm: float; y2_norm: float
-    cx_norm: float; cy_norm: float; confidence: float
+    x1_norm: float
+    y1_norm: float
+    x2_norm: float
+    y2_norm: float
+    cx_norm: float
+    cy_norm: float
+    confidence: float
     caste: Literal["adult_bee", "worker", "drone", "queen"] = "adult_bee"
+    is_bee: bool = True
+    overlap_tier: Literal["isolated", "overlapping", "clustered"] = "isolated"
+    candidate_score: float = 0.0
+    candidate_id: Optional[int] = None
+
 
 @dataclass
 class BeeCountResult:
-    bee_count: int; raw_candidate_count: int; confidence: float
-    method: str; model_version: str; coverage_fraction: float
-    bee_density_per_dm2: Optional[float]; candidates: List[BeeCandidate]; is_calibrated: bool
+    bee_count: int
+    raw_candidate_count: int
+    confidence: float
+    method: str
+    model_version: str
+    coverage_fraction: float
+    bee_density_per_dm2: Optional[float]
+    candidates: List[BeeCandidate]
+    is_calibrated: bool
+    candidate_predictions: List[BeeCandidate] = field(default_factory=list)
+    overlapping_bee_count: int = 0
+
 
 def _load_weights(weights_path: Optional[Path]) -> Optional[Dict[str, Any]]:
     path = Path(weights_path) if weights_path is not None else _DEFAULT_WEIGHTS
     key = str(path.resolve()) if path.exists() else str(path)
-    if key in _WEIGHTS_CACHE: return _WEIGHTS_CACHE[key]
+    if key in _WEIGHTS_CACHE:
+        return _WEIGHTS_CACHE[key]
     if not path.is_file():
-        _WEIGHTS_CACHE[key] = None; return None
+        _WEIGHTS_CACHE[key] = None
+        return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         _WEIGHTS_CACHE[key] = data if isinstance(data, dict) else None
     except Exception:
         _WEIGHTS_CACHE[key] = None
     return _WEIGHTS_CACHE[key]
+
+
+def _is_valid_mlp_weights(weights: Optional[Dict[str, Any]]) -> bool:
+    if not isinstance(weights, dict):
+        return False
+    if int(weights.get("feature_dims", 0) or 0) != FEATURE_DIMS:
+        return False
+    layers = weights.get("layers")
+    mean = weights.get("scaler_mean")
+    scale = weights.get("scaler_scale")
+    if not isinstance(layers, list) or len(layers) == 0:
+        return False
+    if not isinstance(mean, list) or len(mean) != FEATURE_DIMS:
+        return False
+    if not isinstance(scale, list) or len(scale) != FEATURE_DIMS:
+        return False
+    return all(isinstance(ly, dict) and "W" in ly and "b" in ly for ly in layers)
 
 
 def _validate_rgb(frame_rgb: Any) -> np.ndarray:
@@ -50,63 +96,103 @@ def _validate_rgb(frame_rgb: Any) -> np.ndarray:
 
 
 def _nms_peaks(
-    resp: np.ndarray, thr: float, min_dist: float, mask: Optional[np.ndarray] = None, max_det: int = 1200
+    resp: np.ndarray,
+    thr: float,
+    min_dist: float,
+    mask: Optional[np.ndarray] = None,
+    max_det: int = 600,
 ) -> Tuple[List[Tuple[int, int, float]], float]:
     nh, nw = resp.shape
     pad = np.pad(resp, 1, mode="constant", constant_values=-1.0)
     is_max = (resp > thr) & mask if mask is not None else (resp > thr)
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
-            if dy or dx: is_max &= resp >= pad[1 + dy : 1 + dy + nh, 1 + dx : 1 + dx + nw]
+            if dy or dx:
+                is_max &= resp >= pad[1 + dy : 1 + dy + nh, 1 + dx : 1 + dx + nw]
     ys, xs = np.where(is_max)
-    if ys.size == 0: return [], 0.0
+    if ys.size == 0:
+        return [], 0.0
     scores = resp[ys, xs]
     cap = min(ys.size, max_det * 4)
     top_idx = np.argpartition(scores, -cap)[-cap:] if ys.size > cap else np.arange(ys.size)
     order = top_idx[np.argsort(-scores[top_idx])]
-    cell, d2_thr = max(1.0, float(min_dist)), max(1.0, float(min_dist)) ** 2
-    grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}; kept: List[Tuple[int, int, float]] = []
+    cell = max(1.0, float(min_dist))
+    d2_thr = cell * cell
+    grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
+    kept: List[Tuple[int, int, float]] = []
     for idx in order:
-        y, x = int(ys[idx]), int(xs[idx]); gy, gx = int(y // cell), int(x // cell)
-        if any((y - ky) ** 2 + (x - kx) ** 2 < d2_thr for ny in (gy - 1, gy, gy + 1) for nx in (gx - 1, gx, gx + 1) for ky, kx in grid.get((ny, nx), ())):
+        y, x = int(ys[idx]), int(xs[idx])
+        gy, gx = int(y // cell), int(x // cell)
+        if any(
+            (y - ky) ** 2 + (x - kx) ** 2 < d2_thr
+            for ny in (gy - 1, gy, gy + 1)
+            for nx in (gx - 1, gx, gx + 1)
+            for ky, kx in grid.get((ny, nx), ())
+        ):
             continue
-        kept.append((y, x, float(scores[idx]))); grid.setdefault((gy, gx), []).append((y, x))
-        if len(kept) >= max_det: break
+        kept.append((y, x, float(scores[idx])))
+        grid.setdefault((gy, gx), []).append((y, x))
+        if len(kept) >= max_det:
+            break
     nn_norm = 0.0
     if len(kept) >= 2:
         pts = np.asarray([(k[1], k[0]) for k in kept[:200]], dtype=np.float32)
-        dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2); np.fill_diagonal(dsq, np.inf)
+        dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2)
+        np.fill_diagonal(dsq, np.inf)
         nn_norm = float(np.median(np.sqrt(np.min(dsq, axis=1)))) / float(max(nw, nh))
     return kept, nn_norm
 
-def _is_periodic_empty_grid(luma: np.ndarray, kept: Sequence[Tuple[int, int, float]] = ()) -> bool:
-    pwr = np.abs(np.fft.rfft2(luma - float(np.mean(luma)))) ** 2
-    pwr[:3, :3] = 0.0; pwr[-2:, :3] = 0.0
-    flat = pwr.ravel()
-    if flat.size >= 16 and float(np.sum(np.partition(flat, -12)[-12:])) / max(float(np.sum(flat)), 1e-9) > 0.62:
-        return True
+
+def _is_periodic_empty_grid(
+    luma: np.ndarray,
+    kept: Sequence[Tuple[int, int, float]] = (),
+    bg_luma: Optional[np.ndarray] = None,
+) -> bool:
     h, w = luma.shape
+    if bg_luma is None:
+        l_img = Image.fromarray(np.clip(luma, 0.0, 255.0).astype(np.uint8), mode="L")
+        bg_luma = np.asarray(l_img.filter(ImageFilter.GaussianBlur(radius=14.0)), dtype=np.float32)
+    hp = luma.astype(np.float32) - bg_luma
+    hp -= float(np.mean(hp))
+    pwr = np.abs(np.fft.rfft2(hp)) ** 2
+    ky = np.fft.fftfreq(h, d=1.0 / float(h))[:, None]
+    kx = np.fft.rfftfreq(w, d=1.0 / float(w))[None, :]
+    # Zero low-frequency illumination disk (ky^2 + kx^2 < 16) AND purely axial 1D edge strips (|ky| <= 1 or kx <= 1)
+    freq_mask = ((ky * ky + kx * kx) >= 16.0) & (np.abs(ky) > 1.0) & (kx > 1.0)
+    pwr = np.where(freq_mask, pwr, 0.0)
+    flat = pwr.ravel()
+    total_pwr = float(np.sum(flat))
+    if flat.size >= 16 and total_pwr > 1e-9:
+        if float(np.sum(np.partition(flat, -12)[-12:])) / total_pwr > 0.62:
+            return True
     interior = [k for k in kept if 16 <= k[0] <= h - 16 and 16 <= k[1] <= w - 16]
-    if len(interior) < 12: return False
+    if len(interior) < 12:
+        return False
     scores = np.asarray([k[2] for k in interior], dtype=np.float32)
     amp_cv = float(np.std(scores)) / max(float(np.mean(scores)), 1e-6)
     pts = np.asarray([(k[1], k[0]) for k in interior[:200]], dtype=np.float32)
-    dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2); np.fill_diagonal(dsq, np.inf)
+    dsq = np.sum((pts[:, None, :] - pts[None, :, :]) ** 2, axis=2)
+    np.fill_diagonal(dsq, np.inf)
     nns = np.sqrt(np.min(dsq, axis=1))
     return amp_cv < 0.10 and (float(np.std(nns)) / max(float(np.mean(nns)), 1e-6)) < 0.15
 
 
 def _analyze_tile(
-    rgb: np.ndarray, work_mask: Optional[np.ndarray], px_per_mm: Optional[float], work_dim: int
-) -> Tuple[np.ndarray, List[BeeCandidate], Dict[str, float]]:
+    rgb: np.ndarray,
+    work_mask: Optional[np.ndarray],
+    px_per_mm: Optional[float],
+    work_dim: int,
+) -> Tuple[np.ndarray, List[BeeCandidate], np.ndarray, Dict[str, float]]:
     oh, ow = rgb.shape[:2]
+    empty_feats22 = np.zeros(22, dtype=np.float32)
+    empty_cand_feats = np.zeros((0, FEATURE_DIMS), dtype=np.float32)
     if min(oh, ow) < 32:
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+        return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
     wm_full = work_mask.astype(bool) if work_mask is not None else None
     if wm_full is not None and wm_full.shape[:2] != (oh, ow):
         raise ValueError(f"comb_mask shape {wm_full.shape[:2]} != frame shape {(oh, ow)}")
     if wm_full is not None and float(np.mean(wm_full)) <= 0.005:
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+        return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
     wdim = max(128, int(work_dim))
     stride = max(1, max(oh, ow) // wdim)
@@ -114,18 +200,42 @@ def _analyze_tile(
     sh, sw = sub.shape[:2]
     scale = min(1.0, wdim / float(max(sh, sw)))
     nw, nh = max(32, int(round(sw * scale))), max(32, int(round(sh * scale)))
-    arr = np.asarray(Image.fromarray(sub, mode="RGB").resize((nw, nh), Image.Resampling.BILINEAR) if (nw, nh) != (sw, sh) else sub, dtype=np.float32)
+    arr = np.asarray(
+        Image.fromarray(sub, mode="RGB").resize((nw, nh), Image.Resampling.BILINEAR)
+        if (nw, nh) != (sw, sh)
+        else sub,
+        dtype=np.float32,
+    )
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
-    l_std, dyn = float(np.std(luma)), float(np.percentile(luma, 95) - np.percentile(luma, 5))
-    if l_std < 3.0 or dyn < 8.0 or _is_periodic_empty_grid(luma):
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+    l_std = float(np.std(luma))
+    dyn = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    if l_std < 3.0 or dyn < 8.0:
+        return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
-    wm, comb_frac = None, 1.0
+    bg_raw = np.asarray(
+        Image.fromarray(np.clip(luma, 0.0, 255.0).astype(np.uint8), mode="L").filter(
+            ImageFilter.GaussianBlur(radius=14.0)
+        ),
+        dtype=np.float32,
+    )
+    if _is_periodic_empty_grid(luma, bg_luma=bg_raw):
+        return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+
+    wm: Optional[np.ndarray] = None
+    comb_frac = 1.0
     if wm_full is not None:
-        wm = np.asarray(Image.fromarray((wm_full[::stride, ::stride].astype(np.uint8) * 255), mode="L").resize((nw, nh), Image.Resampling.NEAREST), dtype=np.uint8) > 127
+        wm = (
+            np.asarray(
+                Image.fromarray((wm_full[::stride, ::stride].astype(np.uint8) * 255), mode="L").resize(
+                    (nw, nh), Image.Resampling.NEAREST
+                ),
+                dtype=np.uint8,
+            )
+            > 127
+        )
         comb_frac = float(np.mean(wm))
         if comb_frac <= 0.005:
-            return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+            return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
     l_norm = np.clip((luma - float(np.mean(luma))) / max(l_std, 12.0) * 52.0 + 128.0, 0.0, 255.0)
     lum_img = Image.fromarray(l_norm.astype(np.uint8), mode="L")
@@ -133,117 +243,755 @@ def _analyze_tile(
     b_fine = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=2.2)), dtype=np.float32)
     b_med = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=4.5)), dtype=np.float32)
     b_bg = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=14.0)), dtype=np.float32)
-    e_x2 = np.asarray(Image.fromarray(np.clip((l_norm * l_norm) / 255.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(2)), dtype=np.float32) * 255.0
+    e_x2 = (
+        np.asarray(
+            Image.fromarray(np.clip((l_norm * l_norm) / 255.0, 0.0, 255.0).astype(np.uint8), mode="L").filter(
+                ImageFilter.BoxBlur(2)
+            ),
+            dtype=np.float32,
+        )
+        * 255.0
+    )
     loc_std = np.sqrt(np.maximum(0.0, e_x2 - b1 * b1))
-    std_smooth = np.asarray(Image.fromarray(np.clip(loc_std * 4.0, 0, 255).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(5)), dtype=np.float32) / 4.0
+    std_smooth = (
+        np.asarray(
+            Image.fromarray(np.clip(loc_std * 4.0, 0.0, 255.0).astype(np.uint8), mode="L").filter(
+                ImageFilter.BoxBlur(5)
+            ),
+            dtype=np.float32,
+        )
+        / 4.0
+    )
     tex_gate = (loc_std >= 4.0) & (std_smooth >= 7.0)
 
     raw_m = np.maximum(0.0, b_bg - b_med)
-    dog_f, dog_m, dog_bi = np.where(tex_gate, np.maximum(0.0, b_bg - b_fine), 0.0), np.where(tex_gate, raw_m, 0.0), np.where(tex_gate, np.abs(b_bg - b_med), 0.0)
-    bp_f, bp_m = np.where(tex_gate, np.abs(b1 - b_fine), 0.0), np.where(tex_gate, np.abs(b_fine - b_med), 0.0)
+    dog_f = np.where(tex_gate, np.maximum(0.0, b_bg - b_fine), 0.0)
+    dog_m = np.where(tex_gate, raw_m, 0.0)
+    dog_bi = np.where(tex_gate, np.abs(b_bg - b_med), 0.0)
+    bp_f = np.where(tex_gate, np.abs(b1 - b_fine), 0.0)
+    bp_m = np.where(tex_gate, np.abs(b_fine - b_med), 0.0)
     grad = np.abs(np.diff(b1, axis=1, prepend=b1[:, :1])) + np.abs(np.diff(b1, axis=0, prepend=b1[:1, :]))
 
-    p_f, nn_f = _nms_peaks(dog_f, thr=max(20.0, float(np.percentile(dog_f, 75)) + 0.75 * float(np.std(dog_f))), min_dist=9.0, mask=wm)
-    p_m, nn_m = _nms_peaks(dog_m, thr=max(16.0, float(np.percentile(dog_m, 75)) + 0.65 * float(np.std(dog_m))), min_dist=14.0, mask=wm)
-    p_bi, _ = _nms_peaks(dog_bi, thr=max(18.0, float(np.percentile(dog_bi, 75)) + 0.65 * float(np.std(dog_bi))), min_dist=13.0, mask=wm)
-    rm_p = _nms_peaks(raw_m, thr=max(16.0, float(np.percentile(raw_m, 75)) + 0.65 * float(np.std(raw_m))), min_dist=14.0, mask=wm)[0] if (len(p_f) >= 20 or len(p_m) >= 12) else []
-    if _is_periodic_empty_grid(luma, rm_p) or _is_periodic_empty_grid(luma, p_f) or _is_periodic_empty_grid(luma, p_m):
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": comb_frac, "uniform": 1.0}
-    flat_cav = (loc_std < 0.4) & (luma < 65.0) & (np.abs(arr[:, :, 0] - arr[:, :, 2]) < 5.0)
-    if np.any(flat_cav):
-        cav_blur = np.asarray(Image.fromarray(flat_cav.astype(np.uint8) * 255, mode="L").filter(ImageFilter.BoxBlur(9)), dtype=np.float32)
-        p_f, p_m, p_bi = [[k for k in pl if cav_blur[k[0], k[1]] < 50.0] for pl in (p_f, p_m, p_bi)]
+    # Multi-cue response maps: primary dark-body DoG + secondary dorsal/tergite/amber overlap cue
+    resp_body = np.where(tex_gate, 0.65 * dog_f + 0.35 * dog_m, 0.0)
+    r_ch, g_ch, b_ch = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    dorsal = np.abs(b1 - b_med) + np.maximum(0.0, b_fine - b_bg)
+    warm_amber_clipped = np.clip(r_ch - b_ch, 0.0, 120.0)
+    amber_gate = np.clip((dorsal + 0.4 * grad) / 24.0, 0.0, 1.0)
+    raw_overlap = dorsal + 0.22 * warm_amber_clipped * amber_gate + 0.35 * np.minimum(grad, 45.0)
+    resp_overlap = np.where(
+        tex_gate,
+        np.asarray(
+            Image.fromarray(np.clip(raw_overlap, 0.0, 255.0).astype(np.uint8), mode="L").filter(
+                ImageFilter.GaussianBlur(radius=1.6)
+            ),
+            dtype=np.float32,
+        ),
+        0.0,
+    )
+
+    # Legacy multi-scale peaks (for periodic grid spatial-regularity check and 22-dim frame stats)
+    p_f, nn_f = _nms_peaks(
+        dog_f, thr=max(20.0, float(np.percentile(dog_f, 75)) + 0.75 * float(np.std(dog_f))), min_dist=9.0, mask=wm
+    )
+    p_m, nn_m = _nms_peaks(
+        dog_m, thr=max(16.0, float(np.percentile(dog_m, 75)) + 0.65 * float(np.std(dog_m))), min_dist=14.0, mask=wm
+    )
+    p_bi, _ = _nms_peaks(
+        dog_bi, thr=max(18.0, float(np.percentile(dog_bi, 75)) + 0.65 * float(np.std(dog_bi))), min_dist=13.0, mask=wm
+    )
+    rm_p = (
+        _nms_peaks(
+            raw_m, thr=max(16.0, float(np.percentile(raw_m, 75)) + 0.65 * float(np.std(raw_m))), min_dist=14.0, mask=wm
+        )[0]
+        if (len(p_f) >= 20 or len(p_m) >= 12)
+        else []
+    )
+    if (
+        _is_periodic_empty_grid(luma, rm_p, bg_luma=bg_raw)
+        or _is_periodic_empty_grid(luma, p_f, bg_luma=bg_raw)
+        or _is_periodic_empty_grid(luma, p_m, bg_luma=bg_raw)
+    ):
+        return empty_feats22, [], empty_cand_feats, {"fg_frac": 0.0, "comb_frac": comb_frac, "uniform": 1.0}
 
     bee_px = (float(px_per_mm) * (nw / float(ow)) * _SCUTELLATA_BEE_LEN_MM) if (px_per_mm and px_per_mm > 0) else 0.0
-    if bee_px >= 32.0:
-        primary, box_px = p_bi, min(float(min(nw, nh)) * 0.35, max(24.0, bee_px))
-    elif len(p_f) >= 95:
-        primary, box_px = p_f, max(16.0, nn_f * max(nw, nh) * 0.9 if nn_f > 0 else 22.0)
-    elif len(p_m) >= 8:
-        primary, box_px = p_m, max(24.0, nn_m * max(nw, nh) * 0.85 if nn_m > 0 else 32.0)
+    if bee_px >= 12.0:
+        min_dist_primary = float(np.clip(bee_px * 0.55, 6.5, 16.0))
+        min_dist_overlap = float(np.clip(bee_px * 0.38, 4.5, 11.0))
     else:
-        primary, box_px = (p_bi if (p_m or p_f) else []), max(36.0, float(min(nw, nh)) * 0.14)
+        min_dist_primary = 7.0
+        min_dist_overlap = 4.8
 
-    hw, hh = min(0.25, max(0.012, (box_px * 0.5) / float(nw))), min(0.25, max(0.012, (box_px * 0.5) / float(nh)))
-    cands = [BeeCandidate(round(max(0.0, px / float(nw) - hw), 5), round(max(0.0, py / float(nh) - hh), 5), round(min(1.0, px / float(nw) + hw), 5), round(min(1.0, py / float(nh) + hh), 5), round(px / float(nw), 5), round(py / float(nh), 5), round(float(max(0.30, min(0.98, 0.35 + sc / 110.0))), 4)) for py, px, sc in primary]
+    thr_body = max(12.0, float(np.percentile(resp_body, 75)) + 0.50 * float(np.std(resp_body)))
+    p1_raw, nn_p1 = _nms_peaks(resp_body, thr=thr_body, min_dist=min_dist_primary, mask=wm, max_det=_MAX_TILE_PROPOSALS)
+    thr_ov = max(24.0, float(np.percentile(resp_overlap, 80)) + 0.55 * float(np.std(resp_overlap)))
+    p2_raw, _ = _nms_peaks(resp_overlap, thr=thr_ov, min_dist=min_dist_overlap, mask=wm, max_det=_MAX_TILE_PROPOSALS)
+
+    # Suppress flat dark cavities (e.g., open empty cavity patches)
+    flat_cav = (loc_std < 0.4) & (luma < 65.0) & (np.abs(r_ch - b_ch) < 5.0)
+    if np.any(flat_cav):
+        cav_blur = np.asarray(
+            Image.fromarray(flat_cav.astype(np.uint8) * 255, mode="L").filter(ImageFilter.BoxBlur(9)),
+            dtype=np.float32,
+        )
+        p_f = [k for k in p_f if cav_blur[k[0], k[1]] < 50.0]
+        p_m = [k for k in p_m if cav_blur[k[0], k[1]] < 50.0]
+        p_bi = [k for k in p_bi if cav_blur[k[0], k[1]] < 50.0]
+        p1_raw = [k for k in p1_raw if cav_blur[k[0], k[1]] < 50.0]
+        p2_raw = [k for k in p2_raw if cav_blur[k[0], k[1]] < 50.0]
+
+    # Hierarchical merge: Pass-1 body proposals + Pass-2 relaxed-separation overlap proposals
+    proposals_meta: List[Tuple[int, int, float, float]] = [(y, x, sc, 0.0) for y, x, sc in p1_raw]
+    d2_ov_thr = min_dist_overlap * min_dist_overlap
+    cell_ov = max(1.0, min_dist_overlap)
+    p1_grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
+    for py, px, _ in p1_raw:
+        p1_grid.setdefault((int(py // cell_ov), int(px // cell_ov)), []).append((py, px))
+    for py, px, sc in p2_raw:
+        gy, gx = int(py // cell_ov), int(px // cell_ov)
+        if any(
+            (py - ky) ** 2 + (px - kx) ** 2 < d2_ov_thr
+            for ny in (gy - 1, gy, gy + 1)
+            for nx in (gx - 1, gx, gx + 1)
+            for ky, kx in p1_grid.get((ny, nx), ())
+        ):
+            continue
+        proposals_meta.append((py, px, 0.65 * sc, 1.0))
+
+    # Pre-scoring proposal cap (<= 600 per tile)
+    if len(proposals_meta) > _MAX_TILE_PROPOSALS:
+        proposals_meta.sort(key=lambda item: item[2], reverse=True)
+        proposals_meta = proposals_meta[:_MAX_TILE_PROPOSALS]
+
     fg_frac = float(np.mean(dog_m > 16.0))
-    feats = np.array([float(len(p_f)), float(len(p_m)), float(len(p_bi)), math.log1p(len(p_f)), math.log1p(len(p_m)), math.log1p(len(p_bi)), float(len(p_f)) / 200.0, float(len(primary)), float(np.mean(dog_f > 22.0)), fg_frac, float(np.mean(((arr[:, :, 0] - arr[:, :, 2]) > 35.0) & tex_gate)), float(np.mean((l_norm < 70.0) & ((b_med - b1) > 8.0))), float(np.mean(bp_f)) / 20.0, float(np.mean(bp_m)) / 20.0, float(np.mean(grad > 20.0)), float(np.percentile(luma, 20)) / 255.0, float(np.percentile(luma, 80)) / 255.0, nn_f, nn_m, float(len(p_m)) / 100.0, l_std / 128.0, comb_frac], dtype=np.float32)
-    return feats, cands, {"fg_frac": fg_frac, "comb_frac": comb_frac, "uniform": 0.0}
+    if bee_px >= 32.0:
+        box_px = min(float(min(nw, nh)) * 0.35, max(24.0, bee_px))
+    elif len(p_f) >= 95 or len(p1_raw) >= 95:
+        nn_use = nn_p1 if nn_p1 > 0 else nn_f
+        box_px = max(16.0, nn_use * max(nw, nh) * 0.9 if nn_use > 0 else 22.0)
+    elif len(p_m) >= 8 or len(p1_raw) >= 8:
+        nn_use = nn_m if nn_m > 0 else nn_p1
+        box_px = max(20.0, nn_use * max(nw, nh) * 0.85 if nn_use > 0 else 26.0)
+    else:
+        box_px = max(24.0, float(min(nw, nh)) * 0.10)
+
+    hw = min(0.25, max(0.012, (box_px * 0.5) / float(nw)))
+    hh = min(0.25, max(0.012, (box_px * 0.5) / float(nh)))
+
+    # Precompute remaining dense maps for O(1) vectorized candidate feature lookup
+    if proposals_meta:
+        grad_fine = np.asarray(
+            Image.fromarray(np.clip(grad, 0.0, 255.0).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(1)),
+            dtype=np.float32,
+        )
+        grad_med = np.asarray(
+            Image.fromarray(np.clip(grad, 0.0, 255.0).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(3)),
+            dtype=np.float32,
+        )
+        resp_comb = np.maximum(resp_body, 0.5 * resp_overlap)
+        resp_nbr_mean = np.asarray(
+            Image.fromarray(np.clip(resp_comb, 0.0, 255.0).astype(np.uint8), mode="L").filter(ImageFilter.BoxBlur(5)),
+            dtype=np.float32,
+        )
+        warm_amber_map = (r_ch - b_ch) / 255.0
+        yellow_ochre_map = (r_ch + g_ch - 2.0 * b_ch) / 510.0
+        chroma_span_map = (
+            np.maximum(np.maximum(r_ch, g_ch), b_ch) - np.minimum(np.minimum(r_ch, g_ch), b_ch)
+        ) / 255.0
+        tile_loc_std = max(float(np.mean(loc_std)), 8.0)
+
+        ys_idx = np.asarray([p[0] for p in proposals_meta], dtype=np.intp)
+        xs_idx = np.asarray([p[1] for p in proposals_meta], dtype=np.intp)
+        raw_scores = np.asarray([p[2] for p in proposals_meta], dtype=np.float32)
+        is_sec = np.asarray([p[3] for p in proposals_meta], dtype=np.float32)
+
+        n_prop = len(proposals_meta)
+        cand_feats = np.zeros((n_prop, FEATURE_DIMS), dtype=np.float32)
+        cand_feats[:, 0] = dog_f[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 1] = dog_m[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 2] = dog_bi[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 3] = resp_overlap[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 4] = bp_f[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 5] = bp_m[ys_idx, xs_idx] / tile_loc_std
+        cand_feats[:, 6] = l_norm[ys_idx, xs_idx] / 255.0
+        cand_feats[:, 7] = (b1[ys_idx, xs_idx] - b_med[ys_idx, xs_idx]) / 64.0
+        cand_feats[:, 8] = (b_fine[ys_idx, xs_idx] - b_bg[ys_idx, xs_idx]) / 64.0
+        cand_feats[:, 9] = loc_std[ys_idx, xs_idx] / 64.0
+        cand_feats[:, 10] = std_smooth[ys_idx, xs_idx] / 64.0
+        cand_feats[:, 11] = np.clip(
+            resp_comb[ys_idx, xs_idx] / np.maximum(resp_nbr_mean[ys_idx, xs_idx], 1.0), 0.0, 5.0
+        )
+        cand_feats[:, 12] = warm_amber_map[ys_idx, xs_idx]
+        cand_feats[:, 13] = yellow_ochre_map[ys_idx, xs_idx]
+        cand_feats[:, 14] = chroma_span_map[ys_idx, xs_idx]
+        cand_feats[:, 15] = grad_fine[ys_idx, xs_idx] / 64.0
+        cand_feats[:, 16] = grad_med[ys_idx, xs_idx] / 64.0
+        # Indices 17, 18, 19 (frame-level spatial context) are populated after seam-only cross-tile dedup
+        cand_feats[:, 20] = is_sec
+        cand_feats[:, 21] = float(comb_frac)
+        cand_feats[:, 22] = float(fg_frac)
+        cand_feats[:, 23] = float(l_std / 128.0)
+
+        cands: List[BeeCandidate] = []
+        for idx in range(n_prop):
+            py, px = int(ys_idx[idx]), int(xs_idx[idx])
+            sc = float(raw_scores[idx])
+            cx_n = round(float(np.clip(px / float(nw), 0.0, 1.0)), 5)
+            cy_n = round(float(np.clip(py / float(nh), 0.0, 1.0)), 5)
+            x1_n = min(cx_n, round(max(0.0, cx_n - hw), 5))
+            y1_n = min(cy_n, round(max(0.0, cy_n - hh), 5))
+            x2_n = max(cx_n, round(min(1.0, cx_n + hw), 5))
+            y2_n = max(cy_n, round(min(1.0, cy_n + hh), 5))
+            conf_prior = round(float(max(0.25, min(0.98, 0.35 + sc / 110.0))), 4)
+            cands.append(
+                BeeCandidate(
+                    x1_norm=x1_n,
+                    y1_norm=y1_n,
+                    x2_norm=x2_n,
+                    y2_norm=y2_n,
+                    cx_norm=cx_n,
+                    cy_norm=cy_n,
+                    confidence=conf_prior,
+                    candidate_score=round(sc, 4),
+                    candidate_id=idx,
+                )
+            )
+    else:
+        cands = []
+        cand_feats = empty_cand_feats
+
+    primary_count = len(p1_raw) if p1_raw else len(p_bi)
+    feats22 = np.array(
+        [
+            float(len(p_f)),
+            float(len(p_m)),
+            float(len(p_bi)),
+            math.log1p(len(p_f)),
+            math.log1p(len(p_m)),
+            math.log1p(len(p_bi)),
+            float(len(p_f)) / 200.0,
+            float(primary_count),
+            float(np.mean(dog_f > 22.0)),
+            fg_frac,
+            float(np.mean(((r_ch - b_ch) > 35.0) & tex_gate)),
+            float(np.mean((l_norm < 70.0) & ((b_med - b1) > 8.0))),
+            float(np.mean(bp_f)) / 20.0,
+            float(np.mean(bp_m)) / 20.0,
+            float(np.mean(grad > 20.0)),
+            float(np.percentile(luma, 20)) / 255.0,
+            float(np.percentile(luma, 80)) / 255.0,
+            nn_f,
+            nn_m,
+            float(len(p_m)) / 100.0,
+            l_std / 128.0,
+            comb_frac,
+        ],
+        dtype=np.float32,
+    )
+    return feats22, cands, cand_feats, {"fg_frac": fg_frac, "comb_frac": comb_frac, "uniform": 0.0}
 
 
-def extract_bee_features_and_peaks(
-    frame_rgb: np.ndarray, *, px_per_mm: Optional[float] = None, comb_mask: Optional[np.ndarray] = None, max_work_dim: int = 320
-) -> Tuple[np.ndarray, List[BeeCandidate], Dict[str, float]]:
-    """Extract 22-dim features + spatial candidates (with 2x2 tiling on >=1200px frames)."""
-    rgb = _validate_rgb(frame_rgb)
+def _populate_frame_spatial_context(
+    candidates: List[BeeCandidate],
+    cand_feats: np.ndarray,
+) -> List[BeeCandidate]:
+    """
+    Compute frame-level spatial overlap context features (indices 17, 18, 19)
+    and assign `overlap_tier` (`isolated`, `overlapping`, `clustered`) + `candidate_id`.
+    Assumes `candidates` and `cand_feats` are already sorted by `candidate_score` descending.
+    """
+    n = len(candidates)
+    if n == 0:
+        return []
+
+    x1 = np.asarray([c.x1_norm for c in candidates], dtype=np.float32)
+    y1 = np.asarray([c.y1_norm for c in candidates], dtype=np.float32)
+    x2 = np.asarray([c.x2_norm for c in candidates], dtype=np.float32)
+    y2 = np.asarray([c.y2_norm for c in candidates], dtype=np.float32)
+    pts = np.asarray([[c.cx_norm, c.cy_norm] for c in candidates], dtype=np.float32)
+    r_i = np.maximum(0.012, 0.5 * ((x2 - x1) + (y2 - y1)))
+
+    # Fast matrix-dot squared distance matrix (O(N^2) with N <= 1600 -> ~1.5 ms)
+    sq_norm = np.sum(pts * pts, axis=1)
+    dsq = np.maximum(0.0, sq_norm[:, None] + sq_norm[None, :] - 2.0 * (pts @ pts.T))
+    dist = np.sqrt(dsq)
+
+    # Nearest higher-scoring candidate distance (since sorted descending, indices < i are higher-scoring)
+    if n >= 2:
+        tril_mask = np.tril(np.ones((n, n), dtype=bool), k=-1)
+        dist_higher = np.where(tril_mask, dist, np.inf)
+        nn_higher = np.min(dist_higher, axis=1)
+        nn_higher[0] = 1.0
+        nn_higher = np.clip(nn_higher, 0.0, 1.0)
+    else:
+        nn_higher = np.ones(n, dtype=np.float32)
+
+    dist_other = dist.copy()
+    np.fill_diagonal(dist_other, np.inf)
+    nn_any = np.min(dist_other, axis=1) if n >= 2 else np.ones(n, dtype=np.float32)
+    cnt_1p5r = np.sum(dist_other <= (1.5 * r_i[:, None]), axis=1).astype(np.float32)
+    cnt_2p5r = np.sum(dist_other <= (2.5 * r_i[:, None]), axis=1).astype(np.float32)
+
+    # Vectorized pairwise box IoU (only need max IoU against any other candidate)
+    if n >= 2:
+        ix1 = np.maximum(x1[:, None], x1[None, :])
+        iy1 = np.maximum(y1[:, None], y1[None, :])
+        ix2 = np.minimum(x2[:, None], x2[None, :])
+        iy2 = np.minimum(y2[:, None], y2[None, :])
+        inter = np.maximum(0.0, ix2 - ix1) * np.maximum(0.0, iy2 - iy1)
+        areas = np.maximum(1e-8, (x2 - x1) * (y2 - y1))
+        iou_mat = inter / np.maximum(1e-8, areas[:, None] + areas[None, :] - inter)
+        np.fill_diagonal(iou_mat, 0.0)
+        max_iou = np.max(iou_mat, axis=1)
+    else:
+        max_iou = np.zeros(n, dtype=np.float32)
+
+    cand_feats[:, 17] = nn_higher
+    cand_feats[:, 18] = cnt_1p5r
+    cand_feats[:, 19] = cnt_2p5r
+
+    is_sec = cand_feats[:, 20] > 0.5
+    out: List[BeeCandidate] = []
+    for idx, cd in enumerate(candidates):
+        c15 = float(cnt_1p5r[idx])
+        c25 = float(cnt_2p5r[idx])
+        miou = float(max_iou[idx])
+        nnd = float(nn_any[idx])
+        ri = float(r_i[idx])
+        if c15 >= 2.0 or (c25 >= 3.0 and miou > 0.08):
+            tier: Literal["isolated", "overlapping", "clustered"] = "clustered"
+        elif miou > 0.02 or nnd <= 1.55 * ri or bool(is_sec[idx]):
+            tier = "overlapping"
+        else:
+            tier = "isolated"
+        out.append(
+            BeeCandidate(
+                x1_norm=cd.x1_norm,
+                y1_norm=cd.y1_norm,
+                x2_norm=cd.x2_norm,
+                y2_norm=cd.y2_norm,
+                cx_norm=cd.cx_norm,
+                cy_norm=cd.cy_norm,
+                confidence=cd.confidence,
+                caste=cd.caste,
+                is_bee=cd.is_bee,
+                overlap_tier=tier,
+                candidate_score=cd.candidate_score,
+                candidate_id=idx,
+            )
+        )
+    return out
+
+
+def _assign_overlap_tiers_boxes(candidates: List[BeeCandidate]) -> List[BeeCandidate]:
+    """Assign `overlap_tier` and `candidate_id` for external/Tier-2 boxes."""
+    n = len(candidates)
+    if n == 0:
+        return []
+    x1 = np.asarray([c.x1_norm for c in candidates], dtype=np.float32)
+    y1 = np.asarray([c.y1_norm for c in candidates], dtype=np.float32)
+    x2 = np.asarray([c.x2_norm for c in candidates], dtype=np.float32)
+    y2 = np.asarray([c.y2_norm for c in candidates], dtype=np.float32)
+    pts = np.asarray([[c.cx_norm, c.cy_norm] for c in candidates], dtype=np.float32)
+    r_i = np.maximum(0.012, 0.5 * ((x2 - x1) + (y2 - y1)))
+
+    if n >= 2:
+        sq_norm = np.sum(pts * pts, axis=1)
+        dsq = np.maximum(0.0, sq_norm[:, None] + sq_norm[None, :] - 2.0 * (pts @ pts.T))
+        dist = np.sqrt(dsq)
+        np.fill_diagonal(dist, np.inf)
+        nn_any = np.min(dist, axis=1)
+        cnt_1p5r = np.sum(dist <= (1.5 * r_i[:, None]), axis=1)
+        cnt_2p5r = np.sum(dist <= (2.5 * r_i[:, None]), axis=1)
+        ix1 = np.maximum(x1[:, None], x1[None, :])
+        iy1 = np.maximum(y1[:, None], y1[None, :])
+        ix2 = np.minimum(x2[:, None], x2[None, :])
+        iy2 = np.minimum(y2[:, None], y2[None, :])
+        inter = np.maximum(0.0, ix2 - ix1) * np.maximum(0.0, iy2 - iy1)
+        areas = np.maximum(1e-8, (x2 - x1) * (y2 - y1))
+        iou_mat = inter / np.maximum(1e-8, areas[:, None] + areas[None, :] - inter)
+        np.fill_diagonal(iou_mat, 0.0)
+        max_iou = np.max(iou_mat, axis=1)
+    else:
+        nn_any = np.ones(n, dtype=np.float32)
+        cnt_1p5r = np.zeros(n, dtype=np.int32)
+        cnt_2p5r = np.zeros(n, dtype=np.int32)
+        max_iou = np.zeros(n, dtype=np.float32)
+
+    out: List[BeeCandidate] = []
+    for idx, cd in enumerate(candidates):
+        if cnt_1p5r[idx] >= 2 or (cnt_2p5r[idx] >= 3 and max_iou[idx] > 0.08):
+            tier: Literal["isolated", "overlapping", "clustered"] = "clustered"
+        elif max_iou[idx] > 0.02 or nn_any[idx] <= 1.55 * r_i[idx]:
+            tier = "overlapping"
+        else:
+            tier = "isolated"
+        out.append(
+            BeeCandidate(
+                x1_norm=cd.x1_norm,
+                y1_norm=cd.y1_norm,
+                x2_norm=cd.x2_norm,
+                y2_norm=cd.y2_norm,
+                cx_norm=cd.cx_norm,
+                cy_norm=cd.cy_norm,
+                confidence=cd.confidence,
+                caste=cd.caste,
+                is_bee=True,
+                overlap_tier=tier,
+                candidate_score=cd.candidate_score if cd.candidate_score > 0.0 else cd.confidence,
+                candidate_id=idx,
+            )
+        )
+    return out
+
+
+def _extract_candidates_internal(
+    rgb: np.ndarray,
+    *,
+    px_per_mm: Optional[float] = None,
+    comb_mask: Optional[np.ndarray] = None,
+    max_work_dim: int = 320,
+) -> Tuple[np.ndarray, List[BeeCandidate], np.ndarray, Dict[str, Any]]:
     oh, ow = rgb.shape[:2]
     if comb_mask is not None and comb_mask.shape[:2] != (oh, ow):
         raise ValueError(f"comb_mask shape {comb_mask.shape[:2]} != frame shape {(oh, ow)}")
+    empty22 = np.zeros(22, dtype=np.float32)
+    empty_feats = np.zeros((0, FEATURE_DIMS), dtype=np.float32)
     if min(oh, ow) < 32 or (comb_mask is not None and float(np.mean(comb_mask.astype(bool))) <= 0.005):
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+        return empty22, [], empty_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+
     if max(oh, ow) < 1200:
-        return _analyze_tile(rgb, comb_mask, px_per_mm, min(max(int(max_work_dim), 384), 480))
+        wdim = min(max(int(max_work_dim), 384), 480)
+        f22, cands, cfeats, stats = _analyze_tile(rgb, comb_mask, px_per_mm, wdim)
+        if stats["uniform"] > 0.5 or not cands:
+            return f22, [], empty_feats, stats
+        order = sorted(range(len(cands)), key=lambda i: cands[i].candidate_score, reverse=True)[:_MAX_FRAME_PROPOSALS]
+        sorted_cands = [cands[i] for i in order]
+        sorted_feats = np.ascontiguousarray(cfeats[order], dtype=np.float32)
+        sorted_cands = _populate_frame_spatial_context(sorted_cands, sorted_feats)
+        return f22, sorted_cands, sorted_feats, stats
+
+    # >=1200px: 2x2 tiles with seam-only cross-tile deduplication
+    wdim = min(max(int(max_work_dim), 320), 360)
     my, mx = oh // 2, ow // 2
-    tile_feats, all_cands, fg_vals, comb_vals = [], [], [], []
+    tile_feats22: List[np.ndarray] = []
+    fg_vals: List[float] = []
+    comb_vals: List[float] = []
+    all_items: List[Tuple[BeeCandidate, np.ndarray, int]] = []
+
+    tile_id = 0
     for r0, r1, fy0, fy1 in ((0, my, 0.0, 0.5), (my, oh, 0.5, 1.0)):
         for c0, c1, fx0, fx1 in ((0, mx, 0.0, 0.5), (mx, ow, 0.5, 1.0)):
             tm = comb_mask[r0:r1, c0:c1] if comb_mask is not None else None
-            tf, tc, ts = _analyze_tile(rgb[r0:r1, c0:c1], tm, px_per_mm, min(int(max_work_dim), 320))
+            tf22, tc, tfeats, ts = _analyze_tile(rgb[r0:r1, c0:c1], tm, px_per_mm, wdim)
             if ts["uniform"] < 0.5:
-                tile_feats.append(tf)
-            fg_vals.append(ts["fg_frac"]); comb_vals.append(ts["comb_frac"])
-            all_cands.extend(BeeCandidate(round(fx0 + cd.x1_norm * (fx1 - fx0), 5), round(fy0 + cd.y1_norm * (fy1 - fy0), 5), round(fx0 + cd.x2_norm * (fx1 - fx0), 5), round(fy0 + cd.y2_norm * (fy1 - fy0), 5), round(fx0 + cd.cx_norm * (fx1 - fx0), 5), round(fy0 + cd.cy_norm * (fy1 - fy0), 5), cd.confidence) for cd in tc)
-    if not tile_feats:
-        return np.zeros(22, dtype=np.float32), [], {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
-    kept: List[BeeCandidate] = []
-    tgrid: Dict[Tuple[int, int], List[Tuple[float, float]]] = {}
-    for cd in sorted(all_cands, key=lambda c: c.confidence, reverse=True):
-        gy, gx = int(cd.cy_norm * 100.0), int(cd.cx_norm * 100.0)
-        if any((cd.cx_norm - kx) ** 2 + (cd.cy_norm - ky) ** 2 < 0.0001 for ny in (gy - 1, gy, gy + 1) for nx in (gx - 1, gx, gx + 1) for kx, ky in tgrid.get((ny, nx), ())):
-            continue
-        kept.append(cd); tgrid.setdefault((gy, gx), []).append((cd.cx_norm, cd.cy_norm))
-        if len(kept) >= 1200: break
-    return np.mean(np.stack(tile_feats, axis=0), axis=0).astype(np.float32), kept, {"fg_frac": float(np.mean(fg_vals)), "comb_frac": float(np.mean(comb_vals)), "uniform": 0.0, "_tile_feats": tile_feats}
+                tile_feats22.append(tf22)
+            fg_vals.append(ts["fg_frac"])
+            comb_vals.append(ts["comb_frac"])
+            for idx_c, cd in enumerate(tc):
+                cx_f = round(float(np.clip(fx0 + cd.cx_norm * (fx1 - fx0), 0.0, 1.0)), 5)
+                cy_f = round(float(np.clip(fy0 + cd.cy_norm * (fy1 - fy0), 0.0, 1.0)), 5)
+                x1_f = min(cx_f, round(float(np.clip(fx0 + cd.x1_norm * (fx1 - fx0), 0.0, 1.0)), 5))
+                y1_f = min(cy_f, round(float(np.clip(fy0 + cd.y1_norm * (fy1 - fy0), 0.0, 1.0)), 5))
+                x2_f = max(cx_f, round(float(np.clip(fx0 + cd.x2_norm * (fx1 - fx0), 0.0, 1.0)), 5))
+                y2_f = max(cy_f, round(float(np.clip(fy0 + cd.y2_norm * (fy1 - fy0), 0.0, 1.0)), 5))
+                mapped = BeeCandidate(
+                    x1_norm=x1_f,
+                    y1_norm=y1_f,
+                    x2_norm=x2_f,
+                    y2_norm=y2_f,
+                    cx_norm=cx_f,
+                    cy_norm=cy_f,
+                    confidence=cd.confidence,
+                    candidate_score=cd.candidate_score,
+                    candidate_id=cd.candidate_id,
+                )
+                all_items.append((mapped, tfeats[idx_c], tile_id))
+            tile_id += 1
 
-def _predict_from_weights(feats: np.ndarray, weights: Dict[str, Any], raw_peaks: int) -> Tuple[float, float]:
-    mean, scale = np.asarray(weights["scaler_mean"], dtype=np.float64), np.maximum(np.asarray(weights["scaler_scale"], dtype=np.float64), 1e-6)
-    x = np.clip((feats.astype(np.float64) - mean) / scale, -4.0, 4.0)
-    raw_pred = float(np.dot(x, np.asarray(weights["coef"], dtype=np.float64)) + float(weights.get("intercept", 0.0)))
-    if weights.get("target_transform") == "log1p":
-        raw_pred = math.expm1(max(0.0, min(7.0, raw_pred)))
-    raw_pred = max(0.0, raw_pred)
-    if raw_peaks > 0:
-        raw_pred = float(np.clip(raw_pred, max(1.0, 0.25 * raw_peaks), max(12.0, 3.5 * raw_peaks)))
-    return raw_pred, round(max(0.40, min(0.96, 0.55 + 0.40 * max(0.0, float((weights.get("metrics") or {}).get("r2", 0.85))))), 4)
+    if not tile_feats22 or not all_items:
+        return empty22, [], empty_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
+
+    # Sort descending by raw multi-cue response and perform seam-only cross-tile deduplication
+    all_items.sort(key=lambda item: item[0].candidate_score, reverse=True)
+    kept_cands: List[BeeCandidate] = []
+    kept_feats_list: List[np.ndarray] = []
+    seam_kept: List[Tuple[float, float, int]] = []
+    for cd, feat_row, tid in all_items:
+        near_seam = (abs(cd.cx_norm - 0.5) <= _SEAM_BAND_NORM) or (abs(cd.cy_norm - 0.5) <= _SEAM_BAND_NORM)
+        if near_seam:
+            if any(
+                kt != tid and ((cd.cx_norm - kx) ** 2 + (cd.cy_norm - ky) ** 2) < _SEAM_DEDUP_D2_NORM
+                for kx, ky, kt in seam_kept
+            ):
+                continue
+            seam_kept.append((cd.cx_norm, cd.cy_norm, tid))
+        kept_cands.append(cd)
+        kept_feats_list.append(feat_row)
+        if len(kept_cands) >= _MAX_FRAME_PROPOSALS:
+            break
+
+    cand_feats = np.stack(kept_feats_list, axis=0).astype(np.float32) if kept_feats_list else empty_feats
+    kept_cands = _populate_frame_spatial_context(kept_cands, cand_feats)
+    frame_f22 = np.mean(np.stack(tile_feats22, axis=0), axis=0).astype(np.float32)
+    stats: Dict[str, Any] = {
+        "fg_frac": float(np.mean(fg_vals)),
+        "comb_frac": float(np.mean(comb_vals)),
+        "uniform": 0.0,
+        "_tile_feats": tile_feats22,
+    }
+    return frame_f22, kept_cands, cand_feats, stats
+
+
+def extract_bee_candidates_and_features(
+    frame_rgb: np.ndarray,
+    *,
+    px_per_mm: Optional[float] = None,
+    comb_mask: Optional[np.ndarray] = None,
+    max_work_dim: int = 320,
+) -> Tuple[List[BeeCandidate], np.ndarray, Dict[str, Any]]:
+    """Extract per-candidate normalized boxes and `(N, 24)` feature matrix for training & inference."""
+    rgb = _validate_rgb(frame_rgb)
+    f22, cands, cand_feats, stats = _extract_candidates_internal(
+        rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim
+    )
+    stats["frame_feats_22d"] = f22
+    return cands, cand_feats, stats
+
+
+def extract_bee_features_and_peaks(
+    frame_rgb: np.ndarray,
+    *,
+    px_per_mm: Optional[float] = None,
+    comb_mask: Optional[np.ndarray] = None,
+    max_work_dim: int = 320,
+) -> Tuple[np.ndarray, List[BeeCandidate], Dict[str, Any]]:
+    """Backward-compatible helper returning `(frame_feats_22d, candidates, stats)`."""
+    rgb = _validate_rgb(frame_rgb)
+    f22, cands, _, stats = _extract_candidates_internal(
+        rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim
+    )
+    return f22, cands, stats
+
+
+def _mlp_predict_probs(cand_feats: np.ndarray, weights: Dict[str, Any]) -> np.ndarray:
+    """Vectorized pure-NumPy MLP forward pass returning `P(is_bee | x_i)` in `(0, 1)`."""
+    mean = np.asarray(weights["scaler_mean"], dtype=np.float64)
+    scale = np.maximum(np.asarray(weights["scaler_scale"], dtype=np.float64), 1e-6)
+    h = np.clip((cand_feats.astype(np.float64) - mean) / scale, -5.0, 5.0)
+    layers = weights["layers"]
+    for idx, layer in enumerate(layers):
+        W = np.asarray(layer["W"], dtype=np.float64)
+        b = np.asarray(layer["b"], dtype=np.float64)
+        h = h @ W + b
+        act = str(layer.get("activation") or ("sigmoid" if idx == len(layers) - 1 else "relu")).lower()
+        if act == "relu":
+            h = np.maximum(0.0, h)
+        elif act == "tanh":
+            h = np.tanh(h)
+        elif act in ("sigmoid", "logistic"):
+            h = 1.0 / (1.0 + np.exp(-np.clip(h, -30.0, 30.0)))
+    probs = h.reshape(-1)
+    return np.clip(probs, 1e-4, 1.0 - 1e-6)
+
+
+def _heuristic_predict_probs(cand_feats: np.ndarray) -> np.ndarray:
+    """Deterministic heuristic per-candidate `P(is_bee)` when MLP weights are unavailable/legacy."""
+    dog_f = cand_feats[:, 0]
+    dog_m = cand_feats[:, 1]
+    dog_bi = cand_feats[:, 2]
+    resp_ov = cand_feats[:, 3]
+    loc_std_s = cand_feats[:, 9]
+    peak_nbr = cand_feats[:, 11]
+    chroma = cand_feats[:, 14]
+    grad_fine = cand_feats[:, 15]
+    is_sec = cand_feats[:, 20]
+    fg_frac = cand_feats[:, 22]
+
+    primary_sig = 0.55 * dog_f + 0.45 * dog_m + 0.20 * dog_bi
+    ov_sig = 0.50 * resp_ov + 1.25 * grad_fine + 0.85 * chroma
+    # Primary body candidates need body DoG contrast; secondary overlap candidates need strong dorsal + texture
+    z_primary = -1.35 + 1.05 * primary_sig + 0.55 * (peak_nbr - 1.0) + 1.20 * loc_std_s + 2.50 * fg_frac
+    z_overlap = -2.35 + 0.72 * ov_sig + 0.45 * (peak_nbr - 1.0) + 1.35 * loc_std_s + 3.00 * fg_frac
+    z = np.where(is_sec > 0.5, z_overlap, z_primary)
+    probs = 1.0 / (1.0 + np.exp(-np.clip(z.astype(np.float64), -20.0, 20.0)))
+    return np.clip(probs, 1e-4, 0.99)
+
 
 def count_bees_in_frame(
-    frame_rgb: np.ndarray, *, px_per_mm: Optional[float] = None, comb_mask: Optional[np.ndarray] = None,
-    weights_path: Optional[Path] = None, max_work_dim: int = 320, tier2_detections: Optional[Sequence[Any]] = None,
+    frame_rgb: np.ndarray,
+    *,
+    px_per_mm: Optional[float] = None,
+    comb_mask: Optional[np.ndarray] = None,
+    weights_path: Optional[Path] = None,
+    max_work_dim: int = 320,
+    tier2_detections: Optional[Sequence[Any]] = None,
 ) -> BeeCountResult:
-    """Count adult bees in an RGB frame (Tier-2 pass-through or calibrated Tier-1)."""
-    rgb = _validate_rgb(frame_rgb); orig_h, orig_w = rgb.shape[:2]
+    """Count adult bees in an RGB frame (Tier-2 pass-through or candidate-level Tier-1)."""
+    rgb = _validate_rgb(frame_rgb)
+    orig_h, orig_w = rgb.shape[:2]
+
     if tier2_detections:
-        cands = [BeeCandidate(float(g("x1_norm")), float(g("y1_norm")), float(g("x2_norm")), float(g("y2_norm")), 0.5 * (float(g("x1_norm")) + float(g("x2_norm"))), 0.5 * (float(g("y1_norm")) + float(g("y2_norm"))), float(g("confidence", g("calibrated_conf", 0.9)) or 0.9)) for d in tier2_detections for g in [(lambda k, df=None, _d=d: _d.get(k, df)) if isinstance(d, dict) else (lambda k, df=None, _d=d: getattr(_d, k, df))] if None not in (g("x1_norm"), g("y1_norm"), g("x2_norm"), g("y2_norm"))]
+        raw_cands: List[BeeCandidate] = []
+        for d in tier2_detections:
+            g = (
+                (lambda k, df=None, _d=d: _d.get(k, df))
+                if isinstance(d, dict)
+                else (lambda k, df=None, _d=d: getattr(_d, k, df))
+            )
+            vals = [g("x1_norm"), g("y1_norm"), g("x2_norm"), g("y2_norm")]
+            if None in vals:
+                continue
+            fx1, fy1, fx2, fy2 = (float(np.clip(float(v), 0.0, 1.0)) for v in vals)
+            x1, x2 = min(fx1, fx2), max(fx1, fx2)
+            y1, y2 = min(fy1, fy2), max(fy1, fy2)
+            cx = 0.5 * (x1 + x2)
+            cy = 0.5 * (y1 + y2)
+            raw_conf = g("confidence", g("calibrated_conf", 0.9))
+            conf = float(np.clip(float(raw_conf if raw_conf is not None else 0.9), 1e-4, 1.0))
+            raw_caste = str(g("caste", g("class_name", "adult_bee")) or "adult_bee").strip().lower()
+            caste: Literal["adult_bee", "worker", "drone", "queen"] = (
+                raw_caste if raw_caste in ("adult_bee", "worker", "drone", "queen") else "adult_bee"  # type: ignore[assignment]
+            )
+            raw_cands.append(
+                BeeCandidate(
+                    x1_norm=x1,
+                    y1_norm=y1,
+                    x2_norm=x2,
+                    y2_norm=y2,
+                    cx_norm=cx,
+                    cy_norm=cy,
+                    confidence=conf,
+                    caste=caste,
+                    is_bee=True,
+                    candidate_score=conf,
+                )
+            )
+        cands = _assign_overlap_tiers_boxes(raw_cands)
+        ov_cnt = sum(1 for c in cands if c.overlap_tier in ("overlapping", "clustered"))
         cov = min(1.0, sum(max(0.0, c.x2_norm - c.x1_norm) * max(0.0, c.y2_norm - c.y1_norm) for c in cands))
-        dens = round(len(cands) / max(((orig_w / px_per_mm) * (orig_h / px_per_mm)) / 10000.0, 1e-4), 2) if (px_per_mm and px_per_mm > 0) else None
-        return BeeCountResult(len(cands), len(cands), 0.92 if cands else 0.9, "yolo_p2_pass2", "yolo11n-p2", round(cov, 4), dens, cands, True)
+        dens = (
+            round(len(cands) / max(((orig_w / px_per_mm) * (orig_h / px_per_mm)) / 10000.0, 1e-4), 2)
+            if (px_per_mm and px_per_mm > 0)
+            else None
+        )
+        return BeeCountResult(
+            bee_count=len(cands),
+            raw_candidate_count=len(cands),
+            confidence=0.92 if cands else 0.9,
+            method="yolo_p2_pass2",
+            model_version="yolo11n-p2",
+            coverage_fraction=round(cov, 4),
+            bee_density_per_dm2=dens,
+            candidates=cands,
+            is_calibrated=True,
+            candidate_predictions=list(cands),
+            overlapping_bee_count=ov_cnt,
+        )
 
     weights = _load_weights(weights_path)
-    feats, candidates, stats = extract_bee_features_and_peaks(rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim)
-    if stats["uniform"] > 0.5 or len(candidates) == 0 or (stats["fg_frac"] < 0.0032 and (len(candidates) <= 12 or stats["fg_frac"] == 0.0)):
-        return BeeCountResult(0, 0, 0.95, "calibrated_density_blob_v1" if weights else "heuristic_blob_v1", str((weights or {}).get("model_version", "bee-counter-v1.0")), 0.0, 0.0 if px_per_mm else None, [], weights is not None)
-    raw_cnt = len(candidates)
-    if weights is not None and int(weights.get("feature_dims", len(feats))) == len(feats):
-        t_feats = stats.get("_tile_feats")
-        if isinstance(t_feats, list) and t_feats:
-            pc = [_predict_from_weights(tf, weights, max(1, int(round(tf[7])))) for tf in t_feats]
-            pred_cnt, conf = int(round(sum(x[0] for x in pc))), round(float(np.mean([x[1] for x in pc])), 4)
-        else:
-            rp, conf = _predict_from_weights(feats, weights, raw_cnt); pred_cnt = int(round(rp))
-        method, ver, calibrated = "calibrated_density_blob_v1", str(weights.get("model_version", "bee-counter-v1.0")), True
+    use_mlp = _is_valid_mlp_weights(weights)
+    _, proposals, cand_feats, stats = _extract_candidates_internal(
+        rgb, px_per_mm=px_per_mm, comb_mask=comb_mask, max_work_dim=max_work_dim
+    )
+
+    if use_mlp and weights is not None:
+        method = "calibrated_density_blob_v1"
+        ver = str(weights.get("model_version", "bee-counter-v2.0"))
+        calibrated = True
+        dec_thr = max(0.40, float(weights.get("decision_threshold", 0.50)))
     else:
-        pred_cnt, conf = raw_cnt, (round(sum(c.confidence for c in candidates) / raw_cnt, 4) if raw_cnt > 0 else 0.85)
-        method, ver, calibrated = "heuristic_blob_v1", "heuristic-v1.0", False
-    cov = min(1.0, max(sum(max(0.0, c.x2_norm - c.x1_norm) * max(0.0, c.y2_norm - c.y1_norm) for c in candidates), stats["fg_frac"])) if pred_cnt > 0 else 0.0
-    dens = round(pred_cnt / max((((orig_w / px_per_mm) * (orig_h / px_per_mm)) / 10000.0) * max(stats["comb_frac"], 0.1), 1e-4), 2) if (px_per_mm and px_per_mm > 0) else None
-    return BeeCountResult(pred_cnt, raw_cnt, conf, method, ver, round(cov, 4), dens, candidates if pred_cnt > 0 else [], calibrated)
+        method = "heuristic_blob_v1"
+        ver = "heuristic-v2.0"
+        calibrated = False
+        dec_thr = 0.50
+
+    if stats["uniform"] > 0.5 or len(proposals) == 0 or (stats["fg_frac"] < 0.0032 and (len(proposals) <= 12 or stats["fg_frac"] < 0.0030)):
+        return BeeCountResult(
+            bee_count=0,
+            raw_candidate_count=0,
+            confidence=0.95,
+            method=method,
+            model_version=ver,
+            coverage_fraction=0.0,
+            bee_density_per_dm2=0.0 if px_per_mm else None,
+            candidates=[],
+            is_calibrated=calibrated,
+            candidate_predictions=[],
+            overlapping_bee_count=0,
+        )
+
+    probs = _mlp_predict_probs(cand_feats, weights) if (use_mlp and weights is not None) else _heuristic_predict_probs(cand_feats)
+
+    scored_all: List[BeeCandidate] = []
+    for idx, cd in enumerate(proposals):
+        p_i = round(float(np.clip(probs[idx], 1e-4, 1.0)), 4)
+        is_bee = bool(p_i >= dec_thr)
+        scored_all.append(
+            BeeCandidate(
+                x1_norm=cd.x1_norm,
+                y1_norm=cd.y1_norm,
+                x2_norm=cd.x2_norm,
+                y2_norm=cd.y2_norm,
+                cx_norm=cd.cx_norm,
+                cy_norm=cd.cy_norm,
+                confidence=p_i,
+                caste=cd.caste,
+                is_bee=is_bee,
+                overlap_tier=cd.overlap_tier,
+                candidate_score=cd.candidate_score,
+                candidate_id=cd.candidate_id,
+            )
+        )
+
+    # Sort descending by calibrated confidence while strictly preserving invariants:
+    # candidates == [c for c in candidate_predictions if c.is_bee]
+    # bee_count == len(candidates) == sum(1 for c in candidate_predictions if c.is_bee)
+    scored_all.sort(key=lambda c: c.confidence, reverse=True)
+    pos_cands = [c for c in scored_all if c.is_bee]
+    if len(pos_cands) > _MAX_POSITIVE_CANDIDATES:
+        pos_cands = pos_cands[:_MAX_POSITIVE_CANDIDATES]
+        neg_cands = [c for c in scored_all if not c.is_bee]
+        candidate_predictions = sorted(pos_cands + neg_cands, key=lambda c: c.confidence, reverse=True)
+    else:
+        candidate_predictions = scored_all
+
+    positive_bees = [c for c in candidate_predictions if c.is_bee]
+    pred_cnt = len(positive_bees)
+    raw_cnt = len(candidate_predictions)
+    ov_cnt = sum(1 for c in positive_bees if c.overlap_tier in ("overlapping", "clustered"))
+
+    if pred_cnt > 0:
+        conf = round(sum(c.confidence for c in positive_bees) / float(pred_cnt), 4)
+        cov = min(
+            1.0,
+            max(
+                sum(max(0.0, c.x2_norm - c.x1_norm) * max(0.0, c.y2_norm - c.y1_norm) for c in positive_bees),
+                float(stats["fg_frac"]),
+            ),
+        )
+    else:
+        conf = 0.88
+        cov = 0.0
+
+    dens = (
+        round(
+            pred_cnt / max((((orig_w / px_per_mm) * (orig_h / px_per_mm)) / 10000.0) * max(float(stats["comb_frac"]), 0.1), 1e-4),
+            2,
+        )
+        if (px_per_mm and px_per_mm > 0)
+        else None
+    )
+    return BeeCountResult(
+        bee_count=pred_cnt,
+        raw_candidate_count=raw_cnt,
+        confidence=conf,
+        method=method,
+        model_version=ver,
+        coverage_fraction=round(cov, 4),
+        bee_density_per_dm2=dens,
+        candidates=positive_bees,
+        is_calibrated=calibrated,
+        candidate_predictions=candidate_predictions,
+        overlapping_bee_count=ov_cnt,
+    )
