@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Clean-Room, Storage-Guarded Training & Evaluation Pipeline for Bee Counter v1
-==============================================================================
+Clean-Room, Storage-Guarded Candidate-Level Training & Evaluation Pipeline for Bee Counter v2
+==========================================================================================
 Targets `C:\\Python313\\python.exe` (pure NumPy + Pillow + optional sklearn; ZERO torch).
 Enforces:
   - Clean-room license allowlist (`MIT`, `Apache-2.0`, `CC-BY-4.0`, `CC0-1.0`,
@@ -9,8 +9,10 @@ Enforces:
   - HTTP `Content-Length <= 300 MB` pre-flight & `shutil.disk_usage >= 250 MB` guard.
   - Ephemeral `tempfile.TemporaryDirectory` purged in `try ... finally` (0 stray files).
   - `SHA-256` + 64-bit `dHash <= 4` deduplication and strict group-disjoint 70/15/15 split.
-  - Held-out test evaluation (MAE, RMSE, MAPE, sMAPE, R^2, Acc@+-3, Acc@+-10%)
-    plus zero-bee negative check and uncalibrated baseline vs trained regressor ablation.
+  - Candidate-level 1-to-1 GT matching (isolated + overlapping "bees on top of other bees"
+    + hard negatives), MLPClassifier (24 -> 32 -> 16 -> 1) training & threshold calibration.
+  - Held-out count & candidate classification evaluation, >=6-fold comb LOOCV,
+    uncalibrated baseline ablation (`mae_improvement > 0`), and zero-bee negative checks.
 """
 
 from __future__ import annotations
@@ -33,21 +35,24 @@ import urllib.request
 import zipfile
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from ml.beehealth_ai.beehealth.bee_counter import (  # noqa: E402
+    BeeCandidate,
+    FEATURE_DIMS,
+    _heuristic_predict_probs,
+    _is_valid_mlp_weights,
+    _mlp_predict_probs,
     count_bees_in_frame,
-    extract_bee_features_and_peaks,
+    extract_bee_candidates_and_features,
 )
 
 try:
-    from sklearn.linear_model import Ridge
-    from sklearn.neural_network import MLPRegressor
-    from sklearn.preprocessing import StandardScaler
+    from sklearn.neural_network import MLPClassifier
 
     SKLEARN_AVAILABLE = True
 except ImportError:  # pragma: no cover
@@ -59,6 +64,7 @@ APPROVED_LICENSES: FrozenSet[str] = frozenset(
 REJECTED_LICENSES: FrozenSet[str] = frozenset({"GPL-3.0", "CC-BY-NC-4.0", "AGPL-3.0"})
 MAX_DOWNLOAD_BYTES: int = 300 * 1024 * 1024  # 300 MB hard cap
 MIN_FREE_DISK_BYTES: int = 250 * 1024 * 1024  # 250 MB free disk guard
+_MAX_POSITIVE_CANDIDATES: int = 1200
 
 DEFAULT_WEIGHTS_OUT = _REPO_ROOT / "ml" / "beehealth_ai" / "weights" / "bee_counter_v1.json"
 DEFAULT_REPORT_OUT = _REPO_ROOT / "ml" / "beehealth_ai" / "reports" / "bee_counter_eval_report.json"
@@ -80,6 +86,14 @@ class SampleEntry:
     features: np.ndarray
     raw_candidates: int
     tile_features: Optional[List[np.ndarray]] = None
+    gt_boxes: Optional[List[Tuple[float, float, float, float]]] = None
+    candidate_features: Optional[np.ndarray] = None
+    candidate_labels: Optional[np.ndarray] = None
+    candidate_is_overlapping: Optional[np.ndarray] = None
+    candidate_weights: Optional[np.ndarray] = None
+    fg_frac: float = 0.0
+    is_uniform: bool = False
+    heuristic_count: int = 0
 
 
 def compute_dhash_64(rgb: np.ndarray) -> int:
@@ -133,7 +147,7 @@ def check_disk_and_content_length(
     if free_bytes < min_free_bytes:
         return False, None, f"insufficient_disk:{free_bytes}<{min_free_bytes}"
     try:
-        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "BeeYield-Counter/1.0"})
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "BeeYield-Counter/2.0"})
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             cl = resp.headers.get("Content-Length")
             size_bytes = int(cl) if cl and cl.isdigit() else None
@@ -154,7 +168,7 @@ def _stream_download_bounded(
 ) -> bool:
     if shutil.disk_usage(dest_path.parent).free < min_free_bytes:
         return False
-    req = urllib.request.Request(url, headers={"User-Agent": "BeeYield-Counter/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BeeYield-Counter/2.0"})
     total = 0
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         cl = resp.headers.get("Content-Length")
@@ -172,6 +186,97 @@ def _stream_download_bounded(
     return True
 
 
+def _compute_gt_overlap_flags(gt_boxes: Sequence[Tuple[float, float, float, float]]) -> List[bool]:
+    """Identify GT boxes that overlap or touch adjacent GT bees."""
+    n = len(gt_boxes)
+    flags = [False] * n
+    if n < 2:
+        return flags
+    arr = np.asarray(gt_boxes, dtype=np.float64)
+    cx, cy, w, h = arr[:, 0], arr[:, 1], arr[:, 2], arr[:, 3]
+    x1 = cx - 0.5 * w
+    y1 = cy - 0.5 * h
+    x2 = cx + 0.5 * w
+    y2 = cy + 0.5 * h
+    areas = np.maximum(1e-8, w * h)
+    max_dim = np.maximum(w, h)
+    for i in range(n):
+        ix1 = np.maximum(x1[i], x1)
+        iy1 = np.maximum(y1[i], y1)
+        ix2 = np.minimum(x2[i], x2)
+        iy2 = np.minimum(y2[i], y2)
+        inter = np.maximum(0.0, ix2 - ix1) * np.maximum(0.0, iy2 - iy1)
+        iou = inter / np.maximum(1e-8, areas[i] + areas - inter)
+        dist = np.hypot(cx - cx[i], cy - cy[i])
+        near = dist <= 0.72 * 0.5 * (max_dim[i] + max_dim)
+        hit = (iou > 0.04) | near
+        hit[i] = False
+        if np.any(hit):
+            flags[i] = True
+    return flags
+
+
+def _match_candidates_to_gt_boxes(
+    cands: Sequence[BeeCandidate],
+    gt_boxes: Sequence[Tuple[float, float, float, float]],
+    gt_overlapping: Optional[Sequence[bool]] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    1-to-1 greedy candidate-to-GT matching by highest `candidate_score`.
+    A candidate matches an unmatched GT box if inside box bounds or within
+    `0.65 * max(gt_w, gt_h)` center distance. Unmatched proposals and duplicate
+    sub-peaks on already-matched GT boxes receive `y_cand = 0`.
+    """
+    n_c = len(cands)
+    labels = np.zeros(n_c, dtype=np.int32)
+    is_ov = np.zeros(n_c, dtype=np.int32)
+    if n_c == 0:
+        return labels, is_ov
+
+    for idx, c in enumerate(cands):
+        if c.overlap_tier in ("overlapping", "clustered"):
+            is_ov[idx] = 1
+
+    if not gt_boxes:
+        return labels, is_ov
+
+    ov_flags = list(gt_overlapping) if gt_overlapping is not None else _compute_gt_overlap_flags(gt_boxes)
+    order = sorted(range(n_c), key=lambda k: cands[k].candidate_score, reverse=True)
+    used_gt: set[int] = set()
+
+    for ci in order:
+        c = cands[ci]
+        best_gi = -1
+        best_dist = 1e9
+        for gi, (gx, gy, gw, gh) in enumerate(gt_boxes):
+            if gi in used_gt:
+                continue
+            in_box = abs(c.cx_norm - gx) <= 0.5 * gw and abs(c.cy_norm - gy) <= 0.5 * gh
+            d = float(math.hypot(c.cx_norm - gx, c.cy_norm - gy))
+            if in_box or d <= 0.65 * max(gw, gh):
+                if d < best_dist:
+                    best_dist = d
+                    best_gi = gi
+        if best_gi >= 0:
+            used_gt.add(best_gi)
+            labels[ci] = 1
+            if ov_flags[best_gi] or c.overlap_tier in ("overlapping", "clustered"):
+                is_ov[ci] = 1
+    return labels, is_ov
+
+
+def _compute_heuristic_count(
+    cand_feats: np.ndarray,
+    fg_frac: float,
+    is_uniform: bool,
+) -> int:
+    n = cand_feats.shape[0]
+    if is_uniform or n == 0 or (fg_frac < 0.0032 and (n <= 12 or fg_frac < 0.0030)):
+        return 0
+    probs = _heuristic_predict_probs(cand_feats)
+    return min(_MAX_POSITIVE_CANDIDATES, int(np.count_nonzero(probs >= 0.50)))
+
+
 def _sample_from_rgb(
     sample_id: str,
     source: str,
@@ -180,12 +285,66 @@ def _sample_from_rgb(
     density_tier: str,
     true_count: int,
     rgb: np.ndarray,
+    *,
     raw_bytes: Optional[bytes] = None,
+    gt_boxes: Optional[List[Tuple[float, float, float, float]]] = None,
+    gt_overlapping: Optional[List[bool]] = None,
+    sparse_center_anchor: bool = False,
+    base_weight: float = 1.0,
 ) -> SampleEntry:
     digest = hashlib.sha256(raw_bytes if raw_bytes is not None else rgb.tobytes()).hexdigest()
     dh = compute_dhash_64(rgb)
-    feats, cands, stats = extract_bee_features_and_peaks(rgb)
-    t_feats = stats.get("_tile_feats")
+    cands, cand_feats, stats = extract_bee_candidates_and_features(rgb)
+    fg_frac = float(stats.get("fg_frac", 0.0))
+    is_uniform = float(stats.get("uniform", 0.0)) > 0.5
+    heur_cnt = _compute_heuristic_count(cand_feats, fg_frac, is_uniform)
+
+    n_c = len(cands)
+    if density_tier == "zero":
+        c_feats = cand_feats
+        c_labels = np.zeros(n_c, dtype=np.int32)
+        c_ov = np.zeros(n_c, dtype=np.int32)
+        c_weights = np.full(n_c, base_weight, dtype=np.float64)
+    elif sparse_center_anchor:
+        # Sparse count=1 macro-crop anchor: pick highest-scoring candidate near center as positive,
+        # far off-center (>0.45) as negative, omit intermediate wing/leg ring from training loss.
+        if n_c > 0:
+            dists = np.array([math.hypot(c.cx_norm - 0.5, c.cy_norm - 0.5) for c in cands], dtype=np.float64)
+            scores = np.array([c.candidate_score for c in cands], dtype=np.float64)
+            central_idx = [i for i in range(n_c) if dists[i] <= 0.28]
+            keep_indices: List[int] = []
+            lbl_list: List[int] = []
+            ov_list: List[int] = []
+            if central_idx:
+                best_ci = max(central_idx, key=lambda i: scores[i])
+                keep_indices.append(best_ci)
+                lbl_list.append(1)
+                ov_list.append(0)
+            for i in range(n_c):
+                if dists[i] > 0.45:
+                    keep_indices.append(i)
+                    lbl_list.append(0)
+                    ov_list.append(0)
+            if keep_indices:
+                c_feats = cand_feats[np.asarray(keep_indices, dtype=np.intp)]
+                c_labels = np.asarray(lbl_list, dtype=np.int32)
+                c_ov = np.asarray(ov_list, dtype=np.int32)
+                c_weights = np.full(len(keep_indices), base_weight, dtype=np.float64)
+            else:
+                c_feats = np.zeros((0, FEATURE_DIMS), dtype=np.float32)
+                c_labels = np.zeros(0, dtype=np.int32)
+                c_ov = np.zeros(0, dtype=np.int32)
+                c_weights = np.zeros(0, dtype=np.float64)
+        else:
+            c_feats = cand_feats
+            c_labels = np.zeros(0, dtype=np.int32)
+            c_ov = np.zeros(0, dtype=np.int32)
+            c_weights = np.zeros(0, dtype=np.float64)
+    else:
+        c_feats = cand_feats
+        c_labels, c_ov = _match_candidates_to_gt_boxes(cands, gt_boxes or [], gt_overlapping=gt_overlapping)
+        c_weights = np.full(n_c, base_weight, dtype=np.float64)
+
     return SampleEntry(
         sample_id=sample_id,
         source=source,
@@ -195,9 +354,17 @@ def _sample_from_rgb(
         true_count=int(max(0, true_count)),
         sha256=digest,
         dhash=dh,
-        features=feats,
-        raw_candidates=len(cands),
-        tile_features=t_feats if isinstance(t_feats, list) else None,
+        features=np.zeros(22, dtype=np.float32),
+        raw_candidates=n_c,
+        tile_features=None,
+        gt_boxes=gt_boxes,
+        candidate_features=c_feats,
+        candidate_labels=c_labels,
+        candidate_is_overlapping=c_ov,
+        candidate_weights=c_weights,
+        fg_frac=fg_frac,
+        is_uniform=is_uniform,
+        heuristic_count=heur_cnt,
     )
 
 
@@ -228,11 +395,12 @@ def _ingest_tsurutana_github(tmp_dir: Path) -> List[SampleEntry]:
         rgb = np.asarray(Image.open(io.BytesIO(raw_bytes)).convert("RGB"), dtype=np.uint8)
         h, w = rgb.shape[:2]
 
-        centers: List[Tuple[float, float]] = []
+        gt_boxes: List[Tuple[float, float, float, float]] = []
         for line in lbl_text.splitlines():
             parts = line.strip().split()
             if len(parts) >= 5:
-                centers.append((float(parts[1]), float(parts[2])))
+                gt_boxes.append((float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4])))
+        gt_ov = _compute_gt_overlap_flags(gt_boxes)
 
         group_id = f"tsurutana_frame_{i}"
         entries.append(
@@ -242,18 +410,35 @@ def _ingest_tsurutana_github(tmp_dir: Path) -> List[SampleEntry]:
                 "academic_open_github",
                 group_id,
                 "comb_frame",
-                len(centers),
+                len(gt_boxes),
                 rgb,
                 raw_bytes=raw_bytes,
+                gt_boxes=gt_boxes,
+                gt_overlapping=gt_ov,
+                base_weight=1.25,
             )
         )
-        # Partition frame into non-overlapping 2x2, 2x3, and 3x3 tiles (strictly same group_id!)
-        for rows, cols in ((2, 2), (2, 3), (3, 3)):
+        # Partition frame into non-overlapping 2x2 tiles (strictly same group_id, comb-scale preserved)
+        for rows, cols in ((2, 2),):
             for r in range(rows):
                 for c in range(cols):
                     x0n, x1n = c / float(cols), (c + 1) / float(cols)
                     y0n, y1n = r / float(rows), (r + 1) / float(rows)
-                    cnt = sum(1 for cx, cy in centers if x0n <= cx < x1n and y0n <= cy < y1n)
+                    span_x = x1n - x0n
+                    span_y = y1n - y0n
+                    tile_boxes: List[Tuple[float, float, float, float]] = []
+                    tile_ov: List[bool] = []
+                    for (gx, gy, gw, gh), is_ov_flag in zip(gt_boxes, gt_ov):
+                        if x0n <= gx < x1n and y0n <= gy < y1n:
+                            tile_boxes.append(
+                                (
+                                    (gx - x0n) / span_x,
+                                    (gy - y0n) / span_y,
+                                    gw / span_x,
+                                    gh / span_y,
+                                )
+                            )
+                            tile_ov.append(is_ov_flag)
                     px0, px1 = int(round(x0n * w)), int(round(x1n * w))
                     py0, py1 = int(round(y0n * h)), int(round(y1n * h))
                     crop = np.ascontiguousarray(rgb[py0:py1, px0:px1])
@@ -265,8 +450,11 @@ def _ingest_tsurutana_github(tmp_dir: Path) -> List[SampleEntry]:
                                 "academic_open_github",
                                 group_id,
                                 "comb_frame",
-                                cnt,
+                                len(tile_boxes),
                                 crop,
+                                gt_boxes=tile_boxes,
+                                gt_overlapping=tile_ov,
+                                base_weight=0.85,
                             )
                         )
     return entries
@@ -309,6 +497,8 @@ def _ingest_local_beeimage(dataset_dir: Path, max_images: int = 120) -> List[Sam
                 1,
                 rgb,
                 raw_bytes=raw_bytes,
+                sparse_center_anchor=True,
+                base_weight=0.35,
             )
         )
     return entries
@@ -321,7 +511,6 @@ def _ingest_zenodo_varroa_subset(tmp_dir: Path, max_images: int = 90) -> List[Sa
     if not ok:
         print(f"[Ingest] Skip Zenodo 4085043 val.zip: {reason}")
         return []
-    # Keep extra headroom: require >= 500 MB free before fetching 155 MB zip
     if shutil.disk_usage(tmp_dir).free < 500 * 1024 * 1024:
         print("[Ingest] Skip Zenodo 4085043 val.zip: <500 MB free headroom")
         return []
@@ -348,29 +537,373 @@ def _ingest_zenodo_varroa_subset(tmp_dir: Path, max_images: int = 90) -> List[Sa
                     1,
                     rgb,
                     raw_bytes=raw_bytes,
+                    sparse_center_anchor=True,
+                    base_weight=0.35,
                 )
             )
     return entries
 
 
+def _draw_synthetic_bee(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    bw: int,
+    bh: int,
+    rng: np.random.Generator,
+) -> None:
+    """Draw a textured bee body with varied thorax darkness, amber tergite stripes & wing glint."""
+    thorax_tone = int(rng.integers(14, 34))
+    amber_r = int(rng.integers(178, 222))
+    amber_g = int(rng.integers(112, 152))
+    amber_b = int(rng.integers(22, 46))
+    wing_v = int(rng.integers(168, 210))
+
+    if bool(rng.integers(0, 2)):
+        rx, ry = bw, bh
+    else:
+        rx, ry = bh, bw
+
+    draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(thorax_tone, max(8, thorax_tone - 6), max(6, thorax_tone - 10)), outline=(8, 6, 4))
+    draw.ellipse(
+        [cx - int(rx * 0.66), cy - int(ry * 0.34), cx + int(rx * 0.66), cy + int(ry * 0.22)],
+        fill=(amber_r, amber_g, amber_b),
+    )
+    draw.ellipse(
+        [cx - int(rx * 0.54), cy + int(ry * 0.25), cx + int(rx * 0.54), cy + int(ry * 0.66)],
+        fill=(max(90, amber_r - 28), max(60, amber_g - 22), max(14, amber_b - 6)),
+    )
+    draw.ellipse(
+        [cx - int(rx * 0.28), cy - int(ry * 0.78), cx + int(rx * 0.28), cy - int(ry * 0.42)],
+        fill=(wing_v, max(120, wing_v - 10), max(100, wing_v - 24)),
+    )
+
+
+def _render_overlapping_comb_scene(
+    *,
+    width: int,
+    height: int,
+    num_isolated: int,
+    num_overlap_pairs: int,
+    num_triples: int,
+    seed: int,
+    wax_palette: Tuple[int, int, int],
+    wax_pitch: float,
+    lighting_grad: float,
+    wood_border: bool = False,
+) -> Tuple[np.ndarray, List[Tuple[float, float, float, float]], List[bool]]:
+    """Render a deterministic comb scene with isolated bees and stacked overlapping clusters."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:height, 0:width]
+    wax_pat = (
+        np.sin(2.0 * np.pi * xx / wax_pitch) * np.cos(2.0 * np.pi * yy / wax_pitch)
+        + 0.38 * np.sin(2.0 * np.pi * (xx + yy) / (wax_pitch * 0.68))
+    )
+    illum = 1.0 + lighting_grad * ((xx / float(width)) - 0.5) - 0.5 * lighting_grad * ((yy / float(height)) - 0.5)
+    noise = rng.normal(0.0, 5.0, size=(height, width))
+
+    r0, g0, b0 = wax_palette
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    rgb[:, :, 0] = np.clip((r0 + 38.0 * wax_pat + noise) * illum, 35, 244).astype(np.uint8)
+    rgb[:, :, 1] = np.clip((g0 + 30.0 * wax_pat + noise * 0.8) * illum, 25, 220).astype(np.uint8)
+    rgb[:, :, 2] = np.clip((b0 + 13.0 * wax_pat + noise * 0.4) * illum, 10, 140).astype(np.uint8)
+
+    if wood_border:
+        bx = max(18, int(round(0.045 * width)))
+        by = max(16, int(round(0.045 * height)))
+        grain = (12.0 * np.sin(xx * 0.14 + 1.5 * np.sin(yy * 0.05))).astype(np.float32)
+        for sl in (
+            (slice(0, by), slice(None)),
+            (slice(height - by, height), slice(None)),
+            (slice(None), slice(0, bx)),
+            (slice(None), slice(width - bx, width)),
+        ):
+            rgb[sl[0], sl[1], 0] = np.clip(165.0 + grain[sl[0], sl[1]], 60, 230).astype(np.uint8)
+            rgb[sl[0], sl[1], 1] = np.clip(126.0 + 0.8 * grain[sl[0], sl[1]], 45, 200).astype(np.uint8)
+            rgb[sl[0], sl[1], 2] = np.clip(82.0 + 0.5 * grain[sl[0], sl[1]], 25, 160).astype(np.uint8)
+
+    img = Image.fromarray(rgb, mode="RGB")
+    draw = ImageDraw.Draw(img)
+
+    total_anchors = num_isolated + num_overlap_pairs + num_triples
+    cols = max(3, int(round(math.sqrt(total_anchors * (width / float(height))))))
+    rows = max(2, int(math.ceil(total_anchors / float(cols))))
+    pad_x = 0.06 if wood_border else 0.02
+    pad_y = 0.06 if wood_border else 0.02
+    usable_w = width * (1.0 - 2.0 * pad_x)
+    usable_h = height * (1.0 - 2.0 * pad_y)
+    cell_w = usable_w / float(cols)
+    cell_h = usable_h / float(rows)
+
+    bw = max(9, min(19, int(round(min(cell_w * 0.18, width * 0.022)))))
+    bh = max(15, min(32, int(round(min(cell_h * 0.25, height * 0.042)))))
+    body_len = 2.0 * float(bh)
+
+    slots = [(r, c) for r in range(rows) for c in range(cols)]
+    rng.shuffle(slots)
+    selected = slots[:total_anchors]
+    perm_idx = rng.permutation(total_anchors).tolist()
+    pair_set = set(perm_idx[:num_overlap_pairs])
+    triple_set = set(perm_idx[num_overlap_pairs: num_overlap_pairs + num_triples])
+
+    gt_boxes: List[Tuple[float, float, float, float]] = []
+    gt_overlapping: List[bool] = []
+    margin_x = int(round(bw + 0.55 * body_len)) + (int(round(pad_x * width)) if wood_border else 6)
+    margin_y = int(round(bh + 0.55 * body_len)) + (int(round(pad_y * height)) if wood_border else 6)
+
+    def _add_bee(bx: int, by: int, is_ov: bool) -> None:
+        _draw_synthetic_bee(draw, bx, by, bw, bh, rng)
+        gt_boxes.append(
+            (
+                bx / float(width),
+                by / float(height),
+                (2.0 * bw) / float(width),
+                (2.0 * bh) / float(height),
+            )
+        )
+        gt_overlapping.append(is_ov)
+
+    for idx, (r, c) in enumerate(selected):
+        cx = int(round(pad_x * width + (c + 0.5) * cell_w + rng.uniform(-0.14, 0.14) * cell_w))
+        cy = int(round(pad_y * height + (r + 0.5) * cell_h + rng.uniform(-0.14, 0.14) * cell_h))
+        cx = max(margin_x, min(width - margin_x - 1, cx))
+        cy = max(margin_y, min(height - margin_y - 1, cy))
+
+        if idx in pair_set:
+            off = float(rng.uniform(0.28, 0.65) * body_len)
+            ang = float(rng.uniform(0.0, 2.0 * math.pi))
+            cx2 = max(bw + 6, min(width - bw - 7, cx + int(round(off * math.cos(ang)))))
+            cy2 = max(bh + 6, min(height - bh - 7, cy + int(round(off * math.sin(ang)))))
+            _add_bee(cx, cy, True)
+            _add_bee(cx2, cy2, True)
+        elif idx in triple_set:
+            _add_bee(cx, cy, True)
+            for k_ang in (0.0, 2.2):
+                off = float(rng.uniform(0.32, 0.68) * body_len)
+                ang = float(rng.uniform(0.0, 2.0 * math.pi)) + k_ang
+                cxk = max(bw + 6, min(width - bw - 7, cx + int(round(off * math.cos(ang)))))
+                cyk = max(bh + 6, min(height - bh - 7, cy + int(round(off * math.sin(ang)))))
+                _add_bee(cxk, cyk, True)
+        else:
+            _add_bee(cx, cy, False)
+
+    return np.asarray(img, dtype=np.uint8), gt_boxes, gt_overlapping
+
+
+def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
+    """Deterministic >=6-group synthetic overlapping-bee comb cohort (offline resilient)."""
+    configs = [
+        # (group_idx, w, h, iso, pairs, triples, palette, pitch, grad, wood_border, seed)
+        (0, 800, 600, 10, 5, 1, (186, 134, 48), 11.5, 0.10, False, 5001),
+        (1, 1000, 750, 12, 6, 1, (176, 126, 44), 12.0, -0.14, False, 5002),
+        (2, 1024, 768, 16, 8, 2, (192, 142, 52), 11.0, 0.18, True, 5003),
+        (3, 1280, 960, 26, 12, 3, (164, 114, 40), 12.5, -0.16, False, 5004),
+        (4, 1600, 1200, 14, 7, 2, (182, 130, 46), 12.0, 0.12, False, 5005),
+        (5, 1600, 1200, 48, 20, 5, (172, 122, 44), 13.0, -0.18, True, 5006),
+        (6, 1800, 1350, 110, 32, 6, (188, 136, 50), 12.0, 0.12, False, 5007),
+        (7, 2000, 1500, 165, 42, 8, (180, 130, 46), 11.5, -0.12, False, 5008),  # 165 + 84 + 24 = 273 bees (>200)
+    ]
+    entries: List[SampleEntry] = []
+    for g_idx, w, h, iso, pairs, triples, pal, pitch, grad, wood_b, seed in configs:
+        rgb, gt_boxes, gt_ov = _render_overlapping_comb_scene(
+            width=w,
+            height=h,
+            num_isolated=iso,
+            num_overlap_pairs=pairs,
+            num_triples=triples,
+            seed=seed,
+            wax_palette=pal,
+            wax_pitch=pitch,
+            lighting_grad=grad,
+            wood_border=wood_b,
+        )
+        group_id = f"synth_overlap_comb_{g_idx}"
+        entries.append(
+            _sample_from_rgb(
+                f"synth_ov_full_{g_idx}",
+                "beeyield_synthetic_overlapping_comb",
+                "BeeYield-Proprietary",
+                group_id,
+                "comb_frame",
+                len(gt_boxes),
+                rgb,
+                gt_boxes=gt_boxes,
+                gt_overlapping=gt_ov,
+                base_weight=1.35,
+            )
+        )
+        # Include 2x2 non-overlapping tiles under same group_id for >= 1400px frames
+        if max(w, h) >= 1400:
+            for r in range(2):
+                for c in range(2):
+                    x0n, x1n = c * 0.5, (c + 1) * 0.5
+                    y0n, y1n = r * 0.5, (r + 1) * 0.5
+                    t_boxes: List[Tuple[float, float, float, float]] = []
+                    t_ov: List[bool] = []
+                    for (gx, gy, gw, gh), is_ov_flag in zip(gt_boxes, gt_ov):
+                        if x0n <= gx < x1n and y0n <= gy < y1n:
+                            t_boxes.append(((gx - x0n) * 2.0, (gy - y0n) * 2.0, gw * 2.0, gh * 2.0))
+                            t_ov.append(is_ov_flag)
+                    px0, px1 = int(round(x0n * w)), int(round(x1n * w))
+                    py0, py1 = int(round(y0n * h)), int(round(y1n * h))
+                    crop = np.ascontiguousarray(rgb[py0:py1, px0:px1])
+                    entries.append(
+                        _sample_from_rgb(
+                            f"synth_ov_{g_idx}_2x2_{r}_{c}",
+                            "beeyield_synthetic_overlapping_comb",
+                            "BeeYield-Proprietary",
+                            group_id,
+                            "comb_frame",
+                            len(t_boxes),
+                            crop,
+                            gt_boxes=t_boxes,
+                            gt_overlapping=t_ov,
+                            base_weight=0.75,
+                        )
+                    )
+    return entries
+
+
+def _make_hex_comb_rgb(width: int = 480, height: int = 320, *, pitch: int = 32) -> np.ndarray:
+    yy, xx = np.mgrid[0:height, 0:width]
+    hex_wave = (
+        np.cos(2.0 * np.pi * xx / float(pitch))
+        + np.cos(2.0 * np.pi * (0.5 * xx + 0.8660254 * yy) / float(pitch))
+        + np.cos(2.0 * np.pi * (-0.5 * xx + 0.8660254 * yy) / float(pitch))
+    )
+    cell_tone = np.clip(0.5 + 0.35 * hex_wave, 0.0, 1.0).astype(np.float32)
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    rgb[:, :, 0] = (130 + 70 * cell_tone).astype(np.uint8)
+    rgb[:, :, 1] = (92 + 52 * cell_tone).astype(np.uint8)
+    rgb[:, :, 2] = (32 + 22 * cell_tone).astype(np.uint8)
+    return rgb
+
+
 def _build_zero_bee_negatives() -> List[SampleEntry]:
-    """Generate deterministic zero-bee uniform, dark, glare, and synthetic empty-comb frames."""
+    """Generate deterministic zero-bee uniform, periodic, hex, cavity, and background hard negatives."""
     entries: List[SampleEntry] = []
     # 1. Uniform / blank frames
     for idx, col in enumerate(((128, 128, 128), (245, 245, 245), (18, 18, 18), (180, 140, 60), (60, 150, 230), (45, 165, 55))):
         rgb = np.full((240, 320, 3), col, dtype=np.uint8)
-        entries.append(_sample_from_rgb(f"neg_uniform_{idx}", "beeyield_synthetic_neg", "BeeYield-Proprietary", f"neg_grp_{idx % 3}", "zero", 0, rgb))
-    # 2. Periodic bee-free synthetic comb checkerboards (matching test_image_edge_v3 / framesense tests)
+        entries.append(
+            _sample_from_rgb(
+                f"neg_uniform_{idx}",
+                "beeyield_synthetic_neg",
+                "BeeYield-Proprietary",
+                f"neg_grp_{idx % 3}",
+                "zero",
+                0,
+                rgb,
+                base_weight=1.0,
+            )
+        )
+
+    # 2. Periodic bee-free comb checkerboards (raw + JPEG quality 85..92)
     yy, xx = np.mgrid[0:240, 0:320]
-    for idx, freq in enumerate((0.35, 0.45, 0.55)):
+    for idx, (freq, q) in enumerate(((0.35, None), (0.45, 92), (0.55, 85))):
         pat = ((np.sin(xx * freq) * np.sin(yy * freq)) > 0).astype(np.float32)
         rgb = np.stack([120 + 75 * pat, 88 + 55 * pat, 32 + 20 * pat], axis=2).astype(np.uint8)
-        entries.append(_sample_from_rgb(f"neg_comb_cb_{idx}", "beeyield_synthetic_neg", "BeeYield-Proprietary", f"neg_cb_grp_{idx}", "zero", 0, rgb))
+        if q is not None:
+            buf = io.BytesIO()
+            Image.fromarray(rgb, mode="RGB").save(buf, format="JPEG", quality=q)
+            rgb = np.asarray(Image.open(buf).convert("RGB"), dtype=np.uint8)
+        entries.append(
+            _sample_from_rgb(
+                f"neg_comb_cb_{idx}",
+                "beeyield_synthetic_neg",
+                "BeeYield-Proprietary",
+                f"neg_cb_grp_{idx}",
+                "zero",
+                0,
+                rgb,
+                base_weight=1.2,
+            )
+        )
+
+    # 3. Empty hexagonal combs (pitch=18..48) + dark cavity comb
+    for idx, pitch in enumerate((18, 24, 32, 48)):
+        hex_rgb = _make_hex_comb_rgb(480, 320, pitch=pitch)
+        if idx == 0:
+            hex_rgb[110:155, 190:250, :] = 35  # dark cavity patch
+        entries.append(
+            _sample_from_rgb(
+                f"neg_hex_{pitch}",
+                "beeyield_synthetic_neg",
+                "BeeYield-Proprietary",
+                f"neg_hex_grp_{idx % 3}",
+                "zero",
+                0,
+                hex_rgb,
+                base_weight=1.2,
+            )
+        )
+
+    # 4. Non-bee wooden hive walls, foliage mottling & hardware textures (comb_mask=None hard negatives)
+    rng = np.random.default_rng(777)
+    yy_l, xx_l = np.mgrid[0:360, 0:480]
+    # Wooden plank grain + knots
+    wood = np.zeros((360, 480, 3), dtype=np.uint8)
+    knot_d = np.hypot(xx_l - 150.0, yy_l - 120.0)
+    grain = 22.0 * np.sin(xx_l * 0.11 + 3.0 * np.sin(yy_l * 0.03)) + 16.0 * np.exp(-knot_d / 28.0) + rng.normal(0, 7, (360, 480))
+    wood[:, :, 0] = np.clip(162 + grain, 35, 240).astype(np.uint8)
+    wood[:, :, 1] = np.clip(122 + 0.8 * grain, 25, 210).astype(np.uint8)
+    wood[:, :, 2] = np.clip(78 + 0.5 * grain, 15, 165).astype(np.uint8)
+    entries.append(
+        _sample_from_rgb(
+            "neg_wood_plank",
+            "beeyield_synthetic_neg",
+            "BeeYield-Proprietary",
+            "neg_tex_grp_0",
+            "zero",
+            0,
+            wood,
+            base_weight=1.4,
+        )
+    )
+
+    # Foliage / grass mottled green-brown texture
+    foliage = np.zeros((360, 480, 3), dtype=np.uint8)
+    mottle = 26.0 * np.sin(xx_l * 0.07) * np.cos(yy_l * 0.09) + 18.0 * np.sin((xx_l - yy_l) * 0.13) + rng.normal(0, 14, (360, 480))
+    foliage[:, :, 0] = np.clip(75 + 0.7 * mottle, 15, 180).astype(np.uint8)
+    foliage[:, :, 1] = np.clip(118 + mottle, 25, 220).astype(np.uint8)
+    foliage[:, :, 2] = np.clip(52 + 0.4 * mottle, 10, 140).astype(np.uint8)
+    entries.append(
+        _sample_from_rgb(
+            "neg_foliage_tex",
+            "beeyield_synthetic_neg",
+            "BeeYield-Proprietary",
+            "neg_tex_grp_1",
+            "zero",
+            0,
+            foliage,
+            base_weight=1.4,
+        )
+    )
+
+    # Irregular noisy wax + dark cavities (no bees)
+    cav_wax = np.zeros((360, 480, 3), dtype=np.uint8)
+    w_noise = rng.normal(0.0, 16.0, size=(360, 480)) + 20.0 * np.sin(xx_l * 0.17) * np.sin(yy_l * 0.19)
+    cav_wax[:, :, 0] = np.clip(182 + w_noise, 40, 240).astype(np.uint8)
+    cav_wax[:, :, 1] = np.clip(128 + 0.75 * w_noise, 30, 200).astype(np.uint8)
+    cav_wax[:, :, 2] = np.clip(50 + 0.4 * w_noise, 15, 110).astype(np.uint8)
+    cav_wax[120:165, 200:260, :] = 35
+    entries.append(
+        _sample_from_rgb(
+            "neg_noisy_wax_cavity",
+            "beeyield_synthetic_neg",
+            "BeeYield-Proprietary",
+            "neg_tex_grp_2",
+            "zero",
+            0,
+            cav_wax,
+            base_weight=1.4,
+        )
+    )
     return entries
 
 
 def deduplicate_entries(entries: Sequence[SampleEntry], max_hamming: int = 4) -> Tuple[List[SampleEntry], int]:
-    """Drop exact SHA-256 and near-duplicate dHash <= 4 samples (preserving distinct solid-color zero-bee negatives)."""
+    """Drop exact SHA-256 and near-duplicate dHash <= 4 samples (preserving distinct zero-bee negatives)."""
     seen_sha: set[str] = set()
     seen_dhash: List[int] = []
     kept: List[SampleEntry] = []
@@ -401,14 +934,22 @@ def split_grouped_70_15_15(entries: Sequence[SampleEntry], seed: int = 42) -> Di
     splits: Dict[str, List[SampleEntry]] = {"train": [], "val": [], "test": []}
     for tier, gmap in by_tier_group.items():
         groups = sorted(gmap.keys())
-        # Sort comb frames by total count so test/val get representative density range deterministically
         if tier == "comb_frame":
             groups.sort(key=lambda g: max(x.true_count for x in gmap[g]))
-            if len(groups) >= 6:
-                # Place img3 (mid-density 416) in val, img4 (484) in test, train spans full [41..985] envelope
+            n = len(groups)
+            if n >= 10:
+                n_val = max(1, int(round(0.15 * n)))
+                n_test = max(1, int(round(0.15 * n)))
+                # Interleave across sorted density ranks so val and test span both low/mid and dense frames
+                step = max(3, n // max(n_val, n_test))
+                val_idx = [min(n - 2, 1 + i * step) for i in range(n_val)]
+                test_idx = [min(n - 1, 2 + i * step) for i in range(n_test)]
+                val_g = {groups[i] for i in val_idx}
+                test_g = {groups[i] for i in test_idx if groups[i] not in val_g}
+            elif n >= 6:
                 val_g = {groups[2]}
                 test_g = {groups[3]}
-            elif len(groups) >= 3:
+            elif n >= 3:
                 val_g, test_g = {groups[0]}, {groups[-1]}
             else:
                 val_g, test_g = set(), set()
@@ -429,7 +970,6 @@ def split_grouped_70_15_15(entries: Sequence[SampleEntry], seed: int = 42) -> Di
                 else:
                     splits["train"].extend(gmap[g])
 
-    # Verify zero group & zero SHA-256 leakage
     for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
         assert {e.group_id for e in splits[a]}.isdisjoint({e.group_id for e in splits[b]}), f"Group leak {a}/{b}"
         assert {e.sha256 for e in splits[a]}.isdisjoint({e.sha256 for e in splits[b]}), f"SHA leak {a}/{b}"
@@ -440,17 +980,17 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
     yt = np.asarray(y_true, dtype=np.float64)
     yp = np.maximum(0.0, np.round(np.asarray(y_pred, dtype=np.float64)))
     err = yp - yt
-    mae = float(np.mean(np.abs(err)))
-    rmse = float(math.sqrt(float(np.mean(err * err))))
+    mae = float(np.mean(np.abs(err))) if yt.size else 0.0
+    rmse = float(math.sqrt(float(np.mean(err * err)))) if yt.size else 0.0
     pos = yt > 0
     mape = float(np.mean(np.abs(err[pos]) / yt[pos]) * 100.0) if np.any(pos) else 0.0
     denom = np.maximum(np.abs(yt) + np.abs(yp), 1e-6)
-    smape = float(np.mean((2.0 * np.abs(err)) / denom) * 100.0)
+    smape = float(np.mean((2.0 * np.abs(err)) / denom) * 100.0) if yt.size else 0.0
     ss_res = float(np.sum(err * err))
-    ss_tot = float(np.sum((yt - float(np.mean(yt))) ** 2))
+    ss_tot = float(np.sum((yt - float(np.mean(yt))) ** 2)) if yt.size else 0.0
     r2 = (1.0 - ss_res / ss_tot) if ss_tot > 1e-9 else 1.0
-    acc_pm3 = float(np.mean(np.abs(err) <= 3.0) * 100.0)
-    acc_pm10pct = float(np.mean(np.abs(err) <= np.maximum(3.0, 0.10 * yt)) * 100.0)
+    acc_pm3 = float(np.mean(np.abs(err) <= 3.0) * 100.0) if yt.size else 100.0
+    acc_pm10pct = float(np.mean(np.abs(err) <= np.maximum(3.0, 0.10 * yt)) * 100.0) if yt.size else 100.0
     return {
         "n": int(len(yt)),
         "mae": round(mae, 3),
@@ -463,121 +1003,255 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
     }
 
 
-def _compute_stratum_weights(entries: Sequence[SampleEntry]) -> np.ndarray:
-    """Balance zero / sparse / comb_frame training loss so dense comb frames are not drowned out."""
-    counts: Dict[str, int] = {}
+def compute_classification_metrics(
+    y_true: np.ndarray,
+    y_pred_bin: np.ndarray,
+) -> Dict[str, Any]:
+    yt = np.asarray(y_true, dtype=np.int32)
+    yp = np.asarray(y_pred_bin, dtype=np.int32)
+    tp = int(np.count_nonzero((yt == 1) & (yp == 1)))
+    fp = int(np.count_nonzero((yt == 0) & (yp == 1)))
+    fn = int(np.count_nonzero((yt == 1) & (yp == 0)))
+    tn = int(np.count_nonzero((yt == 0) & (yp == 0)))
+    prec = tp / float(tp + fp) if (tp + fp) > 0 else 0.0
+    rec = tp / float(tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+    acc = (tp + tn) / float(len(yt)) if len(yt) > 0 else 0.0
+    return {
+        "n": int(len(yt)),
+        "n_positive": int(tp + fn),
+        "n_negative": int(tn + fp),
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": round(prec, 4),
+        "recall": round(rec, 4),
+        "f1": round(f1, 4),
+        "accuracy": round(acc, 4),
+    }
+
+
+def _gather_candidate_dataset(
+    entries: Sequence[SampleEntry],
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Stack per-candidate (X, y, is_overlapping, sample_weight) from entries."""
+    x_list: List[np.ndarray] = []
+    y_list: List[np.ndarray] = []
+    ov_list: List[np.ndarray] = []
+    w_list: List[np.ndarray] = []
+
     for e in entries:
-        counts[e.density_tier] = counts.get(e.density_tier, 0) + 1
-    n_strata = max(1, len(counts))
-    total = float(len(entries))
-    w = np.array(
-        [min(6.0, total / (n_strata * max(1, counts.get(e.density_tier, 1)))) for e in entries],
-        dtype=np.float64,
-    )
-    return w / float(np.mean(w))
+        if e.candidate_features is None or e.candidate_labels is None or e.candidate_features.shape[0] == 0:
+            continue
+        cf = e.candidate_features
+        cl = e.candidate_labels
+        co = e.candidate_is_overlapping if e.candidate_is_overlapping is not None else np.zeros(len(cl), dtype=np.int32)
+        cw = e.candidate_weights if e.candidate_weights is not None else np.ones(len(cl), dtype=np.float64)
+        scale_n = 1.0 / math.sqrt(max(1.0, float(cf.shape[0]) / 200.0))
+        x_list.append(cf)
+        y_list.append(cl)
+        ov_list.append(co)
+        w_list.append(cw * scale_n)
+
+    if not x_list:
+        return (
+            np.zeros((0, FEATURE_DIMS), dtype=np.float32),
+            np.zeros(0, dtype=np.int32),
+            np.zeros(0, dtype=np.int32),
+            np.zeros(0, dtype=np.float64),
+        )
+
+    X = np.vstack(x_list).astype(np.float64)
+    y = np.concatenate(y_list).astype(np.int32)
+    ov = np.concatenate(ov_list).astype(np.int32)
+    w = np.concatenate(w_list).astype(np.float64)
+
+    # Gentle overlap boost without distorting overall probability calibration
+    n_pos = max(1, int(np.count_nonzero(y == 1)))
+    n_neg = max(1, int(np.count_nonzero(y == 0)))
+    pos_ratio = n_neg / float(n_pos)
+    pos_scale = float(np.clip(math.pow(pos_ratio, 0.25), 0.90, 1.35))
+    w = np.where(y == 1, w * pos_scale, w)
+    w = np.where((y == 1) & (ov == 1), w * 1.30, w)
+    w /= max(1e-6, float(np.mean(w)))
+    return X, y, ov, w
 
 
-def _balanced_val_score(
-    y_va: np.ndarray, pred_va: np.ndarray, tiers_va: Optional[Sequence[str]]
-) -> float:
-    m_all = compute_metrics(y_va, pred_va)
-    if not tiers_va:
-        return m_all["mae"] + 0.25 * m_all["rmse"]
-    tiers_arr = np.asarray(list(tiers_va))
-    score = 0.0
-    for tier, weight in (("comb_frame", 1.0), ("sparse", 3.0), ("zero", 5.0)):
-        mask = tiers_arr == tier
-        if np.any(mask):
-            mt = compute_metrics(y_va[mask], pred_va[mask])
-            score += weight * (mt["mae"] + (0.15 * mt["rmse"] if tier == "comb_frame" else 0.0))
-    return float(score)
+def _fit_numpy_logistic_fallback(
+    X_s: np.ndarray,
+    y: np.ndarray,
+    sw: np.ndarray,
+    lr: float = 0.25,
+    steps: int = 350,
+    l2: float = 1e-3,
+) -> List[Dict[str, Any]]:
+    """Pure-NumPy weighted logistic regression fallback when sklearn is unavailable."""
+    n, d = X_s.shape
+    W = np.zeros((d, 1), dtype=np.float64)
+    b = np.zeros(1, dtype=np.float64)
+    yf = y.astype(np.float64).reshape(-1, 1)
+    swf = sw.astype(np.float64).reshape(-1, 1)
+    w_sum = max(1e-6, float(np.sum(swf)))
+    for _ in range(steps):
+        z = np.clip(X_s @ W + b, -25.0, 25.0)
+        p = 1.0 / (1.0 + np.exp(-z))
+        err = (p - yf) * swf
+        grad_W = (X_s.T @ err) / w_sum + l2 * W
+        grad_b = np.sum(err) / w_sum
+        W -= lr * grad_W
+        b -= lr * grad_b
+    return [
+        {
+            "W": [[round(float(v), 6) for v in row] for row in W.tolist()],
+            "b": [round(float(b[0]), 6)],
+            "activation": "sigmoid",
+        }
+    ]
 
 
-def _fit_and_select_model(
-    X_tr: np.ndarray,
-    y_tr: np.ndarray,
-    X_va: np.ndarray,
-    y_va: np.ndarray,
-    w_tr: Optional[np.ndarray] = None,
-    tiers_va: Optional[Sequence[str]] = None,
+def _fit_candidate_mlp(
+    train_entries: Sequence[SampleEntry],
+    *,
+    max_iter: int = 320,
+    seed: int = 42,
 ) -> Tuple[Dict[str, Any], str]:
+    X_tr, y_tr, _ov_tr, w_tr = _gather_candidate_dataset(train_entries)
+    if X_tr.shape[0] == 0:
+        raise ValueError("No candidate training data available.")
+
     mean = X_tr.mean(axis=0)
-    scale = np.where(X_tr.std(axis=0) > 1e-6, X_tr.std(axis=0), 1.0)
-    X_tr_s = (X_tr - mean) / scale
-    X_va_s = (X_va - mean) / scale
-    sw = np.ones(len(y_tr), dtype=np.float64) if w_tr is None else w_tr
+    std = X_tr.std(axis=0)
+    scale = np.where(std > 1e-6, std, 1.0)
+    # Match inference standardization & clipping in bee_counter.py::_mlp_predict_probs exactly
+    X_tr_s = np.clip((X_tr - mean) / scale, -5.0, 5.0)
 
-    candidates: List[Tuple[float, str, Dict[str, Any]]] = []
-
-    # Pure-NumPy weighted Ridge candidates (linear priority to preserve high-density scaling + bounded log1p)
-    raw_va = np.round(X_va[:, 7]).astype(np.float64)
-    for alpha in (15.0, 35.0, 80.0, 200.0):
-        for use_log in (False, True):
-            yt = np.log1p(y_tr) if use_log else y_tr.astype(np.float64)
-            b = float(np.average(yt, weights=sw))
-            Xw = X_tr_s * sw[:, None]
-            xtx = Xw.T @ X_tr_s + alpha * np.eye(X_tr_s.shape[1])
-            w = np.linalg.solve(xtx, Xw.T @ (yt - b))
-            pred_va = np.clip(X_va_s, -4.0, 4.0) @ w + b
-            if use_log:
-                pred_va = np.expm1(np.clip(pred_va, 0.0, 7.0))
-            pred_va = np.maximum(0.0, pred_va)
-            pos = raw_va > 0
-            pred_va[pos] = np.clip(pred_va[pos], np.maximum(1.0, 0.25 * raw_va[pos]), np.maximum(12.0, 3.5 * raw_va[pos]))
-            pred_va[~pos] = 0.0
-            score = _balanced_val_score(y_va, pred_va, tiers_va)
-            candidates.append((
-                score,
-                f"ridge_a{alpha}_{'log1p' if use_log else 'lin'}",
+    if SKLEARN_AVAILABLE and len(np.unique(y_tr)) >= 2:
+        clf = MLPClassifier(
+            hidden_layer_sizes=(32, 16),
+            activation="relu",
+            solver="adam",
+            alpha=8e-3,
+            batch_size=min(512, max(64, X_tr_s.shape[0] // 8)),
+            learning_rate_init=2.0e-3,
+            max_iter=max_iter,
+            early_stopping=True,
+            n_iter_no_change=10,
+            validation_fraction=0.1,
+            random_state=seed,
+        )
+        clf.fit(X_tr_s, y_tr, sample_weight=w_tr)
+        layers: List[Dict[str, Any]] = []
+        n_layers = len(clf.coefs_)
+        for li in range(n_layers):
+            W = clf.coefs_[li]
+            b = clf.intercepts_[li]
+            act = "sigmoid" if li == n_layers - 1 else "relu"
+            layers.append(
                 {
-                    "model_type": "ridge",
-                    "target_transform": "log1p" if use_log else "linear",
-                    "scaler_mean": [round(float(v), 6) for v in mean],
-                    "scaler_scale": [round(float(v), 6) for v in scale],
-                    "coef": [round(float(v), 6) for v in w],
-                    "intercept": round(b, 6),
-                },
-            ))
+                    "W": [[round(float(v), 6) for v in row] for row in W.tolist()],
+                    "b": [round(float(v), 6) for v in b.tolist()],
+                    "activation": act,
+                }
+            )
+        est_name = "candidate_mlp_32_16"
+    else:
+        layers = _fit_numpy_logistic_fallback(X_tr_s, y_tr, w_tr)
+        est_name = "candidate_logreg_numpy"
 
-    candidates.sort(key=lambda item: item[0])
-    _, best_name, best_payload = candidates[0]
-    return best_payload, best_name
-
-
-def _entries_to_fit_arrays(entries: Sequence[SampleEntry]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[str]]:
-    """Convert all entries (full >=1200px frames via per-tile mean target + crops) into fit arrays."""
-    X = np.vstack([e.features for e in entries])
-    y = np.array(
-        [e.true_count / float(len(e.tile_features)) if e.tile_features else float(e.true_count) for e in entries],
-        dtype=np.float64,
-    )
-    return X, y, _compute_stratum_weights(entries), [e.density_tier for e in entries]
+    payload: Dict[str, Any] = {
+        "feature_dims": FEATURE_DIMS,
+        "decision_threshold": 0.50,
+        "scaler_mean": [round(float(v), 6) for v in mean],
+        "scaler_scale": [round(float(v), 6) for v in scale],
+        "layers": layers,
+    }
+    assert _is_valid_mlp_weights(payload), "Generated MLP weights failed _is_valid_mlp_weights"
+    return payload, est_name
 
 
-def _predict_entries(entries: Sequence[SampleEntry], payload: Dict[str, Any]) -> np.ndarray:
-    """Predict counts matching count_bees_in_frame (summing 2x2 tile predictions for >=1200px frames)."""
+def _predict_entry_counts(
+    entries: Sequence[SampleEntry],
+    weights: Dict[str, Any],
+    threshold: float,
+) -> np.ndarray:
+    """Predict frame/tile counts identically to `count_bees_in_frame`."""
     out = np.zeros(len(entries), dtype=np.float64)
     for idx, e in enumerate(entries):
-        if e.raw_candidates == 0 and e.density_tier == "zero":
+        if (
+            e.is_uniform
+            or e.candidate_features is None
+            or e.raw_candidates == 0
+            or (e.fg_frac < 0.0032 and (e.raw_candidates <= 12 or e.fg_frac < 0.0030))
+        ):
             out[idx] = 0.0
-        elif e.tile_features:
-            t_arr = np.stack(e.tile_features, axis=0)
-            t_peaks = np.maximum(1.0, np.round(t_arr[:, 7]))
-            tile_preds = _predict_batch(t_arr, payload, raw_peaks=t_peaks)
-            out[idx] = float(np.round(np.sum(tile_preds)))
-        else:
-            out[idx] = float(
-                _predict_batch(
-                    e.features[None, :],
-                    payload,
-                    raw_peaks=np.array([e.raw_candidates], dtype=np.float64),
-                )[0]
-            )
+            continue
+        # Note: for sparse_center_anchor entries, candidate_features was filtered to center/far ring;
+        # use full raw count proxy if needed, or predict on stored candidate_features.
+        # For comb_frame and zero entries, candidate_features holds ALL proposals.
+        probs = _mlp_predict_probs(e.candidate_features, weights)
+        out[idx] = float(min(_MAX_POSITIVE_CANDIDATES, int(np.count_nonzero(probs >= threshold))))
     return out
 
 
+def _calibrate_threshold(
+    val_entries: Sequence[SampleEntry],
+    weights: Dict[str, Any],
+) -> float:
+    """Calibrate `decision_threshold >= 0.40` on `val` balancing isolated/overlapping F1 and count MAE."""
+    X_va, y_va, ov_va, _ = _gather_candidate_dataset(val_entries)
+    if X_va.shape[0] == 0:
+        return 0.50
+
+    probs_va = _mlp_predict_probs(X_va, weights)
+    # Pre-score per-entry candidate probabilities for count MAE
+    entry_probs: List[Optional[np.ndarray]] = []
+    for e in val_entries:
+        if (
+            e.is_uniform
+            or e.candidate_features is None
+            or e.raw_candidates == 0
+            or (e.fg_frac < 0.0032 and (e.raw_candidates <= 12 or e.fg_frac < 0.0030))
+        ):
+            entry_probs.append(None)
+        else:
+            entry_probs.append(_mlp_predict_probs(e.candidate_features, weights))
+
+    y_true_cnt = np.array([e.true_count for e in val_entries], dtype=np.float64)
+    comb_mask = np.array([e.density_tier == "comb_frame" for e in val_entries], dtype=bool)
+    zero_mask = np.array([e.density_tier == "zero" for e in val_entries], dtype=bool)
+
+    best_score = -1e9
+    best_thr = 0.50
+    ov_pos_mask = ov_va == 1
+    iso_pos_mask = ov_va == 0
+
+    for thr in np.linspace(0.40, 0.72, 65):
+        thr_f = round(float(thr), 4)
+        pred_bin = (probs_va >= thr_f).astype(np.int32)
+        m_all = compute_classification_metrics(y_va, pred_bin)
+        f1_ov = compute_classification_metrics(y_va[ov_pos_mask], pred_bin[ov_pos_mask])["f1"] if np.any(ov_pos_mask) else m_all["f1"]
+        f1_iso = compute_classification_metrics(y_va[iso_pos_mask], pred_bin[iso_pos_mask])["f1"] if np.any(iso_pos_mask) else m_all["f1"]
+
+        pred_cnt = np.array(
+            [min(_MAX_POSITIVE_CANDIDATES, int(np.count_nonzero(p >= thr_f))) if p is not None else 0 for p in entry_probs],
+            dtype=np.float64,
+        )
+        comb_mae = float(np.mean(np.abs(pred_cnt[comb_mask] - y_true_cnt[comb_mask]))) if np.any(comb_mask) else 0.0
+        zero_mae = float(np.mean(np.abs(pred_cnt[zero_mask]))) if np.any(zero_mask) else 0.0
+        norm_comb_err = comb_mae / max(1.0, float(np.mean(y_true_cnt[comb_mask]))) if np.any(comb_mask) else 0.0
+
+        # Maximize balanced candidate F1 while minimizing normalized comb MAE and zero-frame FPs
+        score = 0.45 * m_all["f1"] + 0.35 * f1_ov + 0.20 * f1_iso - 0.55 * norm_comb_err - 0.15 * zero_mae
+        if score > best_score:
+            best_score = score
+            best_thr = thr_f
+
+    return max(0.40, best_thr)
+
+
 def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
-    """6-fold Leave-One-Frame-Out CV across multi-density comb frames (plus sparse+zero train anchors)."""
+    """Leave-One-Frame-Out CV across multi-density comb frames (real + synthetic overlapping)."""
     comb_groups = sorted({e.group_id for e in entries if e.density_tier == "comb_frame"})
     non_comb = [e for e in entries if e.density_tier != "comb_frame"]
     if len(comb_groups) < 3:
@@ -596,22 +1270,23 @@ def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
             e for e in entries
             if e.density_tier == "comb_frame" and e.group_id not in (held_g, val_g)
         ] + [e for j, e in enumerate(non_comb) if j % 5 != 0]
-        X_tr, y_tr, w_tr, _ = _entries_to_fit_arrays(train_rows)
-        X_va, y_va, _, tiers_va = _entries_to_fit_arrays(val_rows)
-        y_te = np.array([e.true_count for e in test_rows], dtype=np.float64)
 
-        payload, est_name = _fit_and_select_model(
-            X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=tiers_va
-        )
-        pred_te = _predict_entries(test_rows, payload)
+        payload, est_name = _fit_candidate_mlp(train_rows, max_iter=120, seed=42 + idx)
+        thr = _calibrate_threshold(val_rows, payload)
+        payload["decision_threshold"] = thr
+
+        y_te = np.array([e.true_count for e in test_rows], dtype=np.float64)
+        pred_te = _predict_entry_counts(test_rows, payload, thr)
         base_te = np.array([e.raw_candidates for e in test_rows], dtype=np.float64)
         all_y_true.extend(y_te.tolist())
         all_y_pred.extend(pred_te.tolist())
         all_y_base.extend(base_te.tolist())
+
         full_row = [j for j, e in enumerate(test_rows) if "_full_" in e.sample_id]
         per_frame.append({
             "frame_group": held_g,
             "estimator": est_name,
+            "threshold": thr,
             "tiles_n": len(test_rows),
             "full_frame_gt": int(y_te[full_row[0]]) if full_row else None,
             "full_frame_pred": int(pred_te[full_row[0]]) if full_row else None,
@@ -629,27 +1304,111 @@ def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
     }
 
 
-def _predict_batch(
-    X: np.ndarray, payload: Dict[str, Any], raw_peaks: Optional[np.ndarray] = None
-) -> np.ndarray:
-    mean = np.asarray(payload["scaler_mean"], dtype=np.float64)
-    scale = np.maximum(np.asarray(payload["scaler_scale"], dtype=np.float64), 1e-6)
-    xs = np.clip((X.astype(np.float64) - mean) / scale, -4.0, 4.0)
-    out = xs @ np.asarray(payload["coef"], dtype=np.float64) + float(payload["intercept"])
-    if payload.get("target_transform") == "log1p":
-        out = np.expm1(np.clip(out, 0.0, 7.0))
-    out = np.maximum(0.0, out)
-    if raw_peaks is not None:
-        pos = raw_peaks > 0
-        out[pos] = np.clip(
-            out[pos], np.maximum(1.0, 0.25 * raw_peaks[pos]), np.maximum(12.0, 3.5 * raw_peaks[pos])
+def _evaluate_candidates_on_entries(
+    entries: Sequence[SampleEntry],
+    weights: Dict[str, Any],
+    threshold: float,
+) -> Dict[str, Any]:
+    X, y, ov, _ = _gather_candidate_dataset(entries)
+    if X.shape[0] == 0:
+        return {"n": 0}
+    probs = _mlp_predict_probs(X, weights)
+    pred_bin = (probs >= threshold).astype(np.int32)
+    overall = compute_classification_metrics(y, pred_bin)
+    ov_mask = ov == 1
+    iso_mask = ov == 0
+    return {
+        **overall,
+        "overlapping_candidates": compute_classification_metrics(y[ov_mask], pred_bin[ov_mask]) if np.any(ov_mask) else {},
+        "isolated_candidates": compute_classification_metrics(y[iso_mask], pred_bin[iso_mask]) if np.any(iso_mask) else {},
+    }
+
+
+def _evaluate_overlapping_colony_suite(weights_path: Path) -> Dict[str, Any]:
+    """Evaluate trained weights end-to-end on synthetic overlapping scenes & workspace colony photos."""
+    synth_cases = [
+        (1000, 750, 12, 6, 2, (184, 132, 46), 12.0, 0.14, 9101),
+        (1600, 1200, 16, 8, 3, (172, 124, 44), 11.5, -0.16, 9102),
+    ]
+    synth_results: List[Dict[str, Any]] = []
+    for w, h, iso, pairs, triples, pal, pitch, grad, seed in synth_cases:
+        rgb, gt_boxes, gt_ov = _render_overlapping_comb_scene(
+            width=w,
+            height=h,
+            num_isolated=iso,
+            num_overlap_pairs=pairs,
+            num_triples=triples,
+            seed=seed,
+            wax_palette=pal,
+            wax_pitch=pitch,
+            lighting_grad=grad,
+            wood_border=False,
         )
-        out[~pos] = 0.0
-    return np.maximum(0.0, np.round(out))
+        res = count_bees_in_frame(rgb, weights_path=weights_path)
+        labels, _ = _match_candidates_to_gt_boxes(res.candidates, gt_boxes, gt_overlapping=gt_ov)
+        # Compute stacked GT recall directly against gt_boxes
+        used = set()
+        matched_gt = set()
+        order = sorted(range(len(res.candidates)), key=lambda k: res.candidates[k].confidence, reverse=True)
+        for ci in order:
+            c = res.candidates[ci]
+            best_g = -1
+            best_d = 1e9
+            for gi, (gx, gy, gw, gh) in enumerate(gt_boxes):
+                if gi in used:
+                    continue
+                if (abs(c.cx_norm - gx) <= 0.5 * gw and abs(c.cy_norm - gy) <= 0.5 * gh) or math.hypot(c.cx_norm - gx, c.cy_norm - gy) <= 0.65 * max(gw, gh):
+                    d = math.hypot(c.cx_norm - gx, c.cy_norm - gy)
+                    if d < best_d:
+                        best_d = d
+                        best_g = gi
+            if best_g >= 0:
+                used.add(best_g)
+                matched_gt.add(best_g)
+        stacked_indices = [i for i, f in enumerate(gt_ov) if f]
+        stacked_recall = sum(1 for i in stacked_indices if i in matched_gt) / float(max(1, len(stacked_indices)))
+        synth_results.append({
+            "resolution": f"{w}x{h}",
+            "gt_count": len(gt_boxes),
+            "pred_count": res.bee_count,
+            "raw_candidate_count": res.raw_candidate_count,
+            "overlapping_bee_count": res.overlapping_bee_count,
+            "stacked_gt_recall": round(stacked_recall, 4),
+            "count_detection_parity": (res.bee_count == len(res.candidates)),
+        })
+
+    workspace_photos = [
+        "public/images/diseases/hive-inspection.jpg",
+        "public/images/diseases/hive-inspection-1.png",
+        "public/images/diseases/hive-comb-inspection-6.png",
+        "public/images/story/apisense-bees-cluster-1.png",
+    ]
+    ws_results: List[Dict[str, Any]] = []
+    for rel in workspace_photos:
+        p = _REPO_ROOT / rel
+        if not p.is_file():
+            continue
+        with Image.open(p) as im:
+            rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+        res = count_bees_in_frame(rgb, weights_path=weights_path)
+        ws_results.append({
+            "path": rel,
+            "shape": f"{rgb.shape[1]}x{rgb.shape[0]}",
+            "bee_count": res.bee_count,
+            "raw_candidate_count": res.raw_candidate_count,
+            "overlapping_bee_count": res.overlapping_bee_count,
+            "is_calibrated": res.is_calibrated,
+            "count_detection_parity": (res.bee_count == len(res.candidates)),
+        })
+
+    return {
+        "synthetic_overlapping_eval": synth_results,
+        "workspace_colony_photos": ws_results,
+    }
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Train & evaluate lightweight Bee Counter v1")
+    parser = argparse.ArgumentParser(description="Train & evaluate candidate-level Bee Counter v2")
     parser.add_argument("--weights-out", type=Path, default=DEFAULT_WEIGHTS_OUT)
     parser.add_argument("--report-out", type=Path, default=DEFAULT_REPORT_OUT)
     parser.add_argument("--max-images-per-source", type=int, default=120)
@@ -668,6 +1427,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         {"name": "tsurutana/partlevel_bee_detection", "license": "academic_open_github", "academic_research_only": True},
         {"name": "jenny18/honey-bee-annotated-images", "license": "academic_local_kaggle_cache", "academic_research_only": True},
         {"name": "zenodo/4085043_varroa_val", "license": "CC-BY-4.0", "academic_research_only": False},
+        {"name": "beeyield_synthetic_overlapping_comb", "license": "BeeYield-Proprietary", "academic_research_only": False},
         {"name": "beeyield_synthetic_neg", "license": "BeeYield-Proprietary", "academic_research_only": False},
         {"name": "BeeAlarmed/BeeDataset", "license": "GPL-3.0", "academic_research_only": False},
         {"name": "mrkschtr/thehiveisreal", "license": "CC-BY-NC-4.0", "academic_research_only": False},
@@ -691,6 +1451,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         raw_entries.extend(_ingest_local_beeimage(args.kaggle_dir, max_images=args.max_images_per_source))
         if args.include_zenodo_varroa:
             raw_entries.extend(_ingest_zenodo_varroa_subset(tmp_dir, max_images=args.max_images_per_source))
+        raw_entries.extend(_build_synthetic_overlapping_comb_cohort())
         raw_entries.extend(_build_zero_bee_negatives())
     finally:
         tmp_root.cleanup()
@@ -698,57 +1459,66 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dedup_entries, dropped_dups = deduplicate_entries(raw_entries, max_hamming=4)
     splits = split_grouped_70_15_15(dedup_entries, seed=42)
 
-    X_tr, y_tr, w_tr, _ = _entries_to_fit_arrays(splits["train"])
-    X_va, y_va, _, tiers_va = _entries_to_fit_arrays(splits["val"])
-    y_te = np.array([e.true_count for e in splits["test"]], dtype=np.float64)
+    weights_payload, best_name = _fit_candidate_mlp(splits["train"], max_iter=350, seed=42)
+    decision_threshold = _calibrate_threshold(splits["val"], weights_payload)
+    weights_payload["decision_threshold"] = round(decision_threshold, 4)
 
-    best_payload, best_name = _fit_and_select_model(
-        X_tr, y_tr, X_va, y_va, w_tr=w_tr, tiers_va=tiers_va
-    )
     comb_loocv = run_comb_frame_loocv(dedup_entries)
-    pred_va = _predict_entries(splits["val"], best_payload)
-    pred_te = _predict_entries(splits["test"], best_payload)
-    base_te = np.array([e.raw_candidates for e in splits["test"]], dtype=np.float64)
+
+    pred_va = _predict_entry_counts(splits["val"], weights_payload, decision_threshold)
+    pred_te = _predict_entry_counts(splits["test"], weights_payload, decision_threshold)
+    base_raw_te = np.array([e.raw_candidates for e in splits["test"]], dtype=np.float64)
+    base_heur_te = np.array([e.heuristic_count for e in splits["test"]], dtype=np.float64)
     y_va_all = np.array([e.true_count for e in splits["val"]], dtype=np.float64)
+    y_te_all = np.array([e.true_count for e in splits["test"]], dtype=np.float64)
 
     val_metrics = compute_metrics(y_va_all, pred_va)
-    test_metrics = compute_metrics(y_te, pred_te)
-    baseline_test_metrics = compute_metrics(y_te, base_te)
+    test_metrics = compute_metrics(y_te_all, pred_te)
+    baseline_raw_test_metrics = compute_metrics(y_te_all, base_raw_te)
+    baseline_heur_test_metrics = compute_metrics(y_te_all, base_heur_te)
+
     comb_idx_te = [i for i, e in enumerate(splits["test"]) if e.density_tier == "comb_frame"]
-    comb_test_metrics = (
-        compute_metrics(y_te[comb_idx_te], pred_te[comb_idx_te]) if comb_idx_te else {}
-    )
-    comb_baseline_metrics = (
-        compute_metrics(y_te[comb_idx_te], base_te[comb_idx_te]) if comb_idx_te else {}
-    )
+    comb_test_metrics = compute_metrics(y_te_all[comb_idx_te], pred_te[comb_idx_te]) if comb_idx_te else {}
+    comb_baseline_metrics = compute_metrics(y_te_all[comb_idx_te], base_raw_te[comb_idx_te]) if comb_idx_te else {}
+
+    cand_metrics_test = _evaluate_candidates_on_entries(splits["test"], weights_payload, decision_threshold)
+    cand_metrics_val = _evaluate_candidates_on_entries(splits["val"], weights_payload, decision_threshold)
 
     trained_at = datetime.now(timezone.utc).isoformat()
     weights_artifact = {
-        "model_version": "bee-counter-v1.0",
+        "model_version": "bee-counter-v2.0",
         "selected_estimator": best_name,
         "trained_at": trained_at,
-        "feature_dims": int(X_tr.shape[1]),
         "metrics": test_metrics,
-        **best_payload,
+        "candidate_metrics": cand_metrics_test,
+        **weights_payload,
     }
     args.weights_out.parent.mkdir(parents=True, exist_ok=True)
     args.weights_out.write_text(json.dumps(weights_artifact, separators=(",", ":")), encoding="utf-8")
 
-    # End-to-end serving verification on zero-bee negative frames
-    zero_neg_results = []
+    # End-to-end serving verification on zero-bee negative frames (solid, JPEG CB, hex comb, dark cavity)
+    zero_neg_results: List[int] = []
     for col in ((128, 128, 128), (255, 255, 255), (0, 0, 0), (180, 140, 60)):
         res = count_bees_in_frame(np.full((240, 320, 3), col, dtype=np.uint8), weights_path=args.weights_out)
         zero_neg_results.append(res.bee_count)
     yy, xx = np.mgrid[0:240, 0:320]
     pat = ((np.sin(xx * 0.45) * np.sin(yy * 0.45)) > 0).astype(np.float32)
     synth_cb = np.stack([120 + 75 * pat, 88 + 55 * pat, 32 + 20 * pat], axis=2).astype(np.uint8)
-    cb_res = count_bees_in_frame(synth_cb, weights_path=args.weights_out)
-    zero_neg_results.append(cb_res.bee_count)
+    buf = io.BytesIO()
+    Image.fromarray(synth_cb, mode="RGB").save(buf, format="JPEG", quality=92)
+    cb_jpeg_rgb = np.asarray(Image.open(buf).convert("RGB"), dtype=np.uint8)
+    zero_neg_results.append(count_bees_in_frame(cb_jpeg_rgb, weights_path=args.weights_out).bee_count)
+    hex_neg = _make_hex_comb_rgb(480, 320, pitch=24)
+    hex_neg[110:155, 190:250, :] = 35
+    zero_neg_results.append(count_bees_in_frame(hex_neg, weights_path=args.weights_out).bee_count)
+
+    overlapping_colony_eval = _evaluate_overlapping_colony_suite(args.weights_out)
 
     free_mb_after = round(shutil.disk_usage(_REPO_ROOT).free / (1024 * 1024), 2)
     report = {
-        "model_version": "bee-counter-v1.0",
+        "model_version": "bee-counter-v2.0",
         "selected_estimator": best_name,
+        "decision_threshold": round(decision_threshold, 4),
         "trained_at": trained_at,
         "elapsed_s": round(time.time() - t0, 2),
         "license_governance": {
@@ -761,19 +1531,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "dedup_samples": len(dedup_entries),
             "split_counts": {k: len(v) for k, v in splits.items()},
             "sources_used": sorted({e.source for e in dedup_entries}),
+            "train_candidates": int(sum(e.candidate_features.shape[0] for e in splits["train"] if e.candidate_features is not None)),
+            "val_candidates": int(sum(e.candidate_features.shape[0] for e in splits["val"] if e.candidate_features is not None)),
+            "test_candidates": int(sum(e.candidate_features.shape[0] for e in splits["test"] if e.candidate_features is not None)),
         },
         "validation_metrics": val_metrics,
         "test_metrics": test_metrics,
         "comb_frame_test_metrics": comb_test_metrics,
         "comb_frame_loocv_metrics": comb_loocv,
+        "candidate_classification_metrics": {
+            "test": cand_metrics_test,
+            "validation": cand_metrics_val,
+        },
         "ablation_uncalibrated_vs_trained": {
-            "uncalibrated_blob_baseline_test": baseline_test_metrics,
+            "baseline_definition": "raw_candidate_count (uncalibrated proposal count) and heuristic_blob_v1 (rule score without trained MLP)",
+            "uncalibrated_blob_baseline_test": baseline_raw_test_metrics,
+            "heuristic_blob_v1_baseline_test": baseline_heur_test_metrics,
             "trained_calibrated_regressor_test": test_metrics,
             "comb_frame_baseline_test": comb_baseline_metrics,
             "comb_frame_trained_test": comb_test_metrics,
-            "mae_improvement": round(baseline_test_metrics["mae"] - test_metrics["mae"], 3),
-            "rmse_improvement": round(baseline_test_metrics["rmse"] - test_metrics["rmse"], 3),
+            "mae_improvement": round(baseline_raw_test_metrics["mae"] - test_metrics["mae"], 3),
+            "rmse_improvement": round(baseline_raw_test_metrics["rmse"] - test_metrics["rmse"], 3),
+            "heuristic_mae_improvement": round(baseline_heur_test_metrics["mae"] - test_metrics["mae"], 3),
         },
+        "overlapping_colony_eval": overlapping_colony_eval,
         "zero_bee_negative_check": {
             "predictions": zero_neg_results,
             "all_zero": all(c == 0 for c in zero_neg_results),

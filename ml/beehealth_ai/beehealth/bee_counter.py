@@ -195,7 +195,7 @@ def _has_fft_periodic_grid(luma: np.ndarray, bg_luma: Optional[np.ndarray] = Non
     flat = pwr.ravel()
     total_pwr = float(np.sum(flat))
     if flat.size >= 16 and total_pwr > 1e-9:
-        if float(np.sum(np.partition(flat, -12)[-12:])) / total_pwr > 0.62:
+        if float(np.sum(np.partition(flat, -12)[-12:])) / total_pwr > 0.69:
             return True
     return False
 
@@ -739,26 +739,19 @@ def _extract_candidates_internal(
         cands = _populate_frame_spatial_context_and_build(sorted_boxes, sorted_feats)
         return f22, cands, sorted_feats, stats
 
-    # >=1200px: 2x2 tiles at wdim = min(max(max_work_dim, 320), 360)
-    # Use 2x oversampled stride before BILINEAR resize to suppress moire while staying fast on CPU.
+    # >=1200px: single anti-aliased BOX downsample to 2*wdim, then 2x2 tiles with seam-only dedup
     wdim = min(max(int(max_work_dim), 320), 360)
     target_long = 2 * wdim
     scale_full = min(1.0, float(target_long) / float(max(oh, ow)))
     fw = max(64, int(round(ow * scale_full)))
     fh = max(64, int(round(oh * scale_full)))
-    s = max(1, max(oh, ow) // (target_long * 2))
-    sub_full = rgb[::s, ::s] if s > 1 else rgb
-    work_rgb = (
-        sub_full
-        if (sub_full.shape[1] == fw and sub_full.shape[0] == fh)
-        else np.asarray(
-            Image.fromarray(sub_full, mode="RGB").resize((fw, fh), Image.Resampling.BILINEAR),
-            dtype=np.uint8,
-        )
+    work_rgb = np.asarray(
+        Image.fromarray(rgb, mode="RGB").resize((fw, fh), Image.Resampling.BOX),
+        dtype=np.uint8,
     )
     work_mask_full = (
         np.asarray(
-            Image.fromarray((comb_mask[::s, ::s].astype(np.uint8) * 255), mode="L").resize(
+            Image.fromarray((comb_mask.astype(np.uint8) * 255), mode="L").resize(
                 (fw, fh), Image.Resampling.NEAREST
             ),
             dtype=np.uint8,
