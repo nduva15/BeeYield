@@ -606,6 +606,11 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     ]);
   }, [cropResult]);
 
+  const [browserFallbackReport, setBrowserFallbackReport] = useState<EntranceOfflineFallbackReport | null>(null);
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
+
   const trackerPlaybook = useMemo<ActionPlaybook | null>(() => {
     if (!trackResult) return null;
     let finding = trackResult.behavior_state || 'healthy';
@@ -629,10 +634,6 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       { label: 'Confirmed Tracks', value: String(trackResult.unique_tracks) },
     ]);
   }, [trackResult]);
-  const [browserFallbackReport, setBrowserFallbackReport] = useState<EntranceOfflineFallbackReport | null>(null);
-  const [trackLoading, setTrackLoading] = useState(false);
-  const [trackError, setTrackError] = useState<string | null>(null);
-  const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [alQueue, setAlQueue] = useState<ActiveLearningQueueItem[]>(() => loadActiveLearningQueue());
   const [alWashCount, setAlWashCount] = useState<string>('');
