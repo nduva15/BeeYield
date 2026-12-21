@@ -445,3 +445,297 @@ def test_bee_counter_negative_and_boundary_regressions() -> None:
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     assert elapsed_ms <= 500.0, f"4000x3000 inference took {elapsed_ms:.1f} ms (>500 ms)"
     assert 1 <= res_huge.bee_count <= 200
+
+
+# ---------------------------------------------------------------------------
+# 4. Overlapping-Bee Verification, Workspace Colony Photos & Parity Tests
+# ---------------------------------------------------------------------------
+
+
+def _draw_textured_bee(draw: ImageDraw.ImageDraw, cx: int, cy: int, bw: int, bh: int) -> None:
+    """Draw a textured honeybee body (dark thorax/head, amber abdomen bands, wing glint)."""
+    draw.ellipse([cx - bw, cy - bh, cx + bw, cy + bh], fill=(24, 18, 12), outline=(8, 6, 4))
+    draw.ellipse(
+        [cx - int(bw * 0.65), cy - int(bh * 0.35), cx + int(bw * 0.65), cy + int(bh * 0.2)],
+        fill=(202, 136, 34),
+    )
+    draw.ellipse(
+        [cx - int(bw * 0.55), cy + int(bh * 0.25), cx + int(bw * 0.55), cy + int(bh * 0.65)],
+        fill=(174, 112, 26),
+    )
+    draw.ellipse(
+        [cx - int(bw * 0.26), cy - int(bh * 0.78), cx + int(bw * 0.26), cy - int(bh * 0.42)],
+        fill=(192, 182, 166),
+    )
+
+
+def _make_overlapping_colony_rgb(
+    width: int = 1000,
+    height: int = 750,
+    *,
+    num_isolated: int = 10,
+    num_overlap_pairs: int = 5,
+    seed: int = 101,
+) -> Tuple[np.ndarray, List[Tuple[float, float, bool]], float]:
+    """Build a warm-wax comb frame with isolated bees and stacked bee-on-bee pairs.
+
+    Returns (rgb, gt_centers_norm, bee_box_diag_norm) where each GT entry is
+    `(cx_norm, cy_norm, is_stacked_pair)`.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:height, 0:width]
+    wax_pat = (
+        np.sin(2.0 * np.pi * xx / 12.0) * np.cos(2.0 * np.pi * yy / 12.0)
+        + 0.35 * np.sin(2.0 * np.pi * (xx + yy) / 8.0)
+    )
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    rgb[:, :, 0] = np.clip(184 + 40 * wax_pat, 60, 238).astype(np.uint8)
+    rgb[:, :, 1] = np.clip(132 + 32 * wax_pat, 40, 200).astype(np.uint8)
+    rgb[:, :, 2] = np.clip(46 + 14 * wax_pat, 15, 100).astype(np.uint8)
+
+    img = Image.fromarray(rgb, mode="RGB")
+    draw = ImageDraw.Draw(img)
+
+    total_anchors = num_isolated + num_overlap_pairs
+    cols = max(3, int(round(np.sqrt(total_anchors * (width / float(height))))))
+    rows = max(2, int(np.ceil(total_anchors / float(cols))))
+    cell_w = width / float(cols)
+    cell_h = height / float(rows)
+
+    bw = max(11, min(20, int(round(min(cell_w * 0.16, width * 0.022)))))
+    bh = max(18, min(34, int(round(min(cell_h * 0.24, height * 0.044)))))
+    body_len = 2.0 * float(bh)
+    bee_box_diag_norm = float(np.hypot((2.0 * bw) / float(width), (2.0 * bh) / float(height)))
+
+    slots = [(r, c) for r in range(rows) for c in range(cols)]
+    rng.shuffle(slots)
+    selected_slots = slots[:total_anchors]
+    overlap_slot_indices = set(rng.choice(total_anchors, size=num_overlap_pairs, replace=False).tolist())
+
+    gt_centers: List[Tuple[float, float, bool]] = []
+    margin_x = bw + int(round(0.45 * body_len)) + 4
+    margin_y = bh + int(round(0.45 * body_len)) + 4
+
+    for idx, (r, c) in enumerate(selected_slots):
+        cx = int(round((c + 0.5) * cell_w + rng.uniform(-0.12, 0.12) * cell_w))
+        cy = int(round((r + 0.5) * cell_h + rng.uniform(-0.12, 0.12) * cell_h))
+        cx = max(margin_x, min(width - margin_x - 1, cx))
+        cy = max(margin_y, min(height - margin_y - 1, cy))
+
+        if idx in overlap_slot_indices:
+            offset_px = float(rng.uniform(0.35, 0.55) * body_len)
+            angle = float(rng.uniform(0.0, 2.0 * np.pi))
+            dx = int(round(offset_px * np.cos(angle)))
+            dy = int(round(offset_px * np.sin(angle)))
+            cx2 = max(bw + 4, min(width - bw - 5, cx + dx))
+            cy2 = max(bh + 4, min(height - bh - 5, cy + dy))
+            _draw_textured_bee(draw, cx, cy, bw, bh)
+            _draw_textured_bee(draw, cx2, cy2, bw, bh)
+            gt_centers.append((cx / float(width), cy / float(height), True))
+            gt_centers.append((cx2 / float(width), cy2 / float(height), True))
+        else:
+            _draw_textured_bee(draw, cx, cy, bw, bh)
+            gt_centers.append((cx / float(width), cy / float(height), False))
+
+    return np.asarray(img, dtype=np.uint8), gt_centers, bee_box_diag_norm
+
+
+def _match_gt_centers_one_to_one(
+    gt_centers: List[Tuple[float, float, bool]],
+    candidates: List[Any],
+    max_dist_norm: float,
+) -> set[int]:
+    """Greedily match GT centers 1-to-1 to distinct `is_bee=True` candidates."""
+    bee_cands = [c for c in candidates if getattr(c, "is_bee", True)]
+    pairs: List[Tuple[float, int, int]] = []
+    for gi, (gx, gy, _stacked) in enumerate(gt_centers):
+        for ci, cand in enumerate(bee_cands):
+            dist = float(np.hypot(cand.cx_norm - gx, cand.cy_norm - gy))
+            if dist <= max_dist_norm:
+                pairs.append((dist, gi, ci))
+    pairs.sort(key=lambda item: item[0])
+    matched_gt: set[int] = set()
+    matched_cand: set[int] = set()
+    for _dist, gi, ci in pairs:
+        if gi in matched_gt or ci in matched_cand:
+            continue
+        matched_gt.add(gi)
+        matched_cand.add(ci)
+    return matched_gt
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "num_isolated", "num_overlap_pairs", "seed"),
+    [
+        (1000, 750, 10, 5, 101),
+        (1600, 1200, 12, 6, 202),
+    ],
+)
+def test_overlapping_bee_synthetic_ground_truth_verification(
+    width: int,
+    height: int,
+    num_isolated: int,
+    num_overlap_pairs: int,
+    seed: int,
+) -> None:
+    frame, gt_centers, bee_box_diag_norm = _make_overlapping_colony_rgb(
+        width=width,
+        height=height,
+        num_isolated=num_isolated,
+        num_overlap_pairs=num_overlap_pairs,
+        seed=seed,
+    )
+    n_gt = len(gt_centers)
+    res = count_bees_in_frame(frame)
+
+    assert res.is_calibrated is True
+    assert res.bee_count == len(res.candidates) == sum(1 for c in res.candidate_predictions if c.is_bee)
+    assert res.candidates == [c for c in res.candidate_predictions if c.is_bee]
+    assert res.raw_candidate_count == len(res.candidate_predictions)
+    assert all(c.is_bee is True for c in res.candidates)
+    assert res.overlapping_bee_count > 0
+    assert res.overlapping_bee_count == sum(
+        1 for c in res.candidates if c.overlap_tier in ("overlapping", "clustered")
+    )
+
+    matched_gt = _match_gt_centers_one_to_one(gt_centers, res.candidates, 0.65 * bee_box_diag_norm)
+    stacked_indices = [i for i, (_gx, _gy, is_stacked) in enumerate(gt_centers) if is_stacked]
+    assert stacked_indices
+    stacked_recall = sum(1 for i in stacked_indices if i in matched_gt) / float(len(stacked_indices))
+    assert stacked_recall >= 0.70, (
+        f"Expected overlapping-pair recall >= 0.70, got {stacked_recall:.3f} "
+        f"(matched {sum(1 for i in stacked_indices if i in matched_gt)}/{len(stacked_indices)})"
+    )
+    assert abs(res.bee_count - n_gt) <= max(3, int(round(0.15 * n_gt))), (
+        f"Predicted bee_count={res.bee_count} too far from GT N_gt={n_gt}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "min_count"),
+    [
+        ("public/images/diseases/hive-inspection.jpg", 120),
+        ("public/images/diseases/hive-inspection-1.png", 10),
+        ("public/images/diseases/hive-comb-inspection-6.png", 10),
+        ("public/images/story/apisense-bees-cluster-1.png", 10),
+    ],
+)
+def test_workspace_real_colony_photos_verification(rel_path: str, min_count: int) -> None:
+    photo_path = REPO_ROOT / rel_path
+    assert photo_path.is_file(), f"Missing workspace colony photo: {photo_path}"
+    with Image.open(photo_path) as img:
+        rgb = np.asarray(img.convert("RGB"), dtype=np.uint8)
+
+    res = count_bees_in_frame(rgb)
+    assert res.is_calibrated is True
+    assert res.bee_count >= min_count, f"{rel_path}: expected >= {min_count} bees, got {res.bee_count}"
+    assert res.bee_count == len(res.candidates)
+    assert res.overlapping_bee_count > 0, f"{rel_path}: expected overlapping_bee_count > 0"
+    assert res.overlapping_bee_count == sum(
+        1 for c in res.candidates if c.overlap_tier in ("overlapping", "clustered")
+    )
+    assert len(res.candidate_predictions) >= len(res.candidates)
+    assert res.raw_candidate_count == len(res.candidate_predictions)
+    assert all(c.is_bee is True for c in res.candidates)
+    assert res.candidates == [c for c in res.candidate_predictions if c.is_bee]
+
+
+def test_framesense_v3_overlapping_colony_parity() -> None:
+    pipe = FrameSenseV3Pipeline(FrameSenseV3Config(use_bee_counter=True))
+
+    synth_rgb, _gt, _diag = _make_overlapping_colony_rgb(1600, 1200, num_isolated=12, num_overlap_pairs=6, seed=303)
+    with Image.open(REPO_ROOT / "public" / "images" / "diseases" / "hive-inspection.jpg") as img:
+        real_rgb = np.asarray(img.convert("RGB"), dtype=np.uint8)
+
+    for rgb in (synth_rgb, real_rgb):
+        res = pipe.run(rgb, return_overlay=False)
+        assert res.comb_found is True
+        assert res.adult_bee_count > 0
+        assert res.adult_bee_count == len(res.bee_boxes)
+
+
+@pytest.mark.asyncio
+async def test_backend_image_analysis_service_overlapping_dense_parity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend_root = REPO_ROOT / "backend"
+    orig_sys_path = list(sys.path)
+    saved_app_mods = {k: v for k, v in sys.modules.items() if k == "app" or k.startswith("app.")}
+    try:
+        for k in list(saved_app_mods):
+            sys.modules.pop(k, None)
+        sys.path.insert(0, str(backend_root))
+
+        ias_mod = importlib.import_module("app.services.image_analysis_service")
+        monkeypatch.setattr(ias_mod.settings, "ML_API_URL", None, raising=False)
+        monkeypatch.setattr(ias_mod.ImageAnalysisService, "_get_detector", classmethod(lambda cls: None))
+        monkeypatch.setattr(ias_mod.ImageAnalysisService, "_get_beehealth_onnx_session", classmethod(lambda cls: None))
+
+        dense_rgb, _gt, _diag = _make_overlapping_colony_rgb(
+            width=2000,
+            height=1500,
+            num_isolated=180,
+            num_overlap_pairs=45,
+            seed=404,
+        )
+        dense_bytes = _encode_jpeg_bytes(dense_rgb, quality=92)
+
+        out = await ias_mod.ImageAnalysisService.analyze_image(dense_bytes, user_id="u-test-dense")
+        assert out["optical_quality"]["gate_passed"] is True
+        bee_dets = [d for d in out["detections"] if "bee" in str(d.get("label", "")).lower()]
+        assert out["bee_count"] > 200
+        assert out["bee_count"] == len(bee_dets)
+        assert out["scientific_metrics"]["sample_size_n"] == out["bee_count"]
+
+        out_strict = await ias_mod.ImageAnalysisService.analyze_image(
+            dense_bytes,
+            user_id="u-test-dense-strict",
+            confidence_threshold=0.80,
+        )
+        assert out_strict["optical_quality"]["gate_passed"] is True
+        strict_bee_dets = [d for d in out_strict["detections"] if "bee" in str(d.get("label", "")).lower()]
+        assert out_strict["bee_count"] == len(strict_bee_dets)
+        assert out_strict["scientific_metrics"]["sample_size_n"] == out_strict["bee_count"]
+        assert out_strict["bee_count"] <= out["bee_count"]
+    finally:
+        for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved_app_mods)
+        sys.path[:] = orig_sys_path
+
+
+def test_ml_api_analyze_comb_overlapping_colony_parity() -> None:
+    ml_api_root = REPO_ROOT / "services" / "ml-api"
+    orig_sys_path = list(sys.path)
+    saved_app_mods = {k: v for k, v in sys.modules.items() if k == "app" or k.startswith("app.")}
+    try:
+        for k in list(saved_app_mods):
+            sys.modules.pop(k, None)
+        sys.path.insert(0, str(ml_api_root))
+
+        inf_mod = importlib.import_module("app.inference")
+        pipeline = inf_mod.BeeVisionPipeline()
+        overlap_rgb, _gt, _diag = _make_overlapping_colony_rgb(
+            width=1600,
+            height=1200,
+            num_isolated=12,
+            num_overlap_pairs=6,
+            seed=505,
+        )
+        comb_bytes = _encode_jpeg_bytes(overlap_rgb, quality=92)
+        out = pipeline.analyze_comb_three_pass(
+            image_bytes=comb_bytes,
+            hive_id="H-OVERLAP",
+            include_overlay=False,
+            channel="whatsapp",
+        )
+        assert out["rejected"] is False
+        payload = out["payload"]
+        bee_body_dets = [d for d in payload["detections"] if d.get("className") == "bee_body"]
+        assert payload["beeCount"]["totalVisibleBees"] > 0
+        assert payload["beeCount"]["totalVisibleBees"] == len(bee_body_dets)
+    finally:
+        for k in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved_app_mods)
+        sys.path[:] = orig_sys_path
