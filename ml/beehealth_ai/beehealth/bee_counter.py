@@ -200,10 +200,20 @@ def _has_fft_periodic_grid(luma: np.ndarray, bg_luma: Optional[np.ndarray] = Non
     return False
 
 
-def _has_regular_peak_lattice(kept: Sequence[Tuple[int, int, float]], h: int, w: int) -> bool:
+def _has_regular_peak_lattice(
+    kept: Sequence[Tuple[int, int, float]],
+    h: int,
+    w: int,
+    rgb_arr: Optional[np.ndarray] = None,
+) -> bool:
     interior = [k for k in kept if 16 <= k[0] <= h - 16 and 16 <= k[1] <= w - 16]
     if len(interior) < 24:
         return False
+    if rgb_arr is not None:
+        wa = (rgb_arr[::4, ::4, 0] - rgb_arr[::4, ::4, 2]) / 255.0
+        p10, p90 = np.percentile(wa, (10.0, 90.0))
+        if float(p90 - p10) >= 0.26 or float(np.std(wa)) >= 0.11:
+            return False
     scores = np.asarray([k[2] for k in interior], dtype=np.float32)
     amp_cv = float(np.std(scores)) / max(float(np.mean(scores)), 1e-6)
     pts = np.asarray([(k[1], k[0]) for k in interior[:200]], dtype=np.float32)
@@ -354,7 +364,7 @@ def _analyze_tile(
     p1_raw, nn_p1 = _nms_peaks(resp_body, thr=thr_body, min_dist=min_dist_primary, mask=wm, max_det=_MAX_TILE_PROPOSALS)
 
     ro_sub = resp_overlap[::2, ::2]
-    thr_ov = max(35.0, float(np.percentile(ro_sub, 85)) + 0.75 * float(np.std(ro_sub)))
+    thr_ov = max(30.0, float(np.percentile(ro_sub, 82)) + 0.65 * float(np.std(ro_sub)))
     p2_raw, _ = _nms_peaks(resp_overlap, thr=thr_ov, min_dist=min_dist_overlap, mask=wm, max_det=_MAX_TILE_PROPOSALS)
 
     p_f: List[Tuple[int, int, float]] = []
@@ -369,48 +379,73 @@ def _analyze_tile(
         p_m, nn_m = _nms_peaks(dm_g, thr=max(16.0, float(np.percentile(dm_g[::2, ::2], 75)) + 0.65 * float(np.std(dm_g[::2, ::2]))), min_dist=14.0, mask=wm)
         p_bi, _ = _nms_peaks(db_g, thr=max(18.0, float(np.percentile(db_g[::2, ::2], 75)) + 0.65 * float(np.std(db_g[::2, ::2]))), min_dist=13.0, mask=wm)
 
-    if _has_regular_peak_lattice(p1_raw, nh, nw) or (compute_legacy_22d and (_has_regular_peak_lattice(p_f, nh, nw) or _has_regular_peak_lattice(p_m, nh, nw))):
+    if _has_regular_peak_lattice(p1_raw, nh, nw, rgb_arr=arr) or (
+        compute_legacy_22d
+        and (_has_regular_peak_lattice(p_f, nh, nw, rgb_arr=arr) or _has_regular_peak_lattice(p_m, nh, nw, rgb_arr=arr))
+    ):
         return empty_feats22, empty_boxes, empty_cand_feats, {"fg_frac": 0.0, "comb_frac": comb_frac, "uniform": 1.0}
 
-    # Suppress flat dark cavities (e.g., open empty cavity patches)
+    # Suppress flat dark cavities (e.g., open empty cavity patches) and their 14px DoG border halo
     flat_cav = (loc_std < 0.4) & (luma < 65.0) & (np.abs(r_ch - b_ch) < 5.0)
+    cav_ok: Optional[np.ndarray] = None
     if np.any(flat_cav):
         cav_blur = np.asarray(
-            Image.fromarray(flat_cav.astype(np.uint8) * 255, mode="L").filter(ImageFilter.BoxBlur(9)),
+            Image.fromarray(flat_cav.astype(np.uint8) * 255, mode="L").filter(ImageFilter.BoxBlur(14)),
             dtype=np.float32,
         )
-        p1_raw = [k for k in p1_raw if cav_blur[k[0], k[1]] < 50.0]
-        p2_raw = [k for k in p2_raw if cav_blur[k[0], k[1]] < 50.0]
+        cav_ok = cav_blur < 50.0
+        p1_raw = [k for k in p1_raw if cav_ok[k[0], k[1]]]
+        p2_raw = [k for k in p2_raw if cav_ok[k[0], k[1]]]
         if compute_legacy_22d:
-            p_f = [k for k in p_f if cav_blur[k[0], k[1]] < 50.0]
-            p_m = [k for k in p_m if cav_blur[k[0], k[1]] < 50.0]
-            p_bi = [k for k in p_bi if cav_blur[k[0], k[1]] < 50.0]
+            p_f = [k for k in p_f if cav_ok[k[0], k[1]]]
+            p_m = [k for k in p_m if cav_ok[k[0], k[1]]]
+            p_bi = [k for k in p_bi if cav_ok[k[0], k[1]]]
 
-    # Hierarchical merge: Pass-1 body proposals + Pass-2 relaxed-separation overlap proposals
+    # Hierarchical merge: Pass-1 body proposals + Pass-2 overlap proposals (with single-bee saddle suppression)
     proposals_meta: List[Tuple[int, int, float, float]] = [(y, x, sc, 0.0) for y, x, sc in p1_raw]
     d2_ov_thr = min_dist_overlap * min_dist_overlap
-    cell_ov = max(1.0, min_dist_overlap)
-    p1_grid: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
-    for py, px, _ in p1_raw:
+    saddle_rad = 18.0
+    d2_saddle = saddle_rad * saddle_rad
+    cell_ov = max(1.0, saddle_rad)
+    p1_grid: Dict[Tuple[int, int], List[Tuple[int, int, float]]] = {}
+    for py, px, sc_b in p1_raw:
         key = (int(py // cell_ov), int(px // cell_ov))
         bucket = p1_grid.get(key)
         if bucket is None:
-            p1_grid[key] = [(py, px)]
+            p1_grid[key] = [(py, px, sc_b)]
         else:
-            bucket.append((py, px))
+            bucket.append((py, px, sc_b))
     for py, px, sc in p2_raw:
         gy, gx = int(py // cell_ov), int(px // cell_ov)
         hit = False
+        b1_p = float(b1[py, px])
+        ov_p = float(resp_overlap[py, px])
         for ny in (gy - 1, gy, gy + 1):
             for nx in (gx - 1, gx, gx + 1):
                 bucket = p1_grid.get((ny, nx))
                 if bucket:
-                    for ky, kx in bucket:
+                    for ky, kx, sc_b in bucket:
                         dy_ = py - ky
                         dx_ = px - kx
-                        if dy_ * dy_ + dx_ * dx_ < d2_ov_thr:
+                        d2 = dy_ * dy_ + dx_ * dx_
+                        if d2 < d2_ov_thr:
                             hit = True
                             break
+                        # Suppress Pass-2 peaks on the bright amber abdomen of the *same* isolated large bee
+                        # when connected continuously (no separating valley) to a strong dark-rim Pass-1 peak.
+                        if d2 < d2_saddle and sc_b >= 0.65 * (0.65 * sc) and b1_p > float(b1[ky, kx]) + 40.0:
+                            ov_k = float(resp_overlap[ky, kx])
+                            min_end = ov_k if ov_k < ov_p else ov_p
+                            seg_ok = True
+                            for t in (0.25, 0.50, 0.75):
+                                sy = int(round(ky + t * dy_))
+                                sx = int(round(kx + t * dx_))
+                                if float(resp_overlap[sy, sx]) < 0.60 * min_end or float(loc_std[sy, sx]) < 6.0:
+                                    seg_ok = False
+                                    break
+                            if seg_ok:
+                                hit = True
+                                break
                 if hit:
                     break
             if hit:
@@ -423,7 +458,10 @@ def _analyze_tile(
         proposals_meta.sort(key=lambda item: item[2], reverse=True)
         proposals_meta = proposals_meta[:_MAX_TILE_PROPOSALS]
 
-    fg_frac = float(np.mean((dog_m > 16.0) & tex_gate))
+    fg_mask = ((dog_m > 16.0) | ((np.abs(b_bg - b_fine) > 20.0) & (resp_overlap > 32.0))) & tex_gate
+    if cav_ok is not None:
+        fg_mask &= cav_ok
+    fg_frac = float(np.mean(fg_mask))
     if bee_px >= 32.0:
         box_px = min(float(min(nw, nh)) * 0.35, max(24.0, bee_px))
     elif len(p1_raw) >= 95:
@@ -550,7 +588,7 @@ def _populate_frame_spatial_context_and_build(
     cy = boxes[:, 5]
     raw_sc = boxes[:, 6]
     pts = boxes[:, 4:6]
-    r_i = np.maximum(0.012, 0.5 * ((x2 - x1) + (y2 - y1)))
+    r_i = np.maximum(0.006, 0.25 * ((x2 - x1) + (y2 - y1)))
 
     if n >= 2:
         sq_norm = np.sum(pts * pts, axis=1)
@@ -641,7 +679,7 @@ def _populate_frame_spatial_context_and_build(
 
 
 def _assign_overlap_tiers_boxes(candidates: List[BeeCandidate]) -> List[BeeCandidate]:
-    """Assign `overlap_tier` and `candidate_id` for external/Tier-2 boxes."""
+    """Assign `overlap_tier` (preserving `is_bee`, `caste`, `confidence`, `candidate_id`) over a candidate set."""
     n = len(candidates)
     if n == 0:
         return []
@@ -650,7 +688,7 @@ def _assign_overlap_tiers_boxes(candidates: List[BeeCandidate]) -> List[BeeCandi
     x2 = np.asarray([c.x2_norm for c in candidates], dtype=np.float32)
     y2 = np.asarray([c.y2_norm for c in candidates], dtype=np.float32)
     pts = np.asarray([[c.cx_norm, c.cy_norm] for c in candidates], dtype=np.float32)
-    r_i = np.maximum(0.012, 0.5 * ((x2 - x1) + (y2 - y1)))
+    r_i = np.maximum(0.006, 0.25 * ((x2 - x1) + (y2 - y1)))
 
     if n >= 2:
         sq_norm = np.sum(pts * pts, axis=1)
@@ -701,10 +739,10 @@ def _assign_overlap_tiers_boxes(candidates: List[BeeCandidate]) -> List[BeeCandi
                 cy_norm=cd.cy_norm,
                 confidence=cd.confidence,
                 caste=cd.caste,
-                is_bee=True,
+                is_bee=cd.is_bee,
                 overlap_tier=tier,
                 candidate_score=cd.candidate_score if cd.candidate_score > 0.0 else cd.confidence,
-                candidate_id=idx,
+                candidate_id=cd.candidate_id if cd.candidate_id is not None else idx,
             )
         )
     return out
@@ -1045,19 +1083,18 @@ def count_bees_in_frame(
         for cd, p_i in zip(proposals, probs_l)
     ]
 
-    # Sort descending by calibrated confidence while strictly preserving invariants:
-    # candidates == [c for c in candidate_predictions if c.is_bee]
-    # bee_count == len(candidates) == sum(1 for c in candidate_predictions if c.is_bee)
+    # Sort descending by calibrated confidence and recompute overlap_tier strictly over positive bees
+    # so rejected negative proposals never inflate overlap_tier / overlapping_bee_count.
     scored_all.sort(key=lambda c: c.confidence, reverse=True)
-    pos_cands = [c for c in scored_all if c.is_bee]
-    if len(pos_cands) > _MAX_POSITIVE_CANDIDATES:
-        pos_cands = pos_cands[:_MAX_POSITIVE_CANDIDATES]
-        neg_cands = [c for c in scored_all if not c.is_bee]
-        candidate_predictions = sorted(pos_cands + neg_cands, key=lambda c: c.confidence, reverse=True)
+    pos_cands = [c for c in scored_all if c.is_bee][:_MAX_POSITIVE_CANDIDATES]
+    neg_cands = [c for c in scored_all if not c.is_bee]
+    positive_bees = _assign_overlap_tiers_boxes(pos_cands) if pos_cands else []
+    if positive_bees and neg_cands:
+        candidate_predictions = sorted(positive_bees + neg_cands, key=lambda c: c.confidence, reverse=True)
+        positive_bees = [c for c in candidate_predictions if c.is_bee]
     else:
-        candidate_predictions = scored_all
+        candidate_predictions = list(positive_bees) if positive_bees else list(neg_cands)
 
-    positive_bees = [c for c in candidate_predictions if c.is_bee]
     pred_cnt = len(positive_bees)
     raw_cnt = len(candidate_predictions)
     ov_cnt = sum(1 for c in positive_bees if c.overlap_tier in ("overlapping", "clustered"))
