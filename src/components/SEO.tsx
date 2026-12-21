@@ -53,6 +53,13 @@ function buildTitle(title: string): string {
   const base = title
     .replace(/\s*[|·\u2014-]\s*BeeYield(?:\s*-\s*Your Partner in Pollination)?\s*$/i, "")
     .trim();
+  if (
+    !base ||
+    base.toLowerCase() === BRAND.toLowerCase() ||
+    /^BeeYield\s*[|·\u2014-]\s*Your Partner in Pollination$/i.test(base)
+  ) {
+    return `${BRAND} | ${TAGLINE}`;
+  }
   if (base.toLowerCase() === TAGLINE.toLowerCase()) {
     return `${TAGLINE} | ${BRAND}`;
   }

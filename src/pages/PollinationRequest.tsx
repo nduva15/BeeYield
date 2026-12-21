@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Calculator, Calendar, CheckCircle2, Loader2, MapPin, MessageCircle, Phone, Send, Sprout, TrendingUp } from "lucide-react";
 
 import { submitPollinationRequest, PollinationRequest as IPollinationRequest } from "@/services/contactService";
+import { getCountyPseoBySlug } from "@/data/pseo/countiesPseo";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
@@ -90,7 +91,8 @@ const PollinationRequest = () => {
 
   useEffect(() => {
     const cropParam = (searchParams.get("crop") || "").toLowerCase().trim();
-    const countyParam = (searchParams.get("county") || "").trim();
+    const normalizedCounty = (searchParams.get("county") || "").toLowerCase().trim();
+    const matchedCounty = getCountyPseoBySlug(normalizedCounty);
     const aliasMap: Record<string, string> = {
       mangoes: "mango",
       mango: "mango",
@@ -109,12 +111,9 @@ const PollinationRequest = () => {
     setFormData((prev) => ({
       ...prev,
       ...(cropParam && aliasMap[cropParam] ? { cropType: aliasMap[cropParam] } : {}),
-      ...(countyParam && !prev.location
+      ...(matchedCounty && !prev.location
         ? {
-            location: `${countyParam
-              .split("-")
-              .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-              .join(" ")} County, Kenya`,
+            location: `${matchedCounty.countyName} County, Kenya`,
           }
         : {}),
     }));
