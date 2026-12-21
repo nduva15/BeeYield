@@ -840,16 +840,16 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
             )
         )
 
-    # 4. Non-bee wooden hive walls, foliage mottling & hardware textures (comb_mask=None hard negatives)
+    # 4. Non-bee wooden hive walls, foliage mottling & smooth blank-comb shadows
     rng = np.random.default_rng(777)
     yy_l, xx_l = np.mgrid[0:360, 0:480]
-    # Wooden plank grain + knots
+    # Realistic directional wood plank grain (1D longitudinal streaks + plank seam)
     wood = np.zeros((360, 480, 3), dtype=np.uint8)
-    knot_d = np.hypot(xx_l - 150.0, yy_l - 120.0)
-    grain = 22.0 * np.sin(xx_l * 0.11 + 3.0 * np.sin(yy_l * 0.03)) + 16.0 * np.exp(-knot_d / 28.0) + rng.normal(0, 7, (360, 480))
+    grain = 14.0 * np.sin(yy_l * 0.08 + 0.4 * np.sin(xx_l * 0.015)) + rng.normal(0, 4, (360, 480))
     wood[:, :, 0] = np.clip(162 + grain, 35, 240).astype(np.uint8)
     wood[:, :, 1] = np.clip(122 + 0.8 * grain, 25, 210).astype(np.uint8)
     wood[:, :, 2] = np.clip(78 + 0.5 * grain, 15, 165).astype(np.uint8)
+    wood[178:183, :, :] = 48
     entries.append(
         _sample_from_rgb(
             "neg_wood_plank",
@@ -882,9 +882,9 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
         )
     )
 
-    # Irregular noisy wax + dark cavities (no bees)
+    # Smooth blank wax + dark cavity patch (no bee-sized spots)
     cav_wax = np.zeros((360, 480, 3), dtype=np.uint8)
-    w_noise = rng.normal(0.0, 16.0, size=(360, 480)) + 20.0 * np.sin(xx_l * 0.17) * np.sin(yy_l * 0.19)
+    w_noise = rng.normal(0.0, 6.0, size=(360, 480)) + 8.0 * np.sin(xx_l * 0.04) * np.cos(yy_l * 0.04)
     cav_wax[:, :, 0] = np.clip(182 + w_noise, 40, 240).astype(np.uint8)
     cav_wax[:, :, 1] = np.clip(128 + 0.75 * w_noise, 30, 200).astype(np.uint8)
     cav_wax[:, :, 2] = np.clip(50 + 0.4 * w_noise, 15, 110).astype(np.uint8)
@@ -903,12 +903,12 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
     )
 
     # 5. Real-proposal hard negatives (pass Stage A & B to emit y_cand=0 proposals for MLP):
-    # 5a) Wooden hive walls with grain, knots, seams & twigs (2 variants)
+    # 5a) Wooden hive walls with directional plank grain, seams & thin twigs (2 variants)
     for var_idx, seed_v in enumerate((701, 711)):
         rng_w = np.random.default_rng(seed_v)
         hh_w, ww_w = 480, 640
         yy_w, xx_w = np.mgrid[0:hh_w, 0:ww_w]
-        gr_w = 24.0 * np.sin(xx_w * (0.09 + 0.02 * var_idx) + 3.5 * np.sin(yy_w * 0.025)) + rng_w.normal(0, 8, (hh_w, ww_w))
+        gr_w = 12.0 * np.sin(yy_w * (0.07 + 0.02 * var_idx) + 0.5 * np.sin(xx_w * 0.015)) + rng_w.normal(0, 4, (hh_w, ww_w))
         w_rgb = np.zeros((hh_w, ww_w, 3), dtype=np.uint8)
         w_rgb[:, :, 0] = np.clip(164 + gr_w, 30, 240).astype(np.uint8)
         w_rgb[:, :, 1] = np.clip(124 + 0.8 * gr_w, 25, 210).astype(np.uint8)
@@ -916,11 +916,9 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
         w_img = Image.fromarray(w_rgb, mode="RGB")
         dw = ImageDraw.Draw(w_img)
         for y_s in (110, 260, 390):
-            dw.line([(0, y_s), (ww_w, y_s + 8)], fill=(45, 32, 18), width=4)
-        for kx, ky, kr in ((140, 180, 16), (420, 310, 20), (520, 95, 14)):
-            dw.ellipse([kx - kr, ky - kr // 2, kx + kr, ky + kr // 2], fill=(52, 34, 20), outline=(95, 70, 42))
-        for tx, ty in ((250, 200), (350, 140), (180, 340)):
-            dw.line([(tx, ty), (tx + 55, ty + 28)], fill=(65, 48, 28), width=5)
+            dw.line([(0, y_s), (ww_w, y_s + 5)], fill=(52, 36, 22), width=3)
+        for tx, ty in ((220, 190), (360, 140), (170, 340), (480, 290)):
+            dw.line([(tx, ty), (tx + 65, ty + 22)], fill=(65, 48, 28), width=4)
         entries.append(
             _sample_from_rgb(
                 f"neg_wood_wall_twigs_{var_idx}",
@@ -930,29 +928,30 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 np.asarray(w_img, dtype=np.uint8),
-                base_weight=1.45,
+                base_weight=1.35,
             )
         )
 
-    # 5b) Dark plastic bars with specular bokeh circles (2 variants)
-    for var_idx, seed_v in enumerate((702, 712)):
+    # 5b) Dark plastic bars with neutral specular bokeh circles (3 variants)
+    for var_idx, seed_v in enumerate((702, 712, 722)):
         rng_b = np.random.default_rng(seed_v)
         hh_b, ww_b = 640, 420
         yy_b, xx_b = np.mgrid[0:hh_b, 0:ww_b]
-        bg_b = 95 + 35 * np.sin(xx_b * 0.03) * np.cos(yy_b * 0.02) + rng_b.normal(0, 7, (hh_b, ww_b))
+        bg_b = 82 + 24 * np.sin(xx_b * 0.025) * np.cos(yy_b * 0.02) + rng_b.normal(0, 5, (hh_b, ww_b))
         b_rgb = np.stack(
-            [np.clip(bg_b * 0.95, 20, 220), np.clip(bg_b * 1.05, 20, 220), np.clip(bg_b * 0.80, 15, 200)], axis=2
+            [np.clip(bg_b * 0.92, 18, 210), np.clip(bg_b * 1.00, 18, 210), np.clip(bg_b * 0.96, 18, 210)], axis=2
         ).astype(np.uint8)
         b_img = Image.fromarray(b_rgb, mode="RGB")
         db = ImageDraw.Draw(b_img)
-        db.rectangle([0, 0, int(ww_b * 0.42), hh_b], fill=(32, 34, 38))
-        for _ in range(42):
-            bx = int(rng_b.integers(10, int(ww_b * 0.40)))
+        bar_w = int(ww_b * (0.40 + 0.06 * var_idx))
+        db.rectangle([0, 0, bar_w, hh_b], fill=(28, 30, 34))
+        for _ in range(48):
+            bx = int(rng_b.integers(8, max(20, bar_w - 8)))
             by = int(rng_b.integers(12, hh_b - 12))
-            br = int(rng_b.integers(4, 15))
-            v = int(rng_b.integers(145, 238))
-            db.ellipse([bx - br, by - br, bx + br, by + br], fill=(v, v, min(255, v + 6)))
-        db.rectangle([int(ww_b * 0.18), 0, int(ww_b * 0.21), hh_b], fill=(18, 19, 22))
+            br = int(rng_b.integers(3, 14))
+            v = int(rng_b.integers(130, 238))
+            db.ellipse([bx - br, by - br, bx + br, by + br], fill=(v, v, min(255, v + 8)))
+        db.rectangle([bar_w // 2 - 5, 0, bar_w // 2 + 5, hh_b], fill=(16, 18, 20))
         entries.append(
             _sample_from_rgb(
                 f"neg_plastic_bokeh_{var_idx}",
@@ -962,36 +961,38 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 np.asarray(b_img, dtype=np.uint8),
-                base_weight=1.55,
+                base_weight=2.0,
             )
         )
 
-    # 5c) UI dashboard screenshot-like grids, text strokes, cards & amber badges (2 variants)
-    for var_idx, seed_v in enumerate((703, 713)):
+    # 5c) Realistic light-mode UI dashboard screenshots (cards, dark text strokes, small badges; l_std/128 ~ 0.14..0.22)
+    for var_idx, seed_v in enumerate((703, 713, 723)):
         rng_u = np.random.default_rng(seed_v)
         hh_u, ww_u = 600, 1000
-        u_img = Image.new("RGB", (ww_u, hh_u), (244, 246, 250) if var_idx == 0 else (248, 249, 252))
+        u_img = Image.new("RGB", (ww_u, hh_u), (245, 247, 250))
         du = ImageDraw.Draw(u_img)
-        du.rectangle([0, 0, ww_u, 56], fill=(28, 36, 52))
-        for x in range(30, 620, 110):
-            du.rounded_rectangle([x, 16, x + 80, 38], radius=6, fill=(235, 175, 45))
+        # Light navigation bar & subtle divider (matching typical SaaS light-theme UI luma std)
+        du.rectangle([0, 0, ww_u, 48], fill=(235, 238, 244))
+        du.line([(0, 48), (ww_u, 48)], fill=(205, 212, 222), width=2)
+        for x in range(30, 620, 120):
+            du.rectangle([x, 18, x + 72, 28], fill=(55, 65, 81))
         for r_i in range(2):
             for c_i in range(3):
-                x0, y0 = 30 + c_i * 320, 80 + r_i * 245
+                x0, y0 = 30 + c_i * 320, 72 + r_i * 250
                 du.rounded_rectangle(
-                    [x0, y0, x0 + 295, y0 + 220], radius=10, fill=(255, 255, 255), outline=(215, 220, 228), width=2
+                    [x0, y0, x0 + 295, y0 + 226], radius=10, fill=(255, 255, 255), outline=(212, 218, 226), width=2
                 )
                 for k_i in range(6):
-                    tx = x0 + 18 + k_i * 28
-                    du.rectangle([tx, y0 + 20, tx + 20, y0 + 32], fill=(35, 42, 54))
-                du.rounded_rectangle([x0 + 18, y0 + 52, x0 + 95, y0 + 74], radius=8, fill=(242, 168, 34))
-                du.rounded_rectangle([x0 + 110, y0 + 52, x0 + 190, y0 + 74], radius=8, fill=(42, 165, 95))
-                for row_i in range(4):
-                    ry = y0 + 95 + row_i * 26
-                    for col_i in range(8):
-                        cx_u = x0 + 20 + col_i * 30
-                        cw_u = int(rng_u.integers(10, 24))
-                        du.rectangle([cx_u, ry, cx_u + cw_u, ry + 10], fill=(70, 78, 92))
+                    tx = x0 + 18 + k_i * 26
+                    du.rectangle([tx, y0 + 18, tx + 18, y0 + 28], fill=(30, 41, 59))
+                du.rounded_rectangle([x0 + 18, y0 + 46, x0 + 88, y0 + 66], radius=6, fill=(238, 172, 42))
+                du.rounded_rectangle([x0 + 102, y0 + 46, x0 + 172, y0 + 66], radius=6, fill=(52, 168, 102))
+                for row_i in range(5):
+                    ry = y0 + 84 + row_i * 25
+                    for col_i in range(9):
+                        cx_u = x0 + 18 + col_i * 28
+                        cw_u = int(rng_u.integers(8, 22))
+                        du.rectangle([cx_u, ry, cx_u + cw_u, ry + 8], fill=(64, 74, 90))
         entries.append(
             _sample_from_rgb(
                 f"neg_ui_dashboard_{var_idx}",
@@ -1001,17 +1002,17 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 np.asarray(u_img, dtype=np.uint8),
-                base_weight=1.65,
+                base_weight=2.2,
             )
         )
 
-    # 5d) Blank/glare comb edges + shadows (2 variants)
+    # 5d) Smooth blank/glare comb edges + wood bar shadows (2 variants)
     for var_idx, seed_v in enumerate((704, 714)):
         rng_g = np.random.default_rng(seed_v)
         hh_g, ww_g = 480, 640
         yy_g, xx_g = np.mgrid[0:hh_g, 0:ww_g]
-        glare = 90.0 * np.exp(-((xx_g - (160.0 + 140.0 * var_idx)) ** 2 / 14000.0 + (yy_g - 140.0) ** 2 / 9000.0))
-        g_noise = rng_g.normal(0, 14, (hh_g, ww_g)) + 16.0 * np.sin(xx_g * 0.17 + 0.5 * np.sin(yy_g * 0.11))
+        glare = 75.0 * np.exp(-((xx_g - (160.0 + 140.0 * var_idx)) ** 2 / 16000.0 + (yy_g - 150.0) ** 2 / 11000.0))
+        g_noise = rng_g.normal(0, 5, (hh_g, ww_g)) + 8.0 * np.sin(xx_g * 0.03) * np.cos(yy_g * 0.03)
         g_rgb = np.zeros((hh_g, ww_g, 3), dtype=np.uint8)
         g_rgb[:, :, 0] = np.clip(175 + glare + g_noise, 25, 255).astype(np.uint8)
         g_rgb[:, :, 1] = np.clip(125 + glare + 0.8 * g_noise, 20, 255).astype(np.uint8)
@@ -1030,7 +1031,7 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 np.asarray(g_img, dtype=np.uint8),
-                base_weight=1.45,
+                base_weight=1.35,
             )
         )
     return entries
