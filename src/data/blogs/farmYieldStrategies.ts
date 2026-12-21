@@ -131,7 +131,7 @@ Through [Precision Pollination](/precision-pollination) and managed [Pollination
 
 Since June 2026, BeeYield has operated a 21-unit live IoT fleet in Makueni alongside its proprietary software stack:
 
-- **Apisense VitalSensors (Apisense, Poland — Global Field Partner, June 2026):** 20 live probes running Apisense Biological Intelligence software track brood temperature (34–36 °C), humidity, VOC gas chemistry, acoustics, GPS, and motion alerts. Laboratory validation ([Stasiowska et al., *Sensors*, 2026](https://doi.org/10.3390/s26227162)) achieved up to 95% recognition and 85% spread prediction alongside ongoing 2026 Makueni field trials.
+- **Apisense VitalSensors (Apisense, Poland — Global Field Partner, June 2026):** 20 live probes running Apisense Biological Intelligence software track brood temperature (34–36 °C), humidity, VOC gas chemistry, acoustics, GPS, and motion alerts. Laboratory validation achieved up to 95% recognition and 85% spread prediction alongside ongoing 2026 Makueni field trials.
 - **BeeYield PLIP & Intelligent Hives Scales:** BeeYield's solar off-grid IP66 cellular station (LTE-M / NB-IoT with offline buffering) pairs with two under-hive load-cell scales from Intelligent Hives (Poland), tracking up to 150 kg at 0.1 kg precision with 25-hour Meikle weight detrending.
 - **BeeYield AI Screening Tools:** Technicians run **BeeVision v3.0 / BeeHealthAI + FrameSense v2**—calibrated to the **4.9 mm** comb cell size of East African *Apis mellifera scutellata*—for comb screening alongside **BeeSound Edge Acoustics v5.0** 10-second smartphone audio checks flagging queenless roaring or pre-swarm piping, integrated with BeeYield's **4-Modality Colony Fusion** dashboard.
 

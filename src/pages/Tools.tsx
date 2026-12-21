@@ -762,8 +762,7 @@ const Tools = () => {
                   <p className="text-sm text-neutral-600 leading-relaxed">
                     Worker bees cluster directly across the sensor enclosure under 38 °C Makueni
                     dryland heat. Apisense VOC/acoustic models reported up to 95% disease
-                    recognition in laboratory validation (Stasiowska et al.,{" "}
-                    <em>Sensors</em> 2026; doi:10.3390/s26227162) alongside active Makueni 2026
+                    recognition in laboratory validation alongside active Makueni 2026
                     field trials as a Tier 1 screening aid.
                   </p>
                 </figcaption>
@@ -1298,7 +1297,7 @@ const Tools = () => {
                 values: [
                   "Biocompatible in-hive VitalSensor mounted between brood frames",
                   "Continuous brood core temperature (34 to 36 °C), humidity, VOC/CO2/NOx air chemistry, and acoustics",
-                  "24/7 early Tier 1 risk warning (lab validation: Stasiowska et al., Sensors 2026) across 20 live Makueni hives",
+                  "24/7 early Tier 1 risk warning across 20 live Makueni hives",
                 ],
               },
               {
@@ -1361,7 +1360,7 @@ const Tools = () => {
                 values: [
                   "Apisense VitalSensor (VOC/thermal), BeeVision v3.0 / FrameSense v2, BeeSound Edge Acoustics v5.0 (Web v3.0)",
                   "Early VOC anomalies, brood temperature/humidity drift, frame photo indicators, and acoustic stress harmonics",
-                  "Triggers prioritized inspection alerts (Stasiowska et al., Sensors 2026 lab validation + Makueni 2026 field trials); never initiates chemical treatment or hive destruction alone",
+                  "Triggers prioritized inspection alerts (lab validation + Makueni 2026 field trials); never initiates chemical treatment or hive destruction alone",
                 ],
               },
               {
@@ -1447,9 +1446,8 @@ const Tools = () => {
                     </th>
                     <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
                       <strong className="text-neutral-900">Apisense VitalSensor</strong> (brood core
-                      34–36 °C, humidity, VOC/gas chemistry; Stasiowska et al.,{" "}
-                      <em>Sensors</em> 2026 lab validation up to 95% recognition / 85% spread
-                      prediction + 2026 Makueni trials) paired with{" "}
+                      34–36 °C, humidity, VOC/gas chemistry; up to 95% recognition / 85% spread
+                      prediction in lab validation + 2026 Makueni trials) paired with{" "}
                       <strong className="text-neutral-900">BeeVision v3.0 / FrameSense v2</strong>{" "}
                       (3-pass 4.9 mm <em>A. m. scutellata</em> comb scoring).
                     </td>

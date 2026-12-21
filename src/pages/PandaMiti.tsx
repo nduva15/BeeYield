@@ -182,7 +182,7 @@ const TECH_AND_IDEA_MODULES = [
     tag: "In-Hive Partnership • Apisense (Poland)",
     title: "21 Live IoT Units (20 Apisense + 1 PLIP)",
     description:
-      "BeeYield does not build in-hive hardware; through our June 2026 Global Field Partner agreement with Apisense, 20 biocompatible VitalSensor units monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction in Stasiowska et al., Sensors 2026 lab validation, now field-validated in Makueni), showing in real time how shaded corridors protect colonies.",
+      "BeeYield does not build in-hive hardware; through our June 2026 Global Field Partner agreement with Apisense, 20 biocompatible VitalSensor units monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction in lab validation, now field-validated in Makueni), showing in real time how shaded corridors protect colonies.",
     icon: Radio,
     linkTo: "/diseases",
     linkLabel: "Explore Colony Health",

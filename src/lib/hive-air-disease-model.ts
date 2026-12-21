@@ -299,7 +299,7 @@ export function evaluateHiveAirDiseases(
 
   return {
     evaluatedAt: new Date().toISOString(),
-    scientificReference: "Stasiowska et al., Sensors 2026 (DOI: 10.3390/s26227162) — Apisense Hive-Air Bio-Telemetry",
+    scientificReference: "Apisense Hive-Air Bio-Telemetry Screening Model",
     latestFeatures: latest,
     dailySeries,
     chalkbrood: {

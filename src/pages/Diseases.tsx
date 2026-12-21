@@ -403,7 +403,7 @@ const Diseases = () => {
     const advantageTable = [
         {
             feature: "VitalSensor Bio-Signals",
-            technology: "Monitors pheromone-related hive signals (VOCs, CO₂, NOx) and bioacoustics to screen for early signs of Foulbrood, Varroa, and Nosema—reporting up to 95% recognition accuracy in laboratory validation (Stasiowska et al., Sensors 2026; doi:10.3390/s26227162), alongside active Makueni 2026 field trials.",
+            technology: "Monitors pheromone-related hive signals (VOCs, CO₂, NOx) and bioacoustics to screen for early signs of Foulbrood, Varroa, and Nosema—reporting up to 95% recognition accuracy in laboratory validation, alongside active Makueni 2026 field trials.",
             benefit: "Helps field crews prioritize inspections so only strong, Tier 2-verified colonies are deployed to partner farms.",
             icon: <Wifi className="h-5 w-5" />,
         },
@@ -415,7 +415,7 @@ const Diseases = () => {
         },
         {
             feature: "Disease Spread Prediction",
-            technology: "Ceba AI models pathogen spread risk across apiaries (up to 85% accuracy in Stasiowska et al., Sensors 2026 laboratory validation) before symptoms become visible.",
+            technology: "Ceba AI models pathogen spread risk across apiaries (up to 85% accuracy in laboratory validation) before symptoms become visible.",
             benefit: "Protects the overall pollination workforce; flagged hives undergo COLOSS physical confirmation and targeted IPM before impacting neighboring colonies.",
             icon: <BarChart3 className="h-5 w-5" />,
         },
@@ -497,7 +497,7 @@ const Diseases = () => {
         },
         {
             question: "How accurate is BeeYield in detecting bee diseases and predicting spread?",
-            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI acts as a Tier 1 non-invasive screening aid for Foulbrood, Nosema, and Varroa risk patterns. Published laboratory validation (Stasiowska et al., Sensors 2026; doi:10.3390/s26227162) reported up to 95% accuracy in disease recognition and up to 85% accuracy in spread prediction; BeeYield conducts ongoing Makueni 2026 field trials and requires Tier 2 COLOSS BEEBOOK physical confirmation (such as a 300-bee alcohol/soap wash) before treatment."
+            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI acts as a Tier 1 non-invasive screening aid for Foulbrood, Nosema, and Varroa risk patterns. Published laboratory validation reported up to 95% accuracy in disease recognition and up to 85% accuracy in spread prediction; BeeYield conducts ongoing Makueni 2026 field trials and requires Tier 2 COLOSS BEEBOOK physical confirmation (such as a 300-bee alcohol/soap wash) before treatment."
         },
         {
             question: "How does BeeYield Colony Health Intelligence benefit precision pollination?",
@@ -1083,7 +1083,7 @@ const Diseases = () => {
                                         95%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
-                                        disease recognition (Stasiowska et al., <em>Sensors</em> 2026; Makueni 2026 field trials ongoing)
+                                        disease recognition (Makueni 2026 field trials ongoing)
                                     </p>
                                 </div>
                                 <div className="bg-white p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
@@ -1094,7 +1094,7 @@ const Diseases = () => {
                                         85%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
-                                        spread prediction (Stasiowska et al., <em>Sensors</em> 2026; Tier 1 screening aid)
+                                        spread prediction (Tier 1 screening aid)
                                     </p>
                                 </div>
                             </div>
@@ -1218,7 +1218,7 @@ const Diseases = () => {
                                     In-Hive Gas, Thermal &amp; Weight Telemetry (VitalSensor + PLIP)
                                 </h3>
                                 <p className="text-sm text-neutral-700 leading-relaxed">
-                                    <strong className="text-neutral-900">20 Apisense VitalSensors</strong> track hive VOC/gas profiles, <strong className="text-neutral-900">34–36 °C brood temperature</strong>, humidity, acoustics, and GPS/theft alerts, paired with BeeYield&apos;s <strong className="text-neutral-900">PLIP solar IP66 cellular station</strong> (LTE-M/NB-IoT with offline buffering) and <strong className="text-neutral-900">2 Intelligent Hives</strong> load-cell scales (up to 150 kg at 0.1 kg precision, 25-hr Meikle detrending). Lab validation (Stasiowska et al., <em>Sensors</em> 2026) reported up to 95% recognition and 85% spread prediction, complemented by BeeYield&apos;s ongoing 2026 Makueni field trials.
+                                    <strong className="text-neutral-900">20 Apisense VitalSensors</strong> track hive VOC/gas profiles, <strong className="text-neutral-900">34–36 °C brood temperature</strong>, humidity, acoustics, and GPS/theft alerts, paired with BeeYield&apos;s <strong className="text-neutral-900">PLIP solar IP66 cellular station</strong> (LTE-M/NB-IoT with offline buffering) and <strong className="text-neutral-900">2 Intelligent Hives</strong> load-cell scales (up to 150 kg at 0.1 kg precision, 25-hr Meikle detrending). Lab validation reported up to 95% recognition and 85% spread prediction, complemented by BeeYield&apos;s ongoing 2026 Makueni field trials.
                                 </p>
                             </div>
                             <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
@@ -1491,7 +1491,7 @@ const Diseases = () => {
                                 <span className="text-beeyield-green">Makueni field trials:</span>
                             </h2>
                             <p className="text-xs text-neutral-500 mt-3 leading-relaxed">
-                                Peer-reviewed laboratory benchmarks (Stasiowska et al., <em>Sensors</em> 2026; doi:10.3390/s26227162), paired with BeeYield&apos;s ongoing 2026 Makueni field trials and mandatory Tier 2 COLOSS physical confirmation.
+                                Laboratory benchmarks paired with BeeYield&apos;s ongoing 2026 Makueni field trials and mandatory Tier 2 COLOSS physical confirmation.
                             </p>
                         </div>
                         <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-10 border-t md:border-t-0 md:border-l border-neutral-200 pt-10 md:pt-0 md:pl-12">
@@ -1499,7 +1499,7 @@ const Diseases = () => {
                                 <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>
                                 <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
                                 <h4 className="text-lg font-bold text-neutral-900 mb-2">Disease recognition in laboratory validation</h4>
-                                <p className="text-neutral-600 text-sm leading-relaxed">Early Tier 1 screening of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records (Stasiowska et al., <em>Sensors</em> 2026).</p>
+                                <p className="text-neutral-600 text-sm leading-relaxed">Early Tier 1 screening of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records.</p>
                             </div>
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>

@@ -177,7 +177,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     summary:
       "Through BeeYield's official June 2026 partnership with Apisense (Poland), 20 biocompatible in-hive Apisense VitalSensor IoT devices are operating continuously inside working African honey bee colonies across Makueni County.",
     telemetryInsight:
-      "Up to 95% disease recognition and 85% spread prediction in laboratory validation (Stasiowska et al., Sensors 2026, DOI: 10.3390/s26227162) for Foulbrood, Nosema, and Varroa stress, now field-validated in Makueni with zero disruption to comb building.",
+      "Up to 95% disease recognition and 85% spread prediction in laboratory validation for Foulbrood, Nosema, and Varroa stress, now field-validated in Makueni with zero disruption to comb building.",
     highlights: [
       "BeeYield does not build in-hive hardware. In-hive sensing is delivered via Apisense",
       "Validated in both modern Langstroth hives and traditional Kenyan log hives",

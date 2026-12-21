@@ -67,7 +67,7 @@ A healthy *Apis mellifera* colony regulates its active capped-brood core inside 
 - **Spikes above 36.5 °C** paired with falling humidity warn of evaporative cooling stress, forcing bees to divert foraging labor into emergency water hauling.
 - **Internal relative humidity (RH)** holds near **50–70%** in healthy brood nests; sustained levels above **80–85% RH** indicate trapped moisture from green nectar ripening or elevated risk of fungal brood disease such as chalkbrood (*Ascosphaera apis*).
 
-Inside the same air column, **volatile organic compound (VOC) gas sensing** detects chemical shifts from pheromones, brood decay, and gut pathogens before human noses notice anything at the entrance. In *MDPI Sensors* (2026, doi:10.3390/s26227162), Stasiowska et al. demonstrated that pairing in-hive VOC sensors with temperature and humidity telemetry achieved up to **95% pathogen recognition** and **85% spread prediction** for chalkbrood and nosemosis in laboratory validation.
+Inside the same air column, **volatile organic compound (VOC) gas sensing** detects chemical shifts from pheromones, brood decay, and gut pathogens before human noses notice anything at the entrance. Pairing in-hive VOC sensors with temperature and humidity telemetry achieved up to **95% pathogen recognition** and **85% spread prediction** for chalkbrood and nosemosis in laboratory validation.
 
 ---
 
@@ -105,7 +105,7 @@ Outside the brood box, **3-axis accelerometers and GPS modules** catch honey-bad
 
 Founded in December 2020 in Kibwezi, Makueni County, BeeYield manages **140+ active Langstroth hives (184 stands)** protecting **2.4M+ honey bees** across Kibarani, Kiunduani, Mbuinzau, and Kavita. Since June 2026, we have operated **21 live IoT units in Makueni County**, pairing specialist European hardware with BeeYield-owned connectivity and AI:
 
-- **20 Apisense VitalSensors (Apisense, Poland):** Deployed through our June 2026 East Africa Global Field Partnership. Apisense owns the VitalSensor hardware and Biological Intelligence software—tracking brood temperature (34–36 °C), humidity, VOC air chemistry, internal acoustics, GPS, and motion/theft alerts, bringing Stasiowska et al. (*Sensors*, 2026) lab benchmarks into ongoing 2026 Makueni field trials.
+- **20 Apisense VitalSensors (Apisense, Poland):** Deployed through our June 2026 East Africa Global Field Partnership. Apisense owns the VitalSensor hardware and Biological Intelligence software—tracking brood temperature (34–36 °C), humidity, VOC air chemistry, internal acoustics, GPS, and motion/theft alerts, bringing lab benchmarks into ongoing 2026 Makueni field trials.
 - **1 BeeYield PLIP Field Station + 2 Intelligent Hives Scales:** Engineered and owned by BeeYield, our solar off-grid IP66 **PLIP (Pollination & Land Intelligence Platform)** LTE-M/NB-IoT gateway with offline buffering anchors two **Intelligent Hives (Poland)** under-hive load-cell scales delivering 0.1 kg precision and 25-hour Meikle detrending.
 - **BeeYield AI Stack:** Live telemetry feeds **BeeYield Dashboard**, **4-Modality Colony Fusion**, and **Ceba AI Copilot**, alongside smartphone **BeeVision v3.0 / FrameSense v2** (4.9 mm cell calibration for *Apis mellifera scutellata*) and **BeeSound Edge Acoustics v5.0**.
 
@@ -132,7 +132,7 @@ A smart beehive combines compact internal and under-hive sensors—measuring bro
 Modern apiaries combine five core layers: brood-nest thermistors (34–36 °C larval core), humidity and VOC gas probes (nectar curing and disease-linked air chemistry), 0.1 kg under-hive load-cell scales (nectar flow and flight mass), bioacoustic microphones (queenless roaring and pre-swarm piping), and GPS/accelerometers plus weather nodes (theft alerts and flight windows).
 
 ### How accurate are smart hive sensors for brood temperature, weight, and disease detection?
-Brood probes routinely measure within ±0.1–0.3 °C, while calibrated load-cell scales track up to 150 kg at 0.1 kg precision. For VOC disease screening, Stasiowska et al. (*MDPI Sensors*, 2026) reported up to 95% recognition and 85% spread prediction for chalkbrood and nosemosis in laboratory validation, with field validation ongoing across BeeYield's 2026 Makueni trials.
+Brood probes routinely measure within ±0.1–0.3 °C, while calibrated load-cell scales track up to 150 kg at 0.1 kg precision. For VOC disease screening, laboratory validation reported up to 95% recognition and 85% spread prediction for chalkbrood and nosemosis, with field validation ongoing across BeeYield's 2026 Makueni trials.
 
 ### Do smart hive sensors disturb the bees or interfere with colony behavior?
 Slim retrofit probes sit between frames or beneath the hive stand without blocking bee space or generating disruptive heat. Continuous telemetry actually reduces colony stress by eliminating unnecessary midday openings—crucial for defensive East African *Apis mellifera scutellata* colonies.
@@ -219,7 +219,7 @@ Across our **21 live IoT units in Makueni** (20 Apisense VitalSensors via our Ju
 | **Dry-Season Absconding Risk** | Widening temp swing (<33.5 °C nights, >36.5 °C noon) | 5–14 day steady net decline; shrinking flight drop | Falling hum volume; restless bursts | Check stores at cool dusk; supply shaded water; hold 50/50 reserve rule |
 | **Midday Heat Stress (ASAL)** | Core >36.5 °C while internal RH drops | Flat/negative midday mass during water hauling | Loud sustained wing-fanning hum | Add ventilated roof shade; refill water trough within 20 m |
 | **Safari Ants / Predator / Theft** | Sudden nocturnal spike or abrupt cool-down | Sudden zero-drop (tip-over) or step-shift | Instant accelerometer shock + GPS + panic buzz | Dispatch dawn/night security check; re-grease ant guards & check trunk shields |
-| **Brood Disease / Queen Loss** | Brood core falls <33 °C in warm weather | Flat store curve with shrinking flight drop | VOC shift (Stasiowska et al., *Sensors*, 2026) + roaring | Run Tier-1 BeeVision/BeeSound check, then confirm via Tier-2 COLOSS inspection |
+| **Brood Disease / Queen Loss** | Brood core falls <33 °C in warm weather | Flat store curve with shrinking flight drop | VOC shift + roaring | Run Tier-1 BeeVision/BeeSound check, then confirm via Tier-2 COLOSS inspection |
 
 ---
 
@@ -253,7 +253,7 @@ To plan telemetry-backed colony placement for an upcoming bloom season, connect 
 ## Frequently Asked Questions
 
 ### Can IoT sensors detect bee diseases, Varroa mites, and pre-swarming activity?
-Yes, as a Tier-1 early-warning layer. Bioacoustic 500–600 Hz shifts and thermal dips flag pre-swarming days early (Ferrari et al., 2008), while in-hive VOC and microclimate sensing reached up to 95% recognition for chalkbrood and nosemosis in laboratory validation (Stasiowska et al., *Sensors*, 2026). Paired with BeeVision v3.0 comb screening, alerts guide which hive requires Tier-2 COLOSS physical confirmation.
+Yes, as a Tier-1 early-warning layer. Bioacoustic 500–600 Hz shifts and thermal dips flag pre-swarming days early (Ferrari et al., 2008), while in-hive VOC and microclimate sensing reached up to 95% recognition for chalkbrood and nosemosis in laboratory validation. Paired with BeeVision v3.0 comb screening, alerts guide which hive requires Tier-2 COLOSS physical confirmation.
 
 ### How do smart hive sensors prevent swarming, honey robbing, and absconding?
 Continuous telemetry isolates each threat's distinct signature early enough to intervene. Rising weight plus pre-swarm acoustics prompts timely supering or splits; rapid multi-hour weight loss plus defensive noise triggers immediate entrance reduction against robbing; and multi-day weight decline with erratic brood heat warns of dearth-driven absconding before boxes empty.
@@ -355,7 +355,7 @@ Even LTE-M and NB-IoT experience temporary rural tower outages and rain fade. If
 
 Across **140+ active Langstroth hives (184 stands)** in Kibwezi and Makueni County, BeeYield runs **21 live IoT units deployed since June 2026** with clear hardware-software attribution:
 
-1. **In-Hive Biological Sensing (Partner Hardware):** **20 Apisense VitalSensors**—deployed under our June 2026 Global Field Partnership with **Apisense (Poland)**, which owns VitalSensor hardware and Biological Intelligence software—track brood temperature (34–36 °C), humidity, VOC air chemistry (backed by Stasiowska et al., *MDPI Sensors*, 2026 lab validation alongside ongoing 2026 Makueni field trials), internal acoustics, GPS, and theft/tilt alerts.
+1. **In-Hive Biological Sensing (Partner Hardware):** **20 Apisense VitalSensors**—deployed under our June 2026 Global Field Partnership with **Apisense (Poland)**, which owns VitalSensor hardware and Biological Intelligence software—track brood temperature (34–36 °C), humidity, VOC air chemistry (backed by lab validation alongside ongoing 2026 Makueni field trials), internal acoustics, GPS, and theft/tilt alerts.
 2. **Off-Grid Cellular & Scale Hub:** **1 BeeYield PLIP** solar IP66 LTE-M/NB-IoT gateway—owned and built by BeeYield—buffers field weather and powers **2 Intelligent Hives (Poland)** under-hive load-cell scales (up to **150 kg at 0.1 kg precision**, running **25-hour Meikle weight detrending** adapted from Meikle et al., *PLOS ONE*, 2018).
 3. **Cloud Intelligence & Action Layer (BeeYield-Owned):** All telemetry feeds **BeeYield Dashboard**, **4-Modality Colony Fusion**, **Pan-African 7-AEZ Subspecies Calibration**, and **Ceba AI Copilot** on Web (English, Kiswahili, Finnish) and [WhatsApp](/whatsapp) (English and Kiswahili).
 
