@@ -164,7 +164,7 @@ const MIME = {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml',
     '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff',
 };
-const GLOBAL_DEADLINE_MS = 5 * 60 * 1000;
+const GLOBAL_DEADLINE_MS = 8 * 60 * 1000;
 const LAUNCH_TIMEOUT_MS = 30000;
 const STRICT = process.env.PRERENDER_STRICT === '1' || process.argv.includes('--strict');
 
@@ -276,15 +276,25 @@ async function main() {
     }
 
     // Always serve the original SPA shell, even after pages are written.
+    // Cache static assets in memory so parallel tabs don't re-read dist/ from disk 66x.
+    const fileCache = new Map();
     const server = http.createServer(async (req, res) => {
         const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
         const file = path.join(DIST, urlPath);
         try {
             if (!file.startsWith(DIST)) throw new Error('outside dist');
-            const stat = await fs.stat(file);
-            if (!stat.isFile()) throw new Error('not a file');
-            res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-            res.end(await fs.readFile(file));
+            let cached = fileCache.get(file);
+            if (!cached) {
+                const stat = await fs.stat(file);
+                if (!stat.isFile()) throw new Error('not a file');
+                cached = {
+                    contentType: MIME[path.extname(file)] || 'application/octet-stream',
+                    body: await fs.readFile(file),
+                };
+                fileCache.set(file, cached);
+            }
+            res.writeHead(200, { 'Content-Type': cached.contentType });
+            res.end(cached.body);
         } catch {
             res.writeHead(200, { 'Content-Type': 'text/html' });
             res.end(shell);
@@ -299,23 +309,36 @@ async function main() {
         browser = await launchBrowser(puppeteer);
 
         const routes = await resolveAllRoutes();
-        const concurrency = Math.max(1, Math.min(8, Number(process.env.PRERENDER_CONCURRENCY) || 4));
+        const concurrency = Math.max(1, Math.min(6, Number(process.env.PRERENDER_CONCURRENCY) || 3));
+        const BLOCKED_RESOURCE_TYPES = new Set(['image', 'media', 'font']);
         let nextIdx = 0;
         let ok = 0;
+        const failedRoutes = [];
 
-        async function prerenderRoute(route) {
+        async function createWorkerPage() {
             const page = await browser.newPage();
-            try {
-                await page.setRequestInterception(true);
-                page.on('request', (req) => {
+            await page.setRequestInterception(true);
+            page.on('request', (req) => {
+                try {
                     const url = req.url();
-                    if (url.startsWith(base) || url.startsWith('data:') || url.startsWith('blob:')) {
-                        req.continue();
+                    const type = req.resourceType();
+                    if (
+                        (url.startsWith(base) || url.startsWith('data:') || url.startsWith('blob:')) &&
+                        !BLOCKED_RESOURCE_TYPES.has(type)
+                    ) {
+                        req.continue().catch(() => {});
                     } else {
-                        req.abort('blockedbyclient');
+                        req.abort('blockedbyclient').catch(() => {});
                     }
-                });
-                await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 20000 });
+                } catch {
+                    // Request already handled
+                }
+            });
+            return page;
+        }
+
+        async function prerenderWithPage(page, route) {
+            await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 20000 });
                 // Wait until the splash is gone, SEO tags are updated, and the app has rendered real content.
                 await page.waitForFunction(
                     () =>
@@ -425,21 +448,48 @@ async function main() {
                 await fs.writeFile(out, html);
                 ok++;
                 console.log(`[prerender] ${route} (${(html.length / 1024).toFixed(1)}KB)`);
-            } catch (e) {
-                console.warn(`[prerender] skipped ${route}: ${e.message}`);
-            } finally {
-                await page.close().catch(() => { });
-            }
         }
 
-        async function worker() {
+        // Create worker tabs sequentially to avoid concurrent CDP target creation races on Windows.
+        const workerCount = Math.min(concurrency, routes.length);
+        const workerPages = [];
+        for (let i = 0; i < workerCount; i++) {
+            workerPages.push(await createWorkerPage());
+        }
+
+        async function worker(workerIndex) {
+            let page = workerPages[workerIndex];
             while (nextIdx < routes.length) {
                 const route = routes[nextIdx++];
-                await prerenderRoute(route);
+                try {
+                    await prerenderWithPage(page, route);
+                } catch (e) {
+                    console.warn(`[prerender] retry queued ${route}: ${e.message}`);
+                    failedRoutes.push(route);
+                    await page.close().catch(() => {});
+                    page = await createWorkerPage();
+                    workerPages[workerIndex] = page;
+                }
             }
         }
 
-        await Promise.all(Array.from({ length: Math.min(concurrency, routes.length) }, () => worker()));
+        await Promise.all(workerPages.map((_, idx) => worker(idx)));
+
+        // Single clean sequential retry pass for any transient failure.
+        if (failedRoutes.length > 0) {
+            const retryPage = workerPages[0] || (await createWorkerPage());
+            for (const route of failedRoutes) {
+                try {
+                    await prerenderWithPage(retryPage, route);
+                } catch (e) {
+                    console.warn(`[prerender] skipped ${route}: ${e.message}`);
+                }
+            }
+        }
+
+        for (const p of workerPages) {
+            await p.close().catch(() => {});
+        }
         console.log(`[prerender] done: ${ok}/${routes.length} routes`);
         if (STRICT && ok < routes.length) {
             console.error(`[prerender] STRICT mode failed: only ${ok}/${routes.length} routes prerendered.`);
