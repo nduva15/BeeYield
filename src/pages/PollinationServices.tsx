@@ -71,15 +71,15 @@ const PollinationServices = () => {
             <SEO
                 title={
                     isServicesPage
-                        ? "Commercial Precision Pollination Services"
+                        ? "Precision Pollination Services Kenya"
                         : "Your Partner in Pollination"
                 }
                 description={
                     isServicesPage
-                        ? "BeeYield, your partner in pollination in Kenya: 140+ graded hives, 21 live IoT sensors, and 9 to 18% observed yield lift across 105+ farm acres."
-                        : "BeeYield, your partner in pollination: sensor-verified precision pollination (9 to 18% yield lift), 24/7 IoT & Ceba AI, and QR raw honey."
+                        ? "Precision pollination services in Kenya for farm yield improvement strategies: 140+ graded hives, 21 live IoT sensors, and 9–18% observed yield lift."
+                        : "BeeYield, your partner in pollination: sensor-verified precision pollination (9–18% yield lift), farm yield improvement strategies, 24/7 IoT & Ceba AI."
                 }
-                keywords="precision pollination Kenya, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
+                keywords="precision pollination services Kenya, farm yield improvement strategies, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
                 url={isServicesPage ? "/pollination-services" : "/"}
                 image="/og-image.png"
                 modifiedTime="2026-12-21"
@@ -1175,6 +1175,130 @@ const PollinationServices = () => {
                             },
                         ]}
                     />
+                </div>
+            </section>
+
+            {/* ── 8B. FARM YIELD IMPROVEMENT STRATEGIES ── */}
+            <section id="farm-yield-strategies" className="py-16 sm:py-24 bg-[#F9F7F2] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-10">
+                    <div className="max-w-3xl space-y-3">
+                        <Badge className="bg-[#1B9157]/10 text-[#1B9157] border border-[#1B9157]/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider rounded-full">
+                            Integrated Agronomy Playbook
+                        </Badge>
+                        <h2 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
+                            Farm Yield Improvement Strategies:{" "}
+                            <span className="text-[#1B9157]">Integrating Precision Pollination</span>
+                        </h2>
+                        <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                            Soil fertility and water alone cannot maximize fruit set when flowering goes under-pollinated. Across 105+ pollinated acres in Kenya, high-performing orchards combine four coordinated farm yield improvement strategies backed by BeeYield&rsquo;s live sensor fleet and field agronomy.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <article className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center shrink-0">
+                                        <CloudSun className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-500/10 border border-amber-200 px-2.5 py-1 rounded-full">
+                                        01 · Water &amp; Bloom Sync
+                                    </span>
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
+                                    Drip Irrigation &amp; Bloom Phenology
+                                </h3>
+                                <p className="text-sm text-neutral-600 leading-relaxed">
+                                    Coordinate drip irrigation pulses with flowering onset so graded colonies arrive precisely at 10–20% bloom across Apple &amp; Ngowe mangoes, avocados, citrus, sunflowers, macadamia, beans, vegetables, and maize–legume intercrops. BeeYield&rsquo;s solar IP66 PLIP station tracks microclimate and hourly flight windows so peak nectar production aligns with peak bee foraging.
+                                </p>
+                            </div>
+                            <Link
+                                to="/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#1B9157] hover:text-[#147043] transition-colors"
+                            >
+                                <span>Read: Pairing Drip Irrigation &amp; Bloom Phenology</span>
+                                <ArrowRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                        </article>
+
+                        <article className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center shrink-0">
+                                        <CheckCircle2 className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-[#1B9157] bg-[#1B9157]/10 border border-[#1B9157]/20 px-2.5 py-1 rounded-full">
+                                        02 · 9–18% Observed Yield Lift
+                                    </span>
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
+                                    Verified Frames-Per-Acre Precision Pollination
+                                </h3>
+                                <p className="text-sm text-neutral-600 leading-relaxed">
+                                    Replace guesswork box rentals with graded active frames per acre drawn from 140+ managed Langstroth hives (184 total Kibwezi stands, protecting 2.4M+ honey bees). Because one strong 16-frame hive delivers ~30% more foraging force than two weak 8-frame hives (Farrar 1937; Delaplane &amp; Mayer 2000), partner-farm observational records show 9–18% higher yields and more uniform fruit set.
+                                </p>
+                            </div>
+                            <Link
+                                to="/blogs/how-precision-pollination-boosts-farm-yields"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#1B9157] hover:text-[#147043] transition-colors"
+                            >
+                                <span>Read: How Precision Pollination Boosts Farm Yields</span>
+                                <ArrowRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                        </article>
+
+                        <article className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center shrink-0">
+                                        <ShieldCheck className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-500/10 border border-amber-200 px-2.5 py-1 rounded-full">
+                                        03 · 24/7 Colony Protection
+                                    </span>
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
+                                    Pollinator-Safe IPM &amp; Colony Health AI
+                                </h3>
+                                <p className="text-sm text-neutral-600 leading-relaxed">
+                                    Protect bloom-time pollination against Kenya&rsquo;s 27.2% seasonal colony loss (icipe 2023/24) through 100% synthetic-miticide-free organic IPM and 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station with 2 Intelligent Hives 0.1 kg load-cell scales). Tier 1 screening via BeeVision v3.0 / FrameSense v2, BeeSound Edge Acoustics v5.0, and Ceba AI (EN/SW/FI web; EN/SW WhatsApp) flags stress early to guide Tier 2 COLOSS BEEBOOK physical diagnostics and rapid colony swaps.
+                                </p>
+                            </div>
+                            <Link
+                                to="/blogs/farm-yield-improvement-strategies-kenya-precision-pollination"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#1B9157] hover:text-[#147043] transition-colors"
+                            >
+                                <span>Read: Farm Yield Improvement Strategies in Kenya</span>
+                                <ArrowRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                        </article>
+
+                        <article className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-5">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center shrink-0">
+                                        <TreePine className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-[#1B9157] bg-[#1B9157]/10 border border-[#1B9157]/20 px-2.5 py-1 rounded-full">
+                                        04 · Up to 6 °C Cooling
+                                    </span>
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
+                                    Project Panda Miti Agroforestry Microclimate Cooling
+                                </h3>
+                                <p className="text-sm text-neutral-600 leading-relaxed">
+                                    Buffer semi-arid orchards from extreme heat with native drought-hardy bee-forage trees (Acacia, Mukau, Moringa)—2,500+ trees planted toward our 45,000-tree goal—cooling farm microclimates by up to 6 °C (~3.0 tonnes CO₂/yr sapling estimate). Paired with our 50/50 Ethical Harvest Rule (&ldquo;the bees always eat first&rdquo;), shaded forage corridors sustain resilient colonies between crop blooms.
+                                </p>
+                            </div>
+                            <Link
+                                to="/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#1B9157] hover:text-[#147043] transition-colors"
+                            >
+                                <span>Read: Climate-Smart Forage Trees &amp; Microclimate Cooling</span>
+                                <ArrowRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                        </article>
+                    </div>
                 </div>
             </section>
 

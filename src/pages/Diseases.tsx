@@ -538,9 +538,9 @@ const Diseases = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO
-                title="Bee Diseases, Varroa & Early Health AI"
-                description="BeeYield, your partner in pollination: spot Varroa, Foulbrood, Chalkbrood, Nosema & hive pests early with Apisense sensors, BeeVision AI & IPM."
-                keywords="bee diseases Kenya, Varroa mite detection, foulbrood treatment, chalkbrood Nosema hive air, BeeVision v3.0, BeeHealthAI, FrameSense v2, BeeSound v5.0, Apisense VitalSensor, protecting honey bees Africa, BeeYield"
+                title="Bee Disease Monitoring AI & Varroa Detection"
+                description="Bee disease monitoring AI by BeeYield: detect Varroa, Foulbrood, Chalkbrood & Nosema early with BeeVision v3.0, BeeSound acoustics, VitalSensor & organic IPM."
+                keywords="bee disease monitoring AI, AI bee health detection, BeeVision v3.0, BeeSound acoustics, Varroa mite AI detection Kenya, organic bee disease prevention, FrameSense v2, Apisense VitalSensor, foulbrood treatment, chalkbrood Nosema hive air, BeeHealthAI, protecting honey bees Africa, BeeYield"
                 url="/diseases"
                 modifiedTime="2026-12-21"
                 image="/images/diseases/hive-inspection-1.png"
@@ -1219,6 +1219,240 @@ const Diseases = () => {
                                 </figcaption>
                             </figure>
                         </motion.div>
+                    </div>
+                </div>
+            </section>
+
+            {/* BEE DISEASE MONITORING AI: FOUR-LAYER EARLY DETECTION STACK */}
+            <section id="ai-disease-monitoring-techniques" className="py-16 sm:py-24 bg-[#F9F7F2] border-b border-neutral-200/80">
+                <div className="container mx-auto px-4 max-w-6xl">
+                    <div className="max-w-3xl mb-12">
+                        <Badge className="mb-4 bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 px-4 py-1.5 font-semibold text-xs rounded-full">
+                            <Cpu className="h-3.5 w-3.5 mr-1.5" />
+                            Multi-Modal Colony Diagnostics • Kibwezi, Makueni
+                        </Badge>
+                        <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight mb-4">
+                            Bee Disease Monitoring AI: <span className="text-beeyield-green">Four-Layer Early Detection Stack</span>
+                        </h2>
+                        <p className="text-base text-neutral-700 leading-relaxed">
+                            Kenyan beekeepers lose an estimated <strong className="text-neutral-900">27.2% of honey bee colonies each season</strong> (<em>icipe</em> 2023/24; 21.3% across 9 Sub-Saharan African countries, <em>PLOS ONE</em> 2022/23) because mites, brood pathogens, and queen failure escalate unseen inside the hive. Across <strong className="text-neutral-900">140+ active managed Langstroth hives</strong> and <strong className="text-neutral-900">21 live IoT units</strong> deployed since June 2026, BeeYield combines four complementary bee disease monitoring AI layers to catch colony stress early and guide synthetic-miticide-free organic IPM.
+                        </p>
+                    </div>
+
+                    {/* 4-Layer Architecture Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                        <motion.div
+                            initial={{ opacity: 0, y: 16 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-4"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-3 mb-4">
+                                    <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-beeyield-green/10 text-beeyield-green">
+                                        <Camera className="h-5 w-5" />
+                                    </div>
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-neutral-100 text-neutral-700">
+                                        Layer 1 • Computer Vision
+                                    </span>
+                                </div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-2">
+                                    Smartphone Computer Vision (BeeVision v3.0 / FrameSense v2)
+                                </h3>
+                                <p className="text-sm text-neutral-700 leading-relaxed">
+                                    Standard smartphone brood-frame photos run through BeeYield&apos;s <strong className="text-neutral-900">3-pass 4.9 mm <em>Apis mellifera scutellata</em> comb scoring</strong> pipeline. The model flags visible <em>Varroa</em> mites on adult bees, spotty or perforated brood patterns, deformed wings, and chalkbrood anomalies directly at the apiary.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">4.9 mm African comb geometry</span>
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">Varroa &amp; brood pattern triage</span>
+                            </div>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 16 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.05 }}
+                            className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-4"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-3 mb-4">
+                                    <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-amber-500/10 text-amber-700">
+                                        <Mic className="h-5 w-5" />
+                                    </div>
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-50 text-amber-800">
+                                        Layer 2 • Edge Bioacoustics
+                                    </span>
+                                </div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-2">
+                                    Edge Bioacoustics (BeeSound Edge Acoustics v5.0)
+                                </h3>
+                                <p className="text-sm text-neutral-700 leading-relaxed">
+                                    A non-invasive <strong className="text-neutral-900">10-second phone audio check</strong> (powered by browser runtime v3.0) filters ambient wind, birds, and human voices to isolate colony buzz harmonics—flagging <strong className="text-neutral-900">queenless roaring, swarm piping, and acute agitation</strong> without opening the brood box.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">10-second audio check</span>
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">Wind &amp; voice noise filtering</span>
+                            </div>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 16 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-4"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-3 mb-4">
+                                    <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-beeyield-green/10 text-beeyield-green">
+                                        <Thermometer className="h-5 w-5" />
+                                    </div>
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-neutral-100 text-neutral-700">
+                                        Layer 3 • Continuous In-Hive IoT
+                                    </span>
+                                </div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-2">
+                                    In-Hive Gas, Thermal &amp; Weight Telemetry (VitalSensor + PLIP)
+                                </h3>
+                                <p className="text-sm text-neutral-700 leading-relaxed">
+                                    <strong className="text-neutral-900">20 Apisense VitalSensors</strong> track hive VOC/gas profiles, <strong className="text-neutral-900">34–36 °C brood temperature</strong>, humidity, acoustics, and GPS/theft alerts, paired with BeeYield&apos;s <strong className="text-neutral-900">PLIP solar IP66 cellular station</strong> (LTE-M/NB-IoT with offline buffering) and <strong className="text-neutral-900">2 Intelligent Hives</strong> load-cell scales (up to 150 kg at 0.1 kg precision, 25-hr Meikle detrending). Lab validation (Stasiowska et al., <em>Sensors</em> 2026) reported up to 95% recognition and 85% spread prediction, complemented by BeeYield&apos;s ongoing 2026 Makueni field trials.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">Brood 34–36 °C &amp; VOC gas</span>
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">0.1 kg load-cell scale detrending</span>
+                            </div>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 16 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.15 }}
+                            className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-7 shadow-sm flex flex-col justify-between gap-4"
+                        >
+                            <div>
+                                <div className="flex items-center justify-between gap-3 mb-4">
+                                    <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-amber-500/10 text-amber-700">
+                                        <Layers className="h-5 w-5" />
+                                    </div>
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-50 text-amber-800">
+                                        Layer 4 • Multi-Modal Fusion
+                                    </span>
+                                </div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-2">
+                                    4-Modality Colony Fusion + Ceba AI WhatsApp Copilot
+                                </h3>
+                                <p className="text-sm text-neutral-700 leading-relaxed">
+                                    Rather than relying on a single noisy sensor, BeeYield&apos;s <strong className="text-neutral-900">4-Modality Colony Fusion</strong> cross-checks vision, bioacoustics, hive air/thermal telemetry, and weight curves—calibrated with Pan-African 7-AEZ Subspecies baselines—to suppress false alarms and deliver plain-language <strong className="text-neutral-900">English &amp; Kiswahili (EN/SW) COLOSS organic IPM steps via WhatsApp</strong>.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pt-2 border-t border-neutral-100">
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">Eliminates single-sensor false alarms</span>
+                                <span className="text-xs font-medium text-neutral-600 bg-neutral-50 border border-neutral-200/70 rounded-full px-2.5 py-1">EN/SW WhatsApp IPM guidance</span>
+                            </div>
+                        </motion.div>
+                    </div>
+
+                    {/* Tier 1 vs Tier 2 Clinical Diagnostic Governance Callout */}
+                    <div className="bg-white rounded-2xl border-2 border-beeyield-green/25 p-6 sm:p-8 shadow-sm mb-10">
+                        <div className="flex flex-col md:flex-row md:items-start gap-5">
+                            <div className="inline-flex items-center justify-center h-12 w-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green shrink-0">
+                                <Microscope className="h-6 w-6" />
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex flex-wrap items-center gap-2 mb-2">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-beeyield-green/10 text-beeyield-green">
+                                        Clinical Disclosure &amp; Field Protocol
+                                    </span>
+                                </div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-3">
+                                    Tier 1 AI Screening vs. Tier 2 COLOSS BEEBOOK Confirmatory Physical Inspection
+                                </h3>
+                                <div className="grid md:grid-cols-2 gap-4 text-sm text-neutral-700 leading-relaxed">
+                                    <div className="rounded-xl bg-[#FAFAF8] border border-neutral-200/80 p-4">
+                                        <div className="flex items-center gap-2 font-bold text-neutral-900 mb-1.5">
+                                            <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0" />
+                                            Tier 1: Non-Invasive AI Screening Aids
+                                        </div>
+                                        <p>
+                                            <strong>BeeVision v3.0, FrameSense v2, BeeSound v5.0, and Apisense VitalSensor</strong> provide continuous, low-disturbance risk triage so beekeepers know <em>which</em> hives need immediate attention first—without opening healthy brood chambers unnecessarily.
+                                        </p>
+                                    </div>
+                                    <div className="rounded-xl bg-amber-50/60 border border-amber-200/80 p-4">
+                                        <div className="flex items-center gap-2 font-bold text-neutral-900 mb-1.5">
+                                            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+                                            Tier 2: Mandatory COLOSS Physical Confirmation
+                                        </div>
+                                        <p>
+                                            Tier 1 AI tools <strong>complement and never replace</strong> hands-on COLOSS BEEBOOK diagnostics. Before applying any organic IPM intervention, beekeepers confirm thresholds via a <strong>300-bee alcohol/soap wash</strong>, <strong>matchstick ropiness test or veterinary microscopy</strong>, and <strong>refractometer</strong> moisture checks.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Deep-Dive Research Articles Strip */}
+                    <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 sm:p-8 shadow-sm">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                            <div className="flex items-center gap-2.5">
+                                <BookOpen className="h-5 w-5 text-beeyield-green" />
+                                <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
+                                    Deep-Dive Research Articles
+                                </h3>
+                            </div>
+                            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                                BeeYield Field Journal
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {[
+                                {
+                                    to: "/blogs/understanding-bee-diseases-and-prevention",
+                                    tag: "Organic IPM Guide",
+                                    title: "Understanding Bee Diseases & Honey-Flow-Safe Prevention",
+                                    summary: "Field symptoms, seasonal risk calendars, and synthetic-miticide-free prevention for East African apiaries.",
+                                },
+                                {
+                                    to: "/blogs/bee-disease-monitoring-ai-computer-vision-bioacoustics-voc-sensors",
+                                    tag: "AI Diagnostics",
+                                    title: "Bee Disease Monitoring AI: Vision, Bioacoustics & VOC Sensors",
+                                    summary: "How smartphone comb scoring, 10-second audio checks, and in-hive gas telemetry detect colony stress early.",
+                                },
+                                {
+                                    to: "/blogs/multimodal-ai-whatsapp-copilots-reducing-kenya-colony-losses",
+                                    tag: "Field Operations",
+                                    title: "Multi-Modal AI & WhatsApp Copilots Cutting Kenya Colony Losses",
+                                    summary: "Combining 4-modality sensor fusion with EN/SW Ceba AI guidance to fight Kenya's 27.2% seasonal colony loss.",
+                                },
+                            ].map((article) => (
+                                <Link
+                                    key={article.to}
+                                    to={article.to}
+                                    className="group rounded-xl border border-neutral-200/80 bg-[#FAFAF8] p-5 hover:bg-white hover:border-beeyield-green/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                                >
+                                    <div>
+                                        <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                                            {article.tag}
+                                        </span>
+                                        <h4 className="text-sm sm:text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug mb-2">
+                                            {article.title}
+                                        </h4>
+                                        <p className="text-xs text-neutral-600 leading-relaxed">
+                                            {article.summary}
+                                        </p>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green">
+                                        Read article
+                                        <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
                     </div>
                 </div>
             </section>

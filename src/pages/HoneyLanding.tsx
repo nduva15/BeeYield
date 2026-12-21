@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
+  BookOpen,
   Droplets,
   Flower2,
   HeartHandshake,
@@ -96,8 +97,8 @@ const HoneyLanding = () => {
     <BeeYieldPageShell className="bg-[#FFF9F0] text-neutral-900 selection:bg-beeyield-gold/30 overflow-x-clip p-0 md:p-0 -m-4 md:-m-6">
       <SEO
         title="Traceable Kenyan Raw Honey & Hive Shares"
-        description="Pure raw Kenyan honey from BeeYield, your partner in pollination: cold-extracted <35 °C, <18% moisture, 50/50 bee-first rule, QR-verified in Kibwezi."
-        keywords="traceable raw honey Kenya, pure Kenyan honey, HoneyTrace QR, Kibwezi acacia honey, 50/50 ethical honey harvest, branded hive programme, BeeYield"
+        description="Discover Kenyan honey traceability & benefits with BeeYield raw honey: cold-extracted <35 °C, <18% moisture, 50/50 bee-first rule, QR-verified in Kibwezi."
+        keywords="Kenyan honey traceability, traceable honey benefits, Kenyan honey benefits, HoneyTrace QR, traceable raw honey Kenya, pure Kenyan honey, Kibwezi acacia honey, 50/50 ethical honey harvest, branded hive programme, BeeYield"
         url="/honey"
         modifiedTime="2026-12-21"
         image="/og-image.png"
@@ -360,6 +361,108 @@ const HoneyLanding = () => {
               BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
             ]}
           />
+        </div>
+      </section>
+
+      {/* Traceable Honey Science & Origin Guides */}
+      <section
+        id="traceable-honey-guides"
+        className="py-14 sm:py-16 bg-[#FAFAF8] border-t border-amber-200/70"
+      >
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <Badge className="bg-amber-100 text-amber-900 border border-amber-300/80 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                BeeYield Field Journal · 6 Honey Guides
+              </Badge>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                Traceable Honey{" "}
+                <span className="text-beeyield-green">Science &amp; Origin Guides</span>
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                Explore how Kenyan honey traceability protects raw nutrition, strengthens pollinator
+                colonies, and verifies every Kibwezi batch against KEBS and Codex purity benchmarks.
+              </p>
+            </div>
+            <Button
+              asChild
+              variant="outline"
+              className="border-amber-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green shrink-0"
+            >
+              <Link to="/shop">
+                <ShoppingBag className="w-4 h-4 mr-1" /> Shop Verified Honey
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                to: "/blogs/the-science-behind-traceable-honey",
+                tag: "Purity Science",
+                title: "The Science Behind Traceable Honey",
+                summary:
+                  "Why cold extraction below 35 °C, <18% refractometer moisture, and batch ledgers protect natural enzymes and floral aroma.",
+              },
+              {
+                to: "/blogs/traceable-honey-benefits-health-pollinators-farmers",
+                tag: "Traceable Honey Benefits",
+                title: "Traceable Honey Benefits: Health, Pollinators & Farmers",
+                summary:
+                  "How verified raw honey delivers unadulterated nutrition while sustaining 140+ active Langstroth hives and local beekeepers.",
+              },
+              {
+                to: "/blogs/how-to-spot-fake-vs-pure-traceable-honey",
+                tag: "Consumer Guide",
+                title: "How to Spot Fake vs. Pure Traceable Honey",
+                summary:
+                  "Separating kitchen myths from lab-backed purity checks, natural crystallization, and scannable HoneyTrace QR proof.",
+              },
+              {
+                to: "/blogs/why-kenyan-honey-is-the-best-choice",
+                tag: "Kenyan Origin",
+                title: "Why Kenyan Honey Is the Best Choice",
+                summary:
+                  "Inside Kibwezi and Makueni County's dryland acacia and wildflower forage corridors—producing naturally dense, low-moisture raw honey.",
+              },
+              {
+                to: "/blogs/kenyan-honey-traceability-standards-kebs-codex-qr-ledgers",
+                tag: "Quality Standards",
+                title: "Kenyan Honey Traceability Standards: KEBS, Codex & QR Ledgers",
+                summary:
+                  "Comparing BeeYield's 16.8% 2026 moisture average against KEBS KS EAS 36:2020 and Codex CXS 12-1981 (≤20.0%) requirements.",
+              },
+              {
+                to: "/blogs/from-kibwezi-hive-to-global-table-honeytrace-qr-ethical-harvest",
+                tag: "50/50 Ethical Harvest",
+                title: "From Kibwezi Hive to Global Table: HoneyTrace QR & Ethical Harvest",
+                summary:
+                  "Following 843.0 kg across 423 verified batches harvested under our 50/50 bee-first rule and organic synthetic-miticide-free IPM.",
+              },
+            ].map((guide) => (
+              <Link
+                key={guide.to}
+                to={guide.to}
+                className="group rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                    <BookOpen className="h-3.5 w-3.5 text-beeyield-green" />
+                    {guide.tag}
+                  </span>
+                  <h3 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug">
+                    {guide.title}
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed">
+                    {guide.summary}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  Read Article <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 

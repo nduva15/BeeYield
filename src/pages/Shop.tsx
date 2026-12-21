@@ -670,9 +670,9 @@ const Shop = () => {
   return (
     <BeeYieldPageShell className="bg-background overflow-x-clip">
       <SEO
-        title="Traceable Honey Shop"
-        description="Shop pure QR-traceable raw honey from BeeYield, your partner in pollination, plus IoT hive sensors and Bee Academy guides supporting Kenyan bees."
-        keywords="shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
+        title="Traceable Kenyan Honey Shop"
+        description="Shop pure raw Kenyan honey with HoneyTrace QR traceability, <18% moisture, and 50/50 ethical harvest—plus IoT hive sensors and Bee Academy guides."
+        keywords="Kenyan honey traceability, traceable honey benefits, buy pure raw Kenyan honey, HoneyTrace QR, KEBS KS EAS 36:2020 honey, Kibwezi raw honey, shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
         modifiedTime="2026-12-21"
         image="/images/products/beeyield_honey_500g.png"
@@ -1307,6 +1307,161 @@ const Shop = () => {
           </Dialog>
         );
       })()}
+
+      {/* Kenyan Honey Traceability & Purity Guarantee */}
+      <section
+        id="kenyan-honey-traceability"
+        className="border-t border-amber-200/70 bg-[#F9F7F2] py-14 sm:py-16"
+      >
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl space-y-3">
+              <Badge className="bg-amber-100 text-amber-900 border border-amber-300/80 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                HoneyTrace QR · 843.0 kg Across 423 Verified Batches
+              </Badge>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                Kenyan Honey Traceability &amp;{" "}
+                <span className="text-beeyield-green">Purity Guarantee</span>
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                Unverified bulk honey is vulnerable to undisclosed syrup blending and heat damage.
+                BeeYield solves adulteration with <strong>HoneyTrace QR</strong>: scan any jar to
+                inspect its exact Kibwezi apiary origin, botanical floral source, harvest date,
+                refractometer moisture below 18% (2026 average 16.8% vs. KEBS KS EAS 36:2020 &amp;
+                Codex CXS 12-1981 &le;20.0%), cold-extraction below 35 °C, and 50/50 bee-first
+                reserve across 843.0 kg and 423 verified batches (2020–2026).
+              </p>
+            </div>
+            <Button
+              size="lg"
+              className="bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md shrink-0"
+              asChild
+            >
+              <Link to="/traceability">
+                <QrCode className="h-4 w-4" />
+                <span>Verify a Honey Batch Code</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs space-y-2.5">
+              <div className="h-10 w-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                <QrCode className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-bold text-neutral-900">
+                Scan-to-Source Kibwezi Origin
+              </h3>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                Every jar links via HoneyTrace QR to its registered Kibwezi apiary, floral forage
+                source, and harvest date—eliminating anonymous bulk mixing.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs space-y-2.5">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <Droplets className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-bold text-neutral-900">
+                &lt;18% Export Grade A Moisture
+              </h3>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                Refractometer-checked at a 16.8% 2026 average—well below the 20.0% ceiling in KEBS
+                KS EAS 36:2020 and Codex CXS 12-1981 to prevent fermentation.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs space-y-2.5">
+              <div className="h-10 w-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                <ThermometerSnowflake className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-bold text-neutral-900">
+                Cold-Extracted &lt;35 °C
+              </h3>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                Unheated and unfiltered below natural hive brood temperatures to protect raw
+                enzymes, trace pollen, and authentic dryland aroma.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs space-y-2.5">
+              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <HeartHandshake className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-bold text-neutral-900">
+                50/50 Bee-First &amp; Residue-Free
+              </h3>
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                The bees always eat first: 50% of honey stores remain in the hive under 100%
+                synthetic-miticide-free organic IPM protecting 2.4M+ honey bees.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-beeyield-green">
+              <BookOpen className="h-4 w-4" />
+              <span>From the BeeYield Field Journal · Traceable Honey Benefits &amp; Standards</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Link
+                to="/blogs/the-science-behind-traceable-honey"
+                className="group rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                    The Science Behind Traceable Honey
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed">
+                    How refractometer moisture readings, cold extraction below 35 °C, and batch
+                    ledgers preserve raw enzymatic purity.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  Read Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+
+              <Link
+                to="/blogs/traceable-honey-benefits-health-pollinators-farmers"
+                className="group rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                    Traceable Honey Benefits for Health, Pollinators &amp; Farmers
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed">
+                    Why verified single-origin raw honey protects consumer nutrition, strengthens
+                    140+ managed colonies, and rewards smallholder beekeepers.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  Read Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+
+              <Link
+                to="/blogs/kenyan-honey-traceability-standards-kebs-codex-qr-ledgers"
+                className="group rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                    Kenyan Honey Traceability Standards: KEBS, Codex &amp; QR Ledgers
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed">
+                    A technical breakdown of KEBS KS EAS 36:2020, Codex CXS 12-1981, and how
+                    HoneyTrace QR brings transparent verification to every jar.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  Read Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <PageFaqSection faqs={PAGE_FAQS} />
 
