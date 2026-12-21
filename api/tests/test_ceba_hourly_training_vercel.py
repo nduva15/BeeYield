@@ -74,10 +74,14 @@ def _make_client() -> TestClient:
 def test_vercel_json_hourly_cron_and_existing_routes_preserved() -> None:
     cfg = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
     crons: List[Dict[str, str]] = cfg.get("crons") or []
-    assert {"path": "/api/v1/ceba/training/hourly-run", "schedule": "0 * * * *"} in crons
+    # Vercel Hobby rejects sub-daily crons; keep daily crons in vercel.json and run hourly via GitHub Actions
+    assert all(c.get("schedule") != "0 * * * *" for c in crons)
     assert {"path": "/api/v1/ceba/training/daily-sync", "schedule": "0 5 * * *"} in crons
     assert {"path": "/api/v1/whatsapp/cron/daily-briefings", "schedule": "0 6 * * *"} in crons
     assert {"path": "/api/v1/messaging/cron/proactive", "schedule": "0 7 * * *"} in crons
+    hourly_wf = (REPO_ROOT / ".github" / "workflows" / "ceba-hourly-training.yml").read_text(encoding="utf-8")
+    assert "0 * * * *" in hourly_wf
+    assert "/api/v1/ceba/training/hourly-run" in hourly_wf
     assert len(cfg.get("rewrites") or []) >= 10
     assert len(cfg.get("redirects") or []) >= 5
     assert len(cfg.get("headers") or []) >= 5

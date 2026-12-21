@@ -262,8 +262,11 @@ def test_ac2_r2_dashboard_system_status_and_no_regressions() -> None:
 def test_ac3_r3_vercel_cron_and_ceba_training_e2e(monkeypatch: pytest.MonkeyPatch) -> None:
     vercel_cfg = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
     crons = vercel_cfg.get("crons") or []
-    assert {"path": "/api/v1/ceba/training/hourly-run", "schedule": "0 * * * *"} in crons
+    assert all(c.get("schedule") != "0 * * * *" for c in crons)
     assert {"path": "/api/v1/ceba/training/daily-sync", "schedule": "0 5 * * *"} in crons
+    hourly_wf = (REPO_ROOT / ".github" / "workflows" / "ceba-hourly-training.yml").read_text(encoding="utf-8")
+    assert "0 * * * *" in hourly_wf
+    assert "/api/v1/ceba/training/hourly-run" in hourly_wf
 
     client = TestClient(index_mod.app)
     monkeypatch.setenv("CRON_SECRET", "e2e-cron-secret")

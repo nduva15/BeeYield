@@ -1,0 +1,40 @@
+name: Ceba AI Hourly Training
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ceba-hourly-training
+  cancel-in-progress: false
+
+jobs:
+  hourly-run:
+    name: Trigger Ceba AI Hourly Training Run
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check CRON_SECRET
+        id: check_secret
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "has_secret=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CRON_SECRET is not configured in GitHub Actions secrets. Skipping hourly-run trigger."
+          else
+            echo "has_secret=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger /api/v1/ceba/training/hourly-run
+        if: steps.check_secret.outputs.has_secret == 'true'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          API_BASE_URL: ${{ vars.BEEYIELD_API_BASE_URL || 'https://www.beeyield.com' }}
+        run: |
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            "${API_BASE_URL}/api/v1/ceba/training/hourly-run"
