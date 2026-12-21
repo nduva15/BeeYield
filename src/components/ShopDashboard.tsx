@@ -72,6 +72,7 @@ import {
   normalizeKenyanMpesaPhone,
   initializeCheckout,
   cancelOrder,
+  deleteOrder,
   validateCoupon,
   getOrder,
   getOrderTracking,
@@ -1145,8 +1146,19 @@ function ShopDashboardInner({
           prev.map((o) => (o.id === id ? { ...o, status: "cancelled" } : o))
         );
         toast.success("Order cancelled");
-      } catch {
-        toast.error("Failed to cancel order");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Failed to cancel order");
+      }
+    } else if (type === "delete_order") {
+      try {
+        await deleteOrder(id);
+        setOrders((prev) => prev.filter((o) => o.id !== id && o.order_number !== id));
+        setExpandedOrderId((prev) => (prev === id ? null : prev));
+        setTrackingResult((prev) => (prev && prev.id === id ? null : prev));
+        setLiveTrackingModalOrder((prev) => (prev && prev.id === id ? null : prev));
+        toast.success("Order deleted");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Failed to delete order");
       }
     } else if (type === "address") {
       try {
@@ -1373,6 +1385,13 @@ function ShopDashboardInner({
                 type: "order",
                 id: order.id,
                 title: `Cancel Order #${order.order_number || order.id.slice(-8).toUpperCase()}?`,
+              })
+            }
+            onRequestDeleteOrder={(order) =>
+              setDeleteTarget({
+                type: "delete_order",
+                id: order.id,
+                title: `Delete Order #${order.order_number || order.id.slice(-8).toUpperCase()}?`,
               })
             }
             onOpenCebaForOrder={(order) =>

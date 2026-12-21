@@ -1580,7 +1580,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "all_zero": all(c == 0 for c in zero_neg_results),
         },
         "artifacts": {
-            "weights_path": str(args.weights_out.relative_to(_REPO_ROOT)),
+            "weights_path": (
+                str(args.weights_out.resolve().relative_to(_REPO_ROOT.resolve()))
+                if args.weights_out.resolve().is_relative_to(_REPO_ROOT.resolve())
+                else str(args.weights_out)
+            ),
             "weights_bytes": args.weights_out.stat().st_size,
             "free_disk_mb_before": free_mb_before,
             "free_disk_mb_after": free_mb_after,

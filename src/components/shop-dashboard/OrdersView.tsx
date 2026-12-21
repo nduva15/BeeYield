@@ -12,6 +12,7 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  Trash2,
   Truck,
   X,
   XCircle,
@@ -37,6 +38,7 @@ export interface OrdersViewProps {
   onOpenTrackingModal: (order: Order) => void;
   onDownloadInvoice: (order: Order) => void;
   onRequestCancelOrder: (order: Order) => void;
+  onRequestDeleteOrder: (order: Order) => void;
   onOpenCebaForOrder: (order: Order) => void;
   onBrowseProducts: () => void;
 }
@@ -129,6 +131,7 @@ const OrdersView: React.FC<OrdersViewProps> = ({
   onOpenTrackingModal,
   onDownloadInvoice,
   onRequestCancelOrder,
+  onRequestDeleteOrder,
   onOpenCebaForOrder,
   onBrowseProducts,
 }) => {
@@ -368,74 +371,88 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                 className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-neutral-300/80"
               >
                 {/* Order Summary Row */}
-                <button
-                  type="button"
-                  onClick={() => onToggleExpand(order.id)}
-                  aria-expanded={isExpanded}
-                  className="flex w-full flex-col gap-4 p-5 text-left transition-colors hover:bg-[#FAFAF8]/60 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-start gap-3.5 sm:items-center">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#FAFAF8] text-neutral-700">
-                      <Package className="h-4.5 w-4.5" />
+                <div className="flex items-stretch">
+                  <button
+                    type="button"
+                    onClick={() => onToggleExpand(order.id)}
+                    aria-expanded={isExpanded}
+                    className="flex flex-1 flex-col gap-4 p-5 text-left transition-colors hover:bg-[#FAFAF8]/60 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-start gap-3.5 sm:items-center">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#FAFAF8] text-neutral-700">
+                        <Package className="h-4.5 w-4.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold tracking-tight text-neutral-900">
+                            Order #{order.order_number}
+                          </span>
+                          <span className="text-xs text-neutral-400">&middot;</span>
+                          <span className="text-xs text-neutral-500">
+                            {formatSafeDate(order.created_at)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-500">
+                          {itemCount > 0
+                            ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+                            : "Order details"}
+                          {order.shipping_address?.city
+                            ? ` \u00B7 ${order.shipping_address.city}`
+                            : ""}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold tracking-tight text-neutral-900">
-                          Order #{order.order_number}
-                        </span>
-                        <span className="text-xs text-neutral-400">&middot;</span>
-                        <span className="text-xs text-neutral-500">
-                          {formatSafeDate(order.created_at)}
+                        {paid ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Paid
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                            <Clock className="h-3.5 w-3.5" />
+                            Pending Payment
+                          </span>
+                        )}
+
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusStyle(
+                            order.status
+                          )}`}
+                        >
+                          {formatStatusLabel(order.status)}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {itemCount > 0
-                          ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
-                          : "Order details"}
-                        {order.shipping_address?.city
-                          ? ` \u00B7 ${order.shipping_address.city}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {paid ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Paid
+                      <div className="flex items-center gap-3 pl-1">
+                        <span className="text-sm font-semibold text-neutral-900 tabular-nums">
+                          KES {orderTotal.toLocaleString()}
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-                          <Clock className="h-3.5 w-3.5" />
-                          Pending Payment
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200/70 bg-white text-neutral-500">
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform duration-200 ${
+                              isExpanded ? "rotate-180 text-neutral-900" : ""
+                            }`}
+                          />
                         </span>
-                      )}
-
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getOrderStatusStyle(
-                          order.status
-                        )}`}
-                      >
-                        {formatStatusLabel(order.status)}
-                      </span>
+                      </div>
                     </div>
+                  </button>
 
-                    <div className="flex items-center gap-3 pl-1">
-                      <span className="text-sm font-semibold text-neutral-900 tabular-nums">
-                        KES {orderTotal.toLocaleString()}
-                      </span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200/70 bg-white text-neutral-500">
-                        <ChevronDown
-                          className={`h-4 w-4 transition-transform duration-200 ${
-                            isExpanded ? "rotate-180 text-neutral-900" : ""
-                          }`}
-                        />
-                      </span>
-                    </div>
+                  <div className="flex items-center pr-3 sm:pr-4 border-l border-neutral-100">
+                    <button
+                      type="button"
+                      onClick={() => onRequestDeleteOrder(order)}
+                      aria-label={`Delete order #${order.order_number}`}
+                      title="Delete Order"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                </button>
+                </div>
 
                 {/* Expanded Order Details */}
                 {isExpanded && (
@@ -645,16 +662,26 @@ const OrdersView: React.FC<OrdersViewProps> = ({
                         </button>
                       </div>
 
-                      {canCancel && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canCancel && (
+                          <button
+                            type="button"
+                            onClick={() => onRequestCancelOrder(order)}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-200/80 px-3.5 text-sm font-medium text-amber-700 transition-colors hover:bg-amber-50"
+                          >
+                            <XCircle className="h-4 w-4" />
+                            Cancel Order
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onRequestCancelOrder(order)}
+                          onClick={() => onRequestDeleteOrder(order)}
                           className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200/80 px-3.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
                         >
-                          <XCircle className="h-4 w-4" />
-                          Cancel Order
+                          <Trash2 className="h-4 w-4" />
+                          Delete Order
                         </button>
-                      )}
+                      </div>
                     </div>
                   </div>
                 )}

@@ -80,7 +80,7 @@ export interface TicketDraft {
 }
 
 export interface DeleteTarget {
-  type: "order" | "address" | "payment";
+  type: "order" | "delete_order" | "address" | "payment";
   id: string;
   title: string;
 }

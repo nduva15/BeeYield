@@ -95,3 +95,29 @@ async def test_add_card_rejects_missing_stripe_token(monkeypatch):
     req = Request(scope, receive)
     resp = await sp.handle_add_payment_method(req)
     assert resp.status_code == 400
+
+
+def test_order_belongs_to_user_strict_isolation():
+    user = {"id": "user-1", "email": "buyer@example.com"}
+    assert sp._order_belongs_to_user({"user_id": "user-1"}, user) is True
+    assert sp._order_belongs_to_user({"user_id": None, "shipping_address": {"email": "BUYER@example.com"}}, user) is True
+    assert sp._order_belongs_to_user({"user_id": "user-2", "shipping_address": {"email": "other@example.com"}}, user) is False
+
+
+@pytest.mark.asyncio
+async def test_delete_order_requires_auth():
+    from fastapi import Request
+
+    scope = {
+        "type": "http",
+        "method": "DELETE",
+        "path": "/api/v1/shop/orders/ord-123",
+        "headers": [],
+    }
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    req = Request(scope, receive)
+    resp = await sp.handle_delete_order(req, "ord-123")
+    assert resp.status_code == 401
