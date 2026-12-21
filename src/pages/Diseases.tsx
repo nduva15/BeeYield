@@ -49,7 +49,6 @@ import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
-import { DISEASE_PSEO_PAGES } from "@/data/pseo/diseasesPseo";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
 import {
     AuthoritativeSourcesStrip,
@@ -608,9 +607,9 @@ const Diseases = () => {
                             <Button
                                 size="lg"
                                 className="h-12 w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green text-white font-bold rounded-xl hover:bg-beeyield-green-dark transition-all shadow-md shadow-beeyield-green/20"
-                                onClick={() => document.getElementById('disease-guides')?.scrollIntoView({ behavior: 'smooth' })}
+                                onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Browse {DISEASE_PSEO_PAGES.length} Disease Guides <ArrowRight className="ml-2 h-4 w-4" />
+                                Explore Science <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
@@ -655,100 +654,6 @@ const Diseases = () => {
                                 </div>
                             ))}
                         </motion.div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ── 0. ALL 10 BEE DISEASE & PEST FIELD GUIDES (P0 HUB LINKS) ────── */}
-            <section id="disease-guides" className="py-16 sm:py-24 bg-[#F9F7F2] border-b border-neutral-200/80">
-                <div className="container mx-auto px-4 max-w-6xl">
-                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
-                        <div className="max-w-3xl space-y-3">
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
-                                East African Apiculture Field Reference · {DISEASE_PSEO_PAGES.length} Guides
-                            </Badge>
-                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight">
-                                Honey Bee Disease &amp; Pest <span className="text-beeyield-green">IPM Field Guides</span>
-                            </h2>
-                            <p className="text-base text-neutral-600 leading-relaxed">
-                                Open any of our {DISEASE_PSEO_PAGES.length} COLOSS-aligned field guides for symptoms, Tier 1 AI sensor signatures, Tier 2 confirmatory checks, and East African <em>Apis mellifera scutellata</em> IPM protocols.
-                            </p>
-                        </div>
-                        <Button
-                            size="lg"
-                            className="h-12 w-full sm:w-auto bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-xl shrink-0"
-                            asChild
-                        >
-                            <Link to="/whatsapp">
-                                <MessageCircle className="mr-2 h-4 w-4" />
-                                Ask Ceba AI on WhatsApp (EN/SW)
-                            </Link>
-                        </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                        {DISEASE_PSEO_PAGES.map((guide) => {
-                            const riskBadgeClass =
-                                guide.riskLevel === "CRITICAL"
-                                    ? "bg-red-100 text-red-800 border-red-200"
-                                    : guide.riskLevel === "HIGH"
-                                        ? "bg-amber-100 text-amber-900 border-amber-200"
-                                        : guide.riskLevel === "MEDIUM"
-                                            ? "bg-yellow-100 text-yellow-900 border-yellow-200"
-                                            : "bg-emerald-100 text-emerald-800 border-emerald-200";
-                            return (
-                                <Link
-                                    key={guide.slug}
-                                    to={`/diseases/${guide.slug}`}
-                                    className="group rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-4"
-                                >
-                                    <div className="space-y-3">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                                                {guide.category}
-                                            </span>
-                                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${riskBadgeClass}`}>
-                                                {guide.riskLevel} RISK
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <h3 className="text-lg font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
-                                                {guide.name}
-                                            </h3>
-                                            <p className="text-xs italic text-emerald-800 font-medium mt-0.5">
-                                                {guide.scientificName}
-                                            </p>
-                                        </div>
-                                        <p className="text-sm text-neutral-600 leading-relaxed line-clamp-3">
-                                            {guide.summaryAnswer}
-                                        </p>
-                                    </div>
-                                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green">
-                                        Open IPM Guide
-                                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                                    </span>
-                                </Link>
-                            );
-                        })}
-                    </div>
-
-                    {/* Explicit Tier 1 AI Screening vs Tier 2 COLOSS Clinical Disclosure */}
-                    <div className="mt-8 rounded-2xl border border-amber-300/80 bg-amber-50/70 p-5 sm:p-6 flex flex-col md:flex-row items-start gap-4">
-                        <div className="h-10 w-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
-                            <ShieldCheck className="h-5 w-5" />
-                        </div>
-                        <div className="space-y-1.5 text-sm text-neutral-800 leading-relaxed">
-                            <p className="font-bold text-neutral-900">
-                                Clinical &amp; IPM Screening Disclosure (Tier 1 AI Screening vs Tier 2 COLOSS Confirmation)
-                            </p>
-                            <p>
-                                Apisense VitalSensor, BeeVision v3.0 / BeeHealthAI + FrameSense v2 (4.9 mm 3-pass), and BeeSound Edge Acoustics v5.0 (browser runtime v3.0) are{" "}
-                                <strong>Tier 1 non-invasive AI screening aids</strong>. They do{" "}
-                                <strong>not</strong> replace <strong>Tier 2 COLOSS BEEBOOK confirmatory diagnostics</strong>—including the 300-bee alcohol/soap wash for <em>Varroa destructor</em>, matchstick ropiness test/microscopy for foulbrood, or accredited veterinary lab confirmation prior to miticide treatment or frame destruction. Published 95% recognition and 85% spread-prediction benchmarks (Stasiowska et al.,{" "}
-                                <em>Sensors</em> 2026; doi:10.3390/s26227162) reflect{" "}
-                                <strong>laboratory validation</strong> alongside BeeYield&apos;s ongoing Makueni 2026 field trials.
-                            </p>
-                        </div>
                     </div>
                 </div>
             </section>
