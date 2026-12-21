@@ -112,6 +112,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/pollination/:county",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/honey/:floral",
+      "destination": "/index.html"
+    },
+    {
       "source": "/trace/:code",
       "destination": "/index.html"
     },

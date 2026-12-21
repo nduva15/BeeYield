@@ -137,6 +137,8 @@ const PollinationSolutions = lazy(() => retryLazyImport(() => import('@/pages/Po
 const InLandPollination = lazy(() => retryLazyImport(() => import('@/pages/InLandPollinationPlatform')))
 const CropsWePollinate = lazy(() => retryLazyImport(() => import('@/pages/CropsWePollinate')))
 const CropPollinationGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/CropPollinationGuide')))
+const CountyPollinationGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/CountyPollinationGuide')))
+const FloralHoneyGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/FloralHoneyGuide')))
 const PollinationRequest = lazy(() => retryLazyImport(() => import('@/pages/PollinationRequest')))
 const Diseases = lazy(() => retryLazyImport(() => import('@/pages/Diseases')))
 const DiseaseGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/DiseaseGuide')))
@@ -284,6 +286,8 @@ root.render(
                                                         <Route path="/in-land-pollination" element={<InLandPollination />} />
                                                         <Route path="/crops-we-pollinate" element={<CropsWePollinate />} />
                                                         <Route path="/crops/:slug" element={<CropPollinationGuide />} />
+                                                        <Route path="/pollination/:county" element={<CountyPollinationGuide />} />
+                                                        <Route path="/honey/:floral" element={<FloralHoneyGuide />} />
                                                         <Route path="/pollination-request" element={<PollinationRequest />} />
                                                         <Route path="/diseases" element={<Diseases />} />
                                                         <Route path="/diseases/:slug" element={<DiseaseGuide />} />

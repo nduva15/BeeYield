@@ -1,55 +1,164 @@
 /**
  * Post-build prerender: serves ./dist, renders public routes in headless
  * Chromium (puppeteer) and writes the resulting HTML to dist/<route>/index.html
- * so crawlers see real content. Never fails the build: on any error the
- * regular SPA output in dist/ is left untouched.
+ * so crawlers see real content. Never fails the build unless PRERENDER_STRICT=1
+ * or --strict is set: on non-strict error the regular SPA output in dist/ is
+ * left untouched.
  *
- * The process is always force-exited with code 0 (and has a hard global
- * deadline) so a failed Chromium launch or a hung page can never keep the
- * local HTTP server alive and stall the Vercel build.
+ * Dynamically resolves all routes from canonical STATIC_ROUTES + HTTP 200
+ * crawler aliases (/verify, /pollination-solutions, excluding 308 redirects
+ * /tools and /our-story) + blogPosts.ts + all 4 pSEO datasets (cropsPseo.ts,
+ * diseasesPseo.ts, countiesPseo.ts, honeyFloralPseo.ts).
  */
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const BLOG_POSTS_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'blogPosts.ts');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(ROOT, 'dist');
+
+// Canonical static routes + HTTP 200 crawler aliases (/verify, /pollination-solutions).
+// 308-redirect paths (/tools, /ourstory, /our-story, /pandamiti, /commitment, /sdg, /learn)
+// are intentionally excluded.
 const STATIC_ROUTES = [
     '/', '/about', '/team', '/careers', '/impact', '/esg', '/technology', '/whatsapp',
-    '/pollination-services', '/precision-pollination', '/partners',
+    '/pollination-services', '/precision-pollination', '/partners', '/pollination-solutions',
     '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
-    '/contact', '/traceability', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
-    // Programmatic SEO Hubs (PRD_SEO_02)
-    '/crops/mangoes', '/crops/avocados', '/crops/citrus', '/crops/sunflower', '/crops/maize',
-    '/crops/beans', '/crops/tomatoes', '/crops/onions', '/crops/sisal', '/crops/vegetables',
-    '/diseases/varroa-destructor', '/diseases/american-foulbrood', '/diseases/european-foulbrood',
-    '/diseases/chalkbrood', '/diseases/stonebrood', '/diseases/nosema-ceranae',
-    '/diseases/small-hive-beetle', '/diseases/wax-moth', '/diseases/deformed-wing-virus', '/diseases/sacbrood-virus',
+    '/contact', '/traceability', '/verify', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
 ];
+
+const moduleCache = new Map();
+
+function resolveTsPath(basePath) {
+    const candidates = [
+        basePath,
+        `${basePath}.ts`,
+        `${basePath}.tsx`,
+        `${basePath}.js`,
+        `${basePath}.jsx`,
+        path.join(basePath, 'index.ts'),
+        path.join(basePath, 'index.tsx'),
+    ];
+    return candidates.find((p) => existsSync(p) && statSync(p).isFile());
+}
+
+async function bundleTsModule(relPath) {
+    if (moduleCache.has(relPath)) return moduleCache.get(relPath);
+    const entry = path.join(ROOT, relPath);
+    const result = await build({
+        entryPoints: [entry],
+        bundle: true,
+        write: false,
+        format: 'esm',
+        platform: 'node',
+        target: 'es2022',
+        logLevel: 'silent',
+        plugins: [
+            {
+                name: 'beeyield-prerender-loader',
+                setup(pluginBuild) {
+                    pluginBuild.onResolve(
+                        { filter: /\.(png|jpe?g|webp|svg|ico|woff2?|css)(\?.*)?$/i },
+                        (args) => ({ path: args.path, namespace: 'asset-stub' }),
+                    );
+                    pluginBuild.onResolve(
+                        { filter: /^(jspdf|html2canvas|qrcode|leaflet|recharts|framer-motion)$/ },
+                        (args) => ({ path: args.path, namespace: 'browser-lib-stub' }),
+                    );
+                    pluginBuild.onResolve({ filter: /^@\// }, (args) => {
+                        const sub = args.path.slice(2);
+                        const resolved = resolveTsPath(path.join(ROOT, 'src', sub));
+                        if (resolved) return { path: resolved };
+                        return { path: args.path, namespace: 'missing-stub' };
+                    });
+                    pluginBuild.onLoad({ filter: /.*/, namespace: 'asset-stub' }, () => ({
+                        contents: 'export default "/logo.png";',
+                        loader: 'js',
+                    }));
+                    pluginBuild.onLoad({ filter: /.*/, namespace: 'browser-lib-stub' }, () => ({
+                        contents: 'export default {};',
+                        loader: 'js',
+                    }));
+                    pluginBuild.onLoad({ filter: /.*/, namespace: 'missing-stub' }, () => ({
+                        contents: 'export default {};',
+                        loader: 'js',
+                    }));
+                },
+            },
+        ],
+    });
+    const code = result.outputFiles[0].text;
+    const dataUrl = `data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`;
+    const mod = await import(dataUrl);
+    moduleCache.set(relPath, mod);
+    return mod;
+}
 
 async function resolveAllRoutes() {
     if (process.env.PRERENDER_ROUTES) {
         return process.env.PRERENDER_ROUTES.split(',').map((r) => r.trim()).filter(Boolean);
     }
+
     const routes = [...STATIC_ROUTES];
+    const seen = new Set(routes);
+    const pushRoute = (route) => {
+        if (!seen.has(route)) {
+            seen.add(route);
+            routes.push(route);
+        }
+    };
+
     try {
-        const raw = await fs.readFile(BLOG_POSTS_PATH, 'utf8');
-        const matches = raw.matchAll(/slug:\s*["']([a-z0-9-]+)["']/g);
-        const seen = new Set(routes);
-        for (const m of matches) {
-            const blogRoute = `/blogs/${m[1]}`;
-            if (!seen.has(blogRoute)) {
-                seen.add(blogRoute);
-                routes.push(blogRoute);
-            }
+        const [blogsMod, cropsMod, diseasesMod, countiesMod, honeyMod] = await Promise.all([
+            bundleTsModule('src/data/blogPosts.ts'),
+            bundleTsModule('src/data/pseo/cropsPseo.ts'),
+            bundleTsModule('src/data/pseo/diseasesPseo.ts'),
+            bundleTsModule('src/data/pseo/countiesPseo.ts'),
+            bundleTsModule('src/data/pseo/honeyFloralPseo.ts'),
+        ]);
+
+        for (const crop of cropsMod.CROP_PSEO_PAGES || []) {
+            if (crop?.slug && crop.indexable !== false) pushRoute(`/crops/${crop.slug}`);
+        }
+        for (const county of countiesMod.COUNTY_PSEO_PAGES || []) {
+            if (county?.slug && county.indexable !== false) pushRoute(`/pollination/${county.slug}`);
+        }
+        for (const floral of honeyMod.FLORAL_HONEY_PSEO_PAGES || []) {
+            if (floral?.slug && floral.indexable !== false) pushRoute(`/honey/${floral.slug}`);
+        }
+        for (const disease of diseasesMod.DISEASE_PSEO_PAGES || []) {
+            if (disease?.slug && disease.indexable !== false) pushRoute(`/diseases/${disease.slug}`);
+        }
+        for (const post of blogsMod.BLOG_POSTS || []) {
+            if (post?.slug) pushRoute(`/blogs/${post.slug}`);
         }
     } catch (e) {
-        console.warn('[prerender] could not read blog slugs, using static routes only:', e.message);
+        console.warn('[prerender] esbuild route loading fallback:', e.message);
+        const fallbacks = [
+            { file: 'src/data/pseo/cropsPseo.ts', prefix: '/crops/' },
+            { file: 'src/data/pseo/countiesPseo.ts', prefix: '/pollination/' },
+            { file: 'src/data/pseo/honeyFloralPseo.ts', prefix: '/honey/' },
+            { file: 'src/data/pseo/diseasesPseo.ts', prefix: '/diseases/' },
+            { file: 'src/data/blogPosts.ts', prefix: '/blogs/' },
+        ];
+        for (const fb of fallbacks) {
+            try {
+                const raw = await fs.readFile(path.join(ROOT, fb.file), 'utf8');
+                for (const m of raw.matchAll(/slug:\s*["']([a-z0-9-]+)["']/g)) {
+                    pushRoute(`${fb.prefix}${m[1]}`);
+                }
+            } catch {
+                // ignore missing fallback
+            }
+        }
     }
+
     return routes;
 }
+
 const MIME = {
     '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml',
@@ -167,7 +276,6 @@ async function main() {
     }
 
     // Always serve the original SPA shell, even after pages are written.
-
     const server = http.createServer(async (req, res) => {
         const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
         const file = path.join(DIST, urlPath);
@@ -213,12 +321,14 @@ async function main() {
                     () =>
                         !document.getElementById('splash') &&
                         document.documentElement.getAttribute('data-seo-ready') === '1' &&
+                        document.querySelectorAll('h1').length === 1 &&
+                        Boolean(document.querySelector('link[rel="canonical"]')?.getAttribute('href')) &&
                         document.body.innerText.trim().split(/\s+/).length > 50,
                     { timeout: 20000 },
                 );
                 // Clean runtime-only bloat before capturing the static SEO snapshot.
                 // Safe because React mounts with createRoot() (full replace) rather than hydrateRoot().
-                const rawHtml = await page.evaluate(() => {
+                const { rawHtml, seoReady, h1Count, canonicalHref } = await page.evaluate(() => {
                     // 1. Remove runtime-injected library <style> blocks (e.g. Sonner's ~15KB toast CSS),
                     //    splash styles, and boot inline style (already in external index.css).
                     document.querySelectorAll('style').forEach((st) => {
@@ -295,8 +405,20 @@ async function main() {
                         sprite.innerHTML = `<defs>${defs.join('')}</defs>`;
                         document.body.prepend(sprite);
                     }
-                    return '<!DOCTYPE html>' + document.documentElement.outerHTML;
+                    return {
+                        rawHtml: '<!DOCTYPE html>' + document.documentElement.outerHTML,
+                        seoReady: document.documentElement.getAttribute('data-seo-ready'),
+                        h1Count: document.querySelectorAll('h1').length,
+                        canonicalHref: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+                    };
                 });
+
+                if (seoReady !== '1' || h1Count !== 1 || !canonicalHref.startsWith('https://www.beeyield.com')) {
+                    throw new Error(
+                        `SEO assertion failed (data-seo-ready=${seoReady}, h1Count=${h1Count}, canonical=${canonicalHref})`,
+                    );
+                }
+
                 const html = minifyHtmlString(rawHtml);
                 const out = route === '/' ? path.join(DIST, 'index.html') : path.join(DIST, route, 'index.html');
                 await fs.mkdir(path.dirname(out), { recursive: true });

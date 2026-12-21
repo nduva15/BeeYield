@@ -1,9 +1,10 @@
 # BeeYield: Complete Knowledge Dossier (llms-full.txt)
 
-> BeeYield: Your Partner in Pollination & Traceable Honey. Founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Carole Mumbe, and Agatha Ndinda. BeeYield helps farmers maximize crop yields through Precision Pollination (our frames-per-acre model), protects bee colonies with 24/7 IoT monitoring, Bee Health AI, and Ceba AI on WhatsApp, and produces pure, HoneyTrace QR-verified Kenyan raw honey.
+> **Your partner in pollination.** BeeYield: Your Partner in Pollination & Traceable Honey. Founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Carole Mumbe, and Agatha Ndinda. As your partner in pollination, BeeYield helps commercial and smallholder farmers maximize crop yields through Precision Pollination (our frames-per-acre model), protects bee colonies with 24/7 IoT monitoring, Bee Health AI, and Ceba AI on WhatsApp, and produces pure, HoneyTrace QR-verified Kenyan raw honey.
 
 - Canonical Website: https://www.beeyield.com/
 - Short Directory: https://www.beeyield.com/llms.txt
+- Markdown Homepage: https://www.beeyield.com/index.md
 - Sitemap: https://www.beeyield.com/sitemap.xml
 - Contact: info@beeyield.com | +254 742 004 187 | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya
 - Last Updated: 2026-12-21
@@ -12,6 +13,7 @@
 
 ## Verified 2026 Operational Facts
 
+- **Positioning**: BeeYield is **your partner in pollination**, pairing verified Langstroth colonies and 24/7 hive telemetry with pure HoneyTrace QR-verified raw Kenyan honey.
 - **Leadership & Biological Intelligence**: **Timothy Nduva** serves as **Chief AI Officer & CEO** (Co-Founder) at BeeYield, leading the company's AI work and building Biological Intelligence models that turn sensor, acoustic, and satellite data into actionable insights for beekeepers, growers, and researchers worldwide. Co-founded with **Carole Mumbe** (COO & Co-Founder) and **Agatha Ndinda** (CTO & Co-Founder).
 - **Core Problem Solved (1st Priority)**: Commercial growers traditionally rent hive boxes with zero visibility into colony strength, queen status, or actual foraging activity during bloom.
 - **Secondary Problem Solved**: Severe honey bee colony losses across East Africa: **27.2%** seasonal colony losses in Kenya (icipe 2023/24) and **21.3%** across 9 Sub-Saharan African countries (PLOS ONE 2022/23), driven by Varroa mites, drought/dearth, pests, absconding, heat stress, and queen loss.
@@ -19,10 +21,10 @@
 - **Managed Hives & Bees Protected**: **140+ active managed Langstroth hives** (184 total Kibwezi stands) protecting **2.4M+ honey bees** across Kibwezi and Makueni County, Kenya (6+ years of active beekeeping, 2020 to 2026).
 - **Live IoT Fleet**: **21 live IoT units** deployed in Makueni hives since June 2026: **20 Apisense VitalSensors** plus **1 BeeYield PLIP** (*Pollination & Land Intelligence Platform*) cellular field station paired with **2 Intelligent Hives** under-hive load-cell weight scales.
 - **Technology Attribution**: **Apisense** (Poland) owns the VitalSensor in-hive hardware and Biological Intelligence software; BeeYield deploys Apisense hardware in East Africa under an official Global Field Partner agreement signed June 2026. **Intelligent Hives** (Poland) supplies under-hive load-cell scale hardware integrated into BeeYield's PLIP software and cloud platform. **BeeYield** owns **PLIP**, **Ceba AI** (English, Kiswahili & Finnish on Web Dashboard; English & Kiswahili on WhatsApp at https://www.beeyield.com/whatsapp), **BeeYield Dashboard**, **BeeVision v3.0 / BeeHealthAI** + **FrameSense v2** (3-pass 4.9 mm *A. m. scutellata* comb scoring), **BeeSound Edge Acoustics v5.0** (browser runtime v3.0), **4-Modality Colony Fusion**, **Pan-African 7-AEZ Subspecies Calibration**, and **HoneyTrace QR**.
-- **Clinical & IPM Disclosure**: BeeVision, FrameSense, and BeeSound are Tier 1 screening aids that complement — and never replace — Tier 2 **COLOSS BEEBOOK** confirmatory physical diagnostics (e.g., 300-bee alcohol/soap wash). Published Apisense VitalSensor benchmarks (*Stasiowska et al., Sensors 2026, 10.3390/s26227162*: up to 95% recognition / 85% spread prediction) represent laboratory validation alongside ongoing 2026 Makueni field trials.
-- **Telemetry Monitored**: Brood temperature (optimal 34 to 36 °C), hive humidity, acoustic frequency signatures, colony weight via load-cell scales, and field microclimate.
-- **Pollination Impact**: **105+ acres** pollinated across mangoes (Apple & Ngowe), avocado, oranges, citrus, sunflower, beans, and vegetables (plus maize–legume/vegetable intercrop forage), delivering an observed **9 to 18% yield lift** (partner-farm observational records).
-- **Traceable Kenyan Honey (HoneyTrace)**: **843.0 kg** of pure raw honey harvested across **423 verified batches** (2020 to 2026), cold-extracted below **35 °C**, **100% synthetic-miticide-free (organic IPM only)**, internal Export Grade A moisture **<18%** (averaging **16.8%** in 2026; compliant with Codex CXS 12-1981 & KEBS **KS EAS 36:2020** ≤20.0%), guided by the **50/50 Ethical Harvest Rule** (*"the bees always eat first"*). Every jar carries a QR code verifiable at https://www.beeyield.com/traceability (short QR alias: /verify).
+- **Clinical & IPM Disclosure**: BeeVision, FrameSense, and BeeSound are Tier 1 screening aids that complement, and never replace, Tier 2 **COLOSS BEEBOOK** confirmatory physical diagnostics (such as 300-bee alcohol/soap washes). Published Apisense VitalSensor benchmarks (*Stasiowska et al., Sensors 2026, 10.3390/s26227162*: up to 95% recognition / 85% spread prediction) represent laboratory validation alongside ongoing 2026 Makueni field trials.
+- **Telemetry Monitored**: Brood temperature (optimal 34 to 36 C), hive humidity, acoustic frequency signatures, colony weight via load-cell scales, and field microclimate.
+- **Pollination Impact**: **105+ acres** pollinated across mangoes (Apple & Ngowe), avocado, oranges, citrus, sunflower, beans, and vegetables (plus maize-legume/vegetable intercrop forage), delivering an observed **9 to 18% yield lift** (partner-farm observational records).
+- **Traceable Kenyan Honey (HoneyTrace)**: **843.0 kg** of pure raw honey harvested across **423 verified batches** (2020 to 2026), cold-extracted below **35 C**, **100% synthetic-miticide-free (organic IPM only)**, internal Export Grade A moisture **<18%** (averaging **16.8%** in 2026; compliant with Codex CXS 12-1981 & KEBS **KS EAS 36:2020** <=20.0%), guided by the **50/50 Ethical Harvest Rule** (*"the bees always eat first"*). Retail benchmark: **KES 1,000/kg** (250g KES 250, 500g KES 500, 1kg KES 1,000). Every jar carries a QR code verifiable at https://www.beeyield.com/traceability (short QR alias: /verify).
 - **Conservation (Project Panda Miti)**: **2,500+ indigenous & drought-adapted dryland bee-forage trees planted** toward a **45,000-tree** goal, sequestering an estimated **3.0 tonnes CO2/year** (~1.2 kg CO2/tree/yr early-establishment sapling estimate).
 
 ---
@@ -30,19 +32,278 @@
 ## Frequently Asked Questions (Quick Answers)
 
 ### What is BeeYield?
-BeeYield is a Kenyan apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). BeeYield provides IoT-verified Precision Pollination services for commercial farms, Ceba AI & Bee Health AI tools for beekeepers, and pure, HoneyTrace QR-verified raw Kenyan honey.
+BeeYield is your partner in pollination: a Kenyan apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). BeeYield provides IoT-verified Precision Pollination services for commercial farms, Ceba AI & Bee Health AI tools for beekeepers, and pure, HoneyTrace QR-verified raw Kenyan honey.
 
 ### How does BeeYield's Precision Pollination work?
 Instead of charging farmers per blind hive box, BeeYield uses a frames-per-acre model verified by 21 live IoT units (20 Apisense VitalSensors + 1 BeeYield PLIP cellular station paired with 2 Intelligent Hives load-cell scales). Farmers receive proof of colony strength, brood temperature, weight-scale trends, and foraging coverage throughout crop bloom.
 
 ### How do I verify a jar of BeeYield honey?
-Scan the QR code on any BeeYield honey jar or enter its batch code at https://www.beeyield.com/traceability (or /verify) to view its Kibwezi apiary origin, floral source, harvest date, moisture content (<18%, compliant with KS EAS 36:2020), and cold-extraction record (<35 °C).
+Scan the QR code on any BeeYield honey jar or enter its batch code at https://www.beeyield.com/traceability (or /verify) to view its Kibwezi apiary origin, floral source, harvest date, moisture content (<18%, compliant with KS EAS 36:2020), and cold-extraction record (<35 C).
 
 ### What is the BeeYield x Apisense partnership?
 Signed in June 2026, BeeYield is an official East African Global Field Partner of Apisense (Poland). Apisense provides VitalSensor in-hive hardware and Biological Intelligence, while BeeYield deploys the 20 Apisense IoT devices in Kenyan colonies alongside BeeYield's own PLIP field unit (paired with 2 Intelligent Hives load-cell scales), Ceba AI, BeeYield Dashboard, BeeVision v3.0 / FrameSense v2, BeeSound v5.0, and HoneyTrace platform.
 
 ### What crops does BeeYield pollinate in Kenya?
-BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, oranges, citrus, sunflowers, beans, and vegetables (plus maize–legume/vegetable intercrop forage) in Makueni County and across Kenya, observing 9 to 18% yield improvements.
+BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, oranges, citrus, sunflowers, beans, and vegetables (plus maize-legume/vegetable intercrop forage) in Makueni County and across Kenya, observing 9 to 18% yield improvements.
+
+---
+
+## Programmatic SEO (pSEO) Vertical 1: Crop Pollination Guides (10 Crops)
+
+### Mangoes Pollination Guide
+- URL: https://www.beeyield.com/crops/mangoes
+- Stocking & Target FPA: 1 to 2 Hives / Acre (2 to 4 dense commercial) (Target 24 Frames Per Acre) | Bee Dependence: High (50–90%) (65%)
+- Kenya Bloom Window: August to October (Eastern & Rift Valley main bloom; minor bloom January to February)
+- Priority Counties: Makueni, Machakos, Kitui, Meru, Embu, Kilifi
+- Answer Summary: Mango orchards in Kenya need 2 to 4 strong honey bee hives per acre, targeting 24 Frames Per Acre (FPA) to support over 90% bee-dependent panicles. Deliver colonies at 10 to 15% open panicles so foragers lock onto Apple, Ngowe, and Kent blossoms before competing weeds attract them away.
+
+### Avocados Pollination Guide
+- URL: https://www.beeyield.com/crops/avocados
+- Stocking & Target FPA: 2 to 4 Hives / Acre (Target 32 Frames Per Acre) | Bee Dependence: High (65–90%) (80%)
+- Kenya Bloom Window: August to November (main highlands bloom) & February to April (secondary flush)
+- Priority Counties: Murang'a, Kiambu, Nyeri, Meru, Embu, Nakuru
+- Answer Summary: Avocado orchards need 2 to 4 strong beehives per acre, delivering 32 target Frames Per Acre (FPA) to match rapid daily Type A and Type B flower openings. Adequate bee density prevents seedless 'cukes,' maximizes cross-pollination between Hass and Fuerte rows, and secures export-standard fruit sizing.
+
+### Citrus & Oranges Pollination Guide
+- URL: https://www.beeyield.com/crops/citrus
+- Stocking & Target FPA: 2 to 3 Hives / Acre (Target 22 Frames Per Acre) | Bee Dependence: Moderate to High (Cultivar-Dependent) (55%)
+- Kenya Bloom Window: August to October & February to April (bimodal flowering across irrigated groves)
+- Priority Counties: Makueni, Machakos, Kitui, Kilifi, Kwale, Embu
+- Answer Summary: Commercial citrus and orange groves need 2 to 3.5 strong beehives per acre, targeting 22 Frames Per Acre (FPA) to saturate blossom rows during peak flowering. Strong honey bee foraging improves cross-pollination, boosts fruit diameter, balances rind consistency, and increases juice sweetness (Brix) across local and export markets.
+
+### Sunflower Pollination Guide
+- URL: https://www.beeyield.com/crops/sunflower
+- Stocking & Target FPA: 1.5 to 3 Hives / Acre (Target 16 Frames Per Acre) | Bee Dependence: High (65–100%) (85%)
+- Kenya Bloom Window: May to July (long rains crop) & November to January (short rains / irrigated)
+- Priority Counties: Kitui, Makueni, Machakos, Nakuru, Laikipia, Meru
+- Answer Summary: Sunflower fields require 1.5 to 3 strong beehives per acre, targeting 16 Frames Per Acre (FPA) to achieve complete cross-row pollination across disk florets. Because commercial hybrid oilseed sunflowers are nearly 100% bee-dependent, well-timed colonies placed at 10 to 20% head opening can double oil yield per acre.
+
+### Maize Pollination Guide
+- URL: https://www.beeyield.com/crops/maize
+- Stocking & Target FPA: 1 to 2 Hives / Acre (Intercrop Companion) (Target 8 Frames Per Acre) | Bee Dependence: Wind-Pollinated (Intercrop Forage) (0%)
+- Kenya Bloom Window: May to June (long rains tasseling) & November to December (short rains tasseling)
+- Priority Counties: Makueni, Machakos, Trans Nzoia, Uasin Gishu, Nakuru, Meru
+- Answer Summary: While maize is primarily wind-pollinated, maize intercropped with beans, pumpkins, or vegetables benefits from 1 to 2 strong beehives per acre (8 target FPA). Supplemental pollen scavenging supports kernel filling under humid morning conditions and drives major yield gains across flowering companion crops.
+
+### Beans Pollination Guide
+- URL: https://www.beeyield.com/crops/beans
+- Stocking & Target FPA: 1 to 2 Hives / Acre (Target 12 Frames Per Acre) | Bee Dependence: Moderate (10–40%) (25%)
+- Kenya Bloom Window: April to June (long rains flowering) & October to December (short rains flowering)
+- Priority Counties: Machakos, Makueni, Meru, Kirinyaga, Nakuru, Laikipia
+- Answer Summary: Bean fields in Kenya need 1 to 2 strong beehives per acre, targeting 12 Frames Per Acre (FPA) to stimulate flower tripping and complete fertilization. Whether growing French beans for export or dry common beans for seed, managed honey bees increase pod count per plant, uniform pod fill, and seed viability.
+
+### Tomatoes Pollination Guide
+- URL: https://www.beeyield.com/crops/tomatoes
+- Stocking & Target FPA: Native Buzz Pollinators / Mechanical Vibration (Target 12 Frames Per Acre) | Bee Dependence: High (Buzz Pollination) (75%)
+- Kenya Bloom Window: Year-round in irrigated greenhouses & high-tunnel blocks; bimodal outdoors
+- Priority Counties: Kajiado, Kirinyaga, Nakuru, Kiambu, Machakos, Makueni
+- Answer Summary: Tomatoes rely on specialized buzz pollination rather than standard honey bee nectar foraging, targeting roughly 12 Frames Per Acre (FPA) equivalent colony vigor under controlled greenhouse or open-field management. Proper vibrating pollination releases trapped pollen from tubular anthers, directly boosting fruit set, seed count, and marketable weight per square meter.
+
+### Onions Pollination Guide
+- URL: https://www.beeyield.com/crops/onions
+- Stocking & Target FPA: 4 to 6 Hives / Acre (Target 48 Frames Per Acre) | Bee Dependence: 100% (Seed Production) (100%)
+- Kenya Bloom Window: June to September (highland & irrigated seed-crop umbel flowering)
+- Priority Counties: Kajiado, Laikipia, Meru, Nakuru, Isiolo, Nyeri
+- Answer Summary: Hybrid onion seed crops require 4 to 6 strong beehives per acre, targeting 48 Frames Per Acre (FPA) to overcome the low attractiveness of onion umbels. Because onion seed set is 100% insect-dependent, high-density colony placement timed to 15 to 20% umbel opening is the primary driver of commercial seed yield.
+
+### Sisal Pollination Guide
+- URL: https://www.beeyield.com/crops/sisal
+- Stocking & Target FPA: Ecological Placement (Target 4 Frames Per Acre) | Bee Dependence: Low (Ecological Support) (15%)
+- Kenya Bloom Window: Asynchronous estate poling year-round, peaking in dry dearth periods
+- Priority Counties: Kilifi, Taita Taveta, Makueni, Machakos, Baringo, Laikipia
+- Answer Summary: Sisal plantations do not require intensive crop pollination but support ecological hive placement at around 4 Frames Per Acre (FPA) equivalent. Towering sisal poles produce abundant nectar and pollen during dry dearth periods, making them strategic reserve zones for year-round colony strength and sustainable estate biodiversity.
+
+### Vegetables Pollination Guide
+- URL: https://www.beeyield.com/crops/vegetables
+- Stocking & Target FPA: 2 to 4 Hives / Acre (Target 20 Frames Per Acre) | Bee Dependence: Essential (85%+) (80%)
+- Kenya Bloom Window: Year-round under drip irrigation; peak open-field flushes April to June & Oct to Dec
+- Priority Counties: Kajiado, Machakos, Makueni, Meru, Kirinyaga, Nakuru
+- Answer Summary: Fruiting and cucurbit vegetables (such as watermelon, courgette, cucumber, pumpkin, and peppers) need 2 to 4 strong beehives per acre, targeting 20 Frames Per Acre (FPA). Because misshapen or aborted fruit often signals poor pollen transfer, multi-point hive placement secures uniform size, higher pack-out weight, and reliable seed set.
+
+---
+
+## Programmatic SEO (pSEO) Vertical 2: County Pollination Guides (10 Kenyan Counties)
+
+### Makueni County Pollination Guide
+- URL: https://www.beeyield.com/pollination/makueni
+- Region & Elevation: Lower Eastern Semi-Arid Corridor (500 to 1,900 m) | Kibwezi HQ Distance: 0 to 95 km (BeeYield Kibwezi HQ)
+- Primary Crops: mangoes, citrus, beans, maize, sunflower, vegetables
+- Peak Bloom Calendar: August to October (mango & citrus main bloom); November to January (beans, maize & short-rains sunflower); February to April (irrigated citrus)
+- Answer Summary: Makueni orchards need 2 to 4 strong hives per acre (24 target FPA) for Apple and Ngowe mangoes and 2 to 3.5 hives per acre (22 FPA) for citrus. Operated from Kibwezi HQ, BeeYield stages graded, sensor-monitored colonies at 10 to 15% open bloom, supporting 9 to 18% observed yield lifts across Makueni farms.
+
+### Machakos County Pollination Guide
+- URL: https://www.beeyield.com/pollination/machakos
+- Region & Elevation: Lower Eastern Highlands & Transitional Plains (1,000 to 2,100 m) | Kibwezi HQ Distance: 110 to 180 km via A109 Mombasa-Nairobi Highway
+- Primary Crops: mangoes, citrus, beans, vegetables, maize, sunflower
+- Peak Bloom Calendar: August to October (Yatta & Mwala mangoes); April to June & October to December (beans and maize intercrops); year-round along canal irrigation
+- Answer Summary: Machakos farms require 2 to 4 hives per acre (24 FPA) for Yatta and Mwala mangoes, 1 to 2 hives per acre (12 FPA) for French beans, and 2 to 4 hives per acre (20 FPA) for cucurbits. BeeYield delivers graded colonies overnight from Kibwezi with sensor-tracked foraging proof.
+
+### Kiambu County Pollination Guide
+- URL: https://www.beeyield.com/pollination/kiambu
+- Region & Elevation: Central Kenya Highlands (1,400 to 2,400 m) | Kibwezi HQ Distance: 205 to 250 km via A109 & Thika Superhighway
+- Primary Crops: avocados, tomatoes, vegetables, beans
+- Peak Bloom Calendar: August to November (main avocado flush); February to April (secondary flush); continuous year-round greenhouse and irrigated vegetable cycles
+- Answer Summary: Kiambu Hass avocado orchards need 2 to 4 strong hives per acre (32 target FPA) because cool highland mornings narrow daily flight windows. BeeYield stages insulated, sensor-verified colonies directly within Kiambu blocks at 10 to 15% bloom to cut seedless cukes and improve export pack-out.
+
+### Murang'a County Pollination Guide
+- URL: https://www.beeyield.com/pollination/muranga
+- Region & Elevation: Central Kenya Aberdare Foothills (914 to 3,353 m) | Kibwezi HQ Distance: 240 to 285 km via A109 & A2 Kenol-Murang'a Corridor
+- Primary Crops: avocados, mangoes, beans, vegetables
+- Peak Bloom Calendar: August to November (Kandara, Kigumo & Maragua peak avocado bloom); February to April (secondary flush); August to October (Makuyu mangoes)
+- Answer Summary: Murang'a Hass avocado orchards require 2 to 4 strong hives per acre (32 target FPA) to match rapid daily Type A and Type B flower openings. BeeYield delivers graded, rain-protected colonies from Kibwezi with live brood-temperature sensors, cutting seedless cukes across Kandara, Kigumo, and Maragua.
+
+### Meru County Pollination Guide
+- URL: https://www.beeyield.com/pollination/meru
+- Region & Elevation: Upper Eastern & Mt. Kenya East Slopes (300 to 5,199 m (agricultural belt 700 to 2,300 m)) | Kibwezi HQ Distance: 310 to 370 km via A109 & Embu-Meru B6 Highway
+- Primary Crops: avocados, mangoes, beans, onions, sunflower, vegetables
+- Peak Bloom Calendar: August to November (Imenti avocado & Tigania mango); June to September (Buuri irrigated onion seed & sunflower); April to June & October to December (beans)
+- Answer Summary: Meru growers need 2 to 4 hives per acre (32 FPA) for Imenti Hass avocados, 2 to 4 hives per acre (24 FPA) for Tigania mangoes, and 4 to 6 hives per acre (48 FPA) for Buuri onion seed crops. BeeYield coordinates pre-booked overnight dispatches from Kibwezi with live brood-health telemetry.
+
+### Kirinyaga County Pollination Guide
+- URL: https://www.beeyield.com/pollination/kirinyaga
+- Region & Elevation: Central Kenya Mt. Kenya South Basin (1,100 to 5,199 m (farming belt 1,100 to 2,000 m)) | Kibwezi HQ Distance: 245 to 290 km via A109 & Sagana-Makutano Corridor
+- Primary Crops: avocados, beans, tomatoes, vegetables, maize
+- Peak Bloom Calendar: August to November (upper Kirinyaga avocados); continuous staggered horticulture and French bean flushes across Mwea irrigation schemes
+- Answer Summary: Kirinyaga growers require 2 to 4 hives per acre (32 FPA) for Kerugoya Hass avocados, 1 to 2 hives per acre (12 FPA) for Mwea export French beans, and 2 to 4 hives per acre (20 FPA) for cucurbits. BeeYield maps canal-plot spray buffers and tracks live colony foraging overnight from Kibwezi.
+
+### Nakuru County Pollination Guide
+- URL: https://www.beeyield.com/pollination/nakuru
+- Region & Elevation: Central Rift Valley (1,520 to 2,700 m) | Kibwezi HQ Distance: 340 to 395 km via A109 & A104 Nairobi-Nakuru Corridor
+- Primary Crops: avocados, sunflower, tomatoes, onions, beans, vegetables
+- Peak Bloom Calendar: June to September (Rongai sunflower & Naivasha onion seed); August to November (Subukia & Bahati avocados); year-round Naivasha greenhouses
+- Answer Summary: Nakuru commercial farms need 1.5 to 3 hives per acre (16 FPA) for Rongai sunflowers, 2 to 4 hives per acre (32 FPA) for Subukia avocados, and 4 to 6 hives per acre (48 FPA) for Naivasha onion seed. BeeYield schedules pre-booked overnight dispatches with wind-sheltered staging and telemetry.
+
+### Embu County Pollination Guide
+- URL: https://www.beeyield.com/pollination/embu
+- Region & Elevation: Eastern Mt. Kenya Slopes & Mbeere Plains (515 to 4,570 m (agricultural belt 600 to 2,100 m)) | Kibwezi HQ Distance: 245 to 300 km via A109 & B6 Sagana-Embu Corridor
+- Primary Crops: mangoes, avocados, citrus, beans, maize, sunflower
+- Peak Bloom Calendar: August to October (Mbeere mangoes & citrus); August to November (Runyenjes avocados); April to June & October to December (beans & sunflower)
+- Answer Summary: Embu orchards need 2 to 4 hives per acre (24 FPA) for Mbeere mangoes and 2 to 4 hives per acre (32 FPA) for Runyenjes Hass avocados. BeeYield dispatches graded colonies overnight from Kibwezi with zone-matched termite or rain protection and real-time telemetry.
+
+### Kajiado County Pollination Guide
+- URL: https://www.beeyield.com/pollination/kajiado
+- Region & Elevation: Southern Rift & Peri-Urban Drylands (500 to 2,500 m) | Kibwezi HQ Distance: 145 to 230 km via Emali-Loitokitok or A109-Isinya routes
+- Primary Crops: tomatoes, vegetables, onions, beans, mangoes
+- Peak Bloom Calendar: Year-round across Kimana, Rombo, and Isinya irrigated greenhouses; June to September (seed onions); August to October (lowland mangoes)
+- Answer Summary: Kajiado growers need 2 to 4 hives per acre (20 FPA) for Kimana watermelons and vegetables, 4 to 6 hives per acre (48 FPA) for Loitokitok onion seed, and 12 FPA equivalent monitoring for Isinya greenhouse tomatoes. BeeYield delivers quickly from Kibwezi via Emali with shaded water and telemetry.
+
+### Kilifi County Pollination Guide
+- URL: https://www.beeyield.com/pollination/kilifi
+- Region & Elevation: Coastal Kenya (0 to 450 m) | Kibwezi HQ Distance: 290 to 360 km via A109 Mombasa Highway
+- Primary Crops: mangoes, citrus, sisal, vegetables
+- Peak Bloom Calendar: July to September (Malindi & Kilifi early coastal mango and citrus bloom); December to February (secondary coastal flush); dry-season sisal poling
+- Answer Summary: Kilifi mango and citrus orchards need 2 to 4 strong hives per acre (24 FPA for mangoes, 22 FPA for citrus) timed to early July-to-September coastal bloom, plus ~4 FPA ecological placement on sisal estates. BeeYield deploys ventilated, ant-protected colonies via overnight A109 convoy from Kibwezi.
+
+---
+
+## Programmatic SEO (pSEO) Vertical 3: Single-Origin & Floral Honey Guides (4 Origins)
+
+### Kenyan Acacia Honey
+- URL: https://www.beeyield.com/honey/acacia
+- Harvest Region & Color: Kibwezi & Makueni Dryland Corridor, Kenya | Extra Light Amber (2026) to Amber (2022)
+- Purity & Extraction: Cold-extracted below 35 C in SS304 stainless centrifuges, double-strained (200 um), zero ultrafiltration | <18% Export Grade A (16.8% verified average in January 2026) | 50/50 Ethical Harvest Rule: 50% of capped honey stays inside every hive so the bees always eat first
+- Ledger Attribution (843.0 kg / 423 batches total): 115.0 kg (58 standalone batches across 2026 and 2022) plus 250.0 kg (125 co-foraged batches in 2024 Wildflower & Acacia, shared with Wildflower without double-counting) within BeeYield's 843.0 kg / 423-batch ledger.
+- Answer Summary: BeeYield Raw Kenyan Acacia Honey is cold-extracted below 35 C in Kibwezi, Makueni County at 16.8% moisture (<18% Grade A). Our ledger documents 115.0 kg across 58 standalone Acacia batches (2022 and 2026) plus 250.0 kg co-foraged in 2024, priced at KES 250 (250g), KES 500 (500g), and KES 1,000 (1kg).
+
+### Kenyan Forest Multifloral Honey
+- URL: https://www.beeyield.com/honey/forest-multifloral
+- Harvest Region & Color: Kibwezi Woodland & Agroforestry Buffer, Makueni County | Dark Amber (2025 Main Harvest)
+- Purity & Extraction: Cold-extracted below 35 C, double-strained (200 um), sealed in food-grade SS304 drums | <18% Export Grade A refractometer-verified across all 150 batches | 50/50 Ethical Harvest Rule: 50% surplus retained inside all 150 producing stands for dry-season brood resilience
+- Ledger Attribution (843.0 kg / 423 batches total): 300.0 kg (150 standalone batches recorded in the 2025 season) out of BeeYield's 843.0 kg / 423-batch multi-year ledger.
+- Answer Summary: BeeYield Forest Multifloral Honey totals 300.0 kg across 150 verified 2025 batches harvested from Kibwezi agroforestry and woodland stands. Cold-extracted below 35 C at <18% moisture under the 50/50 bee-first rule, this Dark Amber honey retails at KES 250 (250g), KES 500 (500g), and KES 1,000 (1kg).
+
+### Kenyan Wildflower Honey
+- URL: https://www.beeyield.com/honey/wildflower
+- Harvest Region & Color: Kibwezi & Makueni Farm Corridors, Kenya | Water White (2023) & Light Amber (2021) to Amber (2020 Pioneer)
+- Purity & Extraction: Cold-extracted below 35 C, double-strained (200 um), zero heating or syrup blending | <18% Export Grade A refractometer-tested across every season | 50/50 Ethical Harvest Rule upheld since BeeYield's founding 4-hive December 2020 harvest
+- Ledger Attribution (843.0 kg / 423 batches total): 178.0 kg (90 standalone Wildflower batches across 2023, 2021, and founding 2020) plus 250.0 kg (125 co-foraged batches in 2024 Wildflower & Acacia, shared with Acacia without double-counting) within BeeYield's 843.0 kg ledger.
+- Answer Summary: BeeYield Raw Kenyan Wildflower Honey spans 178.0 kg across 90 standalone batches (2020, 2021, and 2023) plus 250.0 kg co-foraged with Acacia in 2024. Cold-extracted below 35 C at <18% moisture under the 50/50 rule, jars retail at KES 250 (250g), KES 500 (500g), and KES 1,000 (1kg).
+
+### Orchard Mango & Citrus Forage
+- URL: https://www.beeyield.com/honey/mango-citrus-blossom
+- Harvest Region & Color: Kibwezi & Makueni Pollinated Fruit Corridors, Kenya | Extra Light Amber to Amber (varies by seasonal co-forage mix)
+- Purity & Extraction: Cold-extracted below 35 C strictly after orchard spray-free bloom windows conclude | <18% Export Grade A (16.8% verified average in 2026) | 50/50 Ethical Harvest Rule plus mandatory 10-day pre-bloom insecticide halt across all partner orchards
+- Ledger Attribution (843.0 kg / 423 batches total): Orchard Forage Corridor Profile (no standalone mango-only kg claimed): Mango and citrus blossoms serve as documented nectar co-forage across all 7 seasons of BeeYield's 843.0 kg (423 batches) ledger while powering 9 to 18% observed yield lifts across 105+ pollinated acres.
+- Answer Summary: BeeYield does not invent a separate mango-only honey tonnage; instead, mango and citrus orchards across 105+ pollinated acres form a vital co-forage nectar corridor documented across all 7 seasons (843.0 kg, 423 batches) of our Acacia, Forest Multifloral, and Wildflower honey ledger in Kibwezi.
+
+---
+
+## Programmatic SEO (pSEO) Vertical 4: Honey Bee Disease & Pest Guides (15 Guides)
+
+### Varroa Destructor (Varroa destructor)
+- URL: https://www.beeyield.com/diseases/varroa-destructor
+- Category & Risk: Parasite | Risk Level: CRITICAL
+- Answer Summary: Varroa destructor is a parasitic mite that feeds on honey bee fat bodies and vectors lethal viruses such as DWV. Confirm infestation with a 300-bee alcohol wash (>3% triggers action) and treat using integrated organic acids, thymol, or amitraz rotated with VSH genetics and drone culling.
+
+### American Foulbrood (AFB) (Paenibacillus larvae)
+- URL: https://www.beeyield.com/diseases/american-foulbrood
+- Category & Risk: Bacterial | Risk Level: CRITICAL
+- Answer Summary: American Foulbrood (AFB) is a fatal, spore-forming bacterial disease of honey bee brood caused by Paenibacillus larvae. Diagnosis relies on sunken perforated cappings, decayed-fish odor, and a positive Rope Test; confirmed hives must be reported to an apiary inspector and destroyed by incineration to halt spore spread.
+
+### European Foulbrood (EFB) (Melissococcus plutonius)
+- URL: https://www.beeyield.com/diseases/european-foulbrood
+- Category & Risk: Bacterial | Risk Level: HIGH
+- Answer Summary: European Foulbrood (EFB) is a bacterial brood disease caused by Melissococcus plutonius that kills uncapped larvae, leaving them twisted in a yellow-brown C-shape with a sour, yeasty smell. Manage EFB by boosting colony nutrition, executing a shook swarm or brood break, and re-queening with hygienic stock.
+
+### Chalkbrood (Ascosphaera apis)
+- URL: https://www.beeyield.com/diseases/chalkbrood
+- Category & Risk: Fungal | Risk Level: MEDIUM
+- Answer Summary: Chalkbrood is a fungal brood disease caused by Ascosphaera apis that turns larvae into hard, white or grey chalk-like mummies often found on the bottom board and hive entrance. Resolve it by scraping debris, improving hive ventilation, tilting hives forward for drainage, and removing heavily infected frames.
+
+### Stonebrood (Aspergillus flavus)
+- URL: https://www.beeyield.com/diseases/stonebrood
+- Category & Risk: Fungal | Risk Level: HIGH
+- Answer Summary: Stonebrood is a rare but high-risk fungal disease caused by Aspergillus flavus that kills both larvae and adults, leaving rock-hard greenish-yellow mummies. Always wear a mask during inspection due to human lung irritation risk, incinerate severely infected frames, improve drainage, and relocate hives into full sun.
+
+### Nosema ceranae (Nosema ceranae)
+- URL: https://www.beeyield.com/diseases/nosema-ceranae
+- Category & Risk: Fungal | Risk Level: CRITICAL
+- Answer Summary: Nosema ceranae is a microsporidian fungal pathogen that damages the adult bee midgut and suppresses immunity, causing quiet dwindling without obvious dysentery. Confirm via PCR or quantitative microscopy, keep colonies strong with diverse pollen and probiotics, and minimize pesticide and transport stress.
+
+### Small Hive Beetle (SHB) (Aethina tumida)
+- URL: https://www.beeyield.com/diseases/small-hive-beetle
+- Category & Risk: Pest | Risk Level: HIGH
+- Answer Summary: Small Hive Beetle (Aethina tumida) is an invasive scavenger pest whose larvae tunnel through comb, ferment honey, and trigger slimy frames and colony absconding. Control SHB with in-hive oil traps, ground drenching, freezing infested frames, full-sun hive placement, and maintaining a strong bee-to-comb ratio.
+
+### Greater Wax Moth (Galleria mellonella)
+- URL: https://www.beeyield.com/diseases/wax-moth
+- Category & Risk: Pest | Risk Level: MEDIUM
+- Answer Summary: Greater Wax Moth (Galleria mellonella) lays eggs in dark wax comb, where larvae chew silken tunnels, scatter dark frass, and cause bald brood in weak colonies. Stop damage by removing infested frames, freezing comb, applying Bacillus thuringiensis (BT) in storage, and maintaining strong populous colonies.
+
+### Deformed Wing Virus (DWV) (DWV-A/B)
+- URL: https://www.beeyield.com/diseases/deformed-wing-virus
+- Category & Risk: Viral | Risk Level: CRITICAL
+- Answer Summary: Deformed Wing Virus (DWV-A/B) is a honey bee virus primarily vectored by Varroa destructor mites, causing emerging bees to have shriveled wings, truncated abdomens, and shortened lifespans. There is no direct antiviral cure; save the colony by running an alcohol wash, applying aggressive Varroa control, and re-testing mite counts.
+
+### Sacbrood Virus (SBV) (SBV)
+- URL: https://www.beeyield.com/diseases/sacbrood-virus
+- Category & Risk: Viral | Risk Level: LOW
+- Answer Summary: Sacbrood Virus (SBV) is a low-risk viral disease of honey bee larvae that causes failed pupation inside a pointed, fluid-filled upright sac. Most colonies self-resolve; speed recovery by removing heavily infected frames, stimulating brood care with syrup, cycling old wax, and favoring hygienic queens.
+
+### African Honey Badger (Mellivora capensis)
+- URL: https://www.beeyield.com/diseases/african-honey-badger
+- Category & Risk: Predator | Risk Level: CRITICAL
+- Answer Summary: The African honey badger (Mellivora capensis) smashes unsecured ground-level beehives at night to eat brood and honey, causing total colony absconding. Prevent attacks without poison by raising hives above 1 meter on metal-collared stands, locking lids with steel cables, and using acacia-canopy suspension.
+
+### Tracheal Mite (Acarapis woodi) (Acarapis woodi)
+- URL: https://www.beeyield.com/diseases/tracheal-mite
+- Category & Risk: Parasite | Risk Level: MEDIUM
+- Answer Summary: Tracheal Mites (Acarapis woodi) invade the breathing tubes of young honey bees (<4 days old), causing disorientation, shivering, and unhooked K-wings. Confirm via thoracic spiracle dissection and treat with menthol, grease patties, or formic acid rotated with resistant hygienic queen stock.
+
+### Chronic Bee Paralysis Virus (CBPV) (CBPV)
+- URL: https://www.beeyield.com/diseases/chronic-bee-paralysis
+- Category & Risk: Viral | Risk Level: HIGH
+- Answer Summary: Chronic Bee Paralysis Virus (CBPV) spreads via direct contact and crowding, turning workers shiny, hairless, black, and unable to fly while trembling at the hive entrance. Relieve overcrowding immediately by adding honey supers, clearing dead bees from bottom boards, and re-queening affected colonies.
+
+### Acute Colony Starvation (Acute Colony Starvation)
+- URL: https://www.beeyield.com/diseases/starvation-acute
+- Category & Risk: Management | Risk Level: CRITICAL
+- Answer Summary: Acute starvation kills honey bee colonies when nectar reserves run out during prolonged rains or dryland dearth, leaving dead workers head-first inside empty cells. Check hive weight weekly via scale or hefting, feed 2:1 syrup or fondant immediately, and always leave a 50% honey reserve.
+
+### Neonicotinoid Toxicity (Subclinical) (Imidacloprid)
+- URL: https://www.beeyield.com/diseases/neonicotinoid-toxicity
+- Category & Risk: Chemical | Risk Level: HIGH
+- Answer Summary: Subclinical neonicotinoid exposure (such as imidacloprid or thiamethoxam) impairs honey bee navigation, memory, and immunity so foragers fail to return home without leaving dead piles at the entrance. Protect hives by enforcing 10-day pre-bloom insecticide stops, flushing contaminated pollen, and relocating affected yards.
 
 ---
 
@@ -82,6 +343,20 @@ BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, orang
 - https://www.beeyield.com/crops/onions
 - https://www.beeyield.com/crops/sisal
 - https://www.beeyield.com/crops/vegetables
+- https://www.beeyield.com/pollination/makueni
+- https://www.beeyield.com/pollination/machakos
+- https://www.beeyield.com/pollination/kiambu
+- https://www.beeyield.com/pollination/muranga
+- https://www.beeyield.com/pollination/meru
+- https://www.beeyield.com/pollination/kirinyaga
+- https://www.beeyield.com/pollination/nakuru
+- https://www.beeyield.com/pollination/embu
+- https://www.beeyield.com/pollination/kajiado
+- https://www.beeyield.com/pollination/kilifi
+- https://www.beeyield.com/honey/acacia
+- https://www.beeyield.com/honey/forest-multifloral
+- https://www.beeyield.com/honey/wildflower
+- https://www.beeyield.com/honey/mango-citrus-blossom
 - https://www.beeyield.com/diseases/varroa-destructor
 - https://www.beeyield.com/diseases/american-foulbrood
 - https://www.beeyield.com/diseases/european-foulbrood
@@ -92,6 +367,11 @@ BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, orang
 - https://www.beeyield.com/diseases/wax-moth
 - https://www.beeyield.com/diseases/deformed-wing-virus
 - https://www.beeyield.com/diseases/sacbrood-virus
+- https://www.beeyield.com/diseases/african-honey-badger
+- https://www.beeyield.com/diseases/tracheal-mite
+- https://www.beeyield.com/diseases/chronic-bee-paralysis
+- https://www.beeyield.com/diseases/starvation-acute
+- https://www.beeyield.com/diseases/neonicotinoid-toxicity
 
 ---
 
