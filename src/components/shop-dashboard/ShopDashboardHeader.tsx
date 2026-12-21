@@ -40,10 +40,10 @@ export interface ShopDashboardHeaderProps {
   wishlistCount: number;
   isAuthenticated: boolean;
   shopUser: {
-    full_name?: string;
-    email?: string;
-    avatar_url?: string;
-    role?: string;
+    full_name?: string | null;
+    email?: string | null;
+    avatar_url?: string | null;
+    role?: string | null;
   } | null;
   loading: boolean;
   embedded?: boolean;
@@ -54,7 +54,7 @@ export interface ShopDashboardHeaderProps {
   onSignOut: () => void;
 }
 
-function getUserInitials(fullName?: string, email?: string): string {
+function getUserInitials(fullName?: string | null, email?: string | null): string {
   const source = (fullName || "").trim();
   if (source) {
     const parts = source.split(/\s+/).filter(Boolean);
@@ -224,7 +224,6 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
             <DropdownMenuContent
               align="start"
               sideOffset={8}
-              onOpenAutoFocus={(e) => e.preventDefault()}
               className="w-[min(calc(100vw-24px),340px)] rounded-2xl border border-neutral-200 bg-white p-2.5 shadow-xl max-h-[78vh] overflow-y-auto z-[120]"
             >
               {/* Search Filter */}
@@ -453,7 +452,7 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
                 >
                   {showAvatarImage ? (
                     <img
-                      src={shopUser?.avatar_url}
+                      src={shopUser?.avatar_url || undefined}
                       alt={displayName}
                       decoding="async"
                       onError={() => setAvatarFailed(true)}
@@ -471,14 +470,14 @@ const ShopDashboardHeader = React.memo(function ShopDashboardHeader({
               <DropdownMenuContent
                 align="end"
                 sideOffset={8}
-                onOpenAutoFocus={(e) => e.preventDefault()}
                 className="w-64 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl z-[120]"
               >
                 <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#FAFAF8] border border-neutral-200/60 mb-1.5">
                   {showAvatarImage ? (
                     <img
-                      src={shopUser?.avatar_url}
+                      src={shopUser?.avatar_url || undefined}
                       alt={displayName}
+                      decoding="async"
                       onError={() => setAvatarFailed(true)}
                       className="h-9 w-9 rounded-xl object-cover border border-neutral-200/80 shrink-0"
                     />
