@@ -20,8 +20,54 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCropPseoBySlug } from "@/data/pseo/cropsPseo";
+import { getCountyPseoBySlug } from "@/data/pseo/countiesPseo";
 import { BLOG_POSTS } from "@/data/blogPosts";
 import NotFound from "@/pages/NotFound";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
+
+const CROP_IMAGE_DIMS: Record<string, [number, number]> = {
+  "/images/pollination/citrus-bloom-buds-closeup.jpg": [461, 1024],
+  "/images/pollination/citrus-mango-intercrop.jpg": [1024, 461],
+  "/images/pollination/maize-field-panorama-mountain.png": [1024, 461],
+  "/images/pollination/maize-horticulture-field-panoramic.jpg": [1024, 461],
+  "/images/pollination/maize-vegetable-intercrop-drip.jpg": [1024, 461],
+  "/images/pollination/mango-panicles-close-bloom.png": [461, 1024],
+  "/images/pollination/orange-tree-citrus-fruits.jpg": [461, 1024],
+  "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg": [1024, 461],
+};
+
+function getCropImageDims(src: string | undefined): [number, number] {
+  if (!src) return [1024, 461];
+  return CROP_IMAGE_DIMS[src] ?? [1024, 461];
+}
+
+function normalizeCountySlug(countyName: string): string {
+  return countyName
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+function getNaturalCropH1(slug: string, cropName: string): string {
+  const labelBySlug: Record<string, string> = {
+    mangoes: "Mango Pollination Guide: Hives & Frames Per Acre",
+    avocados: "Avocado Pollination Guide: Hives & Frames Per Acre",
+    citrus: "Citrus & Orange Pollination Guide: Hives & Frames Per Acre",
+    sunflower: "Sunflower Pollination Guide: Hives & Frames Per Acre",
+    maize: "Maize Intercrop Pollination Guide: Hives & Frames Per Acre",
+    beans: "Bean Pollination Guide: Hives & Frames Per Acre",
+    tomatoes: "Tomato Pollination Guide: Hives & Frames Per Acre",
+    onions: "Onion Seed Pollination Guide: Hives & Frames Per Acre",
+    sisal: "Sisal Apiary & Ecological Forage Guide",
+    vegetables: "Vegetable Pollination Guide: Hives & Frames Per Acre",
+  };
+  return labelBySlug[slug] ?? `${cropName} Pollination Guide: Hives & Frames Per Acre`;
+}
 
 const CropPollinationGuide = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -48,9 +94,14 @@ const CropPollinationGuide = () => {
     return BLOG_POSTS.find((post) => post.slug === crop.relatedBlogSlug);
   }, [crop]);
 
-  const serviceSchema = useMemo(() => {
+  const pageSchemas = useMemo(() => {
     if (!crop) return undefined;
-    return {
+    const [imgWidth, imgHeight] = getCropImageDims(crop.image);
+    const cropImageUrl = crop.image.startsWith("http")
+      ? crop.image
+      : `https://www.beeyield.com${crop.image}`;
+
+    const serviceSchema = {
       "@context": "https://schema.org",
       "@type": "Service",
       name: `${crop.cropName} Precision Pollination Service`,
@@ -73,6 +124,47 @@ const CropPollinationGuide = () => {
         areaServed: "Kenya",
       },
     };
+
+    const techArticleSchema = {
+      "@type": "TechArticle",
+      "@id": `https://www.beeyield.com/crops/${crop.slug}#article`,
+      headline: crop.title,
+      name: `${crop.cropName} Pollination Guide: Hives & Frames Per Acre`,
+      description: crop.metaDescription,
+      url: `https://www.beeyield.com/crops/${crop.slug}`,
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": `https://www.beeyield.com/crops/${crop.slug}`,
+      },
+      image: {
+        "@type": "ImageObject",
+        url: cropImageUrl,
+        width: imgWidth,
+        height: imgHeight,
+      },
+      inLanguage: "en-KE",
+      proficiencyLevel: "Beginner",
+      about: {
+        "@type": "Thing",
+        name: `${crop.cropName} Pollination`,
+      },
+      publisher: {
+        "@type": "Organization",
+        name: "BeeYield",
+        url: "https://www.beeyield.com",
+        logo: {
+          "@type": "ImageObject",
+          url: "https://www.beeyield.com/og-image.png",
+        },
+      },
+      author: {
+        "@type": "Organization",
+        name: "BeeYield Apiculture Research Team",
+        url: "https://www.beeyield.com",
+      },
+    };
+
+    return [serviceSchema, techArticleSchema];
   }, [crop]);
 
   if (!crop) {
@@ -86,11 +178,12 @@ const CropPollinationGuide = () => {
         description={crop.metaDescription}
         keywords={`${crop.cropName} pollination Kenya, ${crop.cropName} beehives per acre, frames per acre ${crop.cropName}, precision pollination Kenya, BeeYield`}
         url={`/crops/${crop.slug}`}
+        modifiedTime="2026-12-21"
         image={crop.image}
         imageAlt={`${crop.cropName} pollination in Kenya with BeeYield`}
         breadcrumbs={breadcrumbs}
         faqs={crop.faqs}
-        schema={serviceSchema}
+        schema={pageSchemas}
       />
 
       {/* Hero Section */}
@@ -105,7 +198,7 @@ const CropPollinationGuide = () => {
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-900">
-                {crop.cropName} Pollination Guide: Hives &amp; Frames Per Acre
+                {getNaturalCropH1(crop.slug, crop.cropName)}
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-2xl">
@@ -155,8 +248,12 @@ const CropPollinationGuide = () => {
                 <img
                   src={crop.image}
                   alt={`${crop.cropName} flowering field managed for BeeYield precision pollination in Kenya`}
+                  width={getCropImageDims(crop.image)[0]}
+                  height={getCropImageDims(crop.image)[1]}
                   className="w-full h-64 sm:h-80 object-cover"
                   loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                 />
                 <figcaption className="p-4 sm:p-5 bg-white border-t border-amber-100 flex items-start gap-2.5">
                   <Calendar className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
@@ -347,15 +444,31 @@ const CropPollinationGuide = () => {
                 Active commercial suitability and BeeYield grower coverage zones for {crop.cropName.toLowerCase()}:
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
-                {crop.kenyaCounties.map((county) => (
-                  <Badge
-                    key={county}
-                    variant="secondary"
-                    className="bg-white border border-emerald-200 text-emerald-900 px-3 py-1 text-xs sm:text-sm font-medium"
-                  >
-                    {county}
-                  </Badge>
-                ))}
+                {crop.kenyaCounties.map((county) => {
+                  const countySlug = normalizeCountySlug(county);
+                  const countyGuide = getCountyPseoBySlug(countySlug);
+                  if (countyGuide) {
+                    return (
+                      <Link
+                        key={county}
+                        to={`/pollination/${countyGuide.slug}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 transition-colors px-3 py-1 text-xs sm:text-sm font-semibold shadow-2xs"
+                      >
+                        <span>{county}</span>
+                        <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </Link>
+                    );
+                  }
+                  return (
+                    <Badge
+                      key={county}
+                      variant="secondary"
+                      className="bg-white border border-emerald-200 text-emerald-900 px-3 py-1 text-xs sm:text-sm font-medium"
+                    >
+                      {county}
+                    </Badge>
+                  );
+                })}
               </div>
               <div className="pt-4 border-t border-emerald-200/60 space-y-2">
                 <Link
@@ -403,8 +516,11 @@ const CropPollinationGuide = () => {
                 <img
                   src={sibling.image}
                   alt={`${sibling.cropName} pollination guide and hive stocking standards in Kenya`}
+                  width={getCropImageDims(sibling.image)[0]}
+                  height={getCropImageDims(sibling.image)[1]}
                   className="h-36 w-full object-cover"
                   loading="lazy"
+                  decoding="async"
                 />
                 <div className="p-4 flex-1 flex flex-col gap-1">
                   <h3 className="font-bold text-neutral-900 group-hover:text-emerald-800 transition-colors">
@@ -442,6 +558,29 @@ const CropPollinationGuide = () => {
         </div>
       </section>
 
+      {/* Scientific References & Expert Citation */}
+      <section className="py-12 sm:py-16 bg-white border-t border-amber-200/40">
+        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-8">
+          <ExpertQuoteBlock
+            quote="Effective crop pollination depends not only on hive count per acre, but on colony strength, active brood frames, bloom synchronization, and pesticide-free foraging windows."
+            author="FAO Pollination Services"
+            role="Global Action on Pollination"
+            organization="Food and Agriculture Organization of the United Nations"
+            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
+            sourceLabel="FAO Pollination"
+          />
+          <AuthoritativeSourcesStrip
+            id="crop-guide-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+            ]}
+          />
+        </div>
+      </section>
+
       {/* FAQ Section */}
       <PageFaqSection
         id="crop-faq"
@@ -458,7 +597,7 @@ const CropPollinationGuide = () => {
             Ready to book strong colonies for your {crop.cropName.toLowerCase()} bloom?
           </h2>
           <p className="text-sm sm:text-base text-neutral-700 max-w-2xl mx-auto leading-relaxed">
-            Share your acreage, county, and expected bloom date. Our team will calculate your exact Frames Per Acre plan and schedule sensor-verified hive delivery.
+            Share your acreage, county, and expected bloom date. BeeYield, your partner in pollination, will calculate your exact Frames Per Acre plan and schedule sensor-verified hive delivery.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
             <Button

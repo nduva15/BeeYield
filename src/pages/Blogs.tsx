@@ -20,9 +20,73 @@ import { toast } from "sonner";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { BLOG_POSTS, type BlogPost } from "@/data/blogPosts";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { buildBlogIndexSchema, buildBlogPostSchema } from "@/lib/blogSchema";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+} from "@/components/seo/AuthoritativeCitations";
+
+const BLOG_IMAGE_DIMS: Record<string, [number, number]> = {
+  "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-04.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-24.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-29.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-36.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-41.jpg": [768, 1024],
+  "/images/beehub/deployed-hive-bees.jpg": [937, 625],
+  "/images/beehub/queen-product-detail.png": [1024, 682],
+  "/images/blog/apisense-iot-telemetry.jpg": [1080, 2400],
+  "/images/blog/mango-blossom-cluster.jpg": [461, 1024],
+  "/images/blog/mango-flower-branch.jpg": [461, 1024],
+  "/images/blog/mango-flowering-stage.jpg": [461, 1024],
+  "/images/blog/mango-inflorescence-detail.jpg": [461, 1024],
+  "/images/blog/mango-panicle-anthesis.jpg": [461, 1024],
+  "/images/blog/mango-panicles-close.jpg": [461, 1024],
+  "/images/blog/mango-pollination-field.jpg": [1024, 461],
+  "/images/blog/mango-tree-full-bloom.jpg": [461, 1024],
+  "/images/blog/mango-young-fruit-set.jpg": [461, 1024],
+  "/images/dashboard/dashboard-beeyield-ai.png": [940, 672],
+  "/images/dashboard/dashboard-hive-telemetry.png": [1024, 353],
+  "/images/pollination/apisense-colony-monitoring.png": [461, 1024],
+  "/images/pollination/apisense-internal-sensor-probe.png": [461, 1024],
+  "/images/pollination/apisense-sensor-comb-inspection.png": [461, 1024],
+  "/images/pollination/beeyield-apisense-deployment.png": [461, 1024],
+  "/images/pollination/beeyield-apisense-gateway-field.png": [461, 1024],
+  "/images/pollination/citrus-grove-drip-irrigation.jpg": [461, 1024],
+  "/images/pollination/hive-comb-inspection-6.png": [461, 1024],
+  "/images/pollination/hive-comb-inspection-7.png": [461, 1024],
+  "/images/pollination/hive-comb-inspection-8.png": [461, 1024],
+  "/images/pollination/hive-scale-loadcell.png": [1024, 461],
+  "/images/pollination/maize-vegetable-intercrop-drip.jpg": [1024, 461],
+  "/images/pollination/mango-bloom-canopy-wide.jpg": [461, 1024],
+  "/images/pollination/mango-bloom-pollination.jpg": [1024, 461],
+  "/images/pollination/mango-orchard-flowering.jpg": [1024, 461],
+  "/images/pollination/mango-orchard-pink-panicles.png": [461, 1024],
+  "/images/pollination/orange-citrus-orchard.jpg": [1024, 461],
+  "/images/pollination/orange-tree-citrus-fruits.jpg": [461, 1024],
+  "/images/pollination/orange-tree-heavy-fruiting.jpg": [461, 1024],
+  "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg": [1024, 461],
+  "/images/products/beeyield_honey_1kg.png": [1024, 1024],
+  "/images/story/apisense-bees-closeup-1.png": [461, 1024],
+  "/images/story/apisense-bees-closeup-2.png": [461, 1024],
+  "/images/story/apisense-bees-cluster-1.png": [461, 1024],
+  "/images/story/bee-colony-device-wide.jpg": [1024, 461],
+  "/images/story/deployed-hive-antenna-1.png": [461, 1024],
+  "/images/story/deployed-hive-antenna-2.png": [461, 1024],
+  "/images/story/hives/apiary-langstroth-row.jpg": [1024, 770],
+  "/images/story/hives/beekeeper-field-suit-1.jpg": [1024, 768],
+  "/images/story/timothy-ceo.jpg": [1024, 768],
+  "/images/story/traditional-log-hives-kibwezi.jpg": [770, 1024],
+  "/images/timothy-nduva.png": [1024, 768],
+};
+
+function getBlogImageDims(src: string | undefined): [number, number] {
+  if (!src) return [1024, 768];
+  return BLOG_IMAGE_DIMS[src] ?? [1024, 768];
+}
 
 const PAGE_FAQS: SEOFaqItem[] = [
   {
@@ -167,11 +231,11 @@ export default function BlogsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-900 overflow-x-clip">
       <SEO
-        title={activePost ? activePost.title : "Field Agronomy & Pollination Blog | Protecting Bees"}
+        title={activePost ? (activePost.seoTitle || activePost.title) : "BeeYield Field Journal & Pollination Blog"}
         description={
           activePost
-            ? activePost.excerpt
-            : "Scientific insights, frames-per-acre research, in-hive pollination monitoring, and apiary conservation practices protecting bees across East African crops."
+            ? (activePost.seoDescription || activePost.excerpt)
+            : "Field agronomy and pollination insights from BeeYield, your partner in pollination: frames-per-acre trials, IoT sensors, and bee health in Kenya."
         }
         keywords={
           activePost
@@ -182,6 +246,8 @@ export default function BlogsPage() {
         url={activePost ? `/blogs/${activePost.slug}` : "/blogs"}
         canonical={activePost ? `https://www.beeyield.com/blogs/${activePost.slug}` : "https://www.beeyield.com/blogs"}
         type={activePost ? "article" : "website"}
+        publishedTime={activePost ? activePost.date : undefined}
+        modifiedTime={activePost ? activePost.date : "2026-12-21"}
         schema={blogSchema}
         faqs={activePost ? undefined : PAGE_FAQS}
         breadcrumbs={
@@ -221,7 +287,7 @@ export default function BlogsPage() {
           {/* Quick Series Switcher */}
           <div className="p-3 mb-8 rounded-2xl bg-muted/40 border border-border/60">
             <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center justify-between px-1">
-              <span>All 4 Agronomy Articles in this Series:</span>
+              <span>All {BLOG_POSTS.length} Agronomy Articles in this Series:</span>
               <button onClick={handleBackToList} className="text-emerald-500 hover:underline font-semibold text-[11px]">
                 Browse All Directory →
               </button>
@@ -271,6 +337,10 @@ export default function BlogsPage() {
               <img
                 src={activePost.author.avatar}
                 alt={activePost.author.name}
+                width={1024}
+                height={768}
+                loading="eager"
+                decoding="async"
                 onError={(e) => {
                   e.currentTarget.src = "/images/timothy-nduva.png";
                 }}
@@ -294,6 +364,11 @@ export default function BlogsPage() {
               <img
                 src={activePost.coverImage}
                 alt={activePost.coverAlt}
+                width={getBlogImageDims(activePost.coverImage)[0]}
+                height={getBlogImageDims(activePost.coverImage)[1]}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
             </div>
@@ -306,7 +381,7 @@ export default function BlogsPage() {
           </figure>
 
           {/* Article Markdown Content */}
-          <article className="prose prose-base sm:prose-lg max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-beeyield-green hover:prose-a:underline prose-img:rounded-2xl">
+          <article className="prose prose-base sm:prose-lg max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-beeyield-green hover:prose-a:underline prose-img:rounded-2xl prose-blockquote:border-l-4 prose-blockquote:border-beeyield-green prose-blockquote:bg-[#FAFAF8] prose-blockquote:py-3 prose-blockquote:px-5 prose-blockquote:rounded-r-xl prose-blockquote:not-italic prose-blockquote:text-neutral-800">
             <MarkdownRenderer content={activePost.content} />
           </article>
 
@@ -328,7 +403,10 @@ export default function BlogsPage() {
                       <img
                         src={media.src}
                         alt={media.alt}
+                        width={getBlogImageDims(media.src)[0]}
+                        height={getBlogImageDims(media.src)[1]}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
@@ -347,13 +425,13 @@ export default function BlogsPage() {
               <Cpu className="w-8 h-8" />
             </div>
             <div className="space-y-2 text-center sm:text-left flex-1">
-              <h4 className="text-base font-bold text-foreground">Real-Time Pollinator Data in Action</h4>
+              <h3 className="text-base font-bold text-foreground">Real-Time Pollinator Data in Action</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 BeeYield's solar-powered IoT monitors continuously compute foraging intensity, hive acoustics, and ambient bloom temperatures to verify peak pollination window saturation.
               </p>
             </div>
             <Button size="lg" className="w-full sm:w-auto sm:min-w-[180px] bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold shadow-sm" asChild>
-              <Link to="/">Explore AI Tools</Link>
+              <Link to="/technology">Explore AI Tools</Link>
             </Button>
           </section>
 
@@ -363,6 +441,10 @@ export default function BlogsPage() {
               <img
                 src={activePost.author.avatar}
                 alt={activePost.author.name}
+                width={1024}
+                height={768}
+                loading="lazy"
+                decoding="async"
                 onError={(e) => {
                   e.currentTarget.src = "/images/timothy-nduva.png";
                 }}
@@ -382,6 +464,17 @@ export default function BlogsPage() {
 
           {/* Panda Miti Ecological Initiative Banner */}
           <div className="my-6 text-center"><Button variant="outline" asChild className="rounded-full border-emerald-500/30 text-emerald-700 dark:text-emerald-300"><Link to="/panda-miti">Explore Project Panda Miti (45,000 Trees) <ArrowRight className="w-4 h-4 ml-2" /></Link></Button></div>
+
+          <AuthoritativeSourcesStrip
+            id="blog-reader-sources"
+            className="my-10"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+            ]}
+          />
 
           {/* Related Articles */}
           <section className="my-12 pt-8 border-t border-border/40">
@@ -404,6 +497,10 @@ export default function BlogsPage() {
                         <img
                           src={post.coverImage}
                           alt={post.coverAlt || post.title}
+                          width={getBlogImageDims(post.coverImage)[0]}
+                          height={getBlogImageDims(post.coverImage)[1]}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
                         />
                         <Badge className="absolute top-2 left-2 bg-white/95 text-neutral-900 border border-neutral-200 shadow-sm text-xs font-bold">
@@ -432,6 +529,12 @@ export default function BlogsPage() {
       ) : (
         /* BLOG INDEX LIST VIEW */
         <div className="container mx-auto px-4 py-5 sm:py-10 max-w-6xl space-y-6 sm:space-y-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Field Journal", path: "/blogs" },
+            ]}
+          />
           {/* Hero Header */}
           <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-neutral-200/70 py-8 sm:py-14 px-4 sm:px-6">
             <StoryHeroBackground />
@@ -443,6 +546,9 @@ export default function BlogsPage() {
               The Science of Precision{" "}
               <span className="text-emerald-600">Crop Pollination in Kenya</span>
             </h1>
+            <p data-aeo-summary="true" className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+              Research-backed field dispatches from Kibwezi and Makueni County covering frames-per-acre precision pollination, Apisense IoT sensors, BeeVision &amp; BeeSound AI, organic IPM, and QR-traceable raw Kenyan honey.
+            </p>
             </div>
           </section>
 
@@ -489,6 +595,11 @@ export default function BlogsPage() {
                     <img
                       src={filteredPosts[0].coverImage}
                       alt={filteredPosts[0].coverAlt || filteredPosts[0].title}
+                      width={getBlogImageDims(filteredPosts[0].coverImage)[0]}
+                      height={getBlogImageDims(filteredPosts[0].coverImage)[1]}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                     <div className="absolute top-3 left-3">
@@ -525,6 +636,10 @@ export default function BlogsPage() {
                       <img
                         src={filteredPosts[0].author.avatar}
                         alt={filteredPosts[0].author.name}
+                        width={1024}
+                        height={768}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           e.currentTarget.src = "/images/timothy-nduva.png";
                         }}
@@ -567,6 +682,10 @@ export default function BlogsPage() {
                         <img
                           src={post.coverImage}
                           alt={post.coverAlt || post.title}
+                          width={getBlogImageDims(post.coverImage)[0]}
+                          height={getBlogImageDims(post.coverImage)[1]}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                         <div className="absolute top-3 left-3">
@@ -601,6 +720,10 @@ export default function BlogsPage() {
                       <img
                         src={post.author.avatar}
                         alt={post.author.name}
+                        width={1024}
+                        height={768}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           e.currentTarget.src = "/images/timothy-nduva.png";
                         }}
@@ -648,7 +771,7 @@ export default function BlogsPage() {
                 className="w-full sm:w-auto sm:min-w-[200px] shadow-sm"
                 asChild
               >
-                <a href="mailto:info@beeyield.com">Book an Orchard Consultation</a>
+                <Link to="/pollination-request">Book an Orchard Consultation</Link>
               </Button>
               <Button
                 size="lg"

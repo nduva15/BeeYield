@@ -145,8 +145,11 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
               <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-100">
                 <img
                   src={photo.src}
-                  alt={photo.title}
+                  alt={photo.alt || photo.title}
+                  width={771}
+                  height={1024}
                   loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-80 group-hover:opacity-60 transition-opacity" />
@@ -211,7 +214,11 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                 <div className="relative flex-1 bg-neutral-100 flex items-center justify-center min-h-[350px] lg:min-h-[500px]">
                   <img
                     src={activePhoto.src}
-                    alt={activePhoto.title}
+                    alt={activePhoto.alt || activePhoto.title}
+                    width={771}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-[75vh] w-auto max-w-full object-contain p-2"
                   />
                   

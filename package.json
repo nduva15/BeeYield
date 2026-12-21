@@ -11,6 +11,7 @@
     "dev:rust-db": "cd services/rust-db && cargo run",
     "dev:db-gateway:legacy": "python services\\db-gateway\\fallback_gateway.py",
     "build": "node scripts/generate-geo-seo.mjs && vite build && node scripts/prerender.mjs",
+    "build:strict": "node scripts/generate-geo-seo.mjs && vite build && node scripts/prerender.mjs --strict",
     "start": "vite preview",
     "build:dev": "vite build --mode development",
     "build:win": "node scripts/build-with-esbuild-path.js",

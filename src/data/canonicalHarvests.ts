@@ -15,7 +15,7 @@ export const YEAR_PLANS = [
     totalKg: 60.0,
     start: "2026-01-03",
     end: "2026-01-10",
-    honeyType: "Early Spring Acacia Blossom",
+    honeyType: "Post-Short-Rains Kibwezi Acacia Blossom",
     nectarSource: "Acacia, Neem, Maize, Mango & Forest Multifloral",
     colorGrade: "Extra Light Amber",
     batchesCount: 30,
@@ -73,8 +73,8 @@ export const YEAR_PLANS = [
   {
     year: 2020,
     totalKg: 13.0,
-    start: "2020-06-15",
-    end: "2020-12-15",
+    start: "2020-12-01",
+    end: "2020-12-20",
     honeyType: "Wildflower Pioneer",
     nectarSource: "Wildflower Pioneer (Acacia, Neem, Maize, Mango & Forest Multifloral)",
     colorGrade: "Amber",
@@ -82,9 +82,12 @@ export const YEAR_PLANS = [
   },
 ];
 
-// Timothy Nduva's 184 Managed Langstroth Hives in Kibwezi (150 Active Colonies, 34 Standby Stands)
+// Kibwezi Apiary Fleet Metadata: 140+ Active Managed Langstroth Hives across 184 Total Kibwezi Stands (including standby/rotation stands)
+export const CANONICAL_ACTIVE_HIVES_LABEL = "140+";
+export const CANONICAL_HIVE_STANDS_TOTAL = 184;
+
 export const TIMOTHY_HIVES = Array.from(
-  { length: 184 },
+  { length: CANONICAL_HIVE_STANDS_TOTAL },
   (_, i) => `KIB-${String(i + 1).padStart(3, "0")} (Langstroth 10)`
 );
 
@@ -101,18 +104,18 @@ export function generateTimothyHarvestBatches(): Harvest[] {
     for (let seq = 1; seq <= totalBatches; seq++) {
       const quantity = seq <= fullBatches ? 2.0 : remainder;
 
-      // Accurate historical hive distribution across Timothy Nduva's active colonies (hives 1..150):
+      // Accurate historical hive distribution across Timothy Nduva's 140+ active managed colonies (184 total Kibwezi stands):
       let hiveIndex: number;
       let distributionHub: string | undefined;
       let distributionDate: string | undefined;
 
       if (plan.year === 2026) {
-        hiveIndex = (seq - 1) % 30; // KIB-001 to KIB-030 (Jan 2026 current season: 30 batches = 60kg)
+        hiveIndex = (seq - 1) % 30; // KIB-001 to KIB-030 (Jan 2026 post-short-rains window: 30 batches = 60kg)
         distributionHub = DISTRIBUTION_HUBS[(seq - 1) % DISTRIBUTION_HUBS.length];
         const dayOffset = 11 + ((seq - 1) % 5);
         distributionDate = `2026-01-${String(dayOffset).padStart(2, "0")}`;
       } else if (plan.year === 2025) {
-        hiveIndex = (seq - 1) % 150; // KIB-001 to KIB-150 (2025 season: 150 batches = 300kg)
+        hiveIndex = (seq - 1) % 150; // KIB-001 to KIB-150 across 140+ active managed stands (2025 season: 150 batches = 300kg)
       } else if (plan.year === 2024) {
         hiveIndex = (seq - 1) % 125; // KIB-001 to KIB-125 (2024 season: 125 batches = 250kg)
       } else if (plan.year === 2023) {
@@ -122,13 +125,14 @@ export function generateTimothyHarvestBatches(): Harvest[] {
       } else if (plan.year === 2021) {
         hiveIndex = (seq - 1) % 30; // KIB-001 to KIB-030 (2021 season: 30 batches = 60kg)
       } else {
-        hiveIndex = (seq - 1) % 7; // KIB-001 to KIB-007 (2020 founding stands: 7 batches = 13kg)
+        hiveIndex = (seq - 1) % 4; // KIB-001 to KIB-004 (Dec 2020 founding hives: 7 batches = 13kg)
       }
 
       const hiveLabel = TIMOTHY_HIVES[hiveIndex];
       const hiveCode = `KIB-${String(hiveIndex + 1).padStart(3, "0")}`;
       const pad = String(hiveIndex + 1).padStart(3, "0");
-      const batchCode = `BEE-${yyyymmdd}-${pad}`;
+      const batchSeqPad = plan.year === 2020 ? String(seq).padStart(3, "0") : pad;
+      const batchCode = `BEE-${yyyymmdd}-${batchSeqPad}`;
       const retailBatchCode = plan.year === 2026 ? `BEE-2026-01-04${String(seq).padStart(2, "0")}` : undefined;
       const traceCode = `TRC-${plan.year}-${pad}-${String(seq).padStart(3, "0")}`;
       const moisture = plan.year === 2026 ? 16.8 : Number((17.0 + ((seq % 5) * 0.1)).toFixed(1));

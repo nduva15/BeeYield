@@ -1,9 +1,4 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { ChevronDown } from "lucide-react";
 import type { SEOFaqItem } from "@/components/SEO";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +11,10 @@ export interface PageFaqSectionProps {
 }
 
 /**
- * Reusable accessible FAQ accordion mirrored 1:1 with <SEO faqs={faqs} />
- * so Google Rich Results and AI Overviews always validate visible Q&A parity.
+ * Reusable accessible FAQ section mirrored 1:1 with <SEO faqs={faqs} />.
+ * Uses native HTML5 <details>/<summary> so every FAQ answer remains in the DOM
+ * for Google Rich Results, AI Overviews, and healthy text-to-HTML ratios without
+ * Radix Accordion wrapper bloat.
  */
 export function PageFaqSection({
   id = "faq",
@@ -49,25 +46,29 @@ export function PageFaqSection({
           )}
         </div>
 
-        <Accordion type="single" collapsible className="space-y-3">
+        <div className="space-y-3">
           {faqs.map((faq, idx) => (
-            <AccordionItem
+            <details
               key={`${id}-item-${idx}`}
-              value={`${id}-item-${idx}`}
-              className="rounded-xl border border-amber-200/60 bg-white px-4 sm:px-5 shadow-xs min-w-0"
+              open={idx === 0}
+              className="group rounded-xl border border-amber-200/60 bg-white px-4 sm:px-5 shadow-xs min-w-0"
             >
-              <AccordionTrigger className="text-left text-sm sm:text-base font-semibold text-neutral-900 hover:text-emerald-700 hover:no-underline py-4 gap-3 min-h-[48px]">
-                {faq.question}
-              </AccordionTrigger>
-              <AccordionContent
+              <summary className="flex cursor-pointer list-none items-center justify-between text-left text-sm sm:text-base font-semibold text-neutral-900 hover:text-emerald-700 py-4 gap-3 min-h-[48px]">
+                <span>{faq.question}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180"
+                />
+              </summary>
+              <p
                 data-aeo-summary="true"
                 className="text-sm sm:text-[15px] leading-relaxed text-neutral-700 pb-4 pt-1 break-words"
               >
                 {faq.answer}
-              </AccordionContent>
-            </AccordionItem>
+              </p>
+            </details>
           ))}
-        </Accordion>
+        </div>
       </div>
     </section>
   );

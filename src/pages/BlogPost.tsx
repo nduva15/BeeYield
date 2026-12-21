@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getBlogPost, getBlogPosts, BlogPost as BlogPostType } from "@/services/cmsService";
 import SEO from "@/components/SEO";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import NotFound from "@/pages/NotFound";
 import { buildBlogPostSchema } from "@/lib/blogSchema";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -12,6 +13,71 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { toast } from "sonner";
+import {
+    AuthoritativeSourcesStrip,
+    BEEYIELD_AUTHORITATIVE_SOURCES,
+} from "@/components/seo/AuthoritativeCitations";
+
+const BLOG_POST_IMAGE_DIMS: Record<string, [number, number]> = {
+    "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
+    "/images/apiary/beeyield-apiary-04.jpg": [771, 1024],
+    "/images/apiary/beeyield-apiary-24.jpg": [771, 1024],
+    "/images/apiary/beeyield-apiary-29.jpg": [771, 1024],
+    "/images/apiary/beeyield-apiary-36.jpg": [771, 1024],
+    "/images/apiary/beeyield-apiary-41.jpg": [768, 1024],
+    "/images/beehub/deployed-hive-bees.jpg": [937, 625],
+    "/images/beehub/queen-product-detail.png": [1024, 682],
+    "/images/blog/apisense-iot-telemetry.jpg": [1080, 2400],
+    "/images/blog/mango-blossom-cluster.jpg": [461, 1024],
+    "/images/blog/mango-flower-branch.jpg": [461, 1024],
+    "/images/blog/mango-flowering-stage.jpg": [461, 1024],
+    "/images/blog/mango-inflorescence-detail.jpg": [461, 1024],
+    "/images/blog/mango-panicle-anthesis.jpg": [461, 1024],
+    "/images/blog/mango-panicles-close.jpg": [461, 1024],
+    "/images/blog/mango-pollination-field.jpg": [1024, 461],
+    "/images/blog/mango-tree-full-bloom.jpg": [461, 1024],
+    "/images/blog/mango-young-fruit-set.jpg": [461, 1024],
+    "/images/dashboard/dashboard-beeyield-ai.png": [940, 672],
+    "/images/dashboard/dashboard-hive-telemetry.png": [1024, 353],
+    "/images/pollination/apisense-colony-monitoring.png": [461, 1024],
+    "/images/pollination/apisense-internal-sensor-probe.png": [461, 1024],
+    "/images/pollination/apisense-sensor-comb-inspection.png": [461, 1024],
+    "/images/pollination/beeyield-apisense-deployment.png": [461, 1024],
+    "/images/pollination/beeyield-apisense-gateway-field.png": [461, 1024],
+    "/images/pollination/citrus-grove-drip-irrigation.jpg": [461, 1024],
+    "/images/pollination/hive-comb-inspection-6.png": [461, 1024],
+    "/images/pollination/hive-comb-inspection-7.png": [461, 1024],
+    "/images/pollination/hive-comb-inspection-8.png": [461, 1024],
+    "/images/pollination/hive-scale-loadcell.png": [1024, 461],
+    "/images/pollination/maize-vegetable-intercrop-drip.jpg": [1024, 461],
+    "/images/pollination/mango-bloom-canopy-wide.jpg": [461, 1024],
+    "/images/pollination/mango-bloom-pollination.jpg": [1024, 461],
+    "/images/pollination/mango-orchard-flowering.jpg": [1024, 461],
+    "/images/pollination/mango-orchard-pink-panicles.png": [461, 1024],
+    "/images/pollination/orange-citrus-orchard.jpg": [1024, 461],
+    "/images/pollination/orange-tree-citrus-fruits.jpg": [461, 1024],
+    "/images/pollination/orange-tree-heavy-fruiting.jpg": [461, 1024],
+    "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg": [1024, 461],
+    "/images/products/beeyield_honey_1kg.png": [1024, 1024],
+    "/images/story/apisense-bees-closeup-1.png": [461, 1024],
+    "/images/story/apisense-bees-closeup-2.png": [461, 1024],
+    "/images/story/apisense-bees-cluster-1.png": [461, 1024],
+    "/images/story/bee-colony-device-wide.jpg": [1024, 461],
+    "/images/story/deployed-hive-antenna-1.png": [461, 1024],
+    "/images/story/deployed-hive-antenna-2.png": [461, 1024],
+    "/images/story/hives/apiary-langstroth-row.jpg": [1024, 770],
+    "/images/story/hives/beekeeper-field-suit-1.jpg": [1024, 768],
+    "/images/story/timothy-ceo.jpg": [1024, 768],
+    "/images/story/traditional-log-hives-kibwezi.jpg": [770, 1024],
+    "/images/timothy-nduva.png": [1024, 768],
+    "/partners/apisense.png": [281, 87],
+    "/partners/intelligenthives.png": [300, 95],
+};
+
+function getBlogPostImageDims(src: string | undefined): [number, number] {
+    if (!src) return [1024, 768];
+    return BLOG_POST_IMAGE_DIMS[src] ?? [1024, 768];
+}
 
 const BlogPost = () => {
     const { slug } = useParams<{ slug: string }>();
@@ -28,7 +94,8 @@ const BlogPost = () => {
             try {
                 const [data, posts] = await Promise.all([getBlogPost(slug), getBlogPosts()]);
                 if (!data) {
-                    navigate("/blogs"); // Or /404
+                    setPost(null);
+                    setAllPosts(posts);
                     return;
                 }
                 setPost(data);
@@ -83,20 +150,23 @@ const BlogPost = () => {
         );
     }
 
-    if (!post) return null;
+    if (!post) return <NotFound />;
+
+    const seoTitle = (post as BlogPostType & { seoTitle?: string }).seoTitle || post.title;
+    const seoDescription = (post as BlogPostType & { seoDescription?: string }).seoDescription || post.excerpt;
 
     return (
         <BeeYieldPageShell className="min-h-screen pt-2 sm:pt-6 pb-16 sm:pb-20 p-0 overflow-x-clip">
             <SEO
-                title={post.title}
-                description={post.excerpt}
+                title={seoTitle}
+                description={seoDescription}
                 keywords={post.tags?.join(", ")}
                 image={post.featured_image || "/logo.png"}
                 url={`/blogs/${post.slug}`}
                 canonical={`https://www.beeyield.com/blogs/${post.slug}`}
                 type="article"
                 publishedTime={post.published_at || post.date}
-                modifiedTime={post.published_at || post.date}
+                modifiedTime={(post as BlogPostType & { modifiedDate?: string }).modifiedDate || post.published_at || post.date}
                 schema={articleSchema}
             />
             <article>
@@ -154,8 +224,13 @@ const BlogPost = () => {
                     <figure className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
                         <div className="aspect-[16/9] max-h-[500px] w-full overflow-hidden bg-neutral-100">
                             <img
-                                src={post.featured_image || "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=1600"}
+                                src={post.featured_image || "/images/beehub/deployed-hive-bees.jpg"}
                                 alt={`${post.title}: BeeYield field photography in Makueni County, Kenya`}
+                                width={getBlogPostImageDims(post.featured_image || "/images/beehub/deployed-hive-bees.jpg")[0]}
+                                height={getBlogPostImageDims(post.featured_image || "/images/beehub/deployed-hive-bees.jpg")[1]}
+                                loading="eager"
+                                fetchPriority="high"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                             />
                         </div>
@@ -191,30 +266,56 @@ const BlogPost = () => {
                         )}
                         <div className="prose prose-base sm:prose-lg prose-slate max-w-none 
               prose-headings:font-bold prose-headings:tracking-tight prose-a:text-primary 
-              prose-img:rounded-xl prose-img:shadow-md prose-img:border prose-img:border-neutral-200">
+              prose-img:rounded-xl prose-img:shadow-md prose-img:border prose-img:border-neutral-200
+              prose-blockquote:border-l-4 prose-blockquote:border-beeyield-green prose-blockquote:bg-[#FAFAF8] prose-blockquote:py-3 prose-blockquote:px-5 prose-blockquote:rounded-r-xl prose-blockquote:not-italic prose-blockquote:text-neutral-800">
                             <ReactMarkdown
                                 remarkPlugins={[remarkGfm]}
                                 components={{
-                                    img: ({ node: _node, ...props }) => (
-                                        <figure className="my-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm not-prose">
-                                            <img
-                                                {...props}
-                                                alt={props.alt || `${post.title} field photograph from BeeYield apiary operations in Kenya`}
-                                                loading="lazy"
-                                                className="w-full h-auto object-cover"
-                                            />
-                                            {props.alt && (
-                                                <figcaption className="px-4 py-2.5 bg-[#FAFAF8] border-t border-neutral-200 text-xs sm:text-sm text-neutral-700">
-                                                    {props.alt}
-                                                </figcaption>
-                                            )}
-                                        </figure>
+                                    blockquote: ({ node: _node, children, ...props }) => (
+                                        <blockquote
+                                            {...props}
+                                            className="not-prose my-6 rounded-r-2xl border-l-4 border-beeyield-green bg-[#FAFAF8] border-y border-r border-neutral-200 px-5 py-4 text-sm sm:text-base font-medium leading-relaxed text-neutral-800"
+                                        >
+                                            {children}
+                                        </blockquote>
                                     ),
+                                    img: ({ node: _node, ...props }) => {
+                                        const [imgWidth, imgHeight] = getBlogPostImageDims(props.src);
+                                        return (
+                                            <figure className="my-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm not-prose">
+                                                <img
+                                                    {...props}
+                                                    alt={props.alt || `${post.title} field photograph from BeeYield apiary operations in Kenya`}
+                                                    width={imgWidth}
+                                                    height={imgHeight}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="w-full h-auto object-cover"
+                                                />
+                                                {props.alt && (
+                                                    <figcaption className="px-4 py-2.5 bg-[#FAFAF8] border-t border-neutral-200 text-xs sm:text-sm text-neutral-700">
+                                                        {props.alt}
+                                                    </figcaption>
+                                                )}
+                                            </figure>
+                                        );
+                                    },
                                 }}
                             >
                                 {post.content || post.excerpt}
                             </ReactMarkdown>
                         </div>
+
+                        <AuthoritativeSourcesStrip
+                            id="blog-post-sources"
+                            className="mt-12"
+                            sources={[
+                                BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+                                BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+                                BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+                                BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+                            ]}
+                        />
 
                         {/* Light Editorial CTA Section */}
                         <div className="mt-12 sm:mt-16 bg-[#F9F7F2] text-neutral-900 rounded-3xl p-6 sm:p-8 md:p-10 relative overflow-hidden shadow-sm border border-neutral-200">
@@ -247,9 +348,9 @@ const BlogPost = () => {
                         {/* Tags */}
                         {post.tags && post.tags.length > 0 && (
                             <div className="mt-12 pt-8 border-t">
-                                <h4 className="flex items-center gap-2 text-lg font-semibold mb-4 text-muted-foreground">
+                                <h3 className="flex items-center gap-2 text-lg font-semibold mb-4 text-muted-foreground">
                                     <Tag className="h-4 w-4" /> Related Topics
-                                </h4>
+                                </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {post.tags.map((tag) => (
                                         <Badge key={tag} variant="secondary" className="text-sm py-1 px-3">
@@ -276,7 +377,10 @@ const BlogPost = () => {
                                                 <img
                                                     src={related.featured_image || "/images/beehub/deployed-hive-bees.jpg"}
                                                     alt={`${related.title}: ${related.category} article cover`}
+                                                    width={getBlogPostImageDims(related.featured_image || "/images/beehub/deployed-hive-bees.jpg")[0]}
+                                                    height={getBlogPostImageDims(related.featured_image || "/images/beehub/deployed-hive-bees.jpg")[1]}
                                                     loading="lazy"
+                                                    decoding="async"
                                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                                 />
                                             </div>

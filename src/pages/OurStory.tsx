@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import Logo from "@/assets/Logo.png";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { AudienceSegmentsSection } from "@/components/AudienceSegmentsSection";
@@ -18,6 +19,10 @@ import { GlobalPartnerNetworkSection } from "@/components/beeyield/GlobalPartner
 import { LeadershipSection } from "@/components/beeyield/LeadershipSection";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+} from "@/components/seo/AuthoritativeCitations";
 
 /* Authentic Field Photo Assets (Zero AI Renders) */
 const STORY_IMAGES = {
@@ -157,7 +162,7 @@ const TIMELINE: YearMilestone[] = [
       { label: "Trees Planted", value: "250+" },
     ],
     highlights: [
-      "Best harvest year: 250 kg of honey across 125 documented batches, our highest annual volume to date",
+      "Breakthrough harvest year: 250 kg of honey across 125 documented batches (later surpassed by 300 kg in 2025)",
       "Acquired 30 more hives, pushing our colony count past 100",
       "Reinvested revenue in acquiring 1.5 more acres; total land now 5 acres, fully fenced",
       "Planted 250+ more trees, deepening our commitment to biodiversity",
@@ -197,48 +202,48 @@ const TIMELINE: YearMilestone[] = [
   {
     year: "2026",
     title: "The Technology Year",
-    subtitle: "21 IoT devices (20 Apisense + 1 PLIP), 105 and counting acres pollinated, global partnerships",
+    subtitle: "21 live IoT units (20 Apisense + 1 PLIP station), 105+ acres pollinated, global partnerships",
     color: "from-violet-600 to-purple-500",
     stats: [
-      { label: "IoT Devices", value: "22" },
+      { label: "Live IoT Units", value: "21" },
       { label: "Acres Pollinated", value: "105 & Counting" },
       { label: "Data Points/Day", value: "2,000+ & Growing" },
       { label: "Honey Sold", value: "60 kg (843 total)" },
     ],
     highlights: [
-      "July 2026: BeeYield officially founded as an IoT precision pollination company uniting smart sensors, acoustic AI, and precision pollination",
-      "June 12th: Official partnership with Apisense.io (Poland) under their Global Field Partner Program for disease detection IoT",
-      "Received 20 in-hive devices, 1 in-land device, and 2 weight sensors from Apisense",
-      "June 23rd: Partnership with Intelligent Hives (Poland) for our first precision pollination in-land device and weight scale",
-      "Intelligent Hives prototype became our first operational precision pollination prototype",
-      "Devices collect temperature, weight, humidity, pressure, outside temp, colony state, and Varroa detection",
-      "Also detect Asian hornets, which is useful for colony protection",
+      "July 2026: BeeYield formally incorporated and repositioned as an IoT precision pollination company uniting smart sensors, acoustic AI, and frames-per-acre pollination",
+      "June 12th: Official partnership with Apisense (Poland) under their Global Field Partner Program for in-hive disease-risk IoT",
+      "Deployed 20 Apisense VitalSensor in-hive IoT devices across Kenyan Langstroth and traditional log hives",
+      "June 23rd: Partnership with Intelligent Hives (Poland) for 1 PLIP cellular in-land station paired with 2 under-hive load-cell weight scales",
+      "Integrated Intelligent Hives scale hardware into BeeYield's Pollination & Land Intelligence Platform (PLIP)",
+      "Devices monitor brood temperature (34–36 °C), hive weight, humidity, pressure, outside temp, colony acoustics, and Varroa stress",
+      "Calibrated for East African Apis mellifera scutellata threats including Varroa mites, Small Hive Beetles, safari ants, and dryland heat stress",
       "Collecting over 2,000 data points daily and growing across all sensor categories for a Kenyan operation",
-      "3 farmers enrolled in our IoT partner network, with 22 devices working in hives right now",
+      "3 farmers enrolled in our IoT partner network, with 21 live IoT units (20 Apisense VitalSensors + 1 PLIP station paired with 2 load-cell scales) running in Makueni",
       "Pollinated 105 and counting acres after starting with a goal of 15 acres, exceeding it by 7x",
       "Pioneered our calibrated Hives per Acre (HPA) precision model, matching 1.5 to 4.5 IoT-monitored colonies per acre based on canopy density, bloom phenology, and real-time forager flight hours",
       "Mango bloom season in Makueni, Kenya, targeting 150 acres before year-end",
-      "9 to 18% average yield increase for pollinated farms through scientific hive density calibration",
-      "Built Ceba AI and on-device bee sound analysis for acoustic hive-health screening",
+      "9 to 18% observed yield lift on partner orchards through frames-per-acre hive density calibration (results vary by crop and weather)",
+      "Built Ceba AI and on-device BeeSound Edge Acoustics v5.0 / BeeVision v3.0 for hive-health screening",
       "Started mobile app development on August 3rd for full audience experience",
-      "60 kg honey harvested in early spring acacia bloom across 30 batches, bringing verified lifetime honey sold to 843 kg across 423 batches",
-      "Managing 205+ additional hives from partner farmers",
-      "Planted 2,500 trees so far toward our 45,000-tree goal, and started our own nursery for our apiary and partner apiaries",
+      "60 kg honey harvested during Kibwezi's post-short-rains acacia bloom across 30 batches, bringing verified lifetime honey sold to 843.0 kg across 423 batches",
+      "Managing 140+ active Langstroth hives (184 total Kibwezi stands) plus coordinating partner farmer apiaries",
+      "Planted 2,500+ native & drought-adapted trees so far toward our 45,000-tree goal, and started our own nursery for our apiary and partner apiaries",
       "Got water to apiary via bucket storage; a borehole remains a future goal",
-      "3 tons of CO2 offset through our tree planting program",
+      "~3.0 tonnes CO2/year estimated offset through Project Panda Miti early-establishment saplings",
       "Timothy enrolled in his 3rd degree, a Private Pilot License in Aviation",
       "Pollination revenue: $550 USD | Honey sales: $3,000+ USD, all reinvested",
-      "Marketing launch planned for September 14th, 2026",
+      "Public platform and precision pollination rollout launched in September 2026",
     ],
     quote:
-      "843 kg of honey across 423 batches from a 3-person team that's never branded a jar, never ran an ad, never took a cent from investors. All word of mouth. Imagine what happens when we actually start marketing.",
+      "843.0 kg of pure raw honey across 423 verified batches from a 3-person team — 100% reinvested, built entirely on word-of-mouth trust and transparent provenance.",
   },
 ];
 
 const TODAY_STATS = [
-  { icon: Hexagon, value: "140+", label: "Hives", desc: "Up from the 4 we started with" },
-  { icon: Radio, value: "22", label: "IoT devices", desc: "Live in hives and in the field" },
-  { icon: Flower2, value: "105+", label: "Acres pollinated", desc: "And counting, this season" },
+  { icon: Hexagon, value: "140+", label: "Hives", desc: "Active managed colonies (up from 4)" },
+  { icon: Radio, value: "21", label: "Live IoT units", desc: "20 Apisense + 1 PLIP station (w/ 2 paired scales)" },
+  { icon: Flower2, value: "105+", label: "Acres pollinated", desc: "And counting, across Makueni" },
   { icon: Users, value: "40", label: "Partner farmers", desc: "Hive checks, harvests and training" },
   { icon: Network, value: "3", label: "IoT partner farmers", desc: "Sensors running on their own hives" },
 ];
@@ -254,12 +259,12 @@ const PAGE_FAQS = [
   {
     question: "Who founded BeeYield and when did it start?",
     answer:
-      "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva, starting with just 4 inherited hives on half an acre.",
+      "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Ndinda, and Carole Mumbe, starting with just 4 inherited hives on half an acre.",
   },
   {
     question: "How big is BeeYield today?",
     answer:
-      "Between 2020 and 2026, BeeYield grew from 4 hives to 140+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted.",
+      "Between 2020 and 2026, BeeYield grew from 4 hives to 140+ active managed Langstroth hives (184 total Kibwezi stands), 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 load-cell scales), 105+ pollinated farm acres, 843.0 kg of QR-traceable raw honey (423 batches), and 2,500+ Panda Miti trees planted.",
   },
   {
     question: "Why did BeeYield pivot from honey-only to precision pollination in 2025?",
@@ -269,7 +274,7 @@ const PAGE_FAQS = [
   {
     question: "What is BeeYield's mission for protecting African bees and beekeepers?",
     answer:
-      "BeeYield's mission is to make beekeeping a sustainable, data-backed business worth staying in, pairing chemical-free apiaries, the 50/50 ethical honey harvest rule, live colony monitoring, and fair pollination income so both African honey bees and rural beekeepers thrive.",
+      "BeeYield's mission is to make beekeeping a sustainable, data-backed business worth staying in, pairing 100% synthetic-miticide-free (organic IPM) apiaries, the 50/50 ethical honey harvest rule, live colony monitoring, and fair pollination income so both African honey bees and rural beekeepers thrive.",
   },
   {
     question: "How was BeeYield funded from 2020 to 2025?",
@@ -298,14 +303,15 @@ const OurStory = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0 overflow-x-clip">
       <SEO
-        title="Our Story: 4 Hives to 140+ Colonies"
-        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 hives in Kibwezi. Now 140+ hives, 21 IoT sensors, 105+ acres, and 843 kg traceable honey."
-        keywords="BeeYield story, Timothy Nduva, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest, protecting African bees"
-        url="/our-story"
+        title="About BeeYield: 4 Hives to 140+ Colonies"
+        description="BeeYield, your partner in pollination: founded Dec 2020 with 4 Kibwezi hives; now 140+ hives, 21 IoT units, 105+ acres, and 843.0 kg raw honey."
+        keywords="BeeYield story, Timothy Nduva, Carole Mumbe, Agatha Ndinda, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest"
+        url="/about"
+        modifiedTime="2026-12-21"
         image="/images/story/deployed-hive-antenna-1.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
-          { name: "Our Story", path: "/our-story" },
+          { name: "About BeeYield", path: "/about" },
         ]}
         faqs={PAGE_FAQS}
       />
@@ -315,6 +321,11 @@ const OurStory = () => {
           <img
             src={STORY_IMAGES.apiaryLangstrothRow}
             alt="BeeYield Langstroth hive apiary showing yellow hives on wooden stands under acacia shade in Kibwezi, Kenya"
+            width={771}
+            height={1024}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-white/94 via-white/88 to-white/97" />
@@ -327,6 +338,13 @@ const OurStory = () => {
         </div>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "About BeeYield", path: "/about" },
+            ]}
+            className="mb-6"
+          />
           <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-12 lg:gap-8 items-center">
             <motion.div {...fadeUp} className="text-center lg:text-left">
               <Badge variant="secondary" className="mb-6 px-4 py-1.5 text-sm bg-beeyield-green/10 text-beeyield-green font-bold rounded-full">
@@ -336,7 +354,7 @@ const OurStory = () => {
                 The Story Behind <span className="text-primary">BeeYield</span>
               </h1>
               <p data-aeo-summary="true" className="text-base text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
-                We started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 140+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
+                As your partner in pollination, we started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 140+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
               </p>
               <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                 {[
@@ -357,6 +375,10 @@ const OurStory = () => {
               <img
                 src={Logo}
                 alt="BeeYield Logo"
+                width={500}
+                height={500}
+                loading="eager"
+                decoding="async"
                 className="relative w-full max-w-[340px] h-auto object-contain drop-shadow-2xl hover:scale-105 transition-transform duration-500"
               />
             </div>
@@ -377,6 +399,8 @@ const OurStory = () => {
                 "Our father gave us four hives on a half-acre. We harvested them and sold the honey jar by jar to neighbours. There was no brand and no plan, just honey people trusted because they knew where it came from.",
               ],
               image: STORY_IMAGES.savannahHangingHive,
+              width: 771,
+              height: 1024,
               alt: "Traditional log hive hanging in an acacia tree in Kibwezi, Kenya",
               caption: "4 hives · 1/2 acre · 13 kg first harvest (7 batches)",
             },
@@ -389,6 +413,8 @@ const OurStory = () => {
                 "In 2022 Agatha and Carole joined, and the honey business became a family company. We still had no investors and no adverts. Growth came from word of mouth.",
               ],
               image: STORY_IMAGES.beekeeperInspection,
+              width: 768,
+              height: 1024,
               alt: "BeeYield beekeeper inspecting hives at twilight in Kibwezi",
               caption: "3 siblings · 5 acres · 105+ hives by 2024",
             },
@@ -401,6 +427,8 @@ const OurStory = () => {
                 "Timothy left his job to work on the hives full time. On 28 July 2025 we started offering pollination, and the farms we served got noticeably better yields. In 2026 we partnered with Apisense and Intelligent Hives, put sensors inside our hives and out in the fields, and became an IoT precision pollination company.",
               ],
               image: STORY_IMAGES.apisenseCloseup2,
+              width: 461,
+              height: 1024,
               alt: "Apisense sensor PCB with worker bee landed on the device inside a Kenyan hive",
               caption: "Sensors in the hive · data in the farmer's hands",
             },
@@ -415,7 +443,10 @@ const OurStory = () => {
                   <img
                     src={ch.image}
                     alt={ch.alt}
+                    width={ch.width}
+                    height={ch.height}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
                 </div>
@@ -521,7 +552,7 @@ const OurStory = () => {
                     TN
                   </span>
                   <span className="leading-tight">
-                    <span className="block text-sm font-bold text-foreground">Timothy Nduva</span>
+                    <cite className="not-italic block text-sm font-bold text-foreground">Timothy Nduva</cite>
                     <span className="block text-xs text-muted-foreground">Chief AI Officer, CEO &amp; Co-founder, BeeYield</span>
                   </span>
                 </figcaption>
@@ -599,9 +630,14 @@ const OurStory = () => {
                             ))}
                           </ul>
                           {m.quote && (
-                            <blockquote className="mt-5 border-l-4 border-amber-400 pl-4 italic text-sm text-foreground/80">
-                              “{m.quote}”
-                            </blockquote>
+                            <figure className="mt-5 border-l-4 border-amber-400 pl-4">
+                              <blockquote className="italic text-sm text-foreground/80">
+                                “{m.quote}”
+                              </blockquote>
+                              <figcaption className="mt-1 text-xs font-semibold text-muted-foreground">
+                                <cite className="not-italic">BeeYield Founding Team, {m.year}</cite>
+                              </figcaption>
+                            </figure>
                           )}
                         </motion.div>
                       )}
@@ -640,17 +676,13 @@ const OurStory = () => {
               Our Story In Motion
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Two key videos covering BeeYield's story and the field reality behind our work.
+              Watch BeeYield&apos;s field story and real Kibwezi apiary operations.
             </p>
           </div>
 
-          <div className="grid gap-8 lg:grid-cols-2 max-w-5xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             <YouTubeEmbed
-              title="About BeeYield"
-              wrapperClassName="aspect-video"
-            />
-            <YouTubeEmbed
-              title="BeeYield Video"
+              title="About BeeYield — From 4 Hives to 140+ Colonies"
               wrapperClassName="aspect-video"
             />
           </div>
@@ -691,6 +723,19 @@ const OurStory = () => {
               </div>
             </CardContent>
           </Card>
+        </div>
+      </section>
+
+      <section className="py-12 sm:py-16 bg-white border-t border-neutral-100">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
+          <AuthoritativeSourcesStrip
+            id="our-story-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+            ]}
+          />
         </div>
       </section>
 

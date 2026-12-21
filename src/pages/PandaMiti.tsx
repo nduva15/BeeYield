@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { submitContactForm } from "@/services/contactService";
 import {
@@ -40,6 +41,11 @@ import {
   FORM_SUBMIT_BUTTON_CLASS,
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 
 export const richFloraData = [
   {
@@ -65,14 +71,14 @@ export const richFloraData = [
     blooms: "Early-season abundant bloom",
   },
   {
-    name: "Moringa oleifera",
+    name: "Moringa oleifera (Naturalized Agroforestry)",
     localName: "Mlonge (Pollen Champion)",
-    role: "Drought-tolerant perennial tree supporting continuous pollinator nutrition alongside smallholder food security.",
+    role: "Naturalized, drought-tolerant agroforestry tree widely adapted to semi-arid Kenya, supporting continuous pollinator nutrition alongside smallholder food security.",
     flowerType: "Cream-white nectar-rich blossom clusters flowering 10 to 12 months a year.",
     beeImpact:
       "Provides reliable high-protein pollen across dry months, strengthening worker bee longevity.",
     pollinationNeed:
-      "Depends on bee visits to set long drumstick pods and nutrient-rich seeds.",
+      "Depends on honey bee and carpenter bee visits to set long drumstick pods and nutrient-rich seeds.",
     blooms: "Near year-round flowering",
   },
   {
@@ -81,9 +87,9 @@ export const richFloraData = [
     role: "Water-storing dryland anchor stabilizing soil moisture, moderating local microclimates, and sheltering wild bee colonies.",
     flowerType: "Large pendulous white blossoms opening at dusk with dense pollen-bearing stamens.",
     beeImpact:
-      "Offers twilight and dawn moisture and nectar during peak dryland heatwaves.",
+      "Offers twilight and dawn pollen, moisture, and nectar to honey bees during peak dryland heatwaves.",
     pollinationNeed:
-      "Relies on twilight pollinators to set vitamin-rich baobab fruit pods.",
+      "Primarily pollinated at night by fruit bats and hawkmoths; honey bees are secondary dawn/twilight visitors.",
     blooms: "Rain-onset nocturnal blooms",
   },
   {
@@ -179,9 +185,9 @@ const TECH_AND_IDEA_MODULES = [
   },
   {
     tag: "In-Hive Partnership • Apisense (Poland)",
-    title: "21 Live IoT Devices (20 Apisense + 1 PLIP)",
+    title: "21 Live IoT Units (20 Apisense + 1 PLIP)",
     description:
-      "BeeYield does not build in-hive hardware; through our June 2026 partnership with Apisense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction), showing in real time how shaded corridors protect colonies.",
+      "BeeYield does not build in-hive hardware; through our June 2026 Global Field Partner agreement with Apisense, 20 biocompatible VitalSensor units monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction in Stasiowska et al., Sensors 2026 lab validation, now field-validated in Makueni), showing in real time how shaded corridors protect colonies.",
     icon: Radio,
     linkTo: "/diseases",
     linkLabel: "Explore Colony Health",
@@ -190,7 +196,7 @@ const TECH_AND_IDEA_MODULES = [
     tag: "In-Land Platform • PLIP & Intelligent Hives",
     title: "PLIP Microclimate & Under-Hive Load-Cell Scales",
     description:
-      "BeeYield's Pollination Land Insight Platform (PLIP) pairs with Intelligent Hives under-hive electronic scales (150 kg capacity, 0.1 kg resolution, solar LTE-M/NB-IoT) to log nectar-flow weight surges whenever Acacia, Mango, and Citrus corridors bloom.",
+      "BeeYield's Pollination & Land Intelligence Platform (PLIP) pairs with 2 Intelligent Hives under-hive electronic scales (150 kg capacity, 0.1 kg resolution, solar LTE-M/NB-IoT) to log nectar-flow weight surges whenever Acacia, Mango, and Citrus corridors bloom.",
     icon: Scale,
     linkTo: "/in-land-pollination",
     linkLabel: "Explore In Land Platform",
@@ -209,9 +215,9 @@ const TECH_AND_IDEA_MODULES = [
 const ACHIEVEMENTS = [
   {
     value: "2,500+",
-    label: "Indigenous Trees Planted",
+    label: "Dryland Forage Trees Planted",
     detail:
-      "Phase 1 established across Kibwezi and Makueni corridors (Acacia, Mukau, Moringa) toward our 45,000-tree goal, offsetting ~3.0 tons CO₂/yr today.",
+      "Phase 1 established across Kibwezi and Makueni corridors (Acacia, Mukau, naturalized Moringa) toward our 45,000-tree goal, sequestering ~3.0 tonnes CO₂/yr today (~1.2 kg CO₂/tree/yr conservative Year 1–3 sapling rate, scaling with canopy maturity).",
   },
   {
     value: "140+ Hives",
@@ -223,13 +229,13 @@ const ACHIEVEMENTS = [
     value: "105+ Acres",
     label: "Makueni Farms Pollinated",
     detail:
-      "Active pollination across mango, citrus, maize, beans, sunflower, vegetables, and agroforestry blocks (9 to 18% observed mango yield lift) with 50+ farmers trained.",
+      "Active pollination across mango, citrus, maize intercrops, beans, sunflower, vegetables, and agroforestry blocks (9 to 18% observed partner-farm mango yield lift) with 50+ farmers trained.",
   },
   {
-    value: "23 Units",
-    label: "Live Partner IoT Devices (2026)",
+    value: "21 Units",
+    label: "Live Partner IoT Units (2026)",
     detail:
-      "20 Apisense in-hive IoT devices, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
+      "20 Apisense VitalSensors + 1 PLIP cellular station (paired with 2 Intelligent Hives load-cell weight scales) operating continuously in Makueni since June 2026.",
   },
   {
     value: "843.0 kg",
@@ -281,12 +287,12 @@ const PAGE_FAQS = [
   {
     question: "How many trees has Project Panda Miti planted toward its 45,000-tree goal?",
     answer:
-      "BeeYield has established 2,500+ native dryland trees in Phase 1 (5.6% of the 45,000-tree target) across Kibwezi and Makueni corridors, currently offsetting an estimated 3.0 tons of CO2 per year and cooling apiary surfaces by up to 6 °C.",
+      "BeeYield has established 2,500+ indigenous and drought-adapted dryland trees in Phase 1 (5.6% of the 45,000-tree target) across Kibwezi and Makueni corridors, currently sequestering an estimated ~3.0 tonnes CO2/year (~1.2 kg CO2/tree/yr conservative early-establishment sapling estimate, scaling with canopy maturity) and cooling apiary surfaces by up to 6 °C.",
   },
   {
-    question: "Which native bee-forage tree species are planted in Makueni County?",
+    question: "Which bee-forage tree species are planted in Makueni County?",
     answer:
-      "Project Panda Miti plants 100% native, drought-adapted species with overlapping bloom calendars, including Acacia tortilis & Acacia senegal, Melia volkensii (Mukau), Moringa oleifera, Adansonia digitata (African Baobab), Tamarindus indica (Tamarind), and Balanites aegyptiaca (Desert Date).",
+      "Project Panda Miti plants indigenous and drought-adapted dryland species with overlapping bloom calendars, including native Acacia tortilis & Acacia senegal, Melia volkensii (Mukau), Adansonia digitata (African Baobab), Tamarindus indica (Tamarind), Balanites aegyptiaca (Desert Date), plus naturalized Moringa oleifera agroforestry trees.",
   },
   {
     question: "How can partners and individuals support Project Panda Miti?",
@@ -379,9 +385,10 @@ export default function PandaMitiPage() {
     <BeeYieldPageShell className="overflow-x-clip">
       <SEO
         title="Project Panda Miti: 45,000 Bee Trees"
-        description="Ending dry-season bee famine and heat stress in Makueni County, Kenya by planting 45,000 drought-hardy native bee-forage trees (2,500+ planted, ~3.0 t CO2/yr)."
+        description="Project Panda Miti by BeeYield, your partner in pollination: planting 45,000 native bee-forage trees in Makueni (2,500+ planted, ~3.0 t CO2/yr)."
         keywords="Project Panda Miti, planting bee forage trees Kenya, Makueni County reforestation, Acacia tortilis, Melia volkensii, dryland agroforestry, BeeYield"
         url="/panda-miti"
+        modifiedTime="2026-12-21"
         image="/images/apiary/beeyield-apiary-04.jpg"
         breadcrumbs={[
           { name: "Home", path: "/" },
@@ -394,6 +401,13 @@ export default function PandaMitiPage() {
       <section className="relative py-16 md:py-24 overflow-hidden border-b border-neutral-200 bg-white">
         <StoryHeroBackground />
         <div className="container mx-auto px-4 max-w-5xl text-center relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Project Panda Miti", path: "/panda-miti" },
+            ]}
+            className="mb-5 justify-center"
+          />
           <div className="mb-4">
             <Badge
               variant="outline"
@@ -479,13 +493,13 @@ export default function PandaMitiPage() {
             </div>
             <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
               <p className="text-2xl md:text-3xl font-bold text-neutral-900">
-                3.0 t/yr
+                ~3.0 t/yr
               </p>
               <p className="text-xs font-bold text-beeyield-green mt-1">
-                CO₂ Offset Today
+                CO₂ Offset Today (Saplings)
               </p>
               <p className="text-xs text-neutral-600 font-normal mt-1">
-                Scaling as 45,000-tree canopy matures
+                Conservative ~1.2 kg CO₂/tree/yr; scales with maturity
               </p>
             </div>
             <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
@@ -626,7 +640,7 @@ export default function PandaMitiPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-1">
-                  100% Native &amp; Drought-Adapted Species
+                  Indigenous &amp; Drought-Adapted Dryland Species
                 </p>
                 <h3 className="text-2xl md:text-3xl font-bold text-neutral-900">
                   The 6 Keystone Trees We Plant in Makueni
@@ -671,7 +685,7 @@ export default function PandaMitiPage() {
                       </div>
                       <div className="p-2.5 rounded-xl bg-[#FAFAF8] border border-neutral-200">
                         <p className="text-[11px] font-bold text-neutral-900">
-                          Why Flowers Need Bees
+                          Ecological Pollination Role
                         </p>
                         <p className="text-xs text-neutral-600 font-normal mt-0.5 leading-relaxed">
                           {species.pollinationNeed}
@@ -726,6 +740,10 @@ export default function PandaMitiPage() {
                   <img
                     src="/images/story/deployed-hive-antenna-2.png"
                     alt="Instrumented BeeYield hive beneath dryland canopy in Kibwezi, Makueni County"
+                    width={461}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -832,7 +850,7 @@ export default function PandaMitiPage() {
                 />
               </div>
               <div className="flex flex-wrap justify-between gap-2 text-xs text-neutral-600 font-normal">
-                <span>Established: 2,500+ native Acacia, Mukau &amp; Moringa trees</span>
+                <span>Established: 2,500+ indigenous Acacia, Mukau &amp; naturalized Moringa trees</span>
                 <span className="font-mono font-bold text-neutral-900">
                   Target Horizon: 45,000 Trees
                 </span>
@@ -894,6 +912,10 @@ export default function PandaMitiPage() {
                   <img
                     src="/images/apiary/beeyield-apiary-04.jpg"
                     alt="Acacia canopy dryland hive corridor in Kibwezi, Makueni County"
+                    width={771}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -913,6 +935,10 @@ export default function PandaMitiPage() {
                   <img
                     src="/images/pollination/mango-orange-farm-wide.jpg"
                     alt="Agroforestry and mango-citrus orchard border in Makueni County"
+                    width={1024}
+                    height={461}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -1097,6 +1123,26 @@ export default function PandaMitiPage() {
               </Link>
             </div>
           </div>
+        </div>
+      </section>
+      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 max-w-6xl space-y-8">
+          <ExpertQuoteBlock
+            quote="Maintaining diverse, flowering native habitats around agricultural landscapes strengthens both wild and managed pollinator populations while buffering farms against climate variability."
+            author="IPBES Pollination Assessment"
+            role="Pollinators, Pollination & Food Production"
+            organization="Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services"
+            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.IPBES.url}
+            sourceLabel="IPBES Assessment"
+          />
+          <AuthoritativeSourcesStrip
+            id="panda-miti-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+            ]}
+          />
         </div>
       </section>
       <PageFaqSection faqs={PAGE_FAQS} />

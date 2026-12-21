@@ -3,11 +3,11 @@
     "name": "beeyield-mcp",
     "title": "BeeYield MCP Server",
     "version": "1.0.0",
-    "description": "Precision pollination estimates, honey batch traceability verification, and BeeYield apiary information."
+    "description": "BeeYield: Your partner in pollination. Precision pollination estimates (9-18% yield lift across 105+ acres and 140+ hives), 21 live IoT units & Bee Health AI, and HoneyTrace QR-traceable raw Kenyan honey (843.0 kg across 423 batches)."
   },
   "name": "beeyield-mcp",
   "version": "1.0.0",
-  "description": "Precision pollination estimates, honey batch traceability verification, and BeeYield apiary information.",
+  "description": "BeeYield: Your partner in pollination. Precision pollination estimates (9-18% yield lift across 105+ acres and 140+ hives), 21 live IoT units & Bee Health AI, and HoneyTrace QR-traceable raw Kenyan honey (843.0 kg across 423 batches).",
   "endpoint": "https://www.beeyield.com/api/mcp",
   "transport": {
     "type": "streamable-http",
@@ -35,7 +35,7 @@
         "properties": {
           "crop": {
             "type": "string",
-            "enum": ["mango", "citrus", "orange", "sunflower", "beans", "maize", "vegetables"]
+            "enum": ["mango", "avocado", "citrus", "orange", "sunflower", "beans", "macadamia", "maize", "tomatoes", "onions", "sisal", "vegetables"]
           },
           "acres": {
             "type": "number",
@@ -73,6 +73,12 @@
       "uri": "https://www.beeyield.com/llms.txt",
       "name": "BeeYield LLMs Index",
       "description": "Structured directory of BeeYield public pages, services, and APIs.",
+      "mimeType": "text/plain"
+    },
+    {
+      "uri": "https://www.beeyield.com/llms-full.txt",
+      "name": "BeeYield Complete Knowledge Dossier",
+      "description": "Verified 2026 operational facts, FAQs, public URL directory, and full field agronomy articles.",
       "mimeType": "text/plain"
     },
     {

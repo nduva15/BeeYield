@@ -458,11 +458,11 @@ export const DEFAULT_APIARIES: ApiarySite[] = [
     longitude: 37.967,
     type: "Commercial Apiary",
     status: "Optimal",
-    active_hives: 184,
+    active_hives: 140,
     total_hives: 184,
     size_acres: 5,
     forage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
-    notes: "Lead Beekeeper: Timothy Nduva. 184 active producing colonies across 184 managed Langstroth hive stands on 5 acres in Kibwezi ecosystem, Kenya.",
+    notes: "Lead Beekeeper: Timothy Nduva. 140+ active managed Langstroth hives across 184 total Kibwezi hive stands (including standby stands) on 5 acres in Kibwezi ecosystem, Kenya.",
     created_at: "2020-01-01T08:00:00Z",
   },
 ];
@@ -518,7 +518,7 @@ export const DEVICE_CATEGORIES: {
   },
 ];
 
-// Canonical 22 IoT Devices Active in Kibwezi Apiary (Deployed with Polish Partners Apisense & Intelligent Hives)
+// Canonical 21 live IoT units active in Kibwezi Apiary (20 Apisense VitalSensors + 1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives load-cell weight scales)
 export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   // In-Hive: Weight Scales
   {
@@ -707,7 +707,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
     serial: "RELAY-KBZ-02",
     status: "optimal",
     lastSync: "Live (5-min ping)",
-    telemetrySummary: "Battery: 98% · Solar Inflow: 18.2W · 22 IoT Devices Connected",
+    telemetrySummary: "Battery: 98% · Solar Inflow: 18.2W · 21 Live IoT Units Connected",
     model: "Apisense Mesh Relay 868MHz",
     installedAt: "2025-06-01",
   },
@@ -819,24 +819,26 @@ CANONICAL_TIMOTHY_HARVESTS.forEach((h: any) => {
 });
 
 // Initial Hives with Queen Details and Harvest Batches
-// All 184 stands are active producing colonies dedicated to honey production.
+// 140+ active managed Langstroth hives across 184 total Kibwezi stands (including standby stands).
 // Verified batches linked from Timothy's harvest ledger
 export const CANONICAL_KIBWEZI_HIVES: ApiaryHiveItem[] = Array.from({ length: 184 }, (_, i) => {
   const code = `KIB-${String(i + 1).padStart(3, "0")}`;
+  const batches = HIVE_CANONICAL_BATCHES_MAP[code] || [];
+  const isActiveColony = i < 140 || batches.length > 0;
 
   return {
     id: `hive-kib-${String(i + 1).padStart(3, "0")}`,
     code,
     name: `${code} (Langstroth 10)`,
     hiveType: "Langstroth 10-Frame",
-    queenPresent: true,
+    queenPresent: isActiveColony,
     queenBreedingYear: undefined,
-    queenStatus: "Active Colony",
+    queenStatus: isActiveColony ? "Active Colony" : "Standby",
     broodFrames: undefined,
     honeyFrames: undefined,
     colonyStrength: undefined,
-    colonyAvailability: "Dedicated Honey Production",
-    batches: HIVE_CANONICAL_BATCHES_MAP[code] || [],
+    colonyAvailability: isActiveColony ? "Dedicated Honey Production" : "Standby Stand",
+    batches,
   };
 });
 

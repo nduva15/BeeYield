@@ -80,6 +80,10 @@ export const LeadershipSection: React.FC = () => (
                 <img
                   src={member.image}
                   alt={member.name}
+                  width={1024}
+                  height={768}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
                 />
               ) : (

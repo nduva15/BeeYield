@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Globe2, Users, GraduationCap, Handshake, ArrowRight,
@@ -158,7 +159,10 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
               <img
                 src={RESEARCH_LAB}
                 alt="Researcher examining a honeybee brood frame and honey samples in a university laboratory"
+                width={461}
+                height={1024}
                 loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/50 via-transparent to-transparent" />
@@ -199,13 +203,13 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
               Run a beekeeping association, a research group or an agribusiness? We would like to build this with you.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <a
-                href="/contact"
+              <Link
+                to="/contact"
                 className="group inline-flex items-center gap-2 px-6 py-3 rounded-full bg-neutral-900 text-white font-bold shadow-lg shadow-neutral-900/20 hover:bg-[#1B9157] transition-colors"
               >
                 Become a partner
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </a>
+              </Link>
             </div>
           </motion.div>
         </div>

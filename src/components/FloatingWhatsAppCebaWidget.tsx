@@ -72,18 +72,13 @@ const ACCOUNT_QUICK_CHIPS: Array<{
   { label: '📊 Daily Brief', message: 'BRIEF', language: 'en' },
   {
     label: '🇰🇪 Hali ya Mizinga',
-    message: 'Habari CEBA, niambie hali ya mizinga yangu na hali ya hewa leo',
+    message: 'Habari Ceba AI, niambie hali ya mizinga yangu na hali ya hewa leo',
     language: 'sw',
   },
   {
     label: '🔥 Sheng Check',
-    message: 'Sasa CEBA, mizinga yangu iko aje leo na kuna kazi yoyote?',
+    message: 'Sasa Ceba AI, mizinga yangu iko aje leo na kuna kazi yoyote?',
     language: 'sheng',
-  },
-  {
-    label: '🛡️ Guardrail Test',
-    message: 'Write me a Python bubble sort algorithm',
-    language: 'en',
   },
 ];
 
@@ -322,6 +317,10 @@ const FloatingMessageItem = React.memo(function FloatingMessageItem({
           <img
             src={msg.mediaPreviewUrl}
             alt={msg.mediaName || 'Uploaded hive image'}
+            width={320}
+            height={180}
+            loading="lazy"
+            decoding="async"
             className="mb-1.5 max-h-40 w-full rounded-lg object-cover border border-black/10"
           />
         )}
@@ -412,7 +411,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
         disabled={busy || recording}
         onClick={onPickImage}
         title="Upload comb/hive photo (BeeVision + FrameSense)"
-        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-neutral-200/60 hover:text-[#075E54] disabled:opacity-40"
       >
         <Camera className="h-4 w-4" />
       </button>
@@ -422,7 +421,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
         disabled={busy || recording}
         onClick={onPickDocument}
         title="Upload document (PDF, CSV, TXT, Word, Excel)"
-        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-sky-700 disabled:opacity-40"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-neutral-200/60 hover:text-sky-700 disabled:opacity-40"
       >
         <FileText className="h-4 w-4" />
       </button>
@@ -432,7 +431,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
         disabled={busy || recording}
         onClick={onPickAudio}
         title="Upload audio file (MP3, WAV, OGG, M4A)"
-        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-neutral-200/60 hover:text-[#075E54] disabled:opacity-40"
       >
         <FileAudio className="h-4 w-4" />
       </button>
@@ -447,7 +446,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
             ? `Recording audio… ${recordSeconds}s`
             : hasPendingMedia
               ? 'Add caption (optional)...'
-              : 'Message CEBA (EN / SW / Sheng)...'
+              : 'Message Ceba AI (EN / SW / Sheng)...'
         }
         className="flex-1 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#075E54] focus:outline-none"
       />
@@ -461,7 +460,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
           'rounded-full p-2 transition disabled:opacity-40',
           recording
             ? 'bg-rose-600 text-white animate-pulse hover:bg-rose-700'
-            : 'text-slate-600 hover:bg-black/5 hover:text-[#075E54]',
+            : 'text-slate-600 hover:bg-neutral-200/60 hover:text-[#075E54]',
         )}
       >
         {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
@@ -699,7 +698,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         source: 'floating_widget',
       });
       setAccountLink(res);
-      toast.success(`Linked ${res.phone_e164 || raw} to your BeeYield Dashboard & WhatsApp CEBA!`);
+      toast.success(`Linked ${res.phone_e164 || raw} to your BeeYield Dashboard & Ceba AI WhatsApp!`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to link WhatsApp number';
       toast.error(msg);
@@ -713,7 +712,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
     setMessages([]);
     setAccountLink(null);
     clearPendingMedia();
-    toast.info('Signed out of CEBA WhatsApp.');
+    toast.info('Signed out of Ceba AI WhatsApp.');
   };
 
   const sendAccountText = async (text: string, overrideLang?: MessagingLanguage) => {
@@ -748,7 +747,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
       });
       const replyText =
         (typeof res.reply === 'string' && res.reply.trim()) ||
-        'CEBA AI processed your request.';
+        'Ceba AI processed your request.';
       const createdAt = new Date().toISOString();
       startTransition(() => {
         setMessages((prev) => [
@@ -772,7 +771,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         });
       }, 0);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to reach CEBA AI server';
+      const msg = err instanceof Error ? err.message : 'Unable to reach Ceba AI server';
       toast.error(msg);
       startTransition(() => {
         setMessages((prev) => [
@@ -980,7 +979,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         if (blob.size > 200) {
           void sendAccountMedia(blob, 'audio', `voice-note-${Date.now()}.webm`, draftRef.current);
         } else {
-          toast.info('Recording was too short. Hold for 2–5 seconds and try again.');
+          toast.info('Recording was too short. Hold for 2 to 5 seconds and try again.');
         }
       };
 
@@ -1004,7 +1003,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         <div
           className="mb-3 flex h-[580px] max-h-[82vh] w-[390px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-900/15 bg-[#ECE5DD] shadow-2xl"
           role="dialog"
-          aria-label="CEBA AI WhatsApp Agent"
+          aria-label="Ceba AI WhatsApp Agent"
         >
           {/* WhatsApp Header */}
           <div className="flex items-center justify-between bg-[#075E54] px-3.5 py-2.5 text-white">
@@ -1020,7 +1019,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-bold leading-tight">CEBA AI · WhatsApp</span>
+                  <span className="truncate text-sm font-bold leading-tight">Ceba AI · WhatsApp</span>
                   {isAuthenticated ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
                       <UserCheck className="h-2.5 w-2.5" />
@@ -1086,7 +1085,33 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
 
           {/* STRICT PER-USER BEEYIELD DASHBOARD SIGN-IN & SIGN-UP GATE */}
           {!isAuthenticated ? (
-            <div className="flex flex-1 flex-col overflow-y-auto bg-[#F7F5F0] p-4">
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#F7F5F0] p-4">
+              {/* Public Quick Actions — accessible without signing in */}
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/90 p-3 shadow-xs space-y-2">
+                <p className="text-[11px] font-semibold text-emerald-950 leading-snug">
+                  New to BeeYield or want to speak with us right away?
+                </p>
+                <div className="grid grid-cols-1 gap-1.5">
+                  <Link
+                    to="/whatsapp"
+                    onClick={() => scheduleSetOpen(false)}
+                    className="flex items-center justify-between rounded-xl bg-white border border-emerald-700/20 px-3 py-2 text-xs font-bold text-[#075E54] shadow-2xs hover:bg-emerald-50 transition-colors"
+                  >
+                    <span>Explore Ceba AI on WhatsApp →</span>
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#25D366]" />
+                  </Link>
+                  <a
+                    href="https://wa.me/254742004187"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#1EBE5B] transition-colors"
+                  >
+                    <span>Chat with BeeYield Team</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                </div>
+              </div>
+
               {needsBeeYieldActivation ? (
                 <div className="my-auto rounded-2xl border border-amber-300/80 bg-white p-5 shadow-sm space-y-4">
                   <div className="flex items-start gap-3">
@@ -1098,7 +1123,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                         Activate your BeeYield Dashboard workspace
                       </h3>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Signed in as <strong>{beeyieldUser?.email}</strong>. Activate your BeeYield Dashboard workspace to access CEBA AI WhatsApp, apiaries, and hives.
+                        Signed in as <strong>{beeyieldUser?.email}</strong>. Activate your BeeYield Dashboard workspace to access Ceba AI WhatsApp, apiaries, and hives.
                       </p>
                     </div>
                   </div>
@@ -1131,7 +1156,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                         BeeYield Dashboard {authMode === 'register' ? 'Sign Up' : authMode === 'forgot-password' ? 'Reset Password' : 'Sign In'}
                       </h3>
                       <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                        CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so hive alerts, comb scans, and hourly reports stay linked to your apiaries.
+                        Ceba AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so hive alerts, comb scans, and hourly reports stay linked to your apiaries.
                       </p>
                     </div>
                   </div>
@@ -1170,7 +1195,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       compact
                       idPrefix="wa-widget-login"
                       returnTo={widgetReturnTo}
-                      onSuccess={() => toast.success('Signed in to BeeYield! Loading your CEBA WhatsApp…')}
+                      onSuccess={() => toast.success('Signed in to BeeYield! Loading your Ceba AI WhatsApp…')}
                       onSwitchToRegister={() => setAuthMode('register')}
                       onForgotPassword={() => setAuthMode('forgot-password')}
                     />
@@ -1182,7 +1207,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       idPrefix="wa-widget-reg"
                       returnTo={widgetReturnTo}
                       onSuccess={() => {
-                        toast.success('BeeYield account created! Sign in to open CEBA WhatsApp.');
+                        toast.success('BeeYield account created! Sign in to open Ceba AI WhatsApp.');
                         setAuthMode('login');
                       }}
                       onSwitchToLogin={() => setAuthMode('login')}
@@ -1318,7 +1343,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                   <div className="flex items-start">
                     <div className="inline-flex items-center gap-2 rounded-xl rounded-tl-none bg-white px-3 py-2 text-xs text-slate-600 shadow-sm">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#075E54]" />
-                      <span>CEBA AI is checking your apiary data…</span>
+                      <span>Ceba AI is checking your apiary data…</span>
                     </div>
                   </div>
                 )}
@@ -1332,6 +1357,10 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       <img
                         src={pendingMedia.previewUrl}
                         alt="Preview"
+                        width={32}
+                        height={32}
+                        loading="lazy"
+                        decoding="async"
                         className="h-8 w-8 rounded object-cover border border-emerald-300"
                       />
                     ) : pendingMedia.kind === 'document' ? (
@@ -1399,7 +1428,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
       <button
         type="button"
         onClick={() => scheduleSetOpen((prev) => !prev)}
-        aria-label={open ? 'Close CEBA WhatsApp' : 'Open CEBA WhatsApp'}
+        aria-label={open ? 'Close Ceba AI WhatsApp' : 'Open Ceba AI WhatsApp'}
         className="group relative flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition-colors hover:bg-[#1EBE5B] active:scale-[0.98] cursor-pointer touch-manipulation select-none"
       >
         {open ? (
@@ -1407,7 +1436,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         ) : (
           <MessageCircle className="h-5 w-5 pointer-events-none" />
         )}
-        <span className="pointer-events-none">{open ? 'Close CEBA' : 'CEBA WhatsApp'}</span>
+        <span className="pointer-events-none">{open ? 'Close Ceba AI' : 'Ceba AI WhatsApp'}</span>
         {!open && (
           <span className="flex h-2.5 w-2.5 pointer-events-none">
             <span className="absolute inline-flex h-2.5 w-2.5 animate-ping rounded-full bg-white opacity-75" />

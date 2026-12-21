@@ -33,7 +33,8 @@ import {
     BadgeDollarSign,
     Camera,
     Brain,
-    Layers
+    Layers,
+    MessageCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -46,7 +47,15 @@ import { motion } from "framer-motion";
 import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
-import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
+import { DISEASE_PSEO_PAGES } from "@/data/pseo/diseasesPseo";
+import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import {
+    AuthoritativeSourcesStrip,
+    BEEYIELD_AUTHORITATIVE_SOURCES,
+    ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 import {
     FORM_CARD_CLASS,
     FORM_INPUT_CLASS,
@@ -167,14 +176,18 @@ const FIELD_INSPECTION_PHOTOS = [
 const REAL_APP_SCREENS = [
     {
         src: "/images/dashboard/dashboard-hive-telemetry.png",
+        width: 1024,
+        height: 353,
         tabLabel: "In-Hive Data",
         title: "Active Colony Biometrics & Data",
-        subtitle: "Acoustic Audits • Varroa Sensor • Asian Hornet Guard",
+        subtitle: "Acoustic Audits • Varroa Screening • East African Pest Defense",
         badge: "Biometric Guard",
-        detail: "Real-time acoustic health index, brood chamber temperature and humidity sensors, colony weight scales, and automated hornet alerts."
+        detail: "Real-time acoustic health index, brood chamber temperature and humidity sensors, colony weight scales, and early disturbance alerts for Varroa destructor, small hive beetle (Aethina tumida), wax moth, Dorylus safari ants, and honey badgers."
     },
     {
         src: "/images/dashboard/dashboard-beeyield-ai.png",
+        width: 940,
+        height: 672,
         tabLabel: "BeeYield AI",
         title: "BeeYield AI Disease & Diagnostic Assistant",
         subtitle: "Global Apiculture Knowledge System",
@@ -183,6 +196,8 @@ const REAL_APP_SCREENS = [
     },
     {
         src: "/images/dashboard/dashboard-microclimate-forecast.png",
+        width: 678,
+        height: 339,
         tabLabel: "Microclimate",
         title: "Hourly Microclimate & 5-Day Forecast",
         subtitle: "Hyper-Local Brood & Flight Conditions",
@@ -191,6 +206,8 @@ const REAL_APP_SCREENS = [
     },
     {
         src: "/images/dashboard/dashboard-hive-directory.png",
+        width: 1024,
+        height: 364,
         tabLabel: "Hive Directory",
         title: "Apiary Colony Registry & FrameSense",
         subtitle: "Frame Counts • Harvest Ledgers • Syrup Feeds",
@@ -199,6 +216,8 @@ const REAL_APP_SCREENS = [
     },
     {
         src: "/images/dashboard/dashboard-apiary-tasks.png",
+        width: 1024,
+        height: 279,
         tabLabel: "Field Tasks",
         title: "Apiary Field Tasks & Scheduled Workflows",
         subtitle: "Colony Feeding • Mite Treatments • Super Rotations",
@@ -207,6 +226,8 @@ const REAL_APP_SCREENS = [
     },
     {
         src: "/images/dashboard/dashboard-commerce-integrations.png",
+        width: 1024,
+        height: 370,
         tabLabel: "Integrations",
         title: "Commercial & Compliance Integrations",
         subtitle: "Shopify • QuickBooks Online • KRA eTIMS",
@@ -258,6 +279,11 @@ const satellites = [
     { id: "API-07", lat: -2.4367, lng: 37.9267, status: "Active" },
     { id: "API-08", lat: -2.3767, lng: 37.9767, status: "Active" },
     { id: "API-09", lat: -2.4567, lng: 37.9667, status: "Active" }
+];
+
+const DISEASE_BREADCRUMBS: SEOBreadcrumb[] = [
+    { name: "Home", path: "/" },
+    { name: "Bee Diseases & Health", path: "/diseases" },
 ];
 
 const Diseases = () => {
@@ -383,8 +409,8 @@ const Diseases = () => {
     const advantageTable = [
         {
             feature: "VitalSensor Bio-Signals",
-            technology: "Monitors pheromone-related hive signals (VOCs, CO₂, NOx) and bioacoustics to detect early signs of Foulbrood, Varroa, and Nosema with up to 95% recognition accuracy.",
-            benefit: "Ensures only strong, healthy colonies are deployed to partner farms, maximizing pollination performance.",
+            technology: "Monitors pheromone-related hive signals (VOCs, CO₂, NOx) and bioacoustics to screen for early signs of Foulbrood, Varroa, and Nosema—reporting up to 95% recognition accuracy in laboratory validation (Stasiowska et al., Sensors 2026; doi:10.3390/s26227162), alongside active Makueni 2026 field trials.",
+            benefit: "Helps field crews prioritize inspections so only strong, Tier 2-verified colonies are deployed to partner farms.",
             icon: <Wifi className="h-5 w-5" />,
         },
         {
@@ -395,14 +421,14 @@ const Diseases = () => {
         },
         {
             feature: "Disease Spread Prediction",
-            technology: "Ceba AI models pathogen spread risk across apiaries with up to 85% accuracy before symptoms become visible.",
-            benefit: "Protects the overall pollination workforce; affected hives are verified and treated before impacting neighboring colonies or crops.",
+            technology: "Ceba AI models pathogen spread risk across apiaries (up to 85% accuracy in Stasiowska et al., Sensors 2026 laboratory validation) before symptoms become visible.",
+            benefit: "Protects the overall pollination workforce; flagged hives undergo COLOSS physical confirmation and targeted IPM before impacting neighboring colonies.",
             icon: <BarChart3 className="h-5 w-5" />,
         },
         {
             feature: "Ceba AI Alerts & Guidance",
-            technology: "Fuses in-hive signals, inspection photos, and beekeeper notes into clear diagnostics and treatment recommendations.",
-            benefit: "Tells field teams why, what happens next, and what to do, reducing chemical use and operational downtime.",
+            technology: "Fuses in-hive signals, BeeVision v3.0 / FrameSense v2 photos, BeeSound v5.0 audio, and beekeeper notes into clear Tier 1 screening alerts via Web (EN/SW/FI) and WhatsApp (EN/SW).",
+            benefit: "Tells field teams what to check next and when to run a COLOSS 300-bee wash, reducing chemical use and operational downtime.",
             icon: <Target className="h-5 w-5" />,
         },
     ];
@@ -477,7 +503,7 @@ const Diseases = () => {
         },
         {
             question: "How accurate is BeeYield in detecting bee diseases and predicting spread?",
-            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats, including Foulbrood, Nosema, and Varroa, achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
+            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI acts as a Tier 1 non-invasive screening aid for Foulbrood, Nosema, and Varroa risk patterns. Published laboratory validation (Stasiowska et al., Sensors 2026; doi:10.3390/s26227162) reported up to 95% accuracy in disease recognition and up to 85% accuracy in spread prediction; BeeYield conducts ongoing Makueni 2026 field trials and requires Tier 2 COLOSS BEEBOOK physical confirmation (such as a 300-bee alcohol/soap wash) before treatment."
         },
         {
             question: "How does BeeYield Colony Health Intelligence benefit precision pollination?",
@@ -501,7 +527,7 @@ const Diseases = () => {
         },
         {
             question: "How does BeeYield detect bee diseases early in the field?",
-            answer: "BeeYield combines 24/7 Apisense in-hive sensors (temperature, humidity, gas/VOCs, and sound), BeeVision smartphone photo screening, BeeSound acoustic checks, and COLOSS BEEBOOK 300-bee mite washes for early organic IPM action."
+            answer: "BeeYield uses a two-tier diagnostic ladder: Tier 1 non-invasive AI screening via 24/7 Apisense VitalSensors, BeeVision v3.0 / BeeHealthAI + FrameSense v2 (4.9 mm 3-pass) smartphone photo screening, and BeeSound Edge Acoustics v5.0 (browser runtime v3.0), followed by mandatory Tier 2 COLOSS BEEBOOK confirmatory diagnostics (300-bee alcohol/soap wash, matchstick ropiness test, or veterinary lab verification) before applying organic IPM."
         },
         {
             question: "Does BeeYield use harsh synthetic chemicals during honey flow?",
@@ -512,32 +538,37 @@ const Diseases = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO
-                title="Bee Diseases, Varroa & Early Colony Health AI"
-                description="Spot Varroa mites, Foulbrood, Chalkbrood, Nosema, ants, and queen loss early using in-hive sensors, BeeVision AI, and organic IPM. Protect your hives."
-                keywords="bee diseases Kenya, Varroa mite detection, foulbrood treatment, chalkbrood Nosema hive air, BeeHealthAI v2.0, Apisense VitalSensor, protecting honey bees Africa, BeeYield"
+                title="Bee Diseases, Varroa & Early Health AI"
+                description="BeeYield, your partner in pollination: spot Varroa, Foulbrood, Chalkbrood, Nosema & hive pests early with Apisense sensors, BeeVision AI & IPM."
+                keywords="bee diseases Kenya, Varroa mite detection, foulbrood treatment, chalkbrood Nosema hive air, BeeVision v3.0, BeeHealthAI, FrameSense v2, BeeSound v5.0, Apisense VitalSensor, protecting honey bees Africa, BeeYield"
                 url="/diseases"
+                modifiedTime="2026-12-21"
                 image="/images/diseases/hive-inspection-1.png"
-                breadcrumbs={[
-                    { name: "Home", path: "/" },
-                    { name: "Bee Diseases & Health", path: "/diseases" },
-                ]}
+                breadcrumbs={DISEASE_BREADCRUMBS}
                 faqs={pageFaqs}
             />
 
             {/* HERO SECTION: BeeYield Colony Health */}
-            <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
+            <section className="relative pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28 overflow-hidden border-b border-neutral-100">
                 {/* Hero background image */}
                 <div className="absolute inset-0">
-                    <img src={HIVE_INSPECTION_1} alt="BeeYield Apisense VitalSensor mounted inside a live honey bee hive frame during colony health inspection" className="w-full h-full object-cover" />
+                    <img src={HIVE_INSPECTION_1} alt="BeeYield Apisense VitalSensor mounted inside a live honey bee hive frame during colony health inspection" width={461} height={1024} loading="eager" fetchPriority="high" decoding="async" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/82 to-white/95" />
                 </div>
                 <div className="container mx-auto px-4 relative z-10">
+                    <div className="max-w-5xl mx-auto mb-8">
+                        <Breadcrumbs items={DISEASE_BREADCRUMBS} />
+                    </div>
                     <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
                         <motion.img
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             src={LOGO}
                             alt="BeeYield Logo"
+                            width={500}
+                            height={500}
+                            loading="eager"
+                            decoding="async"
                             className="h-24 md:h-32 w-auto mb-10 drop-shadow-2xl"
                         />
                         <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-[11px] rounded-full backdrop-blur-sm">
@@ -577,17 +608,20 @@ const Diseases = () => {
                             <Button
                                 size="lg"
                                 className="h-12 w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green text-white font-bold rounded-xl hover:bg-beeyield-green-dark transition-all shadow-md shadow-beeyield-green/20"
-                                onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
+                                onClick={() => document.getElementById('disease-guides')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Explore Science <ArrowRight className="ml-2 h-4 w-4" />
+                                Browse {DISEASE_PSEO_PAGES.length} Disease Guides <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
                                 variant="outline"
                                 className="h-12 w-full sm:w-auto sm:min-w-[200px] border-emerald-200 bg-white/95 text-emerald-900 font-bold rounded-xl hover:bg-emerald-50 transition-all"
-                                onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}
+                                asChild
                             >
-                                How It Works <ArrowRight className="ml-2 h-4 w-4" />
+                                <Link to="/whatsapp">
+                                    <MessageCircle className="mr-2 h-4 w-4 text-beeyield-green" />
+                                    Ceba AI on WhatsApp
+                                </Link>
                             </Button>
                             <Button
                                 size="lg"
@@ -607,10 +641,10 @@ const Diseases = () => {
                             className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full max-w-4xl"
                         >
                             {[
-                                { value: "Up to 95%", label: "Disease recognition accuracy" },
-                                { value: "Up to 85%", label: "Spread prediction accuracy" },
-                                { value: "VitalSensor", label: "In-hive biological & acoustic sensing" },
-                                { value: "Ceba AI", label: "Satellite, photo & signal intelligence" },
+                                { value: "Up to 95%", label: "Disease recognition (Sensors 2026 lab validation)" },
+                                { value: "Up to 85%", label: "Spread prediction (Sensors 2026 lab validation)" },
+                                { value: "Tier 1 + Tier 2", label: "AI screening + COLOSS 300-bee wash confirmation" },
+                                { value: "21 Live IoT", label: "20 Apisense + 1 PLIP station (Makueni 2026)" },
                             ].map((stat, idx) => (
                                 <div
                                     key={idx}
@@ -621,6 +655,100 @@ const Diseases = () => {
                                 </div>
                             ))}
                         </motion.div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ── 0. ALL 10 BEE DISEASE & PEST FIELD GUIDES (P0 HUB LINKS) ────── */}
+            <section id="disease-guides" className="py-16 sm:py-24 bg-[#F9F7F2] border-b border-neutral-200/80">
+                <div className="container mx-auto px-4 max-w-6xl">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+                        <div className="max-w-3xl space-y-3">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
+                                East African Apiculture Field Reference · {DISEASE_PSEO_PAGES.length} Guides
+                            </Badge>
+                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight">
+                                Honey Bee Disease &amp; Pest <span className="text-beeyield-green">IPM Field Guides</span>
+                            </h2>
+                            <p className="text-base text-neutral-600 leading-relaxed">
+                                Open any of our {DISEASE_PSEO_PAGES.length} COLOSS-aligned field guides for symptoms, Tier 1 AI sensor signatures, Tier 2 confirmatory checks, and East African <em>Apis mellifera scutellata</em> IPM protocols.
+                            </p>
+                        </div>
+                        <Button
+                            size="lg"
+                            className="h-12 w-full sm:w-auto bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-xl shrink-0"
+                            asChild
+                        >
+                            <Link to="/whatsapp">
+                                <MessageCircle className="mr-2 h-4 w-4" />
+                                Ask Ceba AI on WhatsApp (EN/SW)
+                            </Link>
+                        </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        {DISEASE_PSEO_PAGES.map((guide) => {
+                            const riskBadgeClass =
+                                guide.riskLevel === "CRITICAL"
+                                    ? "bg-red-100 text-red-800 border-red-200"
+                                    : guide.riskLevel === "HIGH"
+                                        ? "bg-amber-100 text-amber-900 border-amber-200"
+                                        : guide.riskLevel === "MEDIUM"
+                                            ? "bg-yellow-100 text-yellow-900 border-yellow-200"
+                                            : "bg-emerald-100 text-emerald-800 border-emerald-200";
+                            return (
+                                <Link
+                                    key={guide.slug}
+                                    to={`/diseases/${guide.slug}`}
+                                    className="group rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                                >
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                                                {guide.category}
+                                            </span>
+                                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${riskBadgeClass}`}>
+                                                {guide.riskLevel} RISK
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <h3 className="text-lg font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                                                {guide.name}
+                                            </h3>
+                                            <p className="text-xs italic text-emerald-800 font-medium mt-0.5">
+                                                {guide.scientificName}
+                                            </p>
+                                        </div>
+                                        <p className="text-sm text-neutral-600 leading-relaxed line-clamp-3">
+                                            {guide.summaryAnswer}
+                                        </p>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green">
+                                        Open IPM Guide
+                                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                                    </span>
+                                </Link>
+                            );
+                        })}
+                    </div>
+
+                    {/* Explicit Tier 1 AI Screening vs Tier 2 COLOSS Clinical Disclosure */}
+                    <div className="mt-8 rounded-2xl border border-amber-300/80 bg-amber-50/70 p-5 sm:p-6 flex flex-col md:flex-row items-start gap-4">
+                        <div className="h-10 w-10 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                            <ShieldCheck className="h-5 w-5" />
+                        </div>
+                        <div className="space-y-1.5 text-sm text-neutral-800 leading-relaxed">
+                            <p className="font-bold text-neutral-900">
+                                Clinical &amp; IPM Screening Disclosure (Tier 1 AI Screening vs Tier 2 COLOSS Confirmation)
+                            </p>
+                            <p>
+                                Apisense VitalSensor, BeeVision v3.0 / BeeHealthAI + FrameSense v2 (4.9 mm 3-pass), and BeeSound Edge Acoustics v5.0 (browser runtime v3.0) are{" "}
+                                <strong>Tier 1 non-invasive AI screening aids</strong>. They do{" "}
+                                <strong>not</strong> replace <strong>Tier 2 COLOSS BEEBOOK confirmatory diagnostics</strong>—including the 300-bee alcohol/soap wash for <em>Varroa destructor</em>, matchstick ropiness test/microscopy for foulbrood, or accredited veterinary lab confirmation prior to miticide treatment or frame destruction. Published 95% recognition and 85% spread-prediction benchmarks (Stasiowska et al.,{" "}
+                                <em>Sensors</em> 2026; doi:10.3390/s26227162) reflect{" "}
+                                <strong>laboratory validation</strong> alongside BeeYield&apos;s ongoing Makueni 2026 field trials.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -643,6 +771,10 @@ const Diseases = () => {
                                 <img
                                     src={HIVE_INSPECTION_2}
                                     alt="Apisense in-hive VitalSensor IoT device deployed inside active BeeYield beehive cluster"
+                                    width={461}
+                                    height={1024}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -657,7 +789,7 @@ const Diseases = () => {
                                         “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
                                     </p>
                                     <div className="mt-4 flex items-center gap-3 pt-3 border-t border-neutral-200/60">
-                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
+                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" width={1024} height={768} loading="lazy" decoding="async" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
                                       <div>
                                         <div className="font-bold text-neutral-900 text-sm flex items-center gap-2">
                                           Timothy Nduva
@@ -686,7 +818,7 @@ const Diseases = () => {
                                     At <strong className="text-neutral-900">BeeYield</strong>, dependable crop pollination starts with healthy bees. Our work centers on keeping African honeybee colonies thriving so East African farms see stronger, more predictable harvests.
                                 </p>
                                 <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries: 20 in-hive IoT devices, 1 in-land IoT device, and 2 precision hive scales tested daily in real tropical orchard conditions.
+                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">21 live IoT units</strong> across Kenyan apiaries: <strong className="text-neutral-900">20 Apisense VitalSensors</strong> plus <strong className="text-neutral-900">1 BeeYield PLIP cellular field station</strong> (paired with 2 Intelligent Hives load-cell weight scales) alongside <strong className="text-neutral-900">Ceba AI</strong>, tested daily in real tropical orchard conditions.
                                 </p>
                                 <p className="text-base text-neutral-600 leading-relaxed font-medium">
                                     By uniting internal hive scent and gas readings, colony acoustics, comb inspection photos, and satellite weather context inside Ceba AI, field crews can spot hidden stress long before an outbreak spreads across the yard.
@@ -752,11 +884,15 @@ const Diseases = () => {
                             <img
                                 src={TIMOTHY_PHOTO}
                                 alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield in Kenya"
+                                width={1024}
+                                height={768}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-14 h-14 rounded-full object-cover border-2 border-beeyield-green shadow-xl"
                             />
                             <div className="text-left">
                                 <div className="font-bold text-neutral-900 text-base sm:text-lg flex items-center gap-2">
-                                    Timothy Nduva
+                                    <cite className="not-italic">Timothy Nduva</cite>
                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Founder, Chief AI Officer & CEO
                                     </span>
@@ -1041,24 +1177,24 @@ const Diseases = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="bg-white p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
-                                        Up to
+                                        Lab Validation · Up to
                                     </span>
                                     <div className="text-4xl sm:text-5xl font-bold text-beeyield-green tracking-tighter mb-2">
                                         95%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
-                                        accuracy in disease recognition
+                                        disease recognition (Stasiowska et al., <em>Sensors</em> 2026; Makueni 2026 field trials ongoing)
                                     </p>
                                 </div>
                                 <div className="bg-white p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
-                                        Up to
+                                        Lab Validation · Up to
                                     </span>
                                     <div className="text-4xl sm:text-5xl font-bold text-amber-500 tracking-tighter mb-2">
                                         85%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
-                                        accuracy in disease spread prediction
+                                        spread prediction (Stasiowska et al., <em>Sensors</em> 2026; Tier 1 screening aid)
                                     </p>
                                 </div>
                             </div>
@@ -1069,6 +1205,10 @@ const Diseases = () => {
                                     <img
                                         src={REAL_DEVICE_FIELD_PHOTO}
                                         alt="Real in-hive VitalSensor device deployed inside a live Kenyan bee colony in BeeYield's apiary"
+                                        width={1024}
+                                        height={461}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="w-full h-full object-cover object-center"
                                     />
                                 </div>
@@ -1133,7 +1273,7 @@ const Diseases = () => {
                             How Much You Should <span className="text-beeyield-green">Love Bees</span>
                         </h2>
                         <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                            True devotion to honeybee survival means round-the-clock stewardship. Our Hive Health & Colony Monitoring system provides full-spectrum diagnostic visibility, tracking brood temperatures, internal humidity, colony weight, acoustic disease markers, and Asian hornet threats in real time.
+                            True devotion to honeybee survival means round-the-clock stewardship. Our Hive Health &amp; Colony Monitoring system provides full-spectrum diagnostic visibility, tracking brood temperatures, internal humidity, colony weight, acoustic disease markers, and East African apiary threats—including <em>Varroa destructor</em>, small hive beetle (<em>Aethina tumida</em>), wax moth (<em>Galleria mellonella</em>), <em>Dorylus</em> safari ants, and honey badgers—in real time.
                         </p>
                     </div>
 
@@ -1144,6 +1284,10 @@ const Diseases = () => {
                                 <img
                                     src="/images/dashboard/dashboard-hive-telemetry.png"
                                     alt="Hive Health and Colony Monitoring dashboard showing active hive biometrics, acoustic audits, and Varroa guard"
+                                    width={1024}
+                                    height={353}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="w-full h-auto object-contain"
                                 />
                             </div>
@@ -1174,8 +1318,8 @@ const Diseases = () => {
                             icon: Activity,
                           },
                           {
-                            title: "Asian Hornet Defense",
-                            desc: "Real-time invasive hornet (Vespa velutina) sensor monitoring to shield entrance gates.",
+                            title: "East African Pest & Predator Defense",
+                            desc: "Acoustic, weight-drop, and trunk-barrier protection against Aethina tumida (SHB), Galleria mellonella (wax moth), Dorylus safari ants, and honey badgers.",
                             icon: Shield,
                           },
                           {
@@ -1209,22 +1353,25 @@ const Diseases = () => {
                     <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-12">
                         <div className="md:w-1/3">
                             <h2 className="text-3xl lg:text-4xl font-bold tracking-tight leading-tight text-neutral-900">
-                                High efficiency <br />
-                                <span className="text-beeyield-green">proven by research:</span>
+                                Lab validation &amp; <br />
+                                <span className="text-beeyield-green">Makueni field trials:</span>
                             </h2>
+                            <p className="text-xs text-neutral-500 mt-3 leading-relaxed">
+                                Peer-reviewed laboratory benchmarks (Stasiowska et al., <em>Sensors</em> 2026; doi:10.3390/s26227162), paired with BeeYield&apos;s ongoing 2026 Makueni field trials and mandatory Tier 2 COLOSS physical confirmation.
+                            </p>
                         </div>
                         <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-10 border-t md:border-t-0 md:border-l border-neutral-200 pt-10 md:pt-0 md:pl-12">
                             <div>
-                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Up to</span>
+                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>
                                 <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease recognition</h4>
-                                <p className="text-neutral-600 text-sm leading-relaxed">Early recognition of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records.</p>
+                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Disease recognition in laboratory validation</h4>
+                                <p className="text-neutral-600 text-sm leading-relaxed">Early Tier 1 screening of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records (Stasiowska et al., <em>Sensors</em> 2026).</p>
                             </div>
                             <div>
-                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Up to</span>
+                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>
                                 <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease spread prediction</h4>
-                                <p className="text-neutral-600 text-sm leading-relaxed">Proactive spread forecasting and alerts help beekeepers verify and act before a threat affects more colonies across the apiary.</p>
+                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Spread prediction in laboratory validation</h4>
+                                <p className="text-neutral-600 text-sm leading-relaxed">Proactive risk forecasting helps field teams prioritize COLOSS 300-bee washes and physical brood checks before a threat spreads across the apiary.</p>
                             </div>
                         </div>
                     </div>
@@ -1261,6 +1408,27 @@ const Diseases = () => {
                                         <p className="text-neutral-600 font-medium leading-relaxed text-sm">{cap}</p>
                                     </motion.div>
                                 ))}
+                            </div>
+                            <div className="mt-8 pt-6 border-t border-neutral-100 flex flex-wrap items-center gap-3">
+                                <Button
+                                    size="lg"
+                                    className="h-12 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-xl"
+                                    asChild
+                                >
+                                    <Link to="/whatsapp">
+                                        <MessageCircle className="mr-2 h-4 w-4" />
+                                        Get Alerts via Ceba AI on WhatsApp
+                                        <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                                <Button
+                                    size="lg"
+                                    variant="outline"
+                                    className="h-12 border-neutral-300 text-neutral-900 hover:bg-neutral-50 font-semibold rounded-xl"
+                                    asChild
+                                >
+                                    <Link to="/technology">Explore Full Tech Stack</Link>
+                                </Button>
                             </div>
                         </div>
 
@@ -1311,6 +1479,10 @@ const Diseases = () => {
                                             transition={{ duration: 0.3 }}
                                             src={REAL_APP_SCREENS[activeAppScreenIdx].src}
                                             alt={REAL_APP_SCREENS[activeAppScreenIdx].title}
+                                            width={REAL_APP_SCREENS[activeAppScreenIdx].width}
+                                            height={REAL_APP_SCREENS[activeAppScreenIdx].height}
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-auto object-contain rounded-xl"
                                         />
                                     </div>
@@ -1603,6 +1775,89 @@ const Diseases = () => {
                             </motion.div>
                         ))}
                     </div>
+                </div>
+            </section>
+
+            {/* MAJOR HONEY BEE THREATS & AUTHORITATIVE REFERENCES */}
+            <section id="threats-comparison" className="py-16 sm:py-24 bg-white border-b border-neutral-200/80">
+                <div className="container mx-auto px-4 max-w-6xl space-y-10">
+                    <ComparisonTable
+                        id="bee-threats-table"
+                        caption="Major Honey Bee Threats & Pests: Detection & COLOSS-Aligned Action"
+                        subtext="Reference guide covering the primary East African honey bee diseases and pests monitored by BeeYield apiary teams. All Tier 1 AI alerts require Tier 2 COLOSS confirmation."
+                        columns={["Threat / Pest", "Symptoms", "Tier 1 / Tier 2 Detection", "COLOSS-Aligned Action"]}
+                        rows={[
+                            {
+                                feature: "Varroa Mite (Varroa destructor)",
+                                values: [
+                                    "Deformed wings, patchy brood, weakened nurse bees, and sudden dry-season collapse",
+                                    "Tier 1: BeeVision v3.0 / FrameSense v2 + BeeSound v5.0; Tier 2: COLOSS 300-bee alcohol/soap wash (>3% threshold)",
+                                    "Apply threshold-based organic IPM (oxalic or formic acid, thymol) outside active honey supers",
+                                ],
+                            },
+                            {
+                                feature: "American Foulbrood (AFB)",
+                                values: [
+                                    "Sunken perforated cappings, ropy brown larval remains, dark scale glued to cell wall, and foul odor",
+                                    "Tier 1: Apisense VitalSensor VOC/thermal anomaly; Tier 2: matchstick ropiness test & veterinary lab confirmation",
+                                    "Quarantine apiary immediately, notify veterinary authority, and destroy contaminated frames per biosecurity rules",
+                                ],
+                            },
+                            {
+                                feature: "European Foulbrood (EFB)",
+                                values: [
+                                    "Twisted yellowish or brown unsealed larvae, irregular brood pattern, and sour vinegar-like scent",
+                                    "Tier 1: brood VOC drift, thermal instability (34 to 36 °C), FrameSense v2; Tier 2: visual C-shape larval exam",
+                                    "Isolate affected combs, improve colony nutrition, requeen with hygienic stock, and rotate old brood wax",
+                                ],
+                            },
+                            {
+                                feature: "Small Hive Beetle & Wax Moth (Aethina tumida / Galleria mellonella)",
+                                values: [
+                                    "Fermenting slimed comb (SHB) or silken tunnels, dark frass, and bald brood (wax moth) in weakened hives",
+                                    "Tier 1: Apisense VOC fermentation cues & FrameSense v2 webbing flags; Tier 2: visual top-bar and bottom-board inspection",
+                                    "Deploy oil traps, move to full sun, freeze infested comb, tighten bee-to-comb ratio, and remove excess empty supers",
+                                ],
+                            },
+                            {
+                                feature: "Safari Ants & Honey Badger (Dorylus spp. / Mellivora capensis)",
+                                values: [
+                                    "Sudden night-time raiding, hive absconding, smashed lids/boxes, or mass guard-bee losses",
+                                    "Tier 1: PLIP / Intelligent Hives scale weight-drop & BeeSound agitation alerts; Tier 2: physical perimeter inspection",
+                                    "Maintain greased/moated elevated hive stands (>1 m), galvanized trunk predator guards, and ratchet-strapped lids",
+                                ],
+                            },
+                            {
+                                feature: "Nosema & Chalkbrood (Nosema ceranae / Ascosphaera apis)",
+                                values: [
+                                    "Silent forager dwindling without dysentery (N. ceranae) or hard white/grey mummified larvae (Chalkbrood)",
+                                    "Tier 1: weight stagnation, high humidity (>75%), chilled brood (<32 °C); Tier 2: microscopy/PCR & bottom-board mummy check",
+                                    "Raise hives into full sun with dry airflow, provide clean water & diverse pollen forage, and rotate old dark combs",
+                                ],
+                            },
+                        ]}
+                    />
+
+                    <ExpertQuoteBlock
+                        quote="Regular standardized monitoring of Varroa levels, brood vitality, and environmental stressors is the single most effective defense against avoidable honey bee colony losses."
+                        author="USDA Agricultural Research Service"
+                        role="Bee Research & Colony Health Programs"
+                        organization="USDA ARS"
+                        sourceUrl="https://www.ars.usda.gov/"
+                        sourceLabel="USDA ARS Research"
+                    />
+
+                    <AuthoritativeSourcesStrip
+                        id="diseases-authoritative-sources"
+                        heading="Colony Health Standards & Scientific References"
+                        subheading="International research networks and agricultural institutions informing BeeYield's early disease detection and honey-flow-safe organic IPM protocols."
+                        sources={[
+                            BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+                            BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+                        ]}
+                    />
                 </div>
             </section>
 

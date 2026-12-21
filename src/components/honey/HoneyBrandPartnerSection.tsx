@@ -111,7 +111,7 @@ const JAR_STORY_CARDS = [
     id: "harvest",
     badge: "Harvest update",
     title: "Harvest day",
-    body: "From comb to sealed jar: cold-spun below 35°C, moisture-verified (<18.5%), and QR-serialized at Kibwezi Center.",
+    body: "From comb to sealed jar: cold-spun below 35°C, moisture-verified (<18%), and QR-serialized at Kibwezi Center.",
     meta: "Batch MKN-2026-08 • 100% Traceable",
   },
 ];
@@ -217,12 +217,12 @@ export const HoneyBrandPartnerSection: React.FC = () => {
               <Badge className="bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
                 BeeYield Honey Brand Partner Program
               </Badge>
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.08]">
+              <h2 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.08]">
                 Bring fresh energy to your brand.{" "}
                 <span className="text-beeyield-green">
                   Build connections through bees.
                 </span>
-              </h1>
+              </h2>
               <p className="text-base sm:text-lg text-neutral-700 font-normal max-w-2xl leading-relaxed">
                 Product innovation, clear storytelling, and consumer experiences
                 rooted in the field. BeeYield helps food brands, hospitality groups,

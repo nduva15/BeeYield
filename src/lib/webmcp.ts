@@ -30,7 +30,7 @@ const VALID_PATHS = new Set([
   "/pollination-services",
   "/precision-pollination",
   "/in-land-pollination",
-  "/pollination-solutions",
+  "/partners",
   "/crops-we-pollinate",
   "/pollination-request",
   "/honey",
@@ -40,18 +40,22 @@ const VALID_PATHS = new Set([
   "/blogs",
   "/media",
   "/about",
-  "/ourstory",
   "/team",
   "/impact",
   "/esg",
   "/technology",
-  "/tools",
   "/panda-miti",
+  "/whatsapp",
   "/careers",
   "/contact",
   "/privacy",
   "/terms",
 ]);
+
+function isValidBeeYieldPath(normalized: string): boolean {
+  if (VALID_PATHS.has(normalized)) return true;
+  return /^\/(crops|diseases|blogs)\/[a-z0-9-]+$/i.test(normalized);
+}
 
 let registered = false;
 
@@ -153,7 +157,7 @@ export function registerWebMcpTools(): void {
         if (!batchCode) {
           return { error: "batch_code is required" };
         }
-        const response = await fetch(`/api/v1/traceability/verify/${encodeURIComponent(batchCode)}`);
+        const response = await fetch(`/api/v1/traceability/code/${encodeURIComponent(batchCode)}`);
         if (!response.ok) {
           return {
             batch_code: batchCode,
@@ -168,7 +172,7 @@ export function registerWebMcpTools(): void {
     {
       name: "navigate_beeyield",
       description:
-        "Navigate the browser to a BeeYield page such as /pollination-services, /honey, /shop, /traceability, /learn, /about, /contact, /privacy, or /terms.",
+        "Navigate the browser to a BeeYield page such as /pollination-services, /precision-pollination, /technology, /whatsapp, /honey, /shop, /traceability, /blogs, /crops/mangoes, /diseases/varroa-destructor, /about, /contact, /privacy, or /terms.",
       inputSchema: {
         type: "object",
         properties: {
@@ -182,7 +186,7 @@ export function registerWebMcpTools(): void {
       execute: async (args) => {
         const rawPath = String(args.path ?? "/").trim();
         const normalized = rawPath.startsWith("/") ? rawPath.replace(/\/+$/, "") || "/" : `/${rawPath}`;
-        if (!VALID_PATHS.has(normalized)) {
+        if (!isValidBeeYieldPath(normalized)) {
           return { error: `Unknown path: ${normalized}`, validPaths: Array.from(VALID_PATHS) };
         }
         if (typeof window !== "undefined") {

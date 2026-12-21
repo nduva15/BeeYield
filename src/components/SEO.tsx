@@ -14,6 +14,7 @@ export interface SEOFaqItem {
 interface SEOProps {
   title: string;
   description?: string;
+  /** @deprecated Meta keywords are ignored by search engines and no longer emitted. Kept optional for caller compatibility. */
   keywords?: string;
   image?: string;
   imageAlt?: string;
@@ -34,8 +35,10 @@ const BRAND = "BeeYield";
 const TAGLINE = "Your Partner in Pollination";
 const MAX_TITLE = 60;
 const MAX_DESCRIPTION = 160;
+const DEFAULT_DATE_PUBLISHED = "2024-01-15";
+const SITE_LAST_MODIFIED = "2026-12-21";
 const DEFAULT_DESCRIPTION =
-  "BeeYield helps farmers boost crop yields with sensor-verified precision pollination, protects honey bee colonies with AI & IoT, and traces every jar of raw Kenyan honey.";
+  "BeeYield, your partner in pollination: sensor-verified precision pollination, 24/7 IoT & Bee Health AI, and QR-traceable raw Kenyan honey.";
 
 function clamp(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -50,15 +53,15 @@ function buildTitle(title: string): string {
   const base = title
     .replace(/\s*[|·\u2014-]\s*BeeYield(?:\s*-\s*Your Partner in Pollination)?\s*$/i, "")
     .trim();
+  if (base.toLowerCase() === TAGLINE.toLowerCase()) {
+    return `${TAGLINE} | ${BRAND}`;
+  }
   const withTagline = `${base} | ${BRAND} - ${TAGLINE}`;
   if (withTagline.length <= MAX_TITLE) return withTagline;
   const withBrand = `${base} | ${BRAND}`;
   if (withBrand.length <= MAX_TITLE) return withBrand;
   return clamp(base, MAX_TITLE - BRAND.length - 3) + ` | ${BRAND}`;
 }
-
-const DEFAULT_KEYWORDS =
-  "precision pollination, frames per acre model, commercial pollination Kenya, smart beehive IoT sensors, bee health AI, Varroa mite detection, raw traceable Kenyan honey, HoneyTrace QR, BeeYield, Kibwezi Makueni, East Africa agriculture";
 
 function upsertMeta(selector: string, attributes: Record<string, string>) {
   if (typeof document === "undefined") return;
@@ -99,7 +102,6 @@ function toAbsoluteUrl(pathOrUrl: string): string {
 const SEO = ({
   title,
   description = DEFAULT_DESCRIPTION,
-  keywords = DEFAULT_KEYWORDS,
   image = "/og-image.png",
   imageAlt,
   url,
@@ -125,11 +127,13 @@ const SEO = ({
     const fullTitle = buildTitle(title);
     const clampedDescription = clamp(description, MAX_DESCRIPTION);
     const resolvedImageAlt = imageAlt || fullTitle;
+    const resolvedPublishedTime = publishedTime || DEFAULT_DATE_PUBLISHED;
+    const resolvedModifiedTime = modifiedTime || SITE_LAST_MODIFIED;
 
     document.title = fullTitle;
 
     upsertMeta('meta[name="description"]', { name: "description", content: clampedDescription });
-    upsertMeta('meta[name="keywords"]', { name: "keywords", content: keywords });
+    document.head.querySelector('meta[name="keywords"]')?.remove();
     upsertMeta('meta[name="robots"]', {
       name: "robots",
       content: noindex
@@ -154,17 +158,27 @@ const SEO = ({
     upsertMeta('meta[property="og:title"]', { property: "og:title", content: fullTitle });
     upsertMeta('meta[property="og:description"]', { property: "og:description", content: clampedDescription });
     upsertMeta('meta[property="og:image"]', { property: "og:image", content: fullImage });
+    if (fullImage === `${SITE_ORIGIN}/og-image.png`) {
+      upsertMeta('meta[property="og:image:width"]', { property: "og:image:width", content: "1200" });
+      upsertMeta('meta[property="og:image:height"]', { property: "og:image:height", content: "630" });
+    } else {
+      document.head.querySelector('meta[property="og:image:width"]')?.remove();
+      document.head.querySelector('meta[property="og:image:height"]')?.remove();
+    }
     upsertMeta('meta[property="og:image:alt"]', { property: "og:image:alt", content: resolvedImageAlt });
     upsertMeta('meta[property="og:locale"]', { property: "og:locale", content: "en_KE" });
     upsertMeta('meta[property="og:site_name"]', { property: "og:site_name", content: "BeeYield - Your Partner in Pollination" });
 
-    if (publishedTime) {
+    if (type === "article" && publishedTime) {
       upsertMeta('meta[property="article:published_time"]', { property: "article:published_time", content: publishedTime });
     } else {
       document.head.querySelector('meta[property="article:published_time"]')?.remove();
     }
-    if (modifiedTime) {
-      upsertMeta('meta[property="article:modified_time"]', { property: "article:modified_time", content: modifiedTime });
+    if (type === "article") {
+      upsertMeta('meta[property="article:modified_time"]', {
+        property: "article:modified_time",
+        content: resolvedModifiedTime,
+      });
     } else {
       document.head.querySelector('meta[property="article:modified_time"]')?.remove();
     }
@@ -218,6 +232,8 @@ const SEO = ({
         name: fullTitle,
         description: clampedDescription,
         inLanguage: "en-KE",
+        datePublished: resolvedPublishedTime,
+        dateModified: resolvedModifiedTime,
         isPartOf: {
           "@type": "WebSite",
           "@id": `${SITE_ORIGIN}/#website`,
@@ -233,6 +249,27 @@ const SEO = ({
             }
           : {}),
       });
+    }
+
+    const MODIFIED_TYPES = new Set([
+      "WebPage",
+      "WebSite",
+      "Article",
+      "BlogPosting",
+      "TechArticle",
+      "ImageGallery",
+    ]);
+    const PUBLISHED_TYPES = new Set(["WebPage", "Article", "BlogPosting"]);
+
+    for (const node of graphNodes) {
+      const rawType = node["@type"];
+      const types = Array.isArray(rawType) ? rawType : typeof rawType === "string" ? [rawType] : [];
+      if (types.some((t) => MODIFIED_TYPES.has(String(t))) && !node.dateModified) {
+        node.dateModified = resolvedModifiedTime;
+      }
+      if (types.some((t) => PUBLISHED_TYPES.has(String(t))) && !node.datePublished) {
+        node.datePublished = resolvedPublishedTime;
+      }
     }
 
     // Add BreadcrumbList JSON-LD when supplied
@@ -289,7 +326,6 @@ const SEO = ({
     faqs,
     image,
     imageAlt,
-    keywords,
     modifiedTime,
     noindex,
     publishedTime,

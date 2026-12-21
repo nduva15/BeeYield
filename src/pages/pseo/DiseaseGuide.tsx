@@ -23,6 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/NotFound";
 import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+} from "@/components/seo/AuthoritativeCitations";
+import {
   getDiseasePseoBySlug,
   type DiseaseCategory,
   type DiseasePseoEntry,
@@ -60,6 +64,9 @@ const CATEGORY_STYLES: Record<DiseaseCategory, string> = {
   Fungal: "bg-teal-50 text-teal-800 border-teal-200",
   Viral: "bg-indigo-50 text-indigo-800 border-indigo-200",
   Pest: "bg-amber-50 text-amber-800 border-amber-200",
+  Predator: "bg-red-50 text-red-800 border-red-200",
+  Chemical: "bg-purple-50 text-purple-800 border-purple-200",
+  Management: "bg-sky-50 text-sky-800 border-sky-200",
 };
 
 export default function DiseaseGuide() {
@@ -99,6 +106,16 @@ export default function DiseaseGuide() {
     name: `${disease.name} (${disease.scientificName})`,
     description: disease.metaDescription,
     url: `https://www.beeyield.com/diseases/${disease.slug}`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `https://www.beeyield.com/diseases/${disease.slug}`,
+    },
+    image: {
+      "@type": "ImageObject",
+      url: "https://www.beeyield.com/images/diseases/hive-inspection-1.png",
+      width: 461,
+      height: 1024,
+    },
     inLanguage: "en-KE",
     proficiencyLevel: "Beginner",
     about: {
@@ -110,6 +127,10 @@ export default function DiseaseGuide() {
       "@type": "Organization",
       name: "BeeYield",
       url: "https://www.beeyield.com",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://www.beeyield.com/og-image.png",
+      },
     },
     author: {
       "@type": "Organization",
@@ -133,6 +154,8 @@ export default function DiseaseGuide() {
         title={disease.title}
         description={disease.metaDescription}
         url={`/diseases/${disease.slug}`}
+        image="/images/diseases/hive-inspection-1.png"
+        modifiedTime="2026-12-21"
         type="article"
         breadcrumbs={breadcrumbs}
         faqs={disease.faqs}
@@ -148,7 +171,7 @@ export default function DiseaseGuide() {
       </div>
 
       {/* Hero Section */}
-      <header className="relative overflow-x-clip border-b border-amber-200/60 bg-gradient-to-b from-amber-50/70 via-[#F9F7F2] to-[#F9F7F2]">
+      <header className="relative overflow-x-clip border-b border-amber-200/60 bg-[#FFF9F0]">
         <div className="container mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14">
           <div className="flex flex-wrap items-center gap-2.5 mb-5">
             <Badge
@@ -203,7 +226,7 @@ export default function DiseaseGuide() {
         </div>
       </header>
 
-      <main className="container mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
+      <div className="container mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
         {/* AEO Direct Answer */}
         <section
           aria-labelledby="aeo-direct-answer"
@@ -480,8 +503,18 @@ export default function DiseaseGuide() {
               <ArrowRight className="h-4 w-4" />
             </span>
           </Link>
+
+          <AuthoritativeSourcesStrip
+            id="disease-guide-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+            ]}
+          />
         </section>
-      </main>
+      </div>
 
       {/* FAQ Section mirrored 1:1 with SEO JSON-LD */}
       <PageFaqSection
@@ -498,7 +531,7 @@ export default function DiseaseGuide() {
             Need Field Help Diagnosing a Hive?
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto">
-            Explore our complete honey bee disease hub or talk directly with the BeeYield apiculture team about sensor deployment and colony health support.
+            Explore our complete honey bee disease hub or talk directly with BeeYield, your partner in pollination, about sensor deployment and colony health support.
           </p>
           <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Button

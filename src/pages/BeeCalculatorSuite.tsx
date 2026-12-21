@@ -345,7 +345,7 @@ const BeeCalculatorSuite = () => {
         <BeeYieldPageShell className="space-y-6">
             <SEO
                 title="Hives Per Acre Calculator & Precision Pollination Suite"
-                description="Calculate exact hives per acre requirements, economic ROI, and in-hive pollination metrics. Plan apiary placements, feed ratios, and treatments while protecting bees."
+                description="Calculate hives per acre, pollination ROI, and in-hive colony metrics. Plan apiary placements, feed ratios, and treatments while protecting honey bees."
                 keywords="hives per acre model, precision pollination, bees, apiary, protecting bees, in hive pollination, in land pollination, pollination calculator, bee colony health calculator"
                 url="/bee-calculator"
             />

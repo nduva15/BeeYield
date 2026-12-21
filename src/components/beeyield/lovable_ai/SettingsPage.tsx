@@ -778,10 +778,10 @@ export default function SettingsPage({
                 </div>
                 <div className="space-y-1">
                   <h2 className="font-sans text-base font-semibold text-foreground">
-                    WhatsApp Alerts &amp; 2-Way CEBA AI
+                    WhatsApp Alerts &amp; 2-Way Ceba AI
                   </h2>
                   <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-                    Receive scheduled morning briefings, live weather &amp; wind flight alerts, hourly data digests, and chat directly with CEBA on WhatsApp in English or Kiswahili.
+                    Receive scheduled morning briefings, live weather &amp; wind flight alerts, hourly data digests, and chat directly with Ceba AI on WhatsApp in English or Kiswahili.
                   </p>
                 </div>
               </div>
@@ -797,7 +797,7 @@ export default function SettingsPage({
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-sm border border-emerald-500/40 transition-colors shrink-0 self-start sm:self-center cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Configure WhatsApp &amp; CEBA Bot</span>
+                <span>Configure WhatsApp &amp; Ceba AI Bot</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1082,6 +1082,10 @@ export default function SettingsPage({
                   <img
                     src={beeyieldLogo}
                     alt="BeeYield AI Logo"
+                    width={500}
+                    height={500}
+                    loading="lazy"
+                    decoding="async"
                     className="h-12 w-auto object-contain shrink-0 drop-shadow-sm"
                   />
                   <div>
@@ -1279,7 +1283,15 @@ export default function SettingsPage({
             <div className="p-4 sm:p-5 rounded-2xl border border-border bg-gradient-to-r from-amber-500/10 via-honey/5 to-transparent flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="hidden sm:block w-16 h-16 rounded-xl overflow-hidden border border-amber-300/30 shadow-sm flex-shrink-0">
-                  <img src="/images/story/hives/apiary-langstroth-row.jpg" alt="BeeYield apiary" className="w-full h-full object-cover" />
+                  <img
+                    src="/images/story/hives/apiary-langstroth-row.jpg"
+                    alt="BeeYield apiary"
+                    width={1024}
+                    height={770}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="space-y-1 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2">
@@ -1294,7 +1306,7 @@ export default function SettingsPage({
                 </div>
               </div>
               <Link
-                to="/ourstory"
+                to="/about"
                 onClick={() => onClose?.()}
                 className="shrink-0 px-4 py-2.5 rounded-xl bg-honey hover:bg-honey/90 text-stone-950 font-bold text-xs flex items-center gap-2 transition-all shadow-md shadow-honey/20"
               >

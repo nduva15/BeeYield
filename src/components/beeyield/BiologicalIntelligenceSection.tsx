@@ -7,9 +7,10 @@ import {
 } from "lucide-react";
 
 /**
- * "Turning Nature into Intelligence" — BeeYield's Biological Intelligence story.
+ * "Turning Nature into Intelligence" — Biological Intelligence in partnership with Apisense.
  * Shared between the Home page (PollinationServices) and Crops We Pollinate.
- * Apisense is credited as the in-hive sensing technology partner.
+ * Apisense (Poland) is credited for VitalSensor in-hive hardware & Biological Intelligence software;
+ * BeeYield pairs those biological signals with environmental, satellite, and Ceba AI guidance.
  */
 
 const INPUTS = [
@@ -218,8 +219,9 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
           </div>
 
           <p className="text-base sm:text-lg text-neutral-600 leading-relaxed max-w-3xl mx-auto">
-            BeeYield combines biological signals from inside the hive with environmental and satellite data,
-            then translates early shifts into plain-language guidance so farmers and beekeepers act before losses show.
+            Combining Apisense VitalSensor biological signals and Biological Intelligence software with
+            BeeYield&apos;s environmental, satellite, and Ceba AI models, we translate early shifts into
+            plain-language guidance so farmers and beekeepers act before losses show.
           </p>
         </motion.div>
 
@@ -444,7 +446,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-neutral-200 shadow-sm text-sm font-bold text-neutral-800 hover:border-[#1B9157]/50 hover:text-[#1B9157] transition-colors"
             >
-              In-hive sensing in partnership with <span className="text-[#1B9157]">Apisense</span>
+              Powered by <span className="text-[#1B9157]">Apisense Biological Intelligence</span> &amp; VitalSensors
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </motion.div>

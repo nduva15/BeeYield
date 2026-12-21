@@ -6,6 +6,7 @@ import MarkdownRenderer from "@/components/beeyield/lovable_ai/MarkdownRenderer"
 import { downloadPDF, downloadCSV, type AssumptionsBlock, type ExportPayload } from "@/lib/harvest-export";
 import { toast } from "sonner";
 import HivePlacementMap from "@/components/beeyield/lovable_ai/HivePlacementMap";
+import SEO from "@/components/SEO";
 
 type SharedRunRow = {
   id: string;
@@ -163,6 +164,12 @@ export default function SharedRun() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO
+        title="Shared Harvest Forecast | BeeYield"
+        description="Read-only shared BeeYield harvest forecast run."
+        url={id ? `/shared-run/${id}` : "/shared-run"}
+        noindex
+      />
       {/* Branded header */}
       <header className="border-b border-border bg-gradient-amber">
         <div className="max-w-4xl mx-auto px-6 py-5 flex items-center justify-between flex-wrap gap-3">

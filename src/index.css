@@ -2123,3 +2123,31 @@ html.dark #root {
     max-width: 100%;
   }
 }
+
+/* Shared Lucide SVG defaults so prerendered HTML can omit redundant stroke/fill attributes */
+svg.lucide {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Light-mode & app-route guard mirrored from index.html so prerendered HTML can drop inline boot <style> */
+:root,
+html,
+body,
+#root {
+  color-scheme: light only;
+}
+
+html[data-app-route="1"] #root > div[data-seo-fallback],
+html[data-app-route="1"] #root > header,
+html[data-app-route="1"] #root > main {
+  visibility: hidden;
+}
+
+/* Clean native <details>/<summary> FAQ markers */
+summary::-webkit-details-marker {
+  display: none;
+}

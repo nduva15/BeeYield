@@ -122,8 +122,8 @@ for _seq in range(1, 31):
         "batch_code": _code,
         "canonical_batch_code": f"BEE-20260103-{_pad}",
         "hive_code": _hive_code,
-        "product_name": "Early Spring Acacia Blossom",
-        "honey_type": "Early Spring Acacia Blossom",
+        "product_name": "Post-Short-Rains Kibwezi Acacia Blossom",
+        "honey_type": "Post-Short-Rains Kibwezi Acacia Blossom",
         "harvest_date": _harvest_date,
         "dispatch_date": _dispatch_date,
         "distribution_hub": _hub,
@@ -173,7 +173,7 @@ def build_public_traceability_batch(code: str):
             "farmer_id": "F-NDUVA-01",
             "name": "Timothy Nduva",
             "experience_years": 6,
-            "story": "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 184 managed Langstroth hives (150 active colonies), harvesting 843.0 kg of pure raw honey across 7 verified seasons (2020-2026) under the 50/50 ethical rule.",
+            "story": "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 140+ active managed Langstroth hives (184 total Kibwezi stands), harvesting 843.0 kg of pure raw honey across 7 verified seasons (2020-2026) under the 50/50 ethical rule.",
             "registration_date": "2020-12-01T00:00:00Z",
             "latitude": -2.4167,
             "longitude": 37.9667,
@@ -587,7 +587,7 @@ async def vercel_report_download(file_name: str, request: Request):
 # CANONICAL TIMOTHY NDUVA HARVESTS (843 KG / 184 HIVES)
 # ==========================================
 TIMOTHY_YEAR_PLANS = [
-    {"year": 2026, "total_kg": 60.0, "start": "2026-01-03", "end": "2026-01-10", "honey_type": "Early Spring Acacia Blossom", "color_grade": "Extra Light Amber"},
+    {"year": 2026, "total_kg": 60.0, "start": "2026-01-03", "end": "2026-01-10", "honey_type": "Post-Short-Rains Kibwezi Acacia Blossom", "color_grade": "Extra Light Amber"},
     {"year": 2025, "total_kg": 300.0, "start": "2025-06-15", "end": "2025-12-15", "honey_type": "Forest Multifloral", "color_grade": "Dark Amber"},
     {"year": 2024, "total_kg": 250.0, "start": "2024-06-15", "end": "2024-12-15", "honey_type": "Wildflower & Acacia", "color_grade": "Extra White"},
     {"year": 2023, "total_kg": 105.0, "start": "2023-06-15", "end": "2023-12-15", "honey_type": "Wildflower", "color_grade": "Water White"},
@@ -1639,13 +1639,18 @@ def get_apisense_sensor_telemetry(serial: str, request: Request):
 
 
 _MCP_CROP_PROFILES = {
-    "mango": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "High bee dependency (~90%); place hives near panicles during morning anthesis."},
-    "citrus": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "Supports uniform fruit size and higher Brix sugar levels."},
-    "orange": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "High nectar flowers; sustained visitation improves fruit packout."},
-    "sunflower": {"hives_per_acre": 1.2, "frames_per_hive": 8, "notes": "Approx. 2-3 strong hives per hectare (~1.0-1.2/acre) for full head seed set."},
-    "beans": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "Improves pod set and uniformity across blooming legume blocks."},
-    "maize": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "Active pollen gathering during tasseling supports full cob tip filling."},
-    "vegetables": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Specialty horticulture can require up to 5 hives per hectare (~2/acre)."},
+    "mango": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "High bee dependency (~90%); place hives near panicles at 10-15% open bloom."},
+    "avocado": {"hives_per_acre": 3.0, "frames_per_hive": 8, "notes": "Synchronous dichogamy benefits from 2-4 strong hives/acre (32 target FPA) across Hass/Fuerte blocks."},
+    "citrus": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Supports uniform fruit size and higher Brix sugar levels across commercial groves."},
+    "orange": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "High nectar flowers; sustained visitation improves fruit packout and juice quality."},
+    "sunflower": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "Approx. 1.5-3 strong hives/acre (16 target FPA) for uniform head seed set and oil content."},
+    "beans": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "Improves pod set and uniform maturity across blooming legume blocks."},
+    "macadamia": {"hives_per_acre": 2.5, "frames_per_hive": 8, "notes": "Commercial orchards typically deploy 2-3 strong colonies/acre during raceme flowering."},
+    "maize": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "Maize is wind-pollinated; colonies harvest abundant tassel pollen and pollinate intercropped beans, squash, and vegetables."},
+    "tomatoes": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Complements wind vibration in open-field Kenyan tomato blocks alongside wild solitary bees."},
+    "onions": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Essential for hybrid onion seed production umbels requiring sustained insect cross-pollination."},
+    "sisal": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "High-value dryland nectar corridor supporting colony buildup and raw honey yields in Makueni."},
+    "vegetables": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Specialty cucurbits and horticulture can require 2-3 strong hives/acre."},
 }
 
 _MCP_TOOLS = [
@@ -1682,6 +1687,12 @@ _MCP_RESOURCES = [
         "uri": "https://www.beeyield.com/llms.txt",
         "name": "BeeYield LLMs Index",
         "description": "Structured directory of BeeYield public pages, services, and APIs.",
+        "mimeType": "text/plain",
+    },
+    {
+        "uri": "https://www.beeyield.com/llms-full.txt",
+        "name": "BeeYield Complete Knowledge Dossier",
+        "description": "Verified 2026 operational facts, FAQs, public URL directory, and full field agronomy articles.",
         "mimeType": "text/plain",
     },
     {
@@ -1739,6 +1750,9 @@ async def mcp_rpc(request: Request):
         if uri.endswith("/llms.txt"):
             fpath = os.path.join(public_dir, "llms.txt")
             mime = "text/plain"
+        elif uri.endswith("/llms-full.txt"):
+            fpath = os.path.join(public_dir, "llms-full.txt")
+            mime = "text/plain"
         elif uri.endswith("/index.md"):
             fpath = os.path.join(public_dir, "index.md")
             mime = "text/markdown"
@@ -1790,17 +1804,22 @@ async def mcp_rpc(request: Request):
                 "website": "https://www.beeyield.com/",
                 "metrics": {
                     "observed_yield_lift": "9-18%",
-                    "managed_hives": "184+",
+                    "managed_hives": "140+ active (184 total Kibwezi stands)",
+                    "honey_bees_protected": "2.4M+",
                     "acres_pollinated": "105+",
                     "daily_sensor_datapoints": "2,000+",
-                    "apisense_live_units": "23 (20 in-hive, 1 in-land, 2 weight scales)",
+                    "live_iot_units": "21 (20 Apisense VitalSensors + 1 BeeYield PLIP cellular station paired with 2 Intelligent Hives load-cell scales)",
+                    "honey_traced_kg": "843.0 kg across 423 verified batches",
                 },
                 "links": {
                     "about": "https://www.beeyield.com/about",
+                    "whatsapp": "https://www.beeyield.com/whatsapp",
+                    "traceability": "https://www.beeyield.com/traceability",
                     "contact": "https://www.beeyield.com/contact",
                     "privacy": "https://www.beeyield.com/privacy",
                     "terms": "https://www.beeyield.com/terms",
                     "llms_txt": "https://www.beeyield.com/llms.txt",
+                    "llms_full_txt": "https://www.beeyield.com/llms-full.txt",
                     "mcp_server_card": "https://www.beeyield.com/.well-known/mcp/server-card.json",
                 },
             }

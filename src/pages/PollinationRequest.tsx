@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,10 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Loader2, MapPin, Send, Sprout } from "lucide-react";
+import { Calculator, Calendar, CheckCircle2, Loader2, MapPin, MessageCircle, Phone, Send, Sprout, TrendingUp } from "lucide-react";
 
 import { submitPollinationRequest, PollinationRequest as IPollinationRequest } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import {
@@ -21,6 +23,19 @@ import {
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
 
+const CROP_HIVE_RATES: Record<string, { label: string; min: number; max: number; note: string }> = {
+  mango: { label: "Mango (Apple & Ngowe)", min: 1, max: 2, note: "1–2 strong hives/acre standard (up to 2–4 in dense commercial blocks) at 10–15% open panicles." },
+  avocado: { label: "Avocado (Hass & Fuerte)", min: 2, max: 4, note: "2–4 strong hives/acre timed to Type A/B daily flower openings." },
+  macadamia: { label: "Macadamia", min: 2, max: 3, note: "2–3 strong hives/acre across concentrated flowering racemes." },
+  citrus: { label: "Citrus", min: 2, max: 3, note: "2–3 strong hives/acre on pollinator-responsive cultivars." },
+  oranges: { label: "Oranges", min: 2, max: 3, note: "2–3 strong hives/acre for uniform fruit set and juice Brix on responsive varieties." },
+  sunflower: { label: "Sunflower", min: 1.5, max: 3, note: "1.5–3 strong hives/acre placed at 10–20% head opening." },
+  watermelon: { label: "Watermelon", min: 1.5, max: 3, note: "1.5–3 strong hives/acre for complete morning cucurbit pollination." },
+  beans: { label: "Beans", min: 1, max: 2, note: "1–2 strong hives/acre at 5–10% initial bloom for stronger pod fill." },
+  vegetables: { label: "Vegetables", min: 1.5, max: 2.5, note: "1.5–2.5 strong hives/acre (up to 2–4 for dense cucurbit blocks)." },
+  maize: { label: "Maize (Intercrop Forage)", min: 1, max: 2, note: "Maize is wind-pollinated; 1–2 hives/acre supports companion beans/vegetables and tassel pollen foraging." },
+};
+
 const PAGE_FAQS = [
   {
     question: "How far in advance should I book BeeYield pollination hives?",
@@ -28,15 +43,15 @@ const PAGE_FAQS = [
   },
   {
     question: "What information do growers need to submit a pollination request?",
-    answer: "Provide your contact details, farm name and location, crop type (such as mango, citrus, oranges, beans, sunflower, maize, or vegetables), total acreage to pollinate, and your preferred pollination start date."
+    answer: "Provide your contact details, farm name and location, crop type (such as mango, avocado, macadamia, citrus, oranges, watermelon, beans, sunflower, maize intercrop, or vegetables), total acreage to pollinate, and your preferred pollination start date."
   },
   {
     question: "Why does BeeYield use frames-per-acre instead of a flat hive box count?",
-    answer: "Box counts do not reflect true colony strength. Grading active frames of bees lets BeeYield match exact pollination power to your crop and acreage so you pay for real foraging strength rather than empty supers."
+    answer: "Box counts do not reflect true colony strength. A strong 16-frame Langstroth hive delivers roughly 30% more foraging force than two weak 8-frame hives (Farrar, 1937; Delaplane & Mayer, 2000), so grading active frames ensures you pay for real pollination power."
   },
   {
     question: "What happens after I submit my pollination booking request?",
-    answer: "Our Kibwezi field team reviews your crop plan and contacts you within 24 hours to confirm colony availability from our 140+ hive network across 105+ acres, deployment timing, and sensor-verified monitoring options."
+    answer: "Our Kibwezi field team reviews your crop plan and contacts you within 24 hours to confirm colony availability from our 140+ active managed hives across 105+ pollinated acres, deployment timing, and sensor-verified monitoring options."
   },
   {
     question: "Which counties and regions does BeeYield currently serve?",
@@ -48,7 +63,7 @@ const PAGE_FAQS = [
   },
   {
     question: "Are the hives monitored after they are delivered to my farm?",
-    answer: "Yes. Connected hives include Apisense VitalSensor in-hive monitoring (20 live units across our field network) and PLIP scale telemetry (1 station, 2 scales) to track temperature, humidity, colony weight, sound cues, and GPS security throughout bloom."
+    answer: "Yes. Connected deployments use 21 live IoT units across our Makueni network (20 Apisense VitalSensors + 1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives load-cell weight scales) to track brood temperature, humidity, colony weight, sound cues, and GPS security throughout bloom."
   },
   {
     question: "How should I prepare my orchard or field before hives arrive?",
@@ -58,6 +73,7 @@ const PAGE_FAQS = [
 
 const PollinationRequest = () => {
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formData, setFormData] = useState({
@@ -71,6 +87,44 @@ const PollinationRequest = () => {
     pollinationDate: "",
     additionalInfo: ""
   });
+
+  useEffect(() => {
+    const cropParam = (searchParams.get("crop") || "").toLowerCase().trim();
+    const countyParam = (searchParams.get("county") || "").trim();
+    const aliasMap: Record<string, string> = {
+      mangoes: "mango",
+      mango: "mango",
+      avocados: "avocado",
+      avocado: "avocado",
+      macadamia: "macadamia",
+      citrus: "citrus",
+      oranges: "oranges",
+      sunflower: "sunflower",
+      sunflowers: "sunflower",
+      watermelon: "watermelon",
+      beans: "beans",
+      vegetables: "vegetables",
+      maize: "maize",
+    };
+    setFormData((prev) => ({
+      ...prev,
+      ...(cropParam && aliasMap[cropParam] ? { cropType: aliasMap[cropParam] } : {}),
+      ...(countyParam && !prev.location
+        ? {
+            location: `${countyParam
+              .split("-")
+              .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+              .join(" ")} County, Kenya`,
+          }
+        : {}),
+    }));
+  }, [searchParams]);
+
+  const parsedEstimateAcres = Number(formData.acres);
+  const selectedCropRate = formData.cropType ? CROP_HIVE_RATES[formData.cropType] : undefined;
+  const hasValidEstimate = Boolean(selectedCropRate && Number.isFinite(parsedEstimateAcres) && parsedEstimateAcres > 0);
+  const estimatedMinHives = hasValidEstimate && selectedCropRate ? Math.max(1, Math.ceil(selectedCropRate.min * parsedEstimateAcres)) : 0;
+  const estimatedMaxHives = hasValidEstimate && selectedCropRate ? Math.max(estimatedMinHives, Math.ceil(selectedCropRate.max * parsedEstimateAcres)) : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +204,7 @@ const PollinationRequest = () => {
     <BeeYieldPageShell className="min-h-screen overflow-x-clip py-12 sm:py-20 p-0">
       <SEO
         title="Request Precision Pollination"
-        description="Book sensor-verified precision pollination for your Kenyan farm. Tell us your crop, acreage, and bloom date to get a custom frames-per-acre hive plan."
+        description="Book BeeYield, your partner in pollination in Kenya. Share your crop, acreage, and bloom date for a custom frames-per-acre hive deployment plan."
         keywords="book pollination services Kenya, request beehives for farm, frames per acre calculator, mango avocado sunflower pollination quote, BeeYield"
         url="/pollination-request"
         breadcrumbs={[
@@ -161,13 +215,39 @@ const PollinationRequest = () => {
       />
       <div className="container mx-auto px-4 sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="mb-8 sm:mb-12 text-center">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Request Pollination", path: "/pollination-request" },
+            ]}
+            className="mb-6"
+          />
+          <div className="mb-8 sm:mb-10 text-center">
             <h1 className="mb-4 text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-neutral-900">
               Book Precision Pollination
             </h1>
             <p data-aeo-summary="true" className="text-base sm:text-xl text-neutral-600 leading-relaxed max-w-2xl mx-auto">
-              Share your crop, farm size, and bloom dates. We will calculate the exact frames per acre you need and send a clear pollination plan.
+              Share your crop, farm size, and bloom dates. We will calculate the exact active frames per acre you need and send a clear pollination plan within 24 hours.
             </p>
+          </div>
+
+          {/* Verified ROI & Operational Proof Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+            {[
+              { value: "9–18%", label: "Observed Yield Lift", sub: "Partner farms (Makueni)" },
+              { value: "~30%", label: "More Foraging Force", sub: "16-frame vs 2×8-frame" },
+              { value: "105+", label: "Acres Pollinated", sub: "140+ graded hives" },
+              { value: "21 IoT", label: "Live Field Sensors", sub: "20 Apisense + 1 PLIP" },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-2xl border border-emerald-200/80 bg-white px-3.5 py-3 text-center shadow-xs"
+              >
+                <p className="text-lg sm:text-xl font-bold text-beeyield-green leading-tight">{item.value}</p>
+                <p className="text-xs font-bold text-neutral-900 mt-0.5">{item.label}</p>
+                <p className="text-[11px] text-neutral-500 mt-0.5">{item.sub}</p>
+              </div>
+            ))}
           </div>
 
           <Card className={FORM_CARD_CLASS}>
@@ -273,13 +353,16 @@ const PollinationRequest = () => {
                           <SelectValue placeholder="Select crop type" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="mango">Mango</SelectItem>
-                          <SelectItem value="oranges">Oranges</SelectItem>
+                          <SelectItem value="mango">Mango (Apple &amp; Ngowe)</SelectItem>
+                          <SelectItem value="avocado">Avocado (Hass &amp; Fuerte)</SelectItem>
+                          <SelectItem value="macadamia">Macadamia</SelectItem>
                           <SelectItem value="citrus">Citrus</SelectItem>
-                          <SelectItem value="maize">Maize</SelectItem>
-                          <SelectItem value="vegetables">Vegetables</SelectItem>
-                          <SelectItem value="beans">Beans</SelectItem>
+                          <SelectItem value="oranges">Oranges</SelectItem>
                           <SelectItem value="sunflower">Sunflower</SelectItem>
+                          <SelectItem value="watermelon">Watermelon</SelectItem>
+                          <SelectItem value="beans">Beans</SelectItem>
+                          <SelectItem value="vegetables">Vegetables</SelectItem>
+                          <SelectItem value="maize">Maize (Intercrop Forage)</SelectItem>
                           <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
                       </Select>
@@ -300,6 +383,28 @@ const PollinationRequest = () => {
                       />
                     </div>
                   </div>
+
+                  {/* Read-only Instant Frames-Per-Acre Estimator */}
+                  {hasValidEstimate && selectedCropRate && (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                          <Calculator className="h-3.5 w-3.5" />
+                          Instant Frames-Per-Acre Estimate
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-900">
+                          <TrendingUp className="h-3.5 w-3.5 text-beeyield-green" />
+                          {selectedCropRate.label} · {parsedEstimateAcres} {parsedEstimateAcres === 1 ? "acre" : "acres"}
+                        </span>
+                      </div>
+                      <p className="text-base sm:text-lg font-bold text-neutral-900">
+                        Recommended range: <span className="text-beeyield-green">{estimatedMinHives} to {estimatedMaxHives} strong graded hives</span>
+                      </p>
+                      <p className="text-xs text-neutral-700 leading-relaxed">
+                        {selectedCropRate.note} Final active frames-per-acre count is confirmed during your free orchard assessment.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="h-px bg-neutral-200/70" />
@@ -350,9 +455,34 @@ const PollinationRequest = () => {
                   )}
                 </Button>
 
-                <p className="text-center text-sm text-neutral-600">
-                  Our team typically responds within 24 hours. For urgent requests, please call us directly.
-                </p>
+                <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4 space-y-3 text-center">
+                  <p className="text-sm text-neutral-700 font-medium flex items-center justify-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 text-beeyield-green shrink-0" />
+                    <span>Our Kibwezi field team responds within 24 hours. Need an urgent bloom quote?</span>
+                  </p>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <Button asChild variant="outline" size="sm" className="w-full sm:w-auto border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green">
+                      <a href="tel:+254742004187">
+                        <Phone className="mr-1.5 h-3.5 w-3.5 text-beeyield-green" />
+                        Call +254 742 004 187
+                      </a>
+                    </Button>
+                    <Button asChild size="sm" className="w-full sm:w-auto bg-[#25D366] hover:bg-[#1EBE5B] text-white font-semibold">
+                      <a
+                        href={`https://wa.me/254742004187?text=${encodeURIComponent(
+                          formData.cropType && formData.acres
+                            ? `Hello BeeYield, I would like a precision pollination quote for ${formData.acres} acres of ${formData.cropType}.`
+                            : "Hello BeeYield, I would like a precision pollination quote for my farm."
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
+                        WhatsApp Fast Quote
+                      </a>
+                    </Button>
+                  </div>
+                </div>
               </form>
               )}
             </CardContent>

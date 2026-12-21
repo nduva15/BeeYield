@@ -28,7 +28,10 @@ export const BrandedProductImage: React.FC<BrandedProductImageProps> = ({
             <img
                 src={src}
                 alt={alt}
+                width={600}
+                height={600}
                 loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-110"
                 onError={(e) => {
                     e.currentTarget.src = "/placeholder.svg";
@@ -46,11 +49,19 @@ export const BrandedProductImage: React.FC<BrandedProductImageProps> = ({
                 <div className="absolute top-3 right-3 flex flex-col items-end gap-2 pointer-events-none">
                     {/* Official BeeYield Logo Attachment (Visual representation of branding) */}
                     <div className="bg-white/90 backdrop-blur-md p-1.5 rounded-xl shadow-lg border border-green-200/50 transform translate-y-0 group-hover:-translate-y-1 transition-transform duration-300">
-                        <img src="/logo.png" alt="BeeYield Official" className="h-6 w-auto object-contain" />
+                        <img
+                            src="/logo.png"
+                            alt="BeeYield Official"
+                            width={500}
+                            height={500}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-6 w-auto object-contain"
+                        />
                     </div>
 
 
-                    {/* BeeYield Traceability Stamp */}
+                    {/* HoneyTrace QR Stamp */}
                     <div className="bg-green-50 backdrop-blur-md px-2 py-1 rounded-full border border-green-200/50 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
                         <ShieldCheck className="h-3 w-3 text-green-700" />
                         <span className="text-[11px] font-bold uppercase tracking-tighter text-green-700">BeeYield™ Secure</span>

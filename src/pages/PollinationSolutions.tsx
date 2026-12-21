@@ -17,8 +17,15 @@ import { Label } from "@/components/ui/label";
 import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import {
   FORM_CARD_CLASS,
@@ -54,8 +61,8 @@ const PAGE_FAQS = [
     answer: "Across Kibwezi, Kibarani, and Kiunduani in Makueni County, partner farms host sensor-monitored hives across 105+ acres and 140+ hives, recording 9 to 18% observed yield lifts on mango, stronger fruit set on citrus and vegetables, and verified honey harvests of 843.0 kg across 423 batches."
   },
   {
-    question: "How does the 50/50 ethical harvest model support partner farmers and apiaries?",
-    answer: "When colonies placed on partner land produce surplus raw honey, BeeYield follows a transparent 50/50 ethical harvest approach so host communities share fairly in honey returns alongside stronger crop pollination outcomes."
+    question: "How does BeeYield's 50/50 Ethical Harvest Rule work?",
+    answer: "Under BeeYield's 50/50 Ethical Harvest Rule, we harvest at most half of a colony's surplus honey and leave the remaining 50% inside the hive so the bees always eat first through dry seasons—keeping partner farm colonies strong and resilient."
   },
   {
     question: "Are Apisense VitalSensors compatible with Kenyan Langstroth hives?",
@@ -73,7 +80,6 @@ const PAGE_FAQS = [
 
 const PollinationSolutions = () => {
   const { toast } = useToast();
-  const [supportType, setSupportType] = useState("monthly");
   const [partnerSubmitting, setPartnerSubmitting] = useState(false);
   const [partnerSubmitted, setPartnerSubmitted] = useState(false);
   const [partnerForm, setPartnerForm] = useState({
@@ -142,9 +148,10 @@ const PollinationSolutions = () => {
     <BeeYieldPageShell className="pt-8 p-0 overflow-x-clip">
       <SEO
         title="Our Partners: Apisense & Kenyan Growers"
-        description="How BeeYield teams up with Apisense (in-hive disease sensors), Intelligent Hives (field hardware), and Kenyan farmers to protect bees and grow better harvests."
+        description="BeeYield, your partner in pollination: teaming up with Apisense, Intelligent Hives, and Kenyan farmers to protect bees and boost crop yields."
         keywords="BeeYield partners, Apisense Kenya, Intelligent Hives, Kenyan farmers, precision pollination partners, smart beekeeping East Africa"
         url="/partners"
+        modifiedTime="2026-12-21"
         image="/images/story/bee-colony-device-wide.jpg"
         breadcrumbs={[
           { name: "Home", path: "/" },
@@ -162,6 +169,13 @@ const PollinationSolutions = () => {
       <section className="relative py-16 sm:py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
         <div className="container mx-auto px-4 sm:px-6 text-center max-w-4xl relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Partners", path: "/partners" },
+            ]}
+            className="mb-6 justify-center"
+          />
           <Badge className="mb-6 bg-primary/10 text-primary border-primary/20 inline-flex items-center gap-1.5 px-4 py-1.5">
             <Handshake className="h-3.5 w-3.5" />
             BeeYield Partner Ecosystem
@@ -226,6 +240,10 @@ const PollinationSolutions = () => {
                           <img
                             src="/images/partners/apisense.png"
                             alt="Apisense Global Field Partner logo"
+                            width={281}
+                            height={87}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-contain"
                           />
                         </div>
@@ -282,6 +300,10 @@ const PollinationSolutions = () => {
                     <img
                       src="/images/story/bee-colony-device-wide.jpg"
                       alt="Real Apisense VitalSensor in-hive monitoring unit deployed inside an active BeeYield honey bee colony in Kenya"
+                      width={1024}
+                      height={461}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -307,6 +329,10 @@ const PollinationSolutions = () => {
                     <img
                       src="/images/beehub/queen-product-detail.png"
                       alt="PLIP electronic hive scale frame and Intelligent Hives weatherproof data unit with IoT sensors"
+                      width={1024}
+                      height={682}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -323,6 +349,10 @@ const PollinationSolutions = () => {
                           <img
                             src="/images/partners/intelligenthives.png"
                             alt="Intelligent Hives smart apiary hardware logo"
+                            width={300}
+                            height={95}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-contain"
                           />
                         </div>
@@ -453,6 +483,10 @@ const PollinationSolutions = () => {
                     <img
                       src="/images/pollination/mango-orchard-pink-panicles.png"
                       alt="Partner farmer mango orchard in full pink panicle bloom in Makueni County, Kenya"
+                      width={461}
+                      height={1024}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -463,6 +497,84 @@ const PollinationSolutions = () => {
               </div>
             </motion.article>
           </div>
+        </div>
+      </section>
+
+      {/* Ecosystem Architecture Comparison & Scientific Citations */}
+      <section id="ecosystem-comparison" className="py-14 sm:py-20 bg-[#F9F7F2] border-b border-neutral-200/80">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-10">
+          <ComparisonTable
+            id="pollination-stack-comparison"
+            caption="Apisense In-Hive Monitoring vs. PLIP In-Land Sensing vs. BeeYield Cloud"
+            subtext="How our three technology layers work together to protect colonies, verify flower-level pollination, and deliver plain-language action alerts for East African farms."
+            columns={[
+              "Capability",
+              "Apisense In-Hive Monitoring",
+              "PLIP In-Land Sensing",
+              "BeeYield Cloud",
+            ]}
+            rows={[
+              {
+                feature: "Primary Focus",
+                values: [
+                  "Biological colony health and early disease risk inside the brood nest.",
+                  "Field-level foraging activity, hive weight flow, and bloom microclimate.",
+                  "Unified grower dashboard, Ceba AI guidance, and HoneyTrace batch records.",
+                ],
+              },
+              {
+                feature: "Key Signals Measured",
+                values: [
+                  "VOCs, brood temperature, humidity, bioacoustics, and colony movement.",
+                  "Under-hive load-cell weight (0.1 kg), outdoor acoustics, GPS, and solar battery status.",
+                  "Aggregated sensor streams, BeeVision photos, BeeSound checks, and weather windows.",
+                ],
+              },
+              {
+                feature: "Field Deployment Role",
+                values: [
+                  "20 VitalSensor units operating inside Kenyan Langstroth hives.",
+                  "Orchard-edge PLIP scales and LTE-M / NB-IoT gateways across bloom blocks.",
+                  "Turns multi-source telemetry into alerts, frames-per-acre reports, and harvest logs.",
+                ],
+              },
+              {
+                feature: "Actionable Output",
+                values: [
+                  "Flags Foulbrood, Nosema, and Varroa risk patterns before visible collapse.",
+                  "Shows live nectar flow, robbing drops, theft movement, and coverage gaps.",
+                  "Plain English or Kiswahili inspection steps for farmers and apiary teams.",
+                ],
+              },
+              {
+                feature: "Connectivity & Power",
+                values: [
+                  "Pairs with solar LTE gateways with offline buffering for remote apiaries.",
+                  "Built-in LTE Cat-M1 / NB-IoT modem with MPPT solar charging (up to 5 months autonomy).",
+                  "Cloud web and mobile access synced across partner orchards and researchers.",
+                ],
+              },
+            ]}
+          />
+
+          <ExpertQuoteBlock
+            quote="Over three-quarters of the world's leading food crops depend at least in part on animal pollination for yield and quality, making active monitoring of managed honey bees essential to farm resilience."
+            author="FAO Global Action on Pollination Services"
+            role="International Agricultural Reference"
+            organization="Food and Agriculture Organization of the United Nations"
+            sourceUrl="https://www.fao.org/pollination/en/"
+            sourceLabel="fao.org/pollination"
+          />
+
+          <AuthoritativeSourcesStrip
+            id="partners-scientific-references"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+            ]}
+          />
         </div>
       </section>
 
@@ -683,14 +795,14 @@ const PollinationSolutions = () => {
             Saving Africa and the World's Pollinators
           </h2>
           <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-muted-foreground leading-relaxed mb-6 sm:mb-8 max-w-3xl mx-auto px-2">
-            BeeYield is leading the charge to address the pollinator crisis in Africa and the world, where 60% of bee colonies are lost annually and 75% of food crops depend on pollination.
+            BeeYield is addressing the pollinator crisis in Africa, where Kenyan beekeepers lose an average of 27.2% of managed colonies in a single active season (icipe, 2023/24) and 21.3% across Sub-Saharan Africa (PLOS ONE), while 75%+ of leading food crops depend on pollination.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center px-2 sm:px-4">
             <Button size="lg" asChild className="h-12 w-full sm:w-auto sm:min-w-[220px] shadow-xl">
-              <a href="#support-african-farmers">Support the Cause Today</a>
+              <a href="#support-african-farmers">Support Pollinator Restoration</a>
             </Button>
             <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[220px] bg-white border-neutral-300 text-neutral-900" asChild>
-              <Link to="/media">Read the Whitepaper</Link>
+              <Link to="/impact">Explore 2020–2026 Impact Report</Link>
             </Button>
           </div>
           <div className="mt-12 pt-8 border-t border-primary/10 flex flex-col items-center">
@@ -760,7 +872,7 @@ const PollinationSolutions = () => {
                 With over 75% of leading food crops relying on insect pollination, protecting African bees directly supports agricultural stability, commercial yields, and rural economic survival.
               </p>
               <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[240px] gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs" asChild>
-                <Link to="/our-story">Read Our Story on Protecting African Bees <ArrowRight className="h-4 w-4" /></Link>
+                <Link to="/about">Read Our Story on Protecting African Bees <ArrowRight className="h-4 w-4" /></Link>
               </Button>
             </div>
           </div>
@@ -786,7 +898,7 @@ const PollinationSolutions = () => {
               </div>
               <figure className="rounded-2xl overflow-hidden shadow-md border border-neutral-200 bg-white">
                 <div className="bg-neutral-100 overflow-hidden">
-                  <img src="/images/pollination/hive-comb-inspection-7.png" alt="In-hive sensor beside active brood comb undergoing disease screening in Makueni mango orchard apiary" className="w-full h-[260px] sm:h-[300px] object-cover" />
+                  <img src="/images/pollination/hive-comb-inspection-7.png" alt="In-hive sensor beside active brood comb undergoing disease screening in Makueni mango orchard apiary" width={461} height={1024} loading="lazy" decoding="async" className="w-full h-[260px] sm:h-[300px] object-cover" />
                 </div>
                 <figcaption className="px-4 py-3 bg-[#F9F7F2] border-t border-neutral-200 text-sm text-neutral-700">
                   Brood frame inspection and sensor monitoring inside a partner mango orchard apiary in Makueni County.
@@ -796,7 +908,7 @@ const PollinationSolutions = () => {
             <div className="grid lg:grid-cols-2 gap-8 items-center">
               <figure className="order-2 lg:order-1 rounded-2xl overflow-hidden shadow-md border border-neutral-200 bg-white">
                 <div className="bg-neutral-100 overflow-hidden">
-                  <img src="/images/pollination/hive-scale-loadcell.png" alt="Electronic load cell hive scale mounted under hive floor in Makueni County vegetable farm" className="w-full h-[260px] sm:h-[300px] object-cover" />
+                  <img src="/images/pollination/hive-scale-loadcell.png" alt="Electronic load cell hive scale mounted under hive floor in Makueni County vegetable farm" width={1024} height={461} loading="lazy" decoding="async" className="w-full h-[260px] sm:h-[300px] object-cover" />
                 </div>
                 <figcaption className="px-4 py-3 bg-[#F9F7F2] border-t border-neutral-200 text-sm text-neutral-700">
                   Under-hive electronic load cell scale tracking nectar flow and colony weight on a smallholder vegetable plot.
@@ -806,9 +918,14 @@ const PollinationSolutions = () => {
                 <Badge className="mb-4 bg-blue-100 text-blue-700 border-blue-200"><MapPin className="h-3 w-3 mr-1" /> MAKUENI COUNTY</Badge>
                 <h3 className="text-2xl sm:text-3xl font-bold mb-4 text-foreground">Improved Vegetable Production</h3>
                 <p className="text-muted-foreground leading-relaxed mb-6">Working with smallholder farmers in Makueni County, we're transforming bean and tomato production through precision pollination.</p>
-                <blockquote className="border-l-4 border-primary pl-4 text-muted-foreground">
-                  "With BeeYield's technology, we've seen 30% better pod development in our bean crops and more uniform tomato sizes."
-                </blockquote>
+                <figure className="border-l-4 border-primary pl-4 text-muted-foreground space-y-1.5">
+                  <blockquote cite="https://www.beeyield.com/partners">
+                    <p>&ldquo;With BeeYield&apos;s technology, we&apos;ve seen 30% better pod development in our bean crops and more uniform tomato sizes.&rdquo;</p>
+                  </blockquote>
+                  <figcaption className="text-xs font-semibold text-neutral-600">
+                    <cite className="not-italic font-bold text-neutral-900">Makueni Partner Grower</cite> (Smallholder Vegetable Trial)
+                  </figcaption>
+                </figure>
               </div>
             </div>
             <div className="grid lg:grid-cols-2 gap-8 items-center">
@@ -822,7 +939,7 @@ const PollinationSolutions = () => {
               </div>
               <figure className="rounded-2xl overflow-hidden shadow-md border border-neutral-200 bg-white">
                 <div className="bg-neutral-100 overflow-hidden">
-                  <img src="/images/pollination/gateway-solar-node.png" alt="Solar-powered LTE IoT gateway mounted on a Langstroth hive in a Makueni sisal plantation apiary" className="w-full h-[260px] sm:h-[300px] object-cover" />
+                  <img src="/images/pollination/gateway-solar-node.png" alt="Solar-powered LTE IoT gateway mounted on a Langstroth hive in a Makueni sisal plantation apiary" width={461} height={1024} loading="lazy" decoding="async" className="w-full h-[260px] sm:h-[300px] object-cover" />
                 </div>
                 <figcaption className="px-4 py-3 bg-[#F9F7F2] border-t border-neutral-200 text-sm text-neutral-700">
                   Solar-powered cellular IoT gateway streaming hive telemetry from a sisal plantation apiary.
@@ -833,52 +950,63 @@ const PollinationSolutions = () => {
         </div>
       </section>
 
-      {/* Donation Section */}
+      {/* Pollinator & Habitat Sponsorship Section */}
       <section id="support-african-farmers" className="py-24 bg-primary relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10"></div>
         <div className="container mx-auto px-4 relative z-10">
           <div className="text-center mb-12">
             <Heart className="h-12 w-12 mx-auto mb-4 text-primary-foreground/80" />
-            <h2 className="text-4xl font-bold mb-4 text-primary-foreground">Support African and World Farmers</h2>
-            <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto">
-              Join our community of supporters strengthening pollinator health and food security across Makueni County today.
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4 text-primary-foreground">Back Pollinator Habitat &amp; Smart Hives in Makueni</h2>
+            <p className="text-lg sm:text-xl text-primary-foreground/85 max-w-2xl mx-auto">
+              Two transparent ways individuals, NGOs, and corporate ESG teams can strengthen African honey bees and local food security.
             </p>
           </div>
           <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             <Card className="border-none shadow-2xl">
-              <CardContent className="p-8">
-                <div className="flex justify-center mb-6">
-                  <div className="bg-muted rounded-lg p-1 inline-flex">
-                    <button onClick={() => setSupportType("onetime")} className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${supportType === "onetime" ? "bg-background shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>One-time</button>
-                    <button onClick={() => setSupportType("monthly")} className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${supportType === "monthly" ? "bg-background shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>Monthly</button>
-                  </div>
+              <CardContent className="p-6 sm:p-8 flex flex-col justify-between h-full">
+                <div>
+                  <Badge className="mb-4 bg-emerald-50 text-emerald-800 border-emerald-200 font-bold">Habitat Restoration</Badge>
+                  <h3 className="text-2xl font-bold mb-2 text-foreground">Project Panda Miti Seedlings</h3>
+                  <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
+                    Sponsor drought-hardy bee-forage trees (KES 250 nursery &amp; care benchmark) propagated by local youth and women nurseries in Kibwezi.
+                  </p>
+                  <ul className="space-y-3 mb-8">
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> 2,500+ native trees planted toward 45,000 goal</li>
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> Up to 6 °C apiary canopy cooling &amp; year-round forage</li>
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> Direct nursery updates &amp; annual ESG reporting</li>
+                  </ul>
                 </div>
-                <div className="text-center mb-6">
-                  <span className="text-5xl font-bold text-foreground">{supportType === "monthly" ? "$10" : "$50"}</span>
-                  {supportType === "monthly" && <span className="text-muted-foreground">/mo</span>}
-                </div>
-                <ul className="space-y-3 mb-8">
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Fund sensor deployment</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Support beekeeper education</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Receive impact reports</li>
-                </ul>
-                <Button size="lg" className="h-12 w-full" asChild><Link to="/contact">Support</Link></Button>
+                <Button size="lg" className="h-12 w-full" asChild>
+                  <Link to="/panda-miti#support">Sponsor Seedlings <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                </Button>
               </CardContent>
             </Card>
             <Card className="border-2 border-primary shadow-2xl relative">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge className="bg-primary text-primary-foreground">Most Popular</Badge></div>
-              <CardContent className="p-6 sm:p-8 pt-10">
-                <h3 className="text-xl font-bold text-center mb-6 text-foreground">Patron of the Hive</h3>
-                <div className="text-center mb-6">
-                  <span className="text-5xl font-bold text-foreground">{supportType === "monthly" ? "$100" : "$500"}</span>
-                  {supportType === "monthly" && <span className="text-muted-foreground">/mo</span>}
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge className="bg-primary text-primary-foreground">Institutional &amp; ESG</Badge></div>
+              <CardContent className="p-6 sm:p-8 pt-10 flex flex-col justify-between h-full">
+                <div>
+                  <Badge className="mb-4 bg-amber-50 text-amber-800 border-amber-200 font-bold">Co-Funded Deployment</Badge>
+                  <h3 className="text-2xl font-bold mb-2 text-foreground">Co-Sponsor Smart Hives &amp; Training</h3>
+                  <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
+                    Partner with BeeYield to fund Apisense VitalSensors, PLIP scales, and smallholder beekeeper training across Makueni partner farms.
+                  </p>
+                  <ul className="space-y-3 mb-8">
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> 21 live IoT units &amp; 140+ active managed hives</li>
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> 50+ local farmers &amp; beekeepers trained in IPM</li>
+                    <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary shrink-0" /> Auditable 2020–2026 Impact &amp; 8 UN SDG metrics</li>
+                  </ul>
                 </div>
-                <ul className="space-y-3 mb-8">
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Partner with an intelligent hive</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Access to webinars &amp; events</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Exclusive network insights</li>
-                </ul>
-                <Button size="lg" className="h-12 w-full" asChild><Link to="/contact">Support</Link></Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full"
+                  onClick={() => {
+                    setPartnerForm((prev) => ({ ...prev, partnerType: "Investor / ESG" }));
+                    document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  Apply as ESG / Grant Partner <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
               </CardContent>
             </Card>
           </div>

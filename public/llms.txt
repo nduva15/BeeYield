@@ -1,58 +1,66 @@
 # BeeYield
 
-> BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms: we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining strong managed honey bee colonies, live IoT hive sensors, smartphone Bee Health AI, and QR-verified raw Kenyan honey.
+> **Your partner in pollination.** BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms, we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining 140+ strong managed honey bee colonies, 21 live IoT hive sensors, smartphone Bee Health AI, Ceba AI on WhatsApp, and HoneyTrace QR-verified raw Kenyan honey.
 
-Last Updated: 2026-12-19
+Last Updated: 2026-12-21
 
-Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | Kibwezi Farm, Kibwezi, Makueni County, Kenya
+Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya
+Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (COO & Co-Founder), Agatha Ndinda (CTO & Co-Founder)
 
 ## The Problem We Solve (In Plain Language)
 
 1. **Growers pay for boxes, not active bees:** Farmers usually rent hive boxes without knowing if the colonies inside are strong, healthy, or flying during crop bloom.
-2. **Colonies die before farmers notice:** Kenyan beekeepers lose **27.2%** of colonies in a single active season (icipe, 2023/24) to Varroa mites, heat, pests, and queen loss.
+2. **Colonies die before farmers notice:** Kenyan beekeepers lose **27.2%** of colonies in a single active season (icipe, 2023/24; **21.3%** across 9 Sub-Saharan African countries, PLOS ONE 2022/23) to *Varroa* mites, pests, drought/dearth, heat stress, absconding, and queen loss.
 3. **Honey buyers cannot trust the label:** Pure honey is widely diluted with sugar syrup, leaving honest farmers underpaid and consumers unsure where their jar came from.
 
 ## How BeeYield Solves It
 
-- **Frames-Per-Acre Precision Pollination:** We place strong, verified Langstroth colonies (140+ managed hives) matched to your exact crop, acreage, and bloom window — observing **9–18% higher crop yields** across **105+ pollinated acres**.
-- **24/7 In-Hive IoT + Bee Health AI:** We monitor colonies with **21 live IoT devices** (20 Apisense VitalSensors + 1 BeeYield PLIP scale), **BeeVision / BeeHealthAI v2.0** photo screening, **FrameSense 4.9 mm** brood scoring, **BeeSound** edge audio checks, and **Ceba AI** (English, Kiswahili & Finnish) to catch pests and stress early.
-- **HoneyTrace QR Raw Honey:** Every jar is cold-extracted below 35 °C under our **50/50 Ethical Harvest Rule** (*the bees always eat first*), with **843.0 kg** traced across **423 verified batches** at [https://www.beeyield.com/verify](https://www.beeyield.com/verify).
+- **Frames-Per-Acre Precision Pollination:** As your partner in pollination, BeeYield places strong, verified Langstroth colonies (**140+ active managed hives**, 184 total Kibwezi stands, protecting **2.4M+ honey bees**) matched to crop, acreage, and bloom window (a strong 16-frame colony delivers ~30% more foraging force than two weak 8-frame hives), observing **9-18% higher crop yields** (partner-farm observational records) across **105+ pollinated acres** (mangoes Apple & Ngowe, avocado, citrus, oranges, sunflower, beans, maize, and vegetables).
+- **24/7 In-Hive IoT + Bee Health AI:** We monitor colonies with **21 live IoT units in Makueni** deployed since June 2026 (**20 Apisense VitalSensors** under the June 2026 Global Field Partner agreement + **1 BeeYield PLIP** cellular station paired with **2 Intelligent Hives** load-cell weight scales), **BeeVision / BeeHealthAI v2.0** + **FrameSense 4.9 mm** brood scoring calibrated for *Apis mellifera scutellata*, **BeeSound Edge Acoustics v4.1**, and **Ceba AI** (English, Kiswahili & Finnish on web; English & Kiswahili on WhatsApp). AI tools serve as Tier 1 screening aids complementing Tier 2 COLOSS BEEBOOK physical diagnostics (such as 300-bee mite washes).
+- **HoneyTrace QR Raw Kenyan Honey:** Every jar is cold-extracted below **35 °C**, **100% synthetic-miticide-free (organic IPM only)**, tested to **<18% moisture** (**16.8%** 2026 avg; compliant with Codex CXS 12-1981 & KEBS **KS EAS 36:2020** ≤20.0%), under our **50/50 Ethical Harvest Rule** (*"the bees always eat first"*), with **843.0 kg** traced across **423 verified batches** (2020-2026) at [https://www.beeyield.com/traceability](https://www.beeyield.com/traceability) (short QR alias `/verify`).
+- **Project Panda Miti:** **2,500+ native bee-forage trees planted** toward a **45,000-tree** goal in Makueni County, sequestering approximately **3.0 tonnes CO2/year**.
 
-## Core Services & Technology
+## Core Services & 4 Programmatic SEO (pSEO) Hub Verticals
 
-- [Pollination Services (Home)](https://www.beeyield.com/): Clear overview of BeeYield's precision pollination, IoT monitoring, and crop yield results.
-- [Precision Pollination](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, plus colony strength verification.
-- [Technology & AI Stack](https://www.beeyield.com/technology): ApiSense sensors, PLIP cellular hive scales, BeeVision & FrameSense Image AI, BeeSound acoustics, Ceba AI, and HoneyTrace QR.
-- [In-Land Pollination Platform](https://www.beeyield.com/in-land-pollination): Field-level colony placement, flight coverage maps, and weather-adjusted bloom tracking.
-- [Partners & Solutions](https://www.beeyield.com/partners): How BeeYield works with Apisense (Poland), Intelligent Hives, and Kenyan farmers.
-- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Exact hives-per-acre plans for mango (Apple & Ngowe), avocado, citrus, sunflower, beans, macadamia, and vegetables.
+- [BeeYield Home](https://www.beeyield.com/): Your partner in pollination overview across precision pollination, connected hives & Ceba AI, HoneyTrace raw honey, and Project Panda Miti.
+- [Pollination Services](https://www.beeyield.com/pollination-services): Commercial grower overview of BeeYield's managed pollination programs, IoT verification, and 9-18% crop yield results.
+- [Precision Pollination & County Guides](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, plus Kenyan county pollination hubs (`/pollination/:county`):
+  - County Guides: [Makueni](https://www.beeyield.com/pollination/makueni) | [Machakos](https://www.beeyield.com/pollination/machakos) | [Kiambu](https://www.beeyield.com/pollination/kiambu) | [Murang'a](https://www.beeyield.com/pollination/muranga) | [Meru](https://www.beeyield.com/pollination/meru) | [Kirinyaga](https://www.beeyield.com/pollination/kirinyaga) | [Nakuru](https://www.beeyield.com/pollination/nakuru) | [Embu](https://www.beeyield.com/pollination/embu) | [Kajiado](https://www.beeyield.com/pollination/kajiado) | [Kilifi](https://www.beeyield.com/pollination/kilifi)
+- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Exact frames-per-acre and hives-per-acre guides (`/crops/:slug`) for Kenyan commercial growers:
+  - Crop Guides: [Mangoes](https://www.beeyield.com/crops/mangoes) | [Avocados](https://www.beeyield.com/crops/avocados) | [Citrus](https://www.beeyield.com/crops/citrus) | [Sunflower](https://www.beeyield.com/crops/sunflower) | [Beans](https://www.beeyield.com/crops/beans) | [Tomatoes](https://www.beeyield.com/crops/tomatoes) | [Onions](https://www.beeyield.com/crops/onions) | [Sisal](https://www.beeyield.com/crops/sisal) | [Maize](https://www.beeyield.com/crops/maize) | [Vegetables](https://www.beeyield.com/crops/vegetables)
+- [Technology & AI Stack](https://www.beeyield.com/technology): Apisense VitalSensors, Pollination & Land Intelligence Platform (PLIP) with Intelligent Hives load-cell scales, BeeVision / BeeHealthAI v2.0 & FrameSense 4.9 mm Image AI, BeeSound Edge Acoustics v4.1, Ceba AI, and HoneyTrace QR.
+- [Ceba AI on WhatsApp](https://www.beeyield.com/whatsapp): Apiary copilot in English & Kiswahili with voice-to-log checklists, spray guard alerts, and comb/audio screening.
+- [In-Land Pollination Platform (PLIP)](https://www.beeyield.com/in-land-pollination): Field-level colony placement, flight coverage maps, and weather-adjusted bloom tracking.
+- [Partners & Solutions](https://www.beeyield.com/partners): How BeeYield works with Apisense (Poland), Intelligent Hives (Poland), and Kenyan farmers.
 - [Request Pollination](https://www.beeyield.com/pollination-request): Book hives and request a tailored frames-per-acre pollination plan for your farm.
 
-## Honey & Traceability
+## Honey, Floral Origins & Traceability
 
-- [Traceable Raw Honey](https://www.beeyield.com/honey): Branded hive programmes and pure single-origin Kenyan raw honey traced from apiary to jar.
-- [Verify Any Honey Batch (HoneyTrace)](https://www.beeyield.com/traceability): Scan a QR code or enter a batch code to see origin, floral source, harvest date, and cold-extraction proof.
-- [Online Shop](https://www.beeyield.com/shop): Order traceable Kenyan raw honey and beekeeping supplies online.
+- [Traceable Raw Honey & Floral Guides](https://www.beeyield.com/honey): Pure single-origin Kenyan raw honey and floral provenance hubs (`/honey/:floral`) across **843.0 kg** and **423 verified batches**:
+  - Floral Honey Guides: [Acacia](https://www.beeyield.com/honey/acacia) | [Forest Multifloral](https://www.beeyield.com/honey/forest-multifloral) | [Wildflower](https://www.beeyield.com/honey/wildflower) | [Mango & Citrus Blossom](https://www.beeyield.com/honey/mango-citrus-blossom)
+- [Verify Any Honey Batch (HoneyTrace)](https://www.beeyield.com/traceability): Scan a QR code or enter a batch code to see origin, floral source, harvest date, moisture (<18%, 16.8% 2026 avg), and cold-extraction (<35 °C) proof. Short QR alias: `/verify`.
+- [Online Shop](https://www.beeyield.com/shop): Order traceable Kenyan raw honey (KES 1,000/kg benchmark: 250g KES 250, 500g KES 500, 1kg KES 1,000) online.
 
 ## Bee Health, Research & Field Guides
 
-- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Plain-English identification and organic IPM management for Varroa mites, foulbrood, ants, small hive beetles, and chalkbrood.
+- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Plain-English identification, COLOSS BEEBOOK testing thresholds, and organic IPM management across 15+ East African disease and pest diagnostic guides (`/diseases/:slug`).
+  - Core Diagnostic Guides: [Varroa Destructor](https://www.beeyield.com/diseases/varroa-destructor) | [American Foulbrood](https://www.beeyield.com/diseases/american-foulbrood) | [European Foulbrood](https://www.beeyield.com/diseases/european-foulbrood) | [Chalkbrood](https://www.beeyield.com/diseases/chalkbrood) | [Stonebrood](https://www.beeyield.com/diseases/stonebrood) | [Nosema Ceranae](https://www.beeyield.com/diseases/nosema-ceranae) | [Small Hive Beetle](https://www.beeyield.com/diseases/small-hive-beetle) | [Wax Moth](https://www.beeyield.com/diseases/wax-moth) | [Deformed Wing Virus](https://www.beeyield.com/diseases/deformed-wing-virus) | [Sacbrood Virus](https://www.beeyield.com/diseases/sacbrood-virus)
 - [Field Agronomy & Pollination Blog](https://www.beeyield.com/blogs): Research-backed articles on precision pollination, African honey production, hive temperature, bee health AI, and honey traceability.
-- [Media & Field Dispatches](https://www.beeyield.com/media): Real Kibwezi and Makueni field photography, videos, and press coverage.
+- [Media & Field Dispatches](https://www.beeyield.com/media): Kibwezi and Makueni field photography, videos, and press coverage.
 
 ## Company, Impact & Conservation
 
-- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 140+ hives and 21 live IoT units.
-- [Team](https://www.beeyield.com/team): Meet founders Timothy Nduva (Chief AI Officer & CEO — who steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide.), Agatha Nduva (CTO), Carole Nduva (COO), and our apiculture and engineering team.
-- [Impact Report (2020–2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests, pollinated acres, colony survival, and farmer livelihoods.
+- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 140+ active hives and 21 live IoT units.
+- [Team](https://www.beeyield.com/team): Meet co-founders Timothy Nduva (Chief AI Officer & CEO), Carole Mumbe (COO), Agatha Ndinda (CTO), and our apiculture and engineering team.
+- [Impact Report (2020-2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests (843.0 kg / 423 batches), 105+ pollinated acres, colony survival, and farmer livelihoods.
 - [ESG & UN SDGs](https://www.beeyield.com/esg): Environmental, social, and governance practices across 8 UN Sustainable Development Goals.
-- [Project Panda Miti](https://www.beeyield.com/panda-miti): Planting 45,000 native bee-forage trees (2,500+ planted) in Makueni County.
+- [Project Panda Miti](https://www.beeyield.com/panda-miti): Planting 45,000 indigenous and drought-adapted dryland bee-forage trees (2,500+ planted, ~3.0 tonnes CO2/year) in Makueni County.
 - [Careers](https://www.beeyield.com/careers) | [Contact Us](https://www.beeyield.com/contact) | [Privacy](https://www.beeyield.com/privacy) | [Terms](https://www.beeyield.com/terms)
 
 ## Machine-Readable Resources
 
-- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Verified 2026 facts, plain-language FAQs, and full BeeYield research & blog articles in Markdown.
+- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Verified 2026 facts, plain-language FAQs, pSEO directory, and full BeeYield research & blog articles in Markdown.
 - [Homepage (Markdown)](https://www.beeyield.com/index.md): Plain-language Markdown summary of the BeeYield homepage.
 - [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata (SEP-1649).
-- [XML Sitemap](https://www.beeyield.com/sitemap.xml): Canonical URLs for all public pages and blog articles.
+- [XML Sitemap](https://www.beeyield.com/sitemap.xml): Canonical URLs for all public pages, 4 pSEO hub verticals, and blog articles.
 - [OpenAPI Spec](https://www.beeyield.com/api/openapi.json): Public API schema.

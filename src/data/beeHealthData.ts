@@ -119,7 +119,7 @@ export const beeHealthData: Record<string, SymptomDetail> = {
     "Deformed Wing Virus (DWV)": {
         scientificName: "DWV-A/B",
         signs: "Emerging bees with shriveled wings; truncated abdomens.",
-        symptoms: "Inability to fly; shortened lifestyle; population crash.",
+        symptoms: "Inability to fly; shortened lifespan; population crash.",
         detection: "Observation; RT-PCR.",
         treatment: "Aggressive Varroa suppression.",
         prevention: "Mite levels <1%; VSH queens.",
@@ -675,9 +675,9 @@ export const beeHealthData: Record<string, SymptomDetail> = {
     "Starvation (Acute)": {
         signs: "Heads-in-cells; light hive.",
         symptoms: "Cannibalism; slow movement.",
-        detection: "Haft test (lifting).",
+        detection: "Heft test (lifting).",
         treatment: "2:1 syrup; fondant.",
-        prevention: "Weight checks; 80lb winter rule.",
+        prevention: "Weight checks; leave 50% capped stores (at least 8–12 kg / 4–6 capped frames) entering East African dry-season dearth.",
         transmission: "None.",
         riskLevel: "CRITICAL",
         steps: ["Feed syrup", "Add fondant"]
@@ -772,7 +772,7 @@ export const beeHealthData: Record<string, SymptomDetail> = {
         riskLevel: "LOW",
         steps: ["Add comb center"]
     },
-    "Protein Deficency (Pollen Drought)": {
+    "Protein Deficiency (Pollen Drought)": {
         signs: "No larvae jelly; larvae being eaten.",
         symptoms: "Brood rearing stops; hive dwindles.",
         detection: "Check for jelly around larvae.",

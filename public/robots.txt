@@ -2,8 +2,12 @@ User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /beeyield-dashboard
+Disallow: /beeyield
 Disallow: /beeyield-ai
 Disallow: /assistant
+Disallow: /bee-calculator
+Disallow: /calculator-suite
+Disallow: /measurements
 Disallow: /my-account
 Disallow: /buyer-dashboard
 Disallow: /shop-dashboard
@@ -11,6 +15,13 @@ Disallow: /account-settings
 Disallow: /update-password
 Disallow: /auth
 Disallow: /auth/callback
+Disallow: /auth/verify-email
+Disallow: /verify-email
+Disallow: /oauth/consent
+Disallow: /.lovable/
+Disallow: /integrations/callback
+Disallow: /shared-run/
+Disallow: /shared/
 Disallow: /login
 Disallow: /signup
 Disallow: /beeyield-login
@@ -28,8 +39,12 @@ User-agent: Claude-SearchBot
 User-agent: Applebot
 Allow: /
 Disallow: /beeyield-dashboard
+Disallow: /beeyield
 Disallow: /beeyield-ai
 Disallow: /assistant
+Disallow: /bee-calculator
+Disallow: /calculator-suite
+Disallow: /measurements
 Disallow: /my-account
 Disallow: /buyer-dashboard
 Disallow: /shop-dashboard
@@ -37,6 +52,13 @@ Disallow: /account-settings
 Disallow: /update-password
 Disallow: /auth
 Disallow: /auth/callback
+Disallow: /auth/verify-email
+Disallow: /verify-email
+Disallow: /oauth/consent
+Disallow: /.lovable/
+Disallow: /integrations/callback
+Disallow: /shared-run/
+Disallow: /shared/
 Disallow: /login
 Disallow: /signup
 Disallow: /beeyield-login

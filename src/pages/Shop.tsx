@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import {
@@ -46,7 +47,10 @@ import {
   Minus,
   Plus,
   Leaf,
-  CreditCard
+  CreditCard,
+  Droplets,
+  HeartHandshake,
+  ThermometerSnowflake,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandedProductImage } from "@/components/BrandedProductImage";
@@ -281,7 +285,7 @@ const PAGE_FAQS: SEOFaqItem[] = [
   {
     question: "How do I verify my jar of honey with HoneyTrace QR?",
     answer:
-      "Every sealed BeeYield honey jar carries a unique QR batch code. Scan the code or enter it on the Verify or Traceability page to view the hive origin, floral source, harvest date, moisture reading, and 50/50 bee-first reserve record. No app download is required.",
+      "Every sealed BeeYield honey jar carries a unique QR batch code. Scan the code or enter it on our HoneyTrace Traceability page (/traceability) to view the hive origin, floral source, harvest date, moisture reading, and 50/50 bee-first reserve record. No app download is required.",
   },
   {
     question: "What payment methods does the BeeYield Shop accept?",
@@ -312,6 +316,56 @@ const PAGE_FAQS: SEOFaqItem[] = [
     question: "How should I store raw BeeYield honey after delivery?",
     answer:
       "Keep the jar tightly sealed at room temperature away from direct sunlight and moisture. Properly sealed raw honey with moisture below 18% stays fresh naturally without refrigeration.",
+  },
+];
+
+const SHOP_TRUST_BADGES = [
+  {
+    icon: ThermometerSnowflake,
+    title: "<35 °C Cold-Extracted",
+    subtitle: "Unheated, unfiltered raw Kenyan honey",
+  },
+  {
+    icon: Droplets,
+    title: "<18% Moisture (16.8% Avg)",
+    subtitle: "Export Grade A · 100% synthetic-miticide-free",
+  },
+  {
+    icon: HeartHandshake,
+    title: "50/50 Bees Eat First",
+    subtitle: "Half of honey left in hive for colony health",
+  },
+  {
+    icon: QrCode,
+    title: "HoneyTrace QR + M-Pesa/Card",
+    subtitle: "843.0 kg / 423 batches traced · KES checkout",
+  },
+];
+
+const CANONICAL_HONEY_SCHEMA_PRODUCTS = [
+  {
+    name: "BeeYield Pure Acacia Honey — 250g",
+    sku: "beeyield-acacia-250g",
+    price: 250,
+    image: "https://www.beeyield.com/images/products/beeyield_honey_250g.png",
+    description:
+      "250g jar of 100% pure raw Kibwezi honey, cold-extracted below 35 °C with <18% moisture and HoneyTrace QR batch verification.",
+  },
+  {
+    name: "BeeYield Pure Acacia Honey — 500g",
+    sku: "beeyield-acacia-500g",
+    price: 500,
+    image: "https://www.beeyield.com/images/products/beeyield_honey_500g.png",
+    description:
+      "500g jar of 100% pure raw Kibwezi honey, cold-extracted below 35 °C with <18% moisture and HoneyTrace QR batch verification.",
+  },
+  {
+    name: "BeeYield Pure Acacia Honey — 1kg",
+    sku: "beeyield-acacia-1kg",
+    price: 1000,
+    image: "https://www.beeyield.com/images/products/beeyield_honey_1kg.png",
+    description:
+      "1kg jar of 100% pure raw Kibwezi honey, cold-extracted below 35 °C with <18% moisture and HoneyTrace QR batch verification.",
   },
 ];
 
@@ -505,13 +559,122 @@ const Shop = () => {
     return liveProducts.filter((p) => (p.category || "").toLowerCase() === activeCategory.toLowerCase());
   }, [liveProducts, activeCategory]);
 
+  const shopSchema = useMemo(() => {
+    const toAbsImage = (img?: string) => {
+      if (!img) return "https://www.beeyield.com/images/products/beeyield_honey_500g.png";
+      if (img.startsWith("http://") || img.startsWith("https://")) return img;
+      return `https://www.beeyield.com${img.startsWith("/") ? img : `/${img}`}`;
+    };
+
+    const liveItems = liveProducts
+      .filter((p) => p.is_active)
+      .map((p) => {
+        const pricedVariants = (p.variants || []).filter(
+          (v) => typeof v.price_kes === "number" && v.price_kes > 0
+        );
+        if (pricedVariants.length === 0) return null;
+        const prices = pricedVariants.map((v) => v.price_kes);
+        const anyInStock = pricedVariants.some((v) => v.is_available && v.stock_quantity > 0);
+        const availability = anyInStock
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock";
+        const offers =
+          pricedVariants.length === 1
+            ? {
+                "@type": "Offer",
+                url: "https://www.beeyield.com/shop",
+                priceCurrency: "KES",
+                price: prices[0],
+                availability,
+              }
+            : {
+                "@type": "AggregateOffer",
+                url: "https://www.beeyield.com/shop",
+                priceCurrency: "KES",
+                lowPrice: Math.min(...prices),
+                highPrice: Math.max(...prices),
+                offerCount: pricedVariants.length,
+                availability,
+              };
+
+        return {
+          "@type": "Product",
+          name: p.name,
+          description: p.description,
+          sku: `BY-${p.id.toUpperCase()}`,
+          image: toAbsImage(p.images?.[0]),
+          brand: { "@type": "Brand", name: "BeeYield" },
+          offers,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    const catalogProducts =
+      liveItems.length > 0
+        ? liveItems
+        : CANONICAL_HONEY_SCHEMA_PRODUCTS.map((item) => ({
+            "@type": "Product",
+            name: item.name,
+            description: item.description,
+            sku: item.sku,
+            image: item.image,
+            brand: { "@type": "Brand", name: "BeeYield" },
+            offers: {
+              "@type": "Offer",
+              url: "https://www.beeyield.com/shop",
+              priceCurrency: "KES",
+              price: item.price,
+              availability: "https://schema.org/InStock",
+            },
+          }));
+
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Store",
+          "@id": "https://www.beeyield.com/shop#store",
+          name: "BeeYield Official Store",
+          description:
+            "Pure traceable Kenyan raw honey cold-extracted below 35 °C, in-hive monitoring equipment, and Bee Academy resources.",
+          url: "https://www.beeyield.com/shop",
+          image: "https://www.beeyield.com/images/products/beeyield_honey_500g.png",
+          telephone: "+254 742 004 187",
+          email: "info@beeyield.com",
+          priceRange: "KES 250 - KES 1,000+",
+          currenciesAccepted: "KES, USD",
+          paymentAccepted: "M-Pesa, Credit Card",
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: "Kibwezi Farm",
+            addressLocality: "Kibwezi",
+            addressRegion: "Makueni County",
+            addressCountry: "KE",
+          },
+        },
+        {
+          "@type": "ItemList",
+          "@id": "https://www.beeyield.com/shop#catalog",
+          name: "BeeYield Official Store Catalog",
+          numberOfItems: catalogProducts.length,
+          itemListElement: catalogProducts.map((product, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            item: product,
+          })),
+        },
+      ],
+    };
+  }, [liveProducts]);
+
   return (
     <BeeYieldPageShell className="bg-background overflow-x-clip">
       <SEO
         title="Traceable Honey Shop"
-        description="Shop 100% pure raw traceable honey from hive to jar, IoT in-hive pollination sensors, and beekeeping supplies supporting Kenya apiaries and bee health."
+        description="Shop pure QR-traceable raw honey from BeeYield, your partner in pollination, plus IoT hive sensors and Bee Academy guides supporting Kenyan bees."
         keywords="shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
+        modifiedTime="2026-12-21"
         image="/images/products/beeyield_honey_500g.png"
         faqs={PAGE_FAQS}
         breadcrumbs={[
@@ -519,26 +682,32 @@ const Shop = () => {
           { name: "Traceable Honey", path: "/honey" },
           { name: "Shop", path: "/shop" },
         ]}
-        schema={{
-          "@context": "https://schema.org",
-          "@type": "Store",
-          "name": "BeeYield Official Store",
-          "description": "Pure traceable Kenyan honey, in-hive monitoring equipment, and sustainable apiary supplies.",
-          "url": "https://www.beeyield.com/shop",
-          "currenciesAccepted": "KES, USD",
-          "paymentAccepted": "M-Pesa, Credit Card"
-        }}
+        schema={shopSchema}
       />
       {/* Shop */}
       <section className="container mx-auto px-4 py-10">
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Traceable Honey", path: "/honey" },
+            { name: "Shop", path: "/shop" },
+          ]}
+          className="mb-4"
+        />
         <div className="flex items-end justify-between gap-6 flex-wrap mb-8">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-muted-foreground">BeeYield Shop</p>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground">
-              Traceable <span className="text-[#F4D03F]">Honey</span>
+              Traceable <span className="text-amber-700">Honey</span>
             </h1>
-            <p className="text-sm sm:text-base text-muted-foreground max-w-xl leading-relaxed">
-              100% pure, raw traceable honey from hive to jar, plus precision monitoring tools and Bee Academy resources.
+            <p
+              data-aeo-summary="true"
+              className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed"
+            >
+              100% pure raw Kenyan honey from Kibwezi and Makueni County—cold-extracted below 35 °C,
+              moisture verified under 18% (16.8% 2026 avg), harvested under our 50/50 bee-first rule
+              with HoneyTrace QR verification and M-Pesa or card checkout—plus precision sensors and
+              Bee Academy resources.
             </p>
           </div>
 
@@ -549,9 +718,9 @@ const Shop = () => {
               className="h-11 w-full sm:w-auto border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] shadow-sm"
               asChild
             >
-              <Link to="/verify">
+              <Link to="/traceability">
                 <QrCode className="h-4 w-4" />
-                <span>Verify</span>
+                <span>Verify Jar</span>
               </Link>
             </Button>
 
@@ -596,6 +765,36 @@ const Shop = () => {
             </Button>
           </div>
         </div>
+
+        {/* 4-Badge Purity & Payment Trust Strip */}
+        <div
+          aria-label="Purity and payment guarantees"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8"
+        >
+          {SHOP_TRUST_BADGES.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-[#FFF9F0] px-4 py-3.5 shadow-xs"
+              >
+                <div className="h-9 w-9 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center shrink-0 mt-0.5">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-foreground leading-snug">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                    {item.subtitle}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <h2 className="sr-only">BeeYield Product Catalog</h2>
 
         {/* Category Tabs */}
         <div className="flex items-center gap-4 mb-12 overflow-x-auto pb-4 scrollbar-hide">
@@ -1003,7 +1202,7 @@ const Shop = () => {
                         )}
                         <div className="pt-1">
                           <Link
-                            to={`/verify?code=${encodeURIComponent(verifiedTrace.batch_code)}`}
+                            to={`/traceability?code=${encodeURIComponent(verifiedTrace.batch_code)}`}
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
                           >
                             <span>Open Full Traceability Certificate</span>
@@ -1023,7 +1222,7 @@ const Shop = () => {
                           Supplied directly through BeeYield&apos;s verified catalog with full authenticity assurance.
                         </p>
                         <Link
-                          to="/verify"
+                          to="/traceability"
                           className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline pt-0.5"
                         >
                           <span>Open Traceability &amp; Verification Hub</span>
@@ -1047,7 +1246,7 @@ const Shop = () => {
                     {!verifiedTrace && !verifiedCatalogOnly && !verifyError && verifyBatchCode && (
                       <div className="flex items-center justify-end">
                         <Link
-                          to={`/verify?code=${encodeURIComponent(verifyBatchCode)}`}
+                          to={`/traceability?code=${encodeURIComponent(verifyBatchCode)}`}
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
                         >
                           <span>View full batch trail</span>

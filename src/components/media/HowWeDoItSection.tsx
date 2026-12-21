@@ -168,6 +168,8 @@ const FIELD_ACTIVITIES: Record<
 const FIELD_EXECUTION_PHOTOS = [
   {
     src: "/images/pollination/mango-orchard-pink-panicles.png",
+    width: 461,
+    height: 1024,
     badge: "Step 01 · Bloom Assessment",
     alt: "Pink mango orchard panicles in full flower across partner farms in Makueni County, Kenya during BeeYield pollination assessment",
     title: "Orchard Bloom Window Mapping",
@@ -176,6 +178,8 @@ const FIELD_EXECUTION_PHOTOS = [
   },
   {
     src: "/images/apiary/beeyield-apiary-29.jpg",
+    width: 771,
+    height: 1024,
     badge: "Step 02 · Hive Deployment",
     alt: "Three yellow Langstroth beehives raised on anti-termite wooden poles under shade shelter at Kibwezi, Makueni County, Kenya",
     title: "Raised Langstroth Hive Yards",
@@ -184,6 +188,8 @@ const FIELD_EXECUTION_PHOTOS = [
   },
   {
     src: "/images/apiary/beeyield-apiary-41.jpg",
+    width: 768,
+    height: 1024,
     badge: "Step 03 · Colony Inspection",
     alt: "BeeYield beekeeper wearing protective mesh veil overlooking four yellow Langstroth beehives in Kibwezi, Makueni County, Kenya",
     title: "Weekly Apiary Stewardship",
@@ -421,7 +427,10 @@ export const HowWeDoItSection: React.FC = () => {
                   <img
                     src={photo.src}
                     alt={photo.alt}
+                    width={photo.width}
+                    height={photo.height}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-3 left-3">

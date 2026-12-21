@@ -27,19 +27,19 @@ export const SHOWCASE_SLIDES: ShowcaseSlide[] = [
     image: '/images/dashboard/dashboard-hive-telemetry.png',
     title: 'In-Hive IoT Data & Biometrics',
     description:
-      'Continuous sensor data displaying brood chamber temperature, in-hive humidity, colony scale weight, acoustic audits, and automated Varroa & Asian hornet threat detection in real time.',
+      'Continuous sensor data displaying brood chamber temperature, in-hive humidity, colony scale weight, acoustic audits, and early Varroa mite & East African apiary stress monitoring in real time.',
   },
   {
     image: '/images/dashboard/dashboard-hive-directory.png',
     title: 'Live Colony Directory & FrameSense',
     description:
-      'Verified apiary hive registry tracking colony frames (Langstroth), cumulative honey harvest batches, instant hive inspections, syrup calculations, and FrameSense AI comb diagnostics.',
+      'Verified apiary hive registry tracking colony frames (Langstroth), cumulative honey harvest batches, instant hive inspections, syrup calculations, and FrameSense v2 comb diagnostics.',
   },
   {
     image: '/images/dashboard/dashboard-beeyield-ai.png',
-    title: 'BeeYield AI Knowledge & Disease Diagnostics',
+    title: 'Ceba AI Knowledge & Disease Diagnostics',
     description:
-      'The world\'s most comprehensive apiculture AI model covering every bee species, honey variety, Varroa destructor lifecycle, Colony Collapse Disorder remedies, and pathogen treatment protocols.',
+      'Ceba AI copilot grounded in live hive telemetry, COLOSS BEEBOOK organic IPM guidelines, and East African apiculture protocols in English, Kiswahili, and Finnish.',
   },
   {
     image: '/images/dashboard/dashboard-microclimate-forecast.png',

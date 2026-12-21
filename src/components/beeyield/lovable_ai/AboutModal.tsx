@@ -63,8 +63,16 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto custom-scroll">
         <DialogHeader>
           <DialogTitle className="text-2xl font-sans text-honey flex items-center gap-3">
-            <img src={beeyieldLogo} alt="BeeYield Logo" className="h-8 w-auto object-contain" />
-            <span>About Beeyield AI</span>
+            <img
+              src={beeyieldLogo}
+              alt="BeeYield Logo"
+              width={500}
+              height={500}
+              loading="lazy"
+              decoding="async"
+              className="h-8 w-auto object-contain"
+            />
+            <span>About BeeYield AI</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -151,7 +159,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
 
           <div className="pt-2">
             <Link
-              to="/our-story"
+              to="/about"
               onClick={() => onOpenChange(false)}
               className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-honey font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
             >

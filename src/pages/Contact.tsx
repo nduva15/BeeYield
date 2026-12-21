@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,11 +16,12 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { submitContactForm, submitContactMessage, ContactSubmission } from "@/services/contactService";
 import {
-  Mail, Phone, MapPin,
+  Mail, Phone, MapPin, MessageCircle,
   Sprout, Bug, MessageSquare, Stethoscope, Send, Loader2
 } from "lucide-react";
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import {
@@ -42,15 +44,15 @@ const PAGE_FAQS = [
   },
   {
     question: "How do I inquire about commercial pollination or pure honey orders?",
-    answer: "Use the Grower Inquiries tab for commercial pollination across mango, citrus, avocado, and field crops (140+ hives serving 105+ acres with 9 to 18% observed yield lifts), or email info@beeyield.com for traceable pure honey batches (843.0 kg across 423 batches recorded)."
+    answer: "Use the Grower Inquiries tab for commercial pollination across mango, avocado, macadamia, citrus, watermelon, and field crops (140+ active managed hives serving 105+ acres with 9 to 18% observed yield lifts), or email info@beeyield.com for traceable pure honey batches (843.0 kg across 423 batches recorded)."
   },
   {
     question: "Can beekeepers or researchers contact BeeYield about hive sensors and partnerships?",
-    answer: "Yes. Select the Beekeeper Inquiries or Diseases Inquiry tab to ask about our 21 live IoT units, PLIP hive scales, disease monitoring, or collaboration with our Makueni County apiary network."
+    answer: "Yes. Select the Beekeeper Inquiries or Diseases Inquiry tab to ask about our 21 live IoT units (20 Apisense VitalSensors + 1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives load-cell weight scales), Ceba AI on WhatsApp, disease monitoring, or collaboration with our Makueni County apiary network."
   },
   {
     question: "Which crops do you cover for pollination bookings in Kenya?",
-    answer: "We schedule commercial and smallholder pollination across mango, oranges, citrus, maize, vegetables, beans, and sunflower farms in Makueni County and nearby corridors."
+    answer: "We schedule commercial and smallholder pollination across mango, avocado, macadamia, oranges, citrus, watermelon, vegetables, beans, sunflower, and maize intercrop farms in Makueni County and nearby corridors."
   },
   {
     question: "What details should growers include when requesting a pollination quote?",
@@ -68,6 +70,7 @@ const PAGE_FAQS = [
 
 const Contact = () => {
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<"quick" | "grower" | "beekeeper" | "general" | "diseases">("quick");
   const [loading, setLoading] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -93,7 +96,7 @@ const Contact = () => {
     country: "",
     // Unique fields
     farmName: "",
-    cropType: "Maize",
+    cropType: "Mango",
     acres: "",
     apiaryName: "",
     hiveCount: "",
@@ -102,6 +105,29 @@ const Contact = () => {
     topic: "Pollination Services", // Default for grower
     message: ""
   });
+
+  useEffect(() => {
+    const tabParam = (searchParams.get("tab") || "").toLowerCase().trim();
+    const topicParam = (searchParams.get("topic") || "").toLowerCase().trim();
+
+    if (topicParam === "honey-partner" || topicParam === "honey") {
+      setActiveTab("general");
+      setFormData((prev) => ({
+        ...prev,
+        topic: "Honey Brand Partner Program",
+      }));
+      return;
+    }
+
+    if (tabParam === "quick" || tabParam === "grower" || tabParam === "beekeeper" || tabParam === "general" || tabParam === "diseases") {
+      setActiveTab(tabParam);
+      let defaultTopic = "Pollination Services";
+      if (tabParam === "beekeeper") defaultTopic = "Technology Integration";
+      if (tabParam === "diseases") defaultTopic = "Varroa Mite";
+      if (tabParam === "general") defaultTopic = "General Question";
+      setFormData((prev) => ({ ...prev, topic: defaultTopic }));
+    }
+  }, [searchParams]);
 
   const tabs = [
     { id: "quick" as const, label: "Quick Message", icon: Send },
@@ -253,7 +279,7 @@ const Contact = () => {
     <BeeYieldPageShell className="min-h-screen py-14 sm:py-20 bg-background overflow-x-clip">
       <SEO 
         title="Contact Us: Pollination & Honey Orders"
-        description="Contact BeeYield in Kibwezi, Kenya for commercial precision pollination, frames-per-acre plans, pure honey orders, and apiary sensor partnerships."
+        description="Contact BeeYield, your partner in pollination in Kibwezi, Kenya for precision pollination quotes, pure honey orders, and apiary sensor partnerships."
         keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, contact BeeYield, Kenya pollination service"
         url="/contact"
         image="/og-image.png"
@@ -286,11 +312,20 @@ const Contact = () => {
       />
       <div className="container mx-auto px-4 sm:px-6">
 
+        <div className="mx-auto max-w-5xl mb-6">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Contact", path: "/contact" },
+            ]}
+          />
+        </div>
+
         {/* Header */}
         <div className="mx-auto max-w-3xl text-center mb-10 sm:mb-12">
           <h1 className="mb-4 sm:mb-6 text-3xl sm:text-5xl font-bold tracking-tight">Contact Us Today</h1>
-          <p className="mb-6 sm:mb-10 text-base sm:text-xl text-muted-foreground">
-            Fill in the form, and we will get back to you at our earliest convenience.
+          <p data-aeo-summary="true" className="mb-6 sm:mb-10 text-base sm:text-xl text-muted-foreground">
+            Reach BeeYield&apos;s Kibwezi, Makueni County team for precision pollination quotes, traceable raw honey orders, beekeeper sensor partnerships, or Ceba AI WhatsApp onboarding.
           </p>
         </div>
 
@@ -568,12 +603,15 @@ const Contact = () => {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="Mango">Mango</SelectItem>
+                            <SelectItem value="Avocado">Avocado</SelectItem>
+                            <SelectItem value="Macadamia">Macadamia</SelectItem>
                             <SelectItem value="Oranges">Oranges</SelectItem>
                             <SelectItem value="Citrus">Citrus</SelectItem>
-                            <SelectItem value="Maize">Maize</SelectItem>
-                            <SelectItem value="Vegetables">Vegetables</SelectItem>
-                            <SelectItem value="Beans">Beans</SelectItem>
                             <SelectItem value="Sunflower">Sunflower</SelectItem>
+                            <SelectItem value="Watermelon">Watermelon</SelectItem>
+                            <SelectItem value="Beans">Beans</SelectItem>
+                            <SelectItem value="Vegetables">Vegetables</SelectItem>
+                            <SelectItem value="Maize">Maize (Intercrop Forage)</SelectItem>
                             <SelectItem value="Other">Other</SelectItem>
                           </SelectContent>
                         </Select>
@@ -731,6 +769,7 @@ const Contact = () => {
                             <SelectValue placeholder="Select Topic" />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="Honey Brand Partner Program">Honey Brand Partner Program</SelectItem>
                             <SelectItem value="Press Inquiry">Press Inquiry</SelectItem>
                             <SelectItem value="Careers">Careers</SelectItem>
                             <SelectItem value="Sustainability">Sustainability</SelectItem>
@@ -791,27 +830,56 @@ const Contact = () => {
         )}
 
         {/* Direct Contact Info */}
-        <div className="grid md:grid-cols-3 gap-8 mt-16 max-w-4xl mx-auto text-center">
-          <div className="p-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-16 max-w-5xl mx-auto text-center">
+          <div className="p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-xs">
             <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <Mail className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-bold mb-2">Email Us</h3>
-            <p className="text-muted-foreground">info@beeyield.com</p>
+            <a
+              href="mailto:info@beeyield.com"
+              className="text-sm font-semibold text-beeyield-green hover:underline break-all"
+            >
+              info@beeyield.com
+            </a>
           </div>
-          <div className="p-6">
+          <div className="p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-xs">
             <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <Phone className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-bold mb-2">Call Us</h3>
-            <p className="text-muted-foreground">+254 742 004 187</p>
+            <a
+              href="tel:+254742004187"
+              className="text-sm font-semibold text-beeyield-green hover:underline"
+            >
+              +254 742 004 187
+            </a>
           </div>
-          <div className="p-6">
+          <div className="p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-xs">
+            <div className="w-12 h-12 bg-[#25D366]/15 rounded-full flex items-center justify-center mx-auto mb-4">
+              <MessageCircle className="h-6 w-6 text-[#128C7E]" />
+            </div>
+            <h3 className="font-bold mb-2">WhatsApp</h3>
+            <div className="flex flex-col gap-1">
+              <a
+                href="https://wa.me/254742004187"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-semibold text-[#128C7E] hover:underline"
+              >
+                Chat With BeeYield Team
+              </a>
+              <Link to="/whatsapp" className="text-xs font-medium text-neutral-600 hover:text-beeyield-green hover:underline">
+                Explore Ceba AI WhatsApp →
+              </Link>
+            </div>
+          </div>
+          <div className="p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-xs">
             <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <MapPin className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-bold mb-2">Visit Us</h3>
-            <p className="text-muted-foreground">Kibwezi</p>
+            <p className="text-sm text-muted-foreground">Kibwezi Farm, Kibwezi, Makueni County, Kenya</p>
           </div>
         </div>
 

@@ -11,12 +11,16 @@ const partners = [
     name: "Apisense",
     url: "https://apisense.ai/en",
     logo: "/partners/apisense.png",
+    logoWidth: 281,
+    logoHeight: 87,
     subtitle: "IoT Disease Detection • Poland",
   },
   {
     name: "Intelligent Hives",
     url: "https://intelligenthives.eu/",
     logo: "/partners/intelligenthives.png",
+    logoWidth: 300,
+    logoHeight: 95,
     subtitle: "Precision Hardware & Data • Poland",
   },
 ];
@@ -74,6 +78,8 @@ export const PartnersMarquee = () => {
                       <img
                         src={partner.logo}
                         alt={`${partner.name} logo`}
+                        width={partner.logoWidth}
+                        height={partner.logoHeight}
                         className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105"
                         loading="lazy"
                       />

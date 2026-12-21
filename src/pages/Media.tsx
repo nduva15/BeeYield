@@ -35,7 +35,14 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { HowWeDoItSection } from "@/components/media/HowWeDoItSection";
 import { ALL_APIARY_PHOTOS, type ApiaryPhoto } from "@/data/apiaryPhotos";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 import { cn } from "@/lib/utils";
 
 type MediaTab = "bee" | "honey";
@@ -43,6 +50,57 @@ type FieldCategory = "all" | "in-hive" | "in-land" | "farms" | "dashboards";
 type ApiaryFilterCategory = "all" | ApiaryPhoto["category"];
 
 const SITE_ORIGIN = "https://www.beeyield.com";
+
+const IMAGE_DIMS_MAP: Record<string, [number, number]> = {
+  "/images/story/apisense-bees-closeup-2.png": [461, 1024],
+  "/images/story/apisense-bees-cluster-1.png": [461, 1024],
+  "/images/beehub/queen-product-detail.png": [1024, 682],
+  "/images/pollination/hive-scale-loadcell.png": [1024, 461],
+  "/images/pollination/beeyield-apisense-gateway-field.png": [461, 1024],
+  "/images/pollination/mango-orchard-pink-panicles.png": [461, 1024],
+  "/images/pollination/orange-heavy-fruiting-branches.jpg": [461, 1024],
+  "/images/pollination/maize-vegetable-intercrop-drip.jpg": [1024, 461],
+  "/images/dashboard/dashboard-hive-telemetry.png": [1024, 353],
+  "/images/dashboard/dashboard-beeyield-ai.png": [940, 672],
+  "/images/pollination/mango-pollination-fruitlet-set.jpg": [461, 1024],
+  "/images/pollination/orange-citrus-orchard.jpg": [1024, 461],
+  "/images/pollination/maize-field-panorama-mountain.png": [1024, 461],
+  "/images/pollination/mango-orange-farm-wide.jpg": [1024, 461],
+  "/images/apiary/beeyield-apiary-29.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-34.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-41.jpg": [768, 1024],
+  "/images/products/beeyield_honey_500g.png": [1024, 1024],
+  "/images/beehub/deployed-hive-bees.jpg": [937, 625],
+  "/images/blog/mango-flower-branch.jpg": [461, 1024],
+  "/images/blog/mango-panicles-close.jpg": [461, 1024],
+  "/images/blog/mango-tree-full-bloom.jpg": [461, 1024],
+  "/images/blog/mango-young-fruit-set.jpg": [461, 1024],
+  "/images/pollination/apisense-internal-sensor-probe.png": [461, 1024],
+  "/images/pollination/apisense-sensor-comb-inspection.png": [461, 1024],
+  "/images/pollination/hive-comb-inspection-6.png": [461, 1024],
+  "/images/pollination/mango-bloom-pollination.jpg": [1024, 461],
+  "/images/story/hives/apiary-langstroth-row.jpg": [1024, 770],
+};
+
+const APIARY_768_FILES = new Set([
+  "/images/apiary/beeyield-apiary-02.jpg",
+  "/images/apiary/beeyield-apiary-13.jpg",
+  "/images/apiary/beeyield-apiary-14.jpg",
+  "/images/apiary/beeyield-apiary-41.jpg",
+]);
+
+function getImageDims(src: string): { width: number; height: number } {
+  if (IMAGE_DIMS_MAP[src]) {
+    const [width, height] = IMAGE_DIMS_MAP[src];
+    return { width, height };
+  }
+  if (src.startsWith("/images/apiary/")) {
+    return APIARY_768_FILES.has(src)
+      ? { width: 768, height: 1024 }
+      : { width: 771, height: 1024 };
+  }
+  return { width: 1024, height: 768 };
+}
 
 interface FieldDispatch {
   id: string;
@@ -124,7 +182,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     summary:
       "Through BeeYield's official June 2026 partnership with Apisense (Poland), 20 biocompatible in-hive Apisense VitalSensor IoT devices are operating continuously inside working African honey bee colonies across Makueni County.",
     telemetryInsight:
-      "Up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction for Foulbrood, Nosema, and Varroa stress, with zero disruption to comb building.",
+      "Up to 95% disease recognition and 85% spread prediction in laboratory validation (Stasiowska et al., Sensors 2026, DOI: 10.3390/s26227162) for Foulbrood, Nosema, and Varroa stress, now field-validated in Makueni with zero disruption to comb building.",
     highlights: [
       "BeeYield does not build in-hive hardware. In-hive sensing is delivered via Apisense",
       "Validated in both modern Langstroth hives and traditional Kenyan log hives",
@@ -166,7 +224,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     image: "/images/beehub/queen-product-detail.png",
     thumbLabel: "PLIP Hardware",
     summary:
-      "BeeYield's Pollination Land Insight Platform (PLIP) pairs field-level environmental sensing with rugged hardware from Intelligent Hives (Poland) to guide hive placement, bloom timing, and nectar-flow weight tracking.",
+      "BeeYield's Pollination & Land Intelligence Platform (PLIP) pairs field-level environmental sensing with rugged hardware from Intelligent Hives (Poland) to guide hive placement, bloom timing, and nectar-flow weight tracking.",
     telemetryInsight:
       "Combines ambient microclimate data, solar-powered LTE-M / NB-IoT uplinks, and IP66 weatherproof enclosures built for remote semi-arid commercial farms.",
     highlights: [
@@ -668,6 +726,7 @@ function buildImageGallerySchema() {
     "@context": "https://schema.org",
     "@type": "ImageGallery",
     name: "BeeYield Makueni County Field & IoT Media Archive",
+    dateModified: "2026-12-21",
     description:
       "Verified field photography of Apisense in-hive IoT devices, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, 41 Kibwezi apiary photos, and traceable raw honey extraction.",
     url: `${SITE_ORIGIN}/media`,
@@ -749,10 +808,15 @@ const Media: React.FC = () => {
     <BeeYieldPageShell>
       <SEO
         title="Field Media & Makueni Apiary Dispatches"
-        description="2026 field media from Makueni County, Kenya: 21 live IoT hive devices, PLIP scales, Ceba AI dashboards, 41 apiary photos, 105+ pollinated acres, and QR-traceable honey."
+        description="BeeYield, your partner in pollination: 2026 Makueni field media with 21 IoT units, PLIP scales, 41 Kibwezi photos, 105+ acres & QR honey."
         keywords="BeeYield media, Makueni County pollination, Apisense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
+        modifiedTime="2026-12-21"
         image="/images/story/apisense-bees-closeup-2.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Field Media", path: "/media" },
+        ]}
         faqs={PAGE_FAQS}
         schema={IMAGE_GALLERY_SCHEMA}
       />
@@ -761,6 +825,16 @@ const Media: React.FC = () => {
       <section className="relative py-14 sm:py-16 md:py-24 overflow-x-clip border-b border-neutral-200 bg-white">
         <StoryHeroBackground />
         <div className="container mx-auto px-4 sm:px-6 max-w-5xl text-center relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Field Media", path: "/media" },
+            ]}
+            className="mb-5 justify-center"
+          />
+          <p data-aeo-summary="true" className="sr-only">
+            Verified 2026 BeeYield field photography from Kibwezi and Makueni County, Kenya: 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 Intelligent Hives load-cell scales), 140+ active hives, 105+ pollinated acres, Ceba AI dashboards, and 843.0 kg of QR-traceable raw honey across 423 batches.
+          </p>
           {/* Primary Tab Switcher */}
           <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1.5 rounded-2xl bg-[#FAFAF8] border border-neutral-200 shadow-sm mb-8 gap-1.5">
             <button
@@ -1004,7 +1078,11 @@ const Media: React.FC = () => {
                       <img
                         src={activeDispatch.image}
                         alt={`${activeDispatch.title} in ${activeDispatch.location}, Kenya (${activeDispatch.hardwareOrCrop})`}
+                        width={getImageDims(activeDispatch.image).width}
+                        height={getImageDims(activeDispatch.image).height}
                         loading={activeDispatchIndex === 0 && selectedCategory === "all" ? "eager" : "lazy"}
+                        fetchPriority={activeDispatchIndex === 0 && selectedCategory === "all" ? "high" : undefined}
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
@@ -1055,7 +1133,10 @@ const Media: React.FC = () => {
                             <img
                               src={item.image}
                               alt={`${item.thumbLabel}: ${item.title} in ${item.location}`}
+                              width={getImageDims(item.image).width}
+                              height={getImageDims(item.image).height}
                               loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                           </div>
@@ -1299,7 +1380,10 @@ const Media: React.FC = () => {
                           <img
                             src={item.image}
                             alt={`${item.crop} (${item.scientificName}) under managed honey bee pollination in ${item.locations}, Kenya`}
+                            width={getImageDims(item.image).width}
+                            height={getImageDims(item.image).height}
                             loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute top-3 left-3">
@@ -1412,7 +1496,10 @@ const Media: React.FC = () => {
                         <img
                           src={post.coverImage}
                           alt={post.coverAlt}
+                          width={getImageDims(post.coverImage).width}
+                          height={getImageDims(post.coverImage).height}
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       </div>
@@ -1602,7 +1689,10 @@ const Media: React.FC = () => {
                       <img
                         src={currentHoneyDispatch.image}
                         alt={`${currentHoneyDispatch.title} (${currentHoneyDispatch.batchReference}) at ${currentHoneyDispatch.location}, Kenya`}
+                        width={getImageDims(currentHoneyDispatch.image).width}
+                        height={getImageDims(currentHoneyDispatch.image).height}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute top-3 left-3">
@@ -1880,7 +1970,10 @@ const Media: React.FC = () => {
                   <img
                     src={photo.src}
                     alt={photo.alt || `${photo.title} at ${photo.location}, Kenya`}
+                    width={getImageDims(photo.src).width}
+                    height={getImageDims(photo.src).height}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-3 left-3">
@@ -1968,6 +2061,73 @@ const Media: React.FC = () => {
           </div>
         </div>
       </section>
+      {/* Field Sensing Protocols Comparison & Authoritative References */}
+      <section className="py-14 sm:py-20 bg-white border-t border-neutral-200/80">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-10">
+          <ComparisonTable
+            id="field-sensing-protocols"
+            caption="BeeYield Field Sensing Protocols: In-Hive vs. In-Land vs. QR Traceability"
+            subtext="Clear separation of roles across Apisense in-hive biological sensors, PLIP in-land pollination hardware, and HoneyTrace QR batch logs."
+            columns={["Protocol Dimension", "In-Hive Apisense", "In-Land PLIP", "QR Traceability Logs"]}
+            rows={[
+              {
+                feature: "Primary Location",
+                values: [
+                  "Inside brood chamber between frames (Langstroth and Kenyan log hives)",
+                  "Under-hive load-cell scale and orchard-edge weather station",
+                  "Harvest ledger, cold-extraction center, and sealed jar label",
+                ],
+              },
+              {
+                feature: "Core Measurements",
+                values: [
+                  "Brood temperature (34 to 36 °C), humidity, VOC/gas mix, and internal acoustics",
+                  "Gross hive mass (up to 150 kg at 0.1 kg), nectar flow, microclimate, and GPS location",
+                  "Apiary ID, floral season, harvest weight, moisture (<18%), extraction temp (<35 °C), and 50/50 reserve",
+                ],
+              },
+              {
+                feature: "Active Makueni Count",
+                values: [
+                  "20 biocompatible VitalSensor units live since June 2026",
+                  "1 PLIP in-land station and 2 precision load-cell scales with solar LTE uplink",
+                  "140+ QR-tagged hives linked to 423+ verified honey batches",
+                ],
+              },
+              {
+                feature: "Primary Decision Output",
+                values: [
+                  "Early alerts for Foulbrood, Nosema, Varroa, heat stress, and swarming",
+                  "Bloom timing, hives-per-acre density, spray safety windows, and surplus confirmation",
+                  "Public mobile origin verification and printable batch authenticity certificates",
+                ],
+              },
+            ]}
+          />
+
+          <ExpertQuoteBlock
+            quote="Managing crop pollination sustainably requires reliable field data linking floral bloom timing, healthy managed colonies, and local environmental conditions."
+            author="FAO Global Action on Pollination Services"
+            role="International Pollination Guidance"
+            organization="Food and Agriculture Organization of the United Nations"
+            sourceUrl="https://www.fao.org/pollination/en/"
+            sourceLabel="FAO Pollination"
+          />
+
+          <AuthoritativeSourcesStrip
+            id="media-authoritative-sources"
+            heading="Authoritative Standards & Research Partners"
+            subheading="Recognized international agricultural, apiculture, and food quality standards informing BeeYield field documentation."
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
+            ]}
+          />
+        </div>
+      </section>
+
       <PageFaqSection faqs={PAGE_FAQS} />
     </BeeYieldPageShell>
   );

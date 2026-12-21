@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Truck, Sprout, Building2, type LucideIcon } from "lucide-react";
+import { ArrowRight, Truck, Sprout, ShoppingBag, Building2, type LucideIcon } from "lucide-react";
 
 /* ═══════════════════════════════════════════════════════════════
-   "Tech that works for everyone": audience segments
+   "Tech that works for everyone": audience segments (4 personas)
    Shared across Home, Our Story and In-Land Pollination pages.
 ═══════════════════════════════════════════════════════════════ */
 
@@ -18,8 +18,11 @@ interface AudienceSegment {
   body: string;
   image: string;
   imageAlt: string;
+  width: number;
+  height: number;
   caption: string;
   cta: { label: string; to: string };
+  secondaryCta?: { label: string; to: string };
   accent: string; // tailwind classes for icon chip
 }
 
@@ -28,13 +31,16 @@ const SEGMENTS: AudienceSegment[] = [
     id: "commercial-beekeepers",
     icon: Truck,
     eyebrow: "Beekeepers",
-    title: "For Commercial Beekeepers",
+    title: "For Smallholder & Commercial Beekeepers",
     body:
-      "Know which hives need you before you drive three hours to find out. Fewer wasted trips, stronger colonies, better paid pollination work. BeeYield is built around your season and your workflow.",
+      "Know which hives need you before you travel out to the apiary. Use Ceba AI on WhatsApp (English & Kiswahili) and the BeeYield Dashboard for colony alerts, comb checks, and better pollination seasons.",
     image: "/images/story/deployed-hive-antenna-2.png",
     imageAlt: "IoT-monitored BeeYield hive with solar antenna mounted on a field stand in Kenya",
+    width: 461,
+    height: 1024,
     caption: "Field-deployed beehive with solar telemetry antenna",
-    cta: { label: "See the hive tech", to: "/pollination-solutions" },
+    cta: { label: "Ceba AI on WhatsApp", to: "/whatsapp" },
+    secondaryCta: { label: "Beekeeper Dashboard", to: "/beeyield-dashboard" },
     accent: "bg-amber-500/15 text-amber-700 border border-amber-200/70",
   },
   {
@@ -43,12 +49,30 @@ const SEGMENTS: AudienceSegment[] = [
     eyebrow: "Growers",
     title: "For Growers and Farms",
     body:
-      "If your crop depends on bees, you should be able to see what you are paying for. Talk to us about your crop, region and season.",
+      "If your crop depends on bees, you should be able to see what you are paying for. Talk to us about your crop, acreage, region, and flowering window.",
     image: "/images/pollination/mango-orchard-flowering.jpg",
     imageAlt: "Flowering mango orchard in Makueni ready for precision honeybee pollination",
+    width: 1024,
+    height: 461,
     caption: "Makueni mango orchard during peak flowering",
     cta: { label: "Talk about your crop", to: "/pollination-request" },
     accent: "bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20",
+  },
+  {
+    id: "honey-buyers",
+    icon: ShoppingBag,
+    eyebrow: "Honey Buyers",
+    title: "For Raw Honey Buyers",
+    body:
+      "100% pure raw Kenyan honey—cold-extracted below 35 °C, under 18% moisture, harvested under our 50/50 bee-first rule, and traceable to the apiary batch via HoneyTrace QR.",
+    image: "/images/products/beeyield_honey_500g.png",
+    imageAlt: "BeeYield 500g jar of pure raw traceable Kenyan honey from Kibwezi, Makueni County",
+    width: 1024,
+    height: 1024,
+    caption: "Cold-extracted 50/50 raw honey with HoneyTrace QR",
+    cta: { label: "Shop raw honey", to: "/shop" },
+    secondaryCta: { label: "Verify a jar (HoneyTrace)", to: "/traceability" },
+    accent: "bg-orange-500/15 text-orange-700 border border-orange-200/70",
   },
   {
     id: "corporate-and-investors",
@@ -59,6 +83,8 @@ const SEGMENTS: AudienceSegment[] = [
       "We are a data company building the infrastructure for agriculture that depends on bees, one connected system from hive to harvest. If that dependency matters to your supply chain or your portfolio, we should talk.",
     image: "/images/pollination/gateway-solar-node.png",
     imageAlt: "Solar-powered BeeYield LTE gateway relaying beehive sensor data to the cloud",
+    width: 461,
+    height: 1024,
     caption: "Solar LTE gateway relaying apiary sensor readings",
     cta: { label: "Let's talk", to: "/contact" },
     accent: "bg-neutral-100 text-neutral-900 border border-neutral-200",
@@ -91,7 +117,7 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 sm:gap-6">
         {SEGMENTS.map((seg, i) => (
           <motion.article
             key={seg.id}
@@ -99,7 +125,7 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
-            transition={{ duration: 0.5, delay: i * 0.1 }}
+            transition={{ duration: 0.5, delay: i * 0.08 }}
             className="group flex flex-col min-w-0 rounded-2xl overflow-hidden bg-white border border-neutral-200 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
           >
             <figure className="m-0">
@@ -107,7 +133,10 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
                 <img
                   src={seg.image}
                   alt={seg.imageAlt}
+                  width={seg.width}
+                  height={seg.height}
                   loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
               </div>
@@ -119,23 +148,34 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
               </figcaption>
             </figure>
 
-            <div className="flex flex-col flex-1 p-5 sm:p-7 min-w-0">
-              <div className={`mb-4 sm:mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl ${seg.accent}`}>
+            <div className="flex flex-col flex-1 p-5 sm:p-6 min-w-0">
+              <div className={`mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl ${seg.accent}`}>
                 <seg.icon className="h-5 w-5" />
               </div>
               <h3 className="text-lg sm:text-xl font-bold text-neutral-900 mb-2.5">{seg.title}</h3>
               <p className="text-sm sm:text-[15px] text-neutral-700 leading-relaxed flex-1">{seg.body}</p>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="mt-6 w-full sm:w-auto sm:min-w-[200px] justify-between border-neutral-200 text-neutral-900 hover:border-beeyield-green hover:bg-beeyield-cream/50 hover:text-beeyield-green"
-              >
-                <Link id={`segment-cta-${seg.id}`} to={seg.cta.to}>
-                  <span>{seg.cta.label}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 group-hover:translate-x-1 transition-transform" />
-                </Link>
-              </Button>
+              <div className="mt-6 flex flex-col gap-2">
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="w-full justify-between border-neutral-200 text-neutral-900 hover:border-beeyield-green hover:bg-beeyield-cream/50 hover:text-beeyield-green"
+                >
+                  <Link id={`segment-cta-${seg.id}`} to={seg.cta.to}>
+                    <span>{seg.cta.label}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 group-hover:translate-x-1 transition-transform" />
+                  </Link>
+                </Button>
+                {seg.secondaryCta && (
+                  <Link
+                    to={seg.secondaryCta.to}
+                    className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-beeyield-green py-1.5 transition-colors"
+                  >
+                    <span>{seg.secondaryCta.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                  </Link>
+                )}
+              </div>
             </div>
           </motion.article>
         ))}

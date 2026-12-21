@@ -103,7 +103,8 @@ const Header = () => {
     isActive("/precision-pollination") ||
     isActive("/crops-we-pollinate") ||
     isActive("/technology") ||
-    isActive("/tools");
+    isActive("/tools") ||
+    isActive("/whatsapp");
 
   // Prefetch data helper
   const prefetchShop = () => {
@@ -121,7 +122,7 @@ const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 w-full px-2.5 sm:px-5 md:px-6 lg:px-8 pt-2 sm:pt-3 pb-1.5 sm:pb-2 pointer-events-none">
-      <nav className="pointer-events-auto mx-auto flex h-12 sm:h-[60px] max-w-6xl items-center justify-between rounded-full border border-white/80 bg-white/85 px-3.5 sm:px-6 lg:px-8 shadow-[0_8px_30px_rgba(23,33,13,0.08)] backdrop-blur-xl backdrop-saturate-150">
+      <nav className="pointer-events-auto mx-auto flex h-12 sm:h-[60px] max-w-7xl items-center justify-between gap-2 rounded-full border border-white/80 bg-white/85 px-3 sm:px-5 lg:px-6 shadow-[0_8px_30px_rgba(23,33,13,0.08)] backdrop-blur-xl backdrop-saturate-150">
         {/* Left side - Perfect-fit Logo (all devices) */}
         <Link
           to="/"
@@ -179,6 +180,7 @@ const Header = () => {
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
                     { label: "Technology", to: "/technology" },
+                    { label: "Ceba AI WhatsApp", to: "/whatsapp" },
                   ].map((item, idx) => {
                     const active = isActive(item.to);
                     return (
@@ -218,13 +220,24 @@ const Header = () => {
           </Link>
         </div>
 
-        {/* Right side - Portal & Menu (all devices) */}
-        <div className="flex items-center space-x-1.5 sm:space-x-2.5">
+        {/* Right side - Primary CTA, Beekeeper Login & Menu (all devices) */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            to="/pollination-request"
+            className={`inline-flex items-center justify-center min-h-[34px] sm:min-h-[38px] rounded-full px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap transition-all active:scale-95 shadow-sm ${
+              isActive("/pollination-request")
+                ? "bg-beeyield-green-dark text-white ring-2 ring-beeyield-green/35"
+                : "bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-[0_4px_14px_rgba(27,145,87,0.3)]"
+            }`}
+          >
+            <span className="sm:hidden">Request</span>
+            <span className="hidden sm:inline">Request Pollination</span>
+          </Link>
 
           {isShopOnlyUser ? (
             <Link
               to="/shop-dashboard"
-              className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 hover:bg-beeyield-green/20 text-beeyield-green-dark border border-beeyield-green/25 px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 hover:bg-beeyield-green/20 text-beeyield-green-dark border border-beeyield-green/25 px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all active:scale-95 whitespace-nowrap"
               title="My Shop Account"
             >
               <ShoppingBag className="h-4 w-4 text-beeyield-green" />
@@ -233,10 +246,17 @@ const Header = () => {
           ) : (
             <Link
               to="/beeyield-dashboard"
-              className={`${iconBtn} flex items-center justify-center`}
-              title="BeeYield Dashboard"
+              className={`inline-flex items-center gap-1.5 min-h-[34px] sm:min-h-[38px] rounded-full border px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all active:scale-95 group ${
+                isActive("/beeyield-dashboard")
+                  ? "bg-neutral-900 text-white border-neutral-900"
+                  : "bg-neutral-900/5 hover:bg-beeyield-green/10 text-neutral-800 hover:text-beeyield-green-dark border-neutral-200/90 hover:border-beeyield-green/30"
+              }`}
+              aria-label="Beekeeper Login"
+              title="Beekeeper Login"
             >
-              <Shield className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
+              <Shield className="h-4 w-4 text-beeyield-green shrink-0" />
+              <span className="hidden xl:inline">Beekeeper Login</span>
+              <span className="hidden md:inline xl:hidden">Login</span>
             </Link>
           )}
 
@@ -260,13 +280,17 @@ const Header = () => {
                 </div>
                 <div className="flex flex-col gap-0.5">
                   {[
+                    { label: 'Request Pollination', to: '/pollination-request' },
                     { label: 'Pollination Intelligence', to: '/crops-we-pollinate' },
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
                     { label: 'Technology', to: '/technology' },
+                    { label: 'Ceba AI WhatsApp', to: '/whatsapp' },
                     { label: 'Colony Health', to: '/diseases' },
-                    { label: 'Partners', to: '/partners' },
+                    { label: 'Raw Honey', to: '/honey' },
+                    { label: 'HoneyTrace QR', to: '/traceability' },
                     { label: 'Shop', to: '/shop' },
+                    { label: 'Partners', to: '/partners' },
                   ].map((item) => (
                     <DropdownMenuItem key={item.to} asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
                       <Link to={item.to} className={menuItemClass(isActive(item.to), "text-[13px] px-3 py-2")}>
@@ -329,8 +353,19 @@ const Header = () => {
 
           {/* Menu Panel */}
           <div className="pointer-events-auto fixed right-3 sm:right-5 top-[4.75rem] z-50 w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-3xl bg-white/95 backdrop-blur-2xl border border-neutral-200/80 p-4 sm:p-6 shadow-2xl animate-in fade-in slide-in-from-top-2 lg:hidden text-neutral-900">
+            {/* Primary Action CTA */}
+            <div className="pb-4 border-b border-neutral-200">
+              <Link
+                to="/pollination-request"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-center w-full min-h-[44px] rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold text-sm px-4 py-2.5 shadow-md shadow-beeyield-green/25 transition-colors"
+              >
+                Request Pollination
+              </Link>
+            </div>
+
             {/* Main Navigation Section — coloured tiles */}
-            <div className="flex flex-col gap-2 pb-4 border-b border-neutral-200">
+            <div className="flex flex-col gap-2 py-4 border-b border-neutral-200">
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-1 py-1 font-bold">Main Navigation</span>
               <Link
                 to="/crops-we-pollinate"
@@ -362,6 +397,13 @@ const Header = () => {
                 >
                   Technology
                 </Link>
+                <Link
+                  to="/whatsapp"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/whatsapp"), "text-sm px-3 py-2")}
+                >
+                  Ceba AI WhatsApp
+                </Link>
               </div>
 
               <Link
@@ -386,9 +428,25 @@ const Header = () => {
               >
                 Shop
               </Link>
+              <div className="flex flex-col gap-1 pl-3 border-l-2 border-beeyield-orange/30 ml-3">
+                <Link
+                  to="/honey"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/honey"), "text-sm px-3 py-2")}
+                >
+                  Raw Honey
+                </Link>
+                <Link
+                  to="/traceability"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/traceability"), "text-sm px-3 py-2")}
+                >
+                  HoneyTrace QR
+                </Link>
+              </div>
             </div>
 
-            {/* Dashboard / Shop Account Link */}
+            {/* Beekeeper Portal / Shop Account Link */}
             <div className="flex flex-col space-y-1 py-4 border-b border-neutral-200">
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Portal</span>
               {isShopOnlyUser ? (
@@ -406,7 +464,7 @@ const Header = () => {
                   onClick={() => setIsMenuOpen(false)}
                   className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
                 >
-                  Dashboard
+                  Beekeeper Login
                   <Shield className="h-4 w-4 text-beeyield-green" />
                 </Link>
               )}

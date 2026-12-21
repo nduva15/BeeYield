@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
@@ -20,6 +21,11 @@ import {
   type ImpactLiveStats,
 } from "@/lib/impact-report";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 
 /* ── Authentic Field Photos (Zero AI Renders) ─────────────────── */
 const IMPACT_IMAGES = {
@@ -46,22 +52,22 @@ const PAGE_FAQS = [
   {
     question: "How does BeeYield measure crop pollination lift in Makueni County?",
     answer:
-      "Across 105+ pollinated acres of mango, citrus, sunflower, beans, maize, vegetables, and agroforestry blocks, BeeYield uses calibrated hives-per-acre placement and field tracking, recording a 9 to 18% observed yield lift for partner farms.",
+      "Across 105+ pollinated acres of mango, citrus, sunflower, beans, vegetables, and maize intercrop blocks, BeeYield uses calibrated frames-per-acre placement and field tracking, documenting a 9 to 18% observed yield lift on partner mango orchards (observational partner-farm records; results vary by cultivar, rainfall, and wild pollinator baseline).",
   },
   {
     question: "What IoT hardware powers BeeYield's live impact tracking?",
     answer:
-      "Through official partnerships with Apisense and Intelligent Hives (Poland), BeeYield operates 21 live IoT devices in the field (20 Apisense in-hive devices monitoring temperature, humidity, and acoustics plus 1 PLIP in-land field station), alongside solar LTE gateways with offline buffering.",
+      "Through official partnerships with Apisense and Intelligent Hives (Poland), BeeYield operates 21 live IoT units in the field (20 Apisense VitalSensors monitoring temperature, humidity, and acoustics plus 1 PLIP cellular field station paired with 2 Intelligent Hives load-cell weight scales), alongside solar LTE gateways with offline buffering.",
   },
   {
     question: "How does BeeYield support local farmers and reforestation?",
     answer:
-      "BeeYield has trained 50+ local farmers and beekeepers in modern beekeeping and pollinator-safe practices, and has planted 2,500+ native dryland trees toward a 45,000-tree goal under Project Panda Miti, offsetting an estimated 3.0 tons of CO2 per year.",
+      "BeeYield has trained 50+ local farmers and beekeepers in modern beekeeping and pollinator-safe practices, and has planted 2,500+ indigenous and drought-adapted dryland trees toward a 45,000-tree goal under Project Panda Miti, sequestering an estimated ~3.0 tonnes CO2/year (~1.2 kg CO2/tree/yr conservative early-establishment sapling rate, scaling with canopy maturity).",
   },
   {
     question: "How many honey bees are protected across BeeYield's apiaries?",
     answer:
-      "Across 140+ managed colonies in Makueni County, BeeYield protects an estimated 2.4M+ honey bees under a 100% chemical-free apiary baseline with raised predator-safe stands and acacia shade.",
+      "Across 140+ active managed colonies (184 total Kibwezi stands) in Makueni County, BeeYield protects an estimated 2.4M+ honey bees under a 100% synthetic-miticide-free (organic IPM only) apiary baseline with raised predator-safe stands and acacia shade.",
   },
   {
     question: "What percentage of BeeYield hives show normal acoustic baselines?",
@@ -103,16 +109,35 @@ const Impact = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0 overflow-x-clip">
       <SEO
-        title="2020 to 2026 Impact Report: Verified Field Proof"
-        description="2020 to 2026 BeeYield results in Makueni, Kenya: 140+ hives, 105+ pollinated acres (9 to 18% yield lift), 21 live IoT units, 50+ farmers, 2,500+ trees."
+        title="2020 to 2026 Impact Report: Field Proof"
+        description="BeeYield, your partner in pollination in Makueni, Kenya: 140+ hives, 105+ acres (9 to 18% yield lift), 21 IoT units, 50+ farmers, and 2,500+ trees."
         keywords="BeeYield impact report, Kenya precision pollination results, 50/50 honey harvest, Project Panda Miti, Apisense IoT Makueni, protecting African bees"
         url="/impact"
+        modifiedTime="2026-12-21"
         image="/images/story/apisense-bees-cluster-1.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "Impact Report", path: "/impact" },
         ]}
         faqs={PAGE_FAQS}
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "Dataset",
+          "name": "BeeYield 2020 to 2026 East Africa Precision Apiculture & Pollination Impact Ledger",
+          "description": "Verified 2020 to 2026 operational dataset from Kibwezi & Makueni County, Kenya: 140+ active managed Langstroth hives (184 stands), 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 load-cell weight scales), 105+ pollinated acres (9 to 18% observed mango yield lift), 843.0 kg raw honey across 423 verified batches, and 2,500+ Panda Miti trees.",
+          "url": "https://www.beeyield.com/impact",
+          "temporalCoverage": "2020-12/2026-12",
+          "spatialCoverage": {
+            "@type": "Place",
+            "name": "Kibwezi, Makueni County, Kenya"
+          },
+          "creator": {
+            "@type": "Organization",
+            "name": "BeeYield",
+            "url": "https://www.beeyield.com"
+          },
+          "measurementTechnique": "In-hive Apisense VitalSensor telemetry, Intelligent Hives load-cell scale curves (Meikle 25h detrending), COLOSS BEEBOOK field inspections, and refractometer honey moisture logs (KS EAS 36:2020 / Codex CXS 12-1981)."
+        }}
       />
 
       {/* Hero Section */}
@@ -120,6 +145,13 @@ const Impact = () => {
         <StoryHeroBackground />
 
         <div className="container mx-auto px-4 sm:px-6 relative z-10">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Impact Report", path: "/impact" },
+            ]}
+            className="mb-6 max-w-4xl mx-auto justify-center"
+          />
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -133,7 +165,7 @@ const Impact = () => {
               What We&apos;ve Built <br /> From 2020 to 2026
             </h1>
             <p data-aeo-summary="true" className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8">
-              Real numbers from six years in Makueni County, Kenya: 140+ managed hives, 21 live IoT sensors, 105+ pollinated farm acres across 7 crops (9 to 18% observed yield lift), 50+ farmers &amp; beekeepers trained, and 2,500+ native Panda Miti trees planted.
+              Verified proof from BeeYield, your partner in pollination, across six years in Makueni County, Kenya: 140+ managed hives, 21 live IoT sensors, 105+ pollinated farm acres across 7 crops (9 to 18% observed yield lift), 50+ farmers &amp; beekeepers trained, and 2,500+ native Panda Miti trees planted.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -214,14 +246,14 @@ const Impact = () => {
                 key={pillar.id}
                 className="border border-neutral-200/80 shadow-sm hover:shadow-md transition-all overflow-hidden rounded-3xl bg-white"
               >
-                <div className="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
+                <div className="bg-emerald-50 border-b border-emerald-200 text-neutral-900 px-6 py-4 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-bold">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-beeyield-gold text-neutral-900 text-xs font-bold">
                       {pillar.number}
                     </span>
-                    <h3 className="text-base md:text-lg font-bold tracking-tight">{pillar.category}</h3>
+                    <h3 className="text-base md:text-lg font-bold tracking-tight text-neutral-900">{pillar.category}</h3>
                   </div>
-                  <span className="hidden sm:inline-block text-xs font-bold uppercase tracking-wide text-emerald-200">
+                  <span className="hidden sm:inline-block text-xs font-bold uppercase tracking-wide text-emerald-800">
                     Category {pillar.number}
                   </span>
                 </div>
@@ -278,6 +310,10 @@ const Impact = () => {
                     <img
                       src={IMPACT_IMAGES.deployedHive2}
                       alt="BeeYield partner IoT sensor antenna mounted on a wooden beehive in Kibwezi, Makueni County"
+                      width={461}
+                      height={1024}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -303,7 +339,7 @@ const Impact = () => {
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) alongside live weather &amp; Sentinel-2 satellite telemetry, streaming <strong>{liveDaily.formattedDailyCount} daily data points</strong> into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT units</strong> (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 Intelligent Hives load-cell weight scales) alongside live weather &amp; Sentinel-2 satellite telemetry, streaming <strong>{liveDaily.formattedDailyCount} daily data points</strong> into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
@@ -311,24 +347,24 @@ const Impact = () => {
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Radio className="h-5 w-5 text-beeyield-green mb-2" />
                   <p className="text-xl font-bold text-foreground">20</p>
-                  <p className="text-xs text-muted-foreground font-medium">Apisense In-Hive IoT Devices (Temp, Humidity, Acoustics)</p>
+                  <p className="text-xs text-muted-foreground font-medium">Apisense VitalSensor In-Hive Units (Temp, Humidity, Acoustics)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Sprout className="h-5 w-5 text-amber-600 mb-2" />
                   <p className="text-xl font-bold text-foreground">1</p>
-                  <p className="text-xs text-muted-foreground font-medium">In-Land PLIP Field Station (Ambient &amp; Bloom)</p>
+                  <p className="text-xs text-muted-foreground font-medium">PLIP Cellular Field Station (Ambient &amp; Bloom)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Scale className="h-5 w-5 text-blue-600 mb-2" />
-                  <p className="text-xl font-bold text-foreground">2</p>
-                  <p className="text-xs text-muted-foreground font-medium">Weight Scales</p>
+                  <p className="text-xl font-bold text-foreground">2 Paired</p>
+                  <p className="text-xs text-muted-foreground font-medium">Load-Cell Weight Scales (Paired With PLIP Station)</p>
                 </div>
               </div>
 
               <div className="space-y-4">
                 {[
                   { label: "Healthy habitat around our hives", value: 95 },
-                  { label: "Hives kept free of harsh chemicals", value: 100 },
+                  { label: "Hives kept synthetic-miticide-free (organic IPM)", value: 100 },
                   { label: "Hives with normal acoustic baseline", value: 88 },
                 ].map((m) => (
                   <div key={m.label} className="bg-card p-5 rounded-2xl border border-border shadow-sm">
@@ -360,11 +396,11 @@ const Impact = () => {
         <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center">
           <div className="inline-flex items-center gap-2 mb-4 text-sm font-semibold text-beeyield-green">
             <TreePine className="h-4 w-4" />
-            Project Panda Miti • 3.0 Tons CO2/yr Offset
+            Project Panda Miti • ~3.0 Tonnes CO₂/yr (~1.2 kg/tree/yr Sapling Basis)
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold mb-5 text-neutral-900">Panda Miti: 2,500+ Planted Toward 45,000 Trees for Kibwezi</h2>
           <p className="text-base sm:text-lg text-neutral-700 leading-relaxed mb-8">
-            We plant deep-rooted native species, including <em>Acacia tortilis</em>, <em>Acacia mellifera</em>, <em>Melia volkensii</em> (Mukau), and <em>Moringa oleifera</em>, cooling apiary microclimates by up to 6 °C, recharging dryland aquifers, and supplying year-round bee forage.
+            We plant deep-rooted indigenous and drought-adapted species, including <em>Acacia tortilis</em>, <em>Acacia mellifera</em>, <em>Melia volkensii</em> (Mukau), and naturalized <em>Moringa oleifera</em>, cooling apiary microclimates by up to 6 °C, recharging dryland aquifers, and supplying year-round bee forage.
           </p>
           <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px]" asChild>
             <Link to="/panda-miti">Explore Project Panda Miti <ArrowRight className="h-4 w-4" /></Link>
@@ -435,6 +471,67 @@ const Impact = () => {
               </Button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
+          <div className="rounded-3xl border border-neutral-200 bg-[#FAFAF8] p-6 sm:p-8 space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                Scientific Methodology &amp; Peer-Reviewed Citation Registry
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                Primary Literature &amp; Field Disclosure Standards
+              </h2>
+              <p className="text-sm text-neutral-600 leading-relaxed max-w-3xl">
+                Every BeeYield operational benchmark separates observational partner-farm records from peer-reviewed literature and laboratory validation.
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs leading-relaxed text-neutral-700">
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">Colony Loss &amp; East African Drivers</p>
+                <p>Kenya 27.2% active-season loss (<em>icipe</em>, 2023/24) &amp; 21.3% 9-country SSA average (<em>PLOS ONE</em>, 2022/23), driven by drought/dearth, absconding, theft, bushfires, and pests.</p>
+              </div>
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">In-Hive VOC &amp; Thermal Telemetry</p>
+                <p>Apisense VitalSensor 95% recognition / 85% spread prediction reflects laboratory validation (<em>Stasiowska et al., Sensors 2026, DOI: 10.3390/s26227162</em>), now undergoing East African field validation in Makueni. Pre-swarm thermal warm-up (+1.5–3.4 °C followed by departure drop) follows <em>Ferrari et al. (2008)</em>; hive-weight detrending follows <em>Meikle et al. (2008)</em>.</p>
+              </div>
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">Frames-Per-Acre &amp; Yield Disclosure</p>
+                <p>Colony-strength scaling (16-frame vs. 2×8-frame ~30% foraging force) follows <em>Farrar (1937)</em> &amp; <em>Delaplane &amp; Mayer (2000)</em>; crop dependency cites <em>Klein et al. (2007)</em>. BeeYield&apos;s 9–18% mango yield lift reflects observational partner-farm records across 105+ Makueni acres (results vary by cultivar and weather).</p>
+              </div>
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">COLOSS BEEBOOK IPM &amp; Screening</p>
+                <p>BeeVision v3.0 / FrameSense v2 (4.9 mm <em>A. m. scutellata</em>) and BeeSound Edge Acoustics v5.0 are Tier 1 screening aids; treatment thresholds require Tier 2 physical confirmation (COLOSS 300-bee alcohol/soap wash; matchstick ropiness/microscopy for AFB/EFB).</p>
+              </div>
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">Honey Standards &amp; 50/50 Rule</p>
+                <p>Raw honey complies with <em>Codex CXS 12-1981</em> &amp; <em>KEBS KS EAS 36:2020</em> (≤20.0% moisture ceiling), meeting BeeYield&apos;s internal Export Grade A target (&lt;18.0%; 16.8% 2026 avg), cold-extracted &lt;35 °C under a 100% synthetic-miticide-free (organic IPM) and 50/50 bee-first rule.</p>
+              </div>
+              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
+                <p className="font-bold text-neutral-900">Project Panda Miti Carbon Basis</p>
+                <p>Estimated ~3.0 tonnes CO₂/yr across 2,500+ dryland trees reflects a conservative Year 1–3 sapling rate (~1.2 kg CO₂/tree/yr) across indigenous <em>Acacia</em>, <em>Melia volkensii</em>, <em>Balanites</em>, <em>Tamarindus</em>, <em>Adansonia</em>, and naturalized <em>Moringa oleifera</em>, scaling as canopy matures.</p>
+              </div>
+            </div>
+          </div>
+
+          <ExpertQuoteBlock
+            quote="Over 75% of leading global food crops depend to some extent on animal pollination, making healthy managed and wild pollinator habitats essential for resilient farm yields and food security."
+            author="FAO Pollination Services"
+            role="Global Action on Pollination"
+            organization="Food and Agriculture Organization of the United Nations"
+            sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
+            sourceLabel="FAO Pollination"
+          />
+          <AuthoritativeSourcesStrip
+            id="impact-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+            ]}
+          />
         </div>
       </section>
 

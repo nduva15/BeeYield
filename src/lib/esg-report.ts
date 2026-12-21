@@ -87,19 +87,19 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   y = sectionHeading(doc, "1. ESG Governance Statement", y);
   y = bodyParagraph(
     doc,
-    `Every ESG metric at BeeYield is backed by live field data across ${hiveCount} managed hives and 21 live IoT devices (20 Apisense in-hive IoT devices and 1 PLIP device). Across 105+ pollinated acres in Makueni County, partner orchards observe 9–18% higher yields using our frames-per-acre model, while our Panda Miti initiative has planted 2,500+ native trees toward a 45,000-tree goal.`,
+    `Every ESG metric at BeeYield is backed by live field data across ${hiveCount} active managed hives (184 total Kibwezi stands) and 21 live IoT units (20 Apisense VitalSensors and 1 PLIP cellular station paired with 2 Intelligent Hives load-cell weight scales). Across 105+ pollinated acres in Makueni County, partner orchards record 9–18% observed yield lifts using our frames-per-acre model (observational field records; results vary by crop and weather), while Project Panda Miti has planted 2,500+ native & drought-adapted trees toward a 45,000-tree goal.`,
     y,
   );
 
   y = sectionHeading(doc, "2. Verified 2026 ESG Highlights", y + 1);
 
   const kpis = [
-    { label: "Live Partner IoT Devices", value: "21 Active Devices (20 Apisense + 1 PLIP)" },
-    { label: "Managed Hives", value: `${hiveCount} Hives in Active Apiaries` },
-    { label: "Farmland Pollinated", value: "105+ Acres (9–18% Yield Lift)" },
-    { label: "Indigenous Trees Planted", value: "2,500+ of 45,000 Panda Miti Goal" },
-    { label: "Carbon Offset", value: "3.0 Tons CO2 Sequestered / Year" },
-    { label: "Pollinators Protected", value: "2.4M+ Bees (100% Chemical-Free)" },
+    { label: "Live Partner IoT Units", value: "21 Live Units (20 Apisense + 1 PLIP)" },
+    { label: "Managed Hives", value: `${hiveCount} Active Hives (184 Stands)` },
+    { label: "Farmland Pollinated", value: "105+ Acres (9–18% Observed Lift)" },
+    { label: "Trees Planted", value: "2,500+ of 45,000 Panda Miti Goal" },
+    { label: "Carbon Offset (Saplings)", value: "~3.0 Tonnes CO2/yr (~1.2 kg/tree/yr)" },
+    { label: "Pollinators Protected", value: "2.4M+ Bees (Synthetic-Miticide-Free)" },
     { label: "Founding Leadership", value: "66% Women Leadership" },
     { label: "Ethical Harvest Rule", value: "50/50 Reserve Left for Bees" },
   ];
@@ -159,17 +159,17 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
     {
       tag: "E — ENVIRONMENTAL STEWARDSHIP",
       title: "Biodiversity, Panda Miti Reforestation & Carbon Offsets",
-      body: "2,500+ drought-tolerant indigenous trees (Acacia tortilis, Melia volkensii, Moringa, Baobab) planted in Kibwezi toward our 45,000-tree Panda Miti goal, sequestering 3.0 tons of CO2 annually, cooling hive microclimates, and maintaining a 100% pesticide-free apiary baseline. Weight scales verify nectar flow without disturbing colonies.",
+      body: "2,500+ indigenous & drought-adapted trees (Acacia tortilis, Melia volkensii, naturalized Moringa oleifera, Baobab) planted in Kibwezi toward our 45,000-tree Panda Miti goal, sequestering an estimated ~3.0 tonnes CO2/year (~1.2 kg CO2/tree/yr conservative early-establishment sapling rate, scaling with canopy maturity), cooling hive microclimates, and maintaining a 100% synthetic-miticide-free (organic IPM) apiary baseline.",
     },
     {
       tag: "S — SOCIAL IMPACT & INCLUSION",
       title: "Smallholder Prosperity & Women-Led Innovation",
-      body: "Founded in Kibwezi by siblings Timothy, Agatha, and Carole Nduva with 66% women founding leadership. We have trained 50+ smallholder farmers and youth beekeepers and pollinate 105+ acres across 7 commercial crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), lifting orchard yields by 9–18%.",
+      body: "Founded in Kibwezi by siblings Timothy Nduva, Agatha Ndinda, and Carole Mumbe with 66% women founding leadership. We have trained 50+ smallholder farmers and youth beekeepers and pollinate 105+ acres across partner farms (mango, avocado, oranges, citrus, vegetables, beans, sunflower, plus maize intercrops), recording 9–18% observed yield lifts on partner orchards.",
     },
     {
       tag: "G — GOVERNANCE & VERIFIABLE DATA",
       title: "Transparent Telemetry, Official Partnerships & The 50/50 Rule",
-      body: "Under our official partnership with Apisense (signed June 2026), 21 live IoT devices (20 Apisense + 1 PLIP) stream 2,000+ daily readings alongside BeeYield PLIP and Ceba AI. Every honey jar is QR-traceable to its source apiary, and our 50/50 Ethical Rule leaves at least half of all honey in the hive so bees eat first.",
+      body: "Under our official Global Field Partner agreement with Apisense (Poland, signed June 2026) and hardware partnership with Intelligent Hives (Poland), 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 load-cell weight scales) stream 2,000+ daily readings alongside Ceba AI. Every honey jar is QR-traceable to its source apiary, and our 50/50 Ethical Rule leaves at least half of all honey in the hive so bees eat first.",
     },
   ];
 
@@ -213,7 +213,7 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   doc.setFontSize(8.8);
   doc.setTextColor(...COLORS.body);
   doc.text("Issued by BeeYield Engineering & Agronomy Directorate • Kibwezi & Nairobi, Kenya", 14, y);
-  doc.text("Leadership: Timothy Nduva (Chief AI Officer, CEO & Lead Farmer) • Agatha Nduva (CTO) • Carole Nduva (COO)", 14, y + 5.5);
+  doc.text("Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder) • Carole Mumbe (COO) • Agatha Ndinda (CTO)", 14, y + 5.5);
   doc.text("Contact: info@beeyield.com • https://www.beeyield.com", 14, y + 11);
 
   drawFooter(doc, 2, 2);

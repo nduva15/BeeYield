@@ -28,23 +28,44 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { cn } from "@/lib/utils";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import LOGO from "@/assets/Logo.png";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
+
+const TEAM_IMAGE_DIMS: Record<string, [number, number]> = {
+  "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-02.jpg": [768, 1024],
+  "/images/apiary/beeyield-apiary-04.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-06.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-25.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-29.jpg": [771, 1024],
+  "/images/apiary/beeyield-apiary-41.jpg": [768, 1024],
+  "/images/team/timothy-beekeeper-suit.jpg": [1024, 768],
+};
+
+function getTeamImageDims(src: string): [number, number] {
+  return TEAM_IMAGE_DIMS[src] ?? [1024, 768];
+}
 
 const PAGE_FAQS: SEOFaqItem[] = [
     {
         question: "Who leads BeeYield?",
         answer:
-            "BeeYield is led by three co-founders: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (Co-Founder & Chief Operating Officer), and Agatha Ndinda (Co-Founder & Chief Technology Officer). Together they guide a multidisciplinary team of beekeepers, engineers, data scientists, programmers, researchers, and agriculturalists building Biological Intelligence for pollinators and farms.",
+            "BeeYield is led by three co-founders: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (Co-Founder & Chief Operating Officer), and Agatha Ndinda (Co-Founder & Chief Technology Officer). Together they guide a multidisciplinary team of beekeepers, engineers, data scientists, programmers, researchers, and agriculturalists advancing East African pollination AI alongside in-hive Biological Intelligence partner Apisense.",
     },
     {
         question: "How did BeeYield start in Kibwezi, Makueni County?",
         answer:
-            "Timothy Nduva started BeeYield in December 2020 with 4 traditional log hives inherited from his father in Kibwezi, Makueni County. His sisters Agatha and Carole joined in 2022, and the team has since expanded to 140+ modern hives, 21+ live IoT stations, and 105+ pollinated acres across Makueni County.",
+            "Timothy Nduva started BeeYield in December 2020 with 4 traditional log hives inherited from his father in Kibwezi, Makueni County. His sisters Agatha Ndinda and Carole Mumbe joined in 2022, and the team has since expanded to 140+ active managed hives, 21 live IoT units (20 Apisense VitalSensors + 1 PLIP station), and 105+ pollinated acres across Makueni County.",
     },
     {
         question: "What does the BeeYield Kibwezi field team do?",
@@ -175,21 +196,21 @@ const Team = () => {
     const founders = [
         {
             name: "Timothy Nduva",
-            role: "Chief AI Officer & CEO (Co-Founder)",
+            role: "Chief AI Officer, CEO & Co-Founder",
             department: "Executive, AI & Directorate",
-            description: "As Chief AI Officer and CEO at BeeYield, Timothy steps up to lead the company's AI work, building Biological Intelligence: models that turn sensor, acoustic and satellite data into actionable insights for beekeepers, growers, and researchers worldwide. He bridges traditional apiculture and digital precision across software architecture and apiary inspections in Kibwezi.",
+            description: "As Chief AI Officer, CEO, and Co-Founder at BeeYield, Timothy leads the company's East African apiculture AI stack (Ceba AI, BeeVision v3.0, FrameSense v2, BeeSound v5.0, and PLIP) while co-advancing Biological Intelligence in the field with in-hive partner Apisense. A Strathmore University Finance, Marketing, and IT graduate, he bridges software architecture and frontline beekeeping in Kibwezi.",
             image: TIMOTHY_PHOTO,
             fieldImage: "/images/team/timothy-beekeeper-suit.jpg",
             fieldCaption: "Timothy inspecting hives in Kibwezi apiary wearing custom BeeYield protective gear at dusk",
             linkedin: "https://linkedin.com/in/timothynduva",
             email: "timothy@beeyield.com",
-            achievements: ["Chief AI Officer", "CEO & Co-Founder", "Biological Intelligence", "Field Beekeeper"]
+            achievements: ["Chief AI Officer", "CEO & Co-Founder", "Pollination AI", "Field Beekeeper"]
         },
         {
             name: "Carole Mumbe",
             role: "Co-Founder & Chief Operating Officer (COO)",
             department: "Operations & Partnerships",
-            description: "Finance graduate on a mission to save bees.",
+            description: "Strathmore University Finance graduate bringing Project Management, Sales, and Finance leadership to oversee partner operations, logistics systems, and smallholder farmer networks across Kenya.",
             image: undefined as string | undefined,
             linkedin: "https://linkedin.com/company/beeyield",
             email: undefined as string | undefined,
@@ -199,7 +220,7 @@ const Team = () => {
             name: "Agatha Ndinda",
             role: "Co-Founder & Chief Technology Officer (CTO)",
             department: "Engineering & IT Systems",
-            description: "IT graduate on a mission to save bees.",
+            description: "Strathmore University IT graduate leading engineering, data integrity, protocol design, and IT systems across BeeYield's digital platform and HoneyTrace verification infrastructure.",
             image: undefined as string | undefined,
             linkedin: "https://www.linkedin.com/in/agatha-ndinda-11843b3b6/",
             email: undefined as string | undefined,
@@ -221,26 +242,78 @@ const Team = () => {
         <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO 
                 title="Meet Our Agronomists & Apiary Team"
-                description="Meet the agronomists, apiary stewards, and engineers at BeeYield developing precision pollination models, in-hive monitoring, and protecting bees across Africa."
-                keywords="protecting bees, precision pollination, apiary, bees, hives per acre model, in hive pollination, in land pollination, BeeYield team, Kenya agriculture experts"
+                description="Meet the team behind BeeYield, your partner in pollination: co-founders Timothy Nduva, Carole Mumbe, Agatha Ndinda, and our Kibwezi apiary stewards."
+                keywords="protecting bees, precision pollination, apiary, BeeYield team, Timothy Nduva, Carole Mumbe, Agatha Ndinda, Kenya agriculture experts"
                 url="/team"
+                modifiedTime="2026-12-21"
                 faqs={PAGE_FAQS}
                 breadcrumbs={[
                     { name: "Home", path: "/" },
                     { name: "About BeeYield", path: "/about" },
                     { name: "Team", path: "/team" },
                 ]}
+                schema={{
+                    "@context": "https://schema.org",
+                    "@type": "ProfilePage",
+                    "name": "BeeYield Leadership & Apiary Team",
+                    "url": "https://www.beeyield.com/team",
+                    "mainEntity": {
+                        "@type": "Organization",
+                        "name": "BeeYield",
+                        "url": "https://www.beeyield.com",
+                        "founder": [
+                            {
+                                "@type": "Person",
+                                "name": "Timothy Nduva",
+                                "jobTitle": "Chief AI Officer, CEO & Co-Founder",
+                                "url": "https://www.beeyield.com/team",
+                                "sameAs": ["https://linkedin.com/in/timothynduva"],
+                                "worksFor": { "@type": "Organization", "name": "BeeYield" }
+                            },
+                            {
+                                "@type": "Person",
+                                "name": "Carole Mumbe",
+                                "alternateName": "Carole Nduva",
+                                "jobTitle": "Chief Operating Officer (COO) & Co-Founder",
+                                "url": "https://www.beeyield.com/team",
+                                "worksFor": { "@type": "Organization", "name": "BeeYield" }
+                            },
+                            {
+                                "@type": "Person",
+                                "name": "Agatha Ndinda",
+                                "alternateName": "Agatha Nduva",
+                                "jobTitle": "Chief Technology Officer (CTO) & Co-Founder",
+                                "url": "https://www.beeyield.com/team",
+                                "sameAs": ["https://www.linkedin.com/in/agatha-ndinda-11843b3b6/"],
+                                "worksFor": { "@type": "Organization", "name": "BeeYield" }
+                            }
+                        ]
+                    }
+                }}
             />
             {/* HERO SECTION */}
             <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-28 overflow-hidden border-b border-neutral-100">
                 <StoryHeroBackground />
                 <div className="container mx-auto px-4 sm:px-6 relative z-10">
+                    <Breadcrumbs
+                        items={[
+                            { name: "Home", path: "/" },
+                            { name: "About BeeYield", path: "/about" },
+                            { name: "Team", path: "/team" },
+                        ]}
+                        className="mb-6 max-w-4xl mx-auto justify-center"
+                    />
                     <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
                         <motion.img
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             src={LOGO}
                             alt="BeeYield official company logo"
+                            width={500}
+                            height={500}
+                            loading="eager"
+                            fetchPriority="high"
+                            decoding="async"
                             className="h-20 sm:h-28 md:h-36 w-auto mb-8 sm:mb-12 drop-shadow-md"
                         />
                         <Badge className="mb-6 bg-beeyield-green/10 text-beeyield-green border-beeyield-green/20 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
@@ -256,12 +329,13 @@ const Team = () => {
                             <span className="text-beeyield-green">BeeYield Team</span>
                         </motion.h1>
                         <motion.p
+                            data-aeo-summary="true"
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
                             className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto"
                         >
-                            Hands-on experience across African apiculture, software engineering, and precision agronomy.
+                            BeeYield is led by co-founders Timothy Nduva (Chief AI Officer &amp; CEO), Carole Mumbe (COO), and Agatha Ndinda (CTO), uniting Kenyan apiculture stewardship, software engineering, and precision agronomy across 140+ hives and 21 live IoT units.
                         </motion.p>
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
@@ -323,7 +397,7 @@ const Team = () => {
                             transition={{ delay: 0.1 }}
                             className="space-y-6 bg-neutral-50 p-10 rounded-2xl border border-neutral-100 h-full flex flex-col justify-center group pointer-events-none"
                         >
-                            <img src={LOGO} alt="BeeYield Mission" className="h-40 w-auto opacity-10 grayscale mx-auto mb-4 group-hover:grayscale-0 transition-all" />
+                            <img src={LOGO} alt="BeeYield Mission" width={500} height={500} loading="lazy" decoding="async" className="h-40 w-auto opacity-10 grayscale mx-auto mb-4 group-hover:grayscale-0 transition-all" />
                             <div className="bg-white p-5 rounded-xl border border-neutral-100 shadow-sm">
                                 <p className="font-bold text-neutral-900 leading-relaxed text-center">
                                     Guided by decades of cross-industrial experience.
@@ -401,7 +475,10 @@ const Team = () => {
                                     <img
                                         src={item.image}
                                         alt={`${item.title}: ${item.role} in Makueni County, Kenya`}
+                                        width={getTeamImageDims(item.image)[0]}
+                                        height={getTeamImageDims(item.image)[1]}
                                         loading="lazy"
+                                        decoding="async"
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                     />
                                     <div className="absolute top-3 left-3">
@@ -443,6 +520,10 @@ const Team = () => {
                                     <img 
                                         src={originPhotos[activeStoryPhotoIdx].src} 
                                         alt={`${originPhotos[activeStoryPhotoIdx].title}: ${originPhotos[activeStoryPhotoIdx].subtitle} in ${originPhotos[activeStoryPhotoIdx].location}`} 
+                                        width={getTeamImageDims(originPhotos[activeStoryPhotoIdx].src)[0]}
+                                        height={getTeamImageDims(originPhotos[activeStoryPhotoIdx].src)[1]}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
                                     />
                                     
@@ -509,7 +590,7 @@ const Team = () => {
                                                 : "border-neutral-200 opacity-75 hover:opacity-100"
                                         )}
                                     >
-                                        <img src={photo.src} alt={`${photo.title} thumbnail`} className="w-full h-full object-cover" />
+                                        <img src={photo.src} alt={`${photo.title} thumbnail`} width={getTeamImageDims(photo.src)[0]} height={getTeamImageDims(photo.src)[1]} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                     </button>
                                 ))}
                             </div>
@@ -526,13 +607,13 @@ const Team = () => {
                             </h2>
                             <div className="space-y-4 text-neutral-600 text-sm leading-relaxed">
                                 <p>
-                                    In <strong className="text-neutral-900">December 2020</strong>, <strong className="text-neutral-900">Timothy Nduva</strong> founded BeeYield with 4 traditional log hives inherited from his father in Kibwezi, Makueni County. What began as a half-acre family inheritance became the crucible for a modern agricultural mission, leading to BeeYield officially being founded as an IoT precision pollination company in <strong className="text-neutral-900">July 2026</strong>.
+                                    In <strong className="text-neutral-900">December 2020</strong>, <strong className="text-neutral-900">Timothy Nduva</strong> founded BeeYield with 4 traditional log hives inherited from his father in Kibwezi, Makueni County. What began as a half-acre family inheritance became the crucible for a modern agricultural mission, leading to BeeYield formally incorporating and repositioning as an IoT precision pollination company in <strong className="text-neutral-900">July 2026</strong>.
                                 </p>
                                 <p>
-                                    <strong className="text-neutral-900">Timothy</strong> was on a mission to save the bees and protect the honey they make. In <strong className="text-neutral-900">2022</strong>, his sisters <strong className="text-neutral-900">Agatha</strong> and <strong className="text-neutral-900">Carole</strong> joined that mission, and BeeYield became a family effort.
+                                    <strong className="text-neutral-900">Timothy</strong> was on a mission to save the bees and protect the honey they make. In <strong className="text-neutral-900">2022</strong>, his sisters <strong className="text-neutral-900">Agatha Ndinda</strong> and <strong className="text-neutral-900">Carole Mumbe</strong> joined that mission, and BeeYield became a family effort.
                                 </p>
                                 <p>
-                                    When pesticide drift threatened local colonies in 2025, Timothy quit his job to protect the bees full-time. The team pivoted to precision pollination, expanding from traditional log hives to <strong className="text-neutral-900">140+ modern hives</strong>, deploying <strong className="text-neutral-900">22 IoT stations</strong>, and serving <strong className="text-neutral-900">105 and counting acres</strong> across Kenya.
+                                    When pesticide drift threatened local colonies in 2025, Timothy quit his job to protect the bees full-time. The team pivoted to precision pollination, expanding from traditional log hives to <strong className="text-neutral-900">140+ modern hives</strong>, deploying <strong className="text-neutral-900">21 live IoT units</strong> (20 Apisense VitalSensors + 1 PLIP cellular station paired with 2 load-cell weight scales), and serving <strong className="text-neutral-900">105+ acres</strong> across Kenya.
                                 </p>
                             </div>
 
@@ -543,7 +624,7 @@ const Team = () => {
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
                                     <p className="text-lg font-bold text-neutral-900">21 IoT</p>
-                                    <p className="text-xs uppercase font-bold text-neutral-500">Live Stations</p>
+                                    <p className="text-xs uppercase font-bold text-neutral-500">Live Units</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
                                     <p className="text-lg font-bold text-amber-600">105+</p>
@@ -569,9 +650,9 @@ const Team = () => {
 
                     <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
                         {[
-                            { number: "140+", label: "Beehives", desc: "Scale Capacity" },
-                            { number: "1M+", label: "Bee Colonies", desc: "Population" },
-                            { number: "2,500+", label: "Trees", desc: "Restoration" },
+                            { number: "140+", label: "Beehives", desc: "Active Managed Colonies" },
+                            { number: "2.4M+", label: "Honey Bees Protected", desc: "Pollinator Population" },
+                            { number: "2,500+", label: "Trees", desc: "Panda Miti Restoration" },
                             { number: "105+", label: "Acres", desc: "Pollinated & Counting" },
                         ].map((stat, i) => (
                             <motion.div
@@ -625,6 +706,10 @@ const Team = () => {
                                             <img 
                                                 src={member.image} 
                                                 alt={`${member.name}, ${member.role} at BeeYield`} 
+                                                width={member.image === LOGO ? 500 : 1024}
+                                                height={member.image === LOGO ? 500 : 768}
+                                                loading="lazy"
+                                                decoding="async"
                                                 className={cn(
                                                     "w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105",
                                                     member.image === LOGO ? "opacity-10 p-12" : ""
@@ -718,6 +803,14 @@ const Team = () => {
                             </motion.div>
                         ))}
                     </div>
+                    <div className="mt-12 max-w-4xl mx-auto">
+                        <ExpertQuoteBlock
+                            quote="Every sensor model and pollination recommendation we ship is tested first inside our own Kibwezi hives alongside the beekeepers and growers who depend on healthy colonies."
+                            author="Timothy Nduva"
+                            role="Chief AI Officer, CEO & Co-Founder"
+                            organization="BeeYield"
+                        />
+                    </div>
                 </div>
             </section>
 
@@ -735,16 +828,26 @@ const Team = () => {
                         <div className="bg-[#FAFAF8] p-5 sm:p-8 rounded-2xl border border-neutral-200 shadow-sm">
                             <YouTubeEmbed title="About BeeYield" wrapperClassName="aspect-video rounded-2xl overflow-hidden shadow-sm mb-6" />
                             <h3 className="text-xl font-bold text-neutral-900 mb-2">Our Vision</h3>
-                            <p className="text-sm text-neutral-700 font-medium italic border-l-4 border-beeyield-green/40 pl-4 leading-relaxed">
-                                Building practical pollination and hive health infrastructure in Kenya.
-                            </p>
+                            <figure className="border-l-4 border-beeyield-green/40 pl-4">
+                                <blockquote className="text-sm text-neutral-700 font-medium italic leading-relaxed">
+                                    Building practical pollination and hive health infrastructure in Kenya.
+                                </blockquote>
+                                <figcaption className="mt-1.5 text-xs text-neutral-600">
+                                    <cite className="not-italic font-semibold text-neutral-800">BeeYield Leadership Team</cite>
+                                </figcaption>
+                            </figure>
                         </div>
                         <div className="bg-[#FAFAF8] p-5 sm:p-8 rounded-2xl border border-neutral-200 shadow-sm">
                             <YouTubeEmbed title="BeeYield Video" wrapperClassName="aspect-video rounded-2xl overflow-hidden shadow-sm mb-6" />
                             <h3 className="text-xl font-bold text-neutral-900 mb-2">Field Reality</h3>
-                            <p className="text-sm text-neutral-700 font-medium italic border-l-4 border-beeyield-green/40 pl-4 leading-relaxed">
-                                Active hive deployments across Makueni County.
-                            </p>
+                            <figure className="border-l-4 border-beeyield-green/40 pl-4">
+                                <blockquote className="text-sm text-neutral-700 font-medium italic leading-relaxed">
+                                    Active hive deployments across Makueni County.
+                                </blockquote>
+                                <figcaption className="mt-1.5 text-xs text-neutral-600">
+                                    <cite className="not-italic font-semibold text-neutral-800">Kibwezi Apiary Operations</cite>
+                                </figcaption>
+                            </figure>
                         </div>
                     </div>
                 </div>
@@ -787,6 +890,10 @@ const Team = () => {
                                             <img 
                                                 src={selectedMember.fieldImage && memberPhotoTab === "field" ? selectedMember.fieldImage : selectedMember.image} 
                                                 alt={`${selectedMember.name}, ${selectedMember.role}${memberPhotoTab === "field" ? " in BeeYield apiary protective suit" : " executive portrait"}`} 
+                                                width={selectedMember.image === LOGO && memberPhotoTab !== "field" ? 500 : 1024}
+                                                height={selectedMember.image === LOGO && memberPhotoTab !== "field" ? 500 : 768}
+                                                loading="lazy"
+                                                decoding="async"
                                                 className={cn(
                                                     "w-full h-full object-cover object-top transition-all duration-500",
                                                     selectedMember.image === LOGO ? "opacity-10 p-12" : ""
@@ -843,9 +950,14 @@ const Team = () => {
                                         <h4 className="text-base sm:text-lg font-bold text-beeyield-green mt-2">{selectedMember.role}</h4>
                                     </div>
 
-                                    <p className="text-sm sm:text-base text-neutral-700 leading-relaxed mb-6 italic border-l-4 border-beeyield-green/30 pl-4">
-                                        &ldquo;{selectedMember.description}&rdquo;
-                                    </p>
+                                    <figure className="mb-6 border-l-4 border-beeyield-green/30 pl-4">
+                                        <blockquote className="text-sm sm:text-base text-neutral-700 leading-relaxed italic">
+                                            &ldquo;{selectedMember.description}&rdquo;
+                                        </blockquote>
+                                        <figcaption className="mt-2 text-xs text-neutral-600">
+                                            <cite className="not-italic font-semibold text-neutral-900">{selectedMember.name}</cite>
+                                        </figcaption>
+                                    </figure>
                                     
                                     <div className="flex flex-wrap gap-2 mb-8">
                                         {selectedMember.achievements.map((ach: string, i: number) => (
@@ -871,6 +983,18 @@ const Team = () => {
                     </AnimatePresence>
                 </DialogContent>
             </Dialog>
+            <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
+                <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+                    <AuthoritativeSourcesStrip
+                        id="team-sources"
+                        sources={[
+                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+                            BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+                        ]}
+                    />
+                </div>
+            </section>
             <PageFaqSection faqs={PAGE_FAQS} />
         </BeeYieldPageShell>
     );

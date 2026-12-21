@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Cpu,
   MapPin,
+  MessageCircle,
   QrCode,
   Radio,
   Scale,
@@ -20,29 +21,41 @@ import {
 import { QuickLink as Link } from "@/components/QuickLink";
 import { Button } from "@/components/ui/button";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
-import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
+
+const BREADCRUMBS: SEOBreadcrumb[] = [
+  { name: "Home", path: "/" },
+  { name: "Technology", path: "/technology" },
+];
 
 const PAGE_FAQS: SEOFaqItem[] = [
   {
     question: "What technology does BeeYield use inside beehives?",
     answer:
-      "BeeYield deploys 20 Apisense VitalSensors (under our East Africa Global Field Partner agreement) alongside BeeYield's own PLIP cellular hive scale to measure brood temperature, humidity, sound, and weight 24/7.",
+      "BeeYield operates 21 live IoT units in Makueni: 20 Apisense VitalSensors (under our East Africa Global Field Partner agreement) alongside 1 BeeYield Pollination & Land Intelligence Platform (PLIP) cellular field station paired with 2 Intelligent Hives load-cell weight scales to measure brood temperature, humidity, sound, and weight 24/7.",
   },
   {
     question: "How does BeeYield's smartphone Bee Health AI work?",
     answer:
-      "Beekeepers upload a frame photo to BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound in BeeSound to screen for Varroa mites, brood stress, swarming, and queenlessness. All alerts are backed by physical inspection confirmation.",
+      "Beekeepers upload a frame photo to BeeVision v3.0 / BeeHealthAI + FrameSense v2 (3-pass 4.9 mm A. m. scutellata pipeline) or record 10 seconds of hive sound in BeeSound Edge Acoustics v5.0 (browser runtime v3.0) to screen for Varroa mites, brood stress, swarming, and queenlessness. All Tier 1 AI screening alerts are confirmed via Tier 2 COLOSS BEEBOOK physical inspections (such as a 300-bee alcohol/soap wash).",
   },
   {
     question: "What is Ceba AI?",
     answer:
-      "Ceba AI is BeeYield's apicultural copilot in English, Kiswahili, and Finnish. It combines your live hive sensors, local weather flight windows, and COLOSS BEEBOOK organic IPM guidelines into plain-language daily actions.",
+      "Ceba AI is BeeYield's apicultural copilot—available on the Web Dashboard in English, Kiswahili, and Finnish (EN/SW/FI) and on WhatsApp in English and Kiswahili (EN/SW). It combines your live hive sensors, local weather flight windows, and COLOSS BEEBOOK organic IPM guidelines into plain-language daily actions.",
   },
   {
     question: "What brood temperatures and nectar weight shifts do the sensors track?",
     answer:
-      "ApiSense VitalSensors monitor brood core temperature around 34 to 36 °C, relative humidity, air chemistry, and internal acoustics. The PLIP under-hive scale handles up to 150 kg at 0.1 kg precision with 25-hour Meikle weight detrending to verify nectar flow and swarm drops.",
+      "Apisense VitalSensors monitor brood core temperature around 34 to 36 °C, relative humidity, air chemistry, and internal acoustics. The Intelligent Hives under-hive load-cell scales paired with BeeYield's PLIP cellular station handle up to 150 kg at 0.1 kg precision with 25-hour Meikle weight detrending to verify nectar flow and swarm drops.",
   },
   {
     question: "Do BeeYield's off-grid sensors require farm Wi-Fi or mains electricity?",
@@ -52,7 +65,7 @@ const PAGE_FAQS: SEOFaqItem[] = [
   {
     question: "Can BeeYield sensors work inside traditional Kenyan log hives as well as Langstroth hives?",
     answer:
-      "Yes. Both ApiSense in-hive VitalSensors and BeeSound acoustic diagnostics are calibrated for East African honey bees (Apis mellifera scutellata) across modern Langstroth frames and traditional carved log hives.",
+      "Yes. Both Apisense in-hive VitalSensors and BeeSound Edge Acoustics v5.0 (browser runtime v3.0) are calibrated for East African honey bees (Apis mellifera scutellata) across modern Langstroth frames and traditional carved log hives.",
   },
   {
     question: "How do commercial crop growers verify pollination performance on the platform?",
@@ -72,33 +85,33 @@ const WORKFLOW_STEPS = [
     label: "Watch the Hives",
     title: "Small changes inside the hive, noticed early.",
     description:
-      "ApiSense in-hive sensors and our PLIP cellular hive scale listen to subtle shifts in brood temperature, humidity, sound, and weight day and night—paired with regular on-farm visits by our beekeepers.",
+      "Apisense in-hive sensors and our deployed Pollination & Land Intelligence Platform (PLIP) cellular station with paired Intelligent Hives load-cell scales listen to subtle shifts in brood temperature, humidity, sound, and weight day and night, paired with regular on-farm visits by our beekeepers.",
     chips: ["Live hive sensors", "Bloom tracking", "Field visits"],
     metricLabel: "Live Telemetry Uptime",
     metricValue: "99.9%",
-    subNote: "20 ApiSense units + 1 PLIP scale across Langstroth & log hives",
+    subNote: "21 live IoT units (20 Apisense VitalSensors + 1 PLIP station paired with 2 Intelligent Hives scales)",
   },
   {
     step: "02",
     label: "Spot Problems Early",
     title: "Catch stress, pests, and swarming before damage shows.",
     description:
-      "Snap a frame photo with BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound with BeeSound to spot Varroa mites, brood chill, swarming, or queen loss before they become visible.",
-    chips: ["BeeHealthAI v2.0", "FrameSense 4.9 mm", "BeeSound Audio AI"],
-    metricLabel: "Pollinator Safety Recall",
+      "Snap a frame photo with BeeVision v3.0 / BeeHealthAI + FrameSense v2 (3-pass 4.9 mm pipeline) or record 10 seconds of hive sound with BeeSound Edge Acoustics v5.0 (browser runtime v3.0) for Tier 1 screening of Varroa mites, brood chill, swarming, or queen loss before damage becomes visible.",
+    chips: ["BeeVision v3.0 / BeeHealthAI", "FrameSense v2 (4.9 mm 3-pass)", "BeeSound v5.0 (Web v3.0)"],
+    metricLabel: "Tier 1 Screening Recall",
     metricValue: ">=97%",
-    subNote: "Calibrated for African honey bees (Apis mellifera scutellata)",
+    subNote: "Internal screening recall target calibrated for A. m. scutellata (4.9 mm); always confirmed via Tier 2 COLOSS physical inspection",
   },
   {
     step: "03",
     label: "Know What to Do",
-    title: "Plain-language next steps in English & Kiswahili—not raw charts.",
+    title: "Plain-language next steps in English & Kiswahili, not raw charts.",
     description:
-      "Even the most accurate prediction is useless if a beekeeper doesn't know what to do with it. Ceba AI translates hive signals, local flight weather, and organic IPM rules into clear action steps in English, Kiswahili, or Finnish.",
-    chips: ["Plain-language steps", "EN & Kiswahili", "Organic IPM rules"],
+      "Even the most accurate screening alert is useless if a beekeeper doesn't know what to do with it. Ceba AI translates hive signals, local flight weather, and COLOSS BEEBOOK organic IPM rules into clear action steps on WhatsApp (English & Kiswahili) and Web (English, Kiswahili, or Finnish).",
+    chips: ["WhatsApp EN & SW", "Web EN / SW / FI", "COLOSS Organic IPM"],
     metricLabel: "Seasonal Loss Target",
     metricValue: "<10%",
-    subNote: "Built to beat Kenya's 27.2% average seasonal colony loss",
+    subNote: "Built to beat Kenya's 27.2% average seasonal colony loss (icipe 2023/24)",
   },
   {
     step: "04",
@@ -156,33 +169,40 @@ const Tools = () => {
     <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900 overflow-x-clip">
       <SEO
         title="Smart Hives, Bee Health AI & HoneyTrace"
-        description="Explore BeeYield tech: ApiSense in-hive sensors, PLIP hive scales, BeeHealthAI v2.0 photo & sound checks, Ceba AI (EN/SW/FI), and HoneyTrace QR."
-        keywords="BeeYield technology, ApiSense IoT Kenya, PLIP hive scale, BeeHealthAI v2.0, BeeVision, FrameSense, BeeSound acoustics, Ceba AI, HoneyTrace QR, smart beekeeping Africa"
+        description="BeeYield, your partner in pollination: 21 live IoT units (Apisense & PLIP), BeeVision v3.0, FrameSense v2, BeeSound v5.0, Ceba AI & HoneyTrace QR."
+        keywords="BeeYield technology, Apisense IoT Kenya, PLIP hive scale, Intelligent Hives, BeeVision v3.0, BeeHealthAI, FrameSense v2, BeeSound Edge Acoustics v5.0, Ceba AI, HoneyTrace QR"
         url="/technology"
-        breadcrumbs={[
-          { name: "Home", path: "/" },
-          { name: "Technology", path: "/technology" },
-        ]}
+        modifiedTime="2026-12-21"
+        breadcrumbs={BREADCRUMBS}
         faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
           name: "BeeYield Dashboard & Bee Health AI",
-          applicationCategory: "AgriculturalTechnologyApplication",
+          applicationCategory: "BusinessApplication",
           operatingSystem: "Web, iOS, Android",
-          description: "Connected beehive monitoring, BeeHealthAI v2.0 image screening, BeeSound acoustic diagnostics, 4-modality colony fusion, Ceba AI copilot, and HoneyTrace QR batch verification.",
+          description:
+            "Connected beehive monitoring (Apisense VitalSensor + BeeYield PLIP & Intelligent Hives scales), BeeVision v3.0 / BeeHealthAI + FrameSense v2 (4.9 mm 3-pass), BeeSound Edge Acoustics v5.0 (browser runtime v3.0), 4-modality colony fusion, Ceba AI copilot (Web EN/SW/FI; WhatsApp EN/SW), and HoneyTrace QR batch verification.",
           url: "https://www.beeyield.com/technology",
+          offers: {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "KES",
+            availability: "https://schema.org/InStock",
+            url: "https://www.beeyield.com/beeyield-dashboard",
+          },
           provider: {
             "@type": "Organization",
             name: "BeeYield",
-            url: "https://www.beeyield.com"
-          }
+            url: "https://www.beeyield.com",
+          },
         }}
       />
 
       {/* ═══ HERO: BEEYIELD TECHNOLOGY ═══ */}
-      <section className="relative overflow-hidden border-b border-neutral-200/80 bg-[#F9F7F2] pt-14 pb-20 md:pt-20 md:pb-24">
+      <section className="relative overflow-hidden border-b border-neutral-200/80 bg-[#F9F7F2] pt-10 pb-20 md:pt-14 md:pb-24">
         <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <Breadcrumbs items={BREADCRUMBS} className="mb-6" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Copy */}
             <div className="lg:col-span-7 space-y-6">
@@ -202,7 +222,7 @@ const Tools = () => {
               </p>
 
               <p data-aeo-summary="true" className="text-base text-neutral-600 leading-relaxed max-w-xl">
-                Our AI looks for small changes in the signals bees send so beekeepers catch problems before they become visible—then translates every alert into plain-language next steps in English and Kiswahili rather than raw charts.
+                Built by BeeYield, your partner in pollination: our AI looks for small changes in the signals bees send so beekeepers catch problems before they become visible, then translates every alert into plain-language next steps in English and Kiswahili rather than raw charts.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
@@ -266,7 +286,7 @@ const Tools = () => {
                   <div className="rounded-2xl bg-[#F9F7F2] p-3.5 border border-neutral-200/70">
                     <div className="flex items-center gap-1.5 text-xs text-neutral-500">
                       <Thermometer className="h-3.5 w-3.5 text-amber-600" />
-                      Brood core (ApiSense)
+                      Brood core (Apisense)
                     </div>
                     <p className="text-lg font-bold text-neutral-900 mt-1">35.1 °C</p>
                   </div>
@@ -307,7 +327,7 @@ const Tools = () => {
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
               Even the most accurate prediction is useless if the beekeeper doesn&apos;t understand
               what to do with it. BeeYield turns subtle bee signals into practical next steps in
-              English and Kiswahili—not raw charts.
+              English and Kiswahili, not raw charts.
             </p>
           </div>
 
@@ -673,22 +693,23 @@ const Tools = () => {
               Verified Field Hardware • Makueni County
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-              Our Deployed IoT Devices: ApiSense In-Hive &amp; PLIP
+              Our Deployed IoT Devices: Apisense In-Hive &amp; PLIP
             </h2>
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
-              Inspect each physical IoT device operating inside our Kenyan colonies and orchard
-              corridors: 20 biocompatible ApiSense VitalSensor in-hive units alongside our PLIP
-              in-land station, precision under-hive load-cell scale, and off-grid solar LTE gateway.
+              Inspect each physical IoT device operating across our 21 live units in Makueni: 20
+              biocompatible Apisense VitalSensor in-hive units alongside 1 deployed BeeYield
+              Pollination &amp; Land Intelligence Platform (PLIP) cellular field station paired with
+              2 Intelligent Hives load-cell weight scales and an off-grid solar LTE gateway.
             </p>
           </div>
 
-          {/* Group 1: ApiSense In-Hive IoT Photos */}
+          {/* Group 1: Apisense In-Hive IoT Photos */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 px-3 py-1 text-xs font-bold text-beeyield-green">
                   <Radio className="h-3.5 w-3.5" />
-                  ApiSense In-Hive IoT (Poland Partner)
+                  Apisense In-Hive IoT (Poland Partner)
                 </span>
                 <span className="text-xs font-semibold text-neutral-600">
                   20 Live In-Hive Units • Langstroth &amp; Kenyan Log Hives
@@ -701,16 +722,20 @@ const Tools = () => {
                 <div className="aspect-[16/10] bg-neutral-100 overflow-hidden">
                   <img
                     src="/images/story/apisense-bees-closeup-2.png"
-                    alt="ApiSense VitalSensor IoT device mounted inside a working Makueni honey bee colony"
+                    alt="Apisense VitalSensor IoT device mounted inside a working Makueni honey bee colony"
+                    width={461}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
                 <figcaption className="p-5 space-y-2 bg-white border-t border-neutral-200/80">
                   <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                    In-Hive Device 01 · ApiSense VitalSensor
+                    In-Hive Device 01 · Apisense VitalSensor
                   </span>
                   <h3 className="text-lg font-bold text-neutral-900">
-                    ApiSense VitalSensor Inside a Live Colony
+                    Apisense VitalSensor Inside a Live Colony
                   </h3>
                   <p className="text-sm text-neutral-600 leading-relaxed">
                     Biocompatible in-hive sensor mounted directly in the brood zone, monitoring
@@ -724,7 +749,11 @@ const Tools = () => {
                 <div className="aspect-[16/10] bg-neutral-100 overflow-hidden">
                   <img
                     src="/images/story/apisense-bees-cluster-1.png"
-                    alt="Honey bees clustering naturally across the biocompatible ApiSense in-hive sensor"
+                    alt="Honey bees clustering naturally across the biocompatible Apisense in-hive sensor"
+                    width={461}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -737,8 +766,10 @@ const Tools = () => {
                   </h3>
                   <p className="text-sm text-neutral-600 leading-relaxed">
                     Worker bees cluster directly across the sensor enclosure under 38 °C Makueni
-                    dryland heat, delivering up to 95% disease recognition and early heat-stress or
-                    pre-swarming alerts without opening the hive.
+                    dryland heat. Apisense VOC/acoustic models reported up to 95% disease
+                    recognition in laboratory validation (Stasiowska et al.,{" "}
+                    <em>Sensors</em> 2026; doi:10.3390/s26227162) alongside active Makueni 2026
+                    field trials as a Tier 1 screening aid.
                   </p>
                 </figcaption>
               </figure>
@@ -751,10 +782,10 @@ const Tools = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
                   <Scale className="h-3.5 w-3.5" />
-                  PLIP &amp; Intelligent Hives Hardware
+                  Deployed PLIP &amp; Intelligent Hives (Poland) Hardware
                 </span>
                 <span className="text-xs font-semibold text-neutral-600">
-                  In-Land Station • 150 kg Load-Cell Scale • Off-Grid Solar LTE
+                  1 PLIP Cellular Station • 2 Paired 150 kg Load-Cell Scales • Off-Grid Solar LTE
                 </span>
               </div>
             </div>
@@ -765,6 +796,10 @@ const Tools = () => {
                   <img
                     src="/images/beehub/queen-product-detail.png"
                     alt="PLIP In-Land Station rugged field hardware enclosure for semi-arid farms"
+                    width={1024}
+                    height={682}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -787,6 +822,10 @@ const Tools = () => {
                   <img
                     src="/images/pollination/hive-scale-loadcell.png"
                     alt="PLIP under-hive aluminium load-cell weight scale measuring hive mass"
+                    width={1024}
+                    height={461}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -809,6 +848,10 @@ const Tools = () => {
                   <img
                     src="/images/pollination/beeyield-apisense-gateway-field.png"
                     alt="Off-grid solar LTE apiary gateway with antenna deployed in Makueni drylands"
+                    width={461}
+                    height={1024}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -856,7 +899,10 @@ const Tools = () => {
                     <img
                       src="/images/tools/inspections-diagnostics.png"
                       alt="BeeYield Hive Inspections and Colony Diagnostics ledger showing 140+ verified colonies and FrameSense scan results"
+                      width={1024}
+                      height={464}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-56 sm:h-64 object-cover object-left-top"
                     />
                   </div>
@@ -866,12 +912,12 @@ const Tools = () => {
                     Colony Diagnostics Ledger
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
-                    Hive Inspections &amp; FrameSense Diagnostics
+                    Hive Inspections &amp; FrameSense v2 Diagnostics
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                     Track all 140+ verified colonies in one diagnostic ledger, logging Varroa mite
-                    loads, queen status, FrameSense scan verdicts, and flagged colonies requiring
-                    beekeeper review.
+                    loads, queen status, FrameSense v2 (3-pass 4.9 mm) scan verdicts, and flagged
+                    colonies requiring Tier 2 physical confirmation.
                   </p>
                 </div>
               </div>
@@ -893,22 +939,26 @@ const Tools = () => {
                     <img
                       src="/images/tools/beevision-cv-lab.jpg"
                       alt="BeeVision CV Lab interface for Varroa mites, DWV, brood frame scanning, and entrance video tracking"
+                      width={1024}
+                      height={700}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-56 sm:h-64 object-cover object-left-top"
                     />
                   </div>
                 </div>
                 <div className="p-6">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                    Computer Vision Lab
+                    Computer Vision Lab · BeeVision v3.0 / BeeHealthAI
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
-                    Image Analysis (Frame &amp; Entrance AI)
+                    Image Analysis (FrameSense v2 &amp; Entrance AI)
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                    Upload bee, entrance, or brood frame photos for Varroa mite and
-                    Deformed Wing Virus screening, single-bee health classification, and entrance video
-                    foraging traffic tracking.
+                    Upload bee, entrance, or brood frame photos for BeeVision v3.0 / BeeHealthAI +
+                    FrameSense v2 (3-pass 4.9 mm <em>A. m. scutellata</em>) Tier 1 screening of
+                    Varroa mites, Deformed Wing Virus, brood pattern gaps, and entrance foraging
+                    traffic.
                   </p>
                 </div>
               </div>
@@ -930,29 +980,40 @@ const Tools = () => {
                     <img
                       src="/images/tools/ceba-ai.png"
                       alt="Ceba AI interface answering live hive activity, harvest batches, weather, and IoT sensor intelligence queries"
+                      width={1024}
+                      height={327}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-56 sm:h-64 object-cover object-left-top"
                     />
                   </div>
                 </div>
                 <div className="p-6">
                   <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
-                    AI-Supported Recommendations
+                    AI-Supported Recommendations · Web (EN/SW/FI) &amp; WhatsApp (EN/SW)
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">Ceba AI Copilot</h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                     Grounded directly in each user&apos;s live hive telemetry, harvest batches,
-                    10-minute weather flight windows, and 25-disease IPM protocols, with full
-                    conversation history and per-user isolation.
+                    10-minute weather flight windows, and COLOSS organic IPM protocols, available on
+                    the Web Dashboard (EN/SW/FI) and directly inside WhatsApp (EN/SW) with voice
+                    notes, comb photo checks, and 12h/2h orchard spray warnings.
                   </p>
                 </div>
               </div>
-              <div className="px-6 pb-6">
+              <div className="px-6 pb-6 flex flex-wrap items-center gap-4">
+                <Link
+                  to="/whatsapp"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-sm font-semibold text-beeyield-green hover:bg-emerald-100 transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Use Ceba AI on WhatsApp <ArrowRight className="h-4 w-4" />
+                </Link>
                 <Link
                   to="/beeyield-dashboard"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-700 hover:text-beeyield-green"
                 >
-                  Launch Ceba AI <ArrowRight className="h-4 w-4" />
+                  Launch Web Copilot <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
@@ -965,14 +1026,17 @@ const Tools = () => {
                     <img
                       src="/images/tools/acoustic-audit.png"
                       alt="BeeYield Acoustic Audit on-device bee-sound disease detection tool calibrated for East African honey bees"
+                      width={1024}
+                      height={599}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-56 sm:h-64 object-cover object-left-top"
                     />
                   </div>
                 </div>
                 <div className="p-6">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                    On-Device Audio Diagnostics
+                    BeeSound Edge Acoustics v5.0 (Browser Runtime v3.0)
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
                     Sound Analysis (On-Device Audio)
@@ -997,14 +1061,14 @@ const Tools = () => {
 
           {/* ── Connected Hardware, Provenance & Agronomy (4-Card Strip) ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* ApiSense In-Hive IoT */}
+            {/* Apisense In-Hive IoT */}
             <div className="rounded-3xl border border-neutral-200 bg-white p-5 flex flex-col justify-between shadow-sm">
               <div>
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-neutral-900 mb-4">
                   <div className="flex items-center justify-between text-[11px] text-beeyield-green font-semibold">
                     <span className="inline-flex items-center gap-1">
                       <Radio className="h-3.5 w-3.5" />
-                      ApiSense
+                      Apisense
                     </span>
                     <span>20 Live</span>
                   </div>
@@ -1019,7 +1083,7 @@ const Tools = () => {
                     </div>
                   </div>
                 </div>
-                <h3 className="text-base font-bold text-neutral-900">ApiSense In-Hive IoT</h3>
+                <h3 className="text-base font-bold text-neutral-900">Apisense In-Hive IoT</h3>
                 <p className="text-xs text-neutral-600 mt-1.5 leading-relaxed">
                   Brood thermometry, humidity, and hive-air chemistry inside both Langstroth and
                   traditional carved Kenyan log hives.
@@ -1033,16 +1097,16 @@ const Tools = () => {
               </Link>
             </div>
 
-            {/* PLIP Prototype */}
+            {/* Deployed PLIP & Intelligent Hives Scales */}
             <div className="rounded-3xl border border-neutral-200 bg-white p-5 flex flex-col justify-between shadow-sm">
               <div>
                 <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200 p-3.5 mb-4">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-700">
                     <span className="inline-flex items-center gap-1">
                       <Scale className="h-3.5 w-3.5 text-amber-600" />
-                      PLIP Scale
+                      Deployed PLIP
                     </span>
-                    <span className="text-beeyield-green">IP66 Solar</span>
+                    <span className="text-beeyield-green">1 Unit + 2 Scales</span>
                   </div>
                   <div className="mt-2.5 flex items-baseline justify-between">
                     <p className="text-xl font-bold text-neutral-900">42.6 kg</p>
@@ -1051,10 +1115,13 @@ const Tools = () => {
                     </span>
                   </div>
                 </div>
-                <h3 className="text-base font-bold text-neutral-900">PLIP Prototype</h3>
+                <h3 className="text-base font-bold text-neutral-900">
+                  Deployed PLIP &amp; Intelligent Hives Scales
+                </h3>
                 <p className="text-xs text-neutral-600 mt-1.5 leading-relaxed">
-                  150 kg IP66 aluminium cellular hive scale with 0.1 kg precision and 25h Meikle
-                  detrending for nectar flow &amp; swarm alerts.
+                  1 deployed BeeYield PLIP cellular field station paired with 2 Intelligent Hives
+                  (Poland) 150 kg IP66 aluminium load-cell scales (0.1 kg precision, 25h Meikle
+                  detrending).
                 </p>
               </div>
               <Link
@@ -1203,6 +1270,144 @@ const Tools = () => {
               </Button>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ═══ DIAGNOSTIC TOOLS COMPARISON & AUTHORITATIVE CITATIONS ═══ */}
+      <section className="py-16 sm:py-20 bg-[#FAFAF8] border-t border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <ComparisonTable
+            id="diagnostic-tools-comparison"
+            caption="BeeYield Diagnostic Tools: Side-by-Side Comparison"
+            subtext="How BeeVision v3.0 + FrameSense v2, BeeSound Edge Acoustics v5.0, Apisense IoT, and Deployed PLIP + Intelligent Hives Scales work together across colony health and pollination management."
+            columns={["Diagnostic Tool", "Primary Input", "Key Signals Detected", "Ideal Field Use"]}
+            rows={[
+              {
+                feature: "BeeVision v3.0 / BeeHealthAI + FrameSense v2",
+                values: [
+                  "Smartphone brood frame and entrance photos (3-pass 4.9 mm A. m. scutellata pipeline)",
+                  "Varroa mites, Deformed Wing Virus indicators, brood pattern gaps, and natural 4.9 mm worker cell sizing",
+                  "Tier 1 apiary screening during routine inspections; flagged hives confirmed via COLOSS physical checks",
+                ],
+              },
+              {
+                feature: "BeeSound Edge Acoustics v5.0 (Browser v3.0)",
+                values: [
+                  "10 to 30 second entrance or brood audio clip recorded on-device",
+                  "Swarm preparation piping, queenlessness shifts, robbing agitation, and thermal stress harmonics",
+                  "Fast non-invasive Tier 1 acoustic screening across Langstroth and carved Kenyan log hives",
+                ],
+              },
+              {
+                feature: "Apisense IoT (20 Live VitalSensors)",
+                values: [
+                  "Biocompatible in-hive VitalSensor mounted between brood frames",
+                  "Continuous brood core temperature (34 to 36 °C), humidity, VOC/CO2/NOx air chemistry, and acoustics",
+                  "24/7 early Tier 1 risk warning (lab validation: Stasiowska et al., Sensors 2026) across 20 live Makueni hives",
+                ],
+              },
+              {
+                feature: "Deployed PLIP Station & Intelligent Hives Scales",
+                values: [
+                  "1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives 150 kg IP66 load-cell scales",
+                  "0.1 kg hive mass trends, 25-hour Meikle nectar-flow detrending, swarm weight drops, and ambient weather",
+                  "Off-grid commercial orchards tracking daily nectar flow, 50/50 surplus, and pollination readiness",
+                ],
+              },
+            ]}
+          />
+
+          {/* East African A. m. scutellata 4.9 mm Calibration Note */}
+          <div className="rounded-3xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-xs space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              East African Subspecies Calibration · Apis mellifera scutellata
+            </div>
+            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
+              Why BeeYield Calibrates to 4.9 mm Cells &amp; Tropical Field Behavior
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-neutral-600 leading-relaxed">
+              <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200/80 p-4 space-y-1.5">
+                <p className="font-bold text-neutral-900">4.9 mm Natural Worker Cell Size</p>
+                <p>
+                  FrameSense v2&apos;s 3-pass vision pipeline is calibrated to native{" "}
+                  <em>A. m. scutellata</em> 4.9 mm worker brood cells rather than 5.4 mm European
+                  foundation, preventing miscounted brood area and false spotty-brood alerts.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200/80 p-4 space-y-1.5">
+                <p className="font-bold text-neutral-900">Shorter Post-Capping &amp; Hygienic Uncapping</p>
+                <p>
+                  Shorter pupal capping (~11.5 to 12 days) and strong grooming/uncapping confer
+                  partial <em>Varroa</em> tolerance, so multi-modal corroboration prevents
+                  unnecessary miticide use or premature requeening.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200/80 p-4 space-y-1.5">
+                <p className="font-bold text-neutral-900">Dry-Season Absconding vs Swarming</p>
+                <p>
+                  PLIP 25-hour Meikle weight detrending and BeeSound Edge Acoustics v5.0 separate
+                  dearth- or predator-driven absconding (<em>Dorylus</em> ants, heat stress) from
+                  reproductive swarming.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* COLOSS BEEBOOK Diagnostic Ladder */}
+          <ComparisonTable
+            id="coloss-diagnostic-ladder"
+            caption="COLOSS BEEBOOK Diagnostic Ladder: Tier 1 AI Screening vs Tier 2 Confirmation"
+            subtext="BeeYield AI tools operate strictly as Tier 1 non-invasive screening aids and never replace Tier 2 COLOSS BEEBOOK confirmatory field or laboratory protocols."
+            columns={["Diagnostic Tier", "BeeYield Tools / Protocol", "What It Measures", "Decision Boundary"]}
+            rows={[
+              {
+                feature: "Tier 1 · Non-Invasive AI Screening",
+                values: [
+                  "Apisense VitalSensor (VOC/thermal), BeeVision v3.0 / FrameSense v2, BeeSound Edge Acoustics v5.0 (Web v3.0)",
+                  "Early VOC anomalies, brood temperature/humidity drift, frame photo indicators, and acoustic stress harmonics",
+                  "Triggers prioritized inspection alerts (Stasiowska et al., Sensors 2026 lab validation + Makueni 2026 field trials); never initiates chemical treatment or hive destruction alone",
+                ],
+              },
+              {
+                feature: "Tier 2 · COLOSS Field Confirmation",
+                values: [
+                  "COLOSS BEEBOOK 300-bee alcohol/soap wash, matchstick ropiness test, brood comb inspection, optical refractometer",
+                  "Quantitative phoretic Varroa percentage (>3% action threshold), AFB/EFB clinical signs, and honey moisture (<18% internal Grade A; ≤20.0% KS EAS 36:2020)",
+                  "Confirms threshold-based organic IPM (oxalic/formic acid or thymol outside active supers) or quarantine",
+                ],
+              },
+              {
+                feature: "Tier 2 · Accredited Lab Verification",
+                values: [
+                  "Veterinary microbiology/PCR (AFB, EFB, Nosema, viral loads) and EA-IRMS / NMR honey authenticity assays",
+                  "Definitive pathogen identification and botanical/geographic authenticity verification",
+                  "Mandatory before statutory AFB destruction notices or export laboratory certification",
+                ],
+              },
+            ]}
+          />
+
+          <ExpertQuoteBlock
+            quote="Standardized honey bee monitoring combines repeatable visual inspections, quantitative mite assessments, and continuous environmental records so beekeepers can compare colony health across seasons and act before losses cascade."
+            author="COLOSS Honey Bee Research Association"
+            role="Global Colony Health Monitoring Standards"
+            organization="COLOSS BEEBOOK Protocols"
+            sourceUrl="https://coloss.org/"
+            sourceLabel="COLOSS Standards"
+          />
+
+          <AuthoritativeSourcesStrip
+            id="tools-authoritative-sources"
+            heading="Scientific Standards Behind BeeYield Technology"
+            subheading="Public research institutions guiding our acoustic, computer vision, in-hive telemetry, and pollination field protocols."
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+            ]}
+          />
         </div>
       </section>
 

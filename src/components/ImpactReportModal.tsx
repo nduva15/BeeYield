@@ -156,7 +156,9 @@ export const ImpactReportModal = ({
                 Get the BeeYield {isEsg ? "ESG Report" : "Impact Report"}
               </DialogTitle>
               <DialogDescription className="text-sm text-neutral-600 leading-relaxed">
-                Enter your email to receive the complete 7-page 2020–2026 Impact Report covering our 3 problem categories, 5-pillar technology stack (PLIP, In-Hive, Diseases, Edge Sound Analysis &amp; Ceba AI), HoneyTrace QR quality &amp; 50/50 ethics, farmers &amp; pollination in Makueni, field media, Project Panda Miti, and 23 live IoT devices.
+                {isEsg
+                  ? "Enter your email to receive the complete 2026 ESG Report covering our environmental stewardship (Project Panda Miti's 2,500+ dryland bee-forage trees toward 45,000), social impact with Makueni smallholder beekeepers, 50/50 ethical harvest governance, 100% synthetic-miticide-free organic IPM, HoneyTrace QR traceability (843.0 kg across 423 batches), and 21 live IoT units (20 Apisense VitalSensors + 1 BeeYield PLIP cellular station paired with 2 Intelligent Hives load-cell weight scales)."
+                  : "Enter your email to receive the complete 2020–2026 Impact Report covering our 3 problem categories, 5-pillar technology stack (Pollination & Land Intelligence Platform (PLIP), In-Hive sensing, Colony Health diagnostics, Edge Sound Analysis & Ceba AI), HoneyTrace QR quality & 50/50 ethics, farmers & pollination across 105+ acres in Makueni, Project Panda Miti, and 21 live IoT units (20 Apisense VitalSensors + 1 BeeYield PLIP cellular station paired with 2 Intelligent Hives load-cell weight scales)."}
               </DialogDescription>
             </DialogHeader>
 

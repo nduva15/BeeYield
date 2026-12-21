@@ -6,12 +6,12 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
-/* ── How the PLIP device works (plain-language steps) ─────────────────── */
+/* ── How the PLIP field station & paired hive scale work ─────────────────── */
 const HOW_STEPS = [
     {
         icon: Scale,
         title: "1. Sits under the hive",
-        body: "The PLIP device is an electronic hive scale. The hive rests on its aluminium frame, so every change in weight (nectar coming in, honey harvested, a swarm leaving) is recorded to 0.1 kg.",
+        body: "Under-hive load-cell scale hardware from our partner Intelligent Hives integrates directly with the BeeYield Pollination & Land Intelligence Platform (PLIP). The hive rests on its aluminium frame so every weight shift (nectar inflow, harvest, swarming) is recorded to 0.1 kg.",
     },
     {
         icon: Thermometer,
@@ -43,7 +43,7 @@ const SPEC_GROUPS: SpecGroup[] = [
         title: "Device & Measurement",
         icon: Scale,
         rows: [
-            ["Device type", "Electronic hive scale with integrated IoT data"],
+            ["Device type", "Intelligent Hives electronic hive scale hardware integrated with BeeYield PLIP cellular telemetry & cloud"],
             ["Weight", "Up to 150 kg · 0.1 kg resolution · accuracy ±1 to 5 %"],
             ["Scale TCO", "0.1 % F.S / 10 °C"],
             ["Temperature sensor", "-50 °C to +120 °C (±0.1 °C)"],
@@ -126,16 +126,24 @@ export const PlipDeviceSpecsSection = () => {
                 {/* Header */}
                 <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16">
                     <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 sm:mb-6 px-5 py-2 font-semibold text-xs rounded-full">
-                        BeeYield PLIP Device
+                        BeeYield PLIP &amp; Intelligent Hives Scale Hardware
                     </Badge>
                     <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-4 sm:mb-6">
-                        How the <span className="text-beeyield-green">PLIP device</span> works
+                        How the <span className="text-beeyield-green">PLIP field station</span> works
                     </h2>
                     <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-                        The BeeYield PLIP device is a smart electronic hive scale with its own cellular connection.
-                        It weighs the hive, listens to the colony, tracks temperature and humidity, and reports
-                        everything to the <strong className="text-neutral-900">BeeYield Dashboard</strong>, so you know
-                        what is happening in every hive without opening it.
+                        BeeYield&apos;s <strong className="text-neutral-900">Pollination &amp; Land Intelligence Platform (PLIP)</strong> software
+                        and cellular field station pair with under-hive load-cell scale hardware from our hardware partner{" "}
+                        <a
+                            href="https://intelligenthives.eu/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-beeyield-green hover:underline"
+                        >
+                            Intelligent Hives
+                        </a>{" "}
+                        to weigh colonies, monitor acoustics, temperature, and humidity, and stream everything to the{" "}
+                        <strong className="text-neutral-900">BeeYield Cloud &amp; Dashboard</strong> without opening the hive.
                     </p>
                 </div>
 

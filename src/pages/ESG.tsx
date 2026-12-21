@@ -27,11 +27,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import type { ImpactLiveStats } from "@/lib/impact-report";
 import beeyieldService from "@/services/beeyieldService";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+} from "@/components/seo/AuthoritativeCitations";
 
 const ESG_IMAGES = {
   deployedHive2: "/images/story/deployed-hive-antenna-2.png",
@@ -85,19 +90,19 @@ const PAGE_FAQS = [
       "Under the 50/50 Ethical Harvest Rule, BeeYield harvests only half of the honey from a colony and leaves the other 50% inside the hive so African honey bees stay nourished and resilient through dry seasons.",
   },
   {
-    question: "How do BeeYield's native forage trees support carbon removal and ESG reporting?",
+    question: "How do BeeYield's forage trees support carbon removal and ESG reporting?",
     answer:
-      "Through Project Panda Miti, BeeYield has established 2,500+ drought-hardy native trees toward a 45,000-tree goal in Kibwezi and Makueni County, sequestering an estimated 3.0 tons of CO2 per year, cooling apiary microclimates by up to 6 °C, and supplying overlapping bee forage.",
+      "Through Project Panda Miti, BeeYield has established 2,500+ indigenous and drought-adapted dryland trees toward a 45,000-tree goal in Kibwezi and Makueni County, sequestering an estimated ~3.0 tonnes CO2/year (~1.2 kg CO2/tree/yr conservative Year 1–3 sapling rate, scaling with canopy maturity), cooling apiary microclimates by up to 6 °C, and supplying overlapping bee forage.",
   },
   {
     question: "How is BeeYield governed and what is its women leadership share?",
     answer:
-      "BeeYield was founded in Kibwezi by siblings Timothy, Agatha, and Carole Nduva, with 66% women founding leadership across technology systems, finance, operations, and partner farmer networks.",
+      "BeeYield was founded in Kibwezi by siblings Timothy Nduva, Agatha Ndinda, and Carole Mumbe, with 66% women founding leadership across technology systems, finance, operations, and partner farmer networks.",
   },
   {
     question: "Does BeeYield use harsh synthetic chemicals inside its apiaries?",
     answer:
-      "No. BeeYield maintains a 100% chemical-free apiary standard across its managed colonies, pairing non-invasive sensor diagnostics with raised predator guards and natural shade corridors.",
+      "No. BeeYield maintains a 100% synthetic-miticide-free (organic IPM only) apiary standard across its managed colonies, pairing non-invasive sensor diagnostics with raised predator guards, natural shade corridors, and organic treatments strictly outside honey flow.",
   },
   {
     question: "How are BeeYield's remote field sensors powered?",
@@ -126,9 +131,9 @@ const ESG = () => {
   const impactStats = [
     {
       value: "21",
-      label: "Live Partner IoT Devices",
+      label: "Live Partner IoT Units",
       icon: Radio,
-      description: "20 Apisense + 1 PLIP",
+      description: "20 Apisense + 1 PLIP (w/ 2 paired scales)",
     },
     {
       value: hiveCount,
@@ -140,7 +145,7 @@ const ESG = () => {
       value: "105+",
       label: "Acres Pollinated",
       icon: MapPin,
-      description: "9 to 18% observed mango yield lift",
+      description: "9 to 18% observed partner-farm lift",
     },
     {
       value: "2,500+",
@@ -149,16 +154,16 @@ const ESG = () => {
       description: "Toward our 45,000 Panda Miti goal",
     },
     {
-      value: "3.0 t/yr",
+      value: "~3.0 t/yr",
       label: "Carbon Offset",
       icon: TreePine,
-      description: "Estimated CO₂ sequestered annually",
+      description: "Sapling estimate (~1.2 kg CO₂/tree/yr)",
     },
     {
       value: "2.4M+",
       label: "Bees Protected",
       icon: Heart,
-      description: "100% chemical-free apiary baseline",
+      description: "100% synthetic-miticide-free (organic IPM)",
     },
   ];
 
@@ -228,9 +233,9 @@ const ESG = () => {
       pillar: "Environmental",
       title: "Climate Action",
       description:
-        "Through Project Panda Miti, chemical-free apiaries, and our 50/50 ethical harvest rule (which leaves half of all honey inside the hive), we sequester carbon, cool overheated apiaries, and keep colonies resilient during extreme dry spells.",
+        "Through Project Panda Miti, synthetic-miticide-free organic IPM apiaries, and our 50/50 ethical harvest rule (which leaves half of all honey inside the hive), we sequester carbon, cool overheated apiaries, and keep colonies resilient during extreme dry spells.",
       verified2026:
-        "3.0 tons of CO₂ sequestered per year alongside 2,500+ native trees that cool hive microclimates by up to 6 °C.",
+        "~3.0 tonnes of CO₂/yr estimated sapling sequestration (~1.2 kg CO₂/tree/yr, scaling with maturity) alongside 2,500+ dryland trees that cool hive microclimates by up to 6 °C.",
       futureCommitment:
         "Scale annual carbon sequestration and canopy cooling across 45,000+ mature trees in Makueni County.",
       icon: Globe,
@@ -240,8 +245,8 @@ const ESG = () => {
       pillar: "Environmental",
       title: "Life on Land",
       description:
-        "Kenya loses 27.2% of managed honey bee colonies in a single active season. We counter colony collapse with non-invasive Image AI and thermal diagnostics, zero-chemical predator shields, and year-round native floral pastures.",
-      verified2026: `${hiveCount} managed hives protecting 2.4M+ honey bees with 0% honey-badger loss over five years and a 100% chemical-free habitat standard.`,
+        "Kenya loses 27.2% of managed honey bee colonies in a single active season (icipe, 2023/24). We counter colony collapse with non-invasive Image AI and thermal diagnostics, zero-chemical predator shields, and year-round dryland floral pastures.",
+      verified2026: `${hiveCount} managed hives protecting 2.4M+ honey bees with 0% honey-badger loss over five years and a 100% synthetic-miticide-free (organic IPM) habitat standard.`,
       futureCommitment:
         "Monitor and safeguard 10,000+ colonies while protecting surrounding wild pollinator habitats.",
       icon: TreePine,
@@ -264,15 +269,29 @@ const ESG = () => {
     <BeeYieldPageShell className="bg-white overflow-x-clip">
       <SEO
         title="2026 ESG Report & UN SDG Commitments"
-        description="Verified Makueni field data behind every ESG claim: 140+ hives, 21 live IoT devices, 105+ pollinated acres, 2,500+ native trees, and 50/50 honey rule."
+        description="BeeYield, your partner in pollination: verified Makueni ESG data with 140+ hives, 21 IoT units, 105+ acres, 2,500+ trees, and 50/50 honey rule."
         keywords="BeeYield ESG report, UN SDGs Kenya agriculture, pollinator conservation ESG, 50/50 honey rule, Project Panda Miti carbon sequestration"
         url="/esg"
+        modifiedTime="2026-12-21"
         image="/images/story/apisense-bees-cluster-2.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "ESG & Commitments", path: "/esg" },
         ]}
         faqs={PAGE_FAQS}
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "Report",
+          "name": "BeeYield 2026 Environmental, Social & Governance (ESG) Report",
+          "description": "Field-verified 2026 ESG ledger aligned with 8 UN Sustainable Development Goals across Kibwezi and Makueni County, Kenya: 140+ active hives, 21 live IoT units, 105+ pollinated acres, 843.0 kg HoneyTrace raw honey, and 2,500+ Panda Miti trees.",
+          "url": "https://www.beeyield.com/esg",
+          "dateModified": "2026-12-21",
+          "publisher": {
+            "@type": "Organization",
+            "name": "BeeYield",
+            "url": "https://www.beeyield.com"
+          }
+        }}
       />
 
       {/* ═══ HERO ═══ */}
@@ -280,6 +299,13 @@ const ESG = () => {
         <StoryHeroBackground />
 
         <div className="container relative z-10 mx-auto px-4">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "ESG & Commitments", path: "/esg" },
+            ]}
+            className="mb-6 max-w-4xl mx-auto justify-center"
+          />
           <div className="mx-auto max-w-4xl text-center">
             <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-bold text-xs uppercase tracking-wider">
               <Globe className="w-3.5 h-3.5 mr-2" />
@@ -391,7 +417,10 @@ const ESG = () => {
                   <img
                     src={ESG_IMAGES.hangingLogHives}
                     alt="Traditional log hives hanging in acacia shade at our Kibwezi apiary in Makueni County"
+                    width={770}
+                    height={1024}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover object-[center_40%] group-hover:scale-105 transition-transform duration-700"
                   />
                 </div>
@@ -409,7 +438,10 @@ const ESG = () => {
                     <img
                       src={ESG_IMAGES.mangoFarm}
                       alt="BeeYield partner mango and citrus farm in Makueni County, Kenya"
+                      width={1024}
+                      height={461}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     />
                   </div>
@@ -421,7 +453,10 @@ const ESG = () => {
                   <img
                     src={ESG_IMAGES.mangoBloom}
                     alt="Mango tree in full bloom during pollination season in Makueni County"
+                    width={461}
+                    height={1024}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -434,12 +469,12 @@ const ESG = () => {
                   Smallholder Prosperity &amp; Women-Led Innovation
                 </h2>
                 <p className="text-base text-neutral-600 font-normal leading-relaxed">
-                  BeeYield was founded in Kibwezi by siblings Timothy, Agatha,
-                  and Carole Nduva with 66% women founding leadership. We have
+                  BeeYield was founded in Kibwezi by siblings Timothy Nduva, Agatha Ndinda,
+                  and Carole Mumbe with 66% women founding leadership. We have
                   trained more than 50 local smallholder farmers and youth
-                  beekeepers, helping mango, citrus, sunflower, bean, maize, and
-                  vegetable growers across Makueni County achieve 9 to 18% observed
-                  yield gains through our frames-per-acre pollination model.
+                  beekeepers, helping mango, citrus, sunflower, bean, vegetable,
+                  and maize-intercrop growers across Makueni County record 9 to 18% observed
+                  yield lifts (observational partner-farm records) through our frames-per-acre pollination model.
                 </p>
                 <div className="grid grid-cols-3 gap-4 pt-5 border-t border-neutral-200">
                   <div>
@@ -481,9 +516,9 @@ const ESG = () => {
                 </h2>
                 <p className="text-base text-neutral-600 font-normal leading-relaxed">
                   Through our official partnerships with Apisense and
-                  Intelligent Hives (Poland), 21 live partner IoT devices (20
-                  Apisense in-hive IoT devices, 1 in-land PLIP station, and 2
-                  under-hive weight scales) stream over 2,000 daily readings into
+                  Intelligent Hives (Poland), 21 live IoT units (20 Apisense
+                  VitalSensors + 1 BeeYield PLIP cellular station paired with 2
+                  Intelligent Hives load-cell weight scales) stream over 2,000 daily readings into
                   Ceba AI and the BeeYield Dashboard. Every honey harvest
                   follows our strict 50/50 rule, leaving half of the honey
                   inside the hive so colonies stay strong through dry seasons.
@@ -491,10 +526,10 @@ const ESG = () => {
                 <div className="grid grid-cols-2 gap-6 pt-5 border-t border-neutral-200">
                   <div>
                     <span className="text-3xl font-bold text-neutral-900">
-                      23
+                      21
                     </span>
                     <p className="text-xs font-bold text-neutral-600 mt-1">
-                      Live Partner IoT Devices
+                      Live IoT Units (20 Apisense + 1 PLIP)
                     </p>
                   </div>
                   <div>
@@ -512,7 +547,10 @@ const ESG = () => {
                   <img
                     src={ESG_IMAGES.apisenseCluster2}
                     alt="Apisense in-hive IoT sensor surrounded by African worker bees inside a hive"
+                    width={461}
+                    height={1024}
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -763,7 +801,7 @@ const ESG = () => {
                 <div>
                   <p className="text-4xl font-bold text-beeyield-green">100%</p>
                   <p className="text-sm font-bold text-neutral-700 mt-1">
-                    Chemical-Free Apiary Standard
+                    Synthetic-Miticide-Free (Organic IPM)
                   </p>
                 </div>
               </div>
@@ -774,29 +812,38 @@ const ESG = () => {
                 <img
                   src={ESG_IMAGES.deployedHive2}
                   alt="BeeYield partner IoT sensor antenna fitted on a wooden beehive in Kibwezi"
+                  width={461}
+                  height={1024}
                   loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>
               <figcaption className="p-6 sm:p-8 bg-[#FAFAF8] border-t border-neutral-200">
                 <Quote className="w-7 h-7 text-beeyield-green mb-3" />
-                <p className="text-base sm:text-lg font-normal text-neutral-900 leading-relaxed mb-4">
-                  &ldquo;Through precision pollination, we harvest pure honey
-                  while building measurable local food abundance backed by real
-                  field data.&rdquo;
-                </p>
+                <blockquote className="text-base sm:text-lg font-normal text-neutral-900 leading-relaxed mb-4">
+                  <p>
+                    &ldquo;Through precision pollination, we harvest pure honey
+                    while building measurable local food abundance backed by real
+                    field data.&rdquo;
+                  </p>
+                </blockquote>
                 <div className="flex items-center gap-3">
                   <img
                     src={TIMOTHY_PHOTO}
-                    alt="Timothy Nduva, Founder and CEO of BeeYield"
+                    alt="Timothy Nduva, Chief AI Officer, CEO and Co-Founder of BeeYield"
+                    width={1024}
+                    height={768}
+                    loading="lazy"
+                    decoding="async"
                     className="w-11 h-11 rounded-full object-cover border-2 border-beeyield-green shadow-sm shrink-0"
                   />
                   <div>
-                    <p className="text-sm font-bold text-neutral-900">
+                    <cite className="not-italic block text-sm font-bold text-neutral-900">
                       Timothy Nduva
-                    </p>
+                    </cite>
                     <p className="text-xs text-beeyield-green font-bold">
-                      Founder &amp; CEO, BeeYield
+                      Chief AI Officer, CEO &amp; Co-Founder, BeeYield
                     </p>
                   </div>
                 </div>
@@ -841,6 +888,19 @@ const ESG = () => {
               </Button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <AuthoritativeSourcesStrip
+            id="esg-sources"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+            ]}
+          />
         </div>
       </section>
 

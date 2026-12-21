@@ -1,5 +1,5 @@
 import { QuickLink as Link } from "./QuickLink";
-import { MessageSquare, Phone, MapPin } from "lucide-react";
+import { Mail, MessageCircle, Phone, MapPin } from "lucide-react";
 import Logo from "@/assets/Logo.png";
 import { Newsletter } from "@/components/Newsletter";
 
@@ -16,25 +16,90 @@ const LinkedinIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
 );
 
+const POLLINATION_LINKS = [
+  { label: "Request Pollination", to: "/pollination-request" },
+  { label: "Precision Pollination", to: "/precision-pollination" },
+  { label: "In-Land Platform (PLIP)", to: "/in-land-pollination" },
+  { label: "Crops We Pollinate", to: "/crops-we-pollinate" },
+  { label: "Colony Health", to: "/diseases" },
+];
+
+const HONEY_TECH_LINKS = [
+  { label: "Raw Honey", to: "/honey" },
+  { label: "Shop Raw Honey", to: "/shop" },
+  { label: "HoneyTrace QR", to: "/traceability" },
+  { label: "Technology", to: "/technology" },
+  { label: "Ceba AI WhatsApp", to: "/whatsapp" },
+];
+
+const IMPACT_COMPANY_LINKS = [
+  { label: "Our Story", to: "/about" },
+  { label: "Impact Report", to: "/impact" },
+  { label: "ESG & Commitment", to: "/esg" },
+  { label: "Project Panda Miti", to: "/panda-miti" },
+  { label: "Partners", to: "/partners" },
+  { label: "Team", to: "/team" },
+  { label: "Blogs", to: "/blogs" },
+  { label: "Contact", to: "/contact" },
+];
+
+const footerLinkClass =
+  "inline-flex items-center justify-center sm:justify-start min-h-[36px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors";
+
 const Footer = () => {
   return (
     <footer className="border-t border-neutral-200 bg-[#FAFAF8] overflow-x-clip">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 lg:py-12">
-        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Logo & Tagline */}
-          <div className="space-y-3 sm:space-y-4 text-center sm:text-left">
+      <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-12 lg:py-14">
+        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Brand, Tagline, Direct Contact & Social */}
+          <div className="space-y-4 text-center sm:text-left lg:col-span-3 min-w-0">
             <div className="flex items-center space-x-2 justify-center sm:justify-start">
               <img
                 src={Logo}
                 alt="BeeYield logo: precision pollination and traceable raw honey"
+                width={500}
+                height={500}
+                loading="lazy"
+                decoding="async"
                 className="h-8 w-8 object-contain"
               />
               <span className="text-lg sm:text-xl font-bold text-neutral-900">BeeYield</span>
             </div>
-            <p className="text-sm text-neutral-600 max-w-xs mx-auto sm:mx-0">
-              Your partner in pollination.
+            <p className="text-sm text-neutral-600 leading-relaxed max-w-xs mx-auto sm:mx-0">
+              Precision pollination, connected hives, and traceable 50/50 raw Kenyan honey—built in Kibwezi, Makueni County.
             </p>
-            <div className="flex items-center gap-2 justify-center sm:justify-start pt-1 sm:pt-2">
+
+            <ul className="flex flex-col items-center sm:items-start gap-2 text-sm pt-1">
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <Mail className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <a href="mailto:info@beeyield.com" className="inline-flex items-center min-h-[36px] sm:min-h-0 hover:text-beeyield-green transition-colors break-all">
+                  info@beeyield.com
+                </a>
+              </li>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <Phone className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <a href="tel:+254742004187" className="inline-flex items-center min-h-[36px] sm:min-h-0 hover:text-beeyield-green transition-colors">
+                  +254 742 004 187
+                </a>
+              </li>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <MessageCircle className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <a
+                  href="https://wa.me/254742004187"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center min-h-[36px] sm:min-h-0 font-medium text-beeyield-green-dark hover:text-beeyield-green hover:underline transition-colors"
+                >
+                  WhatsApp BeeYield
+                </a>
+              </li>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
+                <MapPin className="h-4 w-4 shrink-0 text-beeyield-green" />
+                <span>Kibwezi, Makueni County, Kenya</span>
+              </li>
+            </ul>
+
+            <div className="flex items-center gap-2 justify-center sm:justify-start pt-1">
               <a
                 href="https://www.facebook.com/share/1LghmZd2Jb/"
                 target="_blank"
@@ -78,65 +143,59 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Quick Links */}
-          <nav aria-label="Footer solutions" className="text-center sm:text-left">
-            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Solutions</h3>
-            <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 sm:gap-y-2 text-sm max-w-xs mx-auto sm:mx-0">
-              <li>
-                <Link to="/honey" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Honey
-                </Link>
-              </li>
-              <li>
-                <Link to="/technology" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Technology
-                </Link>
-              </li>
-              <li>
-                <Link to="/traceability" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Traceability
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Shop
-                </Link>
-              </li>
-              <li>
-                <Link to="/about" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Contact
-                </Link>
-              </li>
+          {/* Column 1: Pollination */}
+          <nav aria-label="Footer pollination links" className="text-center sm:text-left lg:col-span-2">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">
+              Pollination
+            </h3>
+            <ul className="space-y-1.5 sm:space-y-2.5 text-sm">
+              {POLLINATION_LINKS.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={footerLinkClass}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </nav>
 
-          {/* Contact & Location */}
-          <div className="text-center sm:text-left min-w-0">
-            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Contact &amp; Location</h3>
-            <ul className="flex flex-col items-center sm:items-start gap-2 sm:gap-3 text-sm">
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
-                <MessageSquare className="h-4 w-4 shrink-0 text-beeyield-green" />
-                <a href="mailto:info@beeyield.com" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors break-all">info@beeyield.com</a>
-              </li>
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
-                <Phone className="h-4 w-4 shrink-0 text-beeyield-green" />
-                <a href="tel:+254742004187" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">+254 742 004 187</a>
-              </li>
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
-                <MapPin className="h-4 w-4 shrink-0 text-beeyield-green" />
-                <span>Kibwezi, Makueni County, Kenya</span>
-              </li>
+          {/* Column 2: Honey & Tech */}
+          <nav aria-label="Footer honey and technology links" className="text-center sm:text-left lg:col-span-2">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">
+              Honey &amp; Tech
+            </h3>
+            <ul className="space-y-1.5 sm:space-y-2.5 text-sm">
+              {HONEY_TECH_LINKS.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={footerLinkClass}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
+          </nav>
+
+          {/* Column 3: Impact & Company */}
+          <nav aria-label="Footer impact and company links" className="text-center sm:text-left lg:col-span-2">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">
+              Impact &amp; Company
+            </h3>
+            <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5 sm:gap-y-2.5 text-sm max-w-xs mx-auto sm:mx-0">
+              {IMPACT_COMPANY_LINKS.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={footerLinkClass}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
           {/* Stay Connected / Newsletter */}
-          <div className="text-center sm:text-left min-w-0">
-            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Stay Updated</h3>
+          <div className="text-center sm:text-left lg:col-span-3 min-w-0">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">
+              Stay Updated
+            </h3>
             <Newsletter />
           </div>
         </div>

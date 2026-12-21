@@ -1,7 +1,52 @@
+import { Link } from "react-router-dom";
+import {
+  ArrowDown,
+  ArrowRight,
+  Droplets,
+  Flower2,
+  HeartHandshake,
+  QrCode,
+  ShieldCheck,
+  ShoppingBag,
+  ThermometerSnowflake,
+} from "lucide-react";
+import { FLORAL_HONEY_PSEO_PAGES } from "@/data/pseo/honeyFloralPseo";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { HoneyBrandPartnerSection } from "@/components/honey/HoneyBrandPartnerSection";
+import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+const CONSUMER_TRUST_ITEMS = [
+  {
+    icon: ThermometerSnowflake,
+    title: "<35 °C Cold-Extracted",
+    detail: "Unheated & unfiltered to preserve raw enzymes, pollen & aroma",
+  },
+  {
+    icon: Droplets,
+    title: "<18% Moisture (16.8% Avg)",
+    detail: "Export Grade A vs. Codex CXS 12-1981 & KEBS KS EAS 36:2020 (≤20.0%)",
+  },
+  {
+    icon: HeartHandshake,
+    title: "50/50 Bee-First Rule",
+    detail: "50% left inside the hive so bees eat first; 100% synthetic-miticide-free",
+  },
+  {
+    icon: ShieldCheck,
+    title: "843.0 kg / 423 Verified Batches",
+    detail: "2020–2026 Kibwezi ledger; HoneyTrace QR verification on every jar",
+  },
+];
 
 const PAGE_FAQS: SEOFaqItem[] = [
   {
@@ -51,9 +96,10 @@ const HoneyLanding = () => {
     <BeeYieldPageShell className="bg-[#FFF9F0] text-neutral-900 selection:bg-beeyield-gold/30 overflow-x-clip p-0 md:p-0 -m-4 md:-m-6">
       <SEO
         title="Traceable Kenyan Raw Honey & Hive Shares"
-        description="100% pure raw Kenyan honey, cold-extracted below 35 °C under our 50/50 ethical harvest rule and QR-verified from Kibwezi hive to jar."
+        description="Pure raw Kenyan honey from BeeYield, your partner in pollination: cold-extracted <35 °C, <18% moisture, 50/50 bee-first rule, QR-verified in Kibwezi."
         keywords="traceable raw honey Kenya, pure Kenyan honey, HoneyTrace QR, Kibwezi acacia honey, 50/50 ethical honey harvest, branded hive programme, BeeYield"
         url="/honey"
+        modifiedTime="2026-12-21"
         image="/og-image.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
@@ -70,15 +116,252 @@ const HoneyLanding = () => {
           url: "https://www.beeyield.com/honey",
           image: "https://www.beeyield.com/og-image.png",
           offers: {
-            "@type": "Offer",
+            "@type": "AggregateOffer",
             url: "https://www.beeyield.com/shop",
             priceCurrency: "KES",
+            lowPrice: 250,
+            highPrice: 1000,
+            offerCount: 3,
             availability: "https://schema.org/InStock",
           },
         }}
       />
 
+      {/* Consumer Raw Honey Hero & Trust Bar */}
+      <section className="pt-8 sm:pt-12 pb-12 sm:pb-16 bg-gradient-to-b from-[#FFF9F0] via-[#FFFBF4] to-white border-b border-amber-200/70">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Traceable Honey", path: "/honey" },
+            ]}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <div className="lg:col-span-8 space-y-4 min-w-0">
+              <Badge className="bg-amber-100 text-amber-900 border border-amber-300/80 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
+                100% Pure Raw Kenyan Honey · HoneyTrace QR Verified
+              </Badge>
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.08]">
+                Pure Raw Kenyan Honey,{" "}
+                <span className="text-beeyield-green">
+                  Verified from Kibwezi Hive to Jar
+                </span>
+              </h1>
+              <p
+                data-aeo-summary="true"
+                className="text-base sm:text-lg text-neutral-700 font-normal max-w-2xl leading-relaxed"
+              >
+                From BeeYield, your partner in pollination: single-origin raw honey from Kibwezi
+                and Makueni County, totaling 843.0 kg across 423 verified batches (2020 to 2026),
+                cold-extracted below 35 °C with Export Grade A moisture under 18% (16.8% 2026
+                average vs. Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020 &le;20.0% ceiling),
+                harvested under our 50/50 bee-first rule and 100% synthetic-miticide-free organic IPM.
+              </p>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-col gap-3 w-full">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                <Button
+                  asChild
+                  size="lg"
+                  className="w-full h-12 justify-center bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold shadow-md shadow-beeyield-green/20"
+                >
+                  <Link to="/shop">
+                    <ShoppingBag className="w-4 h-4 shrink-0" />
+                    <span>Shop Raw Honey</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  className="w-full h-12 justify-center bg-amber-600 hover:bg-amber-700 text-white font-bold shadow-md shadow-amber-600/20"
+                >
+                  <Link to="/traceability">
+                    <QrCode className="w-4 h-4 shrink-0" />
+                    <span>Verify a Jar</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </Link>
+                </Button>
+              </div>
+              <a
+                href="#honey-partner-program"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-neutral-600 hover:text-beeyield-green transition-colors py-1"
+              >
+                <span>Retailer or food brand? Explore Brand Partner Programme</span>
+                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            </div>
+          </div>
+
+          {/* 4-Badge Purity & Verification Trust Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 pt-2">
+            {CONSUMER_TRUST_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs flex items-start gap-3"
+                >
+                  <div className="h-9 w-9 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center shrink-0 mt-0.5">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-neutral-900 leading-snug">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-neutral-600 mt-0.5 leading-relaxed">
+                      {item.detail}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       <HoneyBrandPartnerSection />
+
+      {/* P4: Single-Origin & Floral Honey Hubs */}
+      <section
+        id="floral-honey-hubs"
+        className="py-14 sm:py-16 bg-[#F9F7F2] border-t border-amber-200/70"
+      >
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div className="max-w-2xl space-y-2">
+              <Badge className="bg-amber-100 text-amber-900 border border-amber-300/80 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                Single-Origin Profiles · {FLORAL_HONEY_PSEO_PAGES.length} Floral Hubs
+              </Badge>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                Single-Origin &amp; <span className="text-beeyield-green">Floral Honey Guides</span>
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                Inspect seasonal Kibwezi harvest ledgers, botanical forage sources, and KES 1,000/kg jar pricing across each verified origin.
+              </p>
+            </div>
+            <Button
+              asChild
+              variant="outline"
+              className="border-amber-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green shrink-0"
+            >
+              <Link to="/traceability">
+                Verify Any Batch Code <ArrowRight className="w-4 h-4 ml-1" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {FLORAL_HONEY_PSEO_PAGES.map((origin) => (
+              <Link
+                key={origin.slug}
+                to={`/honey/${origin.slug}`}
+                className="group rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                      <Flower2 className="h-4 w-4" />
+                    </span>
+                    <span className="text-[11px] font-bold text-beeyield-green">
+                      {origin.isOrchardCorridorProfile
+                        ? "Orchard Corridor"
+                        : `${origin.standaloneKg.toFixed(1)} kg Verified`}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                    {origin.floralName}
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed line-clamp-2">
+                    {origin.colorGradeRange}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  Read Origin Ledger <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-14 sm:py-20 bg-white border-t border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <ComparisonTable
+            id="honey-purity-comparison"
+            caption="BeeYield QR-Verified Raw Honey vs. Unverified Bulk Honey"
+            subtext="Direct comparison of origin transparency, extraction controls, moisture thresholds, and bee-first harvesting standards."
+            columns={["Standard", "Unverified Bulk Honey", "BeeYield QR-Verified Raw Honey"]}
+            rows={[
+              {
+                feature: "Origin",
+                values: [
+                  "Often blended across undisclosed regions with no hive or beekeeper record",
+                  "Single-origin Kibwezi and Makueni County apiaries linked to registered beekeepers and QR-tagged hives",
+                ],
+              },
+              {
+                feature: "Processing Temperature",
+                values: [
+                  "Frequently heated or pasteurized above 50 °C and ultrafiltered, stripping pollen and enzymes",
+                  "Cold-extracted below 35 °C using food-grade stainless steel spinners to retain natural enzymes and aroma",
+                ],
+              },
+              {
+                feature: "Moisture",
+                values: [
+                  "Rarely disclosed per jar; high moisture increases fermentation risk",
+                  "Refractometer-verified Export Grade A below 18% moisture (16.8% 2026 average), stricter than Codex CXS 12-1981 & KEBS KS EAS 36:2020 (≤20.0%)",
+                ],
+              },
+              {
+                feature: "Added Sugar",
+                values: [
+                  "Vulnerable to undisclosed rice, corn, or beet syrup dilution",
+                  "0% added sugar, syrups, or artificial dilution across every verified harvest batch",
+                ],
+              },
+              {
+                feature: "Bee Reserve Policy",
+                values: [
+                  "No documented minimum colony reserve left in hives after extraction",
+                  "50/50 Ethical Harvest Rule: at least 50% of honey stores stay inside the hive for colony nutrition",
+                ],
+              },
+              {
+                feature: "Verification",
+                values: [
+                  "Label claim only, with no public batch lookup",
+                  "Scannable HoneyTrace QR code and printable batch certificate linking apiary, harvest date, and floral source",
+                ],
+              },
+            ]}
+          />
+
+          <ExpertQuoteBlock
+            quote="Under the Codex Standard for Honey, genuine honey must not have any food ingredient or additive added, and its moisture content should remain below 20% for general floral honey. Pairing those international benchmarks with batch-level hive traceability protects consumers and rewards honest beekeepers."
+            author="FAO/WHO Codex Alimentarius Commission"
+            role="International Food Standards Framework"
+            organization="Codex Standard for Honey (CXS 12-1981)"
+            sourceUrl="https://www.fao.org/fao-who-codexalimentarius/"
+            sourceLabel="Codex Alimentarius"
+          />
+
+          <AuthoritativeSourcesStrip
+            id="honey-authoritative-sources"
+            heading="Honey Quality & Pollinator Research References"
+            subheading="International food quality standards and pollinator science supporting BeeYield's cold extraction, moisture testing, and 50/50 harvest protocols."
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+            ]}
+          />
+        </div>
+      </section>
 
       <PageFaqSection
         id="faq"

@@ -64,12 +64,12 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
   {
     id: "plip",
     number: "01",
-    name: "PLIP — Pollination Landscape Intelligence Platform (In-Land)",
+    name: "PLIP — Pollination & Land Intelligence Platform (In-Land)",
     subtitle: "Smart Under-Hive Electronic Scale, Microclimate & Cellular Data",
     route: "/in-land-pollination",
-    status: "Live in Field (1 PLIP Station + 2 Weight Scales)",
+    status: "Live in Field (1 PLIP Station Paired With 2 Weight Scales)",
     description:
-      "An IP66 weatherproof electronic hive scale (aluminium frame + industrial ABS housing) that weighs each hive continuously, monitors ambient microclimate and bee acoustics up to 3 kHz, and streams nectar-flow, swarm-departure, and bloom-coverage alerts straight to the BeeYield Dashboard without Wi-Fi.",
+      "BeeYield's Pollination & Land Intelligence Platform (PLIP) integrates IP66 weatherproof Intelligent Hives (Poland) electronic hive scales (aluminium frame + industrial ABS housing) that weigh each hive continuously, monitor ambient microclimate and bee acoustics up to 3 kHz, and stream nectar-flow, swarm-departure, and bloom-coverage alerts straight to the BeeYield Dashboard without Wi-Fi.",
     specs:
       "Capacity: 150 kg (0.1 kg resolution, ±1–5%) | Temp: -50 to +120 C (±0.1 C) | Humidity: 0–100% RH | Modem: LTE Cat-M1 / NB-IoT / 2G fallback + GPS/GLONASS anti-theft + BLE pairing | Power: 2x 18650 Li-Ion + 18V MPPT solar panel (up to 5 months battery autonomy).",
   },
@@ -79,11 +79,11 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
     name: "In-Hive Intelligence — Apisense VitalSensor & Solar LTE Gateways",
     subtitle: "Apisense Biological Intelligence Deployed by BeeYield via Partnership",
     route: "/precision-pollination",
-    status: "Live in Field (20 IoT Devices Active Since June 2026)",
+    status: "Live in Field (20 VitalSensors Active Since June 2026)",
     description:
-      "Through our official partnership with Apisense (Poland), BeeYield deploys ApiSense's biocompatible VitalSensor IoT devices vertically between brood frames in both Langstroth and traditional Kenyan log hives—delivering non-invasive internal colony visibility and frames-per-acre pollination verification (a 16-frame hive delivers ~30% stronger foraging force than two 8-frame hives).",
+      "Through our official Global Field Partner agreement with Apisense (Poland), BeeYield deploys Apisense's biocompatible VitalSensor IoT devices vertically between brood frames in both Langstroth and traditional Kenyan log hives—delivering non-invasive internal colony visibility and frames-per-acre pollination verification (a 16-frame hive delivers ~30% stronger foraging force than two 8-frame hives; Farrar 1937, Delaplane & Mayer 2000).",
     specs:
-      "Signals: Brood thermoregulation (34.5–35.5 C target; critical alerts >=37 C / <=32 C; pre-swarm +1.5–3.4 C spikes), relative humidity, VOC/pheromones & acoustics | Connectivity: Off-grid Solar LTE Gateways (up to 100 devices/gateway, offline buffering, 99.9% uptime).",
+      "Signals: Brood thermoregulation (34.5–35.5 C target; critical alerts >=37 C / <=32 C; Ferrari et al. 2008 pre-swarm +1.5–3.4 C warm-up rise followed by departure drop), relative humidity, VOC/pheromones & acoustics | Connectivity: Off-grid Solar LTE Gateways (up to 100 devices/gateway, offline buffering, 99.9% uptime).",
   },
   {
     id: "diseases",
@@ -133,9 +133,9 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Proactive, non-invasive colony health surveillance combined with zero-chemical mechanical biosecurity (anti-termite elevated stands, metal honey-badger trunk guards) and indigenous canopy shade restoration under Project Panda Miti.",
     technology:
-      "In-Hive ApiSense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis, and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
+      "In-Hive Apisense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), BeeVision v3.0 / FrameSense v2 (4.9 mm A. m. scutellata), BeeSound Edge Acoustics v5.0, Bee Diseases surveillance (25-disease library & COLOSS BEEBOOK 300-bee confirmatory protocols), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
     achieved:
-      "140+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive IoT devices operating since June 2026 in both Langstroth and Kenyan log hives.",
+      "140+ active managed hives (184 total Kibwezi stands) scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ dryland Panda Miti trees planted (up to 6 C canopy cooling, ~3.0 tonnes CO2/yr sapling estimate toward our 45,000-tree goal), and 20 live in-hive Apisense VitalSensors operating since June 2026 in both Langstroth and Kenyan log hives.",
   },
   {
     id: "blind-pollination",
@@ -146,9 +146,9 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Data-backed Pollination Intelligence uniting calibrated In-Land Hives-Per-Acre placement modeling with real-time In-Hive vitality verification so farmers receive auditable pollination proof from drop-off to harvest.",
     technology:
-      "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & weight scales (21 live IoT devices (20 Apisense + 1 PLIP)), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
+      "PLIP (Pollination & Land Intelligence Platform with Intelligent Hives 150 kg IP66 electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensors (21 live IoT units: 20 Apisense + 1 PLIP station paired with 2 load-cell weight scales), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, Ferrari et al. (2008) pre-swarm thermal rise (+1.5–3.4 C) followed by departure drop, and weight drops (>=1.0 kg/24h).",
     achieved:
-      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards alongside 30% stronger bean pod development reported in Makueni, 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
+      "105+ acres pollinated across partner orchards and farms (mango, avocado, oranges, citrus, vegetables, beans, sunflower, plus maize intercrops), 9–18% observed yield lift on partner Makueni mango orchards (observational partner-farm records; results vary by cultivar and weather), 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
   },
   {
     id: "honey-fraud-markets",
@@ -167,14 +167,14 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
 
 export const IMPACT_REPORT_METRICS = {
   managedHives: "140+",
-  livePartnerIoTUnits: "23",
-  ioTBreakdown: "20 Apisense VitalSensor in-hive IoT devices, 1 in-land PLIP unit, 2 weight scales",
+  livePartnerIoTUnits: "21",
+  ioTBreakdown: "20 Apisense VitalSensors + 1 PLIP cellular station (paired with 2 Intelligent Hives load-cell weight scales)",
   acresPollinated: "105+",
-  yieldLift: "9–18%",
+  yieldLift: "9–18% (observed)",
   dailyDatapoints: "2,000+",
   treesPlanted: "2,500+",
   pandaMitiGoal: "45,000",
-  carbonOffset: "3.0 tons CO2/yr",
+  carbonOffset: "~3.0 tonnes CO2/yr (~1.2 kg/tree/yr sapling estimate)",
   beesProtected: "2.4M+",
   farmersTrained: "50+",
   fieldMediaPhotos: "41+",
@@ -318,7 +318,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   const kpiCards = [
     { label: "Managed Hives (4 -> 140+)", value: `${hiveCount} Active Hives` },
     { label: "Ethical Harvest Standard", value: "50/50 Rule • Grade A (<18%)" },
-    { label: "Live Partner IoT Fleet", value: "23 Units (Apisense + Intelligent Hives)" },
+    { label: "Live Partner IoT Fleet", value: "21 Units (20 Apisense + 1 PLIP w/ 2 Scales)" },
     { label: "Farmland Pollinated", value: "105+ Acres • 9–18% Yield Lift" },
     { label: "Farmers & Keepers Trained", value: "50+ Makueni Growers" },
     { label: "Project Panda Miti Trees", value: "2,500+ Planted (45,000 Goal)" },
@@ -690,9 +690,9 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
 
   const pandaPoints = [
     "• Progress & Horizon: 2,500+ indigenous trees planted to date -> 45,000 mature dryland trees target.",
-    "• Priority Native Species: Acacia tortilis, Acacia mellifera, Melia volkensii (Mukau), Commiphora, and Moringa oleifera.",
+    "• Priority Species: Indigenous Acacia tortilis, Acacia mellifera, Melia volkensii (Mukau), Commiphora, plus naturalized drought-adapted Moringa oleifera.",
     "• Microclimate & Soil Impact: Deep taproots (15m+) break sun-baked dryland crust to recharge aquifers; acacia canopy shade keeps hive surfaces up to 6 C cooler than open ground.",
-    "• Climate & Biodiversity Value: ~3.0 tons CO2 sequestered annually today (scaling with canopy maturity), expanding multi-season floral nectar corridors for over 85% of surrounding flowering shrubs and smallholder crops.",
+    "• Climate & Biodiversity Value: ~3.0 tonnes CO2/yr conservative early-establishment sapling estimate (~1.2 kg CO2/tree/yr, scaling with canopy maturity), expanding multi-season floral nectar corridors across Kibwezi.",
     "• Community Stewardship: Youth and women tree nurseries propagate seedlings locally, creating green dryland incomes alongside beekeeping.",
   ];
   doc.setFont("helvetica", "normal");

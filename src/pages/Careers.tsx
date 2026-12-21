@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { submitCareerApplication } from "@/services/contactService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import {
@@ -179,12 +180,44 @@ const Careers = () => {
     }
   };
 
+  const jobPostingSchema = jobs.length > 0
+    ? {
+        "@context": "https://schema.org",
+        "@graph": jobs.map((job) => ({
+          "@type": "JobPosting",
+          title: job.title,
+          description: job.description_html
+            ? job.description_html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500)
+            : `${job.title} in BeeYield's ${job.department} team in Kenya.`,
+          datePosted: (job.posted_at || "2026-12-21").slice(0, 10),
+          employmentType: job.type || "FULL_TIME",
+          hiringOrganization: {
+            "@type": "Organization",
+            name: "BeeYield",
+            sameAs: "https://www.beeyield.com",
+            logo: "https://www.beeyield.com/logo.png",
+          },
+          jobLocation: {
+            "@type": "Place",
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: job.location || "Kibwezi",
+              addressRegion: "Makueni",
+              addressCountry: "KE",
+            },
+          },
+        })),
+      }
+    : undefined;
+
   const seoElement = (
     <SEO
-      title="Careers in Precision Pollination & AgTech"
-      description="Join BeeYield in Kenya to build sensor-verified precision pollination, bee health AI, and traceable honey supply chains."
+      title="Careers in Pollination & AgTech"
+      description="Join BeeYield, your partner in pollination in Kenya, building sensor-verified precision pollination, bee health AI, and traceable honey systems."
       url="/careers"
+      modifiedTime="2026-12-21"
       faqs={PAGE_FAQS}
+      schema={jobPostingSchema}
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "About BeeYield", path: "/about" },
@@ -386,21 +419,29 @@ const Careers = () => {
       <section className="relative py-16 sm:py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
         <div className="container mx-auto px-4 sm:px-6 relative z-10 text-center max-w-4xl">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "About BeeYield", path: "/about" },
+              { name: "Careers", path: "/careers" },
+            ]}
+            className="mb-6 justify-center"
+          />
           <Badge className="mb-6 bg-primary/10 text-primary border-primary/20">
             Join the Hive
           </Badge>
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight text-foreground">
             Join Us to Make <br /> an Impact
           </h1>
-          <p className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8">
-            We're a team on a mission to help protect the global food supply.
+          <p data-aeo-summary="true" className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-8">
+            Join BeeYield in Kenya to build sensor-verified precision pollination, bee health AI (BeeVision, BeeSound, Ceba AI), and QR-traceable Kenyan raw honey supply chains rooted in Kibwezi, Makueni County.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] shadow-md" onClick={() => document.getElementById('openings')?.scrollIntoView({ behavior: 'smooth' })}>
               View Openings
             </Button>
             <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[200px] bg-white border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green" asChild>
-              <Link to="/our-story">Read Our Story</Link>
+              <Link to="/about">Read Our Story</Link>
             </Button>
           </div>
         </div>

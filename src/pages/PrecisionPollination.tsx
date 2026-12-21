@@ -2,8 +2,9 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Quote, ArrowRight, CheckCircle2, Cpu, Mic, LayoutDashboard, Wifi, Brain,
-  Package, EyeOff, AlertTriangle, TrendingDown, Camera, AudioLines,
+  Package, EyeOff, AlertTriangle, TrendingDown, Camera, AudioLines, MapPin,
 } from "lucide-react";
+import { COUNTY_PSEO_PAGES } from "@/data/pseo/countiesPseo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
@@ -11,6 +12,11 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import {
+  AuthoritativeSourcesStrip,
+  BEEYIELD_AUTHORITATIVE_SOURCES,
+  ExpertQuoteBlock,
+} from "@/components/seo/AuthoritativeCitations";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
@@ -27,7 +33,7 @@ const PROBLEMS = [
   {
     icon: Package,
     title: "Paying for boxes, not bees",
-    body: "A 16-frame hive has about 30% more foraging force than two 8-frame hives. Box counts don't show real pollination power.",
+    body: "A strong 16-frame Langstroth colony delivers roughly 30% more foraging force than two weak 8-frame hives (Farrar, 1937; Delaplane & Mayer, 2000). Box counts hide real pollination power.",
   },
   {
     icon: EyeOff,
@@ -77,7 +83,7 @@ const TECH: Array<{
   {
     icon: Brain,
     title: "Ceba AI",
-    body: "Reads Apisense sensor signals, BeeVision photos, and BeeSound checks, then explains in plain English or Kiswahili what changed and what to do next.",
+    body: "Reads Apisense sensor signals, BeeVision photos, and BeeSound checks, then explains what changed and what to do next in plain English, Kiswahili, or Finnish (web) and English/Kiswahili on WhatsApp.",
   },
   {
     icon: LayoutDashboard,
@@ -108,7 +114,7 @@ const SectionHeader = ({ badge, title, highlight, intro }: { badge: string; titl
 const PAGE_FAQS = [
   {
     question: "Why does counting frames per acre work better than counting hive boxes?",
-    answer: "A strong 16-frame colony delivers roughly 30% more foraging bees than two weak 8-frame hives. Measuring active frames of bees and brood guarantees real pollination power on your crop.",
+    answer: "Pollination biology shows a strong 16-frame Langstroth colony delivers roughly 30% more foraging bees than two weak 8-frame hives (Farrar, 1937; Delaplane & Mayer, 2000). Measuring active frames of bees and brood guarantees real pollination power on your crop.",
   },
   {
     question: "What do BeeYield's in-hive sensors measure during bloom?",
@@ -116,11 +122,11 @@ const PAGE_FAQS = [
   },
   {
     question: "How reliable are BeeYield's Image and Sound Analysis tools in the field?",
-    answer: "BeeVision Image Analysis is validated across field hives and changing farm lighting to reliably spot Varroa mites and early brood or wing changes on comb photos. BeeSound Edge Acoustics is field-tested on unseen hives in noisy outdoor conditions to filter out wind and voices and flag early stress, swarming, or queenlessness. Both are honest early-warning screening tools that tell you which hive to check first—and always pair with a quick physical frame inspection.",
+    answer: "BeeVision v3.0 / FrameSense v2 Image Analysis is calibrated for African honey bees (Apis mellifera scutellata, 4.9 mm cells) across field lighting to spot Varroa mites and early brood or wing changes. BeeSound Edge Acoustics v5.0 filters out wind and voices on a 10-second recording to flag early stress, swarming, or queenlessness. Both are Tier 1 early-warning screening aids that pair with physical frame inspection and COLOSS BEEBOOK 300-bee mite washes.",
   },
   {
     question: "What yield improvements have BeeYield partner farms observed?",
-    answer: "Across 105+ pollinated acres and 140+ managed hives in Kibwezi and across Makueni County, partner farms have observed 9 to 18% higher mango yields alongside stronger fruit set and uniform sizing on citrus, beans, sunflower, and vegetables.",
+    answer: "Across 105+ pollinated acres and 140+ active managed Langstroth hives in Kibwezi and Makueni County, partner-farm observational records show 9 to 18% higher mango yields alongside stronger fruit set and uniform sizing on citrus, beans, sunflower, and vegetables (actual gains vary by cultivar, rainfall, and wild pollinator baseline).",
   },
   {
     question: "When should colonies be delivered into the orchard?",
@@ -132,7 +138,7 @@ const PAGE_FAQS = [
   },
   {
     question: "How does BeeYield prevent hive theft and unauthorized movement in the field?",
-    answer: "Our 20 Apisense VitalSensors and PLIP cellular gateway hardware include GPS tracking and motion alerts so any unexpected tilt, shake, or relocation triggers an immediate notification to our field team.",
+    answer: "Our 21 live IoT units (20 Apisense VitalSensors + 1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives load-cell weight scales) include GPS tracking and motion alerts so any unexpected tilt, shake, or relocation triggers an immediate notification to our field team.",
   },
   {
     question: "What does the post-bloom pollination report include?",
@@ -146,10 +152,11 @@ const PrecisionPollination = () => {
   return (
     <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
       <SEO
-        title="Precision Pollination & Frames-Per-Acre Model"
-        description="Stop renting empty hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors for stronger pollination and 9 to 18% higher crop yields."
+        title="Precision Pollination & Frames-Per-Acre"
+        description="BeeYield, your partner in pollination: verified frames per acre with 24/7 in-hive sensors for stronger fruit set and 9 to 18% observed yield lifts."
         keywords="precision pollination Kenya, frames per acre model, hives per acre, in-hive sensors, Apisense VitalSensor, commercial orchard pollination, BeeYield"
         url="/precision-pollination"
+        modifiedTime="2026-12-21"
         image="/images/pollination/gateway-solar-node.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
@@ -175,7 +182,7 @@ const PrecisionPollination = () => {
       {/* ═══ HERO ═══ */}
       <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-40 lg:pb-28 overflow-hidden border-b border-neutral-100">
         <div className="absolute inset-0">
-          <img src="/images/story/bee-colony-device-wide.jpg" alt="Real in-hive Apisense VitalSensor device operating beside an active honeybee colony in Makueni County, Kenya" className="w-full h-full object-cover" />
+          <img src="/images/story/bee-colony-device-wide.jpg" alt="Real in-hive Apisense VitalSensor device operating beside an active honeybee colony in Makueni County, Kenya" width={1024} height={461} loading="eager" fetchPriority="high" decoding="async" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-b from-white/92 via-white/85 to-white/96" />
         </div>
         <div className="container mx-auto px-4 sm:px-6 relative z-10">
@@ -188,7 +195,7 @@ const PrecisionPollination = () => {
             className="mb-4 max-w-4xl mx-auto"
           />
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
-            <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield precision pollination logo" className="h-16 sm:h-20 md:h-28 w-auto mb-8 sm:mb-10 drop-shadow-2xl" />
+            <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield precision pollination logo" width={500} height={500} loading="lazy" decoding="async" className="h-16 sm:h-20 md:h-28 w-auto mb-8 sm:mb-10 drop-shadow-2xl" />
             <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
               In-Hive Technology
             </Badge>
@@ -196,7 +203,7 @@ const PrecisionPollination = () => {
               Precision <span className="text-beeyield-green">Pollination</span>
             </motion.h1>
             <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-base sm:text-lg md:text-xl text-neutral-700 font-normal leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto">
-              Simple idea: pay for active, healthy bees, not empty wooden boxes. We count live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
+              As your partner in pollination, we make sure you pay for active, healthy bees rather than empty wooden boxes. We grade live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
               <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
@@ -231,6 +238,7 @@ const PrecisionPollination = () => {
             </p>
             <div className="overflow-x-auto rounded-xl border border-neutral-200">
               <table className="w-full min-w-[540px] text-left border-collapse text-sm">
+                <caption className="sr-only">Traditional Hive Rental vs. BeeYield Frames-Per-Acre Precision Pollination</caption>
                 <thead>
                   <tr className="bg-emerald-50/70 border-b border-neutral-200 text-neutral-900">
                     <th scope="col" className="py-3.5 px-4 font-bold">Metric</th>
@@ -367,7 +375,7 @@ const PrecisionPollination = () => {
           />
           <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
             <div className="h-14 w-14 rounded-2xl bg-white border border-neutral-200/80 p-2.5 flex items-center justify-center shadow-sm">
-              <img src="/partners/apisense.png" alt="Apisense Global Field Partner logo" loading="lazy" className="h-full w-full object-contain" />
+              <img src="/partners/apisense.png" alt="Apisense Global Field Partner logo" width={281} height={87} loading="lazy" decoding="async" className="h-full w-full object-contain" />
             </div>
             <span className="text-sm font-semibold text-neutral-700">Official Apisense Global Field Partner · 20 in-hive sensors live in Kenyan apiaries</span>
             <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-sm font-bold text-beeyield-green hover:underline inline-flex items-center gap-1">
@@ -429,16 +437,20 @@ const PrecisionPollination = () => {
               </motion.div>
             ))}
           </div>
-          <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-5 sm:p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
-            <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
+          <figure className="max-w-3xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-5 sm:p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
+            <img src={TIMOTHY_PHOTO} alt="Timothy Nduva, Founder, Chief AI Officer and CEO of BeeYield" width={1024} height={768} loading="lazy" decoding="async" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
             <div className="text-center sm:text-left">
-              <p className="text-lg sm:text-xl font-bold text-neutral-900 italic leading-relaxed flex gap-2">
-                <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20 mt-1" />
-                Pollination powers the planet. Precision sustains it.
-              </p>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mt-2">Timothy Nduva • Founder, Chief AI Officer &amp; CEO</p>
+              <blockquote cite="https://www.beeyield.com/precision-pollination">
+                <p className="text-lg sm:text-xl font-bold text-neutral-900 italic leading-relaxed flex gap-2 justify-center sm:justify-start">
+                  <Quote aria-hidden="true" className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20 mt-1" />
+                  Pollination powers the planet. Precision sustains it.
+                </p>
+              </blockquote>
+              <figcaption className="text-xs font-bold uppercase tracking-wider text-emerald-700 mt-2">
+                <cite className="not-italic font-bold text-emerald-800">Timothy Nduva</cite> &bull; Founder, Chief AI Officer &amp; CEO
+              </figcaption>
             </div>
-          </div>
+          </figure>
           <ul className="max-w-3xl mx-auto mt-10 grid sm:grid-cols-2 gap-3">
             {[
               "We don't succeed unless you succeed",
@@ -451,6 +463,89 @@ const PrecisionPollination = () => {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* ═══ P3: KENYAN COUNTY POLLINATION HUBS ═══ */}
+      <section id="county-pollination-hubs" className="py-16 sm:py-20 bg-[#F9F7F2] border-b border-neutral-200/70">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="max-w-2xl space-y-2.5">
+              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider rounded-full">
+                Kenyan County Coverage · {COUNTY_PSEO_PAGES.length} Hubs
+              </Badge>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                County Pollination <span className="text-beeyield-green">Field Guides</span>
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                Explore county-specific hives-per-acre plans, bloom windows, and Kibwezi deployment logistics across {COUNTY_PSEO_PAGES.length} horticultural counties in Kenya.
+              </p>
+            </div>
+            <Button
+              size="default"
+              variant="outline"
+              className="border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green shrink-0"
+              asChild
+            >
+              <Link to="/pollination-request">
+                Request County Deployment <ArrowRight className="h-4 w-4 ml-1" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {COUNTY_PSEO_PAGES.map((county) => (
+              <Link
+                key={county.slug}
+                to={`/pollination/${county.slug}`}
+                className="group rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-beeyield-green">
+                      <MapPin className="h-4 w-4" />
+                    </span>
+                    <span className="text-[11px] font-semibold text-neutral-500">
+                      {county.elevationRangeM}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors">
+                    {county.countyName} County
+                  </h3>
+                  <p className="text-xs text-neutral-600 leading-relaxed line-clamp-2">
+                    {county.region}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                  View {county.primaryCrops.length} Crop Plans <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ AUTHORITATIVE RESEARCH & CITATIONS ═══ */}
+      <section className="py-14 sm:py-16 bg-white border-b border-neutral-100">
+        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
+          <ExpertQuoteBlock
+            quote="Managed honey bee colony health and standardized field monitoring are foundational to sustaining crop pollination services as seasonal pests and climate swings intensify."
+            author="COLOSS Honey Bee Research Association"
+            role="Global Colony Monitoring Network"
+            organization="COLOSS"
+            sourceUrl="https://coloss.org/"
+            sourceLabel="coloss.org"
+          />
+
+          <AuthoritativeSourcesStrip
+            id="precision-pollination-references"
+            sources={[
+              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
+              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
+              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
+              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
+            ]}
+          />
         </div>
       </section>
 

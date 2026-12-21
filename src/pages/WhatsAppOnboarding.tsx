@@ -24,7 +24,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import SEO, { type SEOFaqItem } from '@/components/SEO';
+import SEO, { type SEOBreadcrumb, type SEOFaqItem } from '@/components/SEO';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageFaqSection } from '@/components/PageFaqSection';
 import { Button } from '@/components/ui/button';
 import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
@@ -50,6 +51,35 @@ type WorkflowPreviewCard = {
   bullets: string[];
 };
 
+const BREADCRUMBS: SEOBreadcrumb[] = [
+  { name: 'Home', path: '/' },
+  { name: 'Ceba AI on WhatsApp', path: '/whatsapp' },
+];
+
+const WHATSAPP_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Ceba AI on WhatsApp',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'WhatsApp, SMS, Telegram, Web',
+  availableLanguage: ['en', 'sw'],
+  description:
+    'Plain-language beekeeping copilot on WhatsApp in English and Kiswahili (with English, Kiswahili, and Finnish on the BeeYield Web Dashboard) for hive alerts, voice-to-log checklists, orchard spray safety, and HoneyTrace QR harvest workflows.',
+  url: 'https://www.beeyield.com/whatsapp',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'KES',
+    availability: 'https://schema.org/InStock',
+    url: 'https://www.beeyield.com/whatsapp',
+  },
+  provider: {
+    '@type': 'Organization',
+    name: 'BeeYield',
+    url: 'https://www.beeyield.com',
+  },
+};
+
 const WORKFLOW_CAPABILITY_CARDS: WorkflowPreviewCard[] = [
   {
     id: 'pillar1_unified',
@@ -65,7 +95,7 @@ const WORKFLOW_CAPABILITY_CARDS: WorkflowPreviewCard[] = [
   },
   {
     id: 'pillar2_recipes',
-    pillarBadge: 'Pillar 2 · CEBA Recipes',
+    pillarBadge: 'Pillar 2 · Ceba Recipes',
     chip: 'Custom Farm Rules',
     promptLabel: 'Create alert / Co-op share',
     summaryTitle: 'Plain-Language Farm & Co-op Alerts',
@@ -99,13 +129,13 @@ const WORKFLOW_CAPABILITY_CARDS: WorkflowPreviewCard[] = [
   },
   {
     id: 'pillar5_kitchen',
-    pillarBadge: 'Pillar 5 · CEBA Kitchen',
+    pillarBadge: 'Pillar 5 · Ceba Kitchen',
     chip: 'Sensors, QR & M-Pesa',
     promptLabel: 'Sensors / QR / M-Pesa',
     summaryTitle: 'Connected Sensors, Checklists & Harvest Payouts',
     bullets: [
-      'Connects your ApiSense, PLIP, and remote farm sensors automatically when devices are registered.',
-      'Creates QR honey batch seals, syncs farm inventory records, and prepares M-Pesa payout previews from real harvests.',
+      'Connects your Apisense, PLIP, and remote farm sensors automatically when devices are registered.',
+      'Creates HoneyTrace QR honey batch seals, syncs farm inventory records, and prepares M-Pesa payout previews from real harvests.',
     ],
   },
 ];
@@ -114,63 +144,63 @@ const ONBOARDING_STEPS = [
   {
     step: '01',
     title: 'Save Contact or Tap WhatsApp',
-    desc: 'Download the CEBA AI Contact Card (.vcf), scan the QR code, or enter your phone number so CEBA texts you first across WhatsApp, SMS, or Telegram.',
+    desc: 'Download the Ceba AI Contact Card (.vcf), scan the QR code, or enter your phone number so Ceba AI texts you first across WhatsApp, SMS, or Telegram.',
     icon: MessageCircle,
   },
   {
     step: '02',
     title: 'Sign In or Sign Up via BeeYield',
-    desc: 'Sign in or sign up with your BeeYield Dashboard account so CEBA links directly to your apiaries, hives, and daily briefings.',
+    desc: 'Sign in or sign up with your BeeYield Dashboard account so Ceba AI links directly to your apiaries, hives, and daily briefings.',
     icon: MapPin,
   },
   {
     step: '03',
     title: '5-Pillar Proactive Field Protection',
-    desc: 'CEBA listens for subtle hive sound changes and watches hive weight, Varroa follow-ups, pollination blooms, and spray windows—texting you clear next steps before problems hit.',
+    desc: 'Ceba AI listens for subtle hive sound changes and watches hive weight, Varroa follow-ups, pollination blooms, and spray windows—texting you clear next steps before problems hit.',
     icon: BellRing,
   },
 ];
 
 const PAGE_FAQS: SEOFaqItem[] = [
   {
-    question: 'Do I need to install a separate mobile app to use CEBA AI on WhatsApp?',
+    question: 'Do I need to install a separate mobile app to use Ceba AI on WhatsApp?',
     answer:
-      'No. CEBA AI runs directly inside WhatsApp, SMS, and Telegram. Once linked to your BeeYield Dashboard account, you can message, send voice notes, upload comb photos, and receive plain-language hive alerts in the same chat thread.',
+      'No. Ceba AI runs directly inside WhatsApp, SMS, and Telegram. Once linked to your BeeYield Dashboard account, you can message, send voice notes, upload comb photos, and receive plain-language hive alerts in the same chat thread.',
   },
   {
-    question: 'What languages does CEBA AI understand on WhatsApp?',
+    question: 'What languages does Ceba AI understand on WhatsApp vs the web?',
     answer:
-      'CEBA AI supports English and Kiswahili for voice-to-log updates, reminders, and apiary status questions, helping East African beekeepers and farm crews log field work naturally.',
+      'Ceba AI on WhatsApp supports English and Kiswahili (EN/SW) for voice-to-log updates, reminders, and apiary status questions. For full desktop and browser workflows, the Ceba AI Web Copilot in BeeYield Dashboard supports English, Kiswahili, and Finnish (EN/SW/FI).',
   },
   {
     question: 'Can I send beehive frame photos or audio recordings directly in WhatsApp?',
     answer:
-      'Yes. You can send a brood frame photo for FrameSense and BeeVision screening, share a 10-second hive audio clip so BeeSound can listen for subtle hive sound changes, or upload PDF, CSV, Word, and Excel harvest files for quick review.',
+      'Yes. You can send a brood frame photo for FrameSense v2 and BeeVision v3.0 screening, share a 10-second hive audio clip so BeeSound Edge Acoustics v5.0 (browser runtime v3.0) can screen subtle hive sound changes, or upload PDF, CSV, Word, and Excel harvest files for quick review.',
   },
   {
-    question: 'How does CEBA AI protect my private apiary and hive data?',
+    question: 'How does Ceba AI protect my private apiary and hive data?',
     answer:
       'Every WhatsApp connection requires a verified BeeYield Dashboard account and phone OTP verification. Team and field-officer permissions keep your apiaries, hive counts, inspection logs, and harvest records private to your farm or cooperative.',
   },
   {
-    question: 'Does CEBA AI invent sensor readings if I do not own IoT hardware yet?',
+    question: 'Does Ceba AI invent sensor readings if I do not own IoT hardware yet?',
     answer:
-      'No. CEBA AI gives honest offline checks without extra hardware—when physical hive sensors are not connected, it tells you plainly and bases your daily briefing on your recorded apiary data, local farm weather, and manual inspection logs.',
+      'No. Ceba AI gives honest offline checks without extra hardware—when physical hive sensors are not connected, it tells you plainly and bases your daily briefing on your recorded apiary data, local farm weather, and manual inspection logs.',
   },
   {
     question: 'How do spray safety alerts work for pollination orchards?',
     answer:
-      'When you log a pollination placement or crop spray schedule, CEBA AI sends advance warnings 12 hours and 2 hours before planned spraying so crews can protect foraging honey bees.',
+      'When you log a pollination placement or crop spray schedule, Ceba AI sends advance warnings 12 hours and 2 hours before planned spraying so crews can protect foraging honey bees.',
   },
   {
     question: 'Can beekeeping cooperatives share alert rules across multiple growers?',
     answer:
-      'Yes. Pillar 2 (CEBA Recipes) lets cooperative leads write plain-language alert rules for wind, weather shifts, weight drops, or nectar dearth and share those step-by-step checklists across registered partner apiaries.',
+      'Yes. Pillar 2 (Ceba Recipes) lets cooperative leads write plain-language alert rules for wind, weather shifts, weight drops, or nectar dearth and share those step-by-step checklists across registered partner apiaries.',
   },
   {
-    question: 'What hardware and payout tools connect with CEBA Kitchen?',
+    question: 'What hardware and payout tools connect with Ceba Kitchen?',
     answer:
-      'CEBA Kitchen connects registered ApiSense, PLIP, and remote farm sensors, links completed harvests to QR honey batch seals, updates cooperative inventory records, and prepares M-Pesa payout previews from real harvest logs.',
+      'Ceba Kitchen connects registered Apisense, PLIP, and remote farm sensors, links completed harvests to HoneyTrace QR honey batch seals, updates cooperative inventory records, and prepares M-Pesa payout previews from real harvest logs.',
   },
 ];
 
@@ -181,13 +211,13 @@ const FIVE_PILLAR_MAP = [
     cebaName: 'Unified WhatsApp / SMS / Telegram Copilot',
     icon: MessageCircle,
     summary:
-      'One messaging thread synced directly with your BeeYield Dashboard: local farm weather, bee flight windows, satellite forage maps, FrameSense comb vision, harvest ledgers, and pollination schedules.',
+      'One messaging thread synced directly with your BeeYield Dashboard: local farm weather, bee flight windows, satellite forage maps, FrameSense v2 comb vision, harvest ledgers, and pollination schedules.',
     highlight: 'Honest offline checks without extra hardware—zero made-up readings.',
   },
   {
     pillar: 'Pillar 2',
     farmerBenefit: 'Custom farm & co-op alerts',
-    cebaName: 'CEBA Recipes & Co-op Sharing',
+    cebaName: 'Ceba Recipes & Co-op Sharing',
     icon: Zap,
     summary:
       'Turn plain-language rules into automatic WhatsApp alerts for hive weight drops, sudden weather shifts, early swarming signs, and crop bloom foraging dips.',
@@ -214,10 +244,10 @@ const FIVE_PILLAR_MAP = [
   {
     pillar: 'Pillar 5',
     farmerBenefit: 'Step-by-step action checklists',
-    cebaName: 'CEBA Kitchen (Sensors, Action Checklists & Payouts)',
+    cebaName: 'Ceba Kitchen (Sensors, Action Checklists & Payouts)',
     icon: Code2,
     summary:
-      'Connect ApiSense, PLIP, and remote farm sensors, use step-by-step crop action checklists, and link verified harvests to HoneyTrace QR codes and M-Pesa payouts.',
+      'Connect Apisense, PLIP, and remote farm sensors, use step-by-step crop action checklists, and link verified harvests to HoneyTrace QR codes and M-Pesa payouts.',
     highlight: 'Team & field-officer permissions for apiary crews and cooperative leads.',
   },
 ];
@@ -306,35 +336,41 @@ const WhatsAppOnboarding: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-stone-900 overflow-x-clip">
       <SEO
-        title="CEBA AI on WhatsApp: Apiary Copilot"
-        description="Get CEBA AI inside WhatsApp: plain-language hive alerts, voice-to-log checklists in English & Kiswahili, co-op rules, and harvest QR/M-Pesa tools for Kenyan beekeepers."
+        title="Ceba AI on WhatsApp: Apiary Copilot"
+        description="Ceba AI by BeeYield, your partner in pollination: WhatsApp hive alerts, EN/SW voice logs, co-op checklists & HoneyTrace QR to M-Pesa harvest tools."
         url="/whatsapp"
+        modifiedTime="2026-12-21"
+        breadcrumbs={BREADCRUMBS}
+        schema={WHATSAPP_SCHEMA}
         faqs={PAGE_FAQS}
       />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-emerald-200/70 bg-gradient-to-b from-[#F9F7F2] via-white to-[#F0F7F0] text-neutral-900 pt-14 pb-16 sm:pt-16 sm:pb-20">
+      <section className="relative overflow-hidden border-b border-emerald-200/70 bg-gradient-to-b from-[#F9F7F2] via-white to-[#F0F7F0] text-neutral-900 pt-10 pb-16 sm:pt-12 sm:pb-20">
         <div className="pointer-events-none absolute -top-24 right-0 w-96 h-96 rounded-full bg-emerald-200/35 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-0 w-96 h-96 rounded-full bg-amber-200/35 blur-3xl" />
 
         <div className="container mx-auto max-w-6xl px-4 sm:px-6 relative z-10">
+          <Breadcrumbs items={BREADCRUMBS} className="mb-6" />
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* Left Pitch */}
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-xs">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Plain-Language WhatsApp Alerts · English &amp; Kiswahili</span>
+                <span>WhatsApp Copilot (EN &amp; SW) · Web Copilot (EN / SW / FI)</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08] text-neutral-900">
-                CEBA AI, right inside{' '}
+                Ceba AI, right inside{' '}
                 <span className="text-beeyield-green">WhatsApp.</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-xl">
-                No dashboards to remember. Save CEBA to your phone contacts like a trusted
-                agronomist, and receive plain-language hive warnings, voice-to-log checklists,
-                shared co-op alerts, and harvest QR-to-M-Pesa updates straight in WhatsApp.
+              <p data-aeo-summary="true" className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-xl">
+                No dashboards to remember. Save Ceba AI to your phone contacts like a trusted
+                agronomist to receive plain-language hive alerts in English &amp; Kiswahili,
+                voice-to-log checklists, shared co-op rules, and HoneyTrace QR-to-M-Pesa updates
+                straight in WhatsApp (with Finnish also supported on the Ceba AI Web Copilot).
               </p>
 
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -396,7 +432,7 @@ const WhatsAppOnboarding: React.FC = () => {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-neutral-700 font-medium pt-1">
                 <span>✓ WhatsApp, SMS &amp; Telegram</span>
                 <span>✓ Comb Photos, Documents &amp; 10s Hive Audio</span>
-                <span>✓ Works Offline or With ApiSense &amp; PLIP Sensors</span>
+                <span>✓ Works Offline or With Apisense &amp; PLIP Sensors</span>
               </div>
             </div>
 
@@ -411,7 +447,7 @@ const WhatsAppOnboarding: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-sm font-bold text-neutral-900 leading-tight flex items-center gap-1.5">
-                        <span>CEBA AI (BeeYield)</span>
+                        <span>Ceba AI (BeeYield)</span>
                         <span className="inline-block w-2 h-2 rounded-full bg-[#25D366]" />
                       </p>
                       <p className="text-[11px] text-emerald-800 font-medium">
@@ -496,7 +532,7 @@ const WhatsAppOnboarding: React.FC = () => {
                 {/* Tappable Pillar Selector */}
                 <div className="px-3.5 py-3 bg-[#F9F7F2] border-t border-neutral-200 space-y-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                    Explore all 5 CEBA Pillars in WhatsApp:
+                    Explore all 5 Ceba Pillars in WhatsApp:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {WORKFLOW_CAPABILITY_CARDS.map((card) => (
@@ -542,17 +578,17 @@ const WhatsAppOnboarding: React.FC = () => {
                   <span>BeeYield Dashboard Account Required</span>
                 </div>
                 <h2 className="text-2xl font-bold tracking-tight text-stone-900">
-                  Sign in or sign up with BeeYield Dashboard for CEBA AI WhatsApp
+                  Sign in or sign up with BeeYield Dashboard for Ceba AI WhatsApp
                 </h2>
                 <p className="text-sm text-stone-600 leading-relaxed">
-                  CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so your apiaries, hives, hourly datapoints, and proactive alerts remain privately synced to you.
+                  Ceba AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so your apiaries, hives, hourly datapoints, and proactive alerts remain privately synced to you.
                 </p>
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F3] p-4 space-y-2 text-sm text-stone-700">
                   <p className="font-bold text-stone-900">After signing in you can access:</p>
                   <ul className="space-y-1.5 text-stone-600">
                     <li>• Personal 1-tap <code className="font-mono font-bold text-emerald-800">CONNECT</code> link &amp; QR code</li>
                     <li>• WhatsApp phone number OTP verification &amp; 7 AM daily briefings</li>
-                    <li>• Full 5-pillar CEBA AI chat, comb scans &amp; hive hourly reports</li>
+                    <li>• Full 5-pillar Ceba AI chat, comb scans &amp; hive hourly reports</li>
                   </ul>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 pt-1">
@@ -646,7 +682,7 @@ const WhatsAppOnboarding: React.FC = () => {
           <div className="space-y-4">
             <div className="text-center space-y-1">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                How Farmers Get CEBA
+                How Farmers Get Ceba AI
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
                 From phone contact to 5-pillar hive protection in 30 seconds
@@ -681,10 +717,10 @@ const WhatsAppOnboarding: React.FC = () => {
           <div className="space-y-5 pt-2">
             <div className="text-center space-y-1.5">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                5 Pillars of CEBA AI on WhatsApp
+                5 Pillars of Ceba AI on WhatsApp
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-                Five practical ways CEBA protects your hives in plain language
+                Five practical ways Ceba AI protects your hives in plain language
               </h2>
               <p className="text-sm text-stone-600 max-w-2xl mx-auto">
                 Everything you need—from daily plain-language alerts and voice-to-log checklists to shared co-op warnings and harvest payouts—built for East African beekeepers, growers, and honey cooperatives.
@@ -741,7 +777,7 @@ const WhatsAppOnboarding: React.FC = () => {
                     Comb Photos, Farm Documents &amp; 10-Second Hive Audio Notes
                   </h3>
                   <p className="text-sm text-neutral-700 leading-relaxed">
-                    Snap a brood frame with FrameSense, upload lab or harvest PDFs, CSVs, Word or Excel sheets, or send a 10-second hive audio note in WhatsApp. CEBA runs BeeVision photo checks, document review, and BeeSound checks that listen for subtle hive sound changes—with no extra apps.
+                    Snap a brood frame with FrameSense v2, upload lab or harvest PDFs, CSVs, Word or Excel sheets, or send a 10-second hive audio note in WhatsApp. Ceba AI runs BeeVision v3.0 photo screening, document review, and BeeSound Edge Acoustics v5.0 checks—always paired with COLOSS BEEBOOK field confirmation.
                   </p>
                 </div>
 
@@ -760,7 +796,7 @@ const WhatsAppOnboarding: React.FC = () => {
           <div className="space-y-4 pt-2">
             <div className="text-center space-y-1">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                What CEBA Delivers on WhatsApp
+                What Ceba AI Delivers on WhatsApp
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
                 Proactive updates + instant field answers
@@ -791,8 +827,8 @@ const WhatsAppOnboarding: React.FC = () => {
             <div className="space-y-1.5 max-w-2xl">
               <h3 className="text-lg sm:text-xl font-bold text-neutral-900">
                 {isBeeYieldAuthenticated
-                  ? 'Manage CEBA AI WhatsApp inside your BeeYield Dashboard'
-                  : 'Use your BeeYield Dashboard account for CEBA AI WhatsApp'}
+                  ? 'Manage Ceba AI WhatsApp inside your BeeYield Dashboard'
+                  : 'Use your BeeYield Dashboard account for Ceba AI WhatsApp'}
               </h3>
               <p className="text-sm text-neutral-700 leading-relaxed">
                 Sign in or create your BeeYield Dashboard account to generate your 1-tap <code className="font-mono font-bold text-beeyield-green">CONNECT</code> link, set up Co-op alert checklists, schedule pollination and spray warnings, and connect your farm sensors and harvest records.
@@ -840,7 +876,7 @@ const WhatsAppOnboarding: React.FC = () => {
 
       <PageFaqSection
         id="faq"
-        heading="CEBA AI on WhatsApp FAQs"
+        heading="Ceba AI on WhatsApp FAQs"
         subheading="How WhatsApp onboarding, voice notes, sensor links, and orchard spray alerts work."
         faqs={PAGE_FAQS}
         className="bg-[#F9F7F2] border-t border-emerald-200/60"

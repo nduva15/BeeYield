@@ -400,7 +400,7 @@ def _build_report_email_html(first_name: Optional[str], is_esg: bool) -> str:
       <div style="background: #FAF9F5; border: 1px solid #E5E2DA; border-radius: 12px; padding: 16px 20px; margin: 20px 0;">
         <p style="margin: 0 0 8px; font-weight: 700; color: #171717;">2026 Highlights at a Glance</p>
         <ul style="margin: 0; padding-left: 18px; color: #525252; font-size: 14px;">
-          <li><strong>184+ managed hives</strong> and <strong>21 live IoT devices</strong> (20 Apisense in-hive IoT devices + 1 PLIP device)</li>
+          <li><strong>140+ active managed hives</strong> (184 total Kibwezi stands) and <strong>21 live IoT units</strong> (20 Apisense VitalSensors + 1 BeeYield PLIP cellular station paired with 2 Intelligent Hives load-cell scales)</li>
           <li><strong>105+ acres pollinated</strong> across 7 commercial crops with <strong>9&ndash;18%</strong> observed yield lift</li>
           <li><strong>2,500+ indigenous trees planted</strong> toward our 45,000-tree Panda Miti goal in Kibwezi</li>
           <li><strong>50/50 Ethical Rule</strong>: at least half of every harvest stays in the hive for the bees</li>

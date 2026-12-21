@@ -44,11 +44,28 @@ function apisenseSensorPlugin() {
     };
 }
 
+function minifyHtmlPlugin() {
+    return {
+        name: 'beeyield-minify-html',
+        transformIndexHtml: {
+            order: 'post' as const,
+            handler(html: string) {
+                return html
+                    .replace(/<!--[\s\S]*?-->/g, '')
+                    .replace(/>\s+</g, '><')
+                    .replace(/\n\s+/g, ' ')
+                    .trim();
+            },
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
         react(),
         apisenseSensorPlugin(),
+        minifyHtmlPlugin(),
     ],
     // Tauri expects a fixed port in dev mode
     server: {

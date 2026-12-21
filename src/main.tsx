@@ -185,7 +185,7 @@ const ROUTE_TITLES: Record<string, string> = {
     '/my-account': 'My Account | BeeYield',
     '/shop-dashboard': 'My Account | BeeYield',
     '/buyer-dashboard': 'My Account | BeeYield',
-    '/whatsapp': 'CEBA AI on WhatsApp | BeeYield',
+    '/whatsapp': 'Ceba AI on WhatsApp | BeeYield',
 };
 
 const AnalyticsTracker = () => {
@@ -263,14 +263,14 @@ root.render(
                                                         <Route path="/careers" element={<Careers />} />
                                                         <Route path="/impact" element={<Impact />} />
                                                         <Route path="/panda-miti" element={<PandaMiti />} />
-                                                        <Route path="/pandamiti" element={<PandaMiti />} />
+                                                        <Route path="/pandamiti" element={<Navigate to="/panda-miti" replace />} />
                                                         <Route path="/esg" element={<ESG />} />
                                                         <Route path="/commitment" element={<Navigate to="/esg" replace />} />
                                                         <Route path="/sdg" element={<Navigate to="/esg" replace />} />
                                                         <Route path="/technology" element={<Tools />} />
-                                                        <Route path="/tools" element={<Tools />} />
-                                                        <Route path="/ourstory" element={<OurStory />} />
-                                                        <Route path="/our-story" element={<OurStory />} />
+                                                        <Route path="/tools" element={<Navigate to="/technology" replace />} />
+                                                        <Route path="/ourstory" element={<Navigate to="/about" replace />} />
+                                                        <Route path="/our-story" element={<Navigate to="/about" replace />} />
                                                         <Route path="/about" element={<OurStory />} />
 
                                                         <Route path="/traceability" element={<Traceability />} />
