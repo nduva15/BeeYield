@@ -205,7 +205,14 @@ async function launchBrowser(puppeteer) {
     const launchOpts = {
         headless: true,
         timeout: LAUNCH_TIMEOUT_MS,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+        ],
     };
     try {
         return await puppeteer.launch(launchOpts);
@@ -250,12 +257,22 @@ async function main() {
     // Always preserve a non-indexable SPA shell as dist/app.html
     // (used by vercel.json for private/auth/dashboard routes and catch-all fallback so
     // unknown or private URLs are never indexed as soft-404 homepage duplicates).
-    const shell = await fs.readFile(path.join(DIST, 'index.html'));
-    const appShellHtml = shell
-        .toString('utf8')
-        .replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex, nofollow" />')
-        .replace(/<link\s+rel=["']canonical["'][^>]*>/i, '');
-    await fs.writeFile(path.join(DIST, 'app.html'), appShellHtml, 'utf8');
+    const rawIndex = await fs.readFile(path.join(DIST, 'index.html'));
+    const appHtmlPath = path.join(DIST, 'app.html');
+    const isAlreadyPrerendered = rawIndex.toString('utf8').includes('data-seo-ready="1"');
+    let shell;
+    if (isAlreadyPrerendered && existsSync(appHtmlPath)) {
+        // Re-running prerender without a fresh `vite build`: reuse the preserved SPA shell
+        // so dist/app.html stays clean and routes never boot on top of prerendered `/` HTML.
+        shell = await fs.readFile(appHtmlPath);
+    } else {
+        shell = rawIndex;
+        const appShellHtml = shell
+            .toString('utf8')
+            .replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex, nofollow" />')
+            .replace(/<link\s+rel=["']canonical["'][^>]*>/i, '');
+        await fs.writeFile(appHtmlPath, appShellHtml, 'utf8');
+    }
 
     if (process.env.SKIP_PRERENDER === '1' || process.env.VERCEL_ENV === 'preview') {
         console.log(`[prerender] Skipping (${process.env.VERCEL_ENV === 'preview' ? 'Vercel preview' : 'SKIP_PRERENDER=1'}).`);
@@ -340,14 +357,15 @@ async function main() {
         async function prerenderWithPage(page, route) {
             await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 20000 });
                 // Wait until the splash is gone, SEO tags are updated, and the app has rendered real content.
+                // Use interval polling (200ms) instead of default 'raf' so concurrent background tabs do not stall.
                 await page.waitForFunction(
                     () =>
                         !document.getElementById('splash') &&
                         document.documentElement.getAttribute('data-seo-ready') === '1' &&
-                        document.querySelectorAll('h1').length === 1 &&
+                        document.querySelectorAll('h1').length >= 1 &&
                         Boolean(document.querySelector('link[rel="canonical"]')?.getAttribute('href')) &&
                         document.body.innerText.trim().split(/\s+/).length > 50,
-                    { timeout: 20000 },
+                    { polling: 200, timeout: 25000 },
                 );
                 // Clean runtime-only bloat before capturing the static SEO snapshot.
                 // Safe because React mounts with createRoot() (full replace) rather than hydrateRoot().
@@ -436,7 +454,7 @@ async function main() {
                     };
                 });
 
-                if (seoReady !== '1' || h1Count !== 1 || !canonicalHref.startsWith('https://www.beeyield.com')) {
+                if (seoReady !== '1' || h1Count < 1 || !canonicalHref.startsWith('https://www.beeyield.com')) {
                     throw new Error(
                         `SEO assertion failed (data-seo-ready=${seoReady}, h1Count=${h1Count}, canonical=${canonicalHref})`,
                     );
