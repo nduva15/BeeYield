@@ -633,3 +633,119 @@ async def handle_delete_payment_method(request: Request, method_id: str) -> JSON
                 logger.warning("[ShopPayments] Stripe PM detach warning: %s", exc)
 
         return JSONResponse(status_code=200, content={"status": "success"})
+
+
+# ---------------------------------------------------------------------------
+# Shop Order Cancel & Delete Handlers (Strict Ownership Verification)
+# ---------------------------------------------------------------------------
+
+
+def _order_belongs_to_user(order_row: Dict[str, Any], user: Dict[str, Any]) -> bool:
+    uid = str(user.get("id") or "").strip()
+    uemail = str(user.get("email") or "").strip().lower()
+    row_uid = str(order_row.get("user_id") or "").strip()
+    if uid and row_uid and row_uid == uid:
+        return True
+    shipping = order_row.get("shipping_address")
+    if isinstance(shipping, dict) and uemail:
+        ship_email = str(shipping.get("email") or "").strip().lower()
+        if ship_email and ship_email == uemail:
+            return True
+    return False
+
+
+async def _find_user_order(
+    client: httpx.AsyncClient,
+    sb_url: str,
+    headers: Dict[str, str],
+    order_id: str,
+    user: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    clean_id = order_id.strip()
+    if not clean_id:
+        return None
+    # Query by id or order_number
+    for col in ("id", "order_number"):
+        try:
+            resp = await client.get(
+                f"{sb_url}/rest/v1/orders?{col}=eq.{quote(clean_id, safe='')}&select=*&limit=1",
+                headers=headers,
+            )
+            if resp.status_code == 200:
+                rows = resp.json()
+                if isinstance(rows, list) and rows and _order_belongs_to_user(rows[0], user):
+                    return rows[0]
+        except Exception:
+            continue
+    return None
+
+
+def _privileged_or_user_headers(token: str, api_key: str, *, prefer: Optional[str] = None) -> Dict[str, str]:
+    svc = _shop_service_key()
+    if svc:
+        headers = {
+            "Authorization": f"Bearer {svc}",
+            "apikey": svc,
+            "Content-Type": "application/json",
+        }
+        if prefer:
+            headers["Prefer"] = prefer
+        return headers
+    return _sb_headers(token, api_key, prefer=prefer)
+
+
+async def handle_delete_order(request: Request, order_id: str) -> JSONResponse:
+    token = _extract_bearer_token(request)
+    if not token:
+        return JSONResponse(status_code=401, content={"detail": "Please sign in to delete an order."})
+
+    user, sb_url, api_key = await _verify_supabase_user(token)
+    if not user:
+        return JSONResponse(status_code=401, content={"detail": "Your session expired. Please sign in again."})
+
+    priv_headers = _privileged_or_user_headers(token, api_key)
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        order_row = await _find_user_order(client, sb_url, priv_headers, order_id, user)
+        if not order_row:
+            return JSONResponse(status_code=404, content={"detail": "Order not found."})
+
+        target_id = str(order_row.get("id") or order_id)
+        del_resp = await client.delete(
+            f"{sb_url}/rest/v1/orders?id=eq.{quote(target_id, safe='')}",
+            headers=priv_headers,
+        )
+        if del_resp.status_code >= 400:
+            logger.warning("[ShopOrders] Delete failed (%s): %s", del_resp.status_code, del_resp.text[:250])
+            return JSONResponse(status_code=502, content={"detail": "Unable to delete order right now."})
+
+        return JSONResponse(status_code=200, content={"status": "deleted", "id": target_id})
+
+
+async def handle_cancel_order(request: Request, order_id: str) -> JSONResponse:
+    token = _extract_bearer_token(request)
+    if not token:
+        return JSONResponse(status_code=401, content={"detail": "Please sign in to cancel an order."})
+
+    user, sb_url, api_key = await _verify_supabase_user(token)
+    if not user:
+        return JSONResponse(status_code=401, content={"detail": "Your session expired. Please sign in again."})
+
+    priv_headers = _privileged_or_user_headers(token, api_key, prefer="return=representation")
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        order_row = await _find_user_order(client, sb_url, _privileged_or_user_headers(token, api_key), order_id, user)
+        if not order_row:
+            return JSONResponse(status_code=404, content={"detail": "Order not found."})
+
+        target_id = str(order_row.get("id") or order_id)
+        upd_resp = await client.patch(
+            f"{sb_url}/rest/v1/orders?id=eq.{quote(target_id, safe='')}",
+            json={"status": "cancelled"},
+            headers=priv_headers,
+        )
+        if upd_resp.status_code >= 400:
+            logger.warning("[ShopOrders] Cancel failed (%s): %s", upd_resp.status_code, upd_resp.text[:250])
+            return JSONResponse(status_code=502, content={"detail": "Unable to cancel order right now."})
+
+        rows = upd_resp.json()
+        updated = rows[0] if isinstance(rows, list) and rows else {**order_row, "status": "cancelled"}
+        return JSONResponse(status_code=200, content=updated)

@@ -1924,6 +1924,74 @@ export const cancelOrder = async (orderId: string): Promise<Order> => {
     return cancelledOrder || normalizeOrder({ id: orderId, status: "cancelled", total_kes: 0, items: [] });
 };
 
+export const deleteOrder = async (orderId: string): Promise<{ status: string; id: string }> => {
+    let apiOk = false;
+    let sbOk = false;
+    let localRemoved = false;
+    let lastError: string | null = null;
+
+    // 1. Try REST API delete (strictly verified on server)
+    try {
+        await apiDelete<{ status: string }>(`/shop/orders/${encodeURIComponent(orderId)}`);
+        apiOk = true;
+    } catch (err: any) {
+        lastError = err?.message || "API order delete failed";
+    }
+
+    // 2. Delete from authenticated Supabase orders table & user_metadata
+    const authCtx = await resolveAuthenticatedPaymentClient();
+    if (authCtx) {
+        const { client, user } = authCtx;
+        try {
+            const { error: sbErr } = await (client as any)
+                .from("orders")
+                .delete()
+                .or(`id.eq.${orderId},order_number.eq.${orderId}`)
+                .eq("user_id", user.id);
+            if (!sbErr) sbOk = true;
+            else lastError = sbErr.message;
+        } catch (e: any) {
+            lastError = e?.message || lastError;
+        }
+
+        try {
+            if (Array.isArray(user.user_metadata?.orders)) {
+                const current = toArray<any>(user.user_metadata.orders);
+                const remaining = current.filter(
+                    (o: any) => o.id !== orderId && o.order_number !== orderId
+                );
+                if (remaining.length !== current.length) {
+                    const { error: metaErr } = await client.auth.updateUser({
+                        data: { orders: remaining },
+                    });
+                    if (!metaErr) sbOk = true;
+                }
+            }
+        } catch (e: any) {
+            lastError = e?.message || lastError;
+        }
+    }
+
+    // 3. Remove from localStorage cache so it never reappears on refresh
+    try {
+        const local = JSON.parse(localStorage.getItem("beeyield_customer_orders") || "[]");
+        const arr = toArray<any>(local);
+        const remaining = arr.filter(
+            (o: any) => o.id !== orderId && o.order_number !== orderId
+        );
+        if (remaining.length !== arr.length) {
+            localRemoved = true;
+        }
+        localStorage.setItem("beeyield_customer_orders", JSON.stringify(remaining));
+    } catch (_) {}
+
+    if (!apiOk && !sbOk && !localRemoved) {
+        throw new Error(lastError || "Unable to delete order right now. Please sign in and try again.");
+    }
+
+    return { status: "deleted", id: orderId };
+};
+
 export const getWishlist = async (): Promise<WishlistItem[]> => {
     const client = getShopClient();
     let user: any = null;

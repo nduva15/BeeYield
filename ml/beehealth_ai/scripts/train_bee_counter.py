@@ -498,7 +498,7 @@ def _ingest_local_beeimage(dataset_dir: Path, max_images: int = 120) -> List[Sam
                 rgb,
                 raw_bytes=raw_bytes,
                 sparse_center_anchor=True,
-                base_weight=0.35,
+                base_weight=0.20,
             )
         )
     return entries
@@ -697,11 +697,13 @@ def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
         (0, 800, 600, 10, 5, 1, (186, 134, 48), 11.5, 0.10, False, 5001),
         (1, 1000, 750, 12, 6, 1, (176, 126, 44), 12.0, -0.14, False, 5002),
         (2, 1024, 768, 16, 8, 2, (192, 142, 52), 11.0, 0.18, True, 5003),
-        (3, 1280, 960, 26, 12, 3, (164, 114, 40), 12.5, -0.16, False, 5004),
+        (3, 1400, 1050, 12, 6, 2, (180, 128, 46), 12.0, 0.12, False, 5004),
         (4, 1600, 1200, 14, 7, 2, (182, 130, 46), 12.0, 0.12, False, 5005),
-        (5, 1600, 1200, 48, 20, 5, (172, 122, 44), 13.0, -0.18, True, 5006),
-        (6, 1800, 1350, 110, 32, 6, (188, 136, 50), 12.0, 0.12, False, 5007),
-        (7, 2000, 1500, 165, 42, 8, (180, 130, 46), 11.5, -0.12, False, 5008),  # 165 + 84 + 24 = 273 bees (>200)
+        (5, 1280, 960, 26, 12, 3, (164, 114, 40), 12.5, -0.16, False, 5006),
+        (6, 1600, 1200, 54, 22, 5, (172, 122, 44), 13.0, -0.18, True, 5007),
+        (7, 1800, 1350, 120, 36, 6, (188, 136, 50), 12.0, 0.12, False, 5008),
+        (8, 2000, 1500, 175, 45, 8, (180, 130, 46), 11.5, -0.12, False, 5009),  # 175 + 90 + 24 = 289 bees (>200)
+        (9, 1600, 1200, 20, 10, 2, (178, 128, 45), 11.8, -0.10, False, 5010),
     ]
     entries: List[SampleEntry] = []
     for g_idx, w, h, iso, pairs, triples, pal, pitch, grad, wood_b, seed in configs:
@@ -729,11 +731,11 @@ def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
                 rgb,
                 gt_boxes=gt_boxes,
                 gt_overlapping=gt_ov,
-                base_weight=1.35,
+                base_weight=1.50,
             )
         )
-        # Include 2x2 non-overlapping tiles under same group_id for >= 1400px frames
-        if max(w, h) >= 1400:
+        # Include 2x2 tiles on 2 representative frames so larger-bee scale is represented
+        if g_idx in (5, 7):
             for r in range(2):
                 for c in range(2):
                     x0n, x1n = c * 0.5, (c + 1) * 0.5
@@ -758,7 +760,7 @@ def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
                             crop,
                             gt_boxes=t_boxes,
                             gt_overlapping=t_ov,
-                            base_weight=0.75,
+                            base_weight=0.55,
                         )
                     )
     return entries
@@ -1040,6 +1042,8 @@ def _gather_candidate_dataset(
     y_list: List[np.ndarray] = []
     ov_list: List[np.ndarray] = []
     w_list: List[np.ndarray] = []
+    tier_list: List[str] = []
+    src_list: List[str] = []
 
     for e in entries:
         if e.candidate_features is None or e.candidate_labels is None or e.candidate_features.shape[0] == 0:
@@ -1053,6 +1057,8 @@ def _gather_candidate_dataset(
         y_list.append(cl)
         ov_list.append(co)
         w_list.append(cw * scale_n)
+        tier_list.extend([e.density_tier] * len(cl))
+        src_list.extend([e.source] * len(cl))
 
     if not x_list:
         return (
@@ -1066,14 +1072,26 @@ def _gather_candidate_dataset(
     y = np.concatenate(y_list).astype(np.int32)
     ov = np.concatenate(ov_list).astype(np.int32)
     w = np.concatenate(w_list).astype(np.float64)
+    tiers = np.asarray(tier_list)
+    srcs = np.asarray(src_list)
 
-    # Gentle overlap boost without distorting overall probability calibration
-    n_pos = max(1, int(np.count_nonzero(y == 1)))
-    n_neg = max(1, int(np.count_nonzero(y == 0)))
-    pos_ratio = n_neg / float(n_pos)
-    pos_scale = float(np.clip(math.pow(pos_ratio, 0.25), 0.90, 1.35))
-    w = np.where(y == 1, w * pos_scale, w)
-    w = np.where((y == 1) & (ov == 1), w * 1.30, w)
+    # Per-source balancing for close-proximity (nn_higher < 0.08) and Pass-2 dorsal overlap
+    # proposals so stacked bees are not drowned out by duplicate/wax negative proposals.
+    for s_name, c_cap, s_cap in (
+        ("beeyield_synthetic_overlapping_comb", 2.15, 1.25),
+        ("tsurutana/partlevel_bee_detection", 1.80, 1.20),
+    ):
+        m_close = (srcs == s_name) & (X[:, 17] < 0.08)
+        if np.any(m_close & (y == 1)) and np.any(m_close & (y == 0)):
+            b = float(np.clip(w[m_close & (y == 0)].sum() / max(float(w[m_close & (y == 1)].sum()), 1e-6), 1.0, c_cap))
+            w = np.where(m_close & (y == 1), w * b, w)
+        m_sec = (srcs == s_name) & (X[:, 20] > 0.5)
+        if np.any(m_sec & (y == 1)) and np.any(m_sec & (y == 0)):
+            b2 = float(np.clip(w[m_sec & (y == 0)].sum() / max(float(w[m_sec & (y == 1)].sum()), 1e-6), 1.0, s_cap))
+            w = np.where(m_sec & (y == 1), w * b2, w)
+
+    w = np.where((tiers == "comb_frame") & (y == 1) & (ov == 1), w * 1.15, w)
+    w = np.where(tiers == "zero", w * 1.60, w)
     w /= max(1e-6, float(np.mean(w)))
     return X, y, ov, w
 
@@ -1131,12 +1149,12 @@ def _fit_candidate_mlp(
             hidden_layer_sizes=(32, 16),
             activation="relu",
             solver="adam",
-            alpha=8e-3,
-            batch_size=min(512, max(64, X_tr_s.shape[0] // 8)),
-            learning_rate_init=2.0e-3,
+            alpha=2.5e-3,
+            batch_size=min(256, max(64, X_tr_s.shape[0] // 10)),
+            learning_rate_init=2.5e-3,
             max_iter=max_iter,
             early_stopping=True,
-            n_iter_no_change=10,
+            n_iter_no_change=14,
             validation_fraction=0.1,
             random_state=seed,
         )
@@ -1226,11 +1244,13 @@ def _calibrate_threshold(
     ov_pos_mask = ov_va == 1
     iso_pos_mask = ov_va == 0
 
-    for thr in np.linspace(0.40, 0.72, 65):
+    for thr in np.linspace(0.42, 0.55, 27):
         thr_f = round(float(thr), 4)
         pred_bin = (probs_va >= thr_f).astype(np.int32)
         m_all = compute_classification_metrics(y_va, pred_bin)
-        f1_ov = compute_classification_metrics(y_va[ov_pos_mask], pred_bin[ov_pos_mask])["f1"] if np.any(ov_pos_mask) else m_all["f1"]
+        m_ov = compute_classification_metrics(y_va[ov_pos_mask], pred_bin[ov_pos_mask]) if np.any(ov_pos_mask) else m_all
+        f1_ov = m_ov["f1"]
+        rec_ov = m_ov["recall"]
         f1_iso = compute_classification_metrics(y_va[iso_pos_mask], pred_bin[iso_pos_mask])["f1"] if np.any(iso_pos_mask) else m_all["f1"]
 
         pred_cnt = np.array(
@@ -1241,8 +1261,8 @@ def _calibrate_threshold(
         zero_mae = float(np.mean(np.abs(pred_cnt[zero_mask]))) if np.any(zero_mask) else 0.0
         norm_comb_err = comb_mae / max(1.0, float(np.mean(y_true_cnt[comb_mask]))) if np.any(comb_mask) else 0.0
 
-        # Maximize balanced candidate F1 while minimizing normalized comb MAE and zero-frame FPs
-        score = 0.45 * m_all["f1"] + 0.35 * f1_ov + 0.20 * f1_iso - 0.55 * norm_comb_err - 0.15 * zero_mae
+        # Maximize balanced candidate F1 & overlapping recall while minimizing normalized comb MAE and zero-frame FPs
+        score = 0.35 * m_all["f1"] + 0.35 * f1_ov + 0.20 * rec_ov + 0.10 * f1_iso - 0.55 * norm_comb_err - 0.20 * zero_mae
         if score > best_score:
             best_score = score
             best_thr = thr_f
@@ -1271,7 +1291,7 @@ def run_comb_frame_loocv(entries: Sequence[SampleEntry]) -> Dict[str, Any]:
             if e.density_tier == "comb_frame" and e.group_id not in (held_g, val_g)
         ] + [e for j, e in enumerate(non_comb) if j % 5 != 0]
 
-        payload, est_name = _fit_candidate_mlp(train_rows, max_iter=120, seed=42 + idx)
+        payload, est_name = _fit_candidate_mlp(train_rows, max_iter=150, seed=42 + idx)
         thr = _calibrate_threshold(val_rows, payload)
         payload["decision_threshold"] = thr
 

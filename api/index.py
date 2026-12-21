@@ -2310,6 +2310,18 @@ async def vercel_delete_payment_method(request: Request, method_id: str):
     return await handle_delete_payment_method(request, method_id)
 
 
+@app.delete("/api/v1/shop/orders/{order_id}")
+async def vercel_delete_order(request: Request, order_id: str):
+    from _shop_payments import handle_delete_order
+    return await handle_delete_order(request, order_id)
+
+
+@app.post("/api/v1/shop/orders/{order_id}/cancel")
+async def vercel_cancel_order(request: Request, order_id: str):
+    from _shop_payments import handle_cancel_order
+    return await handle_cancel_order(request, order_id)
+
+
 def _build_heuristic_label_pack(
     floral_type: str,
     location: str,
