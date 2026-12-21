@@ -32,11 +32,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { ApiaryWeatherSummary } from "@/services/beeyieldService";
 import { getCompanyStory, CompanyStory } from "@/services/companyService";
 import { getESGMetrics, ESGMetric } from "@/services/servicesService";
@@ -2342,17 +2338,6 @@ const Traceability = () => {
             sourceLabel="Codex Alimentarius"
           />
 
-          <AuthoritativeSourcesStrip
-            id="traceability-authoritative-sources"
-            heading="Food Quality Standards & Apiculture Research"
-            subheading="Recognized international organizations informing BeeYield's moisture verification, purity standards, and colony-first harvest logging."
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-            ]}
-          />
         </div>
       </section>
 

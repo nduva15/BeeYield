@@ -16,11 +16,7 @@ import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-    AuthoritativeSourcesStrip,
-    BEEYIELD_AUTHORITATIVE_SOURCES,
-    ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 const PAGE_FAQS = [
@@ -1335,17 +1331,6 @@ const PollinationServices = () => {
                         />
                     </div>
 
-                    <AuthoritativeSourcesStrip
-                        id="pollination-authoritative-sources"
-                        heading="Referenced Institutions & Public Standards"
-                        subheading="Explore primary research portals on managed pollination, honey bee colony loss monitoring, East African apiculture, and Varroa biology."
-                        sources={[
-                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-                        ]}
-                    />
                 </div>
             </section>
 

@@ -38,11 +38,7 @@ import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { cn } from "@/lib/utils";
 
 type MediaTab = "bee" | "honey";
@@ -2114,17 +2110,6 @@ const Media: React.FC = () => {
             sourceLabel="FAO Pollination"
           />
 
-          <AuthoritativeSourcesStrip
-            id="media-authoritative-sources"
-            heading="Authoritative Standards & Research Partners"
-            subheading="Recognized international agricultural, apiculture, and food quality standards informing BeeYield field documentation."
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
-            ]}
-          />
         </div>
       </section>
 

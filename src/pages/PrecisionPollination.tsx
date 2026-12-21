@@ -13,11 +13,7 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
@@ -738,15 +734,6 @@ const PrecisionPollination = () => {
             sourceLabel="coloss.org"
           />
 
-          <AuthoritativeSourcesStrip
-            id="precision-pollination-references"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-            ]}
-          />
         </div>
       </section>
 

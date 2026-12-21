@@ -42,7 +42,6 @@ import {
   FormSuccessState,
 } from "@/components/forms/UnifiedFormPrimitives";
 import {
-  AuthoritativeSourcesStrip,
   BEEYIELD_AUTHORITATIVE_SOURCES,
   ExpertQuoteBlock,
 } from "@/components/seo/AuthoritativeCitations";
@@ -1134,14 +1133,6 @@ export default function PandaMitiPage() {
             organization="Intergovernmental Science-Policy Platform on Biodiversity and Ecosystem Services"
             sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.IPBES.url}
             sourceLabel="IPBES Assessment"
-          />
-          <AuthoritativeSourcesStrip
-            id="panda-miti-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-            ]}
           />
         </div>
       </section>

@@ -17,11 +17,7 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { BiologicalIntelligenceSection } from "@/components/beeyield/BiologicalIntelligenceSection";
 
 const LANDSCAPE_POLLINATION_IMAGES = new Set([
@@ -690,15 +686,6 @@ const CropsWePollinate = () => {
             sourceLabel="ipbes.net"
           />
 
-          <AuthoritativeSourcesStrip
-            id="crops-scientific-references"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-            ]}
-          />
         </div>
       </section>
 

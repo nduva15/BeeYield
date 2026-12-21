@@ -33,10 +33,6 @@ import { ImpactReportModal } from "@/components/ImpactReportModal";
 import type { ImpactLiveStats } from "@/lib/impact-report";
 import beeyieldService from "@/services/beeyieldService";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
 
 const ESG_IMAGES = {
   deployedHive2: "/images/story/deployed-hive-antenna-2.png",
@@ -888,19 +884,6 @@ const ESG = () => {
               </Button>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
-          <AuthoritativeSourcesStrip
-            id="esg-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-            ]}
-          />
         </div>
       </section>
 

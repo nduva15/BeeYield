@@ -23,10 +23,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import NotFound from "@/pages/NotFound";
 import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
-import {
   getDiseasePseoBySlug,
   type DiseaseCategory,
   type DiseasePseoEntry,
@@ -504,15 +500,6 @@ export default function DiseaseGuide() {
             </span>
           </Link>
 
-          <AuthoritativeSourcesStrip
-            id="disease-guide-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-            ]}
-          />
         </section>
       </div>
 

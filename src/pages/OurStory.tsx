@@ -19,10 +19,6 @@ import { GlobalPartnerNetworkSection } from "@/components/beeyield/GlobalPartner
 import { LeadershipSection } from "@/components/beeyield/LeadershipSection";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
 
 /* Authentic Field Photo Assets (Zero AI Renders) */
 const STORY_IMAGES = {
@@ -723,19 +719,6 @@ const OurStory = () => {
               </div>
             </CardContent>
           </Card>
-        </div>
-      </section>
-
-      <section className="py-12 sm:py-16 bg-white border-t border-neutral-100">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
-          <AuthoritativeSourcesStrip
-            id="our-story-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-            ]}
-          />
         </div>
       </section>
 

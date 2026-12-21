@@ -22,7 +22,6 @@ import {
 } from "@/lib/impact-report";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 import {
-  AuthoritativeSourcesStrip,
   BEEYIELD_AUTHORITATIVE_SOURCES,
   ExpertQuoteBlock,
 } from "@/components/seo/AuthoritativeCitations";
@@ -523,14 +522,6 @@ const Impact = () => {
             organization="Food and Agriculture Organization of the United Nations"
             sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
             sourceLabel="FAO Pollination"
-          />
-          <AuthoritativeSourcesStrip
-            id="impact-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-            ]}
           />
         </div>
       </section>

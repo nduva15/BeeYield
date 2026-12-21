@@ -21,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  AuthoritativeSourcesStrip,
   BEEYIELD_AUTHORITATIVE_SOURCES,
   ExpertQuoteBlock,
 } from "@/components/seo/AuthoritativeCitations";
@@ -566,15 +565,6 @@ export default function FloralHoneyGuide() {
             sourceLabel="Codex Honey Standard"
           />
 
-          <AuthoritativeSourcesStrip
-            id="floral-guide-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-            ]}
-          />
         </div>
       </section>
 

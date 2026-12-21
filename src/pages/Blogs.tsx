@@ -24,10 +24,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { buildBlogIndexSchema, buildBlogPostSchema } from "@/lib/blogSchema";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
 
 const BLOG_IMAGE_DIMS: Record<string, [number, number]> = {
   "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -464,17 +460,6 @@ export default function BlogsPage() {
 
           {/* Panda Miti Ecological Initiative Banner */}
           <div className="my-6 text-center"><Button variant="outline" asChild className="rounded-full border-emerald-500/30 text-emerald-700 dark:text-emerald-300"><Link to="/panda-miti">Explore Project Panda Miti (45,000 Trees) <ArrowRight className="w-4 h-4 ml-2" /></Link></Button></div>
-
-          <AuthoritativeSourcesStrip
-            id="blog-reader-sources"
-            className="my-10"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-            ]}
-          />
 
           {/* Related Articles */}
           <section className="my-12 pt-8 border-t border-border/40">

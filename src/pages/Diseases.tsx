@@ -50,11 +50,7 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-    AuthoritativeSourcesStrip,
-    BEEYIELD_AUTHORITATIVE_SOURCES,
-    ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import {
     FORM_CARD_CLASS,
     FORM_INPUT_CLASS,
@@ -1986,17 +1982,6 @@ const Diseases = () => {
                         sourceLabel="USDA ARS Research"
                     />
 
-                    <AuthoritativeSourcesStrip
-                        id="diseases-authoritative-sources"
-                        heading="Colony Health Standards & Scientific References"
-                        subheading="International research networks and agricultural institutions informing BeeYield's early disease detection and honey-flow-safe organic IPM protocols."
-                        sources={[
-                            BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-                        ]}
-                    />
                 </div>
             </section>
 

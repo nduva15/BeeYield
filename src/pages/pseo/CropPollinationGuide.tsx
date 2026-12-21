@@ -24,7 +24,6 @@ import { getCountyPseoBySlug } from "@/data/pseo/countiesPseo";
 import { BLOG_POSTS } from "@/data/blogPosts";
 import NotFound from "@/pages/NotFound";
 import {
-  AuthoritativeSourcesStrip,
   BEEYIELD_AUTHORITATIVE_SOURCES,
   ExpertQuoteBlock,
 } from "@/components/seo/AuthoritativeCitations";
@@ -568,15 +567,6 @@ const CropPollinationGuide = () => {
             organization="Food and Agriculture Organization of the United Nations"
             sourceUrl={BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION.url}
             sourceLabel="FAO Pollination"
-          />
-          <AuthoritativeSourcesStrip
-            id="crop-guide-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-            ]}
           />
         </div>
       </section>

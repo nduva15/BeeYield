@@ -35,11 +35,7 @@ import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import LOGO from "@/assets/Logo.png";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 
 const TEAM_IMAGE_DIMS: Record<string, [number, number]> = {
   "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -983,18 +979,6 @@ const Team = () => {
                     </AnimatePresence>
                 </DialogContent>
             </Dialog>
-            <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
-                <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
-                    <AuthoritativeSourcesStrip
-                        id="team-sources"
-                        sources={[
-                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-                        ]}
-                    />
-                </div>
-            </section>
             <PageFaqSection faqs={PAGE_FAQS} />
         </BeeYieldPageShell>
     );

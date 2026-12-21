@@ -17,10 +17,6 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-    AuthoritativeSourcesStrip,
-    BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 
@@ -948,15 +944,6 @@ const InLandPollination = () => {
                         ]}
                     />
 
-                    <AuthoritativeSourcesStrip
-                        id="inland-scientific-references"
-                        sources={[
-                            BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-                            BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-                        ]}
-                    />
                 </div>
             </section>
 

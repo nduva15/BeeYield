@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight, BookOpen, Quote } from "lucide-react";
+import { ArrowUpRight, Quote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface AuthoritativeSource {
@@ -137,90 +137,4 @@ export const ExpertQuoteBlock: React.FC<ExpertQuoteBlockProps> = ({
   );
 };
 
-export interface AuthoritativeSourcesStripProps {
-  id?: string;
-  heading?: string;
-  subheading?: string;
-  sources: AuthoritativeSource[];
-  className?: string;
-}
-
-/**
- * Light-surface grid of outbound citations to recognized .org and .gov
- * agricultural and apiculture research institutions.
- */
-export const AuthoritativeSourcesStrip: React.FC<
-  AuthoritativeSourcesStripProps
-> = ({
-  id,
-  heading = "Scientific References & Authoritative Research",
-  subheading = "Peer-reviewed institutions and global standards informing our pollination, colony health, and honey quality practices.",
-  sources,
-  className,
-}) => {
-  const headingId = id ? `${id}-heading` : undefined;
-
-  return (
-    <section
-      id={id}
-      aria-labelledby={headingId}
-      className={cn(
-        "rounded-3xl border border-neutral-200 bg-[#FAFAF8] p-6 sm:p-8",
-        className,
-      )}
-    >
-      <div className="max-w-3xl mb-6 space-y-2">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white border border-neutral-200 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-neutral-700">
-          <BookOpen className="h-3.5 w-3.5 text-[#1B9157]" aria-hidden="true" />
-          Referenced Standards
-        </div>
-        <h3
-          id={headingId}
-          className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight"
-        >
-          {heading}
-        </h3>
-        {subheading && (
-          <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
-            {subheading}
-          </p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {sources.map((source) => (
-          <a
-            key={source.id}
-            href={source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs transition-all hover:border-[#1B9157]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B9157]"
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-full bg-[#F9F7F2] border border-neutral-200 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
-                  {source.domainLabel}
-                </span>
-                <ArrowUpRight
-                  className="h-4 w-4 text-neutral-400 group-hover:text-[#1B9157] transition-colors shrink-0"
-                  aria-hidden="true"
-                />
-              </div>
-              <h4 className="text-sm font-bold text-neutral-900 group-hover:text-[#1B9157] transition-colors leading-snug">
-                {source.title}
-              </h4>
-              <p className="text-xs font-medium text-neutral-500 leading-snug">
-                {source.organization}
-              </p>
-            </div>
-            <p className="mt-3 pt-3 border-t border-neutral-200/80 text-xs text-neutral-700 leading-relaxed">
-              {source.summary}
-            </p>
-          </a>
-        ))}
-      </div>
-    </section>
-  );
-};
-
-export default AuthoritativeSourcesStrip;
+export default ExpertQuoteBlock;

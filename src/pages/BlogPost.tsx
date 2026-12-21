@@ -13,10 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { toast } from "sonner";
-import {
-    AuthoritativeSourcesStrip,
-    BEEYIELD_AUTHORITATIVE_SOURCES,
-} from "@/components/seo/AuthoritativeCitations";
 
 const BLOG_POST_IMAGE_DIMS: Record<string, [number, number]> = {
     "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -305,17 +301,6 @@ const BlogPost = () => {
                                 {post.content || post.excerpt}
                             </ReactMarkdown>
                         </div>
-
-                        <AuthoritativeSourcesStrip
-                            id="blog-post-sources"
-                            className="mt-12"
-                            sources={[
-                                BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-                                BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-                                BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-                                BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-                            ]}
-                        />
 
                         {/* Light Editorial CTA Section */}
                         <div className="mt-12 sm:mt-16 bg-[#F9F7F2] text-neutral-900 rounded-3xl p-6 sm:p-8 md:p-10 relative overflow-hidden shadow-sm border border-neutral-200">

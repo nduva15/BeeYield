@@ -25,11 +25,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 
 const BREADCRUMBS: SEOBreadcrumb[] = [
   { name: "Home", path: "/" },
@@ -1702,17 +1698,6 @@ const Tools = () => {
             sourceLabel="COLOSS Standards"
           />
 
-          <AuthoritativeSourcesStrip
-            id="tools-authoritative-sources"
-            heading="Scientific Standards Behind BeeYield Technology"
-            subheading="Public research institutions guiding our acoustic, computer vision, in-hive telemetry, and pollination field protocols."
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.USDA_ARS,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-            ]}
-          />
         </div>
       </section>
 

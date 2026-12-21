@@ -23,7 +23,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  AuthoritativeSourcesStrip,
   BEEYIELD_AUTHORITATIVE_SOURCES,
   ExpertQuoteBlock,
 } from "@/components/seo/AuthoritativeCitations";
@@ -531,15 +530,6 @@ export default function CountyPollinationGuide() {
             sourceLabel="FAO Pollination"
           />
 
-          <AuthoritativeSourcesStrip
-            id="county-guide-sources"
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.IPBES,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-            ]}
-          />
         </div>
       </section>
 

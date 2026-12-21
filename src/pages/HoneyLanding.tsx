@@ -18,11 +18,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { HoneyBrandPartnerSection } from "@/components/honey/HoneyBrandPartnerSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
-import {
-  AuthoritativeSourcesStrip,
-  BEEYIELD_AUTHORITATIVE_SOURCES,
-  ExpertQuoteBlock,
-} from "@/components/seo/AuthoritativeCitations";
+import { ExpertQuoteBlock } from "@/components/seo/AuthoritativeCitations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -350,17 +346,6 @@ const HoneyLanding = () => {
             sourceLabel="Codex Alimentarius"
           />
 
-          <AuthoritativeSourcesStrip
-            id="honey-authoritative-sources"
-            heading="Honey Quality & Pollinator Research References"
-            subheading="International food quality standards and pollinator science supporting BeeYield's cold extraction, moisture testing, and 50/50 harvest protocols."
-            sources={[
-              BEEYIELD_AUTHORITATIVE_SOURCES.CODEX_HONEY,
-              BEEYIELD_AUTHORITATIVE_SOURCES.FAO_POLLINATION,
-              BEEYIELD_AUTHORITATIVE_SOURCES.ICIPE,
-              BEEYIELD_AUTHORITATIVE_SOURCES.COLOSS,
-            ]}
-          />
         </div>
       </section>
 
