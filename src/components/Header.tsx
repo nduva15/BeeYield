@@ -103,7 +103,8 @@ const Header = () => {
     isActive("/precision-pollination") ||
     isActive("/crops-we-pollinate") ||
     isActive("/technology") ||
-    isActive("/tools");
+    isActive("/tools") ||
+    isActive("/whatsapp");
 
   // Prefetch data helper
   const prefetchShop = () => {
@@ -179,6 +180,7 @@ const Header = () => {
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
                     { label: "Technology", to: "/technology" },
+                    { label: "Ceba AI WhatsApp", to: "/whatsapp" },
                   ].map((item, idx) => {
                     const active = isActive(item.to);
                     return (
@@ -264,6 +266,7 @@ const Header = () => {
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
                     { label: 'Technology', to: '/technology' },
+                    { label: 'Ceba AI WhatsApp', to: '/whatsapp' },
                     { label: 'Colony Health', to: '/diseases' },
                     { label: 'Partners', to: '/partners' },
                     { label: 'Shop', to: '/shop' },
@@ -361,6 +364,13 @@ const Header = () => {
                   className={menuItemClass(isActive("/technology") || isActive("/tools"), "text-sm px-3 py-2")}
                 >
                   Technology
+                </Link>
+                <Link
+                  to="/whatsapp"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/whatsapp"), "text-sm px-3 py-2")}
+                >
+                  Ceba AI WhatsApp
                 </Link>
               </div>
 
