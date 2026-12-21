@@ -29,6 +29,8 @@ import os
 from typing import Any, Dict, Optional, Sequence, Tuple
 
 from app.core.config import settings
+from app.kitchen.consumer import handle_kitchen_event
+from app.repositories.ceba_kitchen_repository import CebaKitchenRepository
 from app.repositories.whatsapp_v27_repository import WhatsAppV27Repository
 from app.services.inbound_worker import InboundWorker
 from app.services.proactive_worker import ProactiveWorker
@@ -47,11 +49,13 @@ QUEUE_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "wa.inbound.image": ("whatsapp.inbound.image", "whatsapp.inbound.document"),
     "wa.inbound.interactive": ("whatsapp.inbound.interactive", "whatsapp.inbound.button"),
     "wa.proactive.alerts": ("proactive.alert.#", "fusion.event.#"),
+    "kitchen.events": ("kitchen.telemetry.#", "kitchen.events.#"),
 }
 
 ROLE_QUEUES: Dict[str, Tuple[str, ...]] = {
     "media": ("wa.inbound.image", "wa.inbound.audio"),
     "proactive": ("wa.proactive.alerts",),
+    "kitchen": ("kitchen.events",),
     "inbound": (
         "wa.inbound.text",
         "wa.inbound.audio",
@@ -65,6 +69,7 @@ ROLE_QUEUES: Dict[str, Tuple[str, ...]] = {
         "wa.inbound.image",
         "wa.inbound.interactive",
         "wa.proactive.alerts",
+        "kitchen.events",
     ),
 }
 
@@ -148,6 +153,8 @@ class RabbitMQConsumer:
         client: Optional[Any] = None,
         inbound_worker: Optional[InboundWorker] = None,
         proactive_worker: Optional[ProactiveWorker] = None,
+        kitchen_db: Optional[Any] = None,
+        recipe_repo: Optional[Any] = None,
         role: str = "all",
         prefetch_count: int = 4,
         declare_legacy_queue: bool = True,
@@ -159,10 +166,16 @@ class RabbitMQConsumer:
         )
         self.repo = repo if repo is not None else WhatsAppV27Repository()
         self.client = client if client is not None else WhatsAppClient()
+        self.kitchen_db = kitchen_db if kitchen_db is not None else CebaKitchenRepository()
+        self.recipe_repo = recipe_repo
         self.proactive_worker = (
             proactive_worker
             if proactive_worker is not None
-            else ProactiveWorker(repo=self.repo, client=self.client)
+            else ProactiveWorker(
+                repo=self.repo,
+                client=self.client,
+                recipe_repo=self.recipe_repo,
+            )
         )
         self.inbound_worker = (
             inbound_worker
@@ -193,8 +206,20 @@ class RabbitMQConsumer:
     async def dispatch_payload(
         self, routing_key: str, payload: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """Route a decoded JSON event to `ProactiveWorker` or `InboundWorker`."""
+        """Route a decoded JSON event to CEBA Kitchen, `ProactiveWorker`, or `InboundWorker`."""
         key = str(routing_key or "").strip().lower()
+        if key.startswith("kitchen.") or (
+            "owner_farmer_id" in payload and "namespace" in payload and "block_id" in payload
+        ):
+            return await handle_kitchen_event(
+                payload,
+                db=self.kitchen_db,
+                wa=self.client,
+                recipe_repo=self.recipe_repo,
+                proactive_worker=self.proactive_worker,
+                wa_repo=self.repo,
+            )
+
         if key.startswith(("proactive.", "fusion.")) or (
             "track" in payload and "tier" in payload and "wamid" not in payload
         ):

@@ -1,5 +1,5 @@
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
-import { deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
+import { deferAfterPaint, deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Camera,
@@ -304,7 +304,12 @@ const FloatingMessageItem = React.memo(function FloatingMessageItem({
 }: FloatingMessageItemProps) {
   const isUser = msg.role === 'user';
   return (
-    <div className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}>
+    <div
+      className={cn(
+        'flex flex-col [content-visibility:auto] [contain-intrinsic-size:auto_72px]',
+        isUser ? 'items-end' : 'items-start',
+      )}
+    >
       <div
         className={cn(
           'max-w-[88%] rounded-xl px-3 py-2 text-[13px] leading-relaxed shadow-sm',
@@ -351,7 +356,130 @@ const FloatingMessageItem = React.memo(function FloatingMessageItem({
   );
 });
 
-export const FloatingWhatsAppCebaWidget: React.FC = () => {
+type FloatingComposerBarProps = {
+  busy: boolean;
+  recording: boolean;
+  recordSeconds: number;
+  hasPendingMedia: boolean;
+  clearSignal: number;
+  draftRef: React.MutableRefObject<string>;
+  onSubmitDraft: (draft: string) => void;
+  onToggleMic: () => void;
+  onPickImage: () => void;
+  onPickDocument: () => void;
+  onPickAudio: () => void;
+};
+
+const FloatingComposerBar = React.memo(function FloatingComposerBar({
+  busy,
+  recording,
+  recordSeconds,
+  hasPendingMedia,
+  clearSignal,
+  draftRef,
+  onSubmitDraft,
+  onToggleMic,
+  onPickImage,
+  onPickDocument,
+  onPickAudio,
+}: FloatingComposerBarProps) {
+  const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    setDraft('');
+    draftRef.current = '';
+  }, [clearSignal, draftRef]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    draftRef.current = val;
+    setDraft(val);
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const current = draftRef.current;
+    onSubmitDraft(current);
+  };
+
+  return (
+    <form
+      onSubmit={handleFormSubmit}
+      className="flex items-center gap-1.5 border-t border-black/10 bg-[#F0F0F0] px-2 py-2"
+    >
+      <button
+        type="button"
+        disabled={busy || recording}
+        onClick={onPickImage}
+        title="Upload comb/hive photo (BeeVision + FrameSense)"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+      >
+        <Camera className="h-4 w-4" />
+      </button>
+
+      <button
+        type="button"
+        disabled={busy || recording}
+        onClick={onPickDocument}
+        title="Upload document (PDF, CSV, TXT, Word, Excel)"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-sky-700 disabled:opacity-40"
+      >
+        <FileText className="h-4 w-4" />
+      </button>
+
+      <button
+        type="button"
+        disabled={busy || recording}
+        onClick={onPickAudio}
+        title="Upload audio file (MP3, WAV, OGG, M4A)"
+        className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+      >
+        <FileAudio className="h-4 w-4" />
+      </button>
+
+      <input
+        type="text"
+        value={draft}
+        onChange={handleChange}
+        disabled={busy || recording}
+        placeholder={
+          recording
+            ? `Recording audio… ${recordSeconds}s`
+            : hasPendingMedia
+              ? 'Add caption (optional)...'
+              : 'Message CEBA (EN / SW / Sheng)...'
+        }
+        className="flex-1 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#075E54] focus:outline-none"
+      />
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onToggleMic}
+        title={recording ? 'Stop & send audio' : 'Record voice note or hive buzz'}
+        className={cn(
+          'rounded-full p-2 transition disabled:opacity-40',
+          recording
+            ? 'bg-rose-600 text-white animate-pulse hover:bg-rose-700'
+            : 'text-slate-600 hover:bg-black/5 hover:text-[#075E54]',
+        )}
+      >
+        {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+      </button>
+
+      <button
+        type="submit"
+        disabled={busy || recording || (!draft.trim() && !hasPendingMedia)}
+        title="Send"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:bg-[#1EB958] disabled:opacity-40"
+      >
+        <Send className="h-3.5 w-3.5" />
+      </button>
+    </form>
+  );
+});
+
+export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
   const location = useLocation();
   const { beeyieldUser, beeyieldSession, beeyieldAccess, beeyieldAccessLoading, signOut } = useAuth();
   const userId = beeyieldUser?.id ?? null;
@@ -389,7 +517,14 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<MessagingLanguage>('auto');
-  const [input, setInput] = useState('');
+  const [clearSignal, setClearSignal] = useState(0);
+  const draftRef = useRef('');
+  const setInput = useCallback((next: string) => {
+    draftRef.current = next;
+    if (next === '') {
+      setClearSignal((n) => n + 1);
+    }
+  }, []);
   const [busy, setBusy] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -423,12 +558,30 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
   const audioChunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<number | null>(null);
 
+  const cancelPendingToggleRef = useRef<(() => void) | null>(null);
+
+  const scheduleSetOpen = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    cancelPendingToggleRef.current?.();
+    cancelPendingToggleRef.current = deferAfterPaint(() => {
+      cancelPendingToggleRef.current = null;
+      startTransition(() => {
+        setOpen(next);
+      });
+    });
+  }, []);
+
+  const scheduleSetAuthMode = useCallback((mode: 'login' | 'register' | 'forgot-password') => {
+    deferAfterPaint(() => {
+      startTransition(() => setAuthMode(mode));
+    });
+  }, []);
+
   const loadAccountHistory = useCallback(async () => {
     if (!isAuthenticated || !userId) {
-      setMessages([]);
+      startTransition(() => setMessages([]));
       return;
     }
-    setLoadingHistory(true);
+    startTransition(() => setLoadingHistory(true));
     try {
       const res = await getUnifiedMessages('whatsapp', 25);
       const rows = Array.isArray(res?.messages) ? res.messages : [];
@@ -436,36 +589,38 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
         const ordered = [...rows]
           .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
           .map(unifiedToFloatingMessage);
-        setMessages(ordered);
+        startTransition(() => setMessages(ordered));
       } else {
-        setMessages([buildWelcomeMessage(userDisplayName)]);
+        startTransition(() => setMessages([buildWelcomeMessage(userDisplayName)]));
       }
     } catch {
-      setMessages([buildWelcomeMessage(userDisplayName)]);
+      startTransition(() => setMessages([buildWelcomeMessage(userDisplayName)]));
     } finally {
-      setLoadingHistory(false);
+      startTransition(() => setLoadingHistory(false));
     }
   }, [isAuthenticated, userId, userDisplayName]);
 
   const syncLinkedAccount = useCallback(async (explicitPhone?: string) => {
     if (!isAuthenticated || !userId) {
-      setAccountLink(null);
+      startTransition(() => setAccountLink(null));
       return;
     }
-    setSyncingAccount(true);
+    startTransition(() => setSyncingAccount(true));
     try {
       const res = await syncWhatsAppAccountPhone({
         phone: explicitPhone || metaPhone || undefined,
         source: explicitPhone ? 'floating_widget' : 'login',
       });
-      setAccountLink(res);
-      if (res.phone_e164) {
-        setLinkPhoneInput(res.phone_e164);
-      }
+      startTransition(() => {
+        setAccountLink(res);
+        if (res.phone_e164) {
+          setLinkPhoneInput(res.phone_e164);
+        }
+      });
     } catch {
       // keep existing UI state if backend is restarting
     } finally {
-      setSyncingAccount(false);
+      startTransition(() => setSyncingAccount(false));
     }
   }, [isAuthenticated, userId, metaPhone]);
 
@@ -482,15 +637,27 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       });
       return;
     }
-    if (open) {
+    if (!open) return;
+    // Let the dialog shell paint first before kicking off network/state sync
+    const cancel = deferAfterPaint(() => {
       void syncLinkedAccount();
       void loadAccountHistory();
-    }
-  }, [isAuthenticated, userId, open, loadAccountHistory, syncLinkedAccount]);
+    });
+    return cancel;
+  }, [isAuthenticated, userId, open, loadAccountHistory, syncLinkedAccount, setInput]);
 
   const sendAccountTextRef = useRef<(text: string, overrideLang?: MessagingLanguage) => Promise<void>>(
     async () => {},
   );
+  const sendAccountMediaRef = useRef<
+    (
+      file: Blob,
+      kind: 'image' | 'audio' | 'document',
+      filename: string,
+      caption: string,
+      previewUrl?: string,
+    ) => Promise<void>
+  >(async () => {});
   const handleQuickButtonClick = useCallback((title: string) => {
     deferInputTask(() => sendAccountTextRef.current(title));
   }, []);
@@ -506,6 +673,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
 
   useEffect(() => {
     return () => {
+      cancelPendingToggleRef.current?.();
       if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
@@ -740,18 +908,18 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAuthenticated || busy) return;
-    if (pendingMedia) {
-      const { file, kind, previewUrl } = pendingMedia;
-      const caption = input;
-      deferInputTask(() => sendAccountMedia(file, kind, file.name, caption, previewUrl));
-      return;
-    }
-    const text = input;
-    deferInputTask(() => sendAccountText(text));
-  };
+  const handleSubmitDraft = useCallback(
+    (rawDraft: string) => {
+      if (!isAuthenticated || busy) return;
+      if (pendingMedia) {
+        const { file, kind, previewUrl } = pendingMedia;
+        deferInputTask(() => sendAccountMediaRef.current(file, kind, file.name, rawDraft, previewUrl));
+        return;
+      }
+      deferInputTask(() => sendAccountTextRef.current(rawDraft));
+    },
+    [isAuthenticated, busy, pendingMedia],
+  );
 
   const handleFilePick = (kind: 'image' | 'audio' | 'document', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -810,7 +978,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
         const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setRecordSeconds(0);
         if (blob.size > 200) {
-          void sendAccountMedia(blob, 'audio', `voice-note-${Date.now()}.webm`, input);
+          void sendAccountMedia(blob, 'audio', `voice-note-${Date.now()}.webm`, draftRef.current);
         } else {
           toast.info('Recording was too short. Hold for 2–5 seconds and try again.');
         }
@@ -828,12 +996,13 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
   };
 
   sendAccountTextRef.current = sendAccountText;
+  sendAccountMediaRef.current = sendAccountMedia;
 
   return (
     <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end font-sans">
       {open && (
         <div
-          className="mb-3 flex h-[580px] max-h-[82vh] w-[390px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-900/15 bg-[#ECE5DD] shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+          className="mb-3 flex h-[580px] max-h-[82vh] w-[390px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-900/15 bg-[#ECE5DD] shadow-2xl"
           role="dialog"
           aria-label="CEBA AI WhatsApp Agent"
         >
@@ -888,17 +1057,17 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                   </select>
                   <button
                     type="button"
-                    onClick={() => void loadAccountHistory()}
+                    onClick={() => deferInputTask(() => loadAccountHistory())}
                     title="Refresh my WhatsApp history"
-                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15 cursor-pointer touch-manipulation"
                   >
                     <RefreshCw className={cn('h-3.5 w-3.5', loadingHistory && 'animate-spin')} />
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleSignOut()}
+                    onClick={() => deferInputTask(() => handleSignOut())}
                     title="Sign out"
-                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15 cursor-pointer touch-manipulation"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
@@ -906,9 +1075,9 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => scheduleSetOpen(false)}
                 title="Minimize"
-                className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+                className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15 cursor-pointer touch-manipulation"
               >
                 <Minimize2 className="h-4 w-4" />
               </button>
@@ -971,9 +1140,9 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                     <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
                       <button
                         type="button"
-                        onClick={() => setAuthMode('login')}
+                        onClick={() => scheduleSetAuthMode('login')}
                         className={cn(
-                          'rounded-lg py-1.5 transition-colors cursor-pointer',
+                          'rounded-lg py-1.5 transition-colors cursor-pointer touch-manipulation',
                           authMode === 'login'
                             ? 'bg-white text-[#075E54] shadow-xs'
                             : 'text-slate-600 hover:text-slate-900',
@@ -983,9 +1152,9 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setAuthMode('register')}
+                        onClick={() => scheduleSetAuthMode('register')}
                         className={cn(
-                          'rounded-lg py-1.5 transition-colors cursor-pointer',
+                          'rounded-lg py-1.5 transition-colors cursor-pointer touch-manipulation',
                           authMode === 'register'
                             ? 'bg-white text-[#075E54] shadow-xs'
                             : 'text-slate-600 hover:text-slate-900',
@@ -1186,102 +1355,41 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
               )}
 
               {/* Authenticated Multimodal Composer */}
-              <form
-                onSubmit={handleSubmit}
-                className="flex items-center gap-1.5 border-t border-black/10 bg-[#F0F0F0] px-2 py-2"
-              >
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={(e) => handleFilePick('image', e)}
-                />
-                <input
-                  ref={documentInputRef}
-                  type="file"
-                  accept=".pdf,.txt,.csv,.md,.json,.doc,.docx,.xls,.xlsx,application/pdf,text/plain,text/csv,text/markdown,application/json,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                  className="hidden"
-                  onChange={(e) => handleFilePick('document', e)}
-                />
-                <input
-                  ref={audioInputRef}
-                  type="file"
-                  accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.webm,.aac,.amr"
-                  className="hidden"
-                  onChange={(e) => handleFilePick('audio', e)}
-                />
-
-                <button
-                  type="button"
-                  disabled={busy || recording}
-                  onClick={() => imageInputRef.current?.click()}
-                  title="Upload comb/hive photo (BeeVision + FrameSense)"
-                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
-                >
-                  <Camera className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busy || recording}
-                  onClick={() => documentInputRef.current?.click()}
-                  title="Upload document (PDF, CSV, TXT, Word, Excel)"
-                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-sky-700 disabled:opacity-40"
-                >
-                  <FileText className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busy || recording}
-                  onClick={() => audioInputRef.current?.click()}
-                  title="Upload audio file (MP3, WAV, OGG, M4A)"
-                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
-                >
-                  <FileAudio className="h-4 w-4" />
-                </button>
-
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  disabled={busy || recording}
-                  placeholder={
-                    recording
-                      ? `Recording audio… ${recordSeconds}s`
-                      : pendingMedia
-                        ? 'Add caption (optional)...'
-                        : 'Message CEBA (EN / SW / Sheng)...'
-                  }
-                  className="flex-1 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#075E54] focus:outline-none"
-                />
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleToggleMic()}
-                  title={recording ? 'Stop & send audio' : 'Record voice note or hive buzz'}
-                  className={cn(
-                    'rounded-full p-2 transition disabled:opacity-40',
-                    recording
-                      ? 'bg-rose-600 text-white animate-pulse hover:bg-rose-700'
-                      : 'text-slate-600 hover:bg-black/5 hover:text-[#075E54]',
-                  )}
-                >
-                  {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={busy || recording || (!input.trim() && !pendingMedia)}
-                  title="Send"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:bg-[#1EB958] disabled:opacity-40"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                </button>
-              </form>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => handleFilePick('image', e)}
+              />
+              <input
+                ref={documentInputRef}
+                type="file"
+                accept=".pdf,.txt,.csv,.md,.json,.doc,.docx,.xls,.xlsx,application/pdf,text/plain,text/csv,text/markdown,application/json,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                className="hidden"
+                onChange={(e) => handleFilePick('document', e)}
+              />
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.webm,.aac,.amr"
+                className="hidden"
+                onChange={(e) => handleFilePick('audio', e)}
+              />
+              <FloatingComposerBar
+                busy={busy}
+                recording={recording}
+                recordSeconds={recordSeconds}
+                hasPendingMedia={Boolean(pendingMedia)}
+                clearSignal={clearSignal}
+                draftRef={draftRef}
+                onSubmitDraft={handleSubmitDraft}
+                onToggleMic={() => void handleToggleMic()}
+                onPickImage={() => imageInputRef.current?.click()}
+                onPickDocument={() => documentInputRef.current?.click()}
+                onPickAudio={() => audioInputRef.current?.click()}
+              />
             </>
           )}
         </div>
@@ -1290,18 +1398,18 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       {/* Floating WhatsApp Trigger Pill */}
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => scheduleSetOpen((prev) => !prev)}
         aria-label={open ? 'Close CEBA WhatsApp' : 'Open CEBA WhatsApp'}
-        className="group relative flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition hover:scale-[1.03] hover:bg-[#1EBE5B] active:scale-[0.98]"
+        className="group relative flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition-colors hover:bg-[#1EBE5B] active:scale-[0.98] cursor-pointer touch-manipulation select-none"
       >
         {open ? (
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5 pointer-events-none" />
         ) : (
-          <MessageCircle className="h-5 w-5" />
+          <MessageCircle className="h-5 w-5 pointer-events-none" />
         )}
-        <span>{open ? 'Close CEBA' : 'CEBA WhatsApp'}</span>
+        <span className="pointer-events-none">{open ? 'Close CEBA' : 'CEBA WhatsApp'}</span>
         {!open && (
-          <span className="flex h-2.5 w-2.5">
+          <span className="flex h-2.5 w-2.5 pointer-events-none">
             <span className="absolute inline-flex h-2.5 w-2.5 animate-ping rounded-full bg-white opacity-75" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
           </span>
@@ -1309,6 +1417,7 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       </button>
     </div>
   );
-};
+});
+FloatingWhatsAppCebaWidget.displayName = 'FloatingWhatsAppCebaWidget';
 
 export default FloatingWhatsAppCebaWidget;

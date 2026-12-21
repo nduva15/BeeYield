@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deferAfterPaint } from '@/lib/yieldToMain';
 import {
   AlertTriangle,
   Bot,
@@ -348,6 +349,21 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
   const { beeyieldUser, user } = useAuth();
   const authUserId = beeyieldUser?.id || user?.id || null;
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('setup');
+  const [displaySubTab, setDisplaySubTab] = useState<SubTab>('setup');
+  const cancelSubTabRef = useRef<(() => void) | null>(null);
+  const handleSubTabChange = useCallback((nextTab: SubTab) => {
+    setDisplaySubTab(nextTab);
+    cancelSubTabRef.current?.();
+    cancelSubTabRef.current = deferAfterPaint(() => {
+      cancelSubTabRef.current = null;
+      startTransition(() => setActiveSubTab(nextTab));
+    });
+  }, []);
+  useEffect(() => {
+    return () => {
+      cancelSubTabRef.current?.();
+    };
+  }, []);
   const [selectedChannel, setSelectedChannel] = useState<MessagingChannel>('whatsapp');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1855,7 +1871,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
 
           <button
             type="button"
-            onClick={() => setActiveSubTab('templates')}
+            onClick={() => handleSubTabChange('templates')}
             className={cn(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
               meta24hWindow.open
@@ -1988,7 +2004,7 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveSubTab('ceba')}
+                onClick={() => handleSubTabChange('ceba')}
                 className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Bot className="w-3.5 h-3.5 text-emerald-600" />
@@ -2091,14 +2107,14 @@ const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ embedded = false }) =
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
-          const active = activeSubTab === tab.id;
+          const active = displaySubTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveSubTab(tab.id)}
+              onClick={() => handleSubTabChange(tab.id)}
               className={cn(
-                'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
+                'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer touch-manipulation select-none',
                 active
                   ? 'bg-stone-900 text-white dark:bg-emerald-600 shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-stone-800/70'

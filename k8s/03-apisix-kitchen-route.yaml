@@ -1,0 +1,54 @@
+apiVersion: apisix.apache.org/v2
+kind: ApisixTls
+metadata:
+  name: ceba-kitchen-tls
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-kitchen
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  hosts:
+    - ceba-api.beeyield.co.ke
+  secret:
+    name: ceba-ai-webhook-tls
+    namespace: ceba-ai
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata:
+  name: ceba-kitchen-ingest-route
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-kitchen
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  http:
+    - name: kitchen-webhooks
+      match:
+        hosts:
+          - ceba-api.beeyield.co.ke
+        paths:
+          - /v1/kitchen/ingest/*
+          - /v1/kitchen/events/*
+        methods:
+          - POST
+      backends:
+        - serviceName: ceba-whatsapp-gateway
+          servicePort: 8000
+      timeout:
+        connect: 5s
+        send: 10s
+        read: 10s
+      plugins:
+        - name: limit-req
+          enable: true
+          config:
+            rate: 15
+            burst: 30
+            key_type: var
+            key: http_x_kitchen_api_key
+            rejected_code: 429
+        - name: client-control
+          enable: true
+          config:
+            max_body_size: 131072

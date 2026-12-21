@@ -93,6 +93,7 @@ release/
 *.sql
 !supabase/migrations/*.sql
 !backend/migrations/*.sql
+!sql/ceba_kitchen.sql
 *.py
 !api/**/*.py
 !backend/main.py

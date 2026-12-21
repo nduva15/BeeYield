@@ -55,6 +55,31 @@ ALLOWED_OPS: frozenset[str] = frozenset(
     }
 )
 
+KITCHEN_EXTERNAL_VARIABLES: frozenset[str] = frozenset(
+    {
+        # External LoRaWAN Soil Probes
+        "soil.moisture_pct",
+        "soil.temp_c",
+        "soil.ec_ds_m",
+        # External Farm Weather Stations
+        "weather.rain_mm_24h",
+        "weather.wind_kph",
+        "weather.vpd_kpa",
+        "weather.solar_wm2",
+        # Crop-Spray Schedule & Toxicity State
+        "spray.active",
+        "spray.status",           # 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
+        "spray.toxicity_class",   # 'LOW' | 'MODERATE' | 'HIGH_CONTACT'
+        "spray.hours_until_start",
+        "spray.reentry_hours",
+        # External Hive Scale & Block Stage
+        "hive_external.weight_kg",
+        "hive_external.weight_7d_wcraw_delta_kg",
+        "weight_7d_wcraw_delta_kg",
+        "block_stage",
+    }
+)
+
 ALLOWED_VARIABLES: frozenset[str] = frozenset(
     {
         # Identity / scope
@@ -127,7 +152,7 @@ ALLOWED_VARIABLES: frozenset[str] = frozenset(
         "spray_hazard_tier",
         "valve_open",
     }
-)
+) | KITCHEN_EXTERNAL_VARIABLES
 
 _ALLOWED_SEVERITIES = frozenset({"CRITICAL", "HIGH", "ADVISORY", "MEDIUM", "LOW"})
 _ALLOWED_TRIGGER_TYPES = frozenset(
@@ -545,6 +570,21 @@ def _compare_pair(op: str, left: Any, right: Any) -> bool:
     return False
 
 
+def _resolve_context_var(ctx: Dict[str, Any], key: str) -> Any:
+    """Resolve either a flat key (`ctx['soil.moisture_pct']`) or nested dotted path (`ctx['soil']['moisture_pct']`)."""
+    if key in ctx and ctx[key] is not None:
+        return ctx[key]
+    if "." in key:
+        cur: Any = ctx
+        for part in key.split("."):
+            if isinstance(cur, dict) and part in cur:
+                cur = cur[part]
+            else:
+                return None
+        return cur
+    return None
+
+
 def _eval_ast_node(
     node: Any,
     ctx: Dict[str, Any],
@@ -574,15 +614,17 @@ def _eval_ast_node(
             default = None
         if not isinstance(key, str) or key not in ALLOWED_VARIABLES:
             return default
-        if key in ctx and ctx[key] is not None:
-            return ctx[key]
+        resolved = _resolve_context_var(ctx, key)
+        if resolved is not None:
+            return resolved
         return default
 
     if op == "missing":
         keys = [args] if isinstance(args, str) else list(args)
         missing_keys: List[str] = []
         for k in keys:
-            if k not in ctx or ctx[k] is None or ctx[k] == "":
+            val = _resolve_context_var(ctx, k)
+            if val is None or val == "":
                 missing_keys.append(k)
         return missing_keys
 
@@ -894,7 +936,7 @@ def _parse_scalar_token(raw_val: str) -> Any:
 
 
 _CLAUSE_EXPR_RE = re.compile(
-    r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(===|!==|==|!=|>=|<=|>|<|\bin\b)\s*(.+?)\s*$",
+    r"^\s*([A-Za-z_][A-Za-z0-9_.]*)\s*(===|!==|==|!=|>=|<=|>|<|\bin\b)\s*(.+?)\s*$",
     re.IGNORECASE,
 )
 
@@ -1062,13 +1104,44 @@ def _collect_ast_vars(node: Any, out: Optional[set[str]] = None) -> set[str]:
 
 def _infer_trigger_type(ast: Dict[str, Any]) -> str:
     used = _collect_ast_vars(ast)
-    if used & {"spray_window_active", "spray_reentry_hours", "spray_chemical", "spray_hazard_tier"}:
+    if used & {
+        "spray_window_active",
+        "spray_reentry_hours",
+        "spray_chemical",
+        "spray_hazard_tier",
+        "spray.active",
+        "spray.status",
+        "spray.toxicity_class",
+        "spray.hours_until_start",
+        "spray.reentry_hours",
+    }:
         return "spray_schedule"
-    if used & {"soil_moisture_pct", "soil_temp_c", "soil_ec_ds_m", "valve_open"}:
+    if used & {
+        "soil_moisture_pct",
+        "soil_temp_c",
+        "soil_ec_ds_m",
+        "valve_open",
+        "soil.moisture_pct",
+        "soil.temp_c",
+        "soil.ec_ds_m",
+        "hive_external.weight_kg",
+        "hive_external.weight_7d_wcraw_delta_kg",
+    }:
         return "iot_telemetry"
     if used & {"ndvi", "forage_dearth_risk"}:
         return "forage_dearth"
-    if used & {"wind_kph", "precip_mm", "rain_mm", "ambient_temp_c", "humidity_pct", "solar_irradiance_wm2"}:
+    if used & {
+        "wind_kph",
+        "precip_mm",
+        "rain_mm",
+        "ambient_temp_c",
+        "humidity_pct",
+        "solar_irradiance_wm2",
+        "weather.rain_mm_24h",
+        "weather.wind_kph",
+        "weather.vpd_kpa",
+        "weather.solar_wm2",
+    }:
         return "weather_threshold"
     return "fusion_telemetry"
 
@@ -1263,6 +1336,97 @@ COOP_RECIPE_PACKS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+KITCHEN_RECIPE_PACKS: Dict[str, Dict[str, Any]] = {
+    "PACK-SPRAY-BEE-SHIELD": {
+        "id": _pack_uuid("PACK-SPRAY-BEE-SHIELD"),
+        "pack_code": "PACK-SPRAY-BEE-SHIELD",
+        "slug": "pack_spray_bee_shield",
+        "name": "Pre-Spray Bee Protection Warning",
+        "rule_name": "Pre-Spray Bee Protection Warning",
+        "description": (
+            "Triggers an immediate critical bee-safety warning when MODERATE or HIGH_CONTACT "
+            "crop spraying is active or scheduled to begin within 12 hours on a hive block."
+        ),
+        "trigger_type": "spray_schedule",
+        "severity": "CRITICAL",
+        "action_type": "send_alert",
+        "cooldown_hours": 6,
+        "cooldown_minutes": 360,
+        "enabled": True,
+        "hive_id": None,
+        "rule_ast": {
+            "and": [
+                {"in": [{"var": "spray.toxicity_class"}, ["MODERATE", "HIGH_CONTACT"]]},
+                {
+                    "or": [
+                        {"==": [{"var": "spray.active"}, True]},
+                        {"<=": [0, {"var": "spray.hours_until_start"}, 12]},
+                    ]
+                },
+            ]
+        },
+        "logic_json": {
+            "and": [
+                {"in": [{"var": "spray.toxicity_class"}, ["MODERATE", "HIGH_CONTACT"]]},
+                {
+                    "or": [
+                        {"==": [{"var": "spray.active"}, True]},
+                        {"<=": [0, {"var": "spray.hours_until_start"}, 12]},
+                    ]
+                },
+            ]
+        },
+        "action_template_en": (
+            "URGENT SPRAY ALERT on {hive_id}: toxic crop spraying starts within 12h. "
+            "Close hive entrances with ventilated screen at dusk or move hives upwind."
+        ),
+        "action_template_sw": (
+            "TAHADHARI YA HARAKA YA DAWA kwenye {hive_id}: unyunyiziaji wa dawa kali unaanza ndani ya saa 12. "
+            "Funga milango ya mizinga kwa wavu wa hewa jioni au hamisha mizinga."
+        ),
+    },
+    "PACK-NECTAR-DROUGHT-WATCH": {
+        "id": _pack_uuid("PACK-NECTAR-DROUGHT-WATCH"),
+        "pack_code": "PACK-NECTAR-DROUGHT-WATCH",
+        "slug": "pack_nectar_drought_watch",
+        "name": "Soil Moisture & Nectar Dearth Alert",
+        "rule_name": "Soil Moisture & Nectar Dearth Alert",
+        "description": (
+            "Triggers when LoRaWAN soil moisture falls to <= 14% alongside a 7-day hive weight "
+            "decline <= -0.5 kg, signaling stalling forage flow and nectar dearth."
+        ),
+        "trigger_type": "forage_dearth",
+        "severity": "ADVISORY",
+        "action_type": "send_alert",
+        "cooldown_hours": 48,
+        "cooldown_minutes": 2880,
+        "enabled": True,
+        "hive_id": None,
+        "rule_ast": {
+            "and": [
+                {"<=": [{"var": "soil.moisture_pct"}, 14.0]},
+                {"<=": [{"var": "weight_7d_wcraw_delta_kg"}, -0.5]},
+            ]
+        },
+        "logic_json": {
+            "and": [
+                {"<=": [{"var": "soil.moisture_pct"}, 14.0]},
+                {"<=": [{"var": "weight_7d_wcraw_delta_kg"}, -0.5]},
+            ]
+        },
+        "action_template_en": (
+            "Dry soil (<=14%) and negative hive weight on {hive_id}. "
+            "Forage flow is stalling—prepare supplemental feeding and water stations."
+        ),
+        "action_template_sw": (
+            "Udongo umekauka (<=14%) na uzito wa {hive_id} unashuka. "
+            "Maua yanapungua—andaa chakula cha nyongeza na maji karibu na mizinga."
+        ),
+    },
+}
+
+COOP_RECIPE_PACKS.update(KITCHEN_RECIPE_PACKS)
+
 # Validate all built-in pack ASTs at import time as an invariant.
 for _pack_key, _pack_def in COOP_RECIPE_PACKS.items():
     assert_valid_recipe_ast(_pack_def["rule_ast"], max_depth=MAX_AST_DEPTH)
@@ -1291,6 +1455,18 @@ class RecipeAlert:
     triggered_at: str
     cooldown_minutes: int
     trigger_id: Optional[str] = None
+
+    @property
+    def rule_name(self) -> str:
+        return self.recipe_name
+
+    @property
+    def message_en(self) -> str:
+        return self.recommended_action_en
+
+    @property
+    def message_sw(self) -> str:
+        return self.recommended_action_sw
 
 
 def _finite_or_none(val: Any) -> Optional[float]:
@@ -1389,6 +1565,8 @@ def build_telemetry_context_from_fusion(
                     ctx[w_key] = weight[w_key]
             if weight.get("wcraw_latest_kg") is not None:
                 ctx.setdefault("weight_kg", weight["wcraw_latest_kg"])
+            if weight.get("wcraw_delta_7d_kg") is not None:
+                ctx.setdefault("weight_7d_wcraw_delta_kg", weight["wcraw_delta_7d_kg"])
 
         thermal = plip.get("thermal")
         if isinstance(thermal, dict):
@@ -1438,8 +1616,8 @@ def _summarize_matched_evidence(ast: Dict[str, Any], ctx: Dict[str, Any]) -> str
     vars_used = sorted(_collect_ast_vars(ast))
     bits: List[str] = []
     for key in vars_used:
-        if key in ctx and ctx[key] is not None:
-            val = ctx[key]
+        val = _resolve_context_var(ctx, key)
+        if val is not None:
             if isinstance(val, float):
                 bits.append(f"{key}={round(val, 3)}")
             else:
@@ -1451,12 +1629,21 @@ def _summarize_matched_evidence(ast: Dict[str, Any], ctx: Dict[str, Any]) -> str
     return ", ".join(bits)[:140]
 
 
+def _render_action_template(template: str, *, hive_id: str, block_id: Optional[str] = None) -> str:
+    rendered = template.replace("{hive_id}", hive_id)
+    if block_id:
+        rendered = rendered.replace("{block_id}", block_id)
+    return rendered
+
+
 async def evaluate_farmer_recipes(
     farmer_id: str,
     hive_id: str,
     telemetry_context: Dict[str, Any],
     *,
+    block_id: Optional[str] = None,
     repo: Optional[CebaRecipesRepository] = None,
+    db: Optional[Any] = None,
     recipes: Optional[Sequence[Dict[str, Any]]] = None,
     now_utc: Optional[datetime] = None,
     record_triggers: bool = True,
@@ -1472,15 +1659,20 @@ async def evaluate_farmer_recipes(
     if not clean_fid or not clean_hid:
         return []
 
+    eff_repo = repo if repo is not None else (db if hasattr(db, "list_enabled_recipes") else None)
+
     if recipes is not None:
         candidate_recipes = [copy.deepcopy(r) for r in recipes if isinstance(r, dict)]
-    elif repo is not None:
-        candidate_recipes = await repo.list_enabled_recipes(clean_fid, hive_id=clean_hid)
+    elif eff_repo is not None:
+        candidate_recipes = await eff_repo.list_enabled_recipes(clean_fid, hive_id=clean_hid)
     else:
         return []
 
     ctx = copy.deepcopy(dict(telemetry_context or {}))
     ctx.setdefault("hive_id", clean_hid)
+    if block_id:
+        ctx.setdefault("block", str(block_id))
+        ctx.setdefault("farm_block", str(block_id))
 
     alerts: List[RecipeAlert] = []
     for recipe in candidate_recipes:
@@ -1491,20 +1683,20 @@ async def evaluate_farmer_recipes(
             continue
 
         pack_code = str(recipe["pack_code"]).strip() if recipe.get("pack_code") else None
+        recipe_name = str(recipe.get("name") or recipe.get("rule_name") or pack_code or "CEBA Recipe")
         recipe_id = str(
             recipe.get("id")
-            or (_pack_uuid(pack_code) if pack_code else uuid.uuid5(uuid.NAMESPACE_URL, str(recipe.get("name") or "recipe")))
+            or (_pack_uuid(pack_code) if pack_code else uuid.uuid5(uuid.NAMESPACE_URL, recipe_name))
         )
-        recipe_name = str(recipe.get("name") or pack_code or "CEBA Recipe")
-        rule_ast = recipe.get("rule_ast")
+        rule_ast = recipe.get("rule_ast") or recipe.get("logic_json")
         if not isinstance(rule_ast, dict):
             continue
 
-        lock_fn = getattr(repo, "hive_recipe_lock", None) if repo is not None else None
+        lock_fn = getattr(eff_repo, "hive_recipe_lock", None) if eff_repo is not None else None
         lock_cm = lock_fn(recipe_id, clean_hid) if callable(lock_fn) else nullcontext()
         async with lock_cm:
-            if repo is not None:
-                in_cd = await repo.is_recipe_in_cooldown(
+            if eff_repo is not None:
+                in_cd = await eff_repo.is_recipe_in_cooldown(
                     recipe_id=recipe_id,
                     hive_id=clean_hid,
                     now_utc=now,
@@ -1524,27 +1716,24 @@ async def evaluate_farmer_recipes(
             severity = str(recipe.get("severity") or "ADVISORY").strip().upper()
             if severity not in _ALLOWED_SEVERITIES:
                 severity = "ADVISORY"
-            cooldown_minutes = max(
-                0,
-                int(
-                    recipe["cooldown_minutes"]
-                    if recipe.get("cooldown_minutes") is not None
-                    else 360
-                ),
-            )
+            if recipe.get("cooldown_minutes") is not None:
+                cooldown_minutes = max(0, int(recipe["cooldown_minutes"]))
+            elif recipe.get("cooldown_hours") is not None:
+                cooldown_minutes = max(0, int(float(recipe["cooldown_hours"]) * 60))
+            else:
+                cooldown_minutes = 360
             alert_type = f"recipe:{(pack_code or recipe_id).lower()}"
             evidence_summary = _summarize_matched_evidence(rule_ast, ctx)
-            action_en = str(
+            raw_en = str(
                 recipe.get("action_template_en")
                 or f"Inspect hive conditions for recipe {recipe_name}."
             )
-            action_sw = str(
-                recipe.get("action_template_sw")
-                or action_en
-            )
+            raw_sw = str(recipe.get("action_template_sw") or raw_en)
+            action_en = _render_action_template(raw_en, hive_id=clean_hid, block_id=block_id)
+            action_sw = _render_action_template(raw_sw, hive_id=clean_hid, block_id=block_id)
 
             trigger_id: Optional[str] = None
-            if repo is not None and record_triggers:
+            if eff_repo is not None and record_triggers:
                 alert_payload = {
                     "recipe_id": recipe_id,
                     "recipe_name": recipe_name,
@@ -1555,7 +1744,7 @@ async def evaluate_farmer_recipes(
                     "recommended_action_en": action_en,
                     "recommended_action_sw": action_sw,
                 }
-                trig = await repo.record_recipe_trigger(
+                trig = await eff_repo.record_recipe_trigger(
                     recipe_id=recipe_id,
                     farmer_id=clean_fid,
                     hive_id=clean_hid,

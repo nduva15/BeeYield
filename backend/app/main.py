@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.api.api_v1.api import api_router
 from app.api.api_v1.endpoints.whatsapp_webhook import router as whatsapp_v27_webhook_router
+from app.kitchen.webhooks import router as ceba_kitchen_router
 from app.routers.beeyield_ai import (
     get_ro_db_session,
     router as beeyield_ai_router,
@@ -95,6 +96,7 @@ if settings.BACKEND_CORS_ORIGINS:
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.include_router(beeyield_ai_router)
 app.include_router(whatsapp_v27_webhook_router)
+app.include_router(ceba_kitchen_router)
 
 
 async def _cnpg_ro_db_session():

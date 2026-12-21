@@ -62,3 +62,37 @@ export function deferInputTask(task: () => void | Promise<void>): void {
     void task();
   }, 0);
 }
+
+/**
+ * Yields past the current interaction paint frame (`rAF -> setTimeout(0)`)
+ * before invoking `task`, returning a cancel handle for effect/unmount cleanup.
+ * Keeps heavy UI mounts (dialogs, tabs, large lists) below Chrome's INP budget.
+ */
+export function deferAfterPaint(task: () => void): () => void {
+  let cancelled = false;
+  let rafId = 0;
+  let timerId = 0;
+  const run = () => {
+    timerId = 0;
+    if (!cancelled) task();
+  };
+  if (
+    typeof window !== "undefined" &&
+    typeof window.requestAnimationFrame === "function" &&
+    (typeof document === "undefined" || document.visibilityState !== "hidden")
+  ) {
+    rafId = window.requestAnimationFrame(() => {
+      rafId = 0;
+      if (!cancelled) {
+        timerId = window.setTimeout(run, 0);
+      }
+    });
+  } else {
+    timerId = window.setTimeout(run, 0);
+  }
+  return () => {
+    cancelled = true;
+    if (rafId) window.cancelAnimationFrame(rafId);
+    if (timerId) window.clearTimeout(timerId);
+  };
+}
