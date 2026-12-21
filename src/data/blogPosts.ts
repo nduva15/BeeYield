@@ -5,6 +5,12 @@ import {
   type BlogMediaItem,
   type BlogPost,
 } from "@/data/blogTypes";
+import { PRECISION_POLLINATION_KENYA_POSTS } from "@/data/blogs/precisionPollinationKenya";
+import { TRACEABLE_HONEY_BENEFITS_POSTS } from "@/data/blogs/traceableHoneyBenefits";
+import { IOT_IN_BEEKEEPING_POSTS } from "@/data/blogs/iotInBeekeeping";
+import { BEE_DISEASE_MONITORING_AI_POSTS } from "@/data/blogs/beeDiseaseMonitoringAi";
+import { KENYAN_HONEY_TRACEABILITY_POSTS } from "@/data/blogs/kenyanHoneyTraceability";
+import { FARM_YIELD_STRATEGIES_POSTS } from "@/data/blogs/farmYieldStrategies";
 
 export {
   TIMOTHY_AUTHOR,
@@ -15,6 +21,12 @@ export {
 };
 
 export const BLOG_POSTS: BlogPost[] = [
+  ...PRECISION_POLLINATION_KENYA_POSTS,
+  ...TRACEABLE_HONEY_BENEFITS_POSTS,
+  ...IOT_IN_BEEKEEPING_POSTS,
+  ...BEE_DISEASE_MONITORING_AI_POSTS,
+  ...KENYAN_HONEY_TRACEABILITY_POSTS,
+  ...FARM_YIELD_STRATEGIES_POSTS,
   {
     id: "beeyield-problem-solution-technology-guide-2026",
     slug: "beeyield-problem-solution-technology-guide-2026",

@@ -168,9 +168,9 @@ const Tools = () => {
   return (
     <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900 overflow-x-clip">
       <SEO
-        title="Smart Hives, Bee Health AI & HoneyTrace"
-        description="BeeYield, your partner in pollination: 21 live IoT units (Apisense & PLIP), BeeVision v3.0, FrameSense v2, BeeSound v5.0, Ceba AI & HoneyTrace QR."
-        keywords="BeeYield technology, Apisense IoT Kenya, PLIP hive scale, Intelligent Hives, BeeVision v3.0, BeeHealthAI, FrameSense v2, BeeSound Edge Acoustics v5.0, Ceba AI, HoneyTrace QR"
+        title="IoT in Beekeeping: Smart Hives & Bee Health AI"
+        description="IoT in beekeeping by BeeYield: 21 live units (Apisense VitalSensors & PLIP scales), BeeVision v3.0, FrameSense v2, BeeSound v5.0, Ceba AI & HoneyTrace QR."
+        keywords="IoT in beekeeping, smart beehive sensors Kenya, beekeeping IoT telemetry, Apisense VitalSensor, BeeYield PLIP, Ceba AI, Intelligent Hives, BeeVision v3.0, BeeHealthAI, FrameSense v2, BeeSound Edge Acoustics v5.0, HoneyTrace QR"
         url="/technology"
         modifiedTime="2026-12-21"
         breadcrumbs={BREADCRUMBS}
@@ -222,7 +222,7 @@ const Tools = () => {
               </p>
 
               <p data-aeo-summary="true" className="text-base text-neutral-600 leading-relaxed max-w-xl">
-                Built by BeeYield, your partner in pollination: our AI looks for small changes in the signals bees send so beekeepers catch problems before they become visible, then translates every alert into plain-language next steps in English and Kiswahili rather than raw charts.
+                Built by BeeYield, your partner in pollination: practical IoT in beekeeping paired with AI that detects subtle hive-signal shifts before damage becomes visible, then translates every alert into plain-language next steps in English and Kiswahili rather than raw charts.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
@@ -1387,6 +1387,311 @@ const Tools = () => {
               },
             ]}
           />
+
+          {/* ═══ IOT IN BEEKEEPING: PROBLEM-TO-SENSOR MATRIX ═══ */}
+          <div
+            id="iot-beekeeping-problem-matrix"
+            className="scroll-mt-24 rounded-3xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm space-y-8"
+          >
+            <div className="max-w-3xl space-y-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-beeyield-green/25 bg-beeyield-green/10 px-3 py-1 text-xs font-bold text-beeyield-green-dark">
+                <Radio className="h-3.5 w-3.5 text-beeyield-green" />
+                IoT in Beekeeping · Practical Field Playbook
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
+                IoT in Beekeeping: How Each Sensor Solves a Real Apiary Problem
+              </h2>
+              <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                With seasonal honey bee colony loss reaching 27.2% in Kenya (icipe 2023/24) and
+                21.3% across nine Sub-Saharan African countries (PLOS ONE 2022/23), periodic visual
+                checks alone miss fast-moving threats. Across 140+ managed Langstroth hives in
+                Kibwezi, Makueni County, BeeYield&apos;s 21 live IoT units map every apiary risk to
+                a dedicated sensor stack and a plain-language Ceba AI action.
+              </p>
+            </div>
+
+            <div className="w-full overflow-x-auto rounded-2xl border border-neutral-200 bg-white">
+              <table
+                className="w-full min-w-[680px] text-left border-collapse"
+                aria-label="IoT in Beekeeping problem-to-sensor matrix"
+              >
+                <thead>
+                  <tr className="bg-[#F9F7F2] border-b border-neutral-200">
+                    <th
+                      scope="col"
+                      className="px-4 sm:px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-900 w-[23%]"
+                    >
+                      Apiary Problem
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 sm:px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-800 w-[39%]"
+                    >
+                      BeeYield &amp; Partner IoT Sensor + AI Stack
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 sm:px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-beeyield-green-dark w-[38%]"
+                    >
+                      Plain-Language Ceba AI Outcome
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 text-sm">
+                  <tr className="bg-white">
+                    <th scope="row" className="px-4 sm:px-5 py-4 align-top font-semibold text-neutral-900">
+                      <div className="flex items-start gap-2.5">
+                        <Thermometer className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold text-neutral-900">Varroa &amp; Brood Disease</p>
+                          <p className="text-xs font-normal text-neutral-500 mt-1">
+                            Silent mite build-up and brood chill before visible comb collapse
+                          </p>
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">Apisense VitalSensor</strong> (brood core
+                      34–36 °C, humidity, VOC/gas chemistry; Stasiowska et al.,{" "}
+                      <em>Sensors</em> 2026 lab validation up to 95% recognition / 85% spread
+                      prediction + 2026 Makueni trials) paired with{" "}
+                      <strong className="text-neutral-900">BeeVision v3.0 / FrameSense v2</strong>{" "}
+                      (3-pass 4.9 mm <em>A. m. scutellata</em> comb scoring).
+                    </td>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-800 leading-relaxed">
+                      <div className="flex items-start gap-2">
+                        <MessageCircle className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <span>
+                          Triggers a prioritized Tier 2 COLOSS BEEBOOK 300-bee alcohol/soap wash or
+                          matchstick ropiness check, guiding 100% synthetic-miticide-free organic
+                          IPM on Web (EN/SW/FI) or WhatsApp (EN/SW).
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr className="bg-[#F9F7F2]">
+                    <th scope="row" className="px-4 sm:px-5 py-4 align-top font-semibold text-neutral-900">
+                      <div className="flex items-start gap-2.5">
+                        <Activity className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold text-neutral-900">Swarming &amp; Absconding</p>
+                          <p className="text-xs font-normal text-neutral-500 mt-1">
+                            Sudden tropical colony departure cutting pollination force at 10–20% bloom
+                          </p>
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">Apisense VitalSensor</strong> internal
+                      acoustics + <strong className="text-neutral-900">BeeSound Edge Acoustics v5.0</strong>{" "}
+                      (browser runtime v3.0, 10-second check) +{" "}
+                      <strong className="text-neutral-900">Intelligent Hives</strong> load-cell
+                      scales fused via <strong className="text-neutral-900">4-Modality Colony Fusion</strong>{" "}
+                      &amp; Pan-African 7-AEZ calibration.
+                    </td>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-800 leading-relaxed">
+                      <div className="flex items-start gap-2">
+                        <MessageCircle className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <span>
+                          Distinguishes reproductive swarming from heat-, dearth-, or ant-driven
+                          absconding—prompting timely splits of strong 16-frame hives, supering, or
+                          stand shade checks before bees leave.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr className="bg-white">
+                    <th scope="row" className="px-4 sm:px-5 py-4 align-top font-semibold text-neutral-900">
+                      <div className="flex items-start gap-2.5">
+                        <Scale className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold text-neutral-900">Nectar Dearth &amp; Robbing</p>
+                          <p className="text-xs font-normal text-neutral-500 mt-1">
+                            Dry-season starvation, robbing frenzies, or pulling unripe honey
+                          </p>
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">BeeYield PLIP</strong> cellular field
+                      station paired with 2 <strong className="text-neutral-900">Intelligent Hives</strong>{" "}
+                      under-hive load-cell scales (up to 150 kg at 0.1 kg precision) running{" "}
+                      <strong className="text-neutral-900">25-hour Meikle weight detrending</strong>.
+                    </td>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-800 leading-relaxed">
+                      <div className="flex items-start gap-2">
+                        <MessageCircle className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <span>
+                          Pinpoints daily nectar-flow transitions and abrupt robbing weight drops,
+                          enforcing BeeYield&apos;s 50/50 Ethical Harvest Rule (&ldquo;the bees
+                          always eat first&rdquo;) and timely entrance reduction.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr className="bg-[#F9F7F2]">
+                    <th scope="row" className="px-4 sm:px-5 py-4 align-top font-semibold text-neutral-900">
+                      <div className="flex items-start gap-2.5">
+                        <Radio className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold text-neutral-900">Rural Off-Grid Blind Spots</p>
+                          <p className="text-xs font-normal text-neutral-500 mt-1">
+                            Remote semi-arid orchards with no mains power, Wi-Fi, or theft watch
+                          </p>
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">BeeYield PLIP</strong> solar IP66
+                      cellular gateway (<strong className="text-neutral-900">LTE-M / NB-IoT</strong>{" "}
+                      with offline buffering) +{" "}
+                      <strong className="text-neutral-900">Apisense VitalSensor</strong> GPS/theft
+                      alerts, reinforced by Project Panda Miti shade trees (up to 6 °C cooling).
+                    </td>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-800 leading-relaxed">
+                      <div className="flex items-start gap-2">
+                        <MessageCircle className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <span>
+                          Sends instant WhatsApp theft, heat-spike, and connectivity summaries from
+                          distant stands so field teams dispatch only to hives requiring hands-on
+                          intervention.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr className="bg-white">
+                    <th scope="row" className="px-4 sm:px-5 py-4 align-top font-semibold text-neutral-900">
+                      <div className="flex items-start gap-2.5">
+                        <QrCode className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold text-neutral-900">Honey Authenticity</p>
+                          <p className="text-xs font-normal text-neutral-500 mt-1">
+                            Adulteration, heat damage, and unverifiable jar origins
+                          </p>
+                        </div>
+                      </div>
+                    </th>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">HoneyTrace QR</strong> batch ledger
+                      linking live <strong className="text-neutral-900">PLIP</strong> harvest
+                      windows, cold extraction (&lt;35 °C), and optical refractometer moisture
+                      (&lt;18%; 2026 avg 16.8% vs Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020
+                      ≤20.0%).
+                    </td>
+                    <td className="px-4 sm:px-5 py-4 align-top text-neutral-800 leading-relaxed">
+                      <div className="flex items-start gap-2">
+                        <MessageCircle className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+                        <span>
+                          Publishes a scannable batch passport across 843.0 kg and 423 verified
+                          batches (2020–2026), proving raw Makueni origin and zero synthetic
+                          miticides.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs text-neutral-700 leading-relaxed">
+              <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0 mt-0.5" />
+              <p>
+                <strong className="text-neutral-900">Tier 1 Screening Boundary:</strong> BeeVision,
+                FrameSense, BeeSound, and in-hive VitalSensor alerts are non-invasive Tier 1
+                screening aids that complement and never replace Tier 2 COLOSS BEEBOOK confirmatory
+                physical inspections (300-bee wash, matchstick ropiness test, or refractometer).
+              </p>
+            </div>
+
+            {/* Related IoT in Beekeeping Field Journal Articles */}
+            <div className="space-y-4 pt-2 border-t border-neutral-200/80">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg sm:text-xl font-bold text-neutral-900 flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-beeyield-green" />
+                  Deep Dives on IoT in Beekeeping (Field Journal)
+                </h3>
+                <Link
+                  to="/blogs"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green hover:underline"
+                >
+                  All Field Journal Guides
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Link
+                  to="/blogs/top-iot-applications-in-modern-beekeeping"
+                  className="group rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-5 hover:border-beeyield-green/50 hover:bg-white transition-all flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center rounded-full bg-beeyield-green/10 px-2.5 py-0.5 text-[11px] font-bold text-beeyield-green-dark">
+                      IoT Applications Guide
+                    </span>
+                    <h4 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug">
+                      Top IoT Applications in Modern Beekeeping
+                    </h4>
+                    <p className="text-xs text-neutral-600 leading-relaxed">
+                      How brood thermal probes, VOC gas chemistry, edge acoustics, and load-cell
+                      scales replace guesswork across commercial apiaries.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                    Read guide
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+
+                <Link
+                  to="/blogs/smart-hive-telemetry-preventing-swarming-robbing-absconding-east-africa"
+                  className="group rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-5 hover:border-beeyield-green/50 hover:bg-white transition-all flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center rounded-full bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                      East African Telemetry
+                    </span>
+                    <h4 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug">
+                      Preventing Swarming, Robbing &amp; Absconding with Smart Hive Telemetry
+                    </h4>
+                    <p className="text-xs text-neutral-600 leading-relaxed">
+                      Combining VitalSensors, BeeSound v5.0, and 25-hour Meikle detrending to retain
+                      strong <em>A. m. scutellata</em> colonies through bloom and dearth.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                    Read guide
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+
+                <Link
+                  to="/blogs/off-grid-iot-apiary-architecture-solar-lte-multi-sensor-fusion"
+                  className="group rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-5 hover:border-beeyield-green/50 hover:bg-white transition-all flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      Off-Grid Architecture
+                    </span>
+                    <h4 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug">
+                      Off-Grid IoT Apiary Architecture: Solar LTE-M &amp; Multi-Sensor Fusion
+                    </h4>
+                    <p className="text-xs text-neutral-600 leading-relaxed">
+                      Inside BeeYield&apos;s solar IP66 PLIP cellular station, NB-IoT offline
+                      buffering, and 4-Modality Colony Fusion for rural farms.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
+                    Read guide
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </div>
 
           <ExpertQuoteBlock
             quote="Standardized honey bee monitoring combines repeatable visual inspections, quantitative mite assessments, and continuous environmental records so beekeepers can compare colony health across seasons and act before losses cascade."
