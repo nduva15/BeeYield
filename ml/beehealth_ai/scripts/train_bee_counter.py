@@ -94,6 +94,7 @@ class SampleEntry:
     fg_frac: float = 0.0
     is_uniform: bool = False
     heuristic_count: int = 0
+    candidate_eval_mask: Optional[np.ndarray] = None
 
 
 def compute_dhash_64(rgb: np.ndarray) -> int:
@@ -300,50 +301,38 @@ def _sample_from_rgb(
     heur_cnt = _compute_heuristic_count(cand_feats, fg_frac, is_uniform)
 
     n_c = len(cands)
+    c_feats = cand_feats  # Always store ALL n_c unfiltered proposals to match count_bees_in_frame()
     if density_tier == "zero":
-        c_feats = cand_feats
         c_labels = np.zeros(n_c, dtype=np.int32)
         c_ov = np.zeros(n_c, dtype=np.int32)
         c_weights = np.full(n_c, base_weight, dtype=np.float64)
+        c_eval_mask = np.ones(n_c, dtype=bool)
     elif sparse_center_anchor:
-        # Sparse count=1 macro-crop anchor: pick highest-scoring candidate near center as positive,
-        # far off-center (>0.45) as negative, omit intermediate wing/leg ring from training loss.
+        # Sparse count=1 macro-crop anchor: keep ALL n_c features in candidate_features for
+        # apples-to-apples count evaluation, while masking out the ambiguous (0.28, 0.45]
+        # wing/leg ring from candidate-level MLP training & precision/recall via candidate_eval_mask.
+        c_labels = np.zeros(n_c, dtype=np.int32)
+        c_ov = np.zeros(n_c, dtype=np.int32)
+        c_weights = np.zeros(n_c, dtype=np.float64)
+        c_eval_mask = np.zeros(n_c, dtype=bool)
         if n_c > 0:
             dists = np.array([math.hypot(c.cx_norm - 0.5, c.cy_norm - 0.5) for c in cands], dtype=np.float64)
             scores = np.array([c.candidate_score for c in cands], dtype=np.float64)
             central_idx = [i for i in range(n_c) if dists[i] <= 0.28]
-            keep_indices: List[int] = []
-            lbl_list: List[int] = []
-            ov_list: List[int] = []
             if central_idx:
                 best_ci = max(central_idx, key=lambda i: scores[i])
-                keep_indices.append(best_ci)
-                lbl_list.append(1)
-                ov_list.append(0)
+                c_labels[best_ci] = 1
+                c_weights[best_ci] = base_weight
+                c_eval_mask[best_ci] = True
             for i in range(n_c):
                 if dists[i] > 0.45:
-                    keep_indices.append(i)
-                    lbl_list.append(0)
-                    ov_list.append(0)
-            if keep_indices:
-                c_feats = cand_feats[np.asarray(keep_indices, dtype=np.intp)]
-                c_labels = np.asarray(lbl_list, dtype=np.int32)
-                c_ov = np.asarray(ov_list, dtype=np.int32)
-                c_weights = np.full(len(keep_indices), base_weight, dtype=np.float64)
-            else:
-                c_feats = np.zeros((0, FEATURE_DIMS), dtype=np.float32)
-                c_labels = np.zeros(0, dtype=np.int32)
-                c_ov = np.zeros(0, dtype=np.int32)
-                c_weights = np.zeros(0, dtype=np.float64)
-        else:
-            c_feats = cand_feats
-            c_labels = np.zeros(0, dtype=np.int32)
-            c_ov = np.zeros(0, dtype=np.int32)
-            c_weights = np.zeros(0, dtype=np.float64)
+                    c_labels[i] = 0
+                    c_weights[i] = base_weight
+                    c_eval_mask[i] = True
     else:
-        c_feats = cand_feats
         c_labels, c_ov = _match_candidates_to_gt_boxes(cands, gt_boxes or [], gt_overlapping=gt_overlapping)
         c_weights = np.full(n_c, base_weight, dtype=np.float64)
+        c_eval_mask = np.ones(n_c, dtype=bool)
 
     return SampleEntry(
         sample_id=sample_id,
@@ -365,6 +354,7 @@ def _sample_from_rgb(
         fg_frac=fg_frac,
         is_uniform=is_uniform,
         heuristic_count=heur_cnt,
+        candidate_eval_mask=c_eval_mask,
     )
 
 
@@ -545,38 +535,41 @@ def _ingest_zenodo_varroa_subset(tmp_dir: Path, max_images: int = 90) -> List[Sa
 
 
 def _draw_synthetic_bee(
-    draw: ImageDraw.ImageDraw,
+    img: Image.Image,
     cx: int,
     cy: int,
     bw: int,
     bh: int,
     rng: np.random.Generator,
+    angle_deg: Optional[float] = None,
 ) -> None:
-    """Draw a textured bee body with varied thorax darkness, amber tergite stripes & wing glint."""
+    """Draw a textured, optionally rotated bee body with thorax darkness, amber stripes & wing glint."""
     thorax_tone = int(rng.integers(14, 34))
     amber_r = int(rng.integers(178, 222))
     amber_g = int(rng.integers(112, 152))
     amber_b = int(rng.integers(22, 46))
     wing_v = int(rng.integers(168, 210))
 
-    if bool(rng.integers(0, 2)):
-        rx, ry = bw, bh
-    else:
-        rx, ry = bh, bw
-
-    draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(thorax_tone, max(8, thorax_tone - 6), max(6, thorax_tone - 10)), outline=(8, 6, 4))
-    draw.ellipse(
-        [cx - int(rx * 0.66), cy - int(ry * 0.34), cx + int(rx * 0.66), cy + int(ry * 0.22)],
-        fill=(amber_r, amber_g, amber_b),
+    ang = float(rng.uniform(-180.0, 180.0)) if angle_deg is None else float(angle_deg)
+    pad = int(max(bw, bh) * 2.2) + 4
+    patch = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(patch)
+    d.ellipse([pad - bw, pad - bh, pad + bw, pad + bh], fill=(thorax_tone, max(8, thorax_tone - 6), max(6, thorax_tone - 10), 255), outline=(8, 6, 4, 255))
+    d.ellipse(
+        [pad - int(bw * 0.66), pad - int(bh * 0.34), pad + int(bw * 0.66), pad + int(bh * 0.22)],
+        fill=(amber_r, amber_g, amber_b, 255),
     )
-    draw.ellipse(
-        [cx - int(rx * 0.54), cy + int(ry * 0.25), cx + int(rx * 0.54), cy + int(ry * 0.66)],
-        fill=(max(90, amber_r - 28), max(60, amber_g - 22), max(14, amber_b - 6)),
+    d.ellipse(
+        [pad - int(bw * 0.54), pad + int(bh * 0.25), pad + int(bw * 0.54), pad + int(bh * 0.66)],
+        fill=(max(90, amber_r - 28), max(60, amber_g - 22), max(14, amber_b - 6), 255),
     )
-    draw.ellipse(
-        [cx - int(rx * 0.28), cy - int(ry * 0.78), cx + int(rx * 0.28), cy - int(ry * 0.42)],
-        fill=(wing_v, max(120, wing_v - 10), max(100, wing_v - 24)),
+    d.ellipse(
+        [pad - int(bw * 0.28), pad - int(bh * 0.78), pad + int(bw * 0.28), pad - int(bh * 0.42)],
+        fill=(wing_v, max(120, wing_v - 10), max(100, wing_v - 24), 255),
     )
+    if abs(ang) > 1.0:
+        patch = patch.rotate(ang, resample=Image.Resampling.BILINEAR)
+    img.paste(patch, (cx - pad, cy - pad), patch)
 
 
 def _render_overlapping_comb_scene(
@@ -591,6 +584,7 @@ def _render_overlapping_comb_scene(
     wax_pitch: float,
     lighting_grad: float,
     wood_border: bool = False,
+    bee_scale: float = 1.0,
 ) -> Tuple[np.ndarray, List[Tuple[float, float, float, float]], List[bool]]:
     """Render a deterministic comb scene with isolated bees and stacked overlapping clusters."""
     rng = np.random.default_rng(seed)
@@ -604,9 +598,9 @@ def _render_overlapping_comb_scene(
 
     r0, g0, b0 = wax_palette
     rgb = np.zeros((height, width, 3), dtype=np.uint8)
-    rgb[:, :, 0] = np.clip((r0 + 38.0 * wax_pat + noise) * illum, 35, 244).astype(np.uint8)
-    rgb[:, :, 1] = np.clip((g0 + 30.0 * wax_pat + noise * 0.8) * illum, 25, 220).astype(np.uint8)
-    rgb[:, :, 2] = np.clip((b0 + 13.0 * wax_pat + noise * 0.4) * illum, 10, 140).astype(np.uint8)
+    rgb[:, :, 0] = np.clip((r0 + 30.0 * wax_pat + noise) * illum, 15, 244).astype(np.uint8)
+    rgb[:, :, 1] = np.clip((g0 + 24.0 * wax_pat + noise * 0.8) * illum, 10, 220).astype(np.uint8)
+    rgb[:, :, 2] = np.clip((b0 + 11.0 * wax_pat + noise * 0.4) * illum, 5, 140).astype(np.uint8)
 
     if wood_border:
         bx = max(18, int(round(0.045 * width)))
@@ -623,7 +617,6 @@ def _render_overlapping_comb_scene(
             rgb[sl[0], sl[1], 2] = np.clip(82.0 + 0.5 * grain[sl[0], sl[1]], 25, 160).astype(np.uint8)
 
     img = Image.fromarray(rgb, mode="RGB")
-    draw = ImageDraw.Draw(img)
 
     total_anchors = num_isolated + num_overlap_pairs + num_triples
     cols = max(3, int(round(math.sqrt(total_anchors * (width / float(height))))))
@@ -635,8 +628,8 @@ def _render_overlapping_comb_scene(
     cell_w = usable_w / float(cols)
     cell_h = usable_h / float(rows)
 
-    bw = max(9, min(19, int(round(min(cell_w * 0.18, width * 0.022)))))
-    bh = max(15, min(32, int(round(min(cell_h * 0.25, height * 0.042)))))
+    bw = max(9, min(36, int(round(min(cell_w * 0.18, width * 0.022) * bee_scale))))
+    bh = max(15, min(60, int(round(min(cell_h * 0.25, height * 0.042) * bee_scale))))
     body_len = 2.0 * float(bh)
 
     slots = [(r, c) for r in range(rows) for c in range(cols)]
@@ -652,7 +645,7 @@ def _render_overlapping_comb_scene(
     margin_y = int(round(bh + 0.55 * body_len)) + (int(round(pad_y * height)) if wood_border else 6)
 
     def _add_bee(bx: int, by: int, is_ov: bool) -> None:
-        _draw_synthetic_bee(draw, bx, by, bw, bh, rng)
+        _draw_synthetic_bee(img, bx, by, bw, bh, rng)
         gt_boxes.append(
             (
                 bx / float(width),
@@ -691,22 +684,28 @@ def _render_overlapping_comb_scene(
 
 
 def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
-    """Deterministic >=6-group synthetic overlapping-bee comb cohort (offline resilient)."""
+    """Deterministic >=6-group synthetic overlapping-bee comb cohort (offline resilient, includes dark wax & large bees)."""
     configs = [
-        # (group_idx, w, h, iso, pairs, triples, palette, pitch, grad, wood_border, seed)
-        (0, 800, 600, 10, 5, 1, (186, 134, 48), 11.5, 0.10, False, 5001),
-        (1, 1000, 750, 12, 6, 1, (176, 126, 44), 12.0, -0.14, False, 5002),
-        (2, 1024, 768, 16, 8, 2, (192, 142, 52), 11.0, 0.18, True, 5003),
-        (3, 1400, 1050, 12, 6, 2, (180, 128, 46), 12.0, 0.12, False, 5004),
-        (4, 1600, 1200, 14, 7, 2, (182, 130, 46), 12.0, 0.12, False, 5005),
-        (5, 1280, 960, 26, 12, 3, (164, 114, 40), 12.5, -0.16, False, 5006),
-        (6, 1600, 1200, 54, 22, 5, (172, 122, 44), 13.0, -0.18, True, 5007),
-        (7, 1800, 1350, 120, 36, 6, (188, 136, 50), 12.0, 0.12, False, 5008),
-        (8, 2000, 1500, 175, 45, 8, (180, 130, 46), 11.5, -0.12, False, 5009),  # 175 + 90 + 24 = 289 bees (>200)
-        (9, 1600, 1200, 20, 10, 2, (178, 128, 45), 11.8, -0.10, False, 5010),
+        # (group_idx, w, h, iso, pairs, triples, palette, pitch, grad, wood_border, bee_scale, seed)
+        (0, 800, 600, 10, 5, 1, (186, 134, 48), 11.5, 0.10, False, 1.0, 5001),
+        (1, 1000, 750, 12, 6, 1, (176, 126, 44), 12.0, -0.14, False, 1.0, 5002),
+        (2, 1024, 768, 16, 8, 2, (192, 142, 52), 11.0, 0.18, True, 1.0, 5003),
+        (3, 1400, 1050, 12, 6, 2, (180, 128, 46), 12.0, 0.12, False, 1.0, 5004),
+        (4, 1600, 1200, 14, 7, 2, (182, 130, 46), 12.0, 0.12, False, 1.0, 5005),
+        (5, 1280, 960, 26, 12, 3, (164, 114, 40), 12.5, -0.16, False, 1.0, 5006),
+        (6, 1600, 1200, 54, 22, 5, (172, 122, 44), 13.0, -0.18, True, 1.0, 5007),
+        (7, 1800, 1350, 120, 36, 6, (188, 136, 50), 12.0, 0.12, False, 1.0, 5008),
+        (8, 2000, 1500, 175, 45, 8, (180, 130, 46), 11.5, -0.12, False, 1.0, 5009),
+        (9, 1600, 1200, 20, 10, 2, (178, 128, 45), 11.8, -0.10, False, 1.0, 5010),
+        # Dark-wax overlapping-bee comb frames (Challenger Bug 2)
+        (10, 1000, 750, 6, 9, 1, (82, 54, 22), 12.0, 0.08, False, 1.0, 5011),
+        (11, 1200, 900, 10, 11, 2, (105, 72, 28), 11.5, -0.12, False, 1.0, 5012),
+        (12, 1400, 1050, 12, 10, 2, (92, 62, 25), 12.5, 0.14, True, 1.0, 5013),
+        # Isolated large rotated bees (non-splitting reinforcement)
+        (13, 1000, 750, 14, 0, 0, (184, 132, 46), 12.0, 0.08, False, 1.70, 5014),
     ]
     entries: List[SampleEntry] = []
-    for g_idx, w, h, iso, pairs, triples, pal, pitch, grad, wood_b, seed in configs:
+    for g_idx, w, h, iso, pairs, triples, pal, pitch, grad, wood_b, b_scale, seed in configs:
         rgb, gt_boxes, gt_ov = _render_overlapping_comb_scene(
             width=w,
             height=h,
@@ -718,6 +717,7 @@ def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
             wax_pitch=pitch,
             lighting_grad=grad,
             wood_border=wood_b,
+            bee_scale=b_scale,
         )
         group_id = f"synth_overlap_comb_{g_idx}"
         entries.append(

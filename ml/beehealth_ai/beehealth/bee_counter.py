@@ -432,15 +432,20 @@ def _analyze_tile(
                             hit = True
                             break
                         # Suppress Pass-2 peaks on the bright amber abdomen of the *same* isolated large bee
-                        # when connected continuously (no separating valley) to a strong dark-rim Pass-1 peak.
-                        if d2 < d2_saddle and sc_b >= 0.65 * (0.65 * sc) and b1_p > float(b1[ky, kx]) + 40.0:
+                        # when connected continuously (no separating dark outline valley) to a strong dark-rim Pass-1 peak.
+                        if d2 < d2_saddle and sc_b >= 0.60 * sc and b1_p > float(b1[ky, kx]) + 40.0:
+                            b1_k = float(b1[ky, kx])
                             ov_k = float(resp_overlap[ky, kx])
                             min_end = ov_k if ov_k < ov_p else ov_p
                             seg_ok = True
                             for t in (0.25, 0.50, 0.75):
                                 sy = int(round(ky + t * dy_))
                                 sx = int(round(kx + t * dx_))
-                                if float(resp_overlap[sy, sx]) < 0.60 * min_end or float(loc_std[sy, sx]) < 6.0:
+                                if (
+                                    float(b1[sy, sx]) < b1_k + 15.0
+                                    or float(resp_overlap[sy, sx]) < 0.60 * min_end
+                                    or float(loc_std[sy, sx]) < 6.0
+                                ):
                                     seg_ok = False
                                     break
                             if seg_ok:
