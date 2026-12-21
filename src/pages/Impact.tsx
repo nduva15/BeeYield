@@ -469,50 +469,6 @@ const Impact = () => {
         </div>
       </section>
 
-      <section className="py-12 sm:py-16 bg-white border-t border-neutral-200">
-        <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-8">
-          <div className="rounded-3xl border border-neutral-200 bg-[#FAFAF8] p-6 sm:p-8 space-y-5">
-            <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
-                Scientific Methodology &amp; Peer-Reviewed Citation Registry
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-                Primary Literature &amp; Field Disclosure Standards
-              </h2>
-              <p className="text-sm text-neutral-600 leading-relaxed max-w-3xl">
-                Every BeeYield operational benchmark separates observational partner-farm records from peer-reviewed literature and laboratory validation.
-              </p>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs leading-relaxed text-neutral-700">
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">Colony Loss &amp; East African Drivers</p>
-                <p>Kenya 27.2% active-season loss (<em>icipe</em>, 2023/24) &amp; 21.3% 9-country SSA average (<em>PLOS ONE</em>, 2022/23), driven by drought/dearth, absconding, theft, bushfires, and pests.</p>
-              </div>
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">In-Hive VOC &amp; Thermal Telemetry</p>
-                <p>Apisense VitalSensor 95% recognition / 85% spread prediction reflects laboratory validation (<em>Stasiowska et al., Sensors 2026, DOI: 10.3390/s26227162</em>), now undergoing East African field validation in Makueni. Pre-swarm thermal warm-up (+1.5–3.4 °C followed by departure drop) follows <em>Ferrari et al. (2008)</em>; hive-weight detrending follows <em>Meikle et al. (2008)</em>.</p>
-              </div>
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">Frames-Per-Acre &amp; Yield Disclosure</p>
-                <p>Colony-strength scaling (16-frame vs. 2×8-frame ~30% foraging force) follows <em>Farrar (1937)</em> &amp; <em>Delaplane &amp; Mayer (2000)</em>; crop dependency cites <em>Klein et al. (2007)</em>. BeeYield&apos;s 9–18% mango yield lift reflects observational partner-farm records across 105+ Makueni acres (results vary by cultivar and weather).</p>
-              </div>
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">COLOSS BEEBOOK IPM &amp; Screening</p>
-                <p>BeeVision v3.0 / FrameSense v2 (4.9 mm <em>A. m. scutellata</em>) and BeeSound Edge Acoustics v5.0 are Tier 1 screening aids; treatment thresholds require Tier 2 physical confirmation (COLOSS 300-bee alcohol/soap wash; matchstick ropiness/microscopy for AFB/EFB).</p>
-              </div>
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">Honey Standards &amp; 50/50 Rule</p>
-                <p>Raw honey complies with <em>Codex CXS 12-1981</em> &amp; <em>KEBS KS EAS 36:2020</em> (≤20.0% moisture ceiling), meeting BeeYield&apos;s internal Export Grade A target (&lt;18.0%; 16.8% 2026 avg), cold-extracted &lt;35 °C under a 100% synthetic-miticide-free (organic IPM) and 50/50 bee-first rule.</p>
-              </div>
-              <div className="rounded-2xl bg-white border border-neutral-200 p-4 space-y-1">
-                <p className="font-bold text-neutral-900">Project Panda Miti Carbon Basis</p>
-                <p>Estimated ~3.0 tonnes CO₂/yr across 2,500+ dryland trees reflects a conservative Year 1–3 sapling rate (~1.2 kg CO₂/tree/yr) across indigenous <em>Acacia</em>, <em>Melia volkensii</em>, <em>Balanites</em>, <em>Tamarindus</em>, <em>Adansonia</em>, and naturalized <em>Moringa oleifera</em>, scaling as canopy matures.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <PageFaqSection faqs={PAGE_FAQS} />
       <ImpactReportModal open={reportModalOpen} onOpenChange={setReportModalOpen} liveStats={liveStats} />
     </BeeYieldPageShell>
