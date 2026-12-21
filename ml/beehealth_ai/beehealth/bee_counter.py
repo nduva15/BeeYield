@@ -107,15 +107,27 @@ def _nms_peaks(
     max_det: int = 600,
 ) -> Tuple[List[Tuple[int, int, float]], float]:
     nh, nw = resp.shape
-    pad = np.pad(resp, 1, mode="constant", constant_values=-1.0)
-    is_max = (resp > thr) & mask if mask is not None else (resp > thr)
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            if dy or dx:
-                is_max &= resp >= pad[1 + dy : 1 + dy + nh, 1 + dx : 1 + dx + nw]
-    ys, xs = np.where(is_max)
-    if ys.size == 0:
+    if nh < 3 or nw < 3:
         return [], 0.0
+    sub_r = resp[1:-1, 1:-1]
+    is_max_in = (
+        (sub_r > thr)
+        & (sub_r >= resp[:-2, 1:-1])
+        & (sub_r >= resp[2:, 1:-1])
+        & (sub_r >= resp[1:-1, :-2])
+        & (sub_r >= resp[1:-1, 2:])
+        & (sub_r >= resp[:-2, :-2])
+        & (sub_r >= resp[:-2, 2:])
+        & (sub_r >= resp[2:, :-2])
+        & (sub_r >= resp[2:, 2:])
+    )
+    if mask is not None:
+        is_max_in &= mask[1:-1, 1:-1]
+    ys_in, xs_in = np.where(is_max_in)
+    if ys_in.size == 0:
+        return [], 0.0
+    ys = ys_in + 1
+    xs = xs_in + 1
     scores = resp[ys, xs]
     cap = min(ys.size, max_det * 2)
     top_idx = np.argpartition(scores, -cap)[-cap:] if ys.size > cap else np.arange(ys.size)
@@ -234,7 +246,7 @@ def _analyze_tile(
         return empty_feats22, empty_boxes, empty_cand_feats, {"fg_frac": 0.0, "comb_frac": 0.0, "uniform": 1.0}
 
     wdim = max(128, int(work_dim))
-    stride = max(1, max(oh, ow) // wdim)
+    stride = max(1, max(oh, ow) // (wdim * 2))
     sub = rgb[::stride, ::stride] if stride > 1 else rgb
     sh, sw = sub.shape[:2]
     scale = min(1.0, wdim / float(max(sh, sw)))
@@ -342,7 +354,7 @@ def _analyze_tile(
     p1_raw, nn_p1 = _nms_peaks(resp_body, thr=thr_body, min_dist=min_dist_primary, mask=wm, max_det=_MAX_TILE_PROPOSALS)
 
     ro_sub = resp_overlap[::2, ::2]
-    thr_ov = max(28.0, float(np.percentile(ro_sub, 82)) + 0.65 * float(np.std(ro_sub)))
+    thr_ov = max(35.0, float(np.percentile(ro_sub, 85)) + 0.75 * float(np.std(ro_sub)))
     p2_raw, _ = _nms_peaks(resp_overlap, thr=thr_ov, min_dist=min_dist_overlap, mask=wm, max_det=_MAX_TILE_PROPOSALS)
 
     p_f: List[Tuple[int, int, float]] = []
@@ -470,7 +482,6 @@ def _analyze_tile(
         cand_feats[:, 22] = float(fg_frac)
         cand_feats[:, 23] = float(l_std / 128.0)
 
-        # Vectorized normalized box coordinates: [x1, y1, x2, y2, cx, cy, raw_score]
         cx_arr = np.clip(xs_idx.astype(np.float32) / float(nw), 0.0, 1.0)
         cy_arr = np.clip(ys_idx.astype(np.float32) / float(nh), 0.0, 1.0)
         boxes = np.empty((n_prop, 7), dtype=np.float32)
@@ -547,19 +558,16 @@ def _populate_frame_spatial_context_and_build(
         dist = np.sqrt(dsq)
 
         # Nearest higher-scoring candidate (strictly lower index in score-descending order)
-        tri_u = np.triu_indices(n)
-        dist_h = dist.copy()
-        dist_h[tri_u] = np.inf
-        nn_higher = np.min(dist_h, axis=1)
+        lower_tri = np.tri(n, k=-1, dtype=bool)
+        nn_higher = np.min(np.where(lower_tri, dist, np.inf), axis=1)
         nn_higher[0] = 1.0
         nn_higher = np.clip(nn_higher, 0.0, 1.0)
 
         np.fill_diagonal(dist, np.inf)
         nn_any = np.min(dist, axis=1)
-        cnt_1p5r = np.sum(dist <= (1.5 * r_i[:, None]), axis=1).astype(np.float32)
-        cnt_2p5r = np.sum(dist <= (2.5 * r_i[:, None]), axis=1).astype(np.float32)
+        cnt_1p5r = np.count_nonzero(dist <= (1.5 * r_i)[:, None], axis=1).astype(np.float32)
+        cnt_2p5r = np.count_nonzero(dist <= (2.5 * r_i)[:, None], axis=1).astype(np.float32)
 
-        # Sparse pair IoU: only pairs within 2.5 * max(r_i) can overlap
         max_r = float(np.max(r_i))
         pi, pj = np.where(dist < (2.5 * max_r))
         max_iou = np.zeros(n, dtype=np.float32)
@@ -650,8 +658,8 @@ def _assign_overlap_tiers_boxes(candidates: List[BeeCandidate]) -> List[BeeCandi
         dist = np.sqrt(dsq)
         np.fill_diagonal(dist, np.inf)
         nn_any = np.min(dist, axis=1)
-        cnt_1p5r = np.sum(dist <= (1.5 * r_i[:, None]), axis=1)
-        cnt_2p5r = np.sum(dist <= (2.5 * r_i[:, None]), axis=1)
+        cnt_1p5r = np.count_nonzero(dist <= (1.5 * r_i)[:, None], axis=1)
+        cnt_2p5r = np.count_nonzero(dist <= (2.5 * r_i)[:, None], axis=1)
         max_r = float(np.max(r_i))
         pi, pj = np.where(dist < (2.5 * max_r))
         max_iou = np.zeros(n, dtype=np.float32)
@@ -731,25 +739,15 @@ def _extract_candidates_internal(
         cands = _populate_frame_spatial_context_and_build(sorted_boxes, sorted_feats)
         return f22, cands, sorted_feats, stats
 
-    # >=1200px: fast 4-phase anti-aliased downsample to 2*wdim, then 2x2 tiles with seam-only dedup
+    # >=1200px: 2x2 tiles at wdim = min(max(max_work_dim, 320), 360)
+    # Use 2x oversampled stride before BILINEAR resize to suppress moire while staying fast on CPU.
     wdim = min(max(int(max_work_dim), 320), 360)
     target_long = 2 * wdim
     scale_full = min(1.0, float(target_long) / float(max(oh, ow)))
     fw = max(64, int(round(ow * scale_full)))
     fh = max(64, int(round(oh * scale_full)))
-    s = max(1, max(oh, ow) // target_long)
-    if s >= 2:
-        hs = s // 2
-        h_span = oh - hs
-        w_span = ow - hs
-        a = rgb[0:h_span:s, 0:w_span:s]
-        nh_s, nw_s = a.shape[:2]
-        b = rgb[hs : hs + nh_s * s : s, hs : hs + nw_s * s : s]
-        c = rgb[0 : nh_s * s : s, hs : hs + nw_s * s : s]
-        d = rgb[hs : hs + nh_s * s : s, 0 : nw_s * s : s]
-        sub_full = ((a.astype(np.uint16) + b + c + d + 2) >> 2).astype(np.uint8)
-    else:
-        sub_full = rgb
+    s = max(1, max(oh, ow) // (target_long * 2))
+    sub_full = rgb[::s, ::s] if s > 1 else rgb
     work_rgb = (
         sub_full
         if (sub_full.shape[1] == fw and sub_full.shape[0] == fh)
