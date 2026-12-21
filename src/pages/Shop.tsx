@@ -83,7 +83,7 @@ const ProductCard = memo(({
 }: ProductCardProps) => {
   const currentSize = selectedSize || (product.variants && product.variants.length > 0 ? product.variants[0].size : "");
 
-  const { variant, image, inStock, stockQty, currentPrice } = useMemo(() => {
+  const { variant, image, inStock, currentPrice } = useMemo(() => {
     const vIndex = product.variants ? product.variants.findIndex((v) => v.size === currentSize) : -1;
     const v = vIndex !== -1 ? product.variants[vIndex] : product.variants?.[0] || null;
     const img = (vIndex !== -1 && product.images && product.images[vIndex + 1])
@@ -92,7 +92,7 @@ const ProductCard = memo(({
     const qty = v?.stock_quantity ?? 0;
     const stock = !!v && v.is_available && qty > 0;
     const price = v?.price_kes ?? product.variants?.[0]?.price_kes ?? 0;
-    return { variant: v, image: img, inStock: stock, stockQty: qty, currentPrice: price };
+    return { variant: v, image: img, inStock: stock, currentPrice: price };
   }, [product, currentSize]);
 
   return (
@@ -131,25 +131,13 @@ const ProductCard = memo(({
           </Badge>
         </div>
 
-        {/* Availability badge */}
-        <div className="absolute bottom-8 right-8 z-30">
-          <Badge
-            className={cn(
-              "shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
-              inStock
-                ? stockQty <= 5
-                  ? "bg-amber-50/95 text-amber-800 border-amber-200"
-                  : "bg-emerald-50/95 text-emerald-700 border-emerald-200"
-                : "bg-rose-50/95 text-rose-700 border-rose-200"
-            )}
-          >
-            {inStock
-              ? stockQty <= 5
-                ? `Only ${stockQty} left`
-                : `In Stock (${stockQty})`
-              : "Out of stock"}
-          </Badge>
-        </div>
+        {!inStock && (
+          <div className="absolute bottom-8 right-8 z-30">
+            <Badge className="shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border bg-rose-50/95 text-rose-700 border-rose-200">
+              Out of stock
+            </Badge>
+          </div>
+        )}
       </div>
 
       <button
@@ -291,7 +279,7 @@ const PAGE_FAQS: SEOFaqItem[] = [
   {
     question: "What payment methods does the BeeYield Shop accept?",
     answer:
-      "The BeeYield Official Store accepts M-Pesa and credit cards in KES (with USD supported as listed). You can check live stock availability, select jar sizes or editions, and complete checkout directly online.",
+      "The BeeYield Official Store accepts M-Pesa and credit cards in KES (with USD supported as listed). Select your jar size or product edition and complete checkout directly online.",
   },
   {
     question: "What else can I buy besides traceable honey?",
@@ -304,9 +292,9 @@ const PAGE_FAQS: SEOFaqItem[] = [
       "Yes. Click any product card in the shop to open its detail view, then select Verify Product. For traceable honey jars, BeeYield queries the live traceability ledger so you can confirm the apiary, hive code, and harvest record before checkout.",
   },
   {
-    question: "How does BeeYield update stock availability?",
+    question: "How does BeeYield manage seasonal harvest availability?",
     answer:
-      "Inventory counts on each product card come directly from the live store catalog. When only 5 or fewer units remain in a selected size or edition, the card displays a low-stock indicator so you can order before a harvest batch sells out.",
+      "Every honey batch is harvested seasonally under our 50/50 bee-first rule. Available jar sizes and editions can be added directly to your cart, and any temporarily sold-out edition is clearly marked.",
   },
   {
     question: "Are bulk or corporate gift honey orders available?",
@@ -1028,20 +1016,13 @@ const Shop = () => {
                       <Heart className={cn("h-5 w-5", modalWishlisted && "fill-current")} />
                     </button>
 
-                    <div className="absolute bottom-4 right-4 z-20">
-                      <Badge
-                        className={cn(
-                          "backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
-                          modalInStock
-                            ? "bg-emerald-50/95 text-emerald-700 border-emerald-200"
-                            : "bg-amber-50/95 text-amber-800 border-amber-200"
-                        )}
-                      >
-                        {modalInStock
-                          ? `In Stock (${activeVariant?.stock_quantity ?? 0} available)`
-                          : "Out of stock"}
-                      </Badge>
-                    </div>
+                    {!modalInStock && (
+                      <div className="absolute bottom-4 right-4 z-20">
+                        <Badge className="backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border bg-amber-50/95 text-amber-800 border-amber-200">
+                          Out of stock
+                        </Badge>
+                      </div>
+                    )}
                   </div>
 
                   {/* Quick Origin & Purity Summary */}
