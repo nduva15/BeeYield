@@ -49,6 +49,8 @@
 /tools/**
 /tests
 /tests/**
+/api/tests
+/api/tests/**
 /docs
 /docs/**
 /.docs
