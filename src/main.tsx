@@ -14,8 +14,8 @@ if (typeof window !== 'undefined') {
     registerWebMcpTools();
 
     let reloadTriggered = false;
-    const triggerFreshDeploymentReload = (reason: string, detail?: unknown) => {
-        if (reloadTriggered) return;
+    const triggerFreshDeploymentReload = (reason: string, detail?: unknown): boolean => {
+        if (reloadTriggered) return true;
         const lastReload = Number(sessionStorage.getItem('vite_preload_reload_time') || '0');
         const now = Date.now();
         if (now - lastReload > 8000) {
@@ -29,14 +29,19 @@ if (typeof window !== 'undefined') {
             } catch {
                 window.location.reload();
             }
-        } else {
-            console.error(`[Deployment Sync] ${reason} persisted after reload:`, detail);
+            return true;
         }
+        console.error(`[Deployment Sync] ${reason} persisted after reload:`, detail);
+        return false;
     };
 
     window.addEventListener('vite:preloadError', (event) => {
-        event.preventDefault();
-        triggerFreshDeploymentReload('Vite preload dynamic import error', event);
+        // Only preventDefault when a full reload is actually triggered; otherwise let Vite
+        // reject the dynamic import so lazyWithRetry / ErrorBoundary handle it cleanly
+        // instead of resolving `undefined` into React.lazy ("reading 'default'").
+        if (triggerFreshDeploymentReload('Vite preload dynamic import error', event)) {
+            event.preventDefault();
+        }
     });
 }
 
@@ -72,8 +77,16 @@ const forceFreshPageLoad = () => {
 
 const retryLazyImport = <T extends { default: React.ComponentType<any> }>(
     loader: () => Promise<T>
-) =>
-    loader().catch(async (error) => {
+) => {
+    const loadChecked = async (): Promise<T> => {
+        const mod = await loader();
+        if (!mod || !mod.default) {
+            throw new Error('Failed to fetch dynamically imported module: missing default export');
+        }
+        return mod;
+    };
+
+    return loadChecked().catch(async (error) => {
         const isChunkError =
             error?.message?.includes('dynamically imported module') ||
             error?.message?.includes('Failed to fetch dynamically imported module') ||
@@ -93,7 +106,7 @@ const retryLazyImport = <T extends { default: React.ComponentType<any> }>(
         }
 
         await new Promise((resolve) => setTimeout(resolve, 400));
-        return loader().catch((retryErr) => {
+        return loadChecked().catch((retryErr) => {
             const isRetryChunkError =
                 retryErr?.message?.includes('dynamically imported module') ||
                 retryErr?.message?.includes('Failed to fetch dynamically imported module') ||
@@ -112,6 +125,7 @@ const retryLazyImport = <T extends { default: React.ComponentType<any> }>(
             throw retryErr;
         });
     });
+};
 
 // All pages are lazy-loaded with automatic deployment chunk-retry
 const PollinationServices = lazy(() => retryLazyImport(() => import('@/pages/PollinationServices')))

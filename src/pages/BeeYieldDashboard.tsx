@@ -51,6 +51,9 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
         for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
             try {
                 const mod = await importer();
+                if (!mod || !mod.default) {
+                    throw new Error('Failed to fetch dynamically imported module: missing default export');
+                }
                 try {
                     sessionStorage.removeItem('beeyield_chunk_reload_at');
                 } catch {
