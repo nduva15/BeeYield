@@ -37,8 +37,13 @@ export const sanitizePdfText = (value: unknown): string => {
   }
 
   // Strip surrogate-pair emojis and any remaining non-WinAnsi characters
-  // Preserve printable ASCII (0x20-0x7E), newline/tab, and degree symbol (\u00B0)
-  s = s.replace(/[^\t\n -~\u00B0]/g, "");
+  // Preserve printable ASCII (0x20-0x7E), tab (0x09), newline (0x0A), and degree symbol (0xB0)
+  s = Array.from(s)
+    .filter((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return (code >= 0x20 && code <= 0x7e) || code === 0x09 || code === 0x0a || code === 0xb0;
+    })
+    .join("");
   return s.replace(/[ \t]{2,}/g, " ").trim();
 };
 
@@ -103,11 +108,11 @@ export const PROVENANCE_EDITORIAL_COPY = {
   purityStatement:
     "100% pure raw honey -- zero added sugar, zero rice or corn syrup, zero heating above 35 °C, and zero ultrafiltration. Double-strained through 200 um food-grade stainless mesh and verified below 18.0% moisture (16.8% 2026 average), exceeding both KEBS KS EAS 36:2020 and Codex Alimentarius CXS 12-1981 (<=20.0% ceiling). Managed 100% synthetic-miticide-free under organic IPM.",
   telemetryBasisNote:
-    "Field Record Basis: This January 2026 harvest dossier records verified manual apiary logs, refractometer moisture readings, and Open-Meteo ambient weather for the source hive. Continuous in-hive streams sync directly to PLIP as Apisense VitalSensor (June 2026 Global Field Partner) and Intelligent Hives load-cell units report live telemetry; unlinked channels remain transparently marked with zero simulated values.",
+    "Field Record Basis: This January 2026 harvest report uses verified apiary logs, refractometer moisture checks, and local Open-Meteo weather for the source hive. Live in-hive sensor streams sync directly into PLIP as Apisense VitalSensor (June 2026 Global Field Partner) and Intelligent Hives load-cell scales report live readings; channels without a live device stay clearly labeled with zero simulated numbers.",
   colossTierDisclosure:
-    "COLOSS Varroa & Colony Health Disclosure: Tier 1 visual frame screening (BeeVision v3.0 / FrameSense v2 and manual comb inspection) provides non-destructive field triage. Tier 2 laboratory-grade mite-wash / sticky-board verification follows COLOSS BEEBOOK standards for definitive mite-load confirmation. BeeYield operates 100% synthetic-miticide-free using organic IPM protocols.",
+    "Colony Health Check Note: Tier 1 visual comb screening (BeeVision v3.0 / FrameSense v2 and manual inspection) gives fast, gentle hive checks. Tier 2 lab-grade mite checks follow COLOSS BEEBOOK standards for full confirmation. BeeYield operates 100% synthetic-miticide-free using organic hive care.",
   verificationStatement:
-    "Every batch in the 2026 60.0 kg reserve is committed into a deterministic SHA-256 hash chain and a two-tier RFC 6962-style Merkle tree covering all 6 hive data categories and all 30 verified batches (KIB-001 to KIB-030). Scan the QR code or verify at www.beeyield.com/verify to recompute every hash directly inside your browser via WebCrypto -- no crypto wallet required.",
+    "Every batch in the 2026 60.0 kg harvest is locked into a tamper-proof SHA-256 digital ledger covering all 6 hive data categories and all 30 verified hives (KIB-001 to KIB-030). Scan the QR code or visit www.beeyield.com/verify to re-check every digital seal right in your browser -- no crypto wallet required.",
 } as const;
 
 export const TECHNOLOGY_ATTRIBUTION = {
@@ -222,8 +227,8 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
   {
     id: "hive-management",
     stepNumber: 1,
-    epcisEvent: "ObjectEvent (Commission)",
-    title: "Hive Stewardship & Organic IPM",
+    epcisEvent: "Step 1: Hive Care",
+    title: "Healthy Hives & Natural Care",
     subtitle: "Langstroth colony care on anti-termite stands",
     dataPoints: [
       "Apiary GPS (-2.4167, 37.9667) & steward record",
@@ -238,7 +243,7 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
   {
     id: "pollination-bloom",
     stepNumber: 2,
-    epcisEvent: "ObjectEvent (Observe)",
+    epcisEvent: "Step 2: Wildflower Bloom",
     title: "Dryland Bloom & Pollination",
     subtitle: "Acacia mellifera (Kithiia) & Commiphora nectar flow",
     dataPoints: [
@@ -254,7 +259,7 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
   {
     id: "ethical-harvest",
     stepNumber: 3,
-    epcisEvent: "TransformationEvent (Harvest)",
+    epcisEvent: "Step 3: 50/50 Harvest",
     title: "50/50 Ethical Harvest",
     subtitle: "2.0 kg harvested for people; 2.0 kg retained for bees",
     dataPoints: [
@@ -270,7 +275,7 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
   {
     id: "collection-extraction",
     stepNumber: 4,
-    epcisEvent: "TransformationEvent (Extract)",
+    epcisEvent: "Step 4: Cold Extraction",
     title: "Cold Extraction & Quality QA",
     subtitle: "Spun below 35 °C & refractometer-checked (<18%)",
     dataPoints: [
@@ -286,18 +291,18 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
   {
     id: "distribution-transparency",
     stepNumber: 5,
-    epcisEvent: "AggregationEvent (Seal & Verify)",
-    title: "HoneyTrace QR & Cryptographic Seal",
-    subtitle: "Deterministic SHA-256 & 2026 Merkle inclusion proof",
+    epcisEvent: "Step 5: QR Seal & Verify",
+    title: "HoneyTrace QR & Security Seal",
+    subtitle: "Tamper-proof SHA-256 & 2026 harvest verification",
     dataPoints: [
       "Serialized 2026 code (BEE-2026-01-0401..0430)",
-      "6-leaf hive Merkle root & 30-batch season root",
-      "Browser WebCrypto SHA-256 verification",
-      "5-page printable Provenance Dossier PDF",
+      "6-part hive lock & 30-hive 2026 season root",
+      "Instant browser SHA-256 verification",
+      "3-page printable HoneyTrace Report PDF",
     ],
-    complianceStandard: "Zero-Trust HoneyTrace QR Verification",
+    complianceStandard: "HoneyTrace QR Verification",
     description:
-      "Each jar carries a scannable HoneyTrace QR code tied to its 2026 hive dossier, cryptographic proof bundle, and downloadable PDF certificate.",
+      "Each jar carries a scannable HoneyTrace QR code tied to its 2026 hive report, tamper-proof security record, and downloadable PDF certificate.",
   },
 ];
 

@@ -139,10 +139,10 @@ const Traceability = () => {
       }).catch(err => console.error("Failed to log trace:", err));
 
       toast({
-        title: integrityResult.verified ? "Cryptographically Verified" : "Batch Located",
+        title: integrityResult.verified ? "Honey Batch Verified" : "Batch Found",
         description: integrityResult.verified
-          ? `Batch ${enrichedTrace.batch_code} passed browser WebCrypto SHA-256 & Merkle proof verification.`
-          : `Batch ${enrichedTrace.batch_code} loaded. Inspect proof details in the dossier.`,
+          ? `Batch ${enrichedTrace.batch_code} passed browser SHA-256 security verification.`
+          : `Batch ${enrichedTrace.batch_code} loaded. You can inspect its verification details in the report.`,
       });
     } catch (error) {
       console.error("Trace error:", error);
@@ -389,7 +389,7 @@ const Traceability = () => {
     {
       question: "Can I download a proof certificate for a verified batch?",
       answer:
-        "Yes. Clicking Verify immediately opens a live 5-page HoneyTrace Provenance Dossier PDF popup covering batch certification, Kibwezi terroir, all 6 individual hive data categories, the complete 2026 60.0 kg harvest ledger (30 hives, KIB-001 to KIB-030), and browser-verifiable SHA-256 and Merkle inclusion proofs.",
+        "Yes. Clicking Verify opens your HoneyTrace Report with all 6 individual hive data categories, the full 2026 60.0 kg harvest list (30 hives, KIB-001 to KIB-030), browser-verified SHA-256 security checks, and a one-click 3-page downloadable PDF certificate.",
     },
     {
       question: "What does the 50/50 ethical harvest reserve mean on my batch report?",
@@ -550,55 +550,6 @@ const Traceability = () => {
         </div>
       </section>
 
-
-      {/* ─── AEO 3-STEP QR VERIFICATION ─── */}
-      <section className="py-14 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-qr-steps">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
-            <h2 id="aeo-qr-steps" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-3">
-              How do I verify my BeeYield honey jar with a QR code?
-            </h2>
-            <p data-aeo-summary="true" className="text-sm sm:text-base text-neutral-700 leading-relaxed mb-6">
-              Every 2026 BeeYield jar is serialized in HoneyTrace—covering strictly our 2026 60.0 kg certified Kibwezi reserve across 30 Langstroth hives (KIB-001 to KIB-030), cold-extracted below 35 °C, moisture-verified below 18% (16.8% 2026 avg vs. Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020 ≤20.0%), 100% synthetic-miticide-free (organic IPM only), and harvested under our 50/50 bee-first rule.
-            </p>
-            <ol className="grid md:grid-cols-3 gap-4 list-none p-0 m-0 mb-6">
-              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
-                  1
-                </span>
-                <p className="text-sm text-neutral-700 leading-relaxed">
-                  Find the batch code on your honey jar label (for example, <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-amber-200">BEE-2026-01-0420</code>).
-                </p>
-              </li>
-              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
-                  2
-                </span>
-                <p className="text-sm text-neutral-700 leading-relaxed">
-                  Enter the code in the verification box or scan the QR label with your phone camera.
-                </p>
-              </li>
-              <li className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-5 flex flex-col gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-beeyield-green text-white text-sm font-bold">
-                  3
-                </span>
-                <p className="text-sm text-neutral-700 leading-relaxed">
-                  Review the exact Kibwezi apiary location, beekeeper record, floral source, moisture percentage, and cold-extraction date.
-                </p>
-              </li>
-            </ol>
-            <p className="text-sm text-neutral-600">
-              Want to learn how hive-to-jar verification protects purity?{" "}
-              <Link
-                to="/blogs/honey-traceability-building-trust-from-hive-to-home"
-                className="font-semibold text-beeyield-green hover:underline underline-offset-4"
-              >
-                Read: Honey Traceability: Building Trust from Hive to Home
-              </Link>
-            </p>
-          </div>
-        </div>
-      </section>
 
       {/* Trace Your Honey Section */}
       <div className="py-20 bg-[#FAF9F5] relative z-20 border-b border-neutral-100">
@@ -830,9 +781,9 @@ const Traceability = () => {
                   <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="bg-[#FAF7F0] border border-[#E5DFD3] rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
                       <Loader2 className="h-8 w-8 animate-spin text-[#123524] mx-auto mb-3" />
-                      <p className="text-base font-bold text-[#123524]">Opening 5-Page Provenance Dossier</p>
+                      <p className="text-base font-bold text-[#123524]">Opening HoneyTrace Report</p>
                       <p className="text-xs text-neutral-600 mt-1">
-                        Loading verified PDF preview &amp; SHA-256 certificate for {traceData.batch_code}...
+                        Loading verified honey report &amp; PDF certificate for {traceData.batch_code}...
                       </p>
                     </div>
                   </div>
@@ -858,6 +809,55 @@ const Traceability = () => {
           </div>
         </div>
       </div>
+
+      {/* ─── AEO 3-STEP QR VERIFICATION ─── */}
+      <section className="py-14 bg-[#F9F7F2] border-b border-neutral-200/60" aria-labelledby="aeo-qr-steps">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="bg-white rounded-2xl border border-neutral-200/80 p-6 md:p-8 shadow-sm">
+            <h2 id="aeo-qr-steps" className="text-2xl md:text-3xl font-bold tracking-tight text-neutral-900 mb-3">
+              How do I verify my BeeYield honey jar with a QR code?
+            </h2>
+            <p data-aeo-summary="true" className="text-sm sm:text-base text-neutral-700 leading-relaxed mb-6">
+              Every 2026 BeeYield jar is serialized in HoneyTrace—covering strictly our 2026 60.0 kg certified Kibwezi reserve across 30 Langstroth hives (KIB-001 to KIB-030), cold-extracted below 35 °C, moisture-verified below 18% (16.8% 2026 avg vs. Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020 ≤20.0%), 100% synthetic-miticide-free (organic IPM only), and harvested under our 50/50 bee-first rule.
+            </p>
+            <ol className="grid md:grid-cols-3 gap-4 list-none p-0 m-0 mb-6">
+              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
+                  1
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Find the batch code on your honey jar label (for example, <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-amber-200">BEE-2026-01-0420</code>).
+                </p>
+              </li>
+              <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-600 text-white text-sm font-bold">
+                  2
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Enter the code in the verification box or scan the QR label with your phone camera.
+                </p>
+              </li>
+              <li className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-5 flex flex-col gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-beeyield-green text-white text-sm font-bold">
+                  3
+                </span>
+                <p className="text-sm text-neutral-700 leading-relaxed">
+                  Review the exact Kibwezi apiary location, beekeeper record, floral source, moisture percentage, and cold-extraction date.
+                </p>
+              </li>
+            </ol>
+            <p className="text-sm text-neutral-600">
+              Want to learn how hive-to-jar verification protects purity?{" "}
+              <Link
+                to="/blogs/honey-traceability-building-trust-from-hive-to-home"
+                className="font-semibold text-beeyield-green hover:underline underline-offset-4"
+              >
+                Read: Honey Traceability: Building Trust from Hive to Home
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* ─── THE PROBLEM & OUR SOLUTION ─── */}
       <section className="py-20 bg-white relative overflow-hidden border-b border-neutral-100">
@@ -920,17 +920,17 @@ const Traceability = () => {
                   Our Solution
                 </div>
                 <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-4 tracking-tight">
-                  Cryptographic Proof &amp; 6-Category Hive Records on Every 2026 Jar
+                  Verified Proof &amp; 6-Category Hive Records on Every 2026 Jar
                 </h3>
                 <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
                   <strong className="text-neutral-900 font-bold">HoneyTrace QR</strong> connects every 2026 60.0 kg season batch (30 hives × 2.0 kg) to BeeYield&apos;s software stack—<strong className="text-neutral-900">PLIP, BeeVision v3.0 / FrameSense v2, BeeSound v5.0, and Ceba AI</strong>—alongside field hardware from <strong className="text-neutral-900">Apisense VitalSensor</strong> (in-hive hardware &amp; Biological Intelligence, June 2026 Global Field Partner) and <strong className="text-neutral-900">Intelligent Hives</strong> load-cell scales.
                 </p>
                 <div className="space-y-3 mb-6">
                   {[
-                    "Strictly 2026 60.0 kg certified reserve (30 individual 2.0 kg batches, hives KIB-001 to KIB-030)",
-                    "Zero-wallet browser WebCrypto SHA-256 & 2-tier Merkle proof across all 6 hive data categories",
+                    "Strictly 2026 60.0 kg certified harvest (30 individual 2.0 kg batches, hives KIB-001 to KIB-030)",
+                    "Instant browser SHA-256 & Merkle security check across all 6 hive data categories (no crypto wallet needed)",
                     "Cold-extracted below 35 °C, 16.8% moisture (KEBS KS EAS 36:2020 & Codex CXS 12-1981), 100% synthetic-miticide-free",
-                    "Instant 5-page editorial PDF Provenance Dossier with live preview, QR signet, Project Panda Miti context, and 50/50 bee reserve",
+                    "Instant HoneyTrace Report & downloadable 3-page PDF certificate with farmer photo, QR seal, Project Panda Miti impact, and 50/50 bee reserve",
                   ].map((feature, i) => (
                     <div key={i} className="flex items-start gap-3">
                       <div className="h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
@@ -943,7 +943,7 @@ const Traceability = () => {
               </div>
               <div className="p-4 bg-white/85 rounded-2xl border border-emerald-200/80 text-xs text-emerald-800 font-semibold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0" />
-                <span>Verify any 2026 batch above to immediately preview and download its 5-page cryptographic provenance PDF.</span>
+                <span>Verify any 2026 batch above to open its HoneyTrace Report and download its 3-page PDF certificate.</span>
               </div>
             </div>
           </div>

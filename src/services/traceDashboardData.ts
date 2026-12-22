@@ -625,7 +625,7 @@ export function buildHiveCategoryDataPoints(
     number: 5,
     title: "Environment, Microclimate & Pollination",
     shortTitle: "Microclimate",
-    badge: hasLiveWeather ? "OPEN-METEO LIVE" : "KIBWEZI TERROIR",
+    badge: hasLiveWeather ? "OPEN-METEO LIVE" : "KIBWEZI ORIGIN",
     mode: hasLiveWeather ? "live" : "verified",
     metrics: [
       {
@@ -679,8 +679,8 @@ export function buildHiveCategoryDataPoints(
   const cryptographicProof: HiveDataCategoryCard = {
     id: "cryptographic_proof",
     number: 6,
-    title: "Cryptographic Proof & Ledger Anchor",
-    shortTitle: "Crypto Proof",
+    title: "Blockchain & Security Proof",
+    shortTitle: "Security Proof",
     badge: isCryptoValid ? "SHA-256 VERIFIED" : "VERIFICATION PENDING",
     mode: isCryptoValid ? "verified" : "baseline",
     metrics: [
@@ -723,7 +723,7 @@ export function buildHiveCategoryDataPoints(
       },
     ],
     summaryNote:
-      "Deterministic RFC 8785 JSON + RFC 6962 domain-separated SHA-256 proof verifiable in-browser via HoneyTrace QR.",
+      "Tamper-proof SHA-256 digital record checked right in your browser via HoneyTrace QR.",
   };
 
   const ordered: HiveDataCategoryCard[] = [

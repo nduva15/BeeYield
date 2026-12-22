@@ -63,6 +63,7 @@ import {
 import {
   BEEYIELD_TRACEABILITY_STORY,
   buildDeepTraceabilityStory,
+  buildWeatherFacts,
   formatTraceDate,
   KIBWEZI_TERROIR_PROFILE,
   PROVENANCE_EDITORIAL_COPY,
@@ -411,6 +412,19 @@ const HoneyTracePDFPreviewModal = ({
     traceData.apiary?.flora_types?.length
       ? traceData.apiary.flora_types
       : ["Acacia mellifera (Kithiia)", "Commiphora", "Neem", "Mango", "Forest Multifloral"];
+  const resolvedWeather = dashboardData?.weatherSummary ?? weatherSummary ?? null;
+  const weatherFacts = buildWeatherFacts(traceData, resolvedWeather);
+  const currentWeatherText =
+    weatherFacts.find((f) => f.label.toLowerCase().includes("weather"))?.value ||
+    "Warm Dryland Sunshine";
+  const airTempText =
+    typeof resolvedWeather?.current?.temperature_c === "number"
+      ? `${resolvedWeather.current.temperature_c.toFixed(1)} °C`
+      : "26.5 °C (Kibwezi)";
+  const airHumidityText =
+    typeof resolvedWeather?.current?.humidity_pct === "number"
+      ? `${Math.round(resolvedWeather.current.humidity_pct)}%`
+      : "54% RH";
 
   const blockIndex = proofBundle?.block.index ?? canonicalBatch?.seq ?? 1;
   const isVerified = verification ? verification.verified : Boolean(proofBundle);
@@ -438,7 +452,7 @@ const HoneyTracePDFPreviewModal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl w-[96vw] h-[92vh] p-0 overflow-hidden bg-[#FAF7F0] border border-[#E5DFD3] rounded-3xl shadow-2xl flex flex-col gap-0 [&>button]:hidden">
         <DialogTitle className="sr-only">
-          HoneyTrace Provenance Report — {traceData.batch_code}
+          HoneyTrace Honey Report — {traceData.batch_code}
         </DialogTitle>
 
         {/* ─── REFINED STICKY TOP BAR ─── */}
@@ -602,15 +616,15 @@ const HoneyTracePDFPreviewModal = ({
                       <div className="h-16 w-px bg-gradient-to-b from-transparent via-[#B87314]/40 to-transparent" />
 
                       <div className="relative">
-                        <div className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-[#B87314]/35 to-emerald-500/35 blur-md" />
+                        <div className="absolute -inset-1.5 rounded-3xl bg-gradient-to-tr from-[#B87314]/35 to-emerald-500/35 blur-md" />
                         <img
                           src={farmerPhoto}
                           alt={farmerName}
-                          width={112}
-                          height={112}
-                          className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full object-cover border-4 border-white shadow-lg bg-white"
+                          width={128}
+                          height={128}
+                          className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-3xl object-cover border-4 border-white shadow-lg bg-white"
                         />
-                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#123524] text-amber-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm border border-white/20">
+                        <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#123524] text-amber-200 text-[10px] font-bold px-3 py-0.5 rounded-full shadow-sm border border-white/20">
                           {farmerName}
                         </span>
                       </div>
@@ -646,16 +660,16 @@ const HoneyTracePDFPreviewModal = ({
                         <Badge className="bg-[#123524] hover:bg-[#123524] text-[#FAF7F0] border-none px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5">
                           <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
                           {isVerified
-                            ? "Cryptographically Verified Pure Honey"
-                            : "Verification Record"}
+                            ? "Verified Pure Honey"
+                            : "Batch Record"}
                         </Badge>
                         <Badge className="bg-amber-100 hover:bg-amber-100 text-[#92580C] border border-amber-300/60 px-3 py-1 rounded-full text-[11px] font-bold">
-                          2026 Certified 60.0 kg Reserve
+                          2026 Certified 60.0 kg Harvest
                         </Badge>
                       </div>
 
                       <h2 className="text-2xl sm:text-4xl font-bold text-[#123524] tracking-tight leading-tight">
-                        HoneyTrace Provenance Report
+                        HoneyTrace Report
                       </h2>
                       <p className="text-sm sm:text-base text-neutral-600 mt-1.5 font-medium">
                         Single-Hive Batch{" "}
@@ -680,7 +694,7 @@ const HoneyTracePDFPreviewModal = ({
                         ) : (
                           <FileDown className="h-4 w-4" />
                         )}
-                        {pdfLoading ? "Preparing PDF..." : "Download 5-Page PDF"}
+                        {pdfLoading ? "Preparing PDF..." : "Download 3-Page PDF"}
                       </Button>
                       <Button
                         type="button"
@@ -746,6 +760,73 @@ const HoneyTracePDFPreviewModal = ({
 
               {/* MAIN CONTENT CONTAINER */}
               <div className="max-w-4xl mx-auto px-5 sm:px-10 pt-8 space-y-8">
+                {/* 1B. QUICK ESSENTIALS: HIVE, APIARY, HARVEST DATE, FLOWERS & WEATHER */}
+                <section className="rounded-3xl bg-white border border-[#E5DFD3] p-5 sm:p-6 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#F0EAE0]">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
+                        Everything About This Jar
+                      </p>
+                      <h3 className="text-lg font-bold text-[#123524]">
+                        Farmer, Hive, Apiary, Harvest Date, Flowers &amp; Weather
+                      </h3>
+                    </div>
+                    <Badge className="bg-emerald-50 text-[#123524] border border-emerald-200 text-xs font-semibold">
+                      Harvested {harvestDate}
+                    </Badge>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                        Beekeeper
+                      </p>
+                      <p className="text-sm font-bold text-[#123524] mt-0.5">{farmerName}</p>
+                      <p className="text-[11px] text-neutral-600">{farmerLocation}, Kenya</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                        Source Hive &amp; Apiary
+                      </p>
+                      <p className="text-sm font-bold text-[#123524] mt-0.5">
+                        Hive {hiveCode} (Langstroth)
+                      </p>
+                      <p className="text-[11px] text-neutral-600 truncate">{apiaryName}</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                        Harvest Date &amp; Hub
+                      </p>
+                      <p className="text-sm font-bold text-[#123524] mt-0.5">{harvestDate}</p>
+                      <p className="text-[11px] text-neutral-600 truncate">{distributionHub}</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-3.5 sm:col-span-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
+                        Flowers &amp; Forage Sources
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {floraList.map((flora) => (
+                          <span
+                            key={`top-flora-${flora}`}
+                            className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#123524] border border-emerald-200/80"
+                          >
+                            {flora}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-3.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                        Apiary Weather
+                      </p>
+                      <p className="text-sm font-bold text-[#123524] mt-0.5">
+                        {airTempText} • {airHumidityText}
+                      </p>
+                      <p className="text-[11px] text-neutral-600">{currentWeatherText}</p>
+                    </div>
+                  </div>
+                </section>
+
                 {/* 2. VISUAL PURITY & 50/50 BALANCE GAUGES */}
                 <div className="grid md:grid-cols-2 gap-4">
                   {/* Moisture Purity Gauge */}
@@ -846,7 +927,7 @@ const HoneyTracePDFPreviewModal = ({
                       </div>
                       <div>
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
-                          Kibwezi Dryland Terroir • {KIBWEZI_TERROIR_PROFILE.elevation}
+                          Kibwezi Honey Origin • {KIBWEZI_TERROIR_PROFILE.elevation}
                         </p>
                         <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
                           The BeeYield Story
@@ -921,6 +1002,57 @@ const HoneyTracePDFPreviewModal = ({
                     <Badge className="bg-green-100/80 text-[#123524] border-green-200 px-3 py-1 rounded-full font-semibold text-xs">
                       SDG 15: Life on Land
                     </Badge>
+                  </div>
+                </section>
+
+                {/* 3B. OUR SOLUTION TO ADULTERATED HONEY */}
+                <section className="rounded-3xl bg-gradient-to-br from-[#FFFDF7] to-[#FEF7E6] border border-[#EED29A] p-6 sm:p-8 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
+                        Why Pure Honey Matters
+                      </p>
+                      <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
+                        Our Solution to Adulterated Honey
+                      </h3>
+                    </div>
+                    <Badge className="bg-[#123524] text-amber-200 rounded-full px-3 py-1 text-xs font-bold">
+                      100% Pure &amp; Unblended
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-neutral-700 leading-relaxed mb-4">
+                    Much of the honey sold in stores is diluted with sugar or corn syrup, overheated above 45 °C (destroying natural enzymes), or filtered so heavily that natural pollen disappears. BeeYield protects your jar at every step:
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                    {[
+                      {
+                        title: "Single-Hive Origin (Never Bulk-Blended)",
+                        desc: `This jar traces directly to Hive ${hiveCode} at Kibwezi — one of 30 verified hives (60.0 kg total) in our 2026 harvest.`,
+                      },
+                      {
+                        title: "Cold-Extracted Below 35 °C & 16.8% Moisture",
+                        desc: "Zero added sugar, zero syrup, and zero ultrafiltration — beating both KEBS KS EAS 36:2020 and Codex CXS 12-1981 (<=20.0% limit).",
+                      },
+                      {
+                        title: "Smart Apiary Care & Partner Sensors",
+                        desc: "Tracked on BeeYield PLIP, BeeVision, BeeSound, Ceba AI & HoneyTrace QR alongside Apisense VitalSensor (June 2026 Global Field Partner) and Intelligent Hives scales.",
+                      },
+                      {
+                        title: "Tamper-Proof SHA-256 Digital Lock",
+                        desc: "Every batch record is sealed and re-checked directly in your browser so nobody can alter the harvest date, weight, or origin.",
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.title}
+                        className="rounded-2xl bg-white/90 border border-[#ECD6A8] p-4"
+                      >
+                        <p className="font-bold text-[#123524] mb-1 flex items-center gap-1.5">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                          {item.title}
+                        </p>
+                        <p className="text-neutral-600 leading-relaxed">{item.desc}</p>
+                      </div>
+                    ))}
                   </div>
                 </section>
 
@@ -1026,7 +1158,7 @@ const HoneyTracePDFPreviewModal = ({
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
-                        GS1 EPCIS 2.0 Chain of Custody
+                        From Hive to Your Jar
                       </p>
                       <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
                         The Honey Journey
@@ -1262,8 +1394,8 @@ const HoneyTracePDFPreviewModal = ({
                       <FileDown className="h-4 w-4" />
                     )}
                     {pdfLoading
-                      ? "Preparing 5-Page PDF..."
-                      : `Download Full 5-Page PDF (${traceData.batch_code})`}
+                      ? "Preparing 3-Page PDF..."
+                      : `Download Full 3-Page PDF (${traceData.batch_code})`}
                   </Button>
                   <Button
                     type="button"
@@ -1300,10 +1432,10 @@ const HoneyTracePDFPreviewModal = ({
                     Hive {hiveCode} • 6 Verification Categories
                   </p>
                   <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
-                    Individual Hive Data Dossier
+                    Individual Hive Data Report
                   </h3>
                   <p className="text-xs text-neutral-600 mt-0.5">
-                    Verified manual apiary records, Open-Meteo weather, live telemetry when synced, and browser-checked cryptographic proofs.
+                    Real apiary records, local weather, live hive sensors when connected, and browser-verified security checks.
                   </p>
                 </div>
                 <Badge className="bg-[#123524] text-[#FAF7F0] rounded-full">
@@ -1557,10 +1689,10 @@ const HoneyTracePDFPreviewModal = ({
                 <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      RFC 8785 JCS + RFC 6962 Domain-Separated SHA-256
+                      Tamper-Proof SHA-256 Digital Record
                     </p>
                     <h3 className="text-xl font-bold text-white mt-0.5">
-                      Zero-Trust Browser WebCrypto Audit — Block #{blockIndex}/30
+                      Browser Security Check — Block #{blockIndex}/30
                     </h3>
                     <p className="text-xs text-emerald-100/85 mt-1 max-w-2xl">
                       {PROVENANCE_EDITORIAL_COPY.verificationStatement}
@@ -1817,7 +1949,7 @@ const HoneyTracePDFPreviewModal = ({
                 <div className="flex items-center gap-2 text-neutral-700 font-medium">
                   <FileText className="h-4 w-4 text-[#123524]" />
                   <span>
-                    Printable 5-Page Provenance Certificate for{" "}
+                    Printable 3-Page HoneyTrace Report for{" "}
                     <strong className="font-mono text-[#123524]">
                       {traceData.batch_code}
                     </strong>
@@ -1872,7 +2004,7 @@ const HoneyTracePDFPreviewModal = ({
                   <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl border border-[#E5DFD3]">
                     <Loader2 className="h-8 w-8 animate-spin text-[#123524] mb-3" />
                     <p className="text-base font-bold text-[#123524]">
-                      Rendering 5-Page Printable PDF
+                      Rendering 3-Page Printable PDF
                     </p>
                     <p className="text-xs text-neutral-500 mt-1 max-w-sm">
                       Embedding your SHA-256 proofs, scannable QR seal, 6 hive categories, and the 2026 60.0 kg ledger...
@@ -1882,10 +2014,10 @@ const HoneyTracePDFPreviewModal = ({
                   <div className="max-w-lg mx-auto bg-white rounded-2xl border border-[#E5DFD3] p-6 space-y-4 text-center">
                     <Globe className="h-9 w-9 text-[#123524] mx-auto" />
                     <h4 className="text-lg font-bold text-[#123524]">
-                      Your 5-Page PDF Is Ready
+                      Your 3-Page PDF Is Ready
                     </h4>
                     <p className="text-xs text-neutral-600">
-                      Mobile browsers view multi-page PDFs best directly in the native reader. Tap below to download or open all 5 pages.
+                      Mobile browsers view multi-page PDFs best directly in the native reader. Tap below to download or open all 3 pages.
                     </p>
                     <div className="flex flex-col gap-2.5">
                       <Button
@@ -1895,7 +2027,7 @@ const HoneyTracePDFPreviewModal = ({
                         className="w-full rounded-full bg-[#B87314] hover:bg-[#9B5F0E] text-white font-bold"
                       >
                         <FileDown className="h-4 w-4" />
-                        Download 5-Page PDF Certificate
+                        Download 3-Page PDF Certificate
                       </Button>
                       <Button
                         type="button"
@@ -1911,7 +2043,7 @@ const HoneyTracePDFPreviewModal = ({
                   </div>
                 ) : (
                   <iframe
-                    title={`HoneyTrace 5-Page Provenance Certificate PDF for ${traceData.batch_code}`}
+                    title={`HoneyTrace 3-Page Report PDF for ${traceData.batch_code}`}
                     src={`${pdfBlobUrl}#toolbar=1&navpanes=0&view=FitH`}
                     className="w-full h-full min-h-[540px] rounded-2xl border border-[#D6CEBF] bg-white shadow-inner"
                   />
