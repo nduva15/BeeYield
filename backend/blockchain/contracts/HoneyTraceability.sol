@@ -21,12 +21,29 @@ contract HoneyTraceability {
         bool exists;
     }
 
+    struct SeasonAnchor {
+        bytes32 seasonId;
+        bytes32 merkleRoot;
+        uint32 batchCount;
+        uint32 totalGrams;
+        uint256 anchoredAt;
+        bool exists;
+    }
+
     mapping(uint256 => Batch) public batches;
+    mapping(bytes32 => SeasonAnchor) public seasonAnchors;
     uint256 public batchCount;
 
     event BatchCreated(uint256 indexed id, string beekeeperName, uint256 timestamp);
     event ProcessingAdded(uint256 indexed id, string notes, uint256 timestamp);
     event ShippingAdded(uint256 indexed id, string details, uint256 timestamp);
+    event SeasonRootAnchored(
+        bytes32 indexed seasonId,
+        bytes32 indexed merkleRoot,
+        uint32 batchCount,
+        uint32 totalGrams,
+        uint256 timestamp
+    );
 
     address public owner;
 
@@ -84,5 +101,33 @@ contract HoneyTraceability {
     function getBatchDetails(uint256 _batchId) public view returns (Batch memory) {
         require(batches[_batchId].exists, "Batch does not exist");
         return batches[_batchId];
+    }
+
+    // 5. SEASON MERKLE ROOT ANCHORING (e.g., 2026 Kibwezi 60.0 kg / 30 batches)
+    function anchorSeasonRoot(
+        bytes32 _seasonId,
+        bytes32 _merkleRoot,
+        uint32 _batchCount,
+        uint32 _totalGrams
+    ) public onlyOwner {
+        require(_seasonId != bytes32(0), "Invalid seasonId");
+        require(_merkleRoot != bytes32(0), "Invalid merkleRoot");
+        require(!seasonAnchors[_seasonId].exists, "Season root already anchored");
+
+        seasonAnchors[_seasonId] = SeasonAnchor({
+            seasonId: _seasonId,
+            merkleRoot: _merkleRoot,
+            batchCount: _batchCount,
+            totalGrams: _totalGrams,
+            anchoredAt: block.timestamp,
+            exists: true
+        });
+
+        emit SeasonRootAnchored(_seasonId, _merkleRoot, _batchCount, _totalGrams, block.timestamp);
+    }
+
+    function getSeasonAnchor(bytes32 _seasonId) public view returns (SeasonAnchor memory) {
+        require(seasonAnchors[_seasonId].exists, "Season anchor does not exist");
+        return seasonAnchors[_seasonId];
     }
 }

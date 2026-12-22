@@ -16,7 +16,7 @@ export const YEAR_PLANS = [
     start: "2026-01-03",
     end: "2026-01-10",
     honeyType: "Post-Short-Rains Kibwezi Acacia Blossom",
-    nectarSource: "Acacia, Neem, Maize, Mango & Forest Multifloral",
+    nectarSource: "Acacia mellifera (Kithiia), Commiphora, Neem, Mango & Dryland Multifloral",
     colorGrade: "Extra Light Amber",
     batchesCount: 30,
   },
@@ -82,7 +82,7 @@ export const YEAR_PLANS = [
   },
 ];
 
-// Kibwezi Apiary Fleet Metadata: 140+ Active Managed Langstroth Hives across 184 Total Kibwezi Stands (including standby/rotation stands)
+// Kibwezi Apiary Fleet Metadata: 140+ Active Managed Langstroth Hives across 184 Total Kibwezi Stands
 export const CANONICAL_ACTIVE_HIVES_LABEL = "140+";
 export const CANONICAL_HIVE_STANDS_TOTAL = 184;
 
@@ -90,6 +90,216 @@ export const TIMOTHY_HIVES = Array.from(
   { length: CANONICAL_HIVE_STANDS_TOTAL },
   (_, i) => `KIB-${String(i + 1).padStart(3, "0")} (Langstroth 10)`
 );
+
+export interface Canonical2026HarvestBatch extends Harvest {
+  seq: number;
+  harvest_date: string;
+  harvested_on: string;
+  bottling_date: string;
+  location: string;
+  apiary_name: string;
+  apiary_id: string;
+  apiary_code: string;
+  latitude: number;
+  longitude: number;
+  hive_id: string;
+  hive_code: string;
+  hive_label: string;
+  hive_type: string;
+  bee_species: string;
+  total_frames: number;
+  frames_harvested: number;
+  batch: string;
+  batch_code: string;
+  retail_batch_code: string;
+  traceability_code: string;
+  honey_type: string;
+  nectar_source: string;
+  florage_type: string;
+  quantity_kg: number;
+  weight_kg: number;
+  left_for_bees_kg: number;
+  moisture_pct: number;
+  moisture_content_percent: number;
+  extraction_temp_c_max: number;
+  extraction_method: string;
+  filtration_microns: number;
+  color_grade: string;
+  quality_grade: string;
+  beekeeper: string;
+  farmer_id: string;
+  distribution_status: string;
+  distribution_destination: string;
+  distribution_date: string;
+  actions: string[];
+  weather: string;
+  synthetic_miticide_free: boolean;
+  ipm_protocol: string;
+  notes: string;
+  created_at: string;
+}
+
+export const SEASON_2026_60KG_SUMMARY = {
+  seasonId: "2026-KIBWEZI-60KG",
+  seasonYear: 2026,
+  harvestWindowStart: "2026-01-03",
+  harvestWindowEnd: "2026-01-10",
+  bottlingDate: "2026-01-10",
+  dispatchWindowStart: "2026-01-11",
+  dispatchWindowEnd: "2026-01-15",
+  totalBatches: 30,
+  batchWeightKg: 2.0,
+  totalHarvestedKg: 60.0,
+  totalLeftForBeesKg: 60.0,
+  totalFramesHarvested: 60,
+  avgMoisturePct: 16.8,
+  maxExtractionTempC: 35,
+  filtrationMicrons: 200,
+  colorGrade: "Extra Light Amber",
+  qualityGrade: "Export Grade A (<18% moisture)",
+  honeyType: "Post-Short-Rains Kibwezi Acacia Blossom",
+  nectarSource: "Acacia mellifera (Kithiia), Commiphora, Neem, Mango & Dryland Multifloral",
+  apiaryId: "API-KIBWEZI-01",
+  apiaryCode: "KIB-HQ",
+  apiaryName: "BeeYield Apiary, Kibwezi",
+  location: "Kibwezi, Makueni County, Kenya",
+  latitude: -2.4167,
+  longitude: 37.9667,
+  elevationRangeMeters: "800-1,000 m",
+  stewardName: "Timothy Nduva",
+  farmerId: "F-NDUVA-01",
+  hiveCodeStart: "KIB-001",
+  hiveCodeEnd: "KIB-030",
+  retailCodeStart: "BEE-2026-01-0401",
+  retailCodeEnd: "BEE-2026-01-0430",
+  dateCodeStart: "BEE-20260103-001",
+  dateCodeEnd: "BEE-20260103-030",
+  traceCodeStart: "TRC-2026-001-001",
+  traceCodeEnd: "TRC-2026-030-030",
+  distributionHubCount: DISTRIBUTION_HUBS.length,
+} as const;
+
+/**
+ * Generates strictly the 30 verified 2026 season batches (30 x 2.0 kg = 60.0 kg harvested
+ * + 60.0 kg retained in hives under the 50/50 Ethical Harvest Rule).
+ * Hives KIB-001 through KIB-030 only.
+ */
+export function generate2026HarvestBatches(): Canonical2026HarvestBatch[] {
+  const batches: Canonical2026HarvestBatch[] = [];
+
+  for (let seq = 1; seq <= SEASON_2026_60KG_SUMMARY.totalBatches; seq++) {
+    const pad = String(seq).padStart(3, "0");
+    const retailSuffix = String(seq).padStart(2, "0");
+    const hiveCode = `KIB-${pad}`;
+    const hiveLabel = `${hiveCode} (Langstroth 10)`;
+    const dateCode = `BEE-20260103-${pad}`;
+    const retailBatchCode = `BEE-2026-01-04${retailSuffix}`;
+    const traceCode = `TRC-2026-${pad}-${pad}`;
+    const distributionHub = DISTRIBUTION_HUBS[(seq - 1) % DISTRIBUTION_HUBS.length];
+    const harvestDay = 3 + ((seq - 1) % 8);
+    const harvestDate = `2026-01-${String(harvestDay).padStart(2, "0")}`;
+    const dayOffset = 11 + ((seq - 1) % 5);
+    const distributionDate = `2026-01-${String(dayOffset).padStart(2, "0")}`;
+
+    batches.push({
+      id: `harv-2026-${pad}`,
+      seq,
+      harvest_date: harvestDate,
+      harvested_on: harvestDate,
+      bottling_date: SEASON_2026_60KG_SUMMARY.bottlingDate,
+      location: SEASON_2026_60KG_SUMMARY.location,
+      apiary_name: SEASON_2026_60KG_SUMMARY.apiaryName,
+      apiary_id: SEASON_2026_60KG_SUMMARY.apiaryId,
+      apiary_code: SEASON_2026_60KG_SUMMARY.apiaryCode,
+      latitude: SEASON_2026_60KG_SUMMARY.latitude,
+      longitude: SEASON_2026_60KG_SUMMARY.longitude,
+      hive_id: `hive-kib-${pad}`,
+      hive_code: hiveCode,
+      hive_label: hiveLabel,
+      hive_type: "Langstroth 10-Frame",
+      bee_species: "Apis mellifera scutellata",
+      total_frames: 10,
+      frames_harvested: 2,
+      batch: dateCode,
+      batch_code: dateCode,
+      retail_batch_code: retailBatchCode,
+      traceability_code: traceCode,
+      honey_type: SEASON_2026_60KG_SUMMARY.honeyType,
+      nectar_source: SEASON_2026_60KG_SUMMARY.nectarSource,
+      florage_type: "Acacia mellifera (Kithiia), Commiphora, Neem, Mango & Dryland Multifloral",
+      quantity_kg: 2.0,
+      weight_kg: 2.0,
+      left_for_bees_kg: 2.0,
+      moisture_pct: 16.8,
+      moisture_content_percent: 16.8,
+      extraction_temp_c_max: 35,
+      extraction_method: "Cold Extracted (<35 °C, Double-Strained 200 um, SS304)",
+      filtration_microns: 200,
+      color_grade: SEASON_2026_60KG_SUMMARY.colorGrade,
+      quality_grade: SEASON_2026_60KG_SUMMARY.qualityGrade,
+      beekeeper: SEASON_2026_60KG_SUMMARY.stewardName,
+      farmer_id: SEASON_2026_60KG_SUMMARY.farmerId,
+      distribution_status: "Distributed",
+      distribution_destination: distributionHub,
+      distribution_date: distributionDate,
+      actions: [
+        "Cold extracted (<35 °C)",
+        "Double strained (200 um)",
+        "Refractometer verified (16.8%)",
+        "Sealed in food-grade SS304 & glass",
+        `Dispatched to ${distributionHub} (${distributionDate})`,
+      ],
+      weather: "28 °C, 40% RH, clear dryland extraction conditions",
+      synthetic_miticide_free: true,
+      ipm_protocol: "100% Synthetic-Miticide-Free Organic IPM",
+      notes: `January 2026 post-short-rains harvest batch ${seq} of 30 (2.0 kg harvested from ${hiveLabel}; 2.0 kg retained for colony reserve). Primary flora: ${SEASON_2026_60KG_SUMMARY.nectarSource}. Dispatched to ${distributionHub}.`,
+      created_at: "2026-01-03T10:00:00.000Z",
+    } as Canonical2026HarvestBatch);
+  }
+
+  return batches;
+}
+
+/**
+ * Strictly the 30 verified 2026 Kibwezi batches summing to exactly 60.0 kg
+ * (plus 60.0 kg left inside hives KIB-001 through KIB-030 under the 50/50 rule).
+ */
+export const CANONICAL_2026_60KG_HARVESTS: Canonical2026HarvestBatch[] =
+  generate2026HarvestBatches();
+
+/**
+ * Resolve any 2026 retail code (BEE-2026-01-0401..0430), date code (BEE-20260103-001..030),
+ * trace code (TRC-2026-001-001..030-030), id (harv-2026-001..030), or hive code (KIB-001..030)
+ * strictly within the 30-batch 60.0 kg 2026 harvest reserve.
+ */
+export function findCanonical2026HarvestByCode(code: string): Canonical2026HarvestBatch | null {
+  const clean = String(code || "").trim().toUpperCase();
+  if (!clean) return null;
+  if (/20(1\d|2[0-5])/.test(clean)) return null;
+
+  const stripped = clean.replace(/[^A-Z0-9]/g, "");
+  for (const batch of CANONICAL_2026_60KG_HARVESTS) {
+    const candidates = [
+      batch.retail_batch_code,
+      batch.batch_code,
+      batch.batch,
+      batch.traceability_code,
+      batch.id,
+      batch.hive_code,
+    ]
+      .filter(Boolean)
+      .map((v) => String(v).toUpperCase());
+
+    if (
+      candidates.includes(clean) ||
+      (stripped.length >= 6 &&
+        candidates.some((c) => c.replace(/[^A-Z0-9]/g, "") === stripped))
+    ) {
+      return batch;
+    }
+  }
+  return null;
+}
 
 export function generateTimothyHarvestBatches(): Harvest[] {
   const batches: Harvest[] = [];
@@ -104,28 +314,27 @@ export function generateTimothyHarvestBatches(): Harvest[] {
     for (let seq = 1; seq <= totalBatches; seq++) {
       const quantity = seq <= fullBatches ? 2.0 : remainder;
 
-      // Accurate historical hive distribution across Timothy Nduva's 140+ active managed colonies (184 total Kibwezi stands):
       let hiveIndex: number;
       let distributionHub: string | undefined;
       let distributionDate: string | undefined;
 
       if (plan.year === 2026) {
-        hiveIndex = (seq - 1) % 30; // KIB-001 to KIB-030 (Jan 2026 post-short-rains window: 30 batches = 60kg)
+        hiveIndex = (seq - 1) % 30;
         distributionHub = DISTRIBUTION_HUBS[(seq - 1) % DISTRIBUTION_HUBS.length];
         const dayOffset = 11 + ((seq - 1) % 5);
         distributionDate = `2026-01-${String(dayOffset).padStart(2, "0")}`;
       } else if (plan.year === 2025) {
-        hiveIndex = (seq - 1) % 150; // KIB-001 to KIB-150 across 140+ active managed stands (2025 season: 150 batches = 300kg)
+        hiveIndex = (seq - 1) % 150;
       } else if (plan.year === 2024) {
-        hiveIndex = (seq - 1) % 125; // KIB-001 to KIB-125 (2024 season: 125 batches = 250kg)
+        hiveIndex = (seq - 1) % 125;
       } else if (plan.year === 2023) {
-        hiveIndex = (seq - 1) % 53; // KIB-001 to KIB-053 (2023 season: 53 batches = 105kg)
+        hiveIndex = (seq - 1) % 53;
       } else if (plan.year === 2022) {
-        hiveIndex = (seq - 1) % 28; // KIB-001 to KIB-028 (2022 season: 28 batches = 55kg)
+        hiveIndex = (seq - 1) % 28;
       } else if (plan.year === 2021) {
-        hiveIndex = (seq - 1) % 30; // KIB-001 to KIB-030 (2021 season: 30 batches = 60kg)
+        hiveIndex = (seq - 1) % 30;
       } else {
-        hiveIndex = (seq - 1) % 4; // KIB-001 to KIB-004 (Dec 2020 founding hives: 7 batches = 13kg)
+        hiveIndex = (seq - 1) % 4;
       }
 
       const hiveLabel = TIMOTHY_HIVES[hiveIndex];
@@ -133,13 +342,14 @@ export function generateTimothyHarvestBatches(): Harvest[] {
       const pad = String(hiveIndex + 1).padStart(3, "0");
       const batchSeqPad = plan.year === 2020 ? String(seq).padStart(3, "0") : pad;
       const batchCode = `BEE-${yyyymmdd}-${batchSeqPad}`;
-      const retailBatchCode = plan.year === 2026 ? `BEE-2026-01-04${String(seq).padStart(2, "0")}` : undefined;
+      const retailBatchCode =
+        plan.year === 2026 ? `BEE-2026-01-04${String(seq).padStart(2, "0")}` : undefined;
       const traceCode = `TRC-${plan.year}-${pad}-${String(seq).padStart(3, "0")}`;
-      const moisture = plan.year === 2026 ? 16.8 : Number((17.0 + ((seq % 5) * 0.1)).toFixed(1));
+      const moisture = plan.year === 2026 ? 16.8 : Number((17.0 + (seq % 5) * 0.1).toFixed(1));
 
       const actions = [
         "Cold extracted (<35 °C)",
-        "Double strained (200µm)",
+        "Double strained (200 um)",
         "Refractometer tested",
         "Batch sealed in SS304",
       ];
@@ -151,8 +361,8 @@ export function generateTimothyHarvestBatches(): Harvest[] {
         id: `harv-${plan.year}-${String(seq).padStart(3, "0")}`,
         harvest_date: dateStr,
         harvested_on: dateStr,
-        location: "BeeYield Apiary in Kibwezi Kenya",
-        apiary_name: "BeeYield Apiary in Kibwezi Kenya",
+        location: "BeeYield Apiary, Kibwezi",
+        apiary_name: "BeeYield Apiary, Kibwezi",
         hive_id: `hive-kib-${pad}`,
         hive_code: hiveCode,
         hive_label: hiveLabel,
@@ -161,7 +371,7 @@ export function generateTimothyHarvestBatches(): Harvest[] {
         retail_batch_code: retailBatchCode,
         honey_type: plan.honeyType,
         nectar_source: plan.nectarSource,
-        florage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
+        florage_type: "Acacia mellifera (Kithiia), Commiphora, Neem, Mango & Dryland Multifloral",
         quantity_kg: quantity,
         weight_kg: quantity,
         frames_harvested: quantity >= 2 ? 2 : 1,
@@ -175,11 +385,11 @@ export function generateTimothyHarvestBatches(): Harvest[] {
         distribution_destination: distributionHub,
         distribution_date: distributionDate,
         actions,
-        weather: "28 °C, 40% RH, clear dry extraction conditions",
+        weather: "28 °C, 40% RH, clear dryland extraction conditions",
         notes:
           plan.year === 2026
-            ? `Timothy Nduva - Current Season Jan Harvest Window batch ${seq} of ${totalBatches} (${quantity}kg from ${hiveLabel}). Florage: ${plan.nectarSource}. Distributed to: ${distributionHub}.`
-            : `Timothy Nduva - Production Record ${plan.year} batch ${seq} of ${totalBatches} (${quantity}kg from ${hiveLabel}). Florage: ${plan.nectarSource}`,
+            ? `Timothy Nduva - January 2026 Harvest Window batch ${seq} of ${totalBatches} (${quantity} kg from ${hiveLabel}). Flora: ${plan.nectarSource}. Dispatched to: ${distributionHub}.`
+            : `Timothy Nduva - Production Record ${plan.year} batch ${seq} of ${totalBatches} (${quantity} kg from ${hiveLabel}). Flora: ${plan.nectarSource}`,
         created_at: `${dateStr}T10:00:00.000Z`,
       } as any);
     }
@@ -189,6 +399,8 @@ export function generateTimothyHarvestBatches(): Harvest[] {
   return batches;
 }
 
+// Preserved empty exports for dashboard/legacy compatibility (ApiariesPage.tsx, etc.)
+// Traceability & PDF strictly use CANONICAL_2026_60KG_HARVESTS.
 export const CANONICAL_HARVEST_BATCHES: Harvest[] = [];
 
 export const CANONICAL_TIMOTHY_HARVESTS: Harvest[] = [];
@@ -201,7 +413,6 @@ export const CANONICAL_TIMOTHY_HARVESTS: Harvest[] = [];
 export function getNormalizedHarvestKey(h: any): string {
   if (!h) return "";
 
-  // 1. Check ID first if it's a known canonical id like harv-2025-001 or TRC-2025-001-001
   const allIdSources = [h.id, h.batch_id, h.traceability_code, h.notes]
     .filter(Boolean)
     .join(" ");
@@ -213,11 +424,11 @@ export function getNormalizedHarvestKey(h: any): string {
     return `BATCH_${seqMatch[1]}_${parseInt(seqMatch[2], 10)}`;
   }
 
-  // 2. Primary identifier: distinct batch code or retail batch code
-  const rawBatch = String(h.batch_code || h.batch || h.retail_batch_code || "").trim().toUpperCase();
+  const rawBatch = String(h.batch_code || h.batch || h.retail_batch_code || "")
+    .trim()
+    .toUpperCase();
   if (rawBatch) {
     const clean = rawBatch.replace(/[^A-Z0-9]/g, "");
-    // Matches BEE20250615001, BEE20250615B001, BEE20250618B001, BEE2026010401, etc.
     const m = clean.match(/BEE(\d{4})\d{4}[A-Z]*(\d{1,4})/);
     if (m) {
       return `BATCH_${m[1]}_${parseInt(m[2], 10)}`;
@@ -229,13 +440,14 @@ export function getNormalizedHarvestKey(h: any): string {
     return `BATCH_${clean}`;
   }
 
-  // 3. Explicit ID if available (e.g. usr- / custom-)
   if (h.id && String(h.id).trim()) {
     return `ID_${String(h.id).trim()}`;
   }
 
-  // 4. Fallback: Canonical date & specific hive code
-  const rawDate = String(h.harvest_date || h.harvested_on || h.date || h.created_at || "").slice(0, 10);
+  const rawDate = String(h.harvest_date || h.harvested_on || h.date || h.created_at || "").slice(
+    0,
+    10
+  );
   const dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const dateStr = dateMatch ? rawDate : "";
 

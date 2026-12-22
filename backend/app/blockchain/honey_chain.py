@@ -509,7 +509,7 @@ class HoneyBlockchain:
             **batch_data,
             "record_type": "BATCH",
             "batch_code": batch_code,
-            "qr_verify_url": f"https://beeyield.co.ke/trace/{batch_code}",
+            "qr_verify_url": f"https://www.beeyield.com/verify/{batch_code}",
             "blockchain_index": self.chain_length
         }
         
@@ -722,13 +722,15 @@ class HoneyBlockchain:
             "farmer_id": farmer_id,
         }
         
+        block_integrity_ok = batch_block.verify_integrity()
         # Build the trace
         trace = {
             "found": True,
             "batch_code": batch_code,
-            "blockchain_verified": True,
+            "blockchain_verified": block_integrity_ok,
             "block_hash": batch_block.hash,
-            "verification_url": f"https://beeyield.co.ke/verify/{batch_block.hash[:16]}",
+            "merkle_root": batch_block.merkle_root,
+            "verification_url": f"https://www.beeyield.com/verify/{batch_code}?h={batch_block.hash[:16]}",
             "batch_details": enriched_batch_details,
             "journey": {
                 "batch": batch_block.to_dict(),
@@ -739,7 +741,7 @@ class HoneyBlockchain:
             },
             "chain_stats": {
                 "total_blocks": len(self.chain),
-                "chain_valid": True # Optimized: skip full verification on every trace
+                "chain_valid": block_integrity_ok
             }
         }
         

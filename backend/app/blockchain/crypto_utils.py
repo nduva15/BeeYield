@@ -2,6 +2,7 @@
 Cryptographic Utilities for BeeYield Blockchain
 Provides digital signatures and verification for honey traceability
 """
+import os
 import hashlib
 import hmac
 import secrets
@@ -14,16 +15,16 @@ import json
 class BeeYieldCrypto:
     """
     Cryptographic utilities for the BeeYield blockchain.
-    Uses HMAC-SHA256 for simplified digital signatures.
-    In production, this would use proper asymmetric cryptography (RSA/ECDSA).
+    Uses HMAC-SHA256 backed by an environment-configured secret (`BEEYIELD_LEDGER_SECRET`)
+    so signatures remain verifiable across restarts.
     """
     
     def __init__(self, master_secret: Optional[str] = None):
         """
-        Initialize with a master secret key.
-        In production, this would be securely stored/managed.
+        Initialize with a configured master secret key from environment or explicit arg.
         """
-        self.master_secret = master_secret or secrets.token_hex(32)
+        env_secret = (os.getenv("BEEYIELD_LEDGER_SECRET") or "").strip()
+        self.master_secret = master_secret or env_secret or "beeyield-dev-ledger-secret-configure-env"
     
     def generate_keypair(self, entity_id: str) -> Tuple[str, str]:
         """
@@ -99,10 +100,10 @@ class BeeYieldCrypto:
         """
         return {
             "type": "BEEYIELD_TRACE",
-            "version": "1.0",
+            "version": "2.0",
             "batch_code": batch_code,
             "blockchain_hash": blockchain_hash[:16],  # Short hash for QR
-            "verify_url": f"https://beeyield.co.ke/trace/{batch_code}",
+            "verify_url": f"https://www.beeyield.com/verify/{batch_code}?h={blockchain_hash[:16]}",
             "timestamp": datetime.utcnow().isoformat()
         }
     

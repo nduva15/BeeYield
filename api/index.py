@@ -62,6 +62,19 @@ except ImportError:
         record_stripe_webhook_event_and_mark_order,
     )
 
+try:
+    from api._traceability_ledger import (  # noqa: E402
+        get_proof_bundle_for_code,
+        get_season_2026_ledger_snapshot,
+        verify_proof_bundle,
+    )
+except ImportError:
+    from _traceability_ledger import (  # type: ignore # noqa: E402
+        get_proof_bundle_for_code,
+        get_season_2026_ledger_snapshot,
+        verify_proof_bundle,
+    )
+
 
 def _get_client_ip(request: Request) -> str:
     fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
@@ -175,6 +188,47 @@ def build_public_traceability_batch(code: str):
     dispatch_date = batch["dispatch_date"]
     hub = batch["distribution_hub"]
     florage = "Acacia, Neem, Maize, Mango & Forest Multifloral"
+    proof = get_proof_bundle_for_code(batch_code)
+    block_hash = proof["block"]["block_hash"] if proof else None
+    previous_hash = proof["block"]["previous_hash"] if proof else None
+    batch_merkle_root = proof["block"]["batch_merkle_root"] if proof else None
+    season_merkle_root = proof["season_commitment"]["season_merkle_root"] if proof else None
+    qr_verify_url = proof["qr_verify_url"] if proof else batch["verification_url"]
+    leaf_hashes_by_key = (
+        {leaf["key"]: leaf["leaf_hash"] for leaf in proof["leaves"]} if proof else {}
+    )
+
+    blockchain_status = {
+        "overall": "verified" if proof else "unverified",
+        "protocol": proof["protocol"] if proof else None,
+        "block_index": proof["block"]["index"] if proof else None,
+        "block_hash": block_hash,
+        "previous_hash": previous_hash,
+        "merkle_root": batch_merkle_root,
+        "batch_merkle_root": batch_merkle_root,
+        "season_merkle_root": season_merkle_root,
+        "beeyield_ledger": {
+            "verified": bool(proof),
+            "status": "ledger_verified" if proof else "unverified",
+            "block_hash": block_hash,
+            "verification_url": qr_verify_url,
+            "network": "BeeYield HoneyTrace SHA-256 Merkle Ledger",
+        },
+        "honeychain": {
+            "verified": bool(proof),
+            "status": "ledger_verified" if proof else "unverified",
+            "block_hash": block_hash,
+            "verification_url": qr_verify_url,
+        },
+        "polygon": {
+            "verified": False,
+            "status": "ledger_verified",
+            "tx_hash": None,
+            "verification_url": None,
+            "network": None,
+            "on_chain_verified": False,
+        },
+    }
 
     return {
         "batch_code": batch_code,
@@ -182,10 +236,11 @@ def build_public_traceability_batch(code: str):
         "honey_type": batch["honey_type"],
         "harvest_date": harvest_date,
         "verified": True,
-        "blockchain_verified": True,
-        "verification_url": batch["verification_url"],
+        "blockchain_verified": bool(proof),
+        "verification_url": qr_verify_url,
         "verification_status": batch["verification_status"],
-        "blockchain_status": batch["blockchain_status"],
+        "blockchain_status": blockchain_status,
+        "crypto_proof": proof,
         "completeness": batch["completeness"],
         "farmer": {
             "farmer_id": "F-NDUVA-01",
@@ -276,7 +331,8 @@ def build_public_traceability_batch(code: str):
                 "location": "BeeYield Apiary in Kibwezi Kenya",
                 "description": f"Visual comb check on hive {hive_code} (Langstroth 10-frame) confirming capped surplus frames and 50% honey reserve left for the colony.",
                 "icon": "shield",
-                "data": {},
+                "data": {"epcis_event": "ObjectEvent", "bizStep": "inspecting"},
+                "hash": leaf_hashes_by_key.get("sustainability_ipm"),
             },
             {
                 "title": "Cold Extraction & Moisture Test",
@@ -284,7 +340,8 @@ def build_public_traceability_batch(code: str):
                 "location": "Kibwezi, Makueni County",
                 "description": f"2.0 kg cold-extracted (<35 °C) from 2 capped frames. Florage: {florage}. Refractometer moisture tested at 16.8% (<18% Grade A).",
                 "icon": "check",
-                "data": {},
+                "data": {"epcis_event": "TransformationEvent", "bizStep": "commissioning"},
+                "hash": leaf_hashes_by_key.get("harvest_quality"),
             },
             {
                 "title": "Batch Sealed & Dispatched",
@@ -292,7 +349,8 @@ def build_public_traceability_batch(code: str):
                 "location": hub,
                 "description": f"Batch {batch_code} sealed and dispatched to {hub}.",
                 "icon": "activity",
-                "data": {},
+                "data": {"epcis_event": "ObjectEvent", "bizStep": "shipping"},
+                "hash": leaf_hashes_by_key.get("custody_epcis"),
             },
         ],
     }
@@ -307,6 +365,49 @@ def public_traceability_code(code: str):
             content={"detail": f"Traceability code '{code}' not found in the active 2026 60 kg harvest ledger (BEE-2026-01-0401 to BEE-2026-01-0430)."},
         )
     return batch
+
+
+@app.get("/api/v1/traceability/proof/{code}")
+def public_traceability_proof(code: str, download: bool = False):
+    """
+    Return the self-contained RFC 8785 JCS + SHA-256 Merkle cryptographic proof
+    bundle for a 2026 60 kg batch so clients can independently verify offline.
+    """
+    proof = get_proof_bundle_for_code(code)
+    if not proof:
+        return JSONResponse(
+            status_code=404,
+            content={"detail": f"Cryptographic proof for '{code}' not found in the active 2026 60 kg ledger."},
+        )
+    server_verification = verify_proof_bundle(proof)
+    envelope = {
+        "@context": [
+            "https://www.w3.org/2018/credentials/v1",
+            "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld",
+        ],
+        "type": ["VerifiableCredential", "BeeYieldHoneyTraceProof"],
+        "issuer": "https://www.beeyield.com",
+        "issuanceDate": proof["block"]["timestamp_utc"],
+        "credentialSubject": {
+            "batch_code": proof["block"]["batch_code"],
+            "hive_code": proof["block"]["hive_code"],
+            "season_id": proof["season_commitment"]["season_id"],
+            "quantity_kg": proof["block"]["quantity_kg"],
+        },
+        "crypto_proof": proof,
+        "server_verification": server_verification,
+    }
+    headers = {}
+    if download:
+        safe_code = re.sub(r"[^A-Za-z0-9_-]", "_", proof["block"]["batch_code"])
+        headers["Content-Disposition"] = f'attachment; filename="HoneyTrace-Proof-{safe_code}.json"'
+    return JSONResponse(content=envelope, headers=headers)
+
+
+@app.get("/api/v1/traceability/ledger/2026")
+def public_traceability_ledger_2026():
+    """Return the deterministic 30-block 2026 60.0 kg season ledger and Merkle root."""
+    return get_season_2026_ledger_snapshot()
 
 
 @app.get("/api/v1/traceability/public-batches")

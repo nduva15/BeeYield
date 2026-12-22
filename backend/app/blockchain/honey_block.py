@@ -64,18 +64,23 @@ class HoneyBlock:
     
     def _calculate_merkle_root(self) -> str:
         """
-        Calculate Merkle root from block data.
-        Useful when block contains multiple records.
+        Calculate domain-separated SHA-256 Merkle root from block data leaves.
+        For dict payloads, each sorted key-value entry forms its own canonical leaf
+        so individual fields can be proved without disclosing unrelated fields.
         """
-        if isinstance(self.data, dict):
-            # Single record - hash it directly
-            data_items = [json.dumps(self.data, sort_keys=True, default=str)]
-        elif isinstance(self.data, list):
-            # Multiple records - build Merkle tree
-            data_items = [json.dumps(item, sort_keys=True, default=str) for item in self.data]
+        if isinstance(self.data, dict) and self.data:
+            data_items = [
+                json.dumps({k: self.data[k]}, sort_keys=True, separators=(",", ":"), default=str)
+                for k in sorted(self.data.keys())
+            ]
+        elif isinstance(self.data, list) and self.data:
+            data_items = [
+                json.dumps(item, sort_keys=True, separators=(",", ":"), default=str)
+                for item in self.data
+            ]
         else:
             data_items = [str(self.data)]
-        
+
         tree = MerkleTree(data_items)
         return tree.get_root_hash()
     
