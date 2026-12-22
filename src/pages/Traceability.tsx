@@ -7,24 +7,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import {
-  QrCode, MapPin, Calendar, Leaf, Shield, Droplets, Home, Users, Award, ClipboardList,
-  Box, Activity, Thermometer, Loader2, X, Search, Globe, ShieldCheck, Zap, Lock as LockIcon, FileDown, Scale, Cpu,
-  Check, Truck, Layers, AlertTriangle, ShieldAlert, Eye, Clock, ArrowLeftRight, ShoppingBag
+  QrCode, MapPin, Calendar, Leaf, Shield, Users, Award, ClipboardList,
+  Box, Activity, Loader2, X, Search, Globe, ShieldCheck, Zap, Lock as LockIcon, FileDown, Scale, Cpu,
+  Check, Layers, AlertTriangle, ShieldAlert, Eye, Clock, ArrowLeftRight, ShoppingBag, FileText
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Html5QrcodeScanner } from "html5-qrcode";
-const LazyHoneyTracePDFButton = lazy(() => import("@/components/HoneyTracePDFButton"));
-import BatchDashboardDataPanel from "@/components/BatchDashboardDataPanel";
+const LazyHoneyTracePDFPreviewModal = lazy(() => import("@/components/HoneyTracePDFPreviewModal"));
 import { loadBatchDashboardData, type BatchDashboardData } from "@/services/traceDashboardData";
+import type { QrShortHashExpectation } from "@/lib/cryptoTraceability";
 import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-} from "@/components/ui/dialog";
 import LOGO from '@/assets/Logo.png';
-import PLACEHOLDER_SVG from '@/assets/placeholder.svg';
-import TIMOTHY_PHOTO from '@/assets/timothy-nduva.png';
 import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/services/traceabilityService";
 import { adminService } from "@/services/adminService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
@@ -33,21 +27,33 @@ import SEO, { type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
 import { ApiaryWeatherSummary } from "@/services/beeyieldService";
-import { getCompanyStory, CompanyStory } from "@/services/companyService";
-import { getESGMetrics, ESGMetric } from "@/services/servicesService";
-import {
-  buildConservationFacts,
-  buildDeepTraceabilityStory,
-  buildHarvestFacts,
-  buildPurityAssuranceFacts,
-  buildSensorFacts,
-  buildWeatherFacts,
-} from "@/lib/traceabilityNarrative";
 
 export const DEFAULT_EXAMPLE_CODES = Array.from(
   { length: 30 },
   (_, i) => `BEE-2026-01-04${String(i + 1).padStart(2, "0")}`
 );
+
+function parseScannedBatchInput(raw: string): {
+  code: string;
+  qrExpectation: QrShortHashExpectation | null;
+} {
+  const trimmed = raw.trim();
+  try {
+    if (/^https?:\/\//i.test(trimmed)) {
+      const parsed = new URL(trimmed);
+      const h = parsed.searchParams.get("h");
+      const r = parsed.searchParams.get("r");
+      const pathCode = parsed.pathname.match(/\/(?:verify|trace)\/([^/?#]+)/i)?.[1];
+      const queryCode = parsed.searchParams.get("code");
+      const code = decodeURIComponent(pathCode || queryCode || trimmed).trim();
+      const qrExpectation = h || r ? { blockShortHash: h, seasonRootShortHash: r } : null;
+      return { code, qrExpectation };
+    }
+  } catch {
+    // Plain batch code entered manually
+  }
+  return { code: trimmed, qrExpectation: null };
+}
 
 function isKibweziCanonicalTrace(data: TraceResponse | null): boolean {
   if (!data) return false;
@@ -58,6 +64,7 @@ function isKibweziCanonicalTrace(data: TraceResponse | null): boolean {
   const farmerName = String(data.farmer?.name || "");
   return (
     batchCode.startsWith("KY-") ||
+    batchCode.startsWith("BEE-2026") ||
     farmerId === "F-NDUVA-01" ||
     apiaryCode === "KIB-HQ" ||
     apiaryId === "API-KIBWEZI-01" ||
@@ -68,7 +75,7 @@ function isKibweziCanonicalTrace(data: TraceResponse | null): boolean {
 const Traceability = () => {
   const [qrCode, setQrCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [verifying, setVerifying] = useState(false); // New state for sync animation
+  const [verifying, setVerifying] = useState(false);
   const [traceData, setTraceData] = useState<TraceResponse | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -76,123 +83,103 @@ const Traceability = () => {
   const [apiaryWeather, setApiaryWeather] = useState<ApiaryWeatherSummary | null>(null);
   const [dashboardData, setDashboardData] = useState<BatchDashboardData | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
-  const [companyStory, setCompanyStory] = useState<CompanyStory | null>(null);
-  const [esgMetrics, setEsgMetrics] = useState<ESGMetric[]>([]);
+  const [activeQrExpectation, setActiveQrExpectation] = useState<QrShortHashExpectation | null>(null);
   const [selectedStakeholder, setSelectedStakeholder] = useState<"all" | "beekeepers" | "exporters" | "importers" | "packers">("all");
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  const missingDataLabel = "Missing backend data";
 
-  const hasValue = useCallback((value: unknown) => {
-    if (value === null || value === undefined) return false;
-    if (typeof value === "string") return value.trim().length > 0;
-    if (Array.isArray(value)) return value.length > 0;
-    if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
-    return true;
-  }, []);
-
-  const textOrMissing = useCallback((value: unknown, fallback = missingDataLabel) => {
-    return hasValue(value) ? String(value) : fallback;
-  }, [hasValue]);
-
-  const numberOrMissing = useCallback((value: unknown, unit = "", digits?: number) => {
-    if (typeof value !== "number" || Number.isNaN(value)) return missingDataLabel;
-    const rendered = typeof digits === "number" ? value.toFixed(digits) : String(value);
-    return `${rendered}${unit}`;
-  }, []);
-
-  const dateOrMissing = useCallback((value: unknown) => {
-    if (!hasValue(value)) return missingDataLabel;
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleDateString("en-KE", { year: "numeric", month: "short", day: "numeric" });
-  }, [hasValue]);
-
-  const renderMetricValue = useCallback((value: unknown, suffix = "") => {
-    if (!hasValue(value)) return missingDataLabel;
-    return `${String(value)}${suffix}`;
-  }, [hasValue]);
-
-  const formatSyncTime = useCallback((value: unknown) => {
-    if (!hasValue(value)) return missingDataLabel;
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleString("en-KE", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }, [hasValue]);
-
-  const handleTrace = useCallback(async (code: string) => {
+  const handleTrace = useCallback(async (
+    rawCodeInput: string,
+    explicitQrExpectation?: QrShortHashExpectation | null
+  ) => {
+    const parsed = parseScannedBatchInput(rawCodeInput);
+    const code = parsed.code;
+    const qrExpectation = explicitQrExpectation ?? parsed.qrExpectation;
     if (!code.trim()) return;
 
     setLoading(true);
-    setTraceData(null);
+    setVerifying(true);
+    setDashboardLoading(true);
+    setActiveQrExpectation(qrExpectation ?? null);
 
     try {
-      // Fetch trace data
-      const data = await traceBatch(code);
+      const data = await traceBatch(code, qrExpectation);
       if (!data) throw new Error("Batch not found. Please check the code.");
 
-      setTraceData(data);
-
-      // Verify trace data
-      setVerifying(true);
-
       const verifier = TraceabilityVerifier.getInstance();
-      await verifier.verifyBatchIntegrity(code, data, "0");
+      const [integrityResult, loadedDashboard] = await Promise.all([
+        verifier.verifyBatchIntegrity(code, data, "", qrExpectation),
+        loadBatchDashboardData(data).catch((err) => {
+          console.warn("Dashboard trace sync skipped:", err);
+          return null;
+        }),
+      ]);
 
+      const enrichedTrace: TraceResponse = {
+        ...data,
+        crypto_proof: integrityResult.proof ?? data.crypto_proof,
+        client_verification: integrityResult.verification ?? data.client_verification,
+        blockchain_verified: integrityResult.verified || data.blockchain_verified,
+      };
+
+      setTraceData(enrichedTrace);
+      setDashboardData(loadedDashboard);
+      setApiaryWeather(loadedDashboard?.weatherSummary ?? null);
       setVerifying(false);
-
+      setDashboardLoading(false);
       setIsModalOpen(true);
 
       adminService.logTrace({
-        batch_code: code,
-        honey_type: data.product_name || 'Unknown Honey',
-        farmer_name: data.farmer?.name || (isKibweziCanonicalTrace(data) ? 'Timothy Nduva' : 'Verified BeeYield Producer'),
+        batch_code: enrichedTrace.batch_code,
+        honey_type: enrichedTrace.product_name || 'BeeYield 2026 Kibwezi Reserve',
+        farmer_name: enrichedTrace.farmer?.name || (isKibweziCanonicalTrace(enrichedTrace) ? 'Timothy Nduva' : 'Verified BeeYield Producer'),
         trace_source: 'website_scan',
         is_authenticated: true
       }).catch(err => console.error("Failed to log trace:", err));
 
       toast({
-        title: "Verified",
-        description: `Batch ${code} verified.`,
+        title: integrityResult.verified ? "Cryptographically Verified" : "Batch Located",
+        description: integrityResult.verified
+          ? `Batch ${enrichedTrace.batch_code} passed browser WebCrypto SHA-256 & Merkle proof verification.`
+          : `Batch ${enrichedTrace.batch_code} loaded. Inspect proof details in the dossier.`,
       });
     } catch (error) {
       console.error("Trace error:", error);
       const errorMessage = error instanceof Error ? error.message : "Please check the code and try again.";
       const isConnectionError = errorMessage.includes("Connection Error") || errorMessage.includes("Network error") || errorMessage.includes("timeout");
-      
+
       toast({
         variant: "destructive",
         title: isConnectionError ? "Backend Server Unreachable" : "Couldn’t verify",
         description: errorMessage,
       });
     } finally {
+      setVerifying(false);
+      setDashboardLoading(false);
       setLoading(false);
     }
   }, [toast]);
 
   const { code: routeCode } = useParams<{ code?: string }>();
 
-  // Handle direct trace from route params or URL query params
+  // Handle direct trace from route params or URL query params (including ?h=...&r=... QR short hashes)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const rawCode = routeCode || params.get("code") || (location.pathname.startsWith('/verify/') ? location.pathname.split('/verify/')[1] : null);
     if (rawCode) {
       const cleanCode = decodeURIComponent(rawCode).trim();
+      const h = params.get("h");
+      const r = params.get("r");
+      const qrExpectation = h || r ? { blockShortHash: h, seasonRootShortHash: r } : null;
       setQrCode(cleanCode);
-      handleTrace(cleanCode);
+      void handleTrace(cleanCode, qrExpectation);
     }
   }, [location.search, location.pathname, routeCode, handleTrace]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    handleTrace(qrCode);
+    void handleTrace(qrCode);
   };
 
   useEffect(() => {
@@ -211,9 +198,10 @@ const Traceability = () => {
 
         scanner.render(
           (decodedText) => {
-            setQrCode(decodedText);
+            const parsed = parseScannedBatchInput(decodedText);
+            setQrCode(parsed.code);
             setShowScanner(false);
-            handleTrace(decodedText);
+            void handleTrace(parsed.code, parsed.qrExpectation);
             if (scanner) scanner.clear().catch(() => {});
           },
           () => {
@@ -257,68 +245,6 @@ const Traceability = () => {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadContext = async () => {
-      const [story, metrics] = await Promise.all([
-        getCompanyStory(),
-        getESGMetrics(),
-      ]);
-
-      if (!active) return;
-      setCompanyStory(story);
-      setEsgMetrics(metrics);
-    };
-
-    void loadContext();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadDashboard = async () => {
-      if (!traceData) {
-        setDashboardData(null);
-        setApiaryWeather(null);
-        setDashboardLoading(false);
-        return;
-      }
-
-      setDashboardLoading(true);
-      try {
-        const loaded = await loadBatchDashboardData(traceData);
-        if (!active) return;
-        setDashboardData(loaded);
-        setApiaryWeather(loaded.weatherSummary);
-      } catch (err) {
-        console.warn("Dashboard trace sync skipped:", err);
-      } finally {
-        if (active) setDashboardLoading(false);
-      }
-    };
-
-    void loadDashboard();
-
-    return () => {
-      active = false;
-    };
-  }, [traceData]);
-
-  // Scroll to results when trace data is loaded
-  useEffect(() => {
-    if (traceData) {
-      const resultsElement = document.getElementById("trace-results");
-      if (resultsElement) {
-        resultsElement.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-  }, [traceData]);
 
   const traceabilityFeatures = [
     { icon: MapPin, label: "Hive-to-Jar Tracking", description: "Follow every honey batch directly from the bee farm to your kitchen table" },
@@ -463,7 +389,7 @@ const Traceability = () => {
     {
       question: "Can I download a proof certificate for a verified batch?",
       answer:
-        "Yes. After verifying any 2026 batch, click the PDF certificate button inside the report modal to download a 3-page summary showing only real available apiary, harvest, weather, and inspection records.",
+        "Yes. Clicking Verify immediately opens a live 5-page HoneyTrace Provenance Dossier PDF popup covering batch certification, Kibwezi terroir, all 6 individual hive data categories, the complete 2026 60.0 kg harvest ledger (30 hives, KIB-001 to KIB-030), and browser-verifiable SHA-256 and Merkle inclusion proofs.",
     },
     {
       question: "What does the 50/50 ethical harvest reserve mean on my batch report?",
@@ -471,18 +397,6 @@ const Traceability = () => {
         "Under BeeYield's 50/50 rule, at most half of a colony's surplus honey is harvested and the other half remains inside the hive to sustain bee nutrition through dry seasons. Each batch report records this bee-first commitment.",
     },
   ];
-
-  const growthMilestone = companyStory?.milestones?.find((milestone) => /hives/i.test(milestone.title) || /hives/i.test(milestone.description));
-  const esgHighlights = esgMetrics.slice(0, 3);
-  const traceStoryParagraphs = buildDeepTraceabilityStory(traceData);
-  const harvestFacts = buildHarvestFacts(traceData, dashboardData);
-  const purityFacts = buildPurityAssuranceFacts(traceData);
-  const conservationFacts = buildConservationFacts(traceData);
-  const sensorFacts = buildSensorFacts(traceData, dashboardData);
-  const weatherFacts = buildWeatherFacts(traceData, dashboardData?.weatherSummary ?? apiaryWeather).map((item) => {
-    if (item.value !== missingDataLabel) return item;
-    return item;
-  });
 
   return (
     <BeeYieldPageShell className="bg-background overflow-x-clip">
@@ -521,7 +435,7 @@ const Traceability = () => {
               "url": "https://www.beeyield.com/traceability",
               "applicationCategory": "UtilitiesApplication",
               "operatingSystem": "Any (Web Browser)",
-              "description": "Public QR and batch-code lookup verifying 843.0 kg of pure raw Kenyan honey across 423 verified Kibwezi batches (2020 to 2026).",
+              "description": "Public QR and batch-code lookup cryptographically verifying BeeYield's 2026 60.0 kg certified Kibwezi harvest reserve (30 hives, KIB-001 to KIB-030) via browser WebCrypto SHA-256 and Merkle proofs.",
               "offers": {
                 "@type": "Offer",
                 "price": 0,
@@ -604,7 +518,7 @@ const Traceability = () => {
               transition={{ delay: 0.2 }}
               className="text-xl text-muted-foreground leading-relaxed mb-12 max-w-2xl mx-auto"
             >
-              See the full story behind your honey with <strong className="text-neutral-900 font-bold">HoneyTrace</strong> from BeeYield, your partner in pollination. Enter your jar&apos;s batch code or scan the QR label to inspect Kibwezi hive origin, floral source, cold-extraction below 35 °C, moisture under 18% (16.8% 2026 avg), and our 50/50 bee-first reserve across 843.0 kg and 423 verified batches (2020 to 2026).
+              See the full story behind your honey with <strong className="text-neutral-900 font-bold">HoneyTrace</strong> from BeeYield, your partner in pollination. Enter your jar&apos;s batch code or scan the QR label to inspect Kibwezi hive origin, floral source, cold-extraction below 35 °C, moisture under 18% (16.8% 2026 avg), browser-verified SHA-256 / Merkle proofs, and our 50/50 bee-first reserve across the active <strong className="text-neutral-900 font-bold">2026 60.0 kg certified harvest</strong> (30 hives, KIB-001 to KIB-030, rooted in our 140+ hive Kibwezi apiary heritage since 2020).
             </motion.p>
 
             {/* Stats Bar */}
@@ -615,10 +529,10 @@ const Traceability = () => {
               className="flex flex-wrap items-center justify-center gap-4 md:gap-6"
             >
               {[
-                { value: "843.0 kg", label: "Traced (2020–2026)" },
-                { value: "423", label: "Verified Batches" },
+                { value: "60.0 kg", label: "2026 Certified Reserve" },
+                { value: "30 Hives", label: "KIB-001 to KIB-030" },
                 { value: "<35 °C", label: "Cold-Extracted" },
-                { value: "<18%", label: "Moisture (16.8% Avg)" },
+                { value: "16.8%", label: "Avg Moisture (<18%)" },
               ].map((stat, i) => (
                 <motion.div
                   key={stat.label}
@@ -645,7 +559,7 @@ const Traceability = () => {
               How do I verify my BeeYield honey jar with a QR code?
             </h2>
             <p data-aeo-summary="true" className="text-sm sm:text-base text-neutral-700 leading-relaxed mb-6">
-              Every BeeYield jar is serialized in HoneyTrace—covering 843.0 kg across 423 verified Kibwezi batches (2020–2026), cold-extracted below 35 °C, moisture-verified below 18% (16.8% 2026 avg vs. Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020 ≤20.0%), 100% synthetic-miticide-free (organic IPM only), and harvested under our 50/50 bee-first rule.
+              Every 2026 BeeYield jar is serialized in HoneyTrace—covering strictly our 2026 60.0 kg certified Kibwezi reserve across 30 Langstroth hives (KIB-001 to KIB-030), cold-extracted below 35 °C, moisture-verified below 18% (16.8% 2026 avg vs. Codex CXS 12-1981 &amp; KEBS KS EAS 36:2020 ≤20.0%), 100% synthetic-miticide-free (organic IPM only), and harvested under our 50/50 bee-first rule.
             </p>
             <ol className="grid md:grid-cols-3 gap-4 list-none p-0 m-0 mb-6">
               <li className="rounded-xl border border-amber-200/70 bg-amber-50/40 p-5 flex flex-col gap-2">
@@ -879,933 +793,66 @@ const Traceability = () => {
               )}
             </AnimatePresence>
 
-            <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-              <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0 bg-[#FFF9F0] rounded-2xl border-none shadow-2xl">
-                <div className="sticky top-0 right-0 z-50 flex justify-end p-4">
-                  <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(false)} className="rounded-full bg-[#FFF9F0]/80 backdrop-blur-md hover:bg-[#FFF9F0] text-[#1A1A1A] shadow-lg">
-                    <X className="h-5 w-5" />
-                  </Button>
-                </div>
-
-                <div className="px-10 pb-10 -mt-14">
-                  {/* Header / Brand */}
-                  <div className="bg-[#F0F7F0] -mx-10 px-10 py-10 flex flex-col items-center text-center relative overflow-hidden mb-10 rounded-t-[2rem]">
-                    <div className="absolute inset-0 opacity-5">
-                      <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-                        <pattern id="hex-dialog" width="10" height="10" patternUnits="userSpaceOnUse">
-                          <path d="M5 0 L10 2.5 L10 7.5 L5 10 L0 7.5 L0 2.5 Z" fill="none" stroke="currentColor" strokeWidth="0.5" />
-                        </pattern>
-                        <rect width="100%" height="100%" fill="url(#hex-dialog)" />
-                      </svg>
-                    </div>
-
-                    <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 mb-12 relative z-10">
-                      <div className="relative group scale-110">
-                        <img src={LOGO} alt="BeeYield Logo" width={500} height={500} loading="lazy" decoding="async" className="h-32 md:h-40 object-contain relative z-10 hover:scale-110 transition-transform duration-500 filter drop-shadow-2xl" />
-                      </div>
-
-                      <div className="h-1 md:h-24 w-24 md:w-1 bg-gradient-to-b from-transparent via-green-200 to-transparent hidden md:block" />
-
-                      <div className="relative">
-                        <div className="absolute -inset-3 bg-gradient-to-r from-amber-400 to-green-500 rounded-full blur-xl opacity-20"></div>
-                        <img
-                          src={traceData?.farmer?.photo_url || (isKibweziCanonicalTrace(traceData) ? TIMOTHY_PHOTO : PLACEHOLDER_SVG)}
-                          alt={traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}
-                          width={1024}
-                          height={768}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-32 w-32 md:h-40 md:w-40 rounded-full object-cover border-4 border-white relative z-10 shadow-2xl bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <Badge className="bg-green-100 text-[#1B9157] border-green-200 text-xs px-4 py-2 hover:bg-green-200/80 transition-colors inline-flex items-center font-bold mb-4">
-                      <ShieldCheck className="mr-1.5 h-4 w-4" /> {textOrMissing(traceData?.verification_status, "Verification pending")}
-                    </Badge>
-
-                    <h2 className="text-3xl font-bold text-neutral-900 tracking-tight">HoneyTrace Report</h2>
-                    <p className="text-neutral-600 font-medium">Batch: <span className="text-[#1B9157] font-bold">{traceData?.batch_code}</span> • <span className="text-amber-700 font-bold text-xs uppercase tracking-wider">2026 60 kg Season • Verified Pure Honey</span></p>
-                    {traceData && (
-                      <div className="mt-4 flex justify-center">
-                        <Suspense
-                          fallback={
-                            <Button size="default" disabled className="rounded-full shadow-md">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Preparing PDF...
-                            </Button>
-                          }
-                        >
-                          <LazyHoneyTracePDFButton
-                            variant="top"
-                            traceData={traceData}
-                            weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
-                            dashboardData={dashboardData}
-                            dashboardLoading={dashboardLoading}
-                            fileName={`HoneyTrace-${traceData.batch_code}.pdf`}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
+            {/* Quick Reopen Banner when a verified 2026 batch modal is closed */}
+            {traceData && !isModalOpen && (
+              <div
+                id="trace-results"
+                className="mt-6 rounded-2xl bg-[#123524] text-[#FAF7F0] p-5 shadow-lg border border-emerald-800 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="h-6 w-6 text-emerald-300" />
                   </div>
-
-                  {/* Mission Story Section */}
-                  <div className="bg-[#F9F7F2] rounded-2xl p-8 md:p-10 mb-12">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="h-12 w-12 rounded-2xl bg-orange-100 flex items-center justify-center">
-                        <Leaf className="h-6 w-6 text-orange-600" />
-                      </div>
-                      <h3 className="text-2xl font-bold tracking-tight">The BeeYield Story</h3>
-                    </div>
-
-                    <div className="hidden space-y-4 text-lg text-neutral-800 leading-relaxed font-medium">
-                      <p>
-                        Founded with a mission for sustainable apiculture in rural Makueni, BeeYield connects ethical beekeeping directly with verifiable biological data and modern IoT technology.
-                      </p>
-                      <p>
-                        Today, our operations span thriving Kenyan apiary networks adhering to our radical commitment: we harvest only surplus honey, leaving ample nourishment in every hive for colony health and vitality.
-                      </p>
-                      <p className="text-neutral-600 font-normal">
-                        Our apiculture and engineering teams pair traditional beekeeping stewardship with in-hive sensor intelligence, supporting end-to-end transparency, African honeybee protection, and biodiversity across Kenya.
-                      </p>
-                    </div>
-
-                    <div className="space-y-4 text-lg text-neutral-800 leading-relaxed font-medium">
-                      {traceStoryParagraphs.map((paragraph) => (
-                        <p key={paragraph}>{paragraph}</p>
-                      ))}
-                      <p className="text-neutral-600 font-normal">
-                        {growthMilestone?.description || "Every reported batch is tied back to the beekeeper, apiary, hive, harvest date, and conservation promise so the story stays attached to the product."}
-                      </p>
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-3 pt-6 border-t border-slate-200 mt-6 md:mt-8">
-                      <div className="rounded-3xl border border-emerald-200 bg-white/80 p-5">
-                        <p className="text-xs font-bold tracking-wide text-[#1B9157] uppercase mb-2">50/50 Harvest</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">
-                          {(() => {
-                            const val = conservationFacts.find((item) => item.label.toLowerCase().includes("reserve") || item.label.toLowerCase().includes("50/50"))?.value;
-                            return val && val !== missingDataLabel
-                              ? `${val} was recorded as the reserve left in the hive for colony nutrition on this harvest.`
-                              : "2.0 kg (50% of hive yield) was left inside the hive for colony nutrition on this harvest.";
-                          })()}
-                        </p>
-                      </div>
-                      <div className="rounded-3xl border border-amber-200 bg-white/80 p-5">
-                        <p className="text-xs font-bold tracking-wide text-[#A16207] uppercase mb-2">Flora Stewardship</p>
-                        <p className="text-2xl font-bold text-[#1A1A1A]">Protected</p>
-                        <p className="text-xs font-semibold text-slate-500">Indigenous acacia & wild flowering forage corridor</p>
-                      </div>
-                      <div className="rounded-3xl border border-sky-200 bg-white/80 p-5">
-                        <p className="text-xs font-bold tracking-wide text-sky-700 uppercase mb-2">ESG Commitment</p>
-                        <p className="text-sm text-slate-700 leading-relaxed">
-                          {esgHighlights.length
-                            ? esgHighlights.map((metric) => `${metric.metric_name}: ${metric.metric_value} ${metric.metric_unit}`.trim()).join(" | ")
-                            : "Environmental, social, and governance metrics will appear here as soon as the backend ESG tables are populated."}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-3 pt-6 border-t border-slate-200 mt-6 md:mt-8">
-                      <Badge className="bg-amber-100 text-amber-900 border-amber-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 2: Zero Hunger</Badge>
-                      <Badge className="bg-green-100 text-[#1B9157] border-green-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 13: Climate Action</Badge>
-                      <Badge className="bg-emerald-100 text-[#1B9157] border-emerald-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 15: Life on Land</Badge>
-                    </div>
-                  </div>
-
-                  {/* Real BeeYield Dashboard Data (Apiary, Hive, Farmer, Forage, Weather, Daily Temp Averages, Humidity, Weight Changes, Colony Health) */}
-                  {traceData && (
-                    <BatchDashboardDataPanel
-                      traceData={traceData}
-                      dashboardData={dashboardData}
-                      loading={dashboardLoading}
-                    />
-                  )}
-
-                  {/* Real-time Hive Metrics (Dashboard Data) */}
-                  <div className="hidden mb-12">
-                    <div className="flex items-center justify-between mb-6">
-                      <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Hive Conditions</h3>
-                      <Badge variant="outline" className="bg-green-50 text-[#1B9157] border-green-200 font-bold gap-1.5 py-1 px-3">
-                        <Activity className="h-3 w-3 animate-pulse" /> Verified Data
-                      </Badge>
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <Card className="border-none bg-orange-50/50 shadow-sm p-4 text-center">
-                        <div className="mx-auto h-10 w-10 bg-orange-100 rounded-full flex items-center justify-center mb-2">
-                          <Thermometer className="h-5 w-5 text-orange-600" />
-                        </div>
-                        <p className="text-2xl font-bold text-[#1A1A1A]">
-                          {typeof traceData?.sensor_snapshot?.avg_temp === 'number' ? `${traceData.sensor_snapshot.avg_temp.toFixed(1)}°C` : missingDataLabel}
-                        </p>
-                        <p className="text-xs font-bold text-slate-500">Temperature</p>
-                      </Card>
-                      <Card className="border-none bg-blue-50/50 shadow-sm p-4 text-center">
-                        <div className="mx-auto h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center mb-2">
-                          <Droplets className="h-5 w-5 text-blue-600" />
-                        </div>
-                        <p className="text-2xl font-bold text-[#1A1A1A]">
-                          {typeof traceData?.sensor_snapshot?.avg_humidity === 'number' ? `${traceData.sensor_snapshot.avg_humidity.toFixed(1)}%` : missingDataLabel}
-                        </p>
-                        <p className="text-xs font-bold text-slate-500">Humidity</p>
-                      </Card>
-                      <Card className="border-none bg-amber-50/50 shadow-sm p-4 text-center">
-                        <div className="mx-auto h-10 w-10 bg-amber-100 rounded-full flex items-center justify-center mb-2">
-                          <Box className="h-5 w-5 text-[#F4D03F]" />
-                        </div>
-                        <p className="text-2xl font-bold text-[#1A1A1A]">{typeof traceData?.sensor_snapshot?.weight_kg === 'number' ? `${traceData.sensor_snapshot.weight_kg}kg` : missingDataLabel}</p>
-                        <p className="text-xs font-bold text-slate-500">Hive Weight</p>
-                      </Card>
-                      <Card className="border-none bg-indigo-50/50 shadow-sm p-4 text-center">
-                        <div className="mx-auto h-10 w-10 bg-indigo-100 rounded-full flex items-center justify-center mb-2">
-                          <Zap className="h-5 w-5 text-indigo-600" />
-                        </div>
-                        <p className="text-2xl font-bold text-[#1A1A1A]">{textOrMissing(traceData?.sensor_snapshot?.acoustics_status)}</p>
-                        <p className="text-xs font-bold text-slate-500">Colony Status</p>
-                      </Card>
-                    </div>
-                  </div>
-
-                  {/* Main Grid: Origin & Beekeeper */}
-                  <div className="hidden grid md:grid-cols-2 gap-8 mb-12">
-                    {/* Origin Details Card */}
-                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0] h-full relative overflow-hidden group">
-                      <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
-                        <Globe className="h-24 w-24 text-[#F4D03F]" />
-                      </div>
-
-                      <div className="flex justify-between items-start mb-8 relative z-10">
-                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Origin Details</h3>
-                        <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
-                          <Globe className="h-5 w-5 text-[#F4D03F]" />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-8 relative z-10">
-                        {/* Batch Identifier */}
-                        <div className="col-span-2 sm:col-span-1">
-                          <p className="text-xs font-bold text-slate-400 mb-1">Batch Identifier</p>
-                          <p className="text-xl font-bold text-[#1A1A1A] leading-none">{traceData?.batch_code}</p>
-                        </div>
-
-                        {/* Harvest Date */}
-                        <div className="col-span-2 sm:col-span-1">
-                          <p className="text-xs font-bold text-slate-400 mb-1">Harvest Date</p>
-                          <p className="text-xl font-bold text-[#1A1A1A] leading-none">
-                            {textOrMissing(traceData?.timeline?.find(s => s.title === "Harvest Day")?.date || traceData?.harvest_date)}
-                          </p>
-                        </div>
-
-                        {/* Apiary Stats */}
-                        <div className="col-span-2">
-                          <div className="bg-[#F9F7F2] rounded-2xl p-4 border border-slate-100">
-                            <div className="flex items-center gap-2 mb-3">
-                              <Home className="h-4 w-4 text-[#F4D03F]" />
-                              <span className="font-bold text-[#1A1A1A] tracking-wide text-xs">Harvest Context</span>
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                              <div>
-                                <p className="text-xs font-bold text-slate-400">Selected Hives</p>
-                                <p className="text-lg font-bold text-[#1A1A1A]">
-                                  <span className="text-[#1B9157]">{textOrMissing(traceData?.impact_stats?.harvested_hives, "N/A")}</span> <span className="text-slate-400 text-sm">/ {textOrMissing(traceData?.impact_stats?.hive_count?.replace(/\D/g, ''), "N/A")}</span>
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-xs font-bold text-slate-400">Total Harvest</p>
-                                <p className="text-lg font-bold text-[#1A1A1A]">
-                                  {textOrMissing(traceData?.impact_stats?.total_honey_kg, "N/A")} kg
-                                </p>
-                              </div>
-                              <div className="col-span-2 md:col-span-1 border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
-                                <p className="text-xs font-bold text-primary">Your Jar</p>
-                                <p className="text-lg font-bold text-[#1A1A1A]">{textOrMissing(traceData?.extra_metadata?.production_lot_size)}</p>
-                              </div>
-                            </div>
-                            <div className="mt-3 pt-3 border-t border-slate-200">
-                              <p className="text-xs text-slate-500 font-medium italic">
-                                {textOrMissing(traceData?.extra_metadata?.harvest_context)}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Apiary Site */}
-                        <div className="col-span-2">
-                          <p className="text-xs font-bold text-slate-400 mb-1">Apiary Location</p>
-                          <p className="text-lg font-bold text-[#1A1A1A] leading-tight mb-0.5">{textOrMissing(traceData?.apiary?.name)}</p>
-                          <p className="text-xs font-semibold text-slate-500">{textOrMissing(traceData?.apiary?.location_name)}, Kenya</p>
-                        </div>
-
-                        {/* Flora Sources */}
-                        <div className="col-span-2">
-                          <p className="text-xs font-bold text-slate-400 mb-2">Flower Sources</p>
-                          <div className="flex flex-wrap gap-2">
-                            {traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.map((flora: string) => (
-                              <Badge key={flora} className="bg-green-100 text-[#1B9157] border-green-200 text-xs font-bold px-3 py-1 rounded-lg">
-                                {flora}
-                              </Badge>
-                            )) : (
-                              <span className="text-sm font-semibold text-slate-500">{missingDataLabel}</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Water Source */}
-                        <div className="col-span-2 sm:col-span-1">
-                          <p className="text-xs font-bold text-slate-400 mb-1">Water Source</p>
-                          <div className="flex items-center gap-2">
-                            <Droplets className="h-4 w-4 text-blue-500" />
-                            <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.water_source)}</span>
-                          </div>
-                        </div>
-
-                        {/* Hive Details */}
-                        {traceData?.hive && (
-                          <div className="col-span-2 pt-6 border-t border-slate-100 mt-2">
-                            <div className="flex items-center justify-between mb-4">
-                              <p className="text-xs font-bold text-[#1B9157] flex items-center gap-1.5">
-                                <Zap className="h-3 w-3" /> Hive Sensor Data
-                              </p>
-                              <Badge variant="outline" className="border-emerald-200 text-[#1B9157] text-xs font-bold px-2 py-0.5 bg-emerald-50 flex items-center gap-1">
-                                <Activity className="h-2.5 w-2.5" /> Updated: {formatSyncTime(traceData.sensor_snapshot?.sync_time)}
-                              </Badge>
-                            </div>
-
-                            <div className="bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 rounded-2xl p-6 overflow-hidden relative border border-emerald-200 shadow-2xl">
-                              {/* Background Pattern */}
-                              <div className="absolute inset-0 opacity-[0.05] pointer-events-none">
-                                <svg className="w-full h-full" viewBox="0 0 100 100">
-                                  <pattern id="grid-p" width="20" height="20" patternUnits="userSpaceOnUse">
-                                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" strokeWidth="1" />
-                                  </pattern>
-                                  <rect width="100%" height="100%" fill="url(#grid-p)" />
-                                </svg>
-                              </div>
-
-                              <div className="relative z-10">
-                                {/* Header: Hive ID & Queen Status */}
-                                <div className="flex justify-between items-start mb-6 pb-6 border-b border-emerald-100">
-                                  <div className="flex items-center gap-4">
-                              <div className="relative">
-                                      <div className="absolute -inset-2 bg-[#F4D03F] rounded-full blur-lg opacity-40" />
-                                      <div className="h-14 w-14 bg-white backdrop-blur-md rounded-2xl border border-emerald-200 flex items-center justify-center relative z-10 shadow-lg">
-                                        <div className="text-center">
-                                          <Cpu className="h-5 w-5 text-amber-600 mb-0.5 mx-auto" />
-                                          <p className="text-xs font-bold text-neutral-900 leading-none">{traceData.hive.hive_code}</p>
-                                        </div>
-                                      </div>
-                                    </div>
-                                    <div>
-                                      <h4 className="text-lg font-bold leading-tight tracking-tight flex items-center gap-2 text-neutral-900">
-                                        Hive <span className="px-2 py-0.5 bg-emerald-500 text-xs rounded text-neutral-950 font-bold font-mono">{traceData.hive.hive_code.replace(/\D/g, '')}</span>
-                                      </h4>
-                                      <div className="flex items-center gap-2 mt-1">
-                                        {traceData.sensor_snapshot?.queen_status === 'present' ? (
-                                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-500/20 border border-emerald-400/30 rounded-full">
-                                            <span className="text-xs leading-none">🛡️</span>
-                                            <span className="text-[11px] font-bold text-emerald-700">Queen Present</span>
-                                          </div>
-                                        ) : traceData.sensor_snapshot?.queen_status === 'absent' ? (
-                                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-500/15 border border-amber-500/30 rounded-full">
-                                            <span className="text-xs leading-none">⚠️</span>
-                                            <span className="text-[11px] font-bold text-amber-800">Colony Alert</span>
-                                          </div>
-                                        ) : (
-                                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-white border border-emerald-200 rounded-full">
-                                            <span className="text-xs leading-none text-neutral-500">?</span>
-                                            <span className="text-[11px] font-bold text-neutral-500">State Unknown</span>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="text-right p-2.5 rounded-xl bg-white border border-emerald-100">
-                                    <p className="text-[11px] font-bold text-emerald-700 mb-0.5">Hive Location</p>
-                                    <p className="text-xs font-mono font-bold text-neutral-900 mb-0.5">{textOrMissing(traceData.sensor_snapshot?.latitude)}</p>
-                                    <p className="text-xs font-mono font-bold text-neutral-900">{textOrMissing(traceData.sensor_snapshot?.longitude)}</p>
-                                  </div>
-                                </div>
-
-                                {/* Precision Grid */}
-                                <div className="grid grid-cols-2 gap-4 mb-6">
-                                  {/* Acoustics */}
-                                  <div className="space-y-1">
-                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Hive Sound Level</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.colony_acoustics, "Hz")}</span>
-                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.acoustics_status)}</span>
-                                    </div>
-                                  </div>
-
-                                  {/* Flight Activity */}
-                                  <div className="space-y-1">
-                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Bee Activity</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.flight_activity, " visits/min")}</span>
-                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.activity_status)}</span>
-                                    </div>
-                                  </div>
-
-                                  {/* Brood Temp */}
-                                  <div className="space-y-1">
-                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Nursery Temperature</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.brood_temp, "°C")}</span>
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="text-xs text-amber-600 font-bold flex items-center italic">Live</span>
-                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.temp_trend)}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  {/* Nest Humidity */}
-                                  <div className="space-y-1">
-                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Inside Humidity</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.nest_humidity, "%")}</span>
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="text-xs text-amber-600 font-bold flex items-center italic">Live</span>
-                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.humidity_trend)}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  {/* Vibration Index */}
-                                  <div className="space-y-1">
-                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Hive Movement</p>
-                                    <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.vibration_index, "m/s²")}</span>
-                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.vibration_status)}</span>
-                                    </div>
-                                  </div>
-
-                                  {/* Queen Pheromone */}
-                                  <div className="space-y-1">
-                                    <div className="space-y-1">
-                                      <p className="text-xs font-bold text-[#1B9157] tracking-wide">Queen Health Signal</p>
-                                      <div className="flex items-baseline gap-2">
-                                        <span className="text-xl font-bold">{textOrMissing(traceData.sensor_snapshot?.queen_pheromone)}</span>
-                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.pheromone_trend)}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="space-y-2">
-                                    <p className="text-xs font-bold text-[#1B9157]">Forage and Weather</p>
-                                    <div className="rounded-2xl bg-white border border-[#1B9157] p-4 space-y-4">
-                                      <div>
-                                        <p className="text-xs font-bold text-[#1B9157] tracking-wide mb-2">Flower Sources</p>
-                                        <div className="flex flex-wrap gap-2">
-                                          {traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.map((flora: string) => (
-                                            <Badge key={`forage-${flora}`} className="bg-[#1B9157]/15 text-neutral-900 border border-[#1B9157]/40 text-xs font-bold px-2.5 py-1 rounded-full">
-                                              {flora}
-                                            </Badge>
-                                          )) : (
-                                            <span className="text-xs text-neutral-500">{missingDataLabel}</span>
-                                          )}
-                                        </div>
-                                      </div>
-                                      <div className="grid grid-cols-2 gap-3 text-sm">
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Weather Status</p>
-                                          <p className="font-semibold text-neutral-900">{textOrMissing(apiaryWeather?.current?.condition || traceData?.extra_metadata?.weather_conditions)}</p>
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Apiary Terrain</p>
-                                          <p className="font-semibold text-neutral-900">{textOrMissing(traceData?.apiary?.environment_type)}</p>
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Air Temperature</p>
-                                          <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.temperature_c, "°C", 1)}</p>
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Humidity</p>
-                                          <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.humidity_pct, "%", 0)}</p>
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Wind Speed</p>
-                                          <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.wind_speed_kmh, " km/h", 1)}</p>
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Rainfall</p>
-                                          <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.daily_summary?.precipitation_mm, " mm", 1)}</p>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="space-y-2 flex flex-col">
-                                    <p className="text-xs font-bold text-[#1B9157]">Harvest Verification</p>
-                                    <div className="bg-white rounded-2xl p-5 border border-[#1B9157] flex-1 flex flex-col justify-between">
-                                      <div className="space-y-4">
-                                        <div className="flex items-center gap-3 p-3 bg-emerald-50 rounded-xl border border-[#1B9157]/40">
-                                          <div className="h-8 w-8 rounded-full bg-white flex items-center justify-center">
-                                            <ShieldCheck className="h-4 w-4 text-[#1B9157]" />
-                                          </div>
-                                          <div>
-                                            <p className="text-xs font-bold text-[#1A1A1A] leading-tight">Digital Batch Proof</p>
-                                            <p className="text-[11px] font-medium text-[#1B9157]/80">{textOrMissing(traceData?.blockchain_status?.overall, "verification pending")}</p>
-                                          </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                          <div>
-                                            <p className="text-xs font-semibold text-[#1B9157] mb-1">Bee Farm Registry</p>
-                                            <p className="text-sm font-bold text-neutral-900">{(traceData?.blockchain_status?.beeyield_ledger?.verified ?? traceData?.blockchain_status?.honeychain?.verified) ? "Verified" : "Not verified"}</p>
-                                          </div>
-                                          <div className="text-right">
-                                            <p className="text-xs font-semibold text-[#1B9157] mb-1">Permanent Record</p>
-                                            <p className="text-sm font-bold text-neutral-900">{traceData?.blockchain_status?.polygon?.verified ? "Verified" : "Not verified"}</p>
-                                          </div>
-                                        </div>
-
-                                        <div>
-                                          <p className="text-xs font-semibold text-[#1B9157] mb-1">Verification Key</p>
-                                          <p className="text-[11px] font-mono text-neutral-700 break-all">{textOrMissing(traceData?.blockchain_status?.block_hash)}</p>
-                                        </div>
-                                      </div>
-
-                                      <div className="mt-4 pt-4 border-t border-[#F4D03F]/10 flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5">
-                                          <LockIcon className="h-3 w-3 text-[#1B9157]" />
-                                          <span className="text-xs font-semibold text-[#1B9157]">Verified Safe</span>
-                                        </div>
-                                        <span className="text-xs font-semibold text-[#D4AC0D]">{textOrMissing(traceData?.verification_status)}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Footer Stats */}
-                                  <div className="flex items-center gap-6 pt-5 border-t border-[#F4D03F]/20">
-                                  <div className="flex items-center gap-2 bg-[#F9F7F2] px-3 py-1.5 rounded-full border border-[#F4D03F]/10">
-                                    <span className="text-[11px] font-semibold text-[#1B9157]">Hive quality:</span>
-                                    <span className="text-xs font-bold text-[#1A1A1A]">{renderMetricValue(traceData.sensor_snapshot?.fob, "/10")}</span>
-                                  </div>
-                                  <div className="flex items-center gap-2 bg-[#F9F7F2] px-3 py-1.5 rounded-full border border-[#F4D03F]/10">
-                                    <span className="text-[11px] font-semibold text-[#1B9157]">Tracking:</span>
-                                    <span className="text-xs font-bold text-[#1B9157]">Hive to Jar</span>
-                                  </div>
-                                  <div className="flex-1 text-right">
-                                    <p className="text-[11px] font-semibold text-[#D4AC0D]">Hive: {textOrMissing(traceData?.hive?.hive_code)}</p>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </Card>
-
-                    {/* Master Beekeeper Card */}
-                    <Card className="shadow-xl rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100 p-8 relative overflow-hidden h-full">
-                      <h3 className="text-sm font-bold tracking-wider uppercase text-emerald-700 mb-8">Your Beekeeper</h3>
-
-                      <div className="flex gap-6 items-start relative z-10 mb-8">
-                        {/* Photo & Logo */}
-                        <div className="shrink-0 relative">
-                          {/* Farmer photo */}
-                          <div className="flex items-center gap-6">
-                            <div className="relative group">
-                              <div className="absolute -inset-2 bg-gradient-to-tr from-amber-400 to-green-500 rounded-[1.8rem] blur-lg opacity-40 group-hover:opacity-60 transition-opacity"></div>
-                              <img src={traceData?.farmer?.photo_url || (isKibweziCanonicalTrace(traceData) ? TIMOTHY_PHOTO : PLACEHOLDER_SVG)} alt={traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")} width={1024} height={768} loading="lazy" decoding="async" className="h-24 w-24 md:h-32 md:w-32 rounded-[1.5rem] object-cover border-2 border-[#F4D03F]/40 shadow-2xl relative z-10" />
-                            </div>
-                            <div className="relative flex flex-col items-center gap-2 group">
-                              <img src={LOGO} alt="BeeYield" width={500} height={500} loading="lazy" decoding="async" className="h-20 w-20 md:h-24 md:w-24 object-contain transition-transform group-hover:scale-110 duration-500 drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" />
-                              <span className="text-xs font-bold text-amber-600">Verified</span>
-                            </div>
-                          </div>
-
-                        </div>
-                      </div>
-
-                      {/* Info */}
-                      <div className="space-y-3">
-                        <div className="text-2xl font-bold tracking-tight text-neutral-900">{traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}</div>
-                        <Badge className="bg-[#F4D03F] text-neutral-900 border-none font-bold text-xs px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
-                          <Award className="h-3.5 w-3.5 text-neutral-900" /> Head Beekeeper
-                        </Badge>
-                        <div className="space-y-1.5 pt-2">
-                          <div className="flex items-center gap-2 text-emerald-700">
-                            <MapPin className="h-4 w-4 text-emerald-600" />
-                            <span className="text-xs font-semibold text-neutral-900">{traceData?.farmer?.location_name || "Makueni"}, Kenya</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="h-4 w-4 flex items-center justify-center font-bold bg-emerald-500/30 text-emerald-700 rounded-full text-xs">✓</div>
-                            <span className="text-xs font-semibold text-neutral-900">{traceData?.farmer?.experience_years || "6"}+ Years Beekeeping</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pt-8 border-t border-emerald-100 relative z-10">
-                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Our Promise</p>
-                        <div className="bg-white rounded-2xl p-4 mb-6 backdrop-blur-sm border border-emerald-500/30">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                              <Scale className="h-4 w-4 text-emerald-700" />
-                            </div>
-                            <p className="font-bold text-base text-neutral-900">50% Left For The Bees</p>
-                          </div>
-                          <p className="text-xs text-neutral-600 leading-relaxed font-medium">
-                            {conservationFacts.find((item) => item.label === "50/50 reserve left for bees")?.value !== missingDataLabel
-                              ? `${conservationFacts.find((item) => item.label === "50/50 reserve left for bees")?.value} is recorded as the portion left in the hive for colony health.`
-                              : "We strictly leave half of every harvest in the hive so our bees stay strong and well-fed all year."}
-                          </p>
-                        </div>
-
-                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Beekeeper Story</p>
-                        <div className="space-y-3">
-                          {traceStoryParagraphs.slice(0, 2).map((paragraph) => (
-                            <p key={paragraph} className="text-sm font-medium text-neutral-600 leading-relaxed">
-                              {paragraph}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Decorative BG Blob */}
-                    </Card>
-                  </div>
-
-                  <div className="grid gap-8 mb-12 md:grid-cols-2">
-                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
-                      <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Origin Details</h3>
-                        <Badge className="bg-slate-100 text-slate-700 border-slate-200 font-bold">
-                          {textOrMissing(traceData?.completeness?.status)}
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        {[
-                          ...harvestFacts,
-                          ...purityFacts,
-                          { label: "Water source", value: textOrMissing(traceData?.apiary?.water_source) },
-                          { label: "Experience", value: hasValue(traceData?.farmer?.experience_years) ? `${traceData?.farmer?.experience_years} years` : missingDataLabel },
-                        ].map((item) => (
-                          <div key={item.label}>
-                            <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
-                            <p className="font-semibold text-[#1A1A1A]">{item.value}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
-
-                    <Card className="shadow-xl rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100">
-                      <div className="flex items-center justify-between gap-3 mb-6">
-                        <h3 className="text-2xl font-bold tracking-tighter">Hive & Harvest Details</h3>
-                        <Badge className="bg-white text-neutral-900 border-emerald-200 font-bold">
-                          {textOrMissing(traceData?.verification_status)}
-                        </Badge>
-                      </div>
-
-                      {/* Record */}
-                      <div className="rounded-2xl bg-white/80 border border-emerald-100 p-4 mb-4 space-y-3">
-                        <p className="text-xs font-bold tracking-wide uppercase text-emerald-700 flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5" /> Record</p>
-                        <div className="flex justify-between gap-4 text-sm">
-                          <span className="text-neutral-500 font-semibold">Status</span>
-                          <span className="font-bold text-right">{textOrMissing(traceData?.blockchain_status?.overall)}</span>
-                        </div>
-                        <div className="flex justify-between gap-4 text-sm">
-                          <span className="text-neutral-500 font-semibold">Health</span>
-                          <span className="font-bold text-right">{textOrMissing(traceData?.health_snapshot?.status)}</span>
-                        </div>
-                        <div className="text-sm">
-                          <span className="block text-neutral-500 font-semibold mb-0.5">Verification link</span>
-                          <span className="block font-mono text-[11px] break-all text-neutral-800">{textOrMissing(traceData?.verification_url)}</span>
-                        </div>
-                      </div>
-
-                      {/* In-hive sensors */}
-                      <div className="rounded-2xl bg-white/80 border border-slate-200 p-4 mb-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <p className="text-xs font-bold tracking-wide uppercase text-slate-600 flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5" /> In-hive sensors</p>
-                          <Badge variant="outline" className="text-xs font-bold border-slate-300 text-slate-500">No devices yet</Badge>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          {sensorFacts.map((item) => (
-                            <div key={item.label} className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-3">
-                              <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
-                              <p className="text-xs font-semibold text-slate-500">{item.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Today's in-land weather */}
-                      <div className="rounded-2xl bg-white/80 border border-sky-100 p-4 mb-4">
-                        <p className="text-xs font-bold tracking-wide uppercase text-sky-700 mb-3 flex items-center gap-1.5"><Thermometer className="h-3.5 w-3.5" /> Today's in-land weather</p>
-                        <div className="grid grid-cols-2 gap-3">
-                          {weatherFacts.map((item) => (
-                            <div key={item.label} className={item.label === "Weather checked" ? "col-span-2" : ""}>
-                              <p className="text-xs font-bold text-slate-400 mb-0.5">{item.label}</p>
-                              <p className="text-sm font-bold text-neutral-900">{item.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-neutral-600 font-medium">
-                        Data completeness:{" "}
-                        <span className="font-bold text-neutral-900">
-                          {traceData?.completeness
-                            ? `${traceData.completeness.present} present, ${traceData.completeness.derivable} derivable, ${traceData.completeness.missing} missing`
-                            : missingDataLabel}
-                        </span>
-                      </p>
-                    </Card>
-                  </div>
-
-                  <div className="grid gap-8 mb-12 md:grid-cols-2">
-                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
-                      <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Conservation and ESG</h3>
-                        <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 font-bold">BeeYield Commitment</Badge>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        {conservationFacts.map((item) => (
-                          <div key={item.label}>
-                            <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
-                            <p className="font-semibold text-[#1A1A1A]">{item.value}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
-
-                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
-                      <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Harvest Story</h3>
-                        <Badge className="bg-amber-100 text-amber-700 border-amber-200 font-bold">Field to Jar</Badge>
-                      </div>
-                      <div className="space-y-4 text-sm text-slate-700">
-                        <p>
-                          Farmer <span className="font-bold text-[#1A1A1A]">{traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}</span> harvested batch <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.batch_code)}</span> from hive <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.hive?.hive_code)}</span> at apiary <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.name)}</span> on <span className="font-bold text-[#1A1A1A]">{dateOrMissing(traceData?.harvest_date || traceData?.timeline?.find(s => s.title === "Harvest Day")?.date)}</span>.
-                        </p>
-                        <p>
-                          Flowers for this batch: <span className="font-bold text-[#1A1A1A]">{traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.join(", ") : textOrMissing(traceData?.florage_type)}</span>.
-                        </p>
-                        <p>
-                          Today's weather at the apiary: <span className="font-bold text-[#1A1A1A]">{weatherFacts.find((item) => item.label === "Today's weather")?.value || missingDataLabel}</span>.
-                        </p>
-                        <p>
-                          In-hive sensors: <span className="font-bold text-[#1A1A1A]">No device installed yet</span>.
-                        </p>
-                      </div>
-                    </Card>
-                  </div>
-
-                  {/* Journey Timeline */}
-                  <div className="space-y-8 mb-8 bg-[#FFF9F0] rounded-2xl p-8 shadow-xl">
-                    <div className="flex items-center justify-between mb-8">
-                      <h3 className="text-3xl font-bold text-neutral-900 tracking-tighter">The Honey Journey</h3>
-                      <Badge variant="outline" className="bg-[#F9F7F2] text-slate-500 border-slate-200 font-bold gap-1.5 py-1.5 pl-2 pr-3 hidden sm:flex">
-                        <LockIcon className="h-3 w-3" /> Permanently Recorded
-                      </Badge>
-                    </div>
-
-
-                    <div className="space-y-12 relative px-4 sm:px-12">
-                      {/* The Golden Thread: Animated Line */}
-                      <div className="absolute left-[4rem] sm:left-[6rem] top-4 bottom-4 w-1 bg-neutral-100 overflow-hidden rounded-full">
-                        <motion.div
-                          className="absolute inset-0 bg-gradient-to-b from-transparent via-beeyield-gold to-transparent opacity-80"
-                          animate={{
-                            top: ["-100%", "100%"]
-                          }}
-                          transition={{
-                            duration: 3,
-                            repeat: Infinity,
-                            ease: "easeInOut"
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-beeyield-gold/20 blur-[1px]" />
-                      </div>
-
-                      {/* 1. Hive Origin Step */}
-                      {traceData?.hive && (
-                        <div className="flex gap-8 sm:gap-14 group relative">
-                          <div className="relative z-10 shrink-0">
-                            <motion.div
-                              whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-beeyield-gold flex items-center justify-center text-beeyield-gold shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
-                            >
-                              <Home className="h-8 w-8 sm:h-10 sm:w-10" />
-                            </motion.div>
-                            <div className="mt-3 text-center text-xs font-bold text-beeyield-gold">
-                              Origin
-                            </div>
-                          </div>
-                          <div className="flex-1 pb-12 border-b border-slate-50">
-                            <div className="flex flex-wrap items-center gap-3 mb-4">
-                              <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Hive #{traceData.hive.hive_code}</h4>
-                              <Badge className="bg-amber-100 text-[#F4D03F] border-none font-bold text-xs px-3 py-1">Start</Badge>
-                            </div>
-                            <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                              Deep within the <span className="text-[#1A1A1A] font-bold italic">{traceData.apiary?.name}</span>, a resilient colony of <span className="text-beeyield-gold font-bold">{traceData.hive.bee_type}</span> began their harvest.
-                            </p>
-                            <div className="flex items-center gap-4">
-                              <div className="bg-[#F4D03F]/10 text-slate-500 px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border border-slate-200">
-                                <Globe className="h-3.5 w-3.5" /> {traceData.apiary?.location_name}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 2. Flora Step: Connecting the Thread to Botanical Origin */}
-                      <div className="flex gap-8 sm:gap-14 group relative">
-                        <div className="relative z-10 shrink-0">
-                          <motion.div
-                            whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-beeyield-green flex items-center justify-center text-beeyield-green shadow-glow-green group-hover:scale-110 transition-transform duration-500"
-                          >
-                            <Leaf className="h-8 w-8 sm:h-10 sm:w-10" />
-                          </motion.div>
-                          <div className="mt-3 text-center text-xs font-bold text-beeyield-green">
-                            Flora
-                          </div>
-                        </div>
-                        <div className="flex-1 pb-12 border-b border-slate-50">
-                          <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Botanical Record</h4>
-                            <Badge className="bg-green-100 text-[#1B9157] border-none font-bold text-xs px-3 py-1">BIO-VERIFIED</Badge>
-                          </div>
-                          <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Nectar sourced from <span className="text-beeyield-green font-bold">{traceData?.apiary?.flora_types?.join(' & ') || 'Mixed Wildflowers'}</span> during peak blooming cycles.
-                          </p>
-                          <p className="text-sm text-slate-400 font-medium italic">Verified by ecosystem acoustic patterns and environmental sensor snapshots.</p>
-                        </div>
-                      </div>
-
-                      {/* 3. Ethical Harvest Step */}
-                      <div className="flex gap-8 sm:gap-14 group relative">
-                        <div className="relative z-10 shrink-0">
-                          <motion.div
-                            whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-amber-600 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
-                          >
-                            <Scale className="h-8 w-8 sm:h-10 sm:w-10" />
-                          </motion.div>
-                          <div className="mt-3 text-center text-xs font-bold text-[#F4D03F]">
-                            Ethics
-                          </div>
-                        </div>
-                        <div className="flex-1 pb-12 border-b border-slate-50">
-                          <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Harvest steps</h4>
-                            <Badge className="bg-beeyield-gold text-[#1A1A1A] border-none font-bold text-xs px-3 py-1 shadow-lg">50/50 PROMISE</Badge>
-                          </div>
-                          <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Precision harvest of <span className="text-[#1A1A1A] font-bold">{hasValue(traceData?.impact_stats?.total_honey_kg) ? `${traceData?.impact_stats?.total_honey_kg}kg` : missingDataLabel}</span>. Exactly half remains for colony vitality.
-                          </p>
-                          <div className="inline-flex items-center gap-2 p-3 bg-[#FFF9F0] rounded-2xl border border-beeyield-gold/30 shadow-glow-amber-small">
-                            <div className="relative">
-                              <ShieldCheck className="h-4 w-4 text-beeyield-gold" />
-                              <motion.div
-                                animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0, 0.5] }}
-                                transition={{ duration: 2, repeat: Infinity }}
-                                className="absolute inset-0 bg-beeyield-gold/30 rounded-full"
-                              />
-                            </div>
-                            <span className="text-sm font-semibold text-beeyield-gold">Verified record</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 4. Journey Step: Bottling & Sealing */}
-                      <div className="flex gap-8 sm:gap-14 group relative">
-                        <div className="relative z-10 shrink-0">
-                          <motion.div
-                            whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-amber-400 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
-                          >
-                            <Box className="h-8 w-8 sm:h-10 sm:w-10" />
-                          </motion.div>
-                          <div className="mt-3 text-center text-[11px] font-semibold text-[#D4AC0D]">
-                            Bottling
-                          </div>
-                        </div>
-                        <div className="flex-1 pb-12 border-b border-slate-50">
-                          <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Packaging & Quality Seal</h4>
-                            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-xs px-3 py-1">500g Glass Jar</Badge>
-                          </div>
-                          <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Hand-bottled and assigned to batch <span className="text-beeyield-gold font-bold underline underline-offset-4 decoration-2">{traceData?.batch_code}</span> with tamper-evident seal and registered on the HoneyTrace verification ledger.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* 5. Journey Step: Distribution Hub */}
-                      <div className="flex gap-8 sm:gap-14 group relative">
-                        <div className="relative z-10 shrink-0">
-                          <motion.div
-                            whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-emerald-500 flex items-center justify-center text-emerald-600 shadow-glow-green group-hover:scale-110 transition-transform duration-500"
-                          >
-                            <Truck className="h-8 w-8 sm:h-10 sm:w-10" />
-                          </motion.div>
-                          <div className="mt-3 text-center text-[11px] font-semibold text-emerald-700">
-                            Distributed
-                          </div>
-                        </div>
-                        <div className="flex-1 last:pb-0">
-                          <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Distribution & Retail Hub</h4>
-                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-bold text-xs px-3 py-1">2026 DISPATCHED</Badge>
-                          </div>
-                          <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Distributed to <span className="text-emerald-800 font-bold underline underline-offset-4 decoration-2">{traceData?.distribution?.destination || (traceData?.extra_metadata as any)?.distribution_destination || "Nairobi Organic Farmers Market & Retail Hub"}</span>.
-                          </p>
-                          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium mb-3">
-                            <span className="bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full border border-emerald-200 font-bold">
-                              Status: {traceData?.distribution?.status || "Distributed & Ready for Table"}
-                            </span>
-                            {traceData?.distribution?.dispatch_date && (
-                              <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200">
-                                Dispatched: {traceData.distribution.dispatch_date}
-                              </span>
-                            )}
-                          </div>
-                          <motion.div
-                            animate={{ opacity: [0.5, 1, 0.5] }}
-                            transition={{ duration: 2, repeat: Infinity }}
-                            className="flex items-center gap-2 text-emerald-700 font-bold text-xs"
-                          >
-                            <div className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                            Retail authenticity verified
-                          </motion.div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action Footer */}
-                  <div className="pt-6 flex flex-col sm:flex-row gap-3.5">
-                    {traceData && (
-                      <Suspense
-                        fallback={
-                          <Button size="lg" disabled className="w-full sm:flex-1 bg-amber-600 text-white shadow-lg">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Preparing Certificate...
-                          </Button>
-                        }
-                      >
-                        <LazyHoneyTracePDFButton
-                          variant="modal"
-                          traceData={traceData}
-                          weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
-                          dashboardData={dashboardData}
-                          fileName={`HoneyTrace-${traceData.batch_code}.pdf`}
-                        />
-                      </Suspense>
-                    )}
-                    <Button type="button" variant="outline" size="lg" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto">
-                      Close
-                    </Button>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                      2026 60.0 kg Certified Reserve • WebCrypto Verified
+                    </p>
+                    <p className="text-base font-bold text-white">
+                      Batch <span className="font-mono text-amber-200">{traceData.batch_code}</span> • Hive {traceData.hive?.hive_code || "KIB-001"}
+                    </p>
                   </div>
                 </div>
-              </DialogContent>
-            </Dialog>
+                <Button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md"
+                >
+                  <FileText className="h-4 w-4" />
+                  Open 5-Page PDF Preview &amp; Proof
+                </Button>
+              </div>
+            )}
+
+            {/* Lazy-loaded 5-Page PDF Preview & Cryptographic Verification Popup (keeps 1.6MB @react-pdf/renderer chunk out of initial bundle) */}
+            {isModalOpen && traceData && (
+              <Suspense
+                fallback={
+                  <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-[#FAF7F0] border border-[#E5DFD3] rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+                      <Loader2 className="h-8 w-8 animate-spin text-[#123524] mx-auto mb-3" />
+                      <p className="text-base font-bold text-[#123524]">Opening 5-Page Provenance Dossier</p>
+                      <p className="text-xs text-neutral-600 mt-1">
+                        Loading verified PDF preview &amp; SHA-256 certificate for {traceData.batch_code}...
+                      </p>
+                    </div>
+                  </div>
+                }
+              >
+                <LazyHoneyTracePDFPreviewModal
+                  open={isModalOpen}
+                  onOpenChange={setIsModalOpen}
+                  traceData={traceData}
+                  dashboardData={dashboardData}
+                  weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
+                  dashboardLoading={dashboardLoading}
+                  qrExpectation={activeQrExpectation}
+                  onSelectBatch={(nextCode) => {
+                    setQrCode(nextCode);
+                    void handleTrace(nextCode, null);
+                  }}
+                />
+              </Suspense>
+            )}
 
 
           </div>
@@ -1873,17 +920,17 @@ const Traceability = () => {
                   Our Solution
                 </div>
                 <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-4 tracking-tight">
-                  Real Dashboard Data Linked to Every 2026 Jar
+                  Cryptographic Proof &amp; 6-Category Hive Records on Every 2026 Jar
                 </h3>
                 <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
-                  <strong className="text-neutral-900 font-bold">HoneyTrace</strong> ties every 2026 60 kg season batch (30 batches × 2.0 kg) directly to our live BeeYield Dashboard so you inspect real apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes, and colony health records.
+                  <strong className="text-neutral-900 font-bold">HoneyTrace QR</strong> connects every 2026 60.0 kg season batch (30 hives × 2.0 kg) to BeeYield&apos;s software stack—<strong className="text-neutral-900">PLIP, BeeVision v3.0 / FrameSense v2, BeeSound v5.0, and Ceba AI</strong>—alongside field hardware from <strong className="text-neutral-900">Apisense VitalSensor</strong> (in-hive hardware &amp; Biological Intelligence, June 2026 Global Field Partner) and <strong className="text-neutral-900">Intelligent Hives</strong> load-cell scales.
                 </p>
                 <div className="space-y-3 mb-6">
                   {[
-                    "Strictly 2026 60 kg verified reserve (30 individual 2.0 kg batches, KIB-001 to KIB-030)",
-                    "Direct BeeYield Dashboard sync: daily temperature averages, humidity, weight changes & inspections",
-                    "Cold-extracted below 35 °C with 50% honey left in every hive for bee nutrition",
-                    "Per-batch downloadable 3-page PDF certificate showing only real available records and zero made-up data",
+                    "Strictly 2026 60.0 kg certified reserve (30 individual 2.0 kg batches, hives KIB-001 to KIB-030)",
+                    "Zero-wallet browser WebCrypto SHA-256 & 2-tier Merkle proof across all 6 hive data categories",
+                    "Cold-extracted below 35 °C, 16.8% moisture (KEBS KS EAS 36:2020 & Codex CXS 12-1981), 100% synthetic-miticide-free",
+                    "Instant 5-page editorial PDF Provenance Dossier with live preview, QR signet, Project Panda Miti context, and 50/50 bee reserve",
                   ].map((feature, i) => (
                     <div key={i} className="flex items-start gap-3">
                       <div className="h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
@@ -1896,7 +943,7 @@ const Traceability = () => {
               </div>
               <div className="p-4 bg-white/85 rounded-2xl border border-emerald-200/80 text-xs text-emerald-800 font-semibold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0" />
-                <span>Scan or select any 2026 batch above to inspect live records and download its PDF certificate.</span>
+                <span>Verify any 2026 batch above to immediately preview and download its 5-page cryptographic provenance PDF.</span>
               </div>
             </div>
           </div>

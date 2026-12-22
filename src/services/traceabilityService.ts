@@ -23,7 +23,7 @@ import {
 } from "@/lib/cryptoTraceability";
 import type { Harvest } from "@/services/beeyieldService";
 
-export type CanonicalHarvest = Harvest & Partial<Canonical2026HarvestBatch>;
+export type CanonicalHarvest = Omit<Harvest, "batch"> & Partial<Canonical2026HarvestBatch>;
 
 export interface Location {
   latitude: number;

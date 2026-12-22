@@ -871,7 +871,6 @@ const HoneyTracePDF = ({
     buildHiveCategoryDataPoints(traceData, {
       apiaryRecord: dashboardData?.apiaryRecord ?? null,
       hiveRecord: dashboardData?.hiveRecord ?? null,
-      farmerRecord: dashboardData?.farmerRecord ?? null,
       forageZones: dashboardData?.forageZones ?? [],
       weatherSummary: dashboardData?.weatherSummary ?? weatherSummary ?? null,
       inspections: dashboardData?.inspections ?? [],
@@ -886,7 +885,6 @@ const HoneyTracePDF = ({
         lastObservedAt: null,
       },
       rawReadingsCount: dashboardData?.rawReadingsCount ?? 0,
-      dailyAverages: dashboardData?.dailyAverages ?? [],
     });
 
   const hiveCode = t(

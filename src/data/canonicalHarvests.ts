@@ -91,7 +91,7 @@ export const TIMOTHY_HIVES = Array.from(
   (_, i) => `KIB-${String(i + 1).padStart(3, "0")} (Langstroth 10)`
 );
 
-export interface Canonical2026HarvestBatch extends Harvest {
+export interface Canonical2026HarvestBatch extends Omit<Harvest, "batch"> {
   seq: number;
   harvest_date: string;
   harvested_on: string;
