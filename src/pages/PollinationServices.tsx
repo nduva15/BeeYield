@@ -71,8 +71,8 @@ const PollinationServices = () => {
                 }
                 description={
                     isServicesPage
-                        ? "Precision pollination services in Kenya for farm yield improvement strategies: 140+ graded hives, 21 live IoT sensors, and 9–18% observed yield lift."
-                        : "BeeYield, your partner in pollination: sensor-verified precision pollination (9–18% yield lift), farm yield improvement strategies, 24/7 IoT & Ceba AI."
+                        ? "Precision pollination services in Kenya for farm yield improvement strategies: 140+ graded hives, 21 live IoT sensors, and 9-18% observed yield lift."
+                        : "BeeYield, your partner in pollination: sensor-verified precision pollination (9-18% yield lift), farm yield improvement strategies, 24/7 IoT & Ceba AI."
                 }
                 keywords="precision pollination services Kenya, farm yield improvement strategies, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
                 url={isServicesPage ? "/pollination-services" : "/"}
