@@ -1,22 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { pdf } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
+  Award,
+  Box,
   Check,
   CheckCircle2,
   Copy,
+  Droplets,
   ExternalLink,
+  Eye,
   FileDown,
   FileJson,
   FileText,
+  Globe,
+  Home,
   Layers,
+  Leaf,
   Loader2,
   Lock,
   RefreshCw,
+  Scale,
   Search,
   ShieldCheck,
+  Sparkles,
   Table2,
+  Truck,
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +36,9 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import HoneyTracePDF from "@/components/HoneyTracePDF";
 import BatchDashboardDataPanel from "@/components/BatchDashboardDataPanel";
+import LOGO from "@/assets/Logo.png";
+import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
+import PLACEHOLDER_SVG from "@/assets/placeholder.svg";
 import type { TraceResponse } from "@/services/traceabilityService";
 import {
   buildHiveCategoryDataPoints,
@@ -47,12 +61,21 @@ import {
   type Season2026LedgerSnapshot,
 } from "@/lib/cryptoTraceability";
 import {
+  BEEYIELD_TRACEABILITY_STORY,
+  buildDeepTraceabilityStory,
+  formatTraceDate,
+  KIBWEZI_TERROIR_PROFILE,
   PROVENANCE_EDITORIAL_COPY,
   TECHNOLOGY_ATTRIBUTION,
 } from "@/lib/traceabilityNarrative";
 import { cn } from "@/lib/utils";
 
-export type VerifyModalTab = "pdf" | "hive-data" | "ledger-2026" | "crypto-proof";
+export type VerifyModalTab =
+  | "report"
+  | "hive-data"
+  | "ledger-2026"
+  | "crypto-proof"
+  | "pdf";
 
 export interface HoneyTracePDFPreviewModalProps {
   open: boolean;
@@ -75,10 +98,30 @@ const detectMobilePdfFallback = (): boolean => {
   return isTouchIOS || isAndroidMobile;
 };
 
-const shortHex = (hex?: string | null, start = 12, end = 8): string => {
+const shortHex = (hex?: string | null, start = 10, end = 8): string => {
   if (!hex) return "Pending";
   if (hex.length <= start + end + 3) return hex;
   return `${hex.slice(0, start)}...${hex.slice(-end)}`;
+};
+
+const isKibweziTrace = (traceData: TraceResponse | null): boolean => {
+  const hay = [
+    traceData?.batch_code,
+    traceData?.apiary?.name,
+    traceData?.apiary?.location_name,
+    traceData?.farmer?.name,
+    traceData?.hive?.hive_code,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return (
+    hay.includes("kibwezi") ||
+    hay.includes("makueni") ||
+    hay.includes("timothy") ||
+    hay.includes("kib-") ||
+    hay.includes("bee-2026")
+  );
 };
 
 const HoneyTracePDFPreviewModal = ({
@@ -91,14 +134,17 @@ const HoneyTracePDFPreviewModal = ({
   qrExpectation = null,
   onSelectBatch,
 }: HoneyTracePDFPreviewModalProps) => {
-  const [activeTab, setActiveTab] = useState<VerifyModalTab>("pdf");
+  const [activeTab, setActiveTab] = useState<VerifyModalTab>("report");
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [seasonLedger, setSeasonLedger] = useState<Season2026LedgerSnapshot | null>(null);
-  const [proofBundle, setProofBundle] = useState<CryptographicProofBundle | null>(null);
-  const [verification, setVerification] = useState<ClientVerificationResult | null>(null);
+  const [seasonLedger, setSeasonLedger] =
+    useState<Season2026LedgerSnapshot | null>(null);
+  const [proofBundle, setProofBundle] =
+    useState<CryptographicProofBundle | null>(null);
+  const [verification, setVerification] =
+    useState<ClientVerificationResult | null>(null);
   const [reVerifying, setReVerifying] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [ledgerFilter, setLedgerFilter] = useState("");
@@ -106,10 +152,10 @@ const HoneyTracePDFPreviewModal = ({
 
   const isMobileFallback = useMemo(() => detectMobilePdfFallback(), []);
 
-  // Reset to PDF Preview tab whenever a new batch is verified
+  // Open straight into the styled HoneyTrace Report whenever a batch is verified
   useEffect(() => {
     if (open && traceData?.batch_code) {
-      setActiveTab("pdf");
+      setActiveTab("report");
     }
   }, [open, traceData?.batch_code]);
 
@@ -150,7 +196,7 @@ const HoneyTracePDFPreviewModal = ({
           const url = await QRCode.toDataURL(qrTarget, {
             width: 220,
             margin: 1,
-            color: { dark: "#123524", light: "#FAF7F0" },
+            color: { dark: "#123524", light: "#FFFFFF" },
           });
           if (active) setQrDataUrl(url);
         } catch {
@@ -167,11 +213,9 @@ const HoneyTracePDFPreviewModal = ({
     };
   }, [open, traceData, qrExpectation]);
 
-  // Single imperative pdf().toBlob() compilation (zero duplicate <PDFDownloadLink> renders)
+  // Compile the 5-page downloadable PDF once quietly in the background
   useEffect(() => {
-    if (!open || !traceData || dashboardLoading) return;
-    // Wait briefly until proof + ledger + QR are ready so PDF compiles strictly ONCE
-    if (!seasonLedger) return;
+    if (!open || !traceData || dashboardLoading || !seasonLedger) return;
 
     let active = true;
     let createdUrl: string | null = null;
@@ -186,7 +230,9 @@ const HoneyTracePDFPreviewModal = ({
             weatherSummary={dashboardData?.weatherSummary ?? weatherSummary}
             dashboardData={dashboardData}
             cryptoProof={proofBundle ?? traceData.crypto_proof ?? null}
-            clientVerification={verification ?? traceData.client_verification ?? null}
+            clientVerification={
+              verification ?? traceData.client_verification ?? null
+            }
             seasonLedger={seasonLedger}
             qrDataUrl={qrDataUrl}
           />
@@ -202,7 +248,9 @@ const HoneyTracePDFPreviewModal = ({
         console.error("Failed to compile HoneyTrace 5-page PDF:", err);
         if (active) {
           setPdfError(
-            err instanceof Error ? err.message : "Could not render PDF preview right now."
+            err instanceof Error
+              ? err.message
+              : "Could not render PDF right now."
           );
         }
       } finally {
@@ -269,7 +317,10 @@ const HoneyTracePDFPreviewModal = ({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
+      setTimeout(
+        () => setCopiedKey((prev) => (prev === key ? null : prev)),
+        1800
+      );
     } catch {
       // Clipboard unavailable in restricted contexts
     }
@@ -278,10 +329,7 @@ const HoneyTracePDFPreviewModal = ({
   const handleCopyProofJson = useCallback(() => {
     if (!proofBundle) return;
     const payload = JSON.stringify(
-      {
-        proof: proofBundle,
-        client_verification: verification,
-      },
+      { proof: proofBundle, client_verification: verification },
       null,
       2
     );
@@ -289,7 +337,8 @@ const HoneyTracePDFPreviewModal = ({
   }, [proofBundle, verification, handleCopyText]);
 
   const canonicalBatch = useMemo(
-    () => (traceData ? findCanonical2026HarvestByCode(traceData.batch_code) : null),
+    () =>
+      traceData ? findCanonical2026HarvestByCode(traceData.batch_code) : null,
     [traceData]
   );
 
@@ -297,6 +346,11 @@ const HoneyTracePDFPreviewModal = ({
     if (!traceData) return null;
     return dashboardData?.categories ?? buildHiveCategoryDataPoints(traceData);
   }, [traceData, dashboardData]);
+
+  const storyParagraphs = useMemo(() => {
+    if (!traceData) return [];
+    return buildDeepTraceabilityStory(traceData);
+  }, [traceData]);
 
   const filteredLedgerRows = useMemo(() => {
     const q = ledgerFilter.trim().toLowerCase();
@@ -322,8 +376,42 @@ const HoneyTracePDFPreviewModal = ({
 
   if (!traceData) return null;
 
+  const isKibwezi = isKibweziTrace(traceData);
+  const farmerName =
+    dashboardData?.farmerRecord?.name ||
+    traceData.farmer?.name ||
+    (isKibwezi ? "Timothy Nduva" : "Verified BeeYield Producer");
+  const farmerPhoto =
+    traceData.farmer?.photo_url || (isKibwezi ? TIMOTHY_PHOTO : PLACEHOLDER_SVG);
+  const farmerLocation =
+    dashboardData?.farmerRecord?.location_name ||
+    traceData.farmer?.location_name ||
+    traceData.apiary?.location_name ||
+    "Kibwezi, Makueni County";
+  const apiaryName =
+    dashboardData?.apiaryRecord?.name ||
+    traceData.apiary?.name ||
+    "Kibwezi Apiary — BeeYield Flagship";
   const hiveCode =
     traceData.hive?.hive_code || canonicalBatch?.hive_code || "KIB-001";
+  const harvestDate = formatTraceDate(
+    traceData.harvest_date || canonicalBatch?.harvest_date || "2026-01-03"
+  );
+  const batchQtyKg = categories?.harvestedKg ?? canonicalBatch?.quantity_kg ?? 2.0;
+  const beeReserveKg =
+    categories?.leftForBeesKg ?? canonicalBatch?.left_for_bees_kg ?? 2.0;
+  const moisturePct = categories?.moisturePct ?? canonicalBatch?.moisture_pct ?? 16.8;
+  const moisturePctBar = Math.min(100, Math.max(10, (moisturePct / 22) * 100));
+  const distributionHub =
+    traceData.distribution?.destination ||
+    (traceData.extra_metadata?.distribution_destination as string | undefined) ||
+    canonicalBatch?.distribution_destination ||
+    "Nairobi Organic Farmers Market & Retail Hub";
+  const floraList =
+    traceData.apiary?.flora_types?.length
+      ? traceData.apiary.flora_types
+      : ["Acacia mellifera (Kithiia)", "Commiphora", "Neem", "Mango", "Forest Multifloral"];
+
   const blockIndex = proofBundle?.block.index ?? canonicalBatch?.seq ?? 1;
   const isVerified = verification ? verification.verified : Boolean(proofBundle);
   const validLeafCount =
@@ -332,7 +420,6 @@ const HoneyTracePDFPreviewModal = ({
     6;
   const totalLeafCount = proofBundle?.leaves.length ?? 6;
   const proofSteps = proofBundle?.season_commitment.merkle_proof.length ?? 5;
-  const moisturePct = categories?.moisturePct ?? 16.8;
 
   const tabs: Array<{
     id: VerifyModalTab;
@@ -340,340 +427,873 @@ const HoneyTracePDFPreviewModal = ({
     shortLabel: string;
     icon: typeof FileText;
   }> = [
-    { id: "pdf", label: "PDF Preview (5 Pages)", shortLabel: "PDF Preview", icon: FileText },
-    { id: "hive-data", label: "Individual Hive Data (6)", shortLabel: "Hive Data (6)", icon: Layers },
-    { id: "ledger-2026", label: "2026 60 kg Ledger (30)", shortLabel: "60 kg Ledger", icon: Table2 },
-    { id: "crypto-proof", label: "Cryptographic Proof", shortLabel: "Crypto Proof", icon: Lock },
+    { id: "report", label: "HoneyTrace Report", shortLabel: "Report", icon: Sparkles },
+    { id: "hive-data", label: "6 Hive Categories", shortLabel: "6 Categories", icon: Layers },
+    { id: "ledger-2026", label: "2026 60 kg Ledger", shortLabel: "60 kg Ledger", icon: Table2 },
+    { id: "crypto-proof", label: "Blockchain Proof", shortLabel: "Proof", icon: Lock },
+    { id: "pdf", label: "PDF Preview", shortLabel: "PDF", icon: Eye },
   ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl w-[96vw] h-[93vh] p-0 overflow-hidden bg-[#FAF7F0] border border-[#E5DFD3] rounded-2xl shadow-2xl flex flex-col gap-0 [&>button]:hidden">
+      <DialogContent className="max-w-5xl w-[96vw] h-[92vh] p-0 overflow-hidden bg-[#FAF7F0] border border-[#E5DFD3] rounded-3xl shadow-2xl flex flex-col gap-0 [&>button]:hidden">
         <DialogTitle className="sr-only">
-          HoneyTrace Provenance Dossier — {traceData.batch_code}
+          HoneyTrace Provenance Report — {traceData.batch_code}
         </DialogTitle>
 
-        {/* ─── STICKY VERIFICATION & ACTION HEADER ─── */}
-        <div className="bg-[#123524] text-[#FAF7F0] px-4 sm:px-6 py-3.5 border-b border-[#1E4D36] shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border",
-                    isVerified
-                      ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
-                      : "bg-red-500/20 text-red-200 border-red-400/40"
-                  )}
-                >
-                  {isVerified ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-                  ) : (
-                    <AlertTriangle className="h-3.5 w-3.5 text-red-300" />
-                  )}
-                  {isVerified ? "SHA-256 Verified" : "Integrity Check Required"}
-                </span>
-                <span className="text-[11px] font-mono font-bold text-amber-200 bg-amber-500/15 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
-                  Block #{blockIndex}/30
-                </span>
-                <span className="hidden sm:inline-flex text-[11px] font-semibold text-emerald-100/90 bg-white/10 px-2.5 py-0.5 rounded-full">
-                  {validLeafCount}/{totalLeafCount} Hive Leaves
-                </span>
-                <span className="hidden md:inline-flex text-[11px] font-semibold text-emerald-100/90 bg-white/10 px-2.5 py-0.5 rounded-full">
-                  {proofSteps}-Step Merkle Proof
-                </span>
-                <span className="hidden lg:inline-flex text-[11px] font-semibold text-amber-200 bg-white/10 px-2.5 py-0.5 rounded-full">
-                  2026 60.0 kg Reserve
-                </span>
+        {/* ─── REFINED STICKY TOP BAR ─── */}
+        <header className="sticky top-0 z-40 bg-white/92 backdrop-blur-xl border-b border-[#E7E0D2] px-4 sm:px-6 py-3 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            {/* Brand + Live Verification Pill */}
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={LOGO}
+                alt="BeeYield"
+                width={36}
+                height={36}
+                className="h-9 w-9 object-contain shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-xs font-bold text-[#123524] truncate">
+                    {traceData.batch_code}
+                  </span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                      isVerified
+                        ? "bg-emerald-50 text-[#123524] border-emerald-200"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    )}
+                  >
+                    {isVerified ? (
+                      <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                    ) : (
+                      <AlertTriangle className="h-3 w-3 text-red-600" />
+                    )}
+                    {isVerified ? `Verified • #${blockIndex}/30` : "Check Proof"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-neutral-500 truncate">
+                  Hive {hiveCode} • 2026 60.0 kg Certified Reserve
+                </p>
               </div>
-              <h2 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-                HoneyTrace Provenance Dossier —{" "}
-                <span className="font-mono text-amber-300">{traceData.batch_code}</span>
-                <span className="text-emerald-200/80 font-normal text-sm ml-2">
-                  • Hive {hiveCode}
-                </span>
-              </h2>
             </div>
 
+            {/* Right Actions: Download PDF + Close */}
             <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
                 size="sm"
                 onClick={handleDownloadPdf}
                 disabled={!pdfBlobUrl || pdfLoading}
-                className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md h-9 px-3.5"
+                className="rounded-full bg-[#123524] hover:bg-[#1E4D36] text-[#FAF7F0] font-semibold shadow-sm h-9 px-4"
               >
                 {pdfLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <FileDown className="h-4 w-4" />
+                  <FileDown className="h-3.5 w-3.5 text-amber-300" />
                 )}
-                <span className="hidden sm:inline">Download Full 5-Page PDF</span>
-                <span className="sm:hidden">Download PDF</span>
+                <span className="hidden sm:inline">
+                  {pdfLoading ? "Preparing PDF..." : "Download Certificate PDF"}
+                </span>
+                <span className="sm:hidden">PDF</span>
               </Button>
-
-              {pdfBlobUrl && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleOpenPdfTab}
-                  className="hidden md:inline-flex h-9 bg-white/10 hover:bg-white/20 text-white border-white/20"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Open / Print
-                </Button>
-              )}
-
-              {proofBundle && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => downloadProofJson(proofBundle, verification)}
-                  className="hidden lg:inline-flex h-9 bg-white/10 hover:bg-white/20 text-white border-white/20"
-                >
-                  <FileJson className="h-3.5 w-3.5" />
-                  Proof JSON
-                </Button>
-              )}
 
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
                 onClick={() => onOpenChange(false)}
-                aria-label="Close HoneyTrace provenance modal"
-                className="h-9 w-9 rounded-full text-emerald-100 hover:bg-white/15 hover:text-white"
+                aria-label="Close HoneyTrace report"
+                className="h-9 w-9 rounded-full bg-[#FAF7F0] hover:bg-[#EFE9DC] text-neutral-700 border border-[#E5DFD3]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          {/* Inline Trust Strip + Tabs */}
-          <div className="mt-3 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveTab(tab.id)}
+          {/* Clean Segmented Pill Navigation */}
+          <nav
+            role="tablist"
+            aria-label="HoneyTrace report sections"
+            className="mt-2.5 flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
+          >
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
+                    active
+                      ? "bg-[#123524] text-[#FAF7F0] shadow-xs"
+                      : "text-neutral-600 hover:bg-[#F3EDE0] hover:text-[#123524]"
+                  )}
+                >
+                  <Icon
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
-                      active
-                        ? "bg-[#FAF7F0] text-[#123524] shadow-sm"
-                        : "text-emerald-100/85 hover:bg-white/10 hover:text-white"
+                      "h-3.5 w-3.5",
+                      active ? "text-amber-300" : "text-neutral-400"
                     )}
+                  />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </header>
+
+        {/* ─── SCROLLABLE REPORT BODY ─── */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {/* ════════════════════════════════════════════════════════════════
+              TAB 1 (DEFAULT): THE ELEVATED HONEYTRACE REPORT
+             ════════════════════════════════════════════════════════════════ */}
+          {activeTab === "report" && (
+            <div className="pb-10">
+              {/* 1. LUXURY EDITORIAL HERO CREST (Logo + Beekeeper Portrait + QR Seal) */}
+              <section className="relative overflow-hidden bg-gradient-to-br from-[#ECF5EE] via-[#FAF7F0] to-[#FEF7E6] border-b border-[#E5DFD3] px-5 sm:px-10 py-8 sm:py-10">
+                {/* Subtle Hexagonal Honeycomb Pattern */}
+                <div className="absolute inset-0 opacity-[0.045] pointer-events-none text-[#123524]">
+                  <svg
+                    className="w-full h-full"
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">{tab.label}</span>
-                    <span className="sm:hidden">{tab.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="hidden xl:flex items-center gap-3 text-[11px] font-semibold text-emerald-100/90">
-              <span>Cold-Extracted &lt;35 °C</span>
-              <span className="opacity-40">|</span>
-              <span>{moisturePct.toFixed(1)}% Moisture (Grade A)</span>
-              <span className="opacity-40">|</span>
-              <span>50/50 Bee Reserve</span>
-              {verification && (
-                <>
-                  <span className="opacity-40">|</span>
-                  <span className="font-mono text-amber-200">
-                    WebCrypto {verification.duration_ms} ms
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ─── TAB BODY ─── */}
-        <div className="flex-1 min-h-0 overflow-y-auto bg-[#FAF7F0]">
-          {/* TAB 1: LIVE 5-PAGE PDF PREVIEW */}
-          {activeTab === "pdf" && (
-            <div className="h-full flex flex-col">
-              {/* Compact Action & Status Bar */}
-              <div className="px-4 sm:px-6 py-2.5 bg-white border-b border-[#E5DFD3] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2 text-neutral-700 font-medium">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" />
-                  <span>
-                    <strong className="text-[#123524]">5-Page Editorial Provenance Dossier</strong> — Batch{" "}
-                    <code className="font-mono font-bold text-[#123524]">{traceData.batch_code}</code> (Hive{" "}
-                    <strong>{hiveCode}</strong>)
-                  </span>
-                  {verification?.checks.qr_short_hash_match === true && (
-                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[11px]">
-                      QR Short-Hash Verified
-                    </Badge>
-                  )}
-                  {verification?.checks.qr_short_hash_match === false && (
-                    <Badge className="bg-red-100 text-red-800 border-red-200 text-[11px]">
-                      QR Short-Hash Mismatch
-                    </Badge>
-                  )}
+                    <pattern
+                      id="hex-verify-hero"
+                      width="10"
+                      height="10"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <path
+                        d="M5 0 L10 2.5 L10 7.5 L5 10 L0 7.5 L0 2.5 Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="0.5"
+                      />
+                    </pattern>
+                    <rect width="100%" height="100%" fill="url(#hex-verify-hero)" />
+                  </svg>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={reVerifying || !proofBundle}
-                    onClick={handleReVerify}
-                    className="h-7 px-2.5 text-xs border-[#D6CEBF] text-[#123524] hover:bg-emerald-50"
-                  >
-                    <RefreshCw className={cn("h-3 w-3", reVerifying && "animate-spin")} />
-                    Re-Verify in Browser
-                  </Button>
-                  {proofBundle && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={handleCopyProofJson}
-                      className="h-7 px-2.5 text-xs border-[#D6CEBF] text-[#123524] hover:bg-emerald-50"
-                    >
-                      {copiedKey === "proof-json" ? (
-                        <Check className="h-3 w-3 text-emerald-700" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      {copiedKey === "proof-json" ? "Copied JSON" : "Copy Proof JSON"}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* PDF Viewport */}
-              <div className="flex-1 min-h-[420px] relative p-3 sm:p-4">
-                {pdfError ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-white rounded-xl border border-[#E5DFD3]">
-                    <AlertTriangle className="h-10 w-10 text-amber-600 mb-3" />
-                    <h3 className="text-lg font-bold text-neutral-900 mb-1">
-                      Could not compile PDF preview
-                    </h3>
-                    <p className="text-sm text-neutral-600 max-w-md mb-4">{pdfError}</p>
-                    <Button
-                      type="button"
-                      onClick={() => setRenderAttempt((n) => n + 1)}
-                      className="bg-[#123524] hover:bg-[#1E4D36] text-white"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Retry PDF Generation
-                    </Button>
-                  </div>
-                ) : pdfLoading || !pdfBlobUrl || dashboardLoading ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-white rounded-xl border border-[#E5DFD3]">
-                    <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4">
-                      <Loader2 className="h-7 w-7 animate-spin text-[#123524]" />
-                    </div>
-                    <h3 className="text-lg font-bold text-[#123524] mb-1">
-                      Preparing 5-Page Provenance Dossier
-                    </h3>
-                    <p className="text-sm text-neutral-600 max-w-md">
-                      Embedding verified SHA-256 / Merkle proofs, scannable QR signet, all 6 hive data categories, and the 2026 60.0 kg Kibwezi ledger...
-                    </p>
-                  </div>
-                ) : isMobileFallback ? (
-                  /* Mobile / iOS Safari clean fallback cover card (blob iframes only render page 1 on iOS) */
-                  <div className="max-w-xl mx-auto bg-white rounded-2xl border border-[#E5DFD3] shadow-sm p-6 space-y-5">
-                    <div className="flex items-start justify-between gap-4 border-b border-[#E5DFD3] pb-4">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
-                          2026 Certified Harvest Reserve (60.0 kg)
-                        </p>
-                        <h3 className="text-xl font-bold text-[#123524] mt-0.5">
-                          {traceData.product_name}
-                        </h3>
-                        <p className="text-xs font-mono text-neutral-600 mt-1">
-                          {traceData.batch_code} • Hive {hiveCode} • Block #{blockIndex}/30
-                        </p>
+                <div className="relative z-10 max-w-4xl mx-auto">
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                    {/* Left: BeeYield Crest + Beekeeper Portrait */}
+                    <div className="flex items-center gap-5 sm:gap-7">
+                      <div className="relative">
+                        <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-3xl bg-white/90 border border-[#E5DFD3] shadow-md flex items-center justify-center p-3">
+                          <img
+                            src={LOGO}
+                            alt="BeeYield Logo"
+                            width={112}
+                            height={112}
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
                       </div>
-                      {qrDataUrl && (
+
+                      <div className="h-16 w-px bg-gradient-to-b from-transparent via-[#B87314]/40 to-transparent" />
+
+                      <div className="relative">
+                        <div className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-[#B87314]/35 to-emerald-500/35 blur-md" />
+                        <img
+                          src={farmerPhoto}
+                          alt={farmerName}
+                          width={112}
+                          height={112}
+                          className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-full object-cover border-4 border-white shadow-lg bg-white"
+                        />
+                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#123524] text-amber-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm border border-white/20">
+                          {farmerName}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right: Scannable QR Certificate Seal */}
+                    {qrDataUrl && (
+                      <div className="hidden sm:flex items-center gap-3.5 bg-white/95 border border-[#E5DFD3] rounded-2xl p-3 shadow-sm">
                         <img
                           src={qrDataUrl}
-                          alt={`QR code for ${traceData.batch_code}`}
-                          className="h-20 w-20 rounded-lg border border-[#E5DFD3] shrink-0"
+                          alt={`Verification QR for ${traceData.batch_code}`}
+                          className="h-20 w-20 rounded-xl border border-[#EFE9DC]"
                         />
-                      )}
+                        <div className="text-left max-w-[165px]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#B87314]">
+                            Digital Jar Seal
+                          </p>
+                          <p className="font-mono text-xs font-bold text-[#123524] mt-0.5">
+                            {traceData.batch_code}
+                          </p>
+                          <p className="text-[11px] text-neutral-500 mt-1 leading-snug">
+                            Block #{blockIndex}/30 • {validLeafCount}/{totalLeafCount} leaves verified
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Hero Title & Subtitle */}
+                  <div className="mt-7 text-center md:text-left flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div>
+                      <div className="inline-flex flex-wrap items-center justify-center md:justify-start gap-2 mb-3">
+                        <Badge className="bg-[#123524] hover:bg-[#123524] text-[#FAF7F0] border-none px-3.5 py-1 rounded-full text-[11px] font-bold tracking-wide inline-flex items-center gap-1.5">
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+                          {isVerified
+                            ? "Cryptographically Verified Pure Honey"
+                            : "Verification Record"}
+                        </Badge>
+                        <Badge className="bg-amber-100 hover:bg-amber-100 text-[#92580C] border border-amber-300/60 px-3 py-1 rounded-full text-[11px] font-bold">
+                          2026 Certified 60.0 kg Reserve
+                        </Badge>
+                      </div>
+
+                      <h2 className="text-2xl sm:text-4xl font-bold text-[#123524] tracking-tight leading-tight">
+                        HoneyTrace Provenance Report
+                      </h2>
+                      <p className="text-sm sm:text-base text-neutral-600 mt-1.5 font-medium">
+                        Single-Hive Batch{" "}
+                        <span className="font-mono font-bold text-[#123524]">
+                          {traceData.batch_code}
+                        </span>{" "}
+                        • Hive <strong className="text-[#123524]">{hiveCode}</strong> •{" "}
+                        {farmerLocation}, Kenya
+                      </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E5DFD3]">
-                        <p className="text-neutral-500 font-semibold">Batch Yield</p>
-                        <p className="text-base font-bold text-[#123524]">2.0 kg (of 60.0 kg)</p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E5DFD3]">
-                        <p className="text-neutral-500 font-semibold">Moisture</p>
-                        <p className="text-base font-bold text-[#123524]">
-                          {moisturePct.toFixed(1)}% (Grade A)
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E5DFD3]">
-                        <p className="text-neutral-500 font-semibold">Extraction</p>
-                        <p className="text-base font-bold text-[#123524]">&lt;35 °C Raw</p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E5DFD3]">
-                        <p className="text-neutral-500 font-semibold">50/50 Reserve</p>
-                        <p className="text-base font-bold text-[#123524]">2.0 kg Left for Bees</p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5 text-xs text-emerald-950 space-y-1">
-                      <p className="font-bold">Included in Your 5-Page PDF Dossier:</p>
-                      <p>Page 1: Executive Certificate, Moisture &amp; 50/50 Visuals, QR Signet</p>
-                      <p>Page 2: Kibwezi Terroir Story &amp; GS1 EPCIS 2.0 Chain of Custody</p>
-                      <p>Page 3: Individual Hive {hiveCode} Data Dossier (All 6 Categories)</p>
-                      <p>Page 4: 2026 60.0 kg Certified Harvest Ledger (30 Hives)</p>
-                      <p>Page 5: Full SHA-256 / Merkle Proof, KEBS/Codex &amp; Attribution</p>
-                    </div>
-
-                    <div className="flex flex-col gap-2.5">
+                    {/* Hero Action Buttons */}
+                    <div className="flex flex-wrap items-center justify-center md:justify-end gap-2">
                       <Button
                         type="button"
-                        size="lg"
                         onClick={handleDownloadPdf}
-                        className="w-full bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold"
+                        disabled={!pdfBlobUrl || pdfLoading}
+                        className="rounded-full bg-[#B87314] hover:bg-[#9B5F0E] text-white font-bold shadow-md px-5"
                       >
-                        <FileDown className="h-4 w-4" />
-                        Download Full 5-Page PDF Certificate
+                        {pdfLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FileDown className="h-4 w-4" />
+                        )}
+                        {pdfLoading ? "Preparing PDF..." : "Download 5-Page PDF"}
                       </Button>
                       <Button
                         type="button"
-                        size="lg"
                         variant="outline"
-                        onClick={handleOpenPdfTab}
-                        className="w-full border-[#123524] text-[#123524]"
+                        onClick={() => setActiveTab("pdf")}
+                        className="rounded-full border-[#D6CEBF] bg-white/90 text-[#123524] hover:bg-white font-semibold"
                       >
-                        <ExternalLink className="h-4 w-4" />
-                        Open Full PDF in Browser Viewer
+                        <Eye className="h-4 w-4 text-[#B87314]" />
+                        Print / PDF View
                       </Button>
                     </div>
                   </div>
-                ) : (
-                  <iframe
-                    title={`HoneyTrace 5-Page Provenance Certificate PDF for ${traceData.batch_code}`}
-                    src={`${pdfBlobUrl}#toolbar=1&navpanes=0&view=FitH`}
-                    className="w-full h-full min-h-[540px] rounded-xl border border-[#D6CEBF] bg-white shadow-inner"
-                  />
+
+                  {/* 4 Crisp Executive KPI Tiles */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-7">
+                    <div className="rounded-2xl bg-white/95 border border-[#E5DFD3] p-4 shadow-xs">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Batch Yield
+                      </p>
+                      <p className="text-2xl font-bold text-[#123524] mt-1">
+                        {batchQtyKg.toFixed(1)} kg
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        of 60.0 kg 2026 reserve (30 hives)
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white/95 border border-[#E5DFD3] p-4 shadow-xs">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Moisture Purity
+                      </p>
+                      <p className="text-2xl font-bold text-[#123524] mt-1">
+                        {moisturePct.toFixed(1)}%
+                      </p>
+                      <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                        Grade A (KEBS/Codex &le;20.0%)
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white/95 border border-[#E5DFD3] p-4 shadow-xs">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Extraction Temp
+                      </p>
+                      <p className="text-2xl font-bold text-[#123524] mt-1">
+                        &lt;35 °C
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        Raw, unheated &amp; enzyme-intact
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-white/95 border border-[#E5DFD3] p-4 shadow-xs">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        50/50 Bee Reserve
+                      </p>
+                      <p className="text-2xl font-bold text-[#B87314] mt-1">
+                        {beeReserveKg.toFixed(1)} kg
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        Left in Hive {hiveCode} for bees
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* MAIN CONTENT CONTAINER */}
+              <div className="max-w-4xl mx-auto px-5 sm:px-10 pt-8 space-y-8">
+                {/* 2. VISUAL PURITY & 50/50 BALANCE GAUGES */}
+                <div className="grid md:grid-cols-2 gap-4">
+                  {/* Moisture Purity Gauge */}
+                  <div className="rounded-2xl bg-white border border-[#E5DFD3] p-5 shadow-xs">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                          <Droplets className="h-4 w-4 text-[#123524]" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-[#123524]">
+                            Moisture &amp; Purity Margin
+                          </h3>
+                          <p className="text-[11px] text-neutral-500">
+                            KEBS KS EAS 36:2020 &amp; Codex CXS 12-1981
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-base font-bold font-mono text-[#123524]">
+                        {moisturePct.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="relative h-3 rounded-full bg-[#EFE9DC] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#123524] to-emerald-500 transition-all"
+                        style={{ width: `${moisturePctBar}%` }}
+                      />
+                      {/* 18% Grade A marker */}
+                      <div
+                        className="absolute top-0 bottom-0 w-0.5 bg-amber-600/80"
+                        style={{ left: `${(18 / 22) * 100}%` }}
+                        title="18.0% Grade A threshold"
+                      />
+                      {/* 20% Legal ceiling marker */}
+                      <div
+                        className="absolute top-0 bottom-0 w-0.5 bg-red-600/80"
+                        style={{ left: `${(20 / 22) * 100}%` }}
+                        title="20.0% Legal ceiling"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] font-semibold text-neutral-500 mt-2">
+                      <span>0%</span>
+                      <span className="text-[#123524] font-bold">
+                        Batch: {moisturePct.toFixed(1)}%
+                      </span>
+                      <span className="text-amber-700">18% Grade A</span>
+                      <span className="text-red-700">20% Max</span>
+                    </div>
+                  </div>
+
+                  {/* 50/50 Ethical Harvest Split */}
+                  <div className="rounded-2xl bg-white border border-[#E5DFD3] p-5 shadow-xs">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+                          <Scale className="h-4 w-4 text-[#B87314]" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-[#123524]">
+                            50/50 Bee-First Harvest Split
+                          </h3>
+                          <p className="text-[11px] text-neutral-500">
+                            Equal nourishment stays inside every colony
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-[#92580C]">
+                        50% / 50%
+                      </span>
+                    </div>
+                    <div className="h-3 rounded-full overflow-hidden flex gap-0.5">
+                      <div
+                        className="w-1/2 bg-[#B87314] rounded-l-full"
+                        title={`Harvested: ${batchQtyKg.toFixed(1)} kg`}
+                      />
+                      <div
+                        className="w-1/2 bg-[#123524] rounded-r-full"
+                        title={`Left for Bees: ${beeReserveKg.toFixed(1)} kg`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold mt-2">
+                      <span className="text-[#92580C]">
+                        Harvested: {batchQtyKg.toFixed(1)} kg (60.0 kg 2026 total)
+                      </span>
+                      <span className="text-[#123524]">
+                        Bees Keep: {beeReserveKg.toFixed(1)} kg (60.0 kg total)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. THE BEEYIELD STORY & KIBWEZI TERROIR (Elevated Original Section) */}
+                <section className="rounded-3xl bg-white border border-[#E5DFD3] p-6 sm:p-8 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div className="flex items-center gap-3">
+                      <div className="h-11 w-11 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                        <Leaf className="h-5 w-5 text-[#123524]" />
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
+                          Kibwezi Dryland Terroir • {KIBWEZI_TERROIR_PROFILE.elevation}
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
+                          The BeeYield Story
+                        </h3>
+                      </div>
+                    </div>
+                    <Badge className="bg-amber-50 text-[#92580C] border border-amber-200 font-bold text-xs px-3 py-1">
+                      <Award className="h-3.5 w-3.5 mr-1 text-[#B87314]" />
+                      {farmerName} • 6+ Years
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-3.5 text-sm sm:text-base text-neutral-700 leading-relaxed">
+                    <p className="font-medium text-neutral-900">
+                      {PROVENANCE_EDITORIAL_COPY.provenanceStatement}
+                    </p>
+                    {storyParagraphs.slice(0, 2).map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
+                    ))}
+                  </div>
+
+                  {/* Botanical Flora Chips */}
+                  <div className="mt-5 pt-5 border-t border-[#F0EAE0] flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-neutral-500 mr-1">
+                      Forage Flora:
+                    </span>
+                    {floraList.map((flora) => (
+                      <span
+                        key={flora}
+                        className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-[#123524] border border-emerald-200/80"
+                      >
+                        {flora}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* 3 Sustainability Pillars (from Original Modal, restyled cleanly) */}
+                  <div className="grid md:grid-cols-3 gap-4 mt-6 pt-6 border-t border-[#F0EAE0]">
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#123524] mb-1.5">
+                        50/50 Ethical Harvest
+                      </p>
+                      <p className="text-xs text-neutral-700 leading-relaxed">
+                        {BEEYIELD_TRACEABILITY_STORY.fiftyFifty}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314] mb-1.5">
+                        Project Panda Miti
+                      </p>
+                      <p className="text-xs text-neutral-700 leading-relaxed">
+                        {BEEYIELD_TRACEABILITY_STORY.conservationFocus}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF7F0] border border-[#E5DFD3] p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800 mb-1.5">
+                        Organic IPM &amp; Purity
+                      </p>
+                      <p className="text-xs text-neutral-700 leading-relaxed">
+                        {BEEYIELD_TRACEABILITY_STORY.esgCommitment}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 mt-5">
+                    <Badge className="bg-amber-100/80 text-amber-950 border-amber-200 px-3 py-1 rounded-full font-semibold text-xs">
+                      SDG 2: Zero Hunger
+                    </Badge>
+                    <Badge className="bg-emerald-100/80 text-[#123524] border-emerald-200 px-3 py-1 rounded-full font-semibold text-xs">
+                      SDG 13: Climate Action
+                    </Badge>
+                    <Badge className="bg-green-100/80 text-[#123524] border-green-200 px-3 py-1 rounded-full font-semibold text-xs">
+                      SDG 15: Life on Land
+                    </Badge>
+                  </div>
+                </section>
+
+                {/* 4. ALL 6 INDIVIDUAL HIVE DATA POINT CATEGORIES */}
+                {categories && (
+                  <section className="space-y-4">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
+                          Hive {hiveCode} • Complete Telemetry &amp; Audit Profile
+                        </p>
+                        <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
+                          Individual Hive Data Points (All 6 Categories)
+                        </h3>
+                      </div>
+                      <Badge className="bg-[#123524] text-[#FAF7F0] rounded-full px-3 py-1 text-xs">
+                        {categories.telemetryLive
+                          ? "Live Telemetry Synced"
+                          : "Verified Apiary Baseline"}
+                      </Badge>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-4">
+                      {categories.ordered.map((card) => (
+                        <div
+                          key={card.id}
+                          className="rounded-2xl bg-white border border-[#E5DFD3] p-5 shadow-xs hover:border-[#CBBFA8] transition-colors flex flex-col justify-between"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#F2ECE1]">
+                              <h4 className="font-bold text-sm text-[#123524] flex items-center gap-2">
+                                <span className="inline-flex h-5 w-5 rounded-full bg-[#123524] text-[#FAF7F0] text-[10px] items-center justify-center font-bold shrink-0">
+                                  {card.number}
+                                </span>
+                                {card.title}
+                              </h4>
+                              <span
+                                className={cn(
+                                  "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border shrink-0",
+                                  card.mode === "live"
+                                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                    : card.mode === "verified"
+                                      ? "border-amber-300 bg-amber-50 text-amber-900"
+                                      : "border-neutral-200 bg-neutral-50 text-neutral-600"
+                                )}
+                              >
+                                {card.badge}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2 text-xs">
+                              {card.metrics.map((metric) => (
+                                <div
+                                  key={`${card.id}-${metric.label}`}
+                                  className="flex justify-between gap-3 py-1 border-b border-neutral-100 last:border-0"
+                                >
+                                  <span className="text-neutral-500 font-medium">
+                                    {metric.label}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      "text-right font-semibold text-neutral-900",
+                                      /hash|root|gps|code|timestamp/i.test(
+                                        metric.label
+                                      ) && "font-mono text-[11px]"
+                                    )}
+                                  >
+                                    {metric.value}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <p className="mt-3 pt-2.5 border-t border-neutral-100 text-[11px] text-neutral-500 leading-relaxed">
+                            {card.summaryNote}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Mandatory COLOSS Tier 1 vs Tier 2 Scientific Disclosure */}
+                    <div className="rounded-2xl bg-amber-50/75 border border-amber-200/80 p-4 text-xs text-neutral-800 space-y-1.5">
+                      <p className="font-semibold text-[#123524]">
+                        {PROVENANCE_EDITORIAL_COPY.colossTierDisclosure}
+                      </p>
+                      <p className="text-neutral-600">
+                        {PROVENANCE_EDITORIAL_COPY.telemetryBasisNote}
+                      </p>
+                    </div>
+                  </section>
                 )}
+
+                {/* 5. REAL BEEYIELD DASHBOARD & WEATHER TELEMETRY PANEL */}
+                <BatchDashboardDataPanel
+                  traceData={traceData}
+                  dashboardData={dashboardData}
+                  loading={dashboardLoading}
+                />
+
+                {/* 6. THE HONEY JOURNEY — SIGNATURE GOLDEN THREAD TIMELINE */}
+                <section className="rounded-3xl bg-white border border-[#E5DFD3] p-6 sm:p-8 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#B87314]">
+                        GS1 EPCIS 2.0 Chain of Custody
+                      </p>
+                      <h3 className="text-xl sm:text-2xl font-bold text-[#123524] tracking-tight">
+                        The Honey Journey
+                      </h3>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="bg-[#FAF7F0] text-[#123524] border-[#D6CEBF] font-semibold gap-1.5 py-1 px-3 rounded-full"
+                    >
+                      <Lock className="h-3 w-3 text-[#B87314]" />
+                      SHA-256 Anchored
+                    </Badge>
+                  </div>
+
+                  <div className="relative pl-12 sm:pl-16 space-y-7">
+                    {/* Animated Golden Thread Line */}
+                    <div className="absolute left-5 sm:left-7 top-3 bottom-3 w-0.5 bg-[#EFE9DC] overflow-hidden rounded-full">
+                      <motion.div
+                        className="absolute inset-x-0 h-24 bg-gradient-to-b from-transparent via-[#B87314] to-transparent"
+                        animate={{ top: ["-25%", "100%"] }}
+                        transition={{
+                          duration: 3.2,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }}
+                      />
+                    </div>
+
+                    {[
+                      {
+                        icon: Home,
+                        tag: "1. Hive Origin",
+                        badge: `Hive ${hiveCode}`,
+                        badgeClass: "bg-amber-100 text-[#92580C]",
+                        ringClass: "border-[#B87314] text-[#B87314]",
+                        title: `${apiaryName} (${farmerLocation})`,
+                        body: `Managed 10-frame Langstroth colony tended by ${farmerName} in Kibwezi dryland woodland under organic IPM protocols.`,
+                      },
+                      {
+                        icon: Leaf,
+                        tag: "2. Botanical Forage",
+                        badge: "Kibwezi Woodland",
+                        badgeClass: "bg-emerald-100 text-[#123524]",
+                        ringClass: "border-[#123524] text-[#123524]",
+                        title: "Post-Short-Rains Nectar Bloom",
+                        body: `Nectar gathered from ${floraList.join(", ")} across protected dryland corridors supported by Project Panda Miti.`,
+                      },
+                      {
+                        icon: Scale,
+                        tag: "3. Ethical Harvest",
+                        badge: "50/50 Promise",
+                        badgeClass: "bg-[#123524] text-amber-200",
+                        ringClass: "border-[#B87314] text-[#B87314]",
+                        title: `${batchQtyKg.toFixed(1)} kg Harvested • ${beeReserveKg.toFixed(1)} kg Retained`,
+                        body: `Harvested on ${harvestDate} from two capped surplus frames while leaving equal stores inside Hive ${hiveCode} for dry-season colony strength.`,
+                      },
+                      {
+                        icon: Box,
+                        tag: "4. Extraction & Seal",
+                        badge: `${moisturePct.toFixed(1)}% Moisture • <35 °C`,
+                        badgeClass: "bg-amber-50 text-[#92580C] border border-amber-200",
+                        ringClass: "border-emerald-700 text-emerald-700",
+                        title: `Cold-Extracted & Sealed as ${traceData.batch_code}`,
+                        body: "Gravity-strained without overheating or ultrafiltration, sealed in glass with a tamper-evident QR code linked to its 6-leaf SHA-256 Merkle root.",
+                      },
+                      {
+                        icon: Truck,
+                        tag: "5. Distribution Hub",
+                        badge: "2026 Dispatched",
+                        badgeClass: "bg-emerald-100 text-emerald-900",
+                        ringClass: "border-emerald-600 text-emerald-700",
+                        title: distributionHub,
+                        body: `Part of the strictly audited 60.0 kg January 2026 harvest reserve (30 verified single-hive batches KIB-001 through KIB-030).`,
+                      },
+                    ].map((step) => {
+                      const StepIcon = step.icon;
+                      return (
+                        <div key={step.tag} className="relative">
+                          <div
+                            className={cn(
+                              "absolute -left-12 sm:-left-16 top-0.5 h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-[#FAF7F0] border-2 flex items-center justify-center shadow-xs",
+                              step.ringClass
+                            )}
+                          >
+                            <StepIcon className="h-5 w-5" />
+                          </div>
+                          <div className="pb-6 border-b border-[#F2ECE1] last:border-0 last:pb-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                                {step.tag}
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-[10px] font-bold px-2.5 py-0.5 rounded-full",
+                                  step.badgeClass
+                                )}
+                              >
+                                {step.badge}
+                              </span>
+                            </div>
+                            <h4 className="text-base sm:text-lg font-bold text-[#123524]">
+                              {step.title}
+                            </h4>
+                            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mt-1">
+                              {step.body}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* 7. COMPACT CRYPTOGRAPHIC TRUST SEAL CARD */}
+                <section className="rounded-3xl bg-[#123524] text-[#FAF7F0] p-6 sm:p-7 shadow-md">
+                  <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-white/10">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                        Browser WebCrypto SHA-256 &amp; 2-Tier Merkle Seal
+                      </p>
+                      <h3 className="text-lg sm:text-xl font-bold text-white mt-0.5">
+                        Block #{blockIndex}/30 •{" "}
+                        {isVerified ? "Tamper-Free Verification Passed" : "Review Proof"}
+                      </h3>
+                      <p className="text-xs text-emerald-100/80 mt-1 max-w-xl">
+                        Every leaf digest, batch Merkle root, and 30-hive 2026 season root was recomputed directly in your browser using SHA-256
+                        {verification ? ` in ${verification.duration_ms} ms.` : "."}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setActiveTab("crypto-proof")}
+                        className="rounded-full bg-white text-[#123524] hover:bg-amber-50 font-bold"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        Inspect Full Proof
+                      </Button>
+                      {proofBundle && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => downloadProofJson(proofBundle, verification)}
+                          className="rounded-full bg-white/10 hover:bg-white/20 text-white border-white/20"
+                        >
+                          <FileJson className="h-3.5 w-3.5" />
+                          Proof JSON
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {proofBundle && (
+                    <div className="grid sm:grid-cols-2 gap-3 mt-4">
+                      <div className="rounded-2xl bg-[#0C261A] border border-white/10 px-4 py-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                            Block SHA-256 Hash
+                          </p>
+                          <p className="font-mono text-xs text-white truncate mt-0.5">
+                            {shortHex(proofBundle.block.block_hash, 14, 10)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            handleCopyText("seal-block", proofBundle.block.block_hash)
+                          }
+                          aria-label="Copy block SHA-256 hash"
+                          className="h-8 w-8 text-emerald-200 hover:bg-white/10 shrink-0"
+                        >
+                          {copiedKey === "seal-block" ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </div>
+
+                      <div className="rounded-2xl bg-[#0C261A] border border-white/10 px-4 py-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                            2026 Season Merkle Root (60.0 kg)
+                          </p>
+                          <p className="font-mono text-xs text-white truncate mt-0.5">
+                            {shortHex(
+                              proofBundle.season_commitment.season_merkle_root,
+                              14,
+                              10
+                            )}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            handleCopyText(
+                              "seal-root",
+                              proofBundle.season_commitment.season_merkle_root
+                            )
+                          }
+                          aria-label="Copy 2026 season Merkle root"
+                          className="h-8 w-8 text-emerald-200 hover:bg-white/10 shrink-0"
+                        >
+                          {copiedKey === "seal-root" ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* 8. BOTTOM ACTION FOOTER */}
+                <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={handleDownloadPdf}
+                    disabled={!pdfBlobUrl || pdfLoading}
+                    className="w-full sm:flex-1 rounded-full bg-[#B87314] hover:bg-[#9B5F0E] text-white font-bold shadow-md"
+                  >
+                    {pdfLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileDown className="h-4 w-4" />
+                    )}
+                    {pdfLoading
+                      ? "Preparing 5-Page PDF..."
+                      : `Download Full 5-Page PDF (${traceData.batch_code})`}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    onClick={() => setActiveTab("ledger-2026")}
+                    className="w-full sm:w-auto rounded-full border-[#D6CEBF] bg-white text-[#123524] font-semibold"
+                  >
+                    <Table2 className="h-4 w-4" />
+                    View 2026 60 kg Ledger
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="ghost"
+                    onClick={() => onOpenChange(false)}
+                    className="w-full sm:w-auto rounded-full text-neutral-600"
+                  >
+                    Close
+                  </Button>
+                </div>
               </div>
             </div>
           )}
 
-          {/* TAB 2: INDIVIDUAL HIVE DATA (ALL 6 CATEGORIES) */}
+          {/* ════════════════════════════════════════════════════════════════
+              TAB 2: INDIVIDUAL HIVE DATA (ALL 6 CATEGORIES)
+             ════════════════════════════════════════════════════════════════ */}
           {activeTab === "hive-data" && categories && (
-            <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
+            <div className="p-5 sm:p-8 space-y-6 max-w-4xl mx-auto">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#B87314]">
@@ -686,8 +1306,10 @@ const HoneyTracePDFPreviewModal = ({
                     Verified manual apiary records, Open-Meteo weather, live telemetry when synced, and browser-checked cryptographic proofs.
                   </p>
                 </div>
-                <Badge className="bg-[#123524] text-[#FAF7F0]">
-                  {categories.telemetryLive ? "Live Telemetry Active" : "Verified Apiary Baseline"}
+                <Badge className="bg-[#123524] text-[#FAF7F0] rounded-full">
+                  {categories.telemetryLive
+                    ? "Live Telemetry Active"
+                    : "Verified Apiary Baseline"}
                 </Badge>
               </div>
 
@@ -723,12 +1345,15 @@ const HoneyTracePDFPreviewModal = ({
                             key={`${card.id}-${metric.label}`}
                             className="flex justify-between gap-3 py-1 border-b border-neutral-100 last:border-0"
                           >
-                            <span className="text-neutral-500 font-semibold">{metric.label}</span>
+                            <span className="text-neutral-500 font-semibold">
+                              {metric.label}
+                            </span>
                             <span
                               className={cn(
                                 "text-right font-bold text-neutral-900",
-                                /hash|root|gps|code|timestamp/i.test(metric.label) &&
-                                  "font-mono text-[11px]"
+                                /hash|root|gps|code|timestamp/i.test(
+                                  metric.label
+                                ) && "font-mono text-[11px]"
                               )}
                             >
                               {metric.value}
@@ -745,15 +1370,15 @@ const HoneyTracePDFPreviewModal = ({
                 ))}
               </div>
 
-              {/* Mandatory COLOSS Tier 1 vs Tier 2 Disclosure & Field Record Basis */}
-              <div className="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 text-xs text-neutral-800 space-y-2">
+              <div className="rounded-2xl bg-amber-50/75 border border-amber-200 p-4 text-xs text-neutral-800 space-y-1.5">
                 <p className="font-semibold text-[#123524]">
                   {PROVENANCE_EDITORIAL_COPY.colossTierDisclosure}
                 </p>
-                <p className="text-neutral-600">{PROVENANCE_EDITORIAL_COPY.telemetryBasisNote}</p>
+                <p className="text-neutral-600">
+                  {PROVENANCE_EDITORIAL_COPY.telemetryBasisNote}
+                </p>
               </div>
 
-              {/* Live Dashboard Detail Panel */}
               <BatchDashboardDataPanel
                 traceData={traceData}
                 dashboardData={dashboardData}
@@ -762,9 +1387,11 @@ const HoneyTracePDFPreviewModal = ({
             </div>
           )}
 
-          {/* TAB 3: 2026 60 KG SEASON LEDGER (30 HIVES) */}
+          {/* ════════════════════════════════════════════════════════════════
+              TAB 3: 2026 60 KG SEASON LEDGER (30 HIVES)
+             ════════════════════════════════════════════════════════════════ */}
           {activeTab === "ledger-2026" && (
-            <div className="p-4 sm:p-6 space-y-5 max-w-5xl mx-auto">
+            <div className="p-5 sm:p-8 space-y-5 max-w-4xl mx-auto">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#B87314]">
@@ -774,7 +1401,7 @@ const HoneyTracePDFPreviewModal = ({
                     2026 Certified Harvest Ledger — 60.0 kg (30 Hives)
                   </h3>
                   <p className="text-xs text-neutral-600 mt-0.5">
-                    Click any hive row to immediately verify its cryptographic proof and open its 5-page provenance PDF.
+                    Click any hive row to immediately verify its SHA-256 proof and load its report.
                   </p>
                 </div>
 
@@ -784,32 +1411,41 @@ const HoneyTracePDFPreviewModal = ({
                     value={ledgerFilter}
                     onChange={(e) => setLedgerFilter(e.target.value)}
                     placeholder="Filter KIB-020, hub, date..."
-                    className="pl-9 h-9 bg-white border-[#D6CEBF] text-xs"
+                    className="pl-9 h-9 bg-white border-[#D6CEBF] text-xs rounded-full"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl bg-white border border-[#E5DFD3] p-3.5">
-                  <p className="text-[11px] font-bold uppercase text-neutral-500">Total Harvested</p>
+                <div className="rounded-2xl bg-white border border-[#E5DFD3] p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-neutral-500">
+                    Total Harvested
+                  </p>
                   <p className="text-lg font-bold text-[#123524]">
                     {SEASON_2026_60KG_SUMMARY.totalHarvestedKg.toFixed(1)} kg
                   </p>
                 </div>
-                <div className="rounded-xl bg-white border border-[#E5DFD3] p-3.5">
-                  <p className="text-[11px] font-bold uppercase text-neutral-500">50/50 Bee Reserve</p>
+                <div className="rounded-2xl bg-white border border-[#E5DFD3] p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-neutral-500">
+                    50/50 Bee Reserve
+                  </p>
                   <p className="text-lg font-bold text-[#123524]">
                     {SEASON_2026_60KG_SUMMARY.totalLeftForBeesKg.toFixed(1)} kg
                   </p>
                 </div>
-                <div className="rounded-xl bg-white border border-[#E5DFD3] p-3.5">
-                  <p className="text-[11px] font-bold uppercase text-neutral-500">Verified Hives</p>
+                <div className="rounded-2xl bg-white border border-[#E5DFD3] p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-neutral-500">
+                    Verified Hives
+                  </p>
                   <p className="text-lg font-bold text-[#123524]">
-                    30 ({SEASON_2026_60KG_SUMMARY.hiveCodeStart}–{SEASON_2026_60KG_SUMMARY.hiveCodeEnd})
+                    30 ({SEASON_2026_60KG_SUMMARY.hiveCodeStart}–
+                    {SEASON_2026_60KG_SUMMARY.hiveCodeEnd})
                   </p>
                 </div>
-                <div className="rounded-xl bg-white border border-[#E5DFD3] p-3.5">
-                  <p className="text-[11px] font-bold uppercase text-neutral-500">Avg Moisture</p>
+                <div className="rounded-2xl bg-white border border-[#E5DFD3] p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-neutral-500">
+                    Avg Moisture
+                  </p>
                   <p className="text-lg font-bold text-[#123524]">
                     {SEASON_2026_60KG_SUMMARY.avgMoisturePct.toFixed(1)}% (Grade A)
                   </p>
@@ -828,7 +1464,9 @@ const HoneyTracePDFPreviewModal = ({
                         <th className="py-2.5 px-3 font-bold">Yield / Bees</th>
                         <th className="py-2.5 px-3 font-bold">Moisture</th>
                         <th className="py-2.5 px-3 font-bold">Distribution Hub</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Block Hash</th>
+                        <th className="py-2.5 px-3 font-bold text-right">
+                          Block Hash
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -837,7 +1475,9 @@ const HoneyTracePDFPreviewModal = ({
                           row.retail_batch_code.toUpperCase() ===
                             traceData.batch_code.toUpperCase() ||
                           row.hive_code.toUpperCase() === hiveCode.toUpperCase();
-                        const rowHash = ledgerHashMap.get(row.retail_batch_code.toUpperCase());
+                        const rowHash = ledgerHashMap.get(
+                          row.retail_batch_code.toUpperCase()
+                        );
 
                         return (
                           <tr
@@ -845,7 +1485,8 @@ const HoneyTracePDFPreviewModal = ({
                             onClick={() => onSelectBatch?.(row.retail_batch_code)}
                             className={cn(
                               "border-t border-[#F0EAE0] transition-colors",
-                              onSelectBatch && "cursor-pointer hover:bg-emerald-50/70",
+                              onSelectBatch &&
+                                "cursor-pointer hover:bg-emerald-50/70",
                               isCurrent && "bg-amber-50 font-semibold"
                             )}
                           >
@@ -860,18 +1501,28 @@ const HoneyTracePDFPreviewModal = ({
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 px-3 font-bold text-neutral-800">{row.hive_code}</td>
-                            <td className="py-2 px-3 font-mono text-neutral-700">{row.harvest_date}</td>
-                            <td className="py-2 px-3 text-neutral-800">
-                              <strong className="text-[#123524]">{row.quantity_kg.toFixed(1)} kg</strong> /{" "}
-                              {row.left_for_bees_kg.toFixed(1)} kg
+                            <td className="py-2 px-3 font-bold text-neutral-800">
+                              {row.hive_code}
                             </td>
-                            <td className="py-2 px-3 text-neutral-700">{row.moisture_pct.toFixed(1)}%</td>
-                            <td className="py-2 px-3 text-neutral-600 max-w-[200px] truncate">
+                            <td className="py-2 px-3 font-mono text-neutral-700">
+                              {row.harvest_date}
+                            </td>
+                            <td className="py-2 px-3 text-neutral-800">
+                              <strong className="text-[#123524]">
+                                {row.quantity_kg.toFixed(1)} kg
+                              </strong>{" "}
+                              / {row.left_for_bees_kg.toFixed(1)} kg
+                            </td>
+                            <td className="py-2 px-3 text-neutral-700">
+                              {row.moisture_pct.toFixed(1)}%
+                            </td>
+                            <td className="py-2 px-3 text-neutral-600 max-w-[190px] truncate">
                               {row.distribution_destination}
                             </td>
                             <td className="py-2 px-3 font-mono text-[11px] text-right text-neutral-600">
-                              {rowHash ? shortHex(rowHash, 7, 5) : row.traceability_code}
+                              {rowHash
+                                ? shortHex(rowHash, 7, 5)
+                                : row.traceability_code}
                             </td>
                           </tr>
                         );
@@ -886,7 +1537,9 @@ const HoneyTracePDFPreviewModal = ({
                         <td className="py-2.5 px-3">60.0 kg / 60.0 kg</td>
                         <td className="py-2.5 px-3">16.8% Avg</td>
                         <td className="py-2.5 px-3">6 Distribution Hubs</td>
-                        <td className="py-2.5 px-3 text-right">Merkle Root Verified</td>
+                        <td className="py-2.5 px-3 text-right">
+                          Merkle Root Verified
+                        </td>
                       </tr>
                     </tfoot>
                   </table>
@@ -895,10 +1548,12 @@ const HoneyTracePDFPreviewModal = ({
             </div>
           )}
 
-          {/* TAB 4: CRYPTOGRAPHIC PROOF & WEBCRYPTO AUDIT */}
+          {/* ════════════════════════════════════════════════════════════════
+              TAB 4: CRYPTOGRAPHIC PROOF & WEBCRYPTO AUDIT
+             ════════════════════════════════════════════════════════════════ */}
           {activeTab === "crypto-proof" && (
-            <div className="p-4 sm:p-6 space-y-5 max-w-5xl mx-auto">
-              <div className="rounded-2xl bg-[#123524] text-[#FAF7F0] p-5 sm:p-6 shadow-md">
+            <div className="p-5 sm:p-8 space-y-5 max-w-4xl mx-auto">
+              <div className="rounded-3xl bg-[#123524] text-[#FAF7F0] p-5 sm:p-6 shadow-md">
                 <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -917,27 +1572,49 @@ const HoneyTracePDFPreviewModal = ({
                       size="sm"
                       onClick={handleReVerify}
                       disabled={reVerifying || !proofBundle}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+                      className="rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
                     >
-                      <RefreshCw className={cn("h-3.5 w-3.5", reVerifying && "animate-spin")} />
+                      <RefreshCw
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          reVerifying && "animate-spin"
+                        )}
+                      />
                       Re-Verify in Browser
                     </Button>
                     {proofBundle && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => downloadProofJson(proofBundle, verification)}
-                        className="bg-white/10 hover:bg-white/20 text-white border-white/20"
-                      >
-                        <FileJson className="h-3.5 w-3.5" />
-                        Download Proof JSON
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleCopyProofJson}
+                          className="rounded-full bg-white/10 hover:bg-white/20 text-white border-white/20"
+                        >
+                          {copiedKey === "proof-json" ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          {copiedKey === "proof-json" ? "Copied" : "Copy JSON"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            downloadProofJson(proofBundle, verification)
+                          }
+                          className="rounded-full bg-white/10 hover:bg-white/20 text-white border-white/20"
+                        >
+                          <FileJson className="h-3.5 w-3.5" />
+                          Download JSON
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
 
-                {/* Live WebCrypto Check Matrix */}
                 {verification && (
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 mb-5">
                     {[
@@ -982,20 +1659,29 @@ const HoneyTracePDFPreviewModal = ({
                   </div>
                 )}
 
-                {/* Full 64-Hex Digests */}
                 {proofBundle && (
                   <div className="space-y-2.5">
                     {[
-                      { key: "block", label: "Batch Block SHA-256 Hash", val: proofBundle.block.block_hash },
-                      { key: "prev", label: "Previous Block Hash", val: proofBundle.block.previous_hash },
+                      {
+                        key: "block",
+                        label: "Batch Block SHA-256 Hash",
+                        val: proofBundle.block.block_hash,
+                      },
+                      {
+                        key: "prev",
+                        label: "Previous Block Hash",
+                        val: proofBundle.block.previous_hash,
+                      },
                       {
                         key: "batch-root",
-                        label: "Tier 1 — Per-Batch Hive Data Merkle Root (6 Leaves)",
+                        label:
+                          "Tier 1 — Per-Batch Hive Data Merkle Root (6 Leaves)",
                         val: proofBundle.block.batch_merkle_root,
                       },
                       {
                         key: "season-root",
-                        label: "Tier 2 — 2026 60.0 kg Season Merkle Root (30 Hives)",
+                        label:
+                          "Tier 2 — 2026 60.0 kg Season Merkle Root (30 Hives)",
                         val: proofBundle.season_commitment.season_merkle_root,
                       },
                     ].map((item) => (
@@ -1007,7 +1693,9 @@ const HoneyTracePDFPreviewModal = ({
                           <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                             {item.label}
                           </p>
-                          <p className="font-mono text-xs text-white break-all mt-0.5">{item.val}</p>
+                          <p className="font-mono text-xs text-white break-all mt-0.5">
+                            {item.val}
+                          </p>
                         </div>
                         <Button
                           type="button"
@@ -1029,7 +1717,6 @@ const HoneyTracePDFPreviewModal = ({
                 )}
               </div>
 
-              {/* 6 Canonical Leaves & 5-Step Merkle Inclusion Path */}
               {proofBundle && (
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="rounded-2xl bg-white border border-[#E5DFD3] p-5">
@@ -1038,9 +1725,10 @@ const HoneyTracePDFPreviewModal = ({
                     </h4>
                     <div className="space-y-2.5">
                       {proofBundle.leaves.map((leaf) => {
-                        const leafStatus = verification?.checks.leaf_results.find(
-                          (r) => r.key === leaf.key
-                        );
+                        const leafStatus =
+                          verification?.checks.leaf_results.find(
+                            (r) => r.key === leaf.key
+                          );
                         return (
                           <div
                             key={leaf.key}
@@ -1054,7 +1742,9 @@ const HoneyTracePDFPreviewModal = ({
                                 variant="outline"
                                 className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-800"
                               >
-                                {leafStatus?.valid !== false ? "SHA-256 Match" : "Mismatch"}
+                                {leafStatus?.valid !== false
+                                  ? "SHA-256 Match"
+                                  : "Mismatch"}
                               </Badge>
                             </div>
                             <p className="font-mono text-[11px] text-neutral-700 break-all">
@@ -1072,59 +1762,161 @@ const HoneyTracePDFPreviewModal = ({
                         {proofSteps}-Step 2026 Season Merkle Inclusion Proof
                       </h4>
                       <div className="space-y-2">
-                        {proofBundle.season_commitment.merkle_proof.map((step, i) => (
-                          <div
-                            key={`step-${i}`}
-                            className="rounded-xl bg-[#FAF7F0] border border-[#E5DFD3] p-2.5 text-xs"
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-bold text-[#123524]">Step {i + 1}</span>
-                              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
-                                Sibling: {step.position}
-                              </span>
+                        {proofBundle.season_commitment.merkle_proof.map(
+                          (step, i) => (
+                            <div
+                              key={`step-${i}`}
+                              className="rounded-xl bg-[#FAF7F0] border border-[#E5DFD3] p-2.5 text-xs"
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="font-bold text-[#123524]">
+                                  Step {i + 1}
+                                </span>
+                                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
+                                  Sibling: {step.position}
+                                </span>
+                              </div>
+                              <p className="font-mono text-[11px] text-neutral-700 break-all">
+                                {step.hash}
+                              </p>
                             </div>
-                            <p className="font-mono text-[11px] text-neutral-700 break-all">
-                              {step.hash}
-                            </p>
-                          </div>
-                        ))}
+                          )
+                        )}
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-white border border-[#E5DFD3] p-5 flex items-center gap-4">
-                      {qrDataUrl && (
-                        <img
-                          src={qrDataUrl}
-                          alt={`Verification QR for ${traceData.batch_code}`}
-                          className="h-24 w-24 rounded-xl border border-[#E5DFD3] shrink-0"
-                        />
-                      )}
-                      <div className="min-w-0 text-xs space-y-1.5">
-                        <p className="font-bold text-[#123524]">Scannable Jar Verification URL</p>
-                        <p className="font-mono text-[11px] text-neutral-600 break-all">
-                          {proofBundle.qr_verify_url}
-                        </p>
-                        <p className="text-[11px] text-neutral-500">
-                          Anchor Status: <strong>{proofBundle.anchor.status}</strong> (zero simulated on-chain tx hashes)
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Attribution Summary */}
                     <div className="rounded-2xl bg-emerald-50/60 border border-emerald-200 p-4 text-[11px] text-neutral-700 space-y-1">
-                      <p className="font-bold text-[#123524]">Platform &amp; Partner Attribution</p>
+                      <p className="font-bold text-[#123524]">
+                        Platform &amp; Partner Attribution
+                      </p>
                       <p>
                         <strong>BeeYield-Owned:</strong>{" "}
-                        {TECHNOLOGY_ATTRIBUTION.beeyieldOwned.map((i) => i.name).join(" • ")}
+                        {TECHNOLOGY_ATTRIBUTION.beeyieldOwned
+                          .map((i) => i.name)
+                          .join(" • ")}
                       </p>
                       <p>
                         <strong>Hardware Partners:</strong>{" "}
-                        {TECHNOLOGY_ATTRIBUTION.hardwarePartners.map((i) => `${i.name} (${i.role})`).join(" • ")}
+                        {TECHNOLOGY_ATTRIBUTION.hardwarePartners
+                          .map((i) => `${i.name} (${i.role})`)
+                          .join(" • ")}
                       </p>
                     </div>
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ════════════════════════════════════════════════════════════════
+              TAB 5 (OPTIONAL): PRINTABLE 5-PAGE PDF PREVIEW
+             ════════════════════════════════════════════════════════════════ */}
+          {activeTab === "pdf" && (
+            <div className="h-full flex flex-col p-4 sm:p-6 max-w-5xl mx-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs">
+                <div className="flex items-center gap-2 text-neutral-700 font-medium">
+                  <FileText className="h-4 w-4 text-[#123524]" />
+                  <span>
+                    Printable 5-Page Provenance Certificate for{" "}
+                    <strong className="font-mono text-[#123524]">
+                      {traceData.batch_code}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {pdfBlobUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleOpenPdfTab}
+                      className="rounded-full h-8 text-xs border-[#D6CEBF] text-[#123524]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Open in New Tab
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleDownloadPdf}
+                    disabled={!pdfBlobUrl || pdfLoading}
+                    className="rounded-full h-8 text-xs bg-[#B87314] hover:bg-[#9B5F0E] text-white font-bold"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    Download PDF
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-[480px]">
+                {pdfError ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl border border-[#E5DFD3]">
+                    <AlertTriangle className="h-10 w-10 text-amber-600 mb-3" />
+                    <h3 className="text-lg font-bold text-neutral-900 mb-1">
+                      Could not compile PDF preview
+                    </h3>
+                    <p className="text-sm text-neutral-600 max-w-md mb-4">
+                      {pdfError}
+                    </p>
+                    <Button
+                      type="button"
+                      onClick={() => setRenderAttempt((n) => n + 1)}
+                      className="rounded-full bg-[#123524] hover:bg-[#1E4D36] text-white"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Retry PDF Generation
+                    </Button>
+                  </div>
+                ) : pdfLoading || !pdfBlobUrl || dashboardLoading ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl border border-[#E5DFD3]">
+                    <Loader2 className="h-8 w-8 animate-spin text-[#123524] mb-3" />
+                    <p className="text-base font-bold text-[#123524]">
+                      Rendering 5-Page Printable PDF
+                    </p>
+                    <p className="text-xs text-neutral-500 mt-1 max-w-sm">
+                      Embedding your SHA-256 proofs, scannable QR seal, 6 hive categories, and the 2026 60.0 kg ledger...
+                    </p>
+                  </div>
+                ) : isMobileFallback ? (
+                  <div className="max-w-lg mx-auto bg-white rounded-2xl border border-[#E5DFD3] p-6 space-y-4 text-center">
+                    <Globe className="h-9 w-9 text-[#123524] mx-auto" />
+                    <h4 className="text-lg font-bold text-[#123524]">
+                      Your 5-Page PDF Is Ready
+                    </h4>
+                    <p className="text-xs text-neutral-600">
+                      Mobile browsers view multi-page PDFs best directly in the native reader. Tap below to download or open all 5 pages.
+                    </p>
+                    <div className="flex flex-col gap-2.5">
+                      <Button
+                        type="button"
+                        size="lg"
+                        onClick={handleDownloadPdf}
+                        className="w-full rounded-full bg-[#B87314] hover:bg-[#9B5F0E] text-white font-bold"
+                      >
+                        <FileDown className="h-4 w-4" />
+                        Download 5-Page PDF Certificate
+                      </Button>
+                      <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        onClick={handleOpenPdfTab}
+                        className="w-full rounded-full border-[#123524] text-[#123524]"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Open PDF in Browser
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <iframe
+                    title={`HoneyTrace 5-Page Provenance Certificate PDF for ${traceData.batch_code}`}
+                    src={`${pdfBlobUrl}#toolbar=1&navpanes=0&view=FitH`}
+                    className="w-full h-full min-h-[540px] rounded-2xl border border-[#D6CEBF] bg-white shadow-inner"
+                  />
+                )}
+              </div>
             </div>
           )}
         </div>

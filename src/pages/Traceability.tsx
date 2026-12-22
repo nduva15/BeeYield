@@ -815,10 +815,10 @@ const Traceability = () => {
                 <Button
                   type="button"
                   onClick={() => setIsModalOpen(true)}
-                  className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md"
+                  className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md rounded-full"
                 >
                   <FileText className="h-4 w-4" />
-                  Open 5-Page PDF Preview &amp; Proof
+                  Open HoneyTrace Report
                 </Button>
               </div>
             )}

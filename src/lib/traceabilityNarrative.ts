@@ -37,8 +37,8 @@ export const sanitizePdfText = (value: unknown): string => {
   }
 
   // Strip surrogate-pair emojis and any remaining non-WinAnsi characters
-  // Preserve printable ASCII (\x20-\x7E), newline/tab, and degree symbol (\u00B0)
-  s = s.replace(/[^\x09\x0A\x20-\x7E\u00B0]/g, "");
+  // Preserve printable ASCII (0x20-0x7E), newline/tab, and degree symbol (\u00B0)
+  s = s.replace(/[^\t\n -~\u00B0]/g, "");
   return s.replace(/[ \t]{2,}/g, " ").trim();
 };
 
