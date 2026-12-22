@@ -533,7 +533,7 @@ const Diseases = () => {
         <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
             <SEO
                 title="Bee Disease Monitoring AI & Varroa Detection"
-                description="Bee disease monitoring AI by BeeYield: detect Varroa, Foulbrood, Chalkbrood & Nosema early with BeeVision v3.0, BeeSound acoustics, VitalSensor & organic IPM."
+                description="BeeYield, your partner in pollination: bee disease monitoring AI detecting Varroa, Foulbrood & Nosema early with BeeVision, BeeSound & VitalSensors."
                 keywords="bee disease monitoring AI, AI bee health detection, BeeVision v3.0, BeeSound acoustics, Varroa mite AI detection Kenya, organic bee disease prevention, FrameSense v2, Apisense VitalSensor, foulbrood treatment, chalkbrood Nosema hive air, BeeHealthAI, protecting honey bees Africa, BeeYield"
                 url="/diseases"
                 modifiedTime="2026-12-21"
@@ -849,7 +849,7 @@ const Diseases = () => {
                                 className="bg-white p-10 rounded-2xl border border-neutral-200/80 shadow-sm text-center flex flex-col"
                             >
                                 <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-3">{stat.region}</span>
-                                <h3 className="text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-amber-600 to-amber-800 mb-4 tracking-tight">{stat.figure}</h3>
+                                <p className="text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-amber-600 to-amber-800 mb-4 tracking-tight">{stat.figure}</p>
                                 <p className="text-neutral-600 text-sm leading-relaxed mb-4 flex-1">{stat.label}</p>
                                 <p className="text-xs text-neutral-500 font-medium">Source: {stat.source}</p>
                             </motion.div>
@@ -1497,14 +1497,14 @@ const Diseases = () => {
                         <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-10 border-t md:border-t-0 md:border-l border-neutral-200 pt-10 md:pt-0 md:pl-12">
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>
-                                <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Disease recognition in laboratory validation</h4>
+                                <p className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</p>
+                                <h3 className="text-lg font-bold text-neutral-900 mb-2">Disease recognition in laboratory validation</h3>
                                 <p className="text-neutral-600 text-sm leading-relaxed">Early Tier 1 screening of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records.</p>
                             </div>
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Lab Validation · Up to</span>
-                                <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Spread prediction in laboratory validation</h4>
+                                <p className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</p>
+                                <h3 className="text-lg font-bold text-neutral-900 mb-2">Spread prediction in laboratory validation</h3>
                                 <p className="text-neutral-600 text-sm leading-relaxed">Proactive risk forecasting helps field teams prioritize COLOSS 300-bee washes and physical brood checks before a threat spreads across the apiary.</p>
                             </div>
                         </div>
@@ -2014,8 +2014,8 @@ const Diseases = () => {
                                         />
                                     ) : (
                                         <>
-                                            <h3 className="text-2xl font-bold text-neutral-900 tracking-tight mb-2">Contact Us</h3>
-                                            <p className="text-sm text-neutral-600 font-normal mb-6">Interested in disease detection or the 2026 research program? Get in touch.</p>
+                                            <h2 className="text-2xl font-bold text-neutral-900 tracking-tight mb-2">Contact Us</h2>
+                                            <p className="text-sm text-neutral-600 font-normal mb-6">Interested in bee disease monitoring AI or the 2026 research program? Get in touch.</p>
                                             <form onSubmit={handleSubmit} className="space-y-4">
                                                 <div className="grid md:grid-cols-2 gap-4">
                                                     <div className="space-y-1.5">

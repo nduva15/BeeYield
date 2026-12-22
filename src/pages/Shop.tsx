@@ -829,7 +829,7 @@ const Shop = () => {
     <BeeYieldPageShell className="bg-background overflow-x-clip">
       <SEO
         title="Traceable Kenyan Honey Shop"
-        description="Shop pure raw Kenyan honey with HoneyTrace QR traceability, <18% moisture, and 50/50 ethical harvest—plus IoT hive sensors and Bee Academy guides."
+        description="Shop BeeYield, your partner in pollination: traceable honey benefits, QR-verified Kenyan honey traceability, <18% moisture raw honey & IoT sensors."
         keywords="Kenyan honey traceability, traceable honey benefits, buy pure raw Kenyan honey, HoneyTrace QR, KEBS KS EAS 36:2020 honey, Kibwezi raw honey, shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
         modifiedTime="2026-12-21"
@@ -854,10 +854,11 @@ const Shop = () => {
               data-aeo-summary="true"
               className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed"
             >
-              100% pure raw Kenyan honey from Kibwezi and Makueni County—cold-extracted below 35 °C,
-              moisture verified under 18% (16.8% 2026 avg), harvested under our 50/50 bee-first rule
-              with HoneyTrace QR verification and M-Pesa or card checkout—plus precision sensors and
-              Bee Academy resources.
+              Discover the real <strong>traceable honey benefits</strong> of 100% pure raw Kenyan
+              honey from Kibwezi and Makueni County—backed by jar-level{" "}
+              <strong>Kenyan honey traceability</strong> (HoneyTrace QR), cold-extraction below
+              35 °C, moisture verified under 18% (16.8% 2026 avg), our 50/50 bee-first rule, and
+              M-Pesa or card checkout—plus precision hive sensors and Bee Academy resources.
             </p>
           </div>
 
@@ -1396,16 +1397,18 @@ const Shop = () => {
                 HoneyTrace QR · 843.0 kg Across 423 Verified Batches
               </Badge>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-                Kenyan Honey Traceability &amp;{" "}
-                <span className="text-beeyield-green">Purity Guarantee</span>
+                Traceable Honey Benefits &amp;{" "}
+                <span className="text-beeyield-green">Kenyan Honey Traceability</span>
               </h2>
               <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
                 Unverified bulk honey is vulnerable to undisclosed syrup blending and heat damage.
-                BeeYield solves adulteration with <strong>HoneyTrace QR</strong>: scan any jar to
-                inspect its exact Kibwezi apiary origin, botanical floral source, harvest date,
-                refractometer moisture below 18% (2026 average 16.8% vs. KEBS KS EAS 36:2020 &amp;
-                Codex CXS 12-1981 &le;20.0%), cold-extraction below 35 °C, and 50/50 bee-first
-                reserve across 843.0 kg and 423 verified batches (2020–2026).
+                The core <strong>traceable honey benefits</strong> of BeeYield&apos;s{" "}
+                <strong>HoneyTrace QR</strong> ledger are transparent proof for buyers and fairer
+                prices for beekeepers: scan any jar to inspect its exact Kibwezi apiary origin,
+                botanical floral source, harvest date, refractometer moisture below 18% (2026
+                average 16.8% vs. KEBS KS EAS 36:2020 &amp; Codex CXS 12-1981 &le;20.0%),
+                cold-extraction below 35 °C, and 50/50 bee-first reserve across 843.0 kg and 423
+                verified batches (2020–2026).
               </p>
             </div>
             <Button

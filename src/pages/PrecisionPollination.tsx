@@ -149,7 +149,7 @@ const PrecisionPollination = () => {
     <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
       <SEO
         title="Precision Pollination Services Kenya"
-        description="Commercial precision pollination services in Kenya: verified frames per acre, 24/7 in-hive sensors, and mid-bloom swaps for 9–18% observed yield lifts."
+        description="Commercial precision pollination services in Kenya: verified frames per acre, 24/7 in-hive sensors, and mid-bloom swaps for 9-18% observed yield lifts."
         keywords="precision pollination services Kenya, precision pollination benefits, frames per acre model Kenya, commercial pollination services Kenya, hives per acre, in-hive sensors, Apisense VitalSensor, BeeYield"
         url="/precision-pollination"
         modifiedTime="2026-12-21"
@@ -199,7 +199,7 @@ const PrecisionPollination = () => {
               Precision <span className="text-beeyield-green">Pollination</span>
             </motion.h1>
             <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-base sm:text-lg md:text-xl text-neutral-700 font-normal leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto">
-              As your partner in pollination, we make sure you pay for active, healthy bees rather than empty wooden boxes. We grade live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
+              As your partner in pollination, BeeYield delivers commercial <strong>precision pollination services in Kenya</strong> where you pay for active, healthy bees rather than empty wooden boxes. We grade live frames per acre and monitor every colony 24/7 with in-hive IoT sensors so your flowers are pollinated on time.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
               <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
@@ -221,7 +221,10 @@ const PrecisionPollination = () => {
               What is precision pollination?
             </h2>
             <p data-aeo-summary="true" className="text-neutral-700 leading-relaxed text-sm sm:text-base md:text-lg">
-              Precision pollination is a data-driven agricultural service that grades honeybee colonies by active frames of bees and brood rather than wooden box count. Using in-hive IoT sensors, GPS tracking, and bloom-timed deployment, growers receive verified foraging strength, early stress detection, and post-bloom yield reporting for stronger fruit set and higher harvests.
+              Precision pollination is one of the highest-ROI farm yield improvement strategies for Kenyan orchards and seed growers: it grades honeybee colonies by active frames of bees and brood rather than wooden box count. Using in-hive IoT sensors, GPS tracking, and bloom-timed deployment across Kibwezi, Makueni, and major Kenyan agricultural counties, growers receive verified foraging strength, early stress detection, and post-bloom yield reporting for stronger fruit set and 9–18% observed yield lifts.{" "}
+              <Link to="/blogs/how-precision-pollination-boosts-farm-yields" className="font-semibold text-beeyield-green hover:underline">
+                Read how precision pollination boosts farm yields &rarr;
+              </Link>
             </p>
           </div>
 
@@ -751,3 +754,4 @@ const PrecisionPollination = () => {
 };
 
 export default PrecisionPollination;
+  
