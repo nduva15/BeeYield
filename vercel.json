@@ -56,6 +56,11 @@
       "source": "/learn",
       "destination": "/blogs",
       "permanent": true
+    },
+    {
+      "source": "/pollination-solutions",
+      "destination": "/partners",
+      "statusCode": 301
     }
   ],
   "rewrites": [
@@ -72,7 +77,7 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|pollination-solutions|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|whatsapp|technology|tools|privacy|terms)",
+      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|whatsapp|technology|tools|privacy|terms)",
       "destination": "/index.html"
     },
     {

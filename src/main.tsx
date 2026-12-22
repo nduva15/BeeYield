@@ -201,7 +201,35 @@ const ROUTE_TITLES: Record<string, string> = {
     '/my-account': 'My Account | BeeYield',
     '/shop-dashboard': 'My Account | BeeYield',
     '/buyer-dashboard': 'My Account | BeeYield',
+    '/account-settings': 'Account Settings | BeeYield',
+    '/update-password': 'Update Password | BeeYield',
+    '/oauth/consent': 'Authorize Access | BeeYield',
     '/whatsapp': 'Ceba AI on WhatsApp | BeeYield',
+};
+
+const ROUTE_DESCRIPTIONS: Record<string, string> = {
+    '/beeyield-login': 'Sign in to your BeeYield Dashboard to monitor apiaries, in-hive IoT telemetry, BeeVision & BeeSound AI checks, harvests, and Ceba AI.',
+    '/beeyield-dashboard': 'Monitor your apiaries, frames-per-acre pollination deployments, 24/7 IoT hive sensors, Bee Health AI checks, and honey harvests in BeeYield Dashboard.',
+    '/beeyield': 'Access your BeeYield precision apiculture workspace for live hive telemetry, pollination planning, and colony health alerts.',
+    '/beeyield-ai': 'Chat with Ceba AI Copilot for plain-language beekeeping, colony health, and precision pollination guidance grounded in live hive telemetry.',
+    '/assistant': 'Open the Ceba AI beekeeping and precision pollination assistant for real-time hive diagnostics and IPM guidance.',
+    '/login': 'Sign in to your BeeYield Shop account to manage pure traceable Kenyan raw honey orders, wishlist items, and delivery updates.',
+    '/signup': 'Create a BeeYield Shop account to order QR-traceable raw Kenyan honey with M-Pesa or card checkout.',
+    '/auth': 'Sign in or create an account to access BeeYield precision pollination tools and the traceable Kenyan honey store.',
+    '/auth/callback': 'Completing secure sign-in to your BeeYield account.',
+    '/auth/verify-email': 'Verify your email address to activate your BeeYield account.',
+    '/verify-email': 'Verify your email address to activate your BeeYield account.',
+    '/ceba': 'BeeYield CEBA administrative operations portal.',
+    '/admin': 'BeeYield administrative operations portal.',
+    '/ceba/login': 'Sign in to the BeeYield CEBA administration portal.',
+    '/admin/login': 'Sign in to the BeeYield administration portal.',
+    '/my-account': 'Track your BeeYield traceable Kenyan honey orders, QR batch receipts, saved addresses, and wishlist.',
+    '/shop-dashboard': 'View order history, download honey invoices, and manage your BeeYield Shop customer account.',
+    '/buyer-dashboard': 'Track purchases, receipts, and traceable honey deliveries in your BeeYield buyer dashboard.',
+    '/account-settings': 'Manage your BeeYield profile, security settings, two-factor authentication, and linked workspace access.',
+    '/update-password': 'Set a new password for your BeeYield account.',
+    '/oauth/consent': 'Review and authorize external application access to your BeeYield account.',
+    '/whatsapp': 'Connect Ceba AI on WhatsApp for 24/7 hive telemetry alerts, comb photo screening, and beekeeping support in English and Kiswahili.',
 };
 
 const AnalyticsTracker = () => {
@@ -216,6 +244,16 @@ const AnalyticsTracker = () => {
             safeSearch = hasMalformedPercentEncoding ? '' : location.search;
             routeTitle = ROUTE_TITLES[location.pathname];
             if (routeTitle) document.title = routeTitle;
+            const routeDesc = ROUTE_DESCRIPTIONS[location.pathname];
+            if (routeDesc && typeof document !== 'undefined') {
+                let metaDesc = document.head.querySelector('meta[name="description"]') as HTMLMetaElement | null;
+                if (!metaDesc) {
+                    metaDesc = document.createElement('meta');
+                    metaDesc.setAttribute('name', 'description');
+                    document.head.appendChild(metaDesc);
+                }
+                metaDesc.setAttribute('content', routeDesc);
+            }
         } catch (e) {
             console.warn('[Analytics] Failed to prepare route metadata:', e);
         }
@@ -295,7 +333,7 @@ root.render(
                                                         <Route path="/verify" element={<Traceability />} />
                                                         <Route path="/verify/:code" element={<Traceability />} />
                                                         <Route path="/precision-pollination" element={<PrecisionPollination />} />
-                                                        <Route path="/pollination-solutions" element={<PollinationSolutions />} />
+                                                        <Route path="/pollination-solutions" element={<Navigate to="/partners" replace />} />
                                                         <Route path="/partners" element={<PollinationSolutions />} />
                                                         <Route path="/in-land-pollination" element={<InLandPollination />} />
                                                         <Route path="/crops-we-pollinate" element={<CropsWePollinate />} />

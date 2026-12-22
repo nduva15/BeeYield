@@ -20,12 +20,12 @@ import { build } from 'esbuild';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 
-// Canonical static routes + HTTP 200 crawler aliases (/verify, /pollination-solutions).
-// 308-redirect paths (/tools, /ourstory, /our-story, /pandamiti, /commitment, /sdg, /learn)
-// are intentionally excluded.
+// Canonical static routes + HTTP 200 crawler alias (/verify).
+// 301/308-redirect paths (/pollination-solutions, /tools, /ourstory, /our-story,
+// /pandamiti, /commitment, /sdg, /learn) are intentionally excluded.
 const STATIC_ROUTES = [
     '/', '/about', '/team', '/careers', '/impact', '/esg', '/technology', '/whatsapp',
-    '/pollination-services', '/precision-pollination', '/partners', '/pollination-solutions',
+    '/pollination-services', '/precision-pollination', '/partners',
     '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
     '/contact', '/traceability', '/verify', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
 ];

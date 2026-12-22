@@ -22,6 +22,7 @@ import DashboardSwahiliTranslator from '@/components/beeyield/DashboardSwahiliTr
 import { NavItem } from '@/components/beeyield/DashboardSidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import SEO from "@/components/SEO";
 import { useSettings } from '@/contexts/SettingsContext';
 import { isSoleAdminEmail } from '@/config/constants';
 import { ShopAccountBeeYieldNotice } from '@/components/auth/ProtectedRoute';
@@ -649,26 +650,39 @@ const BeeYieldDashboard: React.FC = () => {
         }
     };
 
-    if (authLoading || beeyieldAccessLoading) return <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center gap-4 p-0 md:p-0 -m-4 md:-m-6"><img src="/logo.png" alt="Loading..." className="h-16 w-auto animate-pulse" /></BeeYieldPageShell>;
+    const dashboardSeo = (
+        <SEO
+            title="BeeYield Dashboard"
+            description="Monitor your apiaries, frames-per-acre pollination deployments, 24/7 IoT hive sensors, Bee Health AI checks, and honey harvests in BeeYield Dashboard."
+            url="/beeyield-dashboard"
+            noindex
+        />
+    );
+
+    if (authLoading || beeyieldAccessLoading) return <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center gap-4 p-0 md:p-0 -m-4 md:-m-6">{dashboardSeo}<img src="/logo.png" alt="Loading..." className="h-16 w-auto animate-pulse" /></BeeYieldPageShell>;
 
     const isBeeYieldActive = Boolean(beeyieldUser) && (isSoleAdminEmail(beeyieldUser?.email) || beeyieldAccess === true);
 
     if (!isBeeYieldActive) {
         if (beeyieldUser || shopUser) {
             return (
-                <ShopAccountBeeYieldNotice
-                    email={beeyieldUser?.email || shopUser?.email}
-                    accessToken={beeyieldSession?.access_token || shopSession?.access_token}
-                    hasBeeYieldSession={Boolean(beeyieldUser)}
-                    onActivated={async () => {
-                        await refreshBeeYieldAccess();
-                    }}
-                />
+                <>
+                    {dashboardSeo}
+                    <ShopAccountBeeYieldNotice
+                        email={beeyieldUser?.email || shopUser?.email}
+                        accessToken={beeyieldSession?.access_token || shopSession?.access_token}
+                        hasBeeYieldSession={Boolean(beeyieldUser)}
+                        onActivated={async () => {
+                            await refreshBeeYieldAccess();
+                        }}
+                    />
+                </>
             );
         }
 
         return (
             <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center p-8 font-sans text-foreground antialiased">
+                {dashboardSeo}
                 <div className="max-w-lg w-full text-center space-y-8">
                     <div className="w-20 h-20 rounded-3xl bg-card border border-border/40 flex items-center justify-center mx-auto shadow-sm">
                         <div className="flex flex-col text-center">
@@ -691,6 +705,7 @@ const BeeYieldDashboard: React.FC = () => {
 
     return (
         <ViewModeProvider>
+            {dashboardSeo}
             <BeeYieldWorkspaceProvider
                 apiaries={apiaries}
                 hives={hives}
