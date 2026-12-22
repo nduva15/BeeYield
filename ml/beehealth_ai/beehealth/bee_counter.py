@@ -333,8 +333,8 @@ def _analyze_tile(
     bp_m = np.abs(b_fine - b_med)
     grad = np.abs(np.diff(b1, axis=1, prepend=b1[:, :1])) + np.abs(np.diff(b1, axis=0, prepend=b1[:1, :]))
 
-    # Multi-cue response maps gated by local texture
-    resp_body = np.where(tex_gate, 0.65 * dog_f + 0.35 * dog_m, 0.0)
+    # Multi-cue response maps gated by local texture (medium-scale body weight prevents single-bee head/tail splits)
+    resp_body = np.where(tex_gate, 0.35 * dog_f + 0.65 * dog_m, 0.0)
     r_ch, g_ch, b_ch = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     dorsal = np.abs(b1 - b_med) + np.maximum(0.0, b_fine - b_bg)
     warm_amber_clipped = np.clip(r_ch - b_ch, 0.0, 120.0)
@@ -353,14 +353,14 @@ def _analyze_tile(
 
     bee_px = (float(px_per_mm) * (nw / float(ow)) * _SCUTELLATA_BEE_LEN_MM) if (px_per_mm and px_per_mm > 0) else 0.0
     if bee_px >= 12.0:
-        min_dist_primary = float(np.clip(bee_px * 0.55, 6.5, 16.0))
+        min_dist_primary = float(np.clip(bee_px * 0.60, 8.0, 18.0))
         min_dist_overlap = float(np.clip(bee_px * 0.38, 4.5, 11.0))
     else:
-        min_dist_primary = 7.5
+        min_dist_primary = 10.0
         min_dist_overlap = 5.0
 
     rb_sub = resp_body[::2, ::2]
-    thr_body = max(21.0, float(np.percentile(rb_sub, 75)) + 0.70 * float(np.std(rb_sub)))
+    thr_body = max(20.0, float(np.percentile(rb_sub, 75)) + 0.70 * float(np.std(rb_sub)))
     p1_raw, nn_p1 = _nms_peaks(resp_body, thr=thr_body, min_dist=min_dist_primary, mask=wm, max_det=_MAX_TILE_PROPOSALS)
 
     ro_sub = resp_overlap[::2, ::2]
@@ -600,12 +600,6 @@ def _populate_frame_spatial_context_and_build(
         dsq = np.maximum(0.0, sq_norm[:, None] + sq_norm[None, :] - 2.0 * (pts @ pts.T))
         dist = np.sqrt(dsq)
 
-        # Nearest higher-scoring candidate (strictly lower index in score-descending order)
-        lower_tri = np.tri(n, k=-1, dtype=bool)
-        nn_higher = np.min(np.where(lower_tri, dist, np.inf), axis=1)
-        nn_higher[0] = 1.0
-        nn_higher = np.clip(nn_higher, 0.0, 1.0)
-
         np.fill_diagonal(dist, np.inf)
         nn_any = np.min(dist, axis=1)
         cnt_1p5r = np.count_nonzero(dist <= (1.5 * r_i)[:, None], axis=1).astype(np.float32)
@@ -629,13 +623,12 @@ def _populate_frame_spatial_context_and_build(
                 ious = inter_p / np.maximum(1e-8, areas[pi_p] + areas[pj_p] - inter_p)
                 np.maximum.at(max_iou, pi_p, ious)
     else:
-        nn_higher = np.ones(n, dtype=np.float32)
         nn_any = np.ones(n, dtype=np.float32)
         cnt_1p5r = np.zeros(n, dtype=np.float32)
         cnt_2p5r = np.zeros(n, dtype=np.float32)
         max_iou = np.zeros(n, dtype=np.float32)
 
-    cand_feats[:, 17] = nn_higher
+    cand_feats[:, 17] = np.clip(nn_any, 0.0, 1.0)
     cand_feats[:, 18] = cnt_1p5r
     cand_feats[:, 19] = cnt_2p5r
 

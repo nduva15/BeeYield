@@ -28,7 +28,13 @@ import { cn } from '@/lib/utils';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import AdminLayout from '@/components/admin/AdminLayout';
+import type { AdminNavItem } from '@/components/admin/AdminSidebar';
 import AdminRevenueDistribution from '@/components/admin/AdminRevenueDistribution';
+import {
+    ADMIN_CARD_CLASS,
+    AdminKpiCard,
+    AdminSectionHeader,
+} from '@/components/admin/AdminUiPrimitives';
 
 import { ActivityLogTab } from '@/components/admin/tabs/ActivityLogTab';
 import { TracingHistoryTab } from '@/components/admin/tabs/TracingHistoryTab';
@@ -38,11 +44,14 @@ import { AccountsTab } from '@/components/admin/tabs/AccountsTab';
 import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { AdminCebaAITab } from '@/components/admin/tabs/AdminCebaAITab';
+import { NewsletterTab } from '@/components/admin/tabs/NewsletterTab';
+import { ContactInquiriesTab } from '@/components/admin/tabs/ContactInquiriesTab';
+import { PollinationRequestsTab } from '@/components/admin/tabs/PollinationRequestsTab';
 import { SUPER_ADMIN_EMAIL, PRIVATE_ADMIN_PATH } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
 import { supabase } from '@/integrations/supabase/client';
-import { supabaseBeeYield } from '@/lib/supabase';
+import { supabaseBeeYield, supabaseShop, supabaseCEBA } from '@/lib/supabase';
 import { formatBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
 import { FarmerProfileDrawer } from '@/components/admin/FarmerProfileDrawer';
 import { FarmerHarvestsBatchesDialog, FarmerSplitModalTarget } from '@/components/admin/FarmerHarvestsBatchesDialog';
@@ -104,63 +113,6 @@ const AdminDashboard: React.FC = () => {
             setActiveTab(tab);
         });
     }, []);
-    const navItems = useMemo(() => [
-        {
-            id: 'dashboard',
-            label: 'Dashboard',
-            icon: LayoutDashboard,
-            children: [
-                { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-                { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
-                { id: 'activity', label: 'Activity Log', icon: History },
-                { id: 'tracing', label: 'Tracing History', icon: Search },
-            ]
-        },
-        {
-            id: 'commerce',
-            label: 'Commerce',
-            icon: ShoppingBag,
-            children: [
-                { id: 'orders', label: 'Orders', icon: Package },
-                { id: 'invoices', label: 'Invoices', icon: FileText },
-                { id: 'payments', label: 'Payments', icon: CreditCard },
-                { id: 'products', label: 'Shop', icon: ShoppingBag },
-            ]
-        },
-        {
-            id: 'directory',
-            label: 'Directory',
-            icon: Database,
-            children: [
-                { id: 'farmers', label: 'Farmers', icon: Users },
-                { id: 'apiaries', label: 'Apiaries', icon: MapPin },
-                { id: 'hives', label: 'Hives', icon: Leaf },
-                { id: 'harvests', label: 'Harvests', icon: History },
-                { id: 'accounts', label: 'User Accounts', icon: Users },
-            ]
-        },
-        {
-            id: 'content',
-            label: 'Content',
-            icon: MessageSquare,
-            children: [
-                { id: 'pollination', label: 'Pollination', icon: Bug },
-                { id: 'contact', label: 'Contact', icon: MessageSquare },
-                { id: 'newsletter', label: 'Newsletter', icon: Mail },
-                { id: 'documents', label: 'Documents', icon: FileText },
-            ]
-        },
-        {
-            id: 'recruitment-group',
-            label: 'Recruitment',
-            icon: Briefcase,
-            children: [
-                { id: 'recruitment', label: 'Jobs & Applications', icon: Briefcase },
-            ]
-        },
-        { id: 'batches', label: 'Traceability Batches', icon: Database },
-        ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
-    ], [isSuperAdmin]);
     const [batchYearFilter, setBatchYearFilter] = useState('all');
     const [batchHiveFilter, setBatchHiveFilter] = useState('');
     const [occupationFilter, setOccupationFilter] = useState<'all' | 'farmer' | 'apiarist' | 'pollination'>('all');
@@ -184,6 +136,7 @@ const AdminDashboard: React.FC = () => {
 
     // Loading States
     const [isLoading, setIsLoading] = useState(true);
+    const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
     // Modals
     const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -270,10 +223,6 @@ const AdminDashboard: React.FC = () => {
     // Details Modals State
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
-    const [selectedPollination, setSelectedPollination] = useState<any | null>(null);
-    const [isPollinationDetailsOpen, setIsPollinationDetailsOpen] = useState(false);
-    const [selectedContact, setSelectedContact] = useState<any | null>(null);
-    const [isContactDetailsOpen, setIsContactDetailsOpen] = useState(false);
     const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
     const [isBatchDetailsOpen, setIsBatchDetailsOpen] = useState(false);
 
@@ -321,6 +270,93 @@ const AdminDashboard: React.FC = () => {
             }),
         [farmers, systemUsers, apiaries, hives, harvests, batches, orders]
     );
+
+    const inboundCounts = useMemo(() => {
+        const pendingOrders = orders.filter((o: any) => {
+            const st = String(o?.status || 'pending').trim().toLowerCase();
+            return st === 'pending' || st === 'processing';
+        }).length;
+        const pendingPollination = pollinationRequests.filter((r: any) => {
+            const st = String(r?.status || 'pending').trim().toLowerCase();
+            return st === 'pending' || st === 'new';
+        }).length;
+        const newContacts = contacts.filter((c: any) => {
+            const st = String(c?.status || 'new').trim().toLowerCase();
+            return st === 'new' || st === 'unread';
+        }).length;
+        return {
+            pendingOrders,
+            pendingPollination,
+            newContacts,
+            subscribers: subscribers.length,
+        };
+    }, [orders, pollinationRequests, contacts, subscribers]);
+
+    const navItems = useMemo<AdminNavItem[]>(() => [
+        {
+            id: 'dashboard',
+            label: 'Dashboard',
+            icon: LayoutDashboard,
+            children: [
+                { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
+                { id: 'activity', label: 'Activity Log', icon: History },
+                { id: 'tracing', label: 'Tracing History', icon: Search },
+            ]
+        },
+        {
+            id: 'commerce',
+            label: 'Commerce',
+            icon: ShoppingBag,
+            children: [
+                { id: 'orders', label: 'Orders', icon: Package, badge: inboundCounts.pendingOrders },
+                { id: 'invoices', label: 'Invoices', icon: FileText },
+                { id: 'payments', label: 'Payments', icon: CreditCard },
+                { id: 'products', label: 'Shop', icon: ShoppingBag },
+            ]
+        },
+        {
+            id: 'directory',
+            label: 'Directory',
+            icon: Database,
+            children: [
+                { id: 'farmers', label: 'Farmers', icon: Users, badge: linkedFarmerDirectory.length || farmers.length },
+                { id: 'apiaries', label: 'Apiaries', icon: MapPin, badge: apiaries.length },
+                { id: 'hives', label: 'Hives', icon: Leaf, badge: hives.length },
+                { id: 'harvests', label: 'Harvests', icon: History },
+                { id: 'accounts', label: 'User Accounts', icon: Users },
+            ]
+        },
+        {
+            id: 'content',
+            label: 'Content',
+            icon: MessageSquare,
+            children: [
+                { id: 'pollination', label: 'Pollination', icon: Bug, badge: inboundCounts.pendingPollination },
+                { id: 'contact', label: 'Contact', icon: MessageSquare, badge: inboundCounts.newContacts },
+                { id: 'newsletter', label: 'Newsletter', icon: Mail, badge: inboundCounts.subscribers },
+                { id: 'documents', label: 'Documents', icon: FileText },
+            ]
+        },
+        {
+            id: 'recruitment-group',
+            label: 'Recruitment',
+            icon: Briefcase,
+            children: [
+                { id: 'recruitment', label: 'Jobs & Applications', icon: Briefcase },
+            ]
+        },
+        { id: 'batches', label: 'Traceability Batches', icon: Database, badge: batches.length },
+        ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
+    ], [
+        isSuperAdmin,
+        inboundCounts,
+        linkedFarmerDirectory.length,
+        farmers.length,
+        apiaries.length,
+        hives.length,
+        batches.length,
+    ]);
 
     const selectedFarmerBundle = React.useMemo(
         () => {
@@ -388,8 +424,9 @@ const AdminDashboard: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [adminUser, authLoading, navigate, isAdmin]);
 
-    // Live auto-refresh every 30s, on window focus, AND immediately via Supabase Realtime on profiles
-    // so new signups, occupations (Farmer / Apiarist / Pollination), hives, locations, harvests & batches update automatically
+    // Live auto-refresh every 30s, on window focus, AND immediately via Supabase Realtime across
+    // all configured Supabase projects (Main/Shop, BeeYield, CEBA) for profiles, newsletter signups,
+    // contact submissions/messages, pollination requests, orders, and job applications.
     useEffect(() => {
         if (authLoading || !adminUser || !isAdmin) return;
         const intervalId = window.setInterval(() => {
@@ -400,31 +437,66 @@ const AdminDashboard: React.FC = () => {
         };
         window.addEventListener('focus', handleFocus);
 
+        const REALTIME_TABLES = [
+            'profiles',
+            'newsletter_subscribers',
+            'contact_submissions',
+            'contact_messages',
+            'pollination_requests',
+            'orders',
+            'job_applications',
+        ] as const;
+
+        let realtimeTimer: number | null = null;
+        const scheduleRealtimeRefresh = () => {
+            if (realtimeTimer !== null) {
+                window.clearTimeout(realtimeTimer);
+            }
+            realtimeTimer = window.setTimeout(() => {
+                realtimeTimer = null;
+                void initDashboard(true);
+            }, 350);
+        };
+
         const channels: Array<{ client: any; ch: any }> = [];
-        const subscribeProfiles = (client: any, name: string) => {
+        const seenClients = new Set<any>();
+        const seenUrls = new Set<string>();
+
+        const subscribeClient = (client: any, name: string) => {
             try {
                 if (!client?.channel) return;
-                const ch = client
-                    .channel(name)
-                    .on(
+                if (seenClients.has(client)) return;
+                const urlKey = typeof client?.supabaseUrl === 'string' ? client.supabaseUrl.trim().toLowerCase() : '';
+                if (urlKey && seenUrls.has(urlKey)) return;
+                seenClients.add(client);
+                if (urlKey) seenUrls.add(urlKey);
+
+                let channelBuilder = client.channel(name);
+                for (const table of REALTIME_TABLES) {
+                    channelBuilder = channelBuilder.on(
                         'postgres_changes',
-                        { event: '*', schema: 'public', table: 'profiles' },
-                        () => {
-                            void initDashboard(true);
-                        }
-                    )
-                    .subscribe();
+                        { event: '*', schema: 'public', table },
+                        scheduleRealtimeRefresh
+                    );
+                }
+                const ch = channelBuilder.subscribe();
                 channels.push({ client, ch });
             } catch {
-                // ignore if realtime unavailable
+                // ignore if realtime unavailable on this client
             }
         };
-        subscribeProfiles(supabase, 'admin-dashboard-profiles-main');
-        subscribeProfiles(supabaseBeeYield, 'admin-dashboard-profiles-beeyield');
+
+        subscribeClient(supabase, 'admin-dashboard-live-main');
+        subscribeClient(supabaseBeeYield, 'admin-dashboard-live-beeyield');
+        subscribeClient(supabaseShop, 'admin-dashboard-live-shop');
+        subscribeClient(supabaseCEBA, 'admin-dashboard-live-ceba');
 
         return () => {
             window.clearInterval(intervalId);
             window.removeEventListener('focus', handleFocus);
+            if (realtimeTimer !== null) {
+                window.clearTimeout(realtimeTimer);
+            }
             channels.forEach(({ client, ch }) => {
                 try {
                     client.removeChannel?.(ch);
@@ -434,7 +506,7 @@ const AdminDashboard: React.FC = () => {
             });
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user, authLoading, isAdmin]);
+    }, [adminUser, authLoading, isAdmin]);
 
     useEffect(() => {
         const params = new URLSearchParams(location.search);
@@ -466,6 +538,7 @@ const AdminDashboard: React.FC = () => {
                 contactsRes,
                 subscribersRes,
                 stockRes,
+                usersFallbackRes,
             ] = await Promise.allSettled([
                 adminService.getBeeYieldOverview(),
                 adminService.getOrders(),
@@ -476,6 +549,7 @@ const AdminDashboard: React.FC = () => {
                 adminService.getContactRequests(),
                 adminService.getNewsletterSubscribers(),
                 adminService.getStockMovements(),
+                isSuperAdmin ? adminService.getUsers() : Promise.resolve([]),
             ]);
 
             const overview = overviewRes.status === 'fulfilled' ? overviewRes.value : null;
@@ -487,6 +561,7 @@ const AdminDashboard: React.FC = () => {
             const contactsData = contactsRes.status === 'fulfilled' && Array.isArray(contactsRes.value) ? contactsRes.value : [];
             const subscribersData = subscribersRes.status === 'fulfilled' && Array.isArray(subscribersRes.value) ? subscribersRes.value : [];
             const stockData = stockRes.status === 'fulfilled' && Array.isArray(stockRes.value) ? stockRes.value : [];
+            const fallbackUsersData = usersFallbackRes.status === 'fulfilled' && Array.isArray(usersFallbackRes.value) ? usersFallbackRes.value : [];
 
             let batchesData: any[] = [];
             let apiariesData: any[] = [];
@@ -497,7 +572,7 @@ const AdminDashboard: React.FC = () => {
 
             let syncedAt = '';
             if (overview && overview.configured) {
-                usersData = Array.isArray(overview.users) ? overview.users : [];
+                usersData = Array.isArray(overview.users) && overview.users.length > 0 ? overview.users : fallbackUsersData;
                 farmersData = Array.isArray(overview.farmers) ? overview.farmers : [];
                 apiariesData = Array.isArray(overview.apiaries) ? overview.apiaries : [];
                 hivesData = Array.isArray(overview.hives) ? overview.hives : [];
@@ -517,6 +592,7 @@ const AdminDashboard: React.FC = () => {
                 hivesData = hRes.status === 'fulfilled' && Array.isArray(hRes.value) ? hRes.value : [];
                 harvestsData = hrRes.status === 'fulfilled' && Array.isArray(hrRes.value) ? hrRes.value : [];
                 farmersData = fRes.status === 'fulfilled' && Array.isArray(fRes.value) ? fRes.value : [];
+                usersData = fallbackUsersData;
                 syncedAt = new Date().toISOString();
             }
 
@@ -604,6 +680,7 @@ const AdminDashboard: React.FC = () => {
         } catch (error) {
             console.error("Failed to load initial stats:", error);
         } finally {
+            setHasLoadedOnce(true);
             if (!silent) setIsLoading(false);
         }
     };
@@ -715,14 +792,7 @@ const AdminDashboard: React.FC = () => {
     };
 
     const loadAllData = async () => {
-        setIsLoading(true);
-        await initDashboard();
-        // If we force a full refresh, clear loaded tabs and reload current
-        setLoadedTabs(new Set(['overview']));
-        if (activeTab !== 'overview') {
-            await loadTabData(activeTab);
-        }
-        setIsLoading(false);
+        await initDashboard(false);
     };
 
     const handleCreateProduct = async () => {
@@ -933,38 +1003,44 @@ const AdminDashboard: React.FC = () => {
         setIsOrderDetailsOpen(true);
     };
 
-    const handleDeletePollination = async (id: string) => {
-        if (confirm("Delete this pollination request?")) {
-            try {
-                await adminService.deletePollinationRequest(id);
-                toast.success("Request deleted");
-                loadAllData();
-            } catch (error) {
-                toast.error("Failed to delete request");
-            }
+    const handleUpdatePollinationStatus = async (id: string, status: string) => {
+        try {
+            await adminService.updatePollinationRequestStatus(id, status);
+            toast.success(`Pollination request marked as ${status}`);
+            await initDashboard(false);
+        } catch (error) {
+            toast.error("Failed to update pollination status");
         }
     };
 
-    const handleViewPollination = (req: any) => {
-        setSelectedPollination(req);
-        setIsPollinationDetailsOpen(true);
+    const handleDeletePollination = async (id: string) => {
+        try {
+            await adminService.deletePollinationRequest(id);
+            toast.success("Pollination request deleted");
+            await initDashboard(false);
+        } catch (error) {
+            toast.error("Failed to delete pollination request");
+        }
+    };
+
+    const handleUpdateContactStatus = async (id: string, status: string) => {
+        try {
+            await adminService.updateContactRequestStatus(id, status);
+            toast.success(`Inquiry marked as ${status}`);
+            await initDashboard(false);
+        } catch (error) {
+            toast.error("Failed to update inquiry status");
+        }
     };
 
     const handleDeleteContact = async (id: string) => {
-        if (confirm("Delete this contact message?")) {
-            try {
-                await adminService.deleteContactRequest(id);
-                toast.success("Message deleted");
-                loadAllData();
-            } catch (error) {
-                toast.error("Failed to delete message");
-            }
+        try {
+            await adminService.deleteContactRequest(id);
+            toast.success("Contact inquiry deleted");
+            await initDashboard(false);
+        } catch (error) {
+            toast.error("Failed to delete contact inquiry");
         }
-    };
-
-    const handleViewContact = (contact: any) => {
-        setSelectedContact(contact);
-        setIsContactDetailsOpen(true);
     };
 
     const handleViewBatch = (batch: any) => {
@@ -972,15 +1048,13 @@ const AdminDashboard: React.FC = () => {
         setIsBatchDetailsOpen(true);
     };
 
-    const handleDeleteSubscriber = async (id: string) => {
-        if (confirm("Remove this subscriber?")) {
-            try {
-                await adminService.deleteNewsletterSubscriber(id);
-                toast.success("Subscriber removed");
-                loadAllData();
-            } catch (error) {
-                toast.error("Failed to remove subscriber");
-            }
+    const handleDeleteSubscriber = async (id: string, email?: string) => {
+        try {
+            await adminService.deleteNewsletterSubscriber(id);
+            toast.success(email ? `Removed ${email}` : "Subscriber removed");
+            await initDashboard(false);
+        } catch (error) {
+            toast.error("Failed to remove subscriber");
         }
     };
 
@@ -1374,11 +1448,11 @@ const AdminDashboard: React.FC = () => {
     };
 
 
-    if (authLoading || isLoading) {
+    if (authLoading || (isLoading && !hasLoadedOnce)) {
         return (
-            <BeeYieldPageShell className="flex flex-col justify-center items-center h-screen bg-muted/10 space-y-4 m-0">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="text-sm font-medium animate-pulse text-muted-foreground">Loading dashboard...</p>
+            <BeeYieldPageShell className="flex flex-col justify-center items-center h-screen bg-[#F8F7F4] dark:bg-[#0E0D0B] space-y-4 m-0">
+                <Loader2 className="h-10 w-10 animate-spin text-emerald-600" />
+                <p className="text-sm font-medium text-stone-600 dark:text-stone-400">Syncing BeeYield Admin workspace...</p>
             </BeeYieldPageShell>
         );
     }
@@ -1414,6 +1488,8 @@ const AdminDashboard: React.FC = () => {
             onLogout={handleAdminLogout}
             navItems={navItems}
             onRefresh={loadAllData}
+            lastSyncedAt={lastSyncedAt}
+            isSyncing={isLoading}
         >
                 <div className="space-y-5 animate-in fade-in duration-500">
                     <Tabs value={activeTab} onValueChange={handleAdminTabChange} className="w-full space-y-6">
@@ -1453,26 +1529,15 @@ const AdminDashboard: React.FC = () => {
                             </>)}
                         </TabsContent>
 
-                        <TabsContent value="overview" className="space-y-5">
+                        <TabsContent value="overview" className="space-y-6">
                             {activeTab === 'overview' && (<>
-                            <PageHeader
+                            <AdminSectionHeader
                                 icon={LayoutDashboard}
-                                label="Management Console"
                                 title="Admin Overview"
-                                subtitle="Centralized BeeYield intelligence hub — live signups, linked partner production, traceability batches, and shop performance."
-                                actions={
-                                    <div className="flex items-center gap-2.5">
-                                        {lastSyncedAt && (
-                                            <span className="text-[11px] font-medium text-muted-foreground hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/40 border border-border">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                                Synced {new Date(lastSyncedAt).toLocaleTimeString()}
-                                            </span>
-                                        )}
-                                        <button type="button" onClick={loadAllData} className={glass.btnSecondary}>
-                                            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-                                        </button>
-                                    </div>
-                                }
+                                subtitle="Centralized BeeYield operations hub — live signups, inbound inquiries, linked partner production, traceability batches, and shop performance."
+                                badge={`${linkedFarmerDirectory.length || dashboardStats.totalFarmers} partners`}
+                                onRefresh={() => { void initDashboard(false); }}
+                                refreshing={isLoading}
                             />
                             <AdminDailyDataPointsPanel
                                 registeredUsers={systemUsers}
@@ -1482,60 +1547,198 @@ const AdminDashboard: React.FC = () => {
                             />
 
                             {/* Primary KPI Strip */}
-                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
-                                <GlassStatCard
-                                    label="Total Revenue (KES)"
-                                    value={dashboardStats.totalRevenue.toLocaleString()}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                                <AdminKpiCard
+                                    label="Total Revenue"
+                                    value={`KES ${dashboardStats.totalRevenue.toLocaleString()}`}
+                                    hint="Reconciled shop & payments"
                                     icon={CreditCard}
-                                    color="text-emerald-500"
+                                    tone="emerald"
+                                    onClick={() => handleAdminTabChange('payments')}
                                 />
-                                <GlassStatCard
+                                <AdminKpiCard
                                     label="Pending Orders"
-                                    value={dashboardStats.pendingOrders}
+                                    value={inboundCounts.pendingOrders}
+                                    hint={`${orders.length} total shop orders`}
                                     icon={Package}
-                                    color="text-[#f59e0b]"
-                                    index={1}
+                                    tone={inboundCounts.pendingOrders > 0 ? 'amber' : 'neutral'}
+                                    onClick={() => handleAdminTabChange('orders')}
                                 />
-                                <GlassStatCard
+                                <AdminKpiCard
                                     label="Registered Partners"
                                     value={linkedFarmerDirectory.length || dashboardStats.totalFarmers}
+                                    hint={`${dashboardStats.totalUsers} user accounts`}
                                     icon={Users}
-                                    color="text-sky-500"
-                                    index={2}
+                                    tone="sky"
+                                    onClick={() => handleAdminTabChange('farmers')}
                                 />
-                                <GlassStatCard
+                                <AdminKpiCard
                                     label="Apiaries & Hives"
                                     value={`${dashboardStats.totalApiaries} · ${dashboardStats.totalHives}`}
+                                    hint="Active field network"
                                     icon={MapPin}
-                                    color="text-amber-500"
-                                    index={3}
+                                    tone="amber"
+                                    onClick={() => handleAdminTabChange('apiaries')}
                                 />
-                                <GlassStatCard
+                                <AdminKpiCard
                                     label="Honey Yield"
                                     value={`${dashboardStats.totalHoneyKg} kg`}
+                                    hint={`${batches.length} traceability batches`}
                                     icon={Database}
-                                    color="text-emerald-600 dark:text-emerald-400"
-                                    index={4}
+                                    tone="emerald"
+                                    onClick={() => handleAdminTabChange('harvests')}
                                 />
                             </div>
 
-                            {/* Live Signups & Linked Per-Farmer Operations Directory */}
-                            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <div className="px-5 py-4 border-b border-border bg-muted/20 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            {/* Quick-Access Inbound Pipeline Bar */}
+                            <div className={cn(ADMIN_CARD_CLASS, "p-4 sm:p-5")}>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
                                     <div>
-                                        <h3 className={glass.sectionTitle}>Live Partners, Accounts &amp; Linked Operations</h3>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                        <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                                            Inbound Pipeline
+                                        </h3>
+                                        <p className="text-xs text-stone-500 dark:text-stone-400">
+                                            Live website intake across all Supabase projects — select any channel to jump straight in.
+                                        </p>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                        Realtime connected
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAdminTabChange('newsletter')}
+                                        className="group flex items-center justify-between gap-3 p-3.5 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left cursor-pointer"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                                <Mail className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                                                    Newsletter Subscribers
+                                                </p>
+                                                <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                                                    Mailing list &amp; reports
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className="text-lg font-bold text-stone-900 dark:text-stone-100 tabular-nums">
+                                                {subscribers.length}
+                                            </span>
+                                            <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                                        </div>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAdminTabChange('contact')}
+                                        className="group flex items-center justify-between gap-3 p-3.5 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left cursor-pointer"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                                <MessageSquare className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                                                    Contact Inquiries
+                                                </p>
+                                                <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                                                    {inboundCounts.newContacts > 0 ? `${inboundCounts.newContacts} unread` : `${contacts.length} total messages`}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className={cn(
+                                                "text-lg font-bold tabular-nums",
+                                                inboundCounts.newContacts > 0 ? "text-amber-600 dark:text-amber-400" : "text-stone-900 dark:text-stone-100"
+                                            )}>
+                                                {contacts.length}
+                                            </span>
+                                            <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                                        </div>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAdminTabChange('pollination')}
+                                        className="group flex items-center justify-between gap-3 p-3.5 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left cursor-pointer"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200/70 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                                <Bug className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                                                    Pollination Requests
+                                                </p>
+                                                <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                                                    {inboundCounts.pendingPollination > 0 ? `${inboundCounts.pendingPollination} pending review` : `${pollinationRequests.length} total requests`}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className={cn(
+                                                "text-lg font-bold tabular-nums",
+                                                inboundCounts.pendingPollination > 0 ? "text-amber-600 dark:text-amber-400" : "text-stone-900 dark:text-stone-100"
+                                            )}>
+                                                {pollinationRequests.length}
+                                            </span>
+                                            <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                                        </div>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAdminTabChange('orders')}
+                                        className="group flex items-center justify-between gap-3 p-3.5 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all text-left cursor-pointer"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200/70 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                                <ShoppingBag className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                                                    Pending Orders
+                                                </p>
+                                                <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                                                    {orders.length} total shop orders
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className={cn(
+                                                "text-lg font-bold tabular-nums",
+                                                inboundCounts.pendingOrders > 0 ? "text-amber-600 dark:text-amber-400" : "text-stone-900 dark:text-stone-100"
+                                            )}>
+                                                {inboundCounts.pendingOrders}
+                                            </span>
+                                            <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Live Signups & Linked Per-Farmer Operations Directory */}
+                            <div className={cn(ADMIN_CARD_CLASS, "p-0 overflow-hidden")}>
+                                <div className="px-5 py-4 border-b border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Live Partners, Accounts &amp; Linked Operations</h3>
+                                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                                             Click any partner row to inspect their linked account details, apiaries, hives, harvests, batches, and shop orders.
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <div className="relative w-full sm:w-52">
-                                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                                        <div className="relative w-full sm:w-56">
+                                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
                                             <Input
                                                 value={overviewSearch}
                                                 onChange={(e) => setOverviewSearch(e.target.value)}
                                                 placeholder="Search partner or email..."
-                                                className="h-8 pl-8 text-xs rounded-lg bg-background border-border"
+                                                className="h-8 pl-8 text-xs rounded-lg bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800"
                                             />
                                         </div>
                                         {(['all', 'farmer', 'apiarist', 'pollination'] as const).map((occKey) => {
@@ -1550,10 +1753,10 @@ const AdminDashboard: React.FC = () => {
                                                     type="button"
                                                     onClick={() => setOccupationFilter(occKey)}
                                                     className={cn(
-                                                        "px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border",
+                                                        "px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border cursor-pointer",
                                                         active
-                                                            ? "bg-amber-500/15 border-amber-500/40 text-foreground"
-                                                            : "bg-background border-border text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                                                            ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300"
+                                                            : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800"
                                                     )}
                                                 >
                                                     {occKey === 'all' ? 'All' : formatBeeYieldOccupation(occKey)} ({count})
@@ -1564,7 +1767,7 @@ const AdminDashboard: React.FC = () => {
                                 </div>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-xs text-left">
-                                        <thead className="bg-amber-500/[0.07] dark:bg-amber-500/10 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/80">
+                                        <thead className="bg-stone-50 dark:bg-stone-900/60 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 border-b border-stone-200/80 dark:border-stone-800">
                                             <tr>
                                                 <th className="px-4 py-3">Partner / Account</th>
                                                 <th className="px-4 py-3">Occupation</th>
@@ -1722,10 +1925,10 @@ const AdminDashboard: React.FC = () => {
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                                 {/* Platform Audience */}
                                 <div className="lg:col-span-4">
-                                    <div className={cn(glass.section, "p-5 h-full flex flex-col justify-between")}>
+                                    <div className={cn(ADMIN_CARD_CLASS, "p-5 h-full flex flex-col justify-between")}>
                                         <div>
-                                            <h3 className={glass.sectionTitle}>Network Pulse</h3>
-                                            <p className="text-xs text-muted-foreground mt-0.5 mb-5">Real-time counts across BeeYield directories.</p>
+                                            <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Network Pulse</h3>
+                                            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 mb-5">Real-time counts across BeeYield directories.</p>
                                         </div>
 
                                         <div className="space-y-3">
@@ -1785,10 +1988,10 @@ const AdminDashboard: React.FC = () => {
 
                                 {/* Recent Orders */}
                                 <div className="lg:col-span-4">
-                                    <div className={cn(glass.section, "p-5 h-full")}>
+                                    <div className={cn(ADMIN_CARD_CLASS, "p-5 h-full")}>
                                         <div className="flex items-center justify-between mb-4">
-                                            <h3 className={glass.sectionTitle}>Recent Orders</h3>
-                                            <button type="button" onClick={() => setActiveTab('orders')} className="text-[#f59e0b] text-xs font-semibold hover:underline">View All</button>
+                                            <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Recent Orders</h3>
+                                            <button type="button" onClick={() => setActiveTab('orders')} className="text-emerald-700 dark:text-emerald-400 text-xs font-semibold hover:underline cursor-pointer">View All</button>
                                         </div>
 
                                         <div className="space-y-2.5">
@@ -1829,10 +2032,10 @@ const AdminDashboard: React.FC = () => {
 
                                 {/* Recent Batches */}
                                 <div className="lg:col-span-4">
-                                    <div className={cn(glass.section, "p-5 h-full")}>
+                                    <div className={cn(ADMIN_CARD_CLASS, "p-5 h-full")}>
                                         <div className="flex items-center justify-between mb-4">
-                                            <h3 className={glass.sectionTitle}>Latest Traceability</h3>
-                                            <button type="button" onClick={() => setActiveTab('batches')} className="text-[#f59e0b] text-xs font-semibold hover:underline">View All</button>
+                                            <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Latest Traceability</h3>
+                                            <button type="button" onClick={() => setActiveTab('batches')} className="text-emerald-700 dark:text-emerald-400 text-xs font-semibold hover:underline cursor-pointer">View All</button>
                                         </div>
 
                                         <div className="space-y-2.5">
@@ -1870,18 +2073,18 @@ const AdminDashboard: React.FC = () => {
                             </div>
 
                             {/* Apiary Network Coverage (Split Map + Linked Directory) */}
-                            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-muted/20">
+                            <div className={cn(ADMIN_CARD_CLASS, "p-0 overflow-hidden")}>
+                                <div className="px-5 py-4 border-b border-stone-200/80 dark:border-stone-800 flex items-center justify-between bg-stone-50/60 dark:bg-stone-900/40">
                                     <div>
-                                        <h3 className={glass.sectionTitle}>Apiary Network Coverage</h3>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                        <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Apiary Network Coverage</h3>
+                                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                                             {apiaries.length} registered production sites linked to partner accounts.
                                         </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => setActiveTab('apiaries')}
-                                        className="text-xs font-semibold text-[#f59e0b] hover:underline"
+                                        className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                     >
                                         Manage Apiaries →
                                     </button>
@@ -4660,383 +4863,40 @@ const AdminDashboard: React.FC = () => {
 
                         {/* --- POLLINATION REQUESTS TAB --- */}
                         <TabsContent value="pollination" className="space-y-6">
-                            {activeTab === 'pollination' && (<>
-                            <PageHeader
-                                icon={Bug}
-                                label="Ecosystem Services"
-                                title="Pollination Requests"
-                                subtitle="Inbound service requests for crop pollination and hive placement."
-                                actions={
-                                    <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 rounded-xl font-bold text-xs">
-                                        {pollinationRequests.length} REQUESTS
-                                    </Badge>
-                                }
-                            />
-
-                            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <div className="overflow-x-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Name</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Email</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Phone</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Crop Type</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Farm Size</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Location</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Date</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Status</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {pollinationRequests.length === 0 ? (
-                                                <TableRow><TableCell colSpan={9} className="text-center h-48 text-muted-foreground font-medium">No pollination requests yet.</TableCell></TableRow>
-                                            ) : (
-                                                pollinationRequests.map((req) => (
-                                                    <TableRow key={req.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
-                                                        <TableCell className="px-6 font-bold">{req.name || req.first_name}</TableCell>
-                                                        <TableCell className="px-6 text-sm">{req.email}</TableCell>
-                                                        <TableCell className="px-6 text-xs font-mono tracking-tighter">{req.phone}</TableCell>
-                                                        <TableCell className="px-6">
-                                                            <Badge variant="outline" className="rounded-lg bg-primary/5 text-primary border-primary/10">
-                                                                {req.crop_type || req.crop}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell className="px-6">
-                                                            <div className="font-bold text-xs">{req.farm_size || req.acreage || req.farm_size_acres} <span className="text-[11px] opacity-70">ACRES</span></div>
-                                                        </TableCell>
-                                                        <TableCell className="px-6 text-xs font-medium text-muted-foreground">{req.location || req.county}</TableCell>
-                                                        <TableCell className="px-6 text-xs font-mono opacity-70">
-                                                            {req.contract_start_date
-                                                                ? `${new Date(req.contract_start_date).toLocaleDateString()} - ${new Date(req.contract_end_date).toLocaleDateString()}`
-                                                                : new Date(req.created_at).toLocaleDateString()
-                                                            }
-                                                        </TableCell>
-                                                        <TableCell className="px-6">
-                                                            <Select defaultValue={req.status || 'pending'} onValueChange={(val) => adminService.updatePollinationRequestStatus(req.id, val).then(() => { toast.success('Status updated'); loadAllData(); })}>
-                                                                <SelectTrigger className="h-8 w-[110px] rounded-xl text-[11px] font-bold bg-background/50 border-none">
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    <SelectItem value="pending">Pending</SelectItem>
-                                                                    <SelectItem value="contacted">Contacted</SelectItem>
-                                                                    <SelectItem value="completed">Completed</SelectItem>
-                                                                    <SelectItem value="rejected">Rejected</SelectItem>
-                                                                </SelectContent>
-                                                            </Select>
-                                                        </TableCell>
-                                                        <TableCell className="px-6 text-right">
-                                                            <div className="flex justify-end gap-2">
-                                                                <Button size="icon" variant="outline" className="rounded-xl w-8 h-8 border-border/50 hover:bg-primary/10 hover:text-primary" onClick={() => handleViewPollination(req)}>
-                                                                    <Search className="h-4 w-4" />
-                                                                </Button>
-                                                                <Button size="icon" variant="outline" className="rounded-xl w-8 h-8 border-border/50 text-destructive hover:bg-destructive/10" onClick={() => handleDeletePollination(req.id)}>
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </div>
-
-                            {/* Pollination Details Dialog */}
-                            <Dialog open={isPollinationDetailsOpen} onOpenChange={setIsPollinationDetailsOpen}>
-                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
-                                    <DialogHeader>
-                                        <DialogTitle className="text-2xl font-bold flex gap-2 items-center">
-                                            <Bug className="w-6 h-6 text-primary" /> Service Request
-                                        </DialogTitle>
-                                    </DialogHeader>
-                                    {selectedPollination && (
-                                        <div className="space-y-4">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-1">
-                                                    <p className="text-xs font-bold text-muted-foreground">Farmer</p>
-                                                    <p className="font-bold">{selectedPollination.name || selectedPollination.first_name}</p>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <p className="text-xs font-bold text-muted-foreground">Contact</p>
-                                                    <p className="text-xs">{selectedPollination.email}</p>
-                                                    <p className="text-xs font-mono">{selectedPollination.phone}</p>
-                                                </div>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-1">
-                                                    <p className="text-xs font-bold text-muted-foreground">Crop</p>
-                                                    <Badge variant="secondary">{selectedPollination.crop_type || selectedPollination.crop}</Badge>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <p className="text-xs font-bold text-muted-foreground">Size</p>
-                                                    <p className="font-bold">{selectedPollination.farm_size || selectedPollination.acreage} Acres</p>
-                                                </div>
-                                            </div>
-                                            <div className="space-y-1">
-                                                <p className="text-xs font-bold text-muted-foreground">Location</p>
-                                                <p className="font-medium">{selectedPollination.location || selectedPollination.county}</p>
-                                            </div>
-                                            <div className="space-y-1 pt-2 border-t border-border/10">
-                                                <p className="text-xs font-bold text-muted-foreground">Additional Notes</p>
-                                                <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-xl">
-                                                    "{selectedPollination.notes || selectedPollination.message || 'No additional notes provided.'}"
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
-                                </DialogContent>
-                            </Dialog>
-                            </>)}
+                            {activeTab === 'pollination' && (
+                                <PollinationRequestsTab
+                                    requests={pollinationRequests}
+                                    loading={isLoading}
+                                    onRefresh={() => { void initDashboard(false); }}
+                                    onUpdateStatus={handleUpdatePollinationStatus}
+                                    onDeleteRequest={handleDeletePollination}
+                                />
+                            )}
                         </TabsContent>
 
                         {/* --- CONTACT REQUESTS TAB --- */}
                         <TabsContent value="contact" className="space-y-6">
-                            {activeTab === 'contact' && (<>
-                            <PageHeader
-                                icon={MessageSquare}
-                                label="Public Relations"
-                                title="Contact Submissions"
-                                subtitle="Inbound messages and inquiries from the official portal."
-                                actions={
-                                    <Badge variant="outline" className="px-3 py-1 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-semibold rounded-lg">
-                                        {contacts.length} Messages
-                                    </Badge>
-                                }
-                            />
-
-                            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <div className="overflow-x-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Sender</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Contact Info</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subject</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground max-w-md">Message Preview</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Date</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Status</TableHead>
-                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {contacts.length === 0 ? (
-                                                <TableRow><TableCell colSpan={7} className="text-center h-48 text-muted-foreground font-medium">No contact messages yet.</TableCell></TableRow>
-                                            ) : (
-                                                contacts.map((contact) => (
-                                                    <TableRow key={contact.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
-                                                        <TableCell className="px-6">
-                                                            <div className="font-bold text-sm tracking-tight">{contact.name || `${contact.first_name} ${contact.last_name}`}</div>
-                                                        </TableCell>
-                                                        <TableCell className="px-6">
-                                                            <div className="text-xs font-medium opacity-80">{contact.email}</div>
-                                                            <div className="text-[11px] font-mono text-muted-foreground">{contact.phone || ''}</div>
-                                                        </TableCell>
-                                                        <TableCell className="px-6">
-                                                            <Badge variant="outline" className="rounded-lg text-[11px] font-bold tracking-wide bg-muted/30">
-                                                                {contact.subject?.toUpperCase() || 'GENERAL'}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell className="px-6 text-[11px] text-muted-foreground max-w-md truncate font-medium">
-                                                            {contact.message}
-                                                        </TableCell>
-                                                        <TableCell className="px-6 text-xs font-mono opacity-70">
-                                                            {new Date(contact.created_at).toLocaleDateString()}
-                                                        </TableCell>
-                                                        <TableCell className="px-6">
-                                                            <Select defaultValue={contact.status || 'new'} onValueChange={(val) => adminService.updateContactRequestStatus(contact.id, val).then(() => { toast.success('Status updated'); loadAllData(); })}>
-                                                                <SelectTrigger className="h-8 w-[90px] rounded-xl text-[11px] font-bold bg-background/50 border-none">
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    <SelectItem value="new">New</SelectItem>
-                                                                    <SelectItem value="read">Read</SelectItem>
-                                                                    <SelectItem value="replied">Replied</SelectItem>
-                                                                </SelectContent>
-                                                            </Select>
-                                                        </TableCell>
-                                                        <TableCell className="px-6 text-right">
-                                                            <div className="flex justify-end gap-2">
-                                                                <Button size="icon" variant="outline" className="rounded-xl w-8 h-8 border-border/50 hover:bg-primary/10 hover:text-primary" onClick={() => handleViewContact(contact)}>
-                                                                    <Search className="h-4 w-4" />
-                                                                </Button>
-                                                                <Button size="icon" variant="outline" className="rounded-xl w-8 h-8 border-border/50 text-destructive hover:bg-destructive/10" onClick={() => handleDeleteContact(contact.id)}>
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </div>
-
-                            {/* Contact Details Dialog */}
-                            <Dialog open={isContactDetailsOpen} onOpenChange={setIsContactDetailsOpen}>
-                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-xl max-h-[85vh] overflow-y-auto">
-                                    <DialogHeader>
-                                        <DialogTitle className="text-2xl font-bold flex gap-2 items-center">
-                                            <MessageSquare className="w-6 h-6 text-primary" /> Message Details
-                                        </DialogTitle>
-                                    </DialogHeader>
-                                    {selectedContact && (
-                                        <div className="space-y-6">
-                                            {/* Header Section */}
-                                            <div className="flex justify-between items-start border-b border-border/10 pb-4">
-                                                <div>
-                                                    <p className="font-bold text-lg">{selectedContact.name || `${selectedContact.first_name} ${selectedContact.last_name}`}</p>
-                                                    <div className="flex flex-col gap-0.5 mt-1">
-                                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                            <Mail className="w-3 h-3" /> {selectedContact.email}
-                                                        </div>
-                                                        {selectedContact.phone && (
-                                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                                <Phone className="w-3 h-3" /> {selectedContact.phone}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="text-right">
-                                                    <Badge variant="outline" className="mb-2">{new Date(selectedContact.created_at).toLocaleDateString()}</Badge>
-                                                    <div className="flex justify-end">
-                                                        <Badge className="bg-primary/10 text-primary border-none text-xs tracking-wider">
-                                                            {selectedContact.inquiry_type || 'General'}
-                                                        </Badge>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {/* Location & Context */}
-                                            <div className="grid grid-cols-2 gap-4">
-                                                {(selectedContact.city || selectedContact.state || selectedContact.country) && (
-                                                    <div className="space-y-1">
-                                                        <p className="text-xs font-bold text-muted-foreground">Location</p>
-                                                        <p className="text-sm font-medium">
-                                                            {[selectedContact.city, selectedContact.state, selectedContact.country].filter(Boolean).join(', ')}
-                                                        </p>
-                                                    </div>
-                                                )}
-                                                {selectedContact.company && (
-                                                    <div className="space-y-1">
-                                                        <p className="text-xs font-bold text-muted-foreground">Company</p>
-                                                        <p className="text-sm font-medium">{selectedContact.company}</p>
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {/* Grower Specifics */}
-                                            {(selectedContact.farm_name || selectedContact.crop_type) && (
-                                                <div className="bg-muted/30 p-3 rounded-xl space-y-3">
-                                                    <p className="text-xs font-bold text-primary flex items-center gap-2">
-                                                        <Leaf className="w-3 h-3" /> Farm Details
-                                                    </p>
-                                                    <div className="grid grid-cols-2 gap-4 text-sm">
-                                                        {selectedContact.farm_name && (
-                                                            <div><span className="text-muted-foreground text-xs block">Farm Name</span>{selectedContact.farm_name}</div>
-                                                        )}
-                                                        {selectedContact.crop_type && (
-                                                            <div><span className="text-muted-foreground text-xs block">Crop</span>{selectedContact.crop_type}</div>
-                                                        )}
-                                                        {selectedContact.acres && (
-                                                            <div><span className="text-muted-foreground text-xs block">Size</span>{selectedContact.acres} Acres</div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Beekeeper Specifics */}
-                                            {(selectedContact.apiary_name || selectedContact.hive_count) && (
-                                                <div className="bg-muted/30 p-3 rounded-xl space-y-3">
-                                                    <p className="text-xs font-bold text-primary flex items-center gap-2">
-                                                        <Database className="w-3 h-3" /> Apiary Details
-                                                    </p>
-                                                    <div className="grid grid-cols-2 gap-4 text-sm">
-                                                        {selectedContact.apiary_name && (
-                                                            <div><span className="text-muted-foreground text-xs block">Apiary Name</span>{selectedContact.apiary_name}</div>
-                                                        )}
-                                                        {selectedContact.hive_count && (
-                                                            <div><span className="text-muted-foreground text-xs block">Hive Count</span>{selectedContact.hive_count}</div>
-                                                        )}
-                                                        {selectedContact.experience_years && (
-                                                            <div><span className="text-muted-foreground text-xs block">Experience</span>{selectedContact.experience_years} Years</div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Message Body */}
-                                            <div className="space-y-2">
-                                                <p className="text-xs font-bold text-muted-foreground">
-                                                    {selectedContact.topic || selectedContact.subject || 'Message'}
-                                                </p>
-                                                <div className="bg-muted/20 p-4 rounded-xl border border-border/50">
-                                                    <p className="text-sm leading-relaxed whitespace-pre-wrap">{selectedContact.message}</p>
-                                                </div>
-                                            </div>
-
-                                            <div className="pt-2 flex justify-end">
-                                                <Button variant="outline" className="rounded-full text-xs font-bold" onClick={() => window.open(`mailto:${selectedContact.email}`, '_self', 'noopener,noreferrer')}>
-                                                    <Mail className="w-3 h-3 mr-2" /> Reply via Email
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    )}
-                                </DialogContent>
-                            </Dialog>
-                            </>)}
+                            {activeTab === 'contact' && (
+                                <ContactInquiriesTab
+                                    contacts={contacts}
+                                    loading={isLoading}
+                                    onRefresh={() => { void initDashboard(false); }}
+                                    onUpdateStatus={handleUpdateContactStatus}
+                                    onDeleteContact={handleDeleteContact}
+                                />
+                            )}
                         </TabsContent>
 
                         {/* --- NEWSLETTER TAB --- */}
                         <TabsContent value="newsletter" className="space-y-6">
-                            {activeTab === 'newsletter' && (<>
-                            <PageHeader
-                                icon={Mail}
-                                label="Audience Growth"
-                                title="Newsletter Subscribers"
-                                subtitle="Directory of active email subscriptions and mailing lists."
-                            />
-
-                            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
-                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Email Address</TableHead>
-                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subscriber Name</TableHead>
-                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subscription Date</TableHead>
-                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {subscribers.length === 0 ? (
-                                            <TableRow><TableCell colSpan={4} className="text-center h-48 text-muted-foreground font-medium">No subscribers yet.</TableCell></TableRow>
-                                        ) : (
-                                            subscribers.map((sub) => (
-                                                <TableRow key={sub.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
-                                                    <TableCell className="px-6">
-                                                        <div className="font-bold text-primary tracking-tight">{sub.email}</div>
-                                                    </TableCell>
-                                                    <TableCell className="px-6 font-medium text-muted-foreground">
-                                                        {sub.first_name || <span className="text-xs font-bold opacity-50">ANONYMOUS</span>}
-                                                    </TableCell>
-                                                    <TableCell className="px-6 text-xs font-mono opacity-70">
-                                                        {new Date(sub.created_at).toLocaleString()}
-                                                    </TableCell>
-                                                    <TableCell className="px-6 text-right">
-                                                        <Button size="icon" variant="outline" className="rounded-xl w-8 h-8 border-border/50 text-destructive hover:bg-destructive/10" onClick={() => handleDeleteSubscriber(sub.id)}>
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                            </>)}
+                            {activeTab === 'newsletter' && (
+                                <NewsletterTab
+                                    subscribers={subscribers}
+                                    loading={isLoading}
+                                    onRefresh={() => { void initDashboard(false); }}
+                                    onDeleteSubscriber={handleDeleteSubscriber}
+                                />
+                            )}
                         </TabsContent>
 
                         {/* --- NEW EXTENDED TABS --- */}

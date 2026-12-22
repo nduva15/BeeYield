@@ -98,6 +98,24 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "Idempotency-Key"],
 )
 
+
+@app.middleware("http")
+async def _conceal_unauthenticated_admin_routes(request: Request, call_next):
+    """Ensure every `/api/v1/admin/*` route conceals unauthenticated/forbidden access as 404."""
+    response = await call_next(request)
+    path = request.url.path or ""
+    if (
+        request.method != "OPTIONS"
+        and response.status_code in (401, 403)
+        and (path == "/api/v1/admin" or path.startswith("/api/v1/admin/"))
+    ):
+        return JSONResponse(
+            status_code=404,
+            content={"error": "Not found"},
+            headers=strict_cors_headers(request),
+        )
+    return response
+
 DISTRIBUTION_HUBS = [
     "Nairobi Organic Farmers Market & Retail Hub",
     "Makueni Regional Farm Store & Collection Center",
@@ -2544,7 +2562,19 @@ try:
 except ImportError:
     from api._admin_beeyield import register_admin_routes  # type: ignore
 
+_beeyield_admin_routes_start = len(app.router.routes)
 register_admin_routes(app)
+_beeyield_admin_routes = app.router.routes[_beeyield_admin_routes_start:]
+del app.router.routes[_beeyield_admin_routes_start:]
+app.router.routes[0:0] = _beeyield_admin_routes
+
+# Register BeeYield Unified Multi-Project Admin Sync & Public Intake Endpoints
+try:
+    from _admin_sync import register_admin_sync_routes  # type: ignore
+except ImportError:
+    from api._admin_sync import register_admin_sync_routes  # type: ignore
+
+register_admin_sync_routes(app)
 
 # Register BeeYield Email Verification Endpoints (signup verification, resend, confirm)
 try:

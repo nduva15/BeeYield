@@ -1,10 +1,167 @@
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { apiGet, apiPost, apiPut, apiDelete } from './api';
 
 // Prioritize CEBA client for admin operations, fallback to shop if not available (though unlikely)
 const supabase = supabaseCEBA || supabaseShop;
 // Dedicated BeeYield client for direct fallback queries on BeeYield directory & operations tables
 const beeyieldSupabase = supabaseCEBA || supabaseBeeYield || supabaseShop;
-import { apiGet, apiPost, apiPut, apiDelete } from './api';
+
+function getAllSupabaseClients(): Array<{ label: 'shop' | 'beeyield' | 'ceba'; client: SupabaseClient }> {
+    const raw: Array<{ label: 'shop' | 'beeyield' | 'ceba'; client: SupabaseClient | null | undefined }> = [
+        { label: 'shop', client: supabaseShop },
+        { label: 'beeyield', client: supabaseBeeYield },
+        { label: 'ceba', client: supabaseCEBA },
+    ];
+    const unique: Array<{ label: 'shop' | 'beeyield' | 'ceba'; client: SupabaseClient }> = [];
+    const seen = new Set<SupabaseClient>();
+    for (const item of raw) {
+        if (item.client && !seen.has(item.client)) {
+            seen.add(item.client);
+            unique.push({ label: item.label, client: item.client });
+        }
+    }
+    return unique;
+}
+
+async function queryTableOnClient(
+    client: SupabaseClient,
+    table: string,
+    selectExpr = '*',
+    orderCol?: string,
+): Promise<any[]> {
+    try {
+        if (orderCol) {
+            const { data, error } = await (client as any)
+                .from(table)
+                .select(selectExpr)
+                .order(orderCol, { ascending: false });
+            if (!error && Array.isArray(data)) return data;
+        }
+        const { data, error } = await (client as any).from(table).select(selectExpr);
+        if (!error && Array.isArray(data)) return data;
+    } catch {
+        // Ignore individual client/table errors so other configured projects still hydrate
+    }
+    return [];
+}
+
+async function queryMergedAcrossAllClients(
+    table: string,
+    options: {
+        selectExpr?: string;
+        orderCol?: string;
+        dedupeKeys?: string[];
+    } = {},
+): Promise<any[]> {
+    const { selectExpr = '*', orderCol = 'created_at', dedupeKeys = ['id'] } = options;
+    const clients = getAllSupabaseClients();
+    if (clients.length === 0) return [];
+
+    const results = await Promise.all(
+        clients.map(({ client }) => queryTableOnClient(client, table, selectExpr, orderCol)),
+    );
+
+    const merged: any[] = [];
+    const seen = new Map<string, number>();
+
+    for (const rows of results) {
+        for (const row of rows) {
+            if (!row || typeof row !== 'object') continue;
+            let key: string | null = null;
+            for (const k of dedupeKeys) {
+                const v = row[k];
+                if (v !== undefined && v !== null && String(v).trim()) {
+                    key = `${k}:${String(v).trim().toLowerCase()}`;
+                    break;
+                }
+            }
+            if (key && seen.has(key)) {
+                const idx = seen.get(key)!;
+                const existing = merged[idx];
+                for (const [field, val] of Object.entries(row)) {
+                    if ((existing[field] === undefined || existing[field] === null || existing[field] === '') && val !== undefined && val !== null && val !== '') {
+                        existing[field] = val;
+                    }
+                }
+                continue;
+            }
+            if (key) seen.set(key, merged.length);
+            merged.push({ ...row });
+        }
+    }
+
+    return merged.sort((a, b) =>
+        String(b?.created_at || b?.harvest_date || '').localeCompare(String(a?.created_at || a?.harvest_date || '')),
+    );
+}
+
+function normalizePollinationFallbackRow(row: any, sourceTable: string) {
+    const fullName = row?.full_name || row?.name || row?.farmer_name || row?.first_name || '';
+    const acresVal = Number(row?.acres ?? row?.farm_size_acres ?? row?.farm_size ?? row?.acreage ?? 0) || 0;
+    const location = row?.farm_location || row?.location || row?.county || row?.region || '';
+    const notes = row?.additional_info || row?.notes || row?.message || '';
+    const crop = row?.crop_type || row?.crop || '';
+    return {
+        ...row,
+        full_name: fullName,
+        name: fullName,
+        crop_type: crop,
+        crop,
+        acres: acresVal,
+        farm_size: acresVal,
+        acreage: acresVal,
+        farm_size_acres: acresVal,
+        farm_location: location,
+        location,
+        additional_info: notes,
+        notes,
+        status: row?.status || 'pending',
+        source_table: sourceTable,
+    };
+}
+
+function normalizeContactFallbackRow(row: any, sourceTable: string) {
+    const fullName =
+        row?.name ||
+        row?.full_name ||
+        `${row?.first_name || ''} ${row?.last_name || ''}`.trim() ||
+        '';
+    return {
+        ...row,
+        name: fullName,
+        full_name: fullName,
+        subject: row?.subject || row?.topic || (row?.inquiry_type ? String(row.inquiry_type).toUpperCase() : 'GENERAL'),
+        status: row?.status || 'new',
+        source_table: sourceTable,
+    };
+}
+
+function normalizeApplicationFallbackRow(row: any, sourceTable: string) {
+    const formData = row?.form_specific_data && typeof row.form_specific_data === 'object' ? row.form_specific_data : {};
+    const jobTitle =
+        row?.jobs?.title ||
+        row?.job_title ||
+        formData?.job_title ||
+        String(row?.topic || '').replace(/^Career Application — /i, '') ||
+        'General Application';
+    const fullName =
+        row?.full_name ||
+        row?.name ||
+        `${row?.first_name || ''} ${row?.last_name || ''}`.trim() ||
+        'Applicant';
+    const rawStatus = String(row?.status || '').toLowerCase();
+    return {
+        ...row,
+        full_name: fullName,
+        name: fullName,
+        job_title: jobTitle,
+        jobs: row?.jobs || { title: jobTitle },
+        resume_url: row?.resume_url || row?.resume_filename || formData?.resume_filename || '',
+        status: !rawStatus || rawStatus === 'new' ? 'applied' : rawStatus,
+        source_table: sourceTable,
+    };
+}
 
 function extractMissingColumn(err: any): string | null {
     const msg = String(err?.message || err?.details || err?.hint || '');
@@ -48,6 +205,67 @@ async function sbUpdateWithRetry(client: any, table: string, matchCol: string, m
         throw error;
     }
     throw new Error(`Failed to update ${table}`);
+}
+
+async function updateAcrossAllClients(
+    tables: string[],
+    id: string,
+    payload: Record<string, any>,
+    matchCol = 'id',
+) {
+    const clients = getAllSupabaseClients();
+    if (clients.length === 0) throw new Error('Supabase not initialized');
+
+    let updated: any = null;
+    let lastError: any = null;
+    for (const { client } of clients) {
+        for (const table of tables) {
+            try {
+                const res = await sbUpdateWithRetry(client, table, matchCol, id, payload);
+                if (res) updated = res;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+    }
+    if (updated) return updated;
+    if (lastError) throw lastError;
+    return { id, ...payload };
+}
+
+async function deleteAcrossAllClients(tables: string[], id: string, matchCol = 'id') {
+    const clients = getAllSupabaseClients();
+    if (clients.length === 0) throw new Error('Supabase not initialized');
+
+    let anySucceeded = false;
+    let lastError: any = null;
+    for (const { client } of clients) {
+        for (const table of tables) {
+            try {
+                const { error } = await (client as any).from(table).delete().eq(matchCol, id);
+                if (!error) anySucceeded = true;
+                else lastError = error;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+    }
+    if (!anySucceeded && lastError) throw lastError;
+    return { success: true };
+}
+
+async function insertAcrossPrimaryClient(table: string, payload: Record<string, any>) {
+    const clients = getAllSupabaseClients();
+    if (clients.length === 0) throw new Error('Supabase not initialized');
+    let lastError: any = null;
+    for (const { client } of clients) {
+        try {
+            return await sbInsertWithRetry(client, table, payload);
+        } catch (err) {
+            lastError = err;
+        }
+    }
+    throw lastError || new Error(`Failed to insert into ${table}`);
 }
 
 // Diagnostic check
@@ -339,14 +557,50 @@ export function stripTestAdminRecords<T>(rows: T[] | null | undefined): T[] {
 }
 
 export const adminService = {
-    // ============== SYNC ==============
+    // ============== SYNC & LIVE STATUS ==============
     syncAll: async () => {
-        try {
-            return await apiPost<any>('/admin/sync-all', {});
-        } catch (error) {
-            console.error("Failed to sync data:", error);
-            throw error;
+        const configuredClients = getAllSupabaseClients().map((c) => c.label);
+        const [syncRes, statsRes] = await Promise.allSettled([
+            apiPost<any>('/admin/sync-all', {}),
+            apiGet<any>('/admin/stats'),
+        ]);
+
+        const syncData = syncRes.status === 'fulfilled' ? syncRes.value : null;
+        const statsData = statsRes.status === 'fulfilled' ? statsRes.value : null;
+
+        if (syncData || statsData) {
+            return {
+                ...(syncData || {}),
+                status: 'synced',
+                synced_at: statsData?.synced_at || syncData?.synced_at || new Date().toISOString(),
+                stats: {
+                    ...(syncData?.stats || {}),
+                    ...(statsData || {}),
+                },
+                live_status: {
+                    api_online: true,
+                    beeyield_synced: syncRes.status === 'fulfilled',
+                    unified_stats_synced: statsRes.status === 'fulfilled',
+                    configured_projects: statsData?.configured_projects || configuredClients,
+                    client_backends: configuredClients,
+                },
+            };
         }
+
+        // Direct multi-project Supabase fallback live status
+        const fallbackStats = await adminService.getDashboardStats();
+        return {
+            status: 'synced_fallback',
+            synced_at: new Date().toISOString(),
+            stats: fallbackStats || {},
+            live_status: {
+                api_online: false,
+                beeyield_synced: false,
+                unified_stats_synced: Boolean(fallbackStats),
+                configured_projects: configuredClients,
+                client_backends: configuredClients,
+            },
+        };
     },
 
     // ============== ORDERS ==============
@@ -354,37 +608,27 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/orders'));
         } catch (error) {
-            console.error("Failed to fetch orders via API, falling back to direct Supabase", error);
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data, error: sbError } = await supabase
-                .from('orders')
-                .select('*')
-                .order('created_at', { ascending: false });
-            if (sbError) throw sbError;
-            return stripTestAdminRecords(data || []);
+            console.warn("Failed to fetch orders via API, falling back across Supabase clients", error);
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('orders', { dedupeKeys: ['id', 'order_number'] }),
+            );
         }
     },
 
     updateOrderStatus: async (orderId: string, status: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('orders')
-            .update({ status })
-            .eq('id', orderId)
-            .select()
-            .single();
-        if (error) throw error;
-        return data;
+        try {
+            return await apiPut<any>(`/admin/orders/${orderId}/status`, { status });
+        } catch {
+            return await updateAcrossAllClients(['orders'], orderId, { status });
+        }
     },
 
     deleteOrder: async (orderId: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { error } = await supabase
-            .from('orders')
-            .delete()
-            .eq('id', orderId);
-        if (error) throw error;
-        return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/orders/${orderId}`);
+        } catch {
+            return await deleteAcrossAllClients(['orders'], orderId);
+        }
     },
 
     // ============== NEWSLETTER ==============
@@ -392,25 +636,19 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/newsletter'));
         } catch (error) {
-            console.error("Failed to fetch newsletter via API, falling back to direct Supabase", error);
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data, error: sbError } = await supabase
-                .from('newsletter_subscribers')
-                .select('*')
-                .order('created_at', { ascending: false });
-            if (sbError) throw sbError;
-            return stripTestAdminRecords(data || []);
+            console.warn("Failed to fetch newsletter via API, falling back across Supabase clients", error);
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('newsletter_subscribers', { dedupeKeys: ['email', 'id'] }),
+            );
         }
     },
 
     deleteNewsletterSubscriber: async (id: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { error } = await supabase
-            .from('newsletter_subscribers')
-            .delete()
-            .eq('id', id);
-        if (error) throw error;
-        return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/newsletter/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['newsletter_subscribers'], id);
+        }
     },
 
     // ============== PRODUCTS ==============
@@ -418,17 +656,25 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/products'));
         } catch (error) {
-            console.error("Failed to fetch products via API, falling back to direct Supabase", error);
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data, error: sbError } = await supabase
-                .from('products')
-                .select('*, product_variants(*)');
-            if (sbError) throw sbError;
+            console.warn("Failed to fetch products via API, falling back across Supabase clients", error);
+            const [products, variants] = await Promise.all([
+                queryMergedAcrossAllClients('products', { selectExpr: '*, product_variants(*)', dedupeKeys: ['id'] }),
+                queryMergedAcrossAllClients('product_variants', { dedupeKeys: ['id'] }),
+            ]);
+            const byProduct = new Map<string, any[]>();
+            for (const v of variants) {
+                const pid = String(v?.product_id || '');
+                if (pid) {
+                    const list = byProduct.get(pid) || [];
+                    list.push(v);
+                    byProduct.set(pid, list);
+                }
+            }
             return stripTestAdminRecords(
-                (data || []).map(p => ({
+                products.map((p) => ({
                     ...p,
-                    variants: p.product_variants || []
-                }))
+                    variants: p.variants || p.product_variants || byProduct.get(String(p.id)) || [],
+                })),
             );
         }
     },
@@ -437,51 +683,45 @@ export const adminService = {
         try {
             return await apiPost<any>('/admin/products', productData);
         } catch (error) {
-            console.error("Failed to create product via API, falling back to direct Supabase", error);
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
+            console.warn("Failed to create product via API, falling back to direct Supabase", error);
             const { variants, ...pData } = productData as any;
-            const { data, error: sbError } = await supabase
-                .from('products')
-                .insert(pData)
-                .select()
-                .single();
-            if (sbError) throw sbError;
-
-            if (variants && data) {
-                const variantsWithId = variants.map((v: any) => ({ ...v, product_id: data.id }));
-                await supabase.from('product_variants').insert(variantsWithId);
+            const data = await insertAcrossPrimaryClient('products', pData);
+            if (variants && data?.id) {
+                const client = supabaseShop || supabase;
+                if (client) {
+                    const variantsWithId = variants.map((v: any) => ({ ...v, product_id: data.id }));
+                    await client.from('product_variants').insert(variantsWithId);
+                }
             }
             return data;
         }
     },
 
     updateProduct: async (id: string, productData: ProductInput) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { variants, ...pData } = productData as any;
-        const { data, error } = await supabase
-            .from('products')
-            .update(pData)
-            .eq('id', id)
-            .select()
-            .single();
-        if (error) throw error;
-
-        if (variants) {
-            await supabase.from('product_variants').delete().eq('product_id', id);
-            const variantsWithId = variants.map((v: any) => ({ ...v, product_id: id }));
-            await supabase.from('product_variants').insert(variantsWithId);
+        try {
+            return await apiPut<any>(`/admin/products/${id}`, productData);
+        } catch {
+            const { variants, ...pData } = productData as any;
+            const data = await updateAcrossAllClients(['products'], id, pData);
+            if (variants) {
+                await deleteAcrossAllClients(['product_variants'], id, 'product_id').catch(() => null);
+                const client = supabaseShop || supabase;
+                if (client) {
+                    const variantsWithId = variants.map((v: any) => ({ ...v, product_id: id }));
+                    await client.from('product_variants').insert(variantsWithId);
+                }
+            }
+            return data;
         }
-        return data;
     },
 
     deleteProduct: async (id: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { error } = await supabase
-            .from('products')
-            .update({ is_active: false })
-            .eq('id', id);
-        if (error) throw error;
-        return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/products/${id}`);
+        } catch {
+            await updateAcrossAllClients(['products'], id, { is_active: false });
+            return { success: true };
+        }
     },
 
     // ============== BEEYIELD LIVE MULTI-TENANT OVERVIEW ==============
@@ -544,8 +784,10 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/batches'));
         } catch (error) {
-            console.warn("Failed to fetch canonical batches via API, returning empty list", error);
-            return [];
+            console.warn("Failed to fetch canonical batches via API, falling back across Supabase clients", error);
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('honey_batches', { dedupeKeys: ['batch_code', 'id'] }),
+            );
         }
     },
 
@@ -562,8 +804,9 @@ export const adminService = {
         try {
             return await apiPut<any>(`/admin/batches/${id}`, batchData);
         } catch (apiError) {
-            if (!beeyieldSupabase) throw apiError;
-            return await sbUpdateWithRetry(beeyieldSupabase, 'honey_batches', 'id', id, batchData as any);
+            return await updateAcrossAllClients(['honey_batches'], id, batchData as any).catch(() => {
+                throw apiError;
+            });
         }
     },
 
@@ -571,10 +814,9 @@ export const adminService = {
         try {
             return await apiDelete<any>(`/admin/batches/${id}`);
         } catch (apiError) {
-            if (!beeyieldSupabase) throw apiError;
-            const { error } = await beeyieldSupabase.from('honey_batches').delete().eq('id', id);
-            if (error) throw error;
-            return { success: true };
+            return await deleteAcrossAllClients(['honey_batches'], id).catch(() => {
+                throw apiError;
+            });
         }
     },
 
@@ -582,10 +824,10 @@ export const adminService = {
     getFarmers: async () => {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/farmers'));
-        } catch (error) {
-            if (!beeyieldSupabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data } = await beeyieldSupabase.from('farmers').select('*');
-            return stripTestAdminRecords(data || []);
+        } catch {
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('farmers', { dedupeKeys: ['id', 'email'] }),
+            );
         }
     },
 
@@ -638,201 +880,271 @@ export const adminService = {
         try {
             return await apiDelete<any>(`/admin/farmers/${id}`);
         } catch (apiError) {
-            if (!beeyieldSupabase) throw apiError;
-            const { error } = await beeyieldSupabase.from('farmers').delete().eq('id', id);
-            if (error) throw error;
-            return { success: true };
+            return await deleteAcrossAllClients(['farmers'], id).catch(() => {
+                throw apiError;
+            });
         }
     },
 
     // ============== STOCK MOVEMENTS ==============
     getStockMovements: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/stock-movements')); }
-        catch { return stripTestAdminRecords((await supabase?.from('stock_movements').select('*'))?.data || []); }
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/stock-movements'));
+        } catch {
+            return stripTestAdminRecords(await queryMergedAcrossAllClients('stock_movements'));
+        }
     },
 
     createStockMovement: async (data: any) => {
-        return await apiPost<any>('/admin/stock-movements', data);
+        try {
+            return await apiPost<any>('/admin/stock-movements', data);
+        } catch {
+            return await insertAcrossPrimaryClient('stock_movements', data);
+        }
     },
 
     // ============== APIARIES & HIVES ==============
     getApiaries: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/apiaries')); }
-        catch {
-            const client = beeyieldSupabase || supabase;
-            if (!client) return [];
-            const { data, error } = await client
-                .from('apiaries')
-                .select('*, farmer:farmers(name)')
-                .order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
-            const fallback = await client.from('apiaries').select('*').order('created_at', { ascending: false });
-            return stripTestAdminRecords(fallback.data || []);
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/apiaries'));
+        } catch {
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('apiaries', { selectExpr: '*', dedupeKeys: ['id'] }),
+            );
         }
     },
 
     getHives: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/hives')); }
-        catch {
-            const client = beeyieldSupabase || supabase;
-            if (!client) return [];
-            const { data, error } = await client
-                .from('hives')
-                .select('*, apiary:apiaries(name), farmer:farmers(name)')
-                .order('created_at', { ascending: false });
-            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
-            const fallback = await client.from('hives').select('*').order('created_at', { ascending: false });
-            return stripTestAdminRecords(fallback.data || []);
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/hives'));
+        } catch {
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('hives', { selectExpr: '*', dedupeKeys: ['id'] }),
+            );
         }
     },
 
     createApiary: async (data: any) => {
-        try { return await apiPost<any>('/admin/apiaries', data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('apiaries').insert(data).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPost<any>('/admin/apiaries', data);
+        } catch {
+            return await insertAcrossPrimaryClient('apiaries', data);
         }
     },
 
     updateApiary: async (id: string, data: any) => {
-        try { return await apiPut<any>(`/admin/apiaries/${id}`, data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('apiaries').update(data).eq('id', id).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPut<any>(`/admin/apiaries/${id}`, data);
+        } catch {
+            return await updateAcrossAllClients(['apiaries'], id, data);
         }
     },
 
     deleteApiary: async (id: string) => {
-        try { return await apiDelete<any>(`/admin/apiaries/${id}`); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { error } = await supabase.from('apiaries').delete().eq('id', id);
-            if (error) throw error;
-            return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/apiaries/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['apiaries'], id);
         }
     },
 
     createHive: async (data: any) => {
-        try { return await apiPost<any>('/admin/hives', data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('hives').insert(data).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPost<any>('/admin/hives', data);
+        } catch {
+            return await insertAcrossPrimaryClient('hives', data);
         }
     },
 
     updateHive: async (id: string, data: any) => {
-        try { return await apiPut<any>(`/admin/hives/${id}`, data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('hives').update(data).eq('id', id).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPut<any>(`/admin/hives/${id}`, data);
+        } catch {
+            return await updateAcrossAllClients(['hives'], id, data);
         }
     },
 
     deleteHive: async (id: string) => {
-        try { return await apiDelete<any>(`/admin/hives/${id}`); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { error } = await supabase.from('hives').delete().eq('id', id);
-            if (error) throw error;
-            return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/hives/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['hives'], id);
         }
     },
 
     // ============== HARVESTS ==============
     getHarvests: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/harvests')); }
-        catch {
-            const client = beeyieldSupabase || supabase;
-            if (!client) return [];
-            const { data, error } = await client
-                .from('harvests')
-                .select('*, hive:hives(hive_code), farmer:farmers(name)')
-                .order('harvest_date', { ascending: false });
-            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
-            const fallback = await client.from('harvests').select('*');
-            return stripTestAdminRecords(fallback.data || []);
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/harvests'));
+        } catch {
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('harvests', { orderCol: 'harvest_date', dedupeKeys: ['id'] }),
+            );
         }
     },
 
     createHarvest: async (data: any) => {
-        try { return await apiPost<any>('/admin/harvests', data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('harvests').insert(data).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPost<any>('/admin/harvests', data);
+        } catch {
+            return await insertAcrossPrimaryClient('harvests', data);
         }
     },
 
     updateHarvest: async (id: string, data: any) => {
-        try { return await apiPut<any>(`/admin/harvests/${id}`, data); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { data: res, error } = await supabase.from('harvests').update(data).eq('id', id).select().single();
-            if (error) throw error;
-            return res;
+        try {
+            return await apiPut<any>(`/admin/harvests/${id}`, data);
+        } catch {
+            return await updateAcrossAllClients(['harvests'], id, data);
         }
     },
 
     deleteHarvest: async (id: string) => {
-        try { return await apiDelete<any>(`/admin/harvests/${id}`); }
-        catch {
-            if (!supabase) throw new Error("Supabase not initialized");
-            const { error } = await supabase.from('harvests').delete().eq('id', id);
-            if (error) throw error;
-            return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/harvests/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['harvests'], id);
         }
     },
 
     // ============== POLLINATION ==============
     getPollinationRequests: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/pollination')); }
-        catch { return stripTestAdminRecords((await supabase?.from('pollination_contracts').select('*'))?.data || []); }
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/pollination'));
+        } catch {
+            const [requestsRows, contractsRows] = await Promise.all([
+                queryMergedAcrossAllClients('pollination_requests', { dedupeKeys: ['id'] }),
+                queryMergedAcrossAllClients('pollination_contracts', { dedupeKeys: ['id'] }),
+            ]);
+            const seen = new Set<string>();
+            const merged: any[] = [];
+            for (const row of requestsRows) {
+                const norm = normalizePollinationFallbackRow(row, 'pollination_requests');
+                const key = String(norm.id || '');
+                if (!key || !seen.has(key)) {
+                    if (key) seen.add(key);
+                    merged.push(norm);
+                }
+            }
+            for (const row of contractsRows) {
+                const norm = normalizePollinationFallbackRow(row, 'pollination_contracts');
+                const key = String(norm.id || '');
+                if (!key || !seen.has(key)) {
+                    if (key) seen.add(key);
+                    merged.push(norm);
+                }
+            }
+            return stripTestAdminRecords(merged);
+        }
     },
 
     updatePollinationRequestStatus: async (id: string, status: string) => {
-        return await apiPut<any>(`/admin/pollination/${id}/status`, { status });
+        try {
+            return await apiPut<any>(`/admin/pollination/${id}/status`, { status });
+        } catch {
+            return await updateAcrossAllClients(['pollination_requests', 'pollination_contracts'], id, { status });
+        }
     },
 
     deletePollinationRequest: async (id: string) => {
-        return await apiDelete<any>(`/admin/pollination/${id}`);
+        try {
+            return await apiDelete<any>(`/admin/pollination/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['pollination_requests', 'pollination_contracts'], id);
+        }
     },
 
     // ============== CONTACT ==============
     getContactRequests: async () => {
-        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/contact')); }
-        catch { return stripTestAdminRecords((await supabase?.from('contact_submissions').select('*'))?.data || []); }
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/contact'));
+        } catch {
+            const [submissions, messages] = await Promise.all([
+                queryMergedAcrossAllClients('contact_submissions', { dedupeKeys: ['id'] }),
+                queryMergedAcrossAllClients('contact_messages', { dedupeKeys: ['id'] }),
+            ]);
+            const seen = new Set<string>();
+            const merged: any[] = [];
+            for (const row of submissions) {
+                const norm = normalizeContactFallbackRow(row, 'contact_submissions');
+                const key = String(norm.id || '');
+                if (!key || !seen.has(key)) {
+                    if (key) seen.add(key);
+                    merged.push(norm);
+                }
+            }
+            for (const row of messages) {
+                const norm = normalizeContactFallbackRow(row, 'contact_messages');
+                const key = String(norm.id || '');
+                if (!key || !seen.has(key)) {
+                    if (key) seen.add(key);
+                    merged.push(norm);
+                }
+            }
+            return stripTestAdminRecords(
+                merged.sort((a, b) => String(b?.created_at || '').localeCompare(String(a?.created_at || ''))),
+            );
+        }
     },
 
     updateContactRequestStatus: async (id: string, status: string) => {
-        return await apiPut<any>(`/admin/contact/${id}/status`, { status });
+        try {
+            return await apiPut<any>(`/admin/contact/${id}/status`, { status });
+        } catch {
+            return await updateAcrossAllClients(['contact_submissions', 'contact_messages'], id, { status });
+        }
     },
 
     deleteContactRequest: async (id: string) => {
-        return await apiDelete<any>(`/admin/contact/${id}`);
+        try {
+            return await apiDelete<any>(`/admin/contact/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['contact_submissions', 'contact_messages'], id);
+        }
     },
 
     // ============== ACTIVITY LOGS ==============
-    getActivityLogs: async (filters: any) => {
-        const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/activity-logs?${queryParams}`));
+    getActivityLogs: async (filters: any = {}) => {
+        const queryParams = new URLSearchParams(
+            Object.entries(filters || {}).reduce((acc: Record<string, string>, [k, v]) => {
+                if (v !== undefined && v !== null && v !== '') acc[k] = String(v);
+                return acc;
+            }, {}),
+        ).toString();
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/activity-logs${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            return stripTestAdminRecords(await queryMergedAcrossAllClients('activity_logs'));
+        }
     },
 
-    getActivityStats: async (days: number) => {
-        return await apiGet<any>(`/admin/activity-logs/stats?days=${days}`);
+    getActivityStats: async (days: number = 30) => {
+        try {
+            return await apiGet<any>(`/admin/activity-logs/stats?days=${days}`);
+        } catch {
+            const logs = stripTestAdminRecords(await queryMergedAcrossAllClients('activity_logs'));
+            const by_type: Record<string, number> = {};
+            const by_action: Record<string, number> = {};
+            for (const log of logs) {
+                const t = log.activity_type || 'other';
+                const a = log.action || 'event';
+                by_type[t] = (by_type[t] || 0) + 1;
+                by_action[a] = (by_action[a] || 0) + 1;
+            }
+            return { total_activities: logs.length, by_type, by_action, period_days: days };
+        }
     },
 
     logActivity: async (activity: any) => {
-        try { return await apiPost<any>('/admin/activity-logs', activity); }
-        catch { return null; }
+        try {
+            return await apiPost<any>('/admin/activity-logs', activity);
+        } catch {
+            try {
+                return await insertAcrossPrimaryClient('activity_logs', activity);
+            } catch {
+                return null;
+            }
+        }
     },
 
     // ============== DASHBOARD STATS ==============
@@ -840,50 +1152,67 @@ export const adminService = {
         try {
             return await apiGet<any>('/admin/stats');
         } catch (error) {
-            console.error("Dashboard stats API failed, calculating from Supabase", error);
-            if (!supabase) return null;
-
+            console.warn("Dashboard stats API failed, aggregating across Supabase clients", error);
             try {
                 const [
-                    { count: totalOrders },
-                    { count: pendingOrders },
-                    { count: totalProducts },
-                    { count: totalUsers },
-                    { count: totalApiaries },
-                    { count: totalHives },
-                    { count: totalFarmers },
-                    { count: totalHarvests },
-                    { data: revenueData },
-                    { data: weightData }
+                    orders,
+                    products,
+                    profiles,
+                    apiaries,
+                    hives,
+                    farmers,
+                    harvests,
+                    subscribers,
+                    contacts,
+                    pollination,
+                    applications,
                 ] = await Promise.all([
-                    supabase.from('orders').select('*', { count: 'exact', head: true }),
-                    supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-                    supabase.from('products').select('*', { count: 'exact', head: true }),
-                    supabase.from('profiles').select('*', { count: 'exact', head: true }),
-                    supabase.from('apiaries').select('*', { count: 'exact', head: true }),
-                    supabase.from('hives').select('*', { count: 'exact', head: true }),
-                    supabase.from('farmers').select('*', { count: 'exact', head: true }),
-                    supabase.from('harvests').select('*', { count: 'exact', head: true }),
-                    supabase.from('orders').select('total_amount').neq('status', 'cancelled'),
-                    supabase.from('harvests').select('quantity_kg')
+                    queryMergedAcrossAllClients('orders', { dedupeKeys: ['id', 'order_number'] }),
+                    queryMergedAcrossAllClients('products'),
+                    queryMergedAcrossAllClients('profiles', { dedupeKeys: ['id', 'email'] }),
+                    queryMergedAcrossAllClients('apiaries'),
+                    queryMergedAcrossAllClients('hives'),
+                    queryMergedAcrossAllClients('farmers'),
+                    queryMergedAcrossAllClients('harvests', { orderCol: 'harvest_date' }),
+                    queryMergedAcrossAllClients('newsletter_subscribers', { dedupeKeys: ['email', 'id'] }),
+                    queryMergedAcrossAllClients('contact_submissions'),
+                    queryMergedAcrossAllClients('pollination_requests'),
+                    queryMergedAcrossAllClients('job_applications'),
                 ]);
 
-                const totalRevenue = revenueData?.reduce((sum, o) => sum + (o.total_amount || 0), 0) || 0;
-                const totalHoneyKg = weightData?.reduce((sum, h) => sum + (Number(h.quantity_kg) || 0), 0) || 0;
+                const realOrders = stripTestAdminRecords(orders);
+                const pendingOrders = realOrders.filter((o) =>
+                    ['pending', 'processing'].includes(String(o?.status || 'pending').toLowerCase()),
+                ).length;
+                const totalRevenue = realOrders
+                    .filter((o) => !['cancelled', 'canceled', 'refunded', 'failed'].includes(String(o?.status || '').toLowerCase()))
+                    .reduce((sum, o) => sum + (Number(o?.total_kes ?? o?.total_amount ?? o?.total ?? 0) || 0), 0);
+                const totalHoneyKg = stripTestAdminRecords(harvests).reduce(
+                    (sum, h) => sum + (Number(h?.quantity_kg ?? h?.weight_kg ?? 0) || 0),
+                    0,
+                );
+                const totalAcres = stripTestAdminRecords(pollination).reduce(
+                    (sum, p) => sum + (Number(p?.acres ?? p?.farm_size_acres ?? 0) || 0),
+                    0,
+                );
 
                 return {
-                    total_orders: totalOrders || 0,
-                    pending_orders: pendingOrders || 0,
-                    total_products: totalProducts || 0,
-                    total_users: totalUsers || 0,
-                    total_apiaries: totalApiaries || 0,
-                    total_hives: totalHives || 0,
-                    total_farmers: totalFarmers || 0,
-                    total_harvests: totalHarvests || 0,
+                    total_subscribers: stripTestAdminRecords(subscribers).length,
+                    total_contacts: stripTestAdminRecords(contacts).length,
+                    total_pollination_requests: stripTestAdminRecords(pollination).length,
+                    total_applications: stripTestAdminRecords(applications).length,
+                    total_orders: realOrders.length,
+                    pending_orders: pendingOrders,
+                    total_products: stripTestAdminRecords(products).length,
+                    total_users: stripTestAdminRecords(profiles).length,
+                    total_apiaries: stripTestAdminRecords(apiaries).length,
+                    total_hives: stripTestAdminRecords(hives).length,
+                    total_farmers: stripTestAdminRecords(farmers).length,
+                    total_harvests: stripTestAdminRecords(harvests).length,
                     total_revenue_kes: totalRevenue,
                     total_honey_kg: totalHoneyKg,
-                    total_acres: 0, // Placeholder
-                    category_counts: { honey: totalProducts || 0, learn: 0, sensors: 0 }
+                    total_acres: totalAcres,
+                    category_counts: { honey: stripTestAdminRecords(products).length, learn: 0, sensors: 0 },
                 };
             } catch (innerError) {
                 console.error("Deep stats calculation failed:", innerError);
@@ -897,8 +1226,10 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/users'));
         } catch (error) {
-            console.warn("Failed to fetch admin users:", error);
-            return [];
+            console.warn("Failed to fetch admin users via API, falling back across Supabase clients:", error);
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('profiles', { dedupeKeys: ['id', 'email'] }),
+            );
         }
     },
 
@@ -907,7 +1238,11 @@ export const adminService = {
     },
 
     updateUserRole: async (userId: string, role: string) => {
-        return await apiPut<any>(`/admin/users/${userId}/role`, { role });
+        try {
+            return await apiPut<any>(`/admin/users/${userId}/role`, { role });
+        } catch {
+            return await updateAcrossAllClients(['profiles'], userId, { role });
+        }
     },
 
     deleteUser: async (userId: string) => {
@@ -917,154 +1252,363 @@ export const adminService = {
     updateUser: async (userId: string, userData: any) => {
         try {
             return await apiPut<any>(`/admin/users/${userId}`, userData);
-        } catch (error) {
-            console.error("Failed to update user via API", error);
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data, error: sbError } = await supabase.from('profiles').update(userData).eq('id', userId).select().single();
-            if (sbError) throw sbError;
-            return data;
+        } catch {
+            return await updateAcrossAllClients(['profiles'], userId, userData);
         }
     },
 
     // ============== JOB MANAGEMENT ==============
     getJobs: async () => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('jobs')
-            .select('*')
-            .order('created_at', { ascending: false });
-        if (error) throw error;
-        return data || [];
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/jobs'));
+        } catch {
+            return stripTestAdminRecords(await queryMergedAcrossAllClients('jobs'));
+        }
     },
 
     createJob: async (jobData: any) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('jobs')
-            .insert(jobData)
-            .select()
-            .single();
-        if (error) throw error;
-        return data;
+        try {
+            return await apiPost<any>('/admin/jobs', jobData);
+        } catch {
+            return await insertAcrossPrimaryClient('jobs', jobData);
+        }
     },
 
     updateJob: async (id: string, jobData: any) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('jobs')
-            .update(jobData)
-            .eq('id', id)
-            .select()
-            .single();
-        if (error) throw error;
-        return data;
+        try {
+            return await apiPut<any>(`/admin/jobs/${id}`, jobData);
+        } catch {
+            return await updateAcrossAllClients(['jobs'], id, jobData);
+        }
     },
 
     deleteJob: async (id: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { error } = await supabase
-            .from('jobs')
-            .delete()
-            .eq('id', id);
-        if (error) throw error;
-        return { success: true };
+        try {
+            return await apiDelete<any>(`/admin/jobs/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['jobs'], id);
+        }
     },
 
     getApplications: async () => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('job_applications')
-            .select('*, jobs(title)')
-            .order('created_at', { ascending: false });
-        if (error) throw error;
-        return data || [];
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/applications'));
+        } catch {
+            const [apps, contacts] = await Promise.all([
+                queryMergedAcrossAllClients('job_applications', { selectExpr: '*, jobs(title)', dedupeKeys: ['id'] }),
+                queryMergedAcrossAllClients('contact_submissions', { dedupeKeys: ['id'] }),
+            ]);
+            const normalizedApps = apps.map((a) => normalizeApplicationFallbackRow(a, 'job_applications'));
+            const careerContacts = contacts
+                .filter((c) => String(c?.inquiry_type || '').toLowerCase() === 'careers')
+                .map((c) => normalizeApplicationFallbackRow(c, 'contact_submissions'));
+            return stripTestAdminRecords([...normalizedApps, ...careerContacts]);
+        }
     },
 
     updateApplicationStatus: async (id: string, status: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase
-            .from('job_applications')
-            .update({ status })
-            .eq('id', id)
-            .select()
-            .single();
-        if (error) throw error;
-        return data;
+        try {
+            return await apiPut<any>(`/admin/applications/${id}/status`, { status });
+        } catch {
+            return await updateAcrossAllClients(['job_applications', 'contact_submissions'], id, { status });
+        }
+    },
+
+    deleteApplication: async (id: string) => {
+        try {
+            return await apiDelete<any>(`/admin/applications/${id}`);
+        } catch {
+            return await deleteAcrossAllClients(['job_applications', 'contact_submissions'], id);
+        }
     },
 
     getResumeSignedUrl: async (resumePath: string) => {
-        if (!supabase) throw new Error("Supabase not initialized");
-        const { data, error } = await supabase.storage
-            .from('resumes')
-            .createSignedUrl(resumePath, 3600);
-        if (error) throw error;
-        return data.signedUrl;
+        const clients = getAllSupabaseClients();
+        if (clients.length === 0) throw new Error("Supabase not initialized");
+        let lastError: any = null;
+        for (const { client } of clients) {
+            try {
+                const { data, error } = await client.storage
+                    .from('resumes')
+                    .createSignedUrl(resumePath, 3600);
+                if (!error && data?.signedUrl) return data.signedUrl;
+                lastError = error;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+        throw lastError || new Error("Could not create resume signed URL");
     },
 
     // ============== EXTENDED DASHBOARD ==============
     getGeneratedDocuments: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/documents?${queryParams}`));
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/documents${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            return stripTestAdminRecords(await queryMergedAcrossAllClients('generated_documents'));
+        }
     },
 
     getDocumentStats: async (days: number = 30) => {
-        return await apiGet<any>(`/admin/documents/stats?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/documents/stats?days=${days}`);
+        } catch {
+            const docs = stripTestAdminRecords(await queryMergedAcrossAllClients('generated_documents'));
+            const by_format: Record<string, number> = {};
+            const by_type: Record<string, number> = {};
+            const by_category: Record<string, number> = {};
+            let total_downloads = 0;
+            for (const d of docs) {
+                const fmt = String(d.file_format || 'pdf').toLowerCase();
+                by_format[fmt] = (by_format[fmt] || 0) + 1;
+                by_type[d.document_type || 'other'] = (by_type[d.document_type || 'other'] || 0) + 1;
+                by_category[d.category || 'other'] = (by_category[d.category || 'other'] || 0) + 1;
+                total_downloads += Number(d.download_count || 0);
+            }
+            return { total_documents: docs.length, total_downloads, by_type, by_format, by_category, period_days: days };
+        }
     },
 
     getHistory: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/history?${queryParams}`));
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/history${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            const [tracing, traceLogs] = await Promise.all([
+                queryMergedAcrossAllClients('tracing_history'),
+                queryMergedAcrossAllClients('trace_logs'),
+            ]);
+            return stripTestAdminRecords([...tracing, ...traceLogs]);
+        }
     },
 
     getHistoryStats: async (days: number = 30) => {
-        return await apiGet<any>(`/admin/history/stats?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/history/stats?days=${days}`);
+        } catch {
+            const traces = await adminService.getHistory({ days });
+            const by_source: Record<string, number> = {};
+            const batches = new Set<string>();
+            let authenticated_traces = 0;
+            for (const t of traces) {
+                const src = t.trace_source || 'web';
+                by_source[src] = (by_source[src] || 0) + 1;
+                if (t.batch_code) batches.add(t.batch_code);
+                if (t.is_authenticated) authenticated_traces += 1;
+            }
+            return {
+                total_traces: traces.length,
+                unique_batches: batches.size,
+                authenticated_traces,
+                anonymous_traces: traces.length - authenticated_traces,
+                by_source,
+                period_days: days,
+            };
+        }
     },
 
     getPaymentTransactions: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/payments?${queryParams}`));
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/payments${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            const [txs, orders] = await Promise.all([
+                queryMergedAcrossAllClients('payment_transactions'),
+                queryMergedAcrossAllClients('orders', { dedupeKeys: ['id', 'order_number'] }),
+            ]);
+            const seenOrders = new Set(txs.map((t) => String(t?.order_number || '').toLowerCase()).filter(Boolean));
+            const orderPayments = orders
+                .filter((o) => ['paid', 'completed', 'succeeded', 'success', 'delivered'].includes(String(o?.payment_status || o?.status || '').toLowerCase()))
+                .filter((o) => !seenOrders.has(String(o?.order_number || '').toLowerCase()))
+                .map((o) => ({
+                    id: `order-pay-${o.id}`,
+                    order_number: o.order_number || String(o.id || '').slice(0, 12),
+                    payment_method: o.payment_method || 'mpesa',
+                    amount_kes: Number(o.total_kes ?? o.total_amount ?? o.total ?? 0) || 0,
+                    amount: Number(o.total_kes ?? o.total_amount ?? o.total ?? 0) || 0,
+                    status: 'completed',
+                    customer_email: o.customer_email || o.email || o.shipping_address?.email || '',
+                    created_at: o.created_at,
+                }));
+            return stripTestAdminRecords([...txs, ...orderPayments]);
+        }
     },
 
     getPaymentStats: async (days: number = 30) => {
-        return await apiGet<any>(`/admin/payments/stats?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/payments/stats?days=${days}`);
+        } catch {
+            const payments = await adminService.getPaymentTransactions({ days });
+            const amount_by_method: Record<string, number> = {};
+            const by_method: Record<string, number> = {};
+            const by_status: Record<string, number> = {};
+            let total_amount_kes = 0;
+            let successful_amount_kes = 0;
+            for (const p of payments) {
+                const m = String(p.payment_method || 'unknown').toLowerCase();
+                const s = String(p.status || 'unknown').toLowerCase();
+                const amt = Number(p.amount_kes ?? p.amount ?? 0) || 0;
+                by_method[m] = (by_method[m] || 0) + 1;
+                amount_by_method[m] = (amount_by_method[m] || 0) + amt;
+                by_status[s] = (by_status[s] || 0) + 1;
+                total_amount_kes += amt;
+                if (['completed', 'paid', 'succeeded', 'success'].includes(s)) successful_amount_kes += amt;
+            }
+            return {
+                total_transactions: payments.length,
+                total_amount_kes,
+                successful_amount_kes,
+                by_method,
+                amount_by_method,
+                by_status,
+                average_transaction_kes: payments.length ? total_amount_kes / payments.length : 0,
+                period_days: days,
+            };
+        }
     },
 
     getAccountRegistry: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/accounts?${queryParams}`));
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/accounts${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            return stripTestAdminRecords(
+                await queryMergedAcrossAllClients('profiles', { dedupeKeys: ['id', 'email'] }),
+            );
+        }
     },
 
     getAccountStats: async (days: number = 30) => {
-        return await apiGet<any>(`/admin/accounts/stats?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/accounts/stats?days=${days}`);
+        } catch {
+            const accounts = await adminService.getAccountRegistry({ days });
+            return {
+                total_accounts: accounts.length,
+                active_accounts: accounts.filter((a) => a.is_active !== false).length,
+                by_type: {},
+                period_days: days,
+            };
+        }
     },
 
     getInvoiceRegistry: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return stripTestAdminRecords(await apiGet<any[]>(`/admin/invoices?${queryParams}`));
+        try {
+            return stripTestAdminRecords(await apiGet<any[]>(`/admin/invoices${queryParams ? `?${queryParams}` : ''}`));
+        } catch {
+            const [invoices, invRegistry, orders] = await Promise.all([
+                queryMergedAcrossAllClients('invoices', { dedupeKeys: ['invoice_number', 'id'] }),
+                queryMergedAcrossAllClients('invoice_registry', { dedupeKeys: ['invoice_number', 'id'] }),
+                queryMergedAcrossAllClients('orders', { dedupeKeys: ['id', 'order_number'] }),
+            ]);
+            const explicit = [...invoices, ...invRegistry];
+            const seenOrders = new Set(explicit.map((i) => String(i?.order_number || '').toLowerCase()).filter(Boolean));
+            const synthesized = orders
+                .filter((o) => !seenOrders.has(String(o?.order_number || '').toLowerCase()))
+                .map((o) => {
+                    const st = String(o?.payment_status || o?.status || '').toLowerCase();
+                    return {
+                        id: `order-inv-${o.id}`,
+                        invoice_number: `INV-${o.order_number || String(o.id || '').slice(0, 10)}`,
+                        order_number: o.order_number || String(o.id || '').slice(0, 10),
+                        customer_email: o.customer_email || o.email || o.shipping_address?.email || '',
+                        total_kes: Number(o.total_kes ?? o.total_amount ?? o.total ?? 0) || 0,
+                        status: ['paid', 'completed', 'succeeded', 'delivered'].includes(st) ? 'paid' : 'unpaid',
+                        created_at: o.created_at,
+                    };
+                });
+            return stripTestAdminRecords([...explicit, ...synthesized]);
+        }
     },
 
     getInvoiceStats: async (days: number = 30) => {
-        return await apiGet<any>(`/admin/invoices/stats?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/invoices/stats?days=${days}`);
+        } catch {
+            const invoices = await adminService.getInvoiceRegistry({ days });
+            let total_amount_kes = 0;
+            let paid_amount_kes = 0;
+            const by_status: Record<string, number> = {};
+            for (const inv of invoices) {
+                const st = String(inv.status || 'unpaid').toLowerCase();
+                const amt = Number(inv.total_kes || 0) || 0;
+                by_status[st] = (by_status[st] || 0) + 1;
+                total_amount_kes += amt;
+                if (st === 'paid') paid_amount_kes += amt;
+            }
+            return {
+                total_invoices: invoices.length,
+                total_amount_kes,
+                paid_amount_kes,
+                unpaid_amount_kes: Math.max(total_amount_kes - paid_amount_kes, 0),
+                by_status,
+                period_days: days,
+            };
+        }
     },
 
     getExtendedDashboardStats: async (days: number = 7) => {
-        return await apiGet<any>(`/admin/dashboard-extended?days=${days}`);
+        try {
+            return await apiGet<any>(`/admin/dashboard-extended?days=${days}`);
+        } catch {
+            const [activities, documents, tracing, payments, accounts, invoices] = await Promise.all([
+                adminService.getActivityStats(days),
+                adminService.getDocumentStats(days),
+                adminService.getHistoryStats(days),
+                adminService.getPaymentStats(days),
+                adminService.getAccountStats(days),
+                adminService.getInvoiceStats(days),
+            ]);
+            return {
+                period_days: days,
+                activities,
+                documents,
+                tracing,
+                payments,
+                accounts,
+                invoices,
+                summary: {
+                    total_traces_today: tracing.total_traces,
+                    documents_generated: documents.total_documents,
+                    revenue_kes: payments.successful_amount_kes,
+                    new_accounts: accounts.total_accounts,
+                },
+            };
+        }
     },
 
     // ============== LOGGING METHODS ==============
     logDocument: async (doc: any) => {
-        return await apiPost<any>('/admin/documents', doc);
+        try {
+            return await apiPost<any>('/admin/documents', doc);
+        } catch {
+            return await insertAcrossPrimaryClient('generated_documents', doc);
+        }
     },
 
     logHistory: async (trace: any) => {
-        return await apiPost<any>('/admin/history', trace);
+        try {
+            return await apiPost<any>('/admin/history', trace);
+        } catch {
+            return await insertAcrossPrimaryClient('tracing_history', trace);
+        }
     },
 
     logTrace: async (trace: any) => {
-        return await apiPost<any>('/admin/history', trace);
+        try {
+            return await apiPost<any>('/admin/history', trace);
+        } catch {
+            return await insertAcrossPrimaryClient('tracing_history', trace);
+        }
     },
 
     logPayment: async (payment: any) => {
-        return await apiPost<any>('/admin/payments', payment);
+        try {
+            return await apiPost<any>('/admin/payments', payment);
+        } catch {
+            return await insertAcrossPrimaryClient('payment_transactions', payment);
+        }
     }
 };

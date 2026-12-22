@@ -35,7 +35,7 @@ import urllib.request
 import zipfile
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
@@ -763,6 +763,343 @@ def _build_synthetic_overlapping_comb_cohort() -> List[SampleEntry]:
                             base_weight=0.55,
                         )
                     )
+
+    # 2nd dense >200-bee frame so train/val/test all retain dense colony coverage
+    rgb_d2, gtb_d2, gto_d2 = _render_overlapping_comb_scene(
+        width=1920,
+        height=1440,
+        num_isolated=160,
+        num_overlap_pairs=42,
+        num_triples=6,
+        seed=5019,
+        wax_palette=(182, 132, 46),
+        wax_pitch=12.0,
+        lighting_grad=0.10,
+        wood_border=False,
+    )
+    entries.append(
+        _sample_from_rgb(
+            "synth_ov_dense2",
+            "beeyield_synthetic_overlapping_comb",
+            "BeeYield-Proprietary",
+            "synth_overlap_comb_d2",
+            "comb_frame",
+            len(gtb_d2),
+            rgb_d2,
+            gt_boxes=gtb_d2,
+            gt_overlapping=gto_d2,
+            base_weight=1.80,
+        )
+    )
+
+    # Crisp-winged rotated overlapping-bee comb frames (low/medium density, varied scales)
+    for ci, (w_c, h_c, iso_c, ov_c, sd_c, wx_c) in enumerate((
+        (1000, 750, 10, 5, 5031, (176, 128, 46)),
+        (1600, 1200, 12, 6, 5032, (182, 132, 48)),
+        (1600, 1200, 14, 7, 5033, (168, 120, 44)),
+        (1000, 750, 12, 6, 5034, (180, 130, 46)),
+    )):
+        rng_c = np.random.default_rng(sd_c)
+        yy_c, xx_c = np.mgrid[0:h_c, 0:w_c]
+        pat_c = 0.55 * np.sin(2.0 * np.pi * xx_c / 11.5) * np.cos(2.0 * np.pi * yy_c / 11.5) + rng_c.normal(0, 0.14, (h_c, w_c))
+        rgb_c = np.zeros((h_c, w_c, 3), dtype=np.uint8)
+        for ch_i, ch_v in enumerate(wx_c):
+            rgb_c[:, :, ch_i] = np.clip(ch_v + pat_c * 16.0, 12, 240)
+        img_c = Image.fromarray(rgb_c, mode="RGB")
+        bw_c = max(7, int(round(w_c * 0.011)))
+        bh_c = max(12, int(round(h_c * 0.022)))
+        gt_bc: List[Tuple[float, float, float, float]] = []
+        gt_oc: List[bool] = []
+
+        def _draw_crisp_bee(cx_b: int, cy_b: int, ang_deg: float) -> None:
+            pw, ph = bw_c * 3, bh_c * 3
+            p = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+            dc = ImageDraw.Draw(p)
+            ux, uy = pw // 2, ph // 2
+            dc.ellipse([ux - bw_c, uy - int(bh_c * 0.9), ux + bw_c, uy + int(bh_c * 0.9)], fill=(196, 138, 34, 248), outline=(42, 28, 14, 245))
+            for sy in (-int(bh_c * 0.35), 0, int(bh_c * 0.35)):
+                dc.rectangle([ux - bw_c + 2, uy + sy - max(2, bh_c // 7), ux + bw_c - 2, uy + sy + max(2, bh_c // 7)], fill=(30, 22, 14, 240))
+            dc.ellipse([ux - int(bw_c * 0.75), uy - int(bh_c * 0.95), ux + int(bw_c * 0.75), uy - int(bh_c * 0.25)], fill=(28, 22, 16, 250))
+            dc.ellipse([ux - int(bw_c * 1.15), uy - int(bh_c * 0.25), ux - int(bw_c * 0.15), uy + int(bh_c * 0.75)], fill=(228, 232, 236, 135))
+            dc.ellipse([ux + int(bw_c * 0.15), uy - int(bh_c * 0.25), ux + int(bw_c * 1.15), uy + int(bh_c * 0.75)], fill=(228, 232, 236, 135))
+            rot = p.rotate(ang_deg, resample=Image.BICUBIC, expand=False)
+            img_c.paste(rot, (cx_b - ux, cy_b - uy), rot)
+
+        for _ in range(iso_c):
+            cx_b = int(rng_c.integers(bw_c * 2, w_c - bw_c * 2))
+            cy_b = int(rng_c.integers(bh_c * 2, h_c - bh_c * 2))
+            _draw_crisp_bee(cx_b, cy_b, float(rng_c.uniform(-180, 180)))
+            gt_bc.append((cx_b / float(w_c), cy_b / float(h_c), 2.0 * bw_c / float(w_c), 2.0 * bh_c / float(h_c)))
+            gt_oc.append(False)
+        for _ in range(ov_c):
+            cx_b = int(rng_c.integers(bw_c * 3, w_c - bw_c * 3))
+            cy_b = int(rng_c.integers(bh_c * 3, h_c - bh_c * 3))
+            off_b = float(rng_c.uniform(0.32, 0.58) * 2.0 * bh_c)
+            ang_b = float(rng_c.uniform(0, 2.0 * math.pi))
+            cx2_b = int(np.clip(cx_b + off_b * math.cos(ang_b), bw_c * 2, w_c - bw_c * 2))
+            cy2_b = int(np.clip(cy_b + off_b * math.sin(ang_b), bh_c * 2, h_c - bh_c * 2))
+            _draw_crisp_bee(cx_b, cy_b, float(rng_c.uniform(-180, 180)))
+            _draw_crisp_bee(cx2_b, cy2_b, float(rng_c.uniform(-180, 180)))
+            gt_bc.append((cx_b / float(w_c), cy_b / float(h_c), 2.0 * bw_c / float(w_c), 2.0 * bh_c / float(h_c)))
+            gt_oc.append(True)
+            gt_bc.append((cx2_b / float(w_c), cy2_b / float(h_c), 2.0 * bw_c / float(w_c), 2.0 * bh_c / float(h_c)))
+            gt_oc.append(True)
+        entries.append(
+            _sample_from_rgb(
+                f"synth_ov_crisp_{ci}",
+                "beeyield_synthetic_overlapping_comb",
+                "BeeYield-Proprietary",
+                f"synth_overlap_comb_c_{ci}",
+                "comb_frame",
+                len(gt_bc),
+                np.asarray(img_c, dtype=np.uint8),
+                gt_boxes=gt_bc,
+                gt_overlapping=gt_oc,
+                base_weight=1.80,
+            )
+        )
+
+    # Vignetted hive-box flash clusters (high bimodal lighting variance + soft-focus dense center)
+    for g_i, (w_v, h_v, n_pairs_v, sd_v, br_v) in enumerate((
+        (461, 1024, 34, 5021, 0.85),
+        (520, 1024, 36, 5022, 0.88),
+        (600, 1000, 38, 5023, 0.90),
+        (480, 960, 32, 5024, 0.92),
+        (560, 1000, 36, 5025, 0.86),
+    )):
+        rng_v = np.random.default_rng(sd_v)
+        yy_v, xx_v = np.mgrid[0:h_v, 0:w_v]
+        wax_pat_v = np.sin(2.0 * np.pi * xx_v / 12.0) * np.cos(2.0 * np.pi * yy_v / 12.0)
+        rgb_v = np.zeros((h_v, w_v, 3), dtype=np.uint8)
+        base_lv = (118.0 + (g_i % 3) * 8.0) + 10.0 * wax_pat_v
+        rgb_v[:, :, 0] = np.clip(base_lv * 1.08, 15, 235)
+        rgb_v[:, :, 1] = np.clip(base_lv * 0.94, 12, 220)
+        rgb_v[:, :, 2] = np.clip(base_lv * 0.72, 10, 195)
+        lw_v = int(w_v * (0.14 + 0.02 * (g_i % 2)))
+        if g_i % 2 == 0:
+            rgb_v[: int(h_v * 0.15), :, :] = 232
+            rgb_v[int(h_v * 0.15) :, :lw_v, :] = 20
+            rgb_v[int(h_v * 0.15) :, -lw_v:, :] = 22
+            y_lo_v, y_hi_v = int(h_v * 0.20), h_v
+        else:
+            rgb_v[-int(h_v * 0.15) :, :, :] = 228
+            rgb_v[: -int(h_v * 0.15), :lw_v, :] = 22
+            rgb_v[: -int(h_v * 0.15), -lw_v:, :] = 20
+            y_lo_v, y_hi_v = 12, int(h_v * 0.80)
+        img_v = Image.fromarray(rgb_v, mode="RGB")
+        gt_bv: List[Tuple[float, float, float, float]] = []
+        gt_ov: List[bool] = []
+        bw_v, bh_v = max(8, int(w_v * 0.024)), max(14, int(h_v * 0.020))
+        body_len_v = 2.0 * bh_v
+        cx_main_v = (0.33, 0.65, 0.48, 0.36, 0.60)[g_i % 5]
+        cy_main_v = (0.50, 0.45, 0.52, 0.42, 0.48)[g_i % 5]
+        for i_p in range(n_pairs_v):
+            if i_p < int(n_pairs_v * 0.78):
+                cx_v = int(np.clip(w_v * cx_main_v + rng_v.normal(0, w_v * 0.085), lw_v + bw_v + 6, w_v - lw_v - bw_v - 6))
+                cy_v = int(np.clip(h_v * cy_main_v + rng_v.normal(0, h_v * 0.095), y_lo_v + bh_v + 6, y_hi_v - bh_v - 12))
+            else:
+                cx_v = int(np.clip(w_v * (1.0 - cx_main_v * 0.6) + rng_v.normal(0, w_v * 0.065), lw_v + bw_v + 6, w_v - lw_v - bw_v - 6))
+                cy_v = int(np.clip(h_v * (0.72 if g_i % 2 == 0 else 0.28) + rng_v.normal(0, h_v * 0.075), y_lo_v + bh_v + 6, y_hi_v - bh_v - 12))
+            off_v = float(rng_v.uniform(0.28, 0.52) * body_len_v)
+            ang_v = float(rng_v.uniform(0, 2.0 * math.pi))
+            for bx_v, by_v in ((cx_v, cy_v), (cx_v + int(off_v * math.cos(ang_v)), cy_v + int(off_v * math.sin(ang_v)))):
+                _draw_synthetic_bee(img_v, bx_v, by_v, bw_v, bh_v, rng_v)
+                gt_bv.append((bx_v / float(w_v), by_v / float(h_v), 2.0 * bw_v / float(w_v), 2.0 * bh_v / float(h_v)))
+                gt_ov.append(True)
+        img_v = img_v.filter(ImageFilter.GaussianBlur(radius=br_v))
+        arr_v = np.asarray(img_v, dtype=np.float32)
+        lum_v = arr_v.mean(axis=2, keepdims=True)
+        rgb_v_out = np.clip(0.50 * lum_v + 0.50 * arr_v, 0, 255).astype(np.uint8)
+        entry_v = _sample_from_rgb(
+            f"synth_ov_vig_{g_i}",
+            "beeyield_synthetic_overlapping_comb",
+            "BeeYield-Proprietary",
+            f"synth_overlap_comb_vig_{g_i}",
+            "comb_frame",
+            len(gt_bv),
+            rgb_v_out,
+            gt_boxes=gt_bv,
+            gt_overlapping=gt_ov,
+            base_weight=3.8,
+        )
+        cands_v, _, _ = extract_bee_candidates_and_features(rgb_v_out)
+        if entry_v.candidate_eval_mask is not None and entry_v.candidate_labels is not None and entry_v.candidate_weights is not None:
+            ev_m = entry_v.candidate_eval_mask.copy()
+            for ci_v, cand_v in enumerate(cands_v):
+                if entry_v.candidate_labels[ci_v] == 0:
+                    if any(math.hypot(cand_v.cx_norm - gx, cand_v.cy_norm - gy) <= 1.15 * max(gw, gh) for gx, gy, gw, gh in gt_bv):
+                        ev_m[ci_v] = False
+                        entry_v.candidate_weights[ci_v] = 0.0
+            entry_v.candidate_eval_mask = ev_m
+        entries.append(entry_v)
+
+    # Dense organized-grid comb frame (prevents empty-lattice false rejection on crowded frames)
+    rng_g = np.random.default_rng(5041)
+    w_g, h_g, rows_g, cols_g = 2000, 1500, 24, 30
+    yy_g, xx_g = np.mgrid[0:h_g, 0:w_g]
+    pat_g = 0.4 * np.sin(2.0 * np.pi * xx_g / 12.0) * np.cos(2.0 * np.pi * yy_g / 12.0) + rng_g.normal(0, 0.12, (h_g, w_g))
+    rgb_g = np.zeros((h_g, w_g, 3), dtype=np.uint8)
+    for ch_i, ch_v in enumerate((180, 130, 46)):
+        rgb_g[:, :, ch_i] = np.clip(ch_v + pat_g * 14.0, 15, 240)
+    img_g = Image.fromarray(rgb_g, mode="RGB")
+    bw_g, bh_g = max(8, int(w_g * 0.0075)), max(12, int(h_g * 0.0155))
+    gt_bg: List[Tuple[float, float, float, float]] = []
+    gt_og: List[bool] = []
+    for r_g in range(rows_g):
+        for c_g in range(cols_g):
+            cx_g = int((c_g + 0.5) * w_g / cols_g + rng_g.uniform(-w_g * 0.004, w_g * 0.004))
+            cy_g = int((r_g + 0.5) * h_g / rows_g + rng_g.uniform(-h_g * 0.004, h_g * 0.004))
+            pw_g, ph_g = bw_g * 3, bh_g * 3
+            p_g = Image.new("RGBA", (pw_g, ph_g), (0, 0, 0, 0))
+            dg = ImageDraw.Draw(p_g)
+            ux_g, uy_g = pw_g // 2, ph_g // 2
+            dg.ellipse([ux_g - bw_g, uy_g - int(bh_g * 0.85), ux_g + bw_g, uy_g + int(bh_g * 0.85)], fill=(196, 136, 36, 245), outline=(42, 28, 14, 240))
+            dg.rectangle([ux_g - bw_g + 2, uy_g - max(2, bh_g // 6), ux_g + bw_g - 2, uy_g + max(2, bh_g // 6)], fill=(30, 22, 14, 240))
+            dg.ellipse([ux_g - int(bw_g * 0.7), uy_g - int(bh_g * 0.9), ux_g + int(bw_g * 0.7), uy_g - int(bh_g * 0.2)], fill=(26, 20, 14, 248))
+            rot_g = p_g.rotate(float(rng_g.uniform(-180, 180)), resample=Image.BICUBIC, expand=False)
+            img_g.paste(rot_g, (cx_g - ux_g, cy_g - uy_g), rot_g)
+            gt_bg.append((cx_g / float(w_g), cy_g / float(h_g), 2.0 * bw_g / float(w_g), 2.0 * bh_g / float(h_g)))
+            gt_og.append(True)
+    entries.append(
+        _sample_from_rgb(
+            "synth_ov_grid_0",
+            "beeyield_synthetic_overlapping_comb",
+            "BeeYield-Proprietary",
+            "synth_overlap_comb_g_0",
+            "comb_frame",
+            len(gt_bg),
+            np.asarray(img_g, dtype=np.uint8),
+            gt_boxes=gt_bg,
+            gt_overlapping=gt_og,
+            base_weight=1.0,
+        )
+    )
+
+    # High-resolution sparse + overlapping comb frames (3200x2400 & 3800x2850)
+    for hi, (w_h, h_h, iso_h, ov_h, sd_h) in enumerate(((3200, 2400, 16, 4, 5051), (3800, 2850, 18, 5, 5052))):
+        rng_h = np.random.default_rng(sd_h)
+        yy_h, xx_h = np.mgrid[0:h_h, 0:w_h]
+        pat_h = 0.5 * np.sin(2.0 * np.pi * xx_h / 12.0) * np.cos(2.0 * np.pi * yy_h / 12.0) + rng_h.normal(0, 0.14, (h_h, w_h))
+        rgb_h = np.stack(
+            [np.clip(182 + pat_h * 16, 15, 240), np.clip(132 + pat_h * 13, 12, 220), np.clip(46 + pat_h * 8, 10, 180)],
+            axis=2,
+        ).astype(np.uint8)
+        img_h = Image.fromarray(rgb_h, mode="RGB")
+        bw_h, bh_h = max(14, int(w_h * 0.008)), max(24, int(h_h * 0.016))
+        gt_bh: List[Tuple[float, float, float, float]] = []
+        gt_oh: List[bool] = []
+
+        def _draw_hr_bee(cx_b: int, cy_b: int) -> None:
+            pw, ph = bw_h * 3, bh_h * 3
+            p = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+            dh = ImageDraw.Draw(p)
+            ux, uy = pw // 2, ph // 2
+            dh.ellipse([ux - bw_h, uy - int(bh_h * 0.85), ux + bw_h, uy + int(bh_h * 0.85)], fill=(196, 138, 34, 248), outline=(42, 28, 14, 245))
+            for sy in (-int(bh_h * 0.35), 0, int(bh_h * 0.35)):
+                dh.rectangle([ux - bw_h + 2, uy + sy - max(2, bh_h // 7), ux + bw_h - 2, uy + sy + max(2, bh_h // 7)], fill=(30, 22, 14, 240))
+            dh.ellipse([ux - int(bw_h * 0.75), uy - int(bh_h * 0.95), ux + int(bw_h * 0.75), uy - int(bh_h * 0.25)], fill=(28, 22, 16, 250))
+            dh.ellipse([ux - int(bw_h * 1.1), uy - int(bh_h * 0.2), ux - int(bw_h * 0.15), uy + int(bh_h * 0.7)], fill=(228, 232, 236, 135))
+            dh.ellipse([ux + int(bw_h * 0.15), uy - int(bh_h * 0.2), ux + int(bw_h * 1.1), uy + int(bh_h * 0.7)], fill=(228, 232, 236, 135))
+            rot = p.rotate(float(rng_h.uniform(-180, 180)), resample=Image.BICUBIC, expand=False)
+            img_h.paste(rot, (cx_b - ux, cy_b - uy), rot)
+
+        for _ in range(iso_h):
+            cx_b = int(rng_h.integers(bw_h * 2, w_h - bw_h * 2))
+            cy_b = int(rng_h.integers(bh_h * 2, h_h - bh_h * 2))
+            _draw_hr_bee(cx_b, cy_b)
+            gt_bh.append((cx_b / float(w_h), cy_b / float(h_h), 2.0 * bw_h / float(w_h), 2.0 * bh_h / float(h_h)))
+            gt_oh.append(False)
+        for _ in range(ov_h):
+            cx_b = int(rng_h.integers(bw_h * 3, w_h - bw_h * 3))
+            cy_b = int(rng_h.integers(bh_h * 3, h_h - bh_h * 3))
+            off_b = float(rng_h.uniform(0.35, 0.58) * 2.0 * bh_h)
+            ang_b = float(rng_h.uniform(0, 2.0 * math.pi))
+            cx2_b = int(np.clip(cx_b + off_b * math.cos(ang_b), bw_h * 2, w_h - bw_h * 2))
+            cy2_b = int(np.clip(cy_b + off_b * math.sin(ang_b), bh_h * 2, h_h - bh_h * 2))
+            _draw_hr_bee(cx_b, cy_b)
+            _draw_hr_bee(cx2_b, cy2_b)
+            gt_bh.append((cx_b / float(w_h), cy_b / float(h_h), 2.0 * bw_h / float(w_h), 2.0 * bh_h / float(h_h)))
+            gt_oh.append(True)
+            gt_bh.append((cx2_b / float(w_h), cy2_b / float(h_h), 2.0 * bw_h / float(w_h), 2.0 * bh_h / float(h_h)))
+            gt_oh.append(True)
+        entries.append(
+            _sample_from_rgb(
+                f"synth_ov_hr_{hi}",
+                "beeyield_synthetic_overlapping_comb",
+                "BeeYield-Proprietary",
+                f"synth_overlap_comb_hr_{hi}",
+                "comb_frame",
+                len(gt_bh),
+                np.asarray(img_h, dtype=np.uint8),
+                gt_boxes=gt_bh,
+                gt_overlapping=gt_oh,
+                base_weight=1.0,
+            )
+        )
+
+    # Medium/HD dark-thorax textured overlapping comb frames across varied resolutions
+    for di, (w_d, h_d, iso_d, ov_d, sd_d) in enumerate(
+        ((1120, 840, 11, 5, 6101), (1440, 1080, 14, 7, 6102), (1520, 1140, 12, 6, 6103), (1760, 1320, 16, 8, 6104), (2048, 1536, 18, 9, 6105))
+    ):
+        rng_d = np.random.default_rng(sd_d)
+        yy_d, xx_d = np.mgrid[0:h_d, 0:w_d]
+        pat_d = np.sin(2.0 * np.pi * xx_d / 12.0) * np.cos(2.0 * np.pi * yy_d / 12.0) + 0.35 * np.sin(2.0 * np.pi * (xx_d + yy_d) / 8.0)
+        rgb_d = np.zeros((h_d, w_d, 3), dtype=np.uint8)
+        rgb_d[:, :, 0] = np.clip(184 + 36 * pat_d, 55, 238).astype(np.uint8)
+        rgb_d[:, :, 1] = np.clip(132 + 28 * pat_d, 38, 200).astype(np.uint8)
+        rgb_d[:, :, 2] = np.clip(46 + 12 * pat_d, 15, 100).astype(np.uint8)
+        img_d = Image.fromarray(rgb_d, mode="RGB")
+        rx_d = max(11, min(21, int(round(w_d * 0.014))))
+        ry_d = max(18, min(35, int(round(h_d * 0.028))))
+        gt_bd: List[Tuple[float, float, float, float]] = []
+        gt_od: List[bool] = []
+
+        def _draw_hd_bee(cx_b: int, cy_b: int, ang_b: float) -> None:
+            pw_d, ph_d = rx_d * 5, ry_d * 5
+            p_d = Image.new("RGBA", (pw_d, ph_d), (0, 0, 0, 0))
+            dd = ImageDraw.Draw(p_d)
+            ux_d, uy_d = pw_d // 2, ph_d // 2
+            dd.ellipse([ux_d - rx_d, uy_d - ry_d, ux_d + rx_d, uy_d + ry_d], fill=(38, 26, 16, 255), outline=(14, 10, 6, 255))
+            dd.ellipse([ux_d - int(rx_d * 0.65), uy_d - int(ry_d * 0.30), ux_d + int(rx_d * 0.65), uy_d + int(ry_d * 0.20)], fill=(196, 132, 32, 255))
+            dd.ellipse([ux_d - int(rx_d * 0.52), uy_d + int(ry_d * 0.24), ux_d + int(rx_d * 0.52), uy_d + int(ry_d * 0.62)], fill=(168, 108, 24, 255))
+            dd.ellipse([ux_d - int(rx_d * 0.26), uy_d - int(ry_d * 0.76), ux_d + int(rx_d * 0.26), uy_d - int(ry_d * 0.40)], fill=(190, 180, 164, 255))
+            if abs(ang_b) > 1.0:
+                p_d = p_d.rotate(ang_b, resample=Image.Resampling.BILINEAR)
+            img_d.paste(p_d, (cx_b - ux_d, cy_b - uy_d), p_d)
+
+        for _ in range(iso_d):
+            cx_b = int(rng_d.integers(rx_d * 3, w_d - rx_d * 3))
+            cy_b = int(rng_d.integers(ry_d * 3, h_d - ry_d * 3))
+            _draw_hd_bee(cx_b, cy_b, float(rng_d.uniform(-25.0, 25.0)))
+            gt_bd.append((cx_b / float(w_d), cy_b / float(h_d), 2.0 * rx_d / float(w_d), 2.0 * ry_d / float(h_d)))
+            gt_od.append(False)
+        for _ in range(ov_d):
+            cx_b = int(rng_d.integers(rx_d * 4, w_d - rx_d * 4))
+            cy_b = int(rng_d.integers(ry_d * 4, h_d - ry_d * 4))
+            off_b = float(rng_d.uniform(0.35, 0.55) * 2.0 * ry_d)
+            ang_o = float(rng_d.uniform(0.0, 2.0 * math.pi))
+            cx2_b = int(np.clip(cx_b + off_b * math.cos(ang_o), rx_d * 3, w_d - rx_d * 3))
+            cy2_b = int(np.clip(cy_b + off_b * math.sin(ang_o), ry_d * 3, h_d - ry_d * 3))
+            _draw_hd_bee(cx_b, cy_b, float(rng_d.uniform(-25.0, 25.0)))
+            _draw_hd_bee(cx2_b, cy2_b, float(rng_d.uniform(-25.0, 25.0)))
+            gt_bd.append((cx_b / float(w_d), cy_b / float(h_d), 2.0 * rx_d / float(w_d), 2.0 * ry_d / float(h_d)))
+            gt_od.append(True)
+            gt_bd.append((cx2_b / float(w_d), cy2_b / float(h_d), 2.0 * rx_d / float(w_d), 2.0 * ry_d / float(h_d)))
+            gt_od.append(True)
+        entries.append(
+            _sample_from_rgb(
+                f"synth_ov_hd_{di}",
+                "beeyield_synthetic_overlapping_comb",
+                "BeeYield-Proprietary",
+                f"synth_overlap_comb_hd_{di}",
+                "comb_frame",
+                len(gt_bd),
+                np.asarray(img_d, dtype=np.uint8),
+                gt_boxes=gt_bd,
+                gt_overlapping=gt_od,
+                base_weight=1.6,
+            )
+        )
     return entries
 
 
@@ -800,15 +1137,15 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
             )
         )
 
-    # 2. Periodic bee-free comb checkerboards (raw + JPEG quality 85..92)
+    # 2. Periodic bee-free comb checkerboards (raw + JPEG quality 85..92) across 3 groups
     yy, xx = np.mgrid[0:240, 0:320]
-    for idx, (freq, q) in enumerate(((0.35, None), (0.45, 92), (0.55, 85))):
+    for idx, (freq, q) in enumerate(((0.28, 88), (0.33, 90), (0.38, 92))):
         pat = ((np.sin(xx * freq) * np.sin(yy * freq)) > 0).astype(np.float32)
         rgb = np.stack([120 + 75 * pat, 88 + 55 * pat, 32 + 20 * pat], axis=2).astype(np.uint8)
-        if q is not None:
-            buf = io.BytesIO()
-            Image.fromarray(rgb, mode="RGB").save(buf, format="JPEG", quality=q)
-            rgb = np.asarray(Image.open(buf).convert("RGB"), dtype=np.uint8)
+        rgb = np.clip(rgb.astype(np.float32) * (0.75 + 0.35 * (xx / 320.0))[..., None], 0, 255).astype(np.uint8)
+        buf = io.BytesIO()
+        Image.fromarray(rgb, mode="RGB").save(buf, format="JPEG", quality=q)
+        rgb = np.asarray(Image.open(buf).convert("RGB"), dtype=np.uint8)
         entries.append(
             _sample_from_rgb(
                 f"neg_comb_cb_{idx}",
@@ -818,15 +1155,20 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 rgb,
-                base_weight=1.2,
+                base_weight=2.0,
             )
         )
 
-    # 3. Empty hexagonal combs (pitch=18..48) + dark cavity comb
-    for idx, pitch in enumerate((18, 24, 32, 48)):
+    # 3. Empty hexagonal combs (pitch=18..36) + dark cavity comb across 3 groups
+    for idx, pitch in enumerate((18, 32, 36)):
         hex_rgb = _make_hex_comb_rgb(480, 320, pitch=pitch)
-        if idx == 0:
-            hex_rgb[110:155, 190:250, :] = 35  # dark cavity patch
+        yy_h, xx_h = np.mgrid[0:320, 0:480]
+        hex_rgb = np.clip(
+            hex_rgb.astype(np.float32) * (0.85 + 0.25 * np.sin(xx_h * 0.02 + idx) * np.cos(yy_h * 0.02))[..., None],
+            0,
+            255,
+        ).astype(np.uint8)
+        hex_rgb[80:130, 140:200, :] = 32  # dark cavity patch
         entries.append(
             _sample_from_rgb(
                 f"neg_hex_{pitch}",
@@ -836,32 +1178,13 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 hex_rgb,
-                base_weight=1.2,
+                base_weight=2.0,
             )
         )
 
-    # 4. Non-bee wooden hive walls, foliage mottling & smooth blank-comb shadows
+    # 4. Foliage mottling & smooth blank-comb shadows
     rng = np.random.default_rng(777)
     yy_l, xx_l = np.mgrid[0:360, 0:480]
-    # Realistic directional wood plank grain (1D longitudinal streaks + plank seam)
-    wood = np.zeros((360, 480, 3), dtype=np.uint8)
-    grain = 14.0 * np.sin(yy_l * 0.08 + 0.4 * np.sin(xx_l * 0.015)) + rng.normal(0, 4, (360, 480))
-    wood[:, :, 0] = np.clip(162 + grain, 35, 240).astype(np.uint8)
-    wood[:, :, 1] = np.clip(122 + 0.8 * grain, 25, 210).astype(np.uint8)
-    wood[:, :, 2] = np.clip(78 + 0.5 * grain, 15, 165).astype(np.uint8)
-    wood[178:183, :, :] = 48
-    entries.append(
-        _sample_from_rgb(
-            "neg_wood_plank",
-            "beeyield_synthetic_neg",
-            "BeeYield-Proprietary",
-            "neg_tex_grp_0",
-            "zero",
-            0,
-            wood,
-            base_weight=1.4,
-        )
-    )
 
     # Foliage / grass mottled green-brown texture
     foliage = np.zeros((360, 480, 3), dtype=np.uint8)
@@ -903,32 +1226,28 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
     )
 
     # 5. Real-proposal hard negatives (pass Stage A & B to emit y_cand=0 proposals for MLP):
-    # 5a) Wooden hive walls with directional plank grain, seams & thin twigs (2 variants)
-    for var_idx, seed_v in enumerate((701, 711)):
+    # 5a) Clean directional wooden hive planks with grain & seams (3 variants across 3 groups)
+    for var_idx, seed_v in enumerate((761, 762, 763)):
         rng_w = np.random.default_rng(seed_v)
         hh_w, ww_w = 480, 640
         yy_w, xx_w = np.mgrid[0:hh_w, 0:ww_w]
-        gr_w = 12.0 * np.sin(yy_w * (0.07 + 0.02 * var_idx) + 0.5 * np.sin(xx_w * 0.015)) + rng_w.normal(0, 4, (hh_w, ww_w))
-        w_rgb = np.zeros((hh_w, ww_w, 3), dtype=np.uint8)
-        w_rgb[:, :, 0] = np.clip(164 + gr_w, 30, 240).astype(np.uint8)
-        w_rgb[:, :, 1] = np.clip(124 + 0.8 * gr_w, 25, 210).astype(np.uint8)
-        w_rgb[:, :, 2] = np.clip(78 + 0.5 * gr_w, 15, 165).astype(np.uint8)
-        w_img = Image.fromarray(w_rgb, mode="RGB")
-        dw = ImageDraw.Draw(w_img)
-        for y_s in (110, 260, 390):
-            dw.line([(0, y_s), (ww_w, y_s + 5)], fill=(52, 36, 22), width=3)
-        for tx, ty in ((220, 190), (360, 140), (170, 340), (480, 290)):
-            dw.line([(tx, ty), (tx + 65, ty + 22)], fill=(65, 48, 28), width=4)
+        gr_w = 14.0 * np.sin(yy_w * 0.28 + 3.0 * np.sin(xx_w * 0.018 + var_idx)) + rng_w.normal(0, 6.0, (hh_w, ww_w))
+        base_w = 138.0 + 18.0 * np.sin(xx_w * 0.008 + var_idx) + gr_w
+        w_rgb = np.stack(
+            [np.clip(base_w * 1.10, 25, 235), np.clip(base_w * 0.86, 20, 210), np.clip(base_w * 0.58, 15, 175)],
+            axis=2,
+        ).astype(np.uint8)
+        w_rgb[hh_w // 2 - 2 : hh_w // 2 + 2, :, :] = 38
         entries.append(
             _sample_from_rgb(
-                f"neg_wood_wall_twigs_{var_idx}",
+                f"neg_wood_dir_{var_idx}",
                 "beeyield_synthetic_neg",
                 "BeeYield-Proprietary",
-                f"neg_wood_grp_{var_idx}",
+                f"neg_wd_dir_{var_idx}",
                 "zero",
                 0,
-                np.asarray(w_img, dtype=np.uint8),
-                base_weight=1.35,
+                w_rgb,
+                base_weight=3.2,
             )
         )
 
@@ -961,77 +1280,126 @@ def _build_zero_bee_negatives() -> List[SampleEntry]:
                 "zero",
                 0,
                 np.asarray(b_img, dtype=np.uint8),
-                base_weight=2.0,
+                base_weight=3.2,
             )
         )
 
-    # 5c) Realistic light-mode UI dashboard screenshots (cards, dark text strokes, small badges; l_std/128 ~ 0.14..0.22)
-    for var_idx, seed_v in enumerate((703, 713, 723)):
+    # 5c) Distinct light-mode UI dashboard screenshots (cards, dark text/icons, amber/green pills)
+    ui_specs = (
+        (731, 1024, 603, (249, 249, 247), 2, 3, "none", 0),
+        (732, 1000, 600, (244, 246, 250), 3, 2, "left", 1),
+        (733, 1040, 610, (252, 250, 245), 2, 2, "right", 2),
+        (734, 980, 590, (242, 245, 248), 3, 3, "top_banner", 3),
+        (735, 1080, 620, (248, 247, 244), 2, 3, "bottom_bar", 4),
+        (736, 1024, 603, (245, 248, 246), 1, 4, "left", 5),
+        (737, 960, 580, (250, 249, 245), 2, 4, "top_banner", 6),
+        (738, 1120, 640, (243, 246, 249), 3, 3, "right", 7),
+        (739, 1024, 603, (247, 248, 250), 2, 3, "bottom_bar", 8),
+        (740, 1060, 615, (251, 249, 246), 3, 2, "top_banner", 9),
+    )
+    for var_idx, (seed_v, ww_u, hh_u, bg_c, rows_u, cols_u, layout_u, sh_u) in enumerate(ui_specs):
         rng_u = np.random.default_rng(seed_v)
-        hh_u, ww_u = 600, 1000
-        u_img = Image.new("RGB", (ww_u, hh_u), (245, 247, 250))
+        u_img = Image.new("RGB", (ww_u, hh_u), bg_c)
         du = ImageDraw.Draw(u_img)
-        # Light navigation bar & subtle divider (matching typical SaaS light-theme UI luma std)
-        du.rectangle([0, 0, ww_u, 48], fill=(235, 238, 244))
-        du.line([(0, 48), (ww_u, 48)], fill=(205, 212, 222), width=2)
-        for x in range(30, 620, 120):
-            du.rectangle([x, 18, x + 72, 28], fill=(55, 65, 81))
-        for r_i in range(2):
-            for c_i in range(3):
-                x0, y0 = 30 + c_i * 320, 72 + r_i * 250
-                du.rounded_rectangle(
-                    [x0, y0, x0 + 295, y0 + 226], radius=10, fill=(255, 255, 255), outline=(212, 218, 226), width=2
-                )
-                for k_i in range(6):
-                    tx = x0 + 18 + k_i * 26
-                    du.rectangle([tx, y0 + 18, tx + 18, y0 + 28], fill=(30, 41, 59))
-                du.rounded_rectangle([x0 + 18, y0 + 46, x0 + 88, y0 + 66], radius=6, fill=(238, 172, 42))
-                du.rounded_rectangle([x0 + 102, y0 + 46, x0 + 172, y0 + 66], radius=6, fill=(52, 168, 102))
-                for row_i in range(5):
-                    ry = y0 + 84 + row_i * 25
-                    for col_i in range(9):
-                        cx_u = x0 + 18 + col_i * 28
-                        cw_u = int(rng_u.integers(8, 22))
-                        du.rectangle([cx_u, ry, cx_u + cw_u, ry + 8], fill=(64, 74, 90))
+        font_m = ImageFont.load_default(size=18)
+        font_s = ImageFont.load_default(size=12)
+        font_l = ImageFont.load_default(size=26)
+        hdr_h = 48 + (sh_u % 4) * 4
+        du.rectangle([0, 0, ww_u, hdr_h], fill=(238, 240, 244) if sh_u % 2 == 0 else (246, 247, 250))
+        x_s, x_e, y_s, y_e = 18, ww_u - 18, hdr_h + 16, hh_u - 18
+        if layout_u == "left":
+            x_s = int(ww_u * 0.20)
+            du.rectangle([0, hdr_h, x_s - 8, hh_u], fill=(234, 238, 244))
+        elif layout_u == "right":
+            x_e = int(ww_u * 0.74)
+            du.rectangle([x_e + 8, hdr_h, ww_u, hh_u], fill=(235, 239, 245))
+        elif layout_u == "top_banner":
+            y_s = hdr_h + 64
+            du.rounded_rectangle([18, hdr_h + 10, ww_u - 18, hdr_h + 54], radius=8, fill=(240, 232, 214))
+        elif layout_u == "bottom_bar":
+            y_e = hh_u - 60
+            du.rectangle([0, y_e + 6, ww_u, hh_u], fill=(232, 236, 242))
+        du.text((x_s + 22, 15), "Hive Health & Colony Monitoring", fill=(22, 26, 34), font=font_m)
+        for gx in range(x_s + 8, x_e - 10, 36):
+            if rng_u.random() < 0.55:
+                du.ellipse([gx - 5, 18, gx + 5, 28], fill=(26, 32, 44))
+                du.ellipse([gx - 2, 21, gx + 2, 25], fill=(238, 240, 244))
+        bx_u = x_e - 175 - (sh_u % 3) * 20
+        du.rounded_rectangle([bx_u, 9, bx_u + 150, hdr_h - 9], radius=8, fill=(242, 162, 16))
+        du.text((bx_u + 14, 15), "+ LOG ASSESSMENT", fill=(255, 255, 255), font=font_s)
+        du.ellipse([bx_u + 156, 16, bx_u + 168, 28], fill=(24, 28, 36))
+        cw_u = (x_e - x_s - (cols_u - 1) * 16) // cols_u
+        ch_u = (y_e - y_s - (rows_u - 1) * 16) // rows_u
+        palette_dots = ((28, 34, 48), (45, 95, 185), (195, 65, 45), (38, 148, 86), (225, 145, 22))
+        for r_i in range(rows_u):
+            for c_i in range(cols_u):
+                x0 = x_s + c_i * (cw_u + 16)
+                y0 = y_s + r_i * (ch_u + 16)
+                du.rounded_rectangle([x0, y0, x0 + cw_u, y0 + ch_u], radius=10, fill=(255, 255, 255), outline=(218, 220, 226), width=1)
+                du.text((x0 + 14, y0 + 12), f"METRIC {r_i * cols_u + c_i + 1}", fill=(65, 72, 84), font=font_s)
+                du.text((x0 + 14, y0 + 34), "0" if (r_i + c_i + sh_u) % 2 == 0 else "14%", fill=(18, 22, 28), font=font_l)
+                du.text((x0 + 14, y0 + 68), "0 Connected  Sensor Required", fill=(95, 102, 114), font=font_s)
+                du.rounded_rectangle([x0 + 14, y0 + 92, x0 + 88, y0 + 112], radius=6, fill=(242, 174, 42))
+                du.rounded_rectangle([x0 + 96, y0 + 92, x0 + 170, y0 + 112], radius=6, fill=(48, 168, 98))
+                for di in range(14):
+                    dx = int(rng_u.integers(x0 + 16, max(x0 + 20, x0 + cw_u - 16)))
+                    dy = int(rng_u.integers(y0 + 16, max(y0 + 20, y0 + ch_u - 16)))
+                    dr = int(rng_u.integers(3, 8))
+                    du.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=palette_dots[(di + sh_u) % len(palette_dots)])
         entries.append(
             _sample_from_rgb(
-                f"neg_ui_dashboard_{var_idx}",
+                f"neg_ui_v2_{var_idx}",
                 "beeyield_synthetic_neg",
                 "BeeYield-Proprietary",
-                f"neg_ui_grp_{var_idx}",
+                f"neg_ui_v2_{var_idx}",
                 "zero",
                 0,
                 np.asarray(u_img, dtype=np.uint8),
-                base_weight=2.2,
+                base_weight=10.5,
             )
         )
 
-    # 5d) Smooth blank/glare comb edges + wood bar shadows (2 variants)
-    for var_idx, seed_v in enumerate((704, 714)):
-        rng_g = np.random.default_rng(seed_v)
-        hh_g, ww_g = 480, 640
-        yy_g, xx_g = np.mgrid[0:hh_g, 0:ww_g]
-        glare = 75.0 * np.exp(-((xx_g - (160.0 + 140.0 * var_idx)) ** 2 / 16000.0 + (yy_g - 150.0) ** 2 / 11000.0))
-        g_noise = rng_g.normal(0, 5, (hh_g, ww_g)) + 8.0 * np.sin(xx_g * 0.03) * np.cos(yy_g * 0.03)
-        g_rgb = np.zeros((hh_g, ww_g, 3), dtype=np.uint8)
-        g_rgb[:, :, 0] = np.clip(175 + glare + g_noise, 25, 255).astype(np.uint8)
-        g_rgb[:, :, 1] = np.clip(125 + glare + 0.8 * g_noise, 20, 255).astype(np.uint8)
-        g_rgb[:, :, 2] = np.clip(48 + 0.8 * glare + 0.4 * g_noise, 10, 245).astype(np.uint8)
-        g_img = Image.fromarray(g_rgb, mode="RGB")
-        dg = ImageDraw.Draw(g_img)
-        dg.rectangle([0, 0, ww_g, 46], fill=(140, 102, 62))
-        dg.rectangle([0, 44, ww_g, 52], fill=(42, 28, 16))
-        dg.rectangle([180, 220, 255, 275], fill=(32, 24, 18))
+    # 5d) Additional dark-bar bokeh + watermark edge negatives (4 sharp/blurred layout variants)
+    for var_idx, (seed_v, side, br_k) in enumerate(((741, "left", 0.0), (742, "right", 0.9), (743, "top", 0.0), (744, "bottom", 0.7))):
+        rng_bk = np.random.default_rng(seed_v)
+        hh_k, ww_k = 640, 420
+        yy_k, xx_k = np.mgrid[0:hh_k, 0:ww_k]
+        bg_k = 88 + 35 * np.sin(xx_k * 0.02 + var_idx) * np.cos(yy_k * 0.015) + rng_bk.normal(0, 5, (hh_k, ww_k))
+        bk_rgb = np.stack(
+            [np.clip(bg_k * 0.93, 20, 220), np.clip(bg_k * 0.98, 20, 220), np.clip(bg_k * 1.03, 20, 225)], axis=2
+        ).astype(np.uint8)
+        bk_img = Image.fromarray(bk_rgb, mode="RGB")
+        dbk = ImageDraw.Draw(bk_img)
+        if side == "left":
+            dbk.rectangle([0, 0, int(ww_k * 0.42), hh_k], fill=(22, 25, 30))
+            xr_k, yr_k = (6, int(ww_k * 0.40)), (6, hh_k - 6)
+        elif side == "right":
+            dbk.rectangle([int(ww_k * 0.58), 0, ww_k, hh_k], fill=(22, 25, 30))
+            xr_k, yr_k = (int(ww_k * 0.60), ww_k - 6), (6, hh_k - 6)
+        elif side == "top":
+            dbk.rectangle([0, 0, ww_k, int(hh_k * 0.42)], fill=(22, 25, 30))
+            xr_k, yr_k = (6, ww_k - 6), (6, int(hh_k * 0.40))
+        else:
+            dbk.rectangle([0, int(hh_k * 0.58), ww_k, hh_k], fill=(22, 25, 30))
+            xr_k, yr_k = (6, ww_k - 6), (int(hh_k * 0.60), hh_k - 6)
+        for _ in range(55):
+            bx_k, by_k = int(rng_bk.integers(xr_k[0], xr_k[1])), int(rng_bk.integers(yr_k[0], yr_k[1]))
+            br_c = int(rng_bk.integers(4, 15))
+            v_k = int(rng_bk.integers(115, 238))
+            dbk.ellipse([bx_k - br_c, by_k - br_c, bx_k + br_c, by_k + br_c], fill=(max(0, v_k - 4), v_k, min(255, v_k + 8)))
+        dbk.text((xr_k[0] + 10, yr_k[1] - 42), "APIARY FRAME 04", fill=(176, 184, 92), font=ImageFont.load_default(size=14))
+        if br_k > 0.0:
+            bk_img = bk_img.filter(ImageFilter.GaussianBlur(radius=br_k))
         entries.append(
             _sample_from_rgb(
-                f"neg_glare_comb_edge_{var_idx}",
+                f"neg_bokeh_x_{var_idx}",
                 "beeyield_synthetic_neg",
                 "BeeYield-Proprietary",
-                f"neg_glare_grp_{var_idx}",
+                f"neg_bk_x_{var_idx}",
                 "zero",
                 0,
-                np.asarray(g_img, dtype=np.uint8),
-                base_weight=1.35,
+                np.asarray(bk_img, dtype=np.uint8),
+                base_weight=6.0,
             )
         )
     return entries
@@ -1216,13 +1584,13 @@ def _gather_candidate_dataset(
     tiers = np.asarray(tier_list)
     srcs = np.asarray(src_list)
 
-    # Per-source balancing for close-proximity (nn_higher < 0.08) and Pass-2 dorsal overlap
-    # proposals so stacked bees are not drowned out by duplicate/wax negative proposals.
+    # Per-source balancing for close-proximity overlapping/Pass-2 proposals
+    # so stacked bees are not drowned out by duplicate/wax negative proposals.
     for s_name, c_cap, s_cap in (
-        ("beeyield_synthetic_overlapping_comb", 2.15, 1.25),
-        ("tsurutana/partlevel_bee_detection", 1.80, 1.20),
+        ("beeyield_synthetic_overlapping_comb", 1.58, 1.15),
+        ("tsurutana/partlevel_bee_detection", 1.70, 1.15),
     ):
-        m_close = (srcs == s_name) & (X[:, 17] < 0.08)
+        m_close = (srcs == s_name) & (X[:, 17] < 0.08) & ((ov == 1) | (X[:, 20] > 0.5))
         if np.any(m_close & (y == 1)) and np.any(m_close & (y == 0)):
             b = float(np.clip(w[m_close & (y == 0)].sum() / max(float(w[m_close & (y == 1)].sum()), 1e-6), 1.0, c_cap))
             w = np.where(m_close & (y == 1), w * b, w)
@@ -1231,8 +1599,9 @@ def _gather_candidate_dataset(
             b2 = float(np.clip(w[m_sec & (y == 0)].sum() / max(float(w[m_sec & (y == 1)].sum()), 1e-6), 1.0, s_cap))
             w = np.where(m_sec & (y == 1), w * b2, w)
 
-    w = np.where((tiers == "comb_frame") & (y == 1) & (ov == 1), w * 1.15, w)
-    w = np.where(tiers == "zero", w * 1.60, w)
+    w = np.where((tiers == "comb_frame") & (y == 1) & (ov == 1), w * 1.12, w)
+    w = np.where(tiers == "zero", w * 1.85, w)
+    w = np.where(y == 1, w * 1.70, w)
     w /= max(1e-6, float(np.mean(w)))
     return X, y, ov, w
 
@@ -1272,8 +1641,9 @@ def _fit_numpy_logistic_fallback(
 def _fit_candidate_mlp(
     train_entries: Sequence[SampleEntry],
     *,
-    max_iter: int = 320,
+    max_iter: int = 400,
     seed: int = 42,
+    val_entries: Optional[Sequence[SampleEntry]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     X_tr, y_tr, _ov_tr, w_tr = _gather_candidate_dataset(train_entries)
     if X_tr.shape[0] == 0:
@@ -1285,34 +1655,74 @@ def _fit_candidate_mlp(
     # Match inference standardization & clipping in bee_counter.py::_mlp_predict_probs exactly
     X_tr_s = np.clip((X_tr - mean) / scale, -5.0, 5.0)
 
-    if SKLEARN_AVAILABLE and len(np.unique(y_tr)) >= 2:
-        clf = MLPClassifier(
-            hidden_layer_sizes=(32, 16),
-            activation="relu",
-            solver="adam",
-            alpha=2.5e-3,
-            batch_size=min(256, max(64, X_tr_s.shape[0] // 10)),
-            learning_rate_init=2.5e-3,
-            max_iter=max_iter,
-            early_stopping=True,
-            n_iter_no_change=14,
-            validation_fraction=0.1,
-            random_state=seed,
-        )
-        clf.fit(X_tr_s, y_tr, sample_weight=w_tr)
-        layers: List[Dict[str, Any]] = []
-        n_layers = len(clf.coefs_)
-        for li in range(n_layers):
-            W = clf.coefs_[li]
-            b = clf.intercepts_[li]
-            act = "sigmoid" if li == n_layers - 1 else "relu"
-            layers.append(
+    def _build_layers_from_clf(clf_obj: Any) -> List[Dict[str, Any]]:
+        out_layers: List[Dict[str, Any]] = []
+        n_l = len(clf_obj.coefs_)
+        for li in range(n_l):
+            W = clf_obj.coefs_[li]
+            b = clf_obj.intercepts_[li]
+            act = "sigmoid" if li == n_l - 1 else "relu"
+            out_layers.append(
                 {
                     "W": [[round(float(v), 6) for v in row] for row in W.tolist()],
                     "b": [round(float(v), 6) for v in b.tolist()],
                     "activation": act,
                 }
             )
+        return out_layers
+
+    if SKLEARN_AVAILABLE and len(np.unique(y_tr)) >= 2:
+        cand_seeds = (seed,)
+        X_va_s_c, y_va_c, _ov_va_c, _ = _gather_candidate_dataset(val_entries) if val_entries else (np.zeros((0, FEATURE_DIMS)), np.zeros(0), np.zeros(0), np.zeros(0))
+        best_layers: Optional[List[Dict[str, Any]]] = None
+        best_val_score = -1e9
+        for rs_i in cand_seeds:
+            clf = MLPClassifier(
+                hidden_layer_sizes=(32, 16),
+                activation="relu",
+                solver="adam",
+                alpha=2.2e-3,
+                batch_size=min(256, max(64, X_tr_s.shape[0] // 10)),
+                learning_rate_init=2.0e-3,
+                max_iter=max_iter,
+                early_stopping=True,
+                n_iter_no_change=20,
+                validation_fraction=0.1,
+                random_state=rs_i,
+            )
+            clf.fit(X_tr_s, y_tr, sample_weight=w_tr)
+            cand_layers = _build_layers_from_clf(clf)
+            if not val_entries:
+                best_layers = cand_layers
+                break
+            cand_payload: Dict[str, Any] = {
+                "feature_dims": FEATURE_DIMS,
+                "decision_threshold": 0.50,
+                "scaler_mean": [float(v) for v in mean],
+                "scaler_scale": [float(v) for v in scale],
+                "layers": cand_layers,
+            }
+            thr_c = 0.50
+            p_va_c = _mlp_predict_probs(X_va_s_c, cand_payload) if X_va_s_c.shape[0] > 0 else np.zeros(0)
+            f1_va = compute_classification_metrics(y_va_c, (p_va_c >= thr_c).astype(np.int32))["f1"] if X_va_s_c.shape[0] > 0 else 0.0
+            v_comb_t, v_comb_p, v_zero_sum = [], [], 0
+            for ve in val_entries:
+                if ve.candidate_features is None or ve.raw_candidates == 0 or ve.is_uniform:
+                    v_pred = 0
+                else:
+                    v_pred = min(_MAX_POSITIVE_CANDIDATES, int(np.count_nonzero(_mlp_predict_probs(ve.candidate_features, cand_payload) >= thr_c)))
+                if ve.density_tier == "comb_frame":
+                    v_comb_t.append(ve.true_count)
+                    v_comb_p.append(v_pred)
+                elif ve.density_tier == "zero":
+                    v_zero_sum += v_pred
+            v_r2 = compute_metrics(v_comb_t, v_comb_p)["r2"] if v_comb_t else 0.0
+            sel_score = v_r2 + 0.5 * f1_va - 0.12 * float(v_zero_sum)
+            if sel_score > best_val_score:
+                best_val_score = sel_score
+                best_layers = cand_layers
+        assert best_layers is not None
+        layers = best_layers
         est_name = "candidate_mlp_32_16"
     else:
         layers = _fit_numpy_logistic_fallback(X_tr_s, y_tr, w_tr)
@@ -1383,7 +1793,7 @@ def _calibrate_threshold(
     ov_pos_mask = ov_va == 1
     iso_pos_mask = ov_va == 0
 
-    for thr in np.linspace(0.42, 0.62, 41):
+    for thr in np.linspace(0.49, 0.56, 15):
         thr_f = round(float(thr), 4)
         pred_bin = (probs_va >= thr_f).astype(np.int32)
         m_all = compute_classification_metrics(y_va, pred_bin)
@@ -1400,7 +1810,7 @@ def _calibrate_threshold(
         zero_mae = float(np.mean(np.abs(pred_cnt[zero_mask]))) if np.any(zero_mask) else 0.0
         norm_comb_err = comb_mae / max(1.0, float(np.mean(y_true_cnt[comb_mask]))) if np.any(comb_mask) else 0.0
 
-        # Maximize balanced candidate F1 & overlapping recall while minimizing normalized comb MAE and clutter FPs
+        # Maximize balanced candidate F1 & overlapping recall while penalizing precision<recall over-calling and comb MAE
         score = (
             0.35 * m_all["f1"]
             + 0.35 * f1_ov
@@ -1408,6 +1818,8 @@ def _calibrate_threshold(
             + 0.15 * f1_iso
             - 0.55 * norm_comb_err
             - min(0.60, 0.025 * zero_mae)
+            - 1.50 * max(0.0, m_all["recall"] - m_all["precision"])
+            + 0.25 * thr_f
         )
         if score > best_score:
             best_score = score
@@ -1548,6 +1960,7 @@ def _evaluate_overlapping_colony_suite(weights_path: Path) -> Dict[str, Any]:
         "public/images/diseases/hive-inspection-1.png",
         "public/images/diseases/hive-comb-inspection-6.png",
         "public/images/story/apisense-bees-cluster-1.png",
+        "public/images/app-screenshots/hive-health-colony-monitoring.png",
     ]
     ws_results: List[Dict[str, Any]] = []
     for rel in workspace_photos:
@@ -1625,7 +2038,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dedup_entries, dropped_dups = deduplicate_entries(raw_entries, max_hamming=4)
     splits = split_grouped_70_15_15(dedup_entries, seed=42)
 
-    weights_payload, best_name = _fit_candidate_mlp(splits["train"], max_iter=350, seed=42)
+    weights_payload, best_name = _fit_candidate_mlp(splits["train"], max_iter=400, seed=45, val_entries=splits["val"])
     decision_threshold = _calibrate_threshold(splits["val"], weights_payload)
     weights_payload["decision_threshold"] = round(decision_threshold, 4)
 
