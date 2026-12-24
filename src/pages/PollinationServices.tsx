@@ -211,15 +211,14 @@ const PollinationServices = () => {
                             ) : (
                                 <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
                                     Take Control of Your{" "}
-                                    <span className="text-amber-600">Pollination.</span>{" "}
-                                    <span className="text-[#1B9157]">Harvest More.</span>
+                                    <span className="text-amber-600">Pollination Today.</span>
                                 </h1>
                             )}
 
                             <p data-aeo-summary="true" className="text-base sm:text-lg md:text-xl text-neutral-600 mb-8 sm:mb-10 max-w-xl leading-relaxed font-normal">
                                 {isServicesPage
                                     ? "As your partner in pollination, BeeYield supplies commercial Kenyan orchards with inspected Langstroth colonies, bloom-timed field delivery, 12-hour WhatsApp spray coordination, and guaranteed mid-bloom hive replacements."
-                                    : "BeeYield delivers sensor-verified, managed pollination built on the frames-per-acre model—tracking colony health and bee activity in real time for quantifiable crop yields, backed by Bee Health AI, Ceba AI on WhatsApp, HoneyTrace QR raw honey, and native tree restoration."}
+                                    : "With BeeYield's data-driven, managed pollination solutions for commercial crop growers."}
                             </p>
 
                             <div className="flex flex-col sm:flex-row gap-3 mb-10 sm:mb-12 w-full sm:w-auto">

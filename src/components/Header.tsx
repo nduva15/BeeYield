@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Menu, X, ChevronDown, Shield, ShoppingBag } from "lucide-react";
+import { Menu, X, ChevronDown, ShoppingBag } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getProducts } from "@/services/shopService";
 import { useAuth } from "@/hooks/useAuth";
@@ -235,10 +235,11 @@ const Header = () => {
           ) : (
             <Link
               to="/beeyield-dashboard"
-              className={`${iconBtn} flex items-center justify-center`}
+              className="inline-flex items-center justify-center rounded-full bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
               title="BeeYield Dashboard"
+              aria-label="Login to BeeYield Dashboard"
             >
-              <Shield className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
+              Login
             </Link>
           )}
 
@@ -414,10 +415,10 @@ const Header = () => {
                 <Link
                   to="/beeyield-dashboard"
                   onClick={() => setIsMenuOpen(false)}
-                  className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
+                  className={`text-sm font-bold rounded-xl px-3.5 py-3 transition-all bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 flex items-center justify-center shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-gold-dark" : ""}`}
+                  title="BeeYield Dashboard"
                 >
-                  Dashboard
-                  <Shield className="h-4 w-4 text-beeyield-green" />
+                  Login
                 </Link>
               )}
             </div>
