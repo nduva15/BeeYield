@@ -57,41 +57,77 @@ const PAGE_FAQS = [
     }
 ];
 
+const SERVICES_PAGE_FAQS = [
+    {
+        question: "How does BeeYield's commercial beehive rental contract work in Kenya?",
+        answer: "Growers book colonies by orchard acreage and crop bloom dates rather than guessing box counts. Before delivery, our Kibwezi field team inspects every Langstroth hive for active frames of bees and brood, stages hives at 10 to 20% crop bloom, monitors colonies 24/7, and retrieves them cleanly at petal drop."
+    },
+    {
+        question: "How many beehives should my orchard contract per acre?",
+        answer: "Stocking depends on crop species, tree spacing, and bloom length: commercial mango orchards typically contract 1 to 2 strong hives per acre (2 to 4 for high-density blocks), sunflower and watermelon 1.5 to 3, and avocado or citrus 2 to 4 graded colonies per acre."
+    },
+    {
+        question: "What happens if a rented hive weakens during my flowering window?",
+        answer: "Under BeeYield's bloom service agreement, live Apisense and PLIP telemetry flags brood-temperature drops, weight loss, or abnormal acoustics immediately. Field technicians inspect the stand and swap in a stronger graded colony before flowering closes."
+    },
+    {
+        question: "How do orchard managers coordinate crop sprays with BeeYield hives on site?",
+        answer: "Our WhatsApp Ceba AI spray-guard workflow issues 12-hour and 2-hour alerts before scheduled orchard sprays so farm managers and beekeepers coordinate entrance screening or evening-only bee-safe applications without colony loss."
+    },
+    {
+        question: "Which counties in Kenya can book BeeYield commercial beehive rentals?",
+        answer: "BeeYield deploys directly from our Kibwezi headquarters in Makueni County across Kibarani, Kiunduani, Mbuinzau, and Kavita, and coordinates seasonal commercial orchard contracts across Machakos, Murang'a, Kiambu, Meru, Embu, Nakuru, and Laikipia."
+    },
+    {
+        question: "What documentation do growers receive after hive retrieval?",
+        answer: "Every contracted farm receives a post-bloom pollination summary documenting verified hive strength at drop-off, flight-window weather conditions, any mid-bloom colony swaps, and recommendations for the next flowering cycle."
+    }
+];
+
 const PollinationServices = () => {
     const location = useLocation();
     const isServicesPage = location.pathname === "/pollination-services";
     const liveDaily = useLiveDailyDataPoints();
+    const activeFaqs = isServicesPage ? SERVICES_PAGE_FAQS : PAGE_FAQS;
     return (
         <BeeYieldPageShell className="bg-background overflow-x-clip">
             <SEO
                 title={
                     isServicesPage
-                        ? "Precision Pollination Services Kenya"
+                        ? "Commercial Orchard Beehive Rental Kenya"
                         : "Your Partner in Pollination"
                 }
                 description={
                     isServicesPage
-                        ? "Precision pollination services in Kenya for farm yield improvement strategies: 140+ graded hives, 21 live IoT sensors, and 9-18% observed yield lift."
+                        ? "Hire graded Langstroth beehives for Kenyan orchards: bloom-timed delivery, 105+ contracted acres, farmer proof, Ceba WhatsApp alerts, and mid-bloom swaps."
                         : "BeeYield, your partner in pollination: sensor-verified precision pollination (9-18% yield lift), farm yield improvement strategies, 24/7 IoT & Ceba AI."
                 }
-                keywords="precision pollination services Kenya, farm yield improvement strategies, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
+                keywords={
+                    isServicesPage
+                        ? "commercial orchard beehive rental Kenya, hire beehives for farm Kenya, managed honeybee contracts Makueni, bloom-timed hive delivery, orchard pollination contracts Kenya, BeeYield Kibwezi"
+                        : "your partner in pollination, farm yield improvement strategies, precision pollination Kenya, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
+                }
                 url={isServicesPage ? "/pollination-services" : "/"}
                 image="/og-image.png"
-                modifiedTime="2026-12-21"
+                modifiedTime="2026-12-23"
                 breadcrumbs={
                     isServicesPage
                         ? [
                               { name: "Home", path: "/" },
-                              { name: "Pollination Services", path: "/pollination-services" },
+                              { name: "Commercial Beehive Rental", path: "/pollination-services" },
                           ]
                         : undefined
                 }
-                faqs={PAGE_FAQS}
+                faqs={activeFaqs}
                 schema={{
                     "@context": "https://schema.org",
                     "@type": "Service",
-                    "name": "BeeYield Precision Pollination & Pollination Land Intelligence",
-                    "description": "Sensor-verified precision pollination using the frames-per-acre model to support stronger fruit set (9 to 18% observed yield lift) while protecting honey bee colonies in Kenya and East Africa.",
+                    "name": isServicesPage
+                        ? "BeeYield Commercial Orchard Beehive Rental & Bloom Contracts"
+                        : "BeeYield Precision Pollination & Apiculture Ecosystem",
+                    "description": isServicesPage
+                        ? "Commercial orchard beehive rental and managed bloom contracting in Kenya with graded Langstroth colonies, 24/7 telemetry monitoring, 12-hour spray-guard alerts, and mid-bloom hive swaps."
+                        : "Sensor-verified precision pollination, Ceba AI bee health monitoring, and HoneyTrace QR raw honey across Kenya and East Africa.",
                     "provider": {
                         "@type": "LocalBusiness",
                         "@id": "https://www.beeyield.com/#organization",
@@ -143,7 +179,7 @@ const PollinationServices = () => {
                         <Breadcrumbs
                             items={[
                                 { name: "Home", path: "/" },
-                                { name: "Pollination Services", path: "/pollination-services" },
+                                { name: "Commercial Beehive Rental", path: "/pollination-services" },
                             ]}
                             className="mb-6"
                         />
@@ -162,31 +198,35 @@ const PollinationServices = () => {
                             >
                                 <Zap className="w-3.5 h-3.5" />
                                 {isServicesPage
-                                    ? "Commercial Orchard Pollination · Kenya"
-                                    : "Kibwezi, Kenya · Precision Pollination, Bee AI & Pure Honey"}
+                                    ? "Managed Beehive Contracting · Kenya"
+                                    : "Your Partner in Pollination · Kibwezi, Kenya"}
                             </motion.div>
 
                             {isServicesPage ? (
                                 <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
-                                    Commercial <span className="text-[#1B9157]">Precision</span> <br />
-                                    Pollination <span className="text-amber-700">Services.</span>
+                                    Commercial Orchard{" "}
+                                    <span className="text-[#1B9157]">Beehive Rental</span>{" "}
+                                    &amp; <span className="text-amber-700">Bloom Contracts</span>
                                 </h1>
                             ) : (
                                 <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
-                                    Your <span className="text-amber-600">Partner</span> <br />
-                                    in <span className="text-[#1B9157]">Pollination.</span>
+                                    Take Control of Your{" "}
+                                    <span className="text-amber-600">Pollination.</span>{" "}
+                                    <span className="text-[#1B9157]">Harvest More.</span>
                                 </h1>
                             )}
 
                             <p data-aeo-summary="true" className="text-base sm:text-lg md:text-xl text-neutral-600 mb-8 sm:mb-10 max-w-xl leading-relaxed font-normal">
                                 {isServicesPage
-                                    ? "As your partner in pollination, BeeYield ends empty-box guesswork. We grade active frames per acre, track every colony 24/7 with live in-hive IoT sensors, and replace weak hives before bloom slips."
-                                    : "Your partner in pollination: stronger bees, bigger harvests, and pure traceable honey. BeeYield unites sensor-verified precision pollination, Bee Health AI & Ceba AI on WhatsApp, HoneyTrace QR raw honey, and native tree restoration."}
+                                    ? "As your partner in pollination, BeeYield supplies commercial Kenyan orchards with inspected Langstroth colonies, bloom-timed field delivery, 12-hour WhatsApp spray coordination, and guaranteed mid-bloom hive replacements."
+                                    : "BeeYield delivers sensor-verified, managed pollination built on the frames-per-acre model—tracking colony health and bee activity in real time for quantifiable crop yields, backed by Bee Health AI, Ceba AI on WhatsApp, HoneyTrace QR raw honey, and native tree restoration."}
                             </p>
 
                             <div className="flex flex-col sm:flex-row gap-3 mb-10 sm:mb-12 w-full sm:w-auto">
                                 <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-lg shadow-beeyield-green/25" asChild>
-                                    <Link to="/pollination-request">Book Precision Pollination</Link>
+                                    <Link to="/pollination-request">
+                                        {isServicesPage ? "Request Orchard Hive Quote" : "Book Precision Pollination"}
+                                    </Link>
                                 </Button>
                                 <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50" asChild>
                                     <Link to="/precision-pollination">See Frames-Per-Acre Model</Link>
@@ -333,10 +373,71 @@ const PollinationServices = () => {
                 </section>
             )}
 
-            {/* ── 1. MAIN PROBLEM ── */}
-            {/* ═══════════════════════════════════════════════════════════════
-                MAIN PROBLEM: PAYING FOR HIVE BOXES WITHOUT VISIBILITY
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* ── 1. COMMERCIAL CONTRACT SLA (SERVICES PAGE) OR MAIN PROBLEM (HOMEPAGE) ── */}
+            {isServicesPage ? (
+                <section id="commercial-contract-sla" className="py-16 sm:py-24 bg-[#FBFAF6] border-t border-neutral-200/70">
+                    <div className="container mx-auto px-4 sm:px-6 max-w-7xl space-y-12">
+                        <div className="grid lg:grid-cols-12 gap-8 items-end pb-10 border-b border-neutral-200/80">
+                            <div className="lg:col-span-7 space-y-4">
+                                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-200 text-emerald-900 text-xs font-semibold uppercase tracking-wider">
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    Orchard Contracting Deliverables
+                                </div>
+                                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight leading-[1.1]">
+                                    What Every Commercial{" "}
+                                    <span className="text-[#1B9157]">Beehive Rental Contract</span> Includes
+                                </h2>
+                            </div>
+                            <div className="lg:col-span-5 space-y-3">
+                                <p className="text-base text-neutral-600 leading-relaxed font-medium">
+                                    Designed for Kenyan orchard managers, horticulture exporters, and seed growers who need reliable logistics, documented colony strength, and zero spray-window surprises.
+                                </p>
+                                <Link
+                                    to="/precision-pollination"
+                                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1B9157] hover:underline"
+                                >
+                                    Read the Frames-Per-Acre &amp; In-Hive Sensor Methodology <ArrowRight className="w-4 h-4" />
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {[
+                                {
+                                    step: "01",
+                                    title: "Pre-Bloom Block Audit & Stocking Plan",
+                                    body: "Our Kibwezi field agronomists map acreage, windbreaks, shade, and water access 14 days before bloom to lock in hive count and drop-point placement.",
+                                },
+                                {
+                                    step: "02",
+                                    title: "Inspected Langstroth Colony Dispatch",
+                                    body: "Every hive arrives physically graded for active bee and brood frames at 10 to 20% flowering—never uninspected empty boxes dropped off early.",
+                                },
+                                {
+                                    step: "03",
+                                    title: "Mid-Bloom Swap Guarantee & Spray Guard",
+                                    body: "Continuous Apisense and PLIP monitoring triggers rapid technician swaps if any colony weakens, paired with 12-hour WhatsApp spray coordination.",
+                                },
+                                {
+                                    step: "04",
+                                    title: "Petal-Drop Retrieval & Audit Pack",
+                                    body: "Clean night-time exit at 90% petal drop so post-bloom crop protection resumes safely, backed by a signed acreage and flight-window report.",
+                                },
+                            ].map((item) => (
+                                <div key={item.step} className="rounded-2xl bg-white border border-neutral-200/80 p-6 shadow-xs flex flex-col justify-between gap-4">
+                                    <div className="space-y-3">
+                                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#1B9157]">
+                                            {item.step}
+                                        </span>
+                                        <h3 className="text-lg font-bold text-neutral-900 leading-snug">{item.title}</h3>
+                                        <p className="text-sm text-neutral-600 leading-relaxed">{item.body}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            ) : (
             <section id="main-problem" className="py-16 sm:py-24 lg:py-32 bg-[#FBFAF6] border-t border-neutral-200/70">
                 <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
                     {/* Full-width Editorial Header */}
@@ -458,6 +559,7 @@ const PollinationServices = () => {
                     </div>
                 </div>
             </section>
+            )}
 
             {/* ── 2. SECOND PROBLEM: COLONY LOSSES ── */}
             {/* ═══════════════════════════════════════════════════════════════
@@ -1103,7 +1205,8 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 8. AEO COMPARISON TABLE ── */}
+            {/* ── 8. AEO COMPARISON TABLE (HOMEPAGE ONLY; FULL METHODOLOGY LIVES ON /precision-pollination) ── */}
+            {!isServicesPage && (
             <section id="pollination-comparison" className="py-16 sm:py-24 bg-[#FAFAF8] border-t border-neutral-200/70">
                 <div className="container mx-auto px-4 sm:px-6 max-w-6xl space-y-6">
                     <div className="max-w-3xl space-y-3">
@@ -1172,6 +1275,7 @@ const PollinationServices = () => {
                     />
                 </div>
             </section>
+            )}
 
             {/* ── 8B. FARM YIELD IMPROVEMENT STRATEGIES ── */}
             <section id="farm-yield-strategies" className="py-16 sm:py-24 bg-[#F9F7F2] border-t border-neutral-200/70">
@@ -1256,7 +1360,34 @@ const PollinationServices = () => {
                                     Pollinator-Safe IPM &amp; Colony Health AI
                                 </h3>
                                 <p className="text-sm text-neutral-600 leading-relaxed">
-                                    Protect bloom-time pollination against Kenya&rsquo;s 27.2% seasonal colony loss (icipe 2023/24) through 100% synthetic-miticide-free organic IPM and 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station with 2 Intelligent Hives 0.1 kg load-cell scales). Tier 1 screening via BeeVision v3.0 / FrameSense v2, BeeSound Edge Acoustics v5.0, and Ceba AI (EN/SW/FI web; EN/SW WhatsApp) flags stress early to guide Tier 2 COLOSS BEEBOOK physical diagnostics and rapid colony swaps.
+                                    Protect bloom-time pollination against Kenya&rsquo;s 27.2% seasonal colony loss (
+                                    <a
+                                        href="https://www.icipe.org/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="font-semibold text-[#1B9157] underline underline-offset-2 hover:text-[#147043]"
+                                    >
+                                        icipe 2023/24
+                                    </a>
+                                    ) through 100% synthetic-miticide-free organic IPM aligned with{" "}
+                                    <a
+                                        href="https://www.fao.org/pollination/en/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="font-semibold text-[#1B9157] underline underline-offset-2 hover:text-[#147043]"
+                                    >
+                                        FAO pollination guidance
+                                    </a>{" "}
+                                    and 21 live IoT units (20 Apisense VitalSensors + 1 PLIP cellular station with 2 Intelligent Hives 0.1 kg load-cell scales). Tier 1 screening via BeeVision v3.0 / FrameSense v2, BeeSound Edge Acoustics v5.0, and Ceba AI (EN/SW/FI web; EN/SW WhatsApp) flags stress early to guide Tier 2{" "}
+                                    <a
+                                        href="https://coloss.org/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="font-semibold text-[#1B9157] underline underline-offset-2 hover:text-[#147043]"
+                                    >
+                                        COLOSS BEEBOOK
+                                    </a>{" "}
+                                    physical diagnostics and rapid colony swaps.
                                 </p>
                             </div>
                             <Link
@@ -1300,9 +1431,13 @@ const PollinationServices = () => {
             {/* ── 10. FAQS ── */}
             <PageFaqSection
                 id="pollination-services-faq"
-                heading="Common Questions"
-                subheading="Clear answers on frames-per-acre pollination, colony monitoring, coverage in Kenya, and traceable raw honey."
-                faqs={PAGE_FAQS}
+                heading={isServicesPage ? "Commercial Beehive Rental FAQs" : "Common Questions"}
+                subheading={
+                    isServicesPage
+                        ? "Direct answers on contracting graded hives, orchard stocking rates, spray coordination, and mid-bloom swap guarantees in Kenya."
+                        : "Clear answers on frames-per-acre pollination, colony monitoring, coverage in Kenya, and traceable raw honey."
+                }
+                faqs={activeFaqs}
             />
 
             <section className="py-12 sm:py-24 lg:py-32 relative overflow-hidden bg-[#F0F7F0] text-neutral-900 rounded-3xl sm:rounded-[4rem] mx-3 sm:mx-4 mb-8 border border-green-100">

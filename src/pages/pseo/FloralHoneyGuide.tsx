@@ -28,7 +28,6 @@ import {
   LEDGER_TOTAL_KG,
   type FloralHoneyPseoPage,
 } from "@/data/pseo/honeyFloralPseo";
-import { getCropPseoBySlug } from "@/data/pseo/cropsPseo";
 import NotFound from "@/pages/NotFound";
 
 export default function FloralHoneyGuide() {
@@ -119,7 +118,7 @@ export default function FloralHoneyGuide() {
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-900">
-                {floral.floralName}: Cold-Extracted &amp; QR-Traceable
+                {floral.h1}
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-3xl">
@@ -192,7 +191,7 @@ export default function FloralHoneyGuide() {
                       </dt>
                       <dd className="mt-1 font-semibold text-emerald-800">
                         {floral.isOrchardCorridorProfile
-                          ? `Orchard Corridor across ${LEDGER_TOTAL_KG.toFixed(1)} kg / ${LEDGER_TOTAL_BATCHES} batches`
+                          ? `Seasonal co-forage across ${LEDGER_TOTAL_KG.toFixed(1)} kg / ${LEDGER_TOTAL_BATCHES} batches`
                           : `${floral.standaloneKg.toFixed(1)} kg standalone (${floral.standaloneBatches} batches)${
                               floral.sharedCoforageKg > 0
                                 ? ` + ${floral.sharedCoforageKg.toFixed(1)} kg shared 2024 co-forage`
@@ -456,25 +455,24 @@ export default function FloralHoneyGuide() {
               <CardContent className="p-5 sm:p-6 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
                   <TreePine className="h-4 w-4" aria-hidden="true" />
-                  <span>Pollination &amp; Panda Miti Link</span>
+                  <span>Native Forage &amp; Project Panda Miti</span>
                 </div>
                 <p className="text-sm text-neutral-700 leading-relaxed">
-                  BeeYield, your partner in pollination, connects raw honey sales directly to dryland tree planting (2,500+ native trees planted toward 45,000 in Makueni) and 105+ pollinated crop acres.
+                  Every raw honey jar supports BeeYield&apos;s dryland tree restoration in Makueni (2,500+ native Acacia, Mukau, and Moringa trees planted toward 45,000) while leaving 50% of capped honey reserves inside every hive.
                 </p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {floral.relatedCropSlugs.map((cropSlug) => {
-                    const crop = getCropPseoBySlug(cropSlug);
-                    if (!crop) return null;
-                    return (
-                      <Link
-                        key={crop.slug}
-                        to={`/crops/${crop.slug}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-700 hover:text-white transition-colors"
-                      >
-                        {crop.cropName} Guide
-                      </Link>
-                    );
-                  })}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Link
+                    to="/panda-miti"
+                    className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-700 hover:text-white transition-colors"
+                  >
+                    Explore Project Panda Miti
+                  </Link>
+                  <Link
+                    to="/honey"
+                    className="inline-flex items-center gap-1 rounded-full bg-white border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100 transition-colors"
+                  >
+                    All Raw Honey Origins
+                  </Link>
                 </div>
               </CardContent>
             </Card>
@@ -519,7 +517,7 @@ export default function FloralHoneyGuide() {
                   </h3>
                   <p className="text-xs text-neutral-600 leading-relaxed">
                     {sibling.isOrchardCorridorProfile
-                      ? "Orchard forage corridor across 105+ pollinated acres"
+                      ? "Seasonal tropical blossom notes across our 843.0 kg pure honey ledger"
                       : `${sibling.standaloneKg.toFixed(1)} kg standalone (${sibling.standaloneBatches} batches)`}
                   </p>
                 </div>

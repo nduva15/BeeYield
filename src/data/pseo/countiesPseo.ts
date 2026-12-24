@@ -48,7 +48,7 @@ export const COUNTY_PSEO_PAGES: CountyPseoPage[] = [
     slug: "makueni",
     countyName: "Makueni",
     region: "Lower Eastern Semi-Arid Corridor",
-    title: "Makueni Pollination: Mango & Citrus Hives",
+    title: "Makueni County: Kibwezi Mango & Citrus",
     metaDescription:
       "BeeYield, your partner in pollination in Makueni County: graded hives for mango, citrus, and beans with 21 live IoT units from Kibwezi HQ.",
     elevationRangeM: "500 to 1,900 m",
@@ -158,7 +158,7 @@ export const COUNTY_PSEO_PAGES: CountyPseoPage[] = [
     slug: "machakos",
     countyName: "Machakos",
     region: "Lower Eastern Highlands & Transitional Plains",
-    title: "Machakos Pollination: Mango, Citrus & Beans",
+    title: "Machakos County: Yatta & Mwala Orchards",
     metaDescription:
       "BeeYield, your partner in pollination in Machakos County: calibrated hives for mango, citrus, French beans, and irrigated vegetables from Kibwezi.",
     elevationRangeM: "1,000 to 2,100 m",
@@ -488,7 +488,7 @@ export const COUNTY_PSEO_PAGES: CountyPseoPage[] = [
     slug: "meru",
     countyName: "Meru",
     region: "Upper Eastern & Mt. Kenya East Slopes",
-    title: "Meru Pollination: Avocado, Mango & Beans",
+    title: "Meru County: Mt Kenya Highland Hives",
     metaDescription:
       "BeeYield, your partner in pollination in Meru County: graded hives for avocado, mango, beans, and onion seed across Tigania, Imenti, and Tharaka borders.",
     elevationRangeM: "300 to 5,199 m (agricultural belt 700 to 2,300 m)",
@@ -818,7 +818,7 @@ export const COUNTY_PSEO_PAGES: CountyPseoPage[] = [
     slug: "embu",
     countyName: "Embu",
     region: "Eastern Mt. Kenya Slopes & Mbeere Plains",
-    title: "Embu Pollination: Mango, Avocado & Beans",
+    title: "Embu County: Mbeere & Runyenjes Hives",
     metaDescription:
       "BeeYield, your partner in pollination in Embu County: calibrated hives for Mbeere mangoes, Runyenjes avocados, citrus, and dryland beans.",
     elevationRangeM: "515 to 4,570 m (agricultural belt 600 to 2,100 m)",

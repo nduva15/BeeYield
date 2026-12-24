@@ -53,7 +53,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Mangoes",
     slug: "mangoes",
     cropName: "Mangoes",
-    title: "Mango Pollination Guide: Hives & FPA",
+    title: "Apple & Ngowe Mango Panicle Pollination",
     metaDescription:
       "Commercial mango pollination guide for Kenya: 2 to 4 strong hives/acre, 24 target FPA, bloom timing, county suitability & pesticide safety from BeeYield.",
     bloomWindowKenya: "August to October (Eastern & Rift Valley main bloom; minor bloom January to February)",
@@ -117,7 +117,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Avocados",
     slug: "avocados",
     cropName: "Avocados",
-    title: "Avocado Pollination Guide: Hives & FPA",
+    title: "Hass & Fuerte Avocado Dichogamy Bees",
     metaDescription:
       "Hass and Fuerte avocado pollination guide for Kenya: 2 to 4 hives/acre, 32 target FPA, Type A/B bloom sync, county fit & bee-safe sprays with BeeYield.",
     bloomWindowKenya: "August to November (main highlands bloom) & February to April (secondary flush)",
@@ -181,7 +181,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Citrus",
     slug: "citrus",
     cropName: "Citrus & Oranges",
-    title: "Citrus & Orange Pollination Guide",
+    title: "Citrus & Pixie Orange Brix Pollination",
     metaDescription:
       "Citrus and orange pollination guide for Kenya: 2 to 3.5 hives/acre, 22 target FPA, Brix & fruit-size gains, county fit & spray safety with BeeYield.",
     bloomWindowKenya: "August to October & February to April (bimodal flowering across irrigated groves)",
@@ -245,7 +245,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Sunflower",
     slug: "sunflower",
     cropName: "Sunflower",
-    title: "Sunflower Pollination Guide: Hives & FPA",
+    title: "Hybrid Sunflower Oilseed Pollination",
     metaDescription:
       "Commercial sunflower pollination guide for Kenya: 1.5 to 3 hives/acre, 16 target FPA, hybrid seed fill, oil-yield gains & bee safety from BeeYield.",
     bloomWindowKenya: "May to July (long rains crop) & November to January (short rains / irrigated)",
@@ -309,7 +309,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Maize",
     slug: "maize",
     cropName: "Maize",
-    title: "Maize Intercrop Pollination Guide",
+    title: "Maize & Legume Intercrop Bee Forage",
     metaDescription:
       "Maize intercrop pollination guide for Kenya: 1 to 2 hives/acre, 8 target FPA, tassel pollen scavenging, companion vegetable boosts & spray safety.",
     bloomWindowKenya: "May to June (long rains tasseling) & November to December (short rains tasseling)",
@@ -373,7 +373,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Beans",
     slug: "beans",
     cropName: "Beans",
-    title: "Bean Pollination Guide: Hives & FPA",
+    title: "French & Dry Bean Pod-Set Pollination",
     metaDescription:
       "Commercial bean pollination guide for Kenya: 1 to 2 hives/acre, 12 target FPA, pod-fill gains, French & dry bean bloom timing & spray safety with BeeYield.",
     bloomWindowKenya: "April to June (long rains flowering) & October to December (short rains flowering)",
@@ -437,7 +437,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Tomatoes",
     slug: "tomatoes",
     cropName: "Tomatoes",
-    title: "Tomato Pollination Guide: Greenhouse & FPA",
+    title: "Greenhouse Tomato Buzz Pollination",
     metaDescription:
       "Tomato pollination guide for Kenya: specialized buzz pollination, 12 target FPA, greenhouse & open-field tips, county fit & spray safety from BeeYield.",
     bloomWindowKenya: "Year-round in irrigated greenhouses & high-tunnel blocks; bimodal outdoors",
@@ -501,7 +501,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Onions",
     slug: "onions",
     cropName: "Onions",
-    title: "Onion Seed Pollination Guide: Hives & FPA",
+    title: "Hybrid Onion Umbel Seed Pollination",
     metaDescription:
       "Onion seed pollination guide for Kenya: 4 to 6 hives/acre, 48 target FPA, overcoming low nectar attractiveness & maximizing hybrid seed set with BeeYield.",
     bloomWindowKenya: "June to September (highland & irrigated seed-crop umbel flowering)",
@@ -565,7 +565,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Sisal",
     slug: "sisal",
     cropName: "Sisal",
-    title: "Sisal Apiary & Ecological Forage Guide",
+    title: "Sisal Estate Dearth-Period Bee Forage",
     metaDescription:
       "Sisal estate beekeeping guide for Kenya: ecological hive placement, 4 target FPA, dearth-period forage mapping & estate biodiversity with BeeYield.",
     bloomWindowKenya: "Asynchronous estate poling year-round, peaking in dry dearth periods",
@@ -629,7 +629,7 @@ const CROP_PSEO_OVERRIDES: CropPseoMetaOverride[] = [
     sourceKey: "Vegetables",
     slug: "vegetables",
     cropName: "Vegetables",
-    title: "Vegetable Pollination Guide: Hives & FPA",
+    title: "Cucurbit & Melon Row Pollination Guide",
     metaDescription:
       "Commercial vegetable pollination guide for Kenya: 2 to 4 hives/acre, 20 target FPA, cucurbit & fruiting veggie sizing, county fit & bee-safe spray rules.",
     bloomWindowKenya: "Year-round under drip irrigation; peak open-field flushes April to June & Oct to Dec",

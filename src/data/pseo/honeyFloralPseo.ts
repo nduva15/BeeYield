@@ -52,6 +52,8 @@ export interface FloralSeasonRecord {
 export interface FloralHoneyPseoPage {
   slug: string;
   floralName: string;
+  /** Distinct page H1 avoiding cross-origin boilerplate overlap. */
+  h1: string;
   /** Base title <= 48 chars so `${title} | BeeYield` fits within 60 chars. */
   title: string;
   /** Meta description <= 160 chars. */
@@ -190,14 +192,15 @@ const orchardCorridorRecords = buildSeasonRecords(() => ({
   include: true,
   attribution: "corridor-contribution",
   attributionLabel:
-    "Orchard Mango & Citrus Corridor Co-Forage (counted once in primary Acacia/Wildflower/Multifloral ledger)",
+    "Seasonal Tropical Blossom Co-Forage (counted once in primary Acacia, Wildflower & Multifloral ledger)",
 }));
 
 export const FLORAL_HONEY_PSEO_PAGES: FloralHoneyPseoPage[] = [
   {
     slug: "acacia",
     floralName: "Kenyan Acacia Honey",
-    title: "Raw Kibwezi Acacia Honey (QR Verified)",
+    h1: "Acacia tortilis Honey: Extra Light Amber Kibwezi Reserve",
+    title: "Extra Light Amber Acacia Honey (2026)",
     metaDescription:
       "Pure Kenyan Acacia honey from BeeYield, your partner in pollination: 115.0 kg standalone batches, <35 C cold-spun, 16.8% moisture, KES 1,000/kg.",
     botanicalSources: [
@@ -267,7 +270,8 @@ export const FLORAL_HONEY_PSEO_PAGES: FloralHoneyPseoPage[] = [
   {
     slug: "forest-multifloral",
     floralName: "Kenyan Forest Multifloral Honey",
-    title: "Raw Forest Multifloral Honey (Kibwezi)",
+    h1: "Dark Amber Forest Multifloral: 2025 Canopy Harvest",
+    title: "Dark Amber Woodland Multifloral Honey",
     metaDescription:
       "BeeYield Forest Multifloral raw Kenyan honey: 300.0 kg across 150 verified 2025 batches, dark amber, cold-spun <35 C under our 50/50 bee-first rule.",
     botanicalSources: [
@@ -337,7 +341,8 @@ export const FLORAL_HONEY_PSEO_PAGES: FloralHoneyPseoPage[] = [
   {
     slug: "wildflower",
     floralName: "Kenyan Wildflower Honey",
-    title: "Raw Kenyan Wildflower Honey (Kibwezi)",
+    h1: "Dryland Bush Wildflower: Our Founding Kibwezi Harvest",
+    title: "Kibwezi Pioneer Wildflower Honey (2020)",
     metaDescription:
       "Traceable Kenyan Wildflower honey from BeeYield, your partner in pollination: 178.0 kg standalone batches (2020-2023) plus 250.0 kg 2024 co-forage.",
     botanicalSources: [
@@ -406,24 +411,25 @@ export const FLORAL_HONEY_PSEO_PAGES: FloralHoneyPseoPage[] = [
   },
   {
     slug: "mango-citrus-blossom",
-    floralName: "Orchard Mango & Citrus Forage",
-    title: "Mango & Citrus Orchard Honey Corridor",
+    floralName: "Kibwezi Tropical Blossom Honey",
+    h1: "Tropical Mango Blossom Tasting Notes & QR Provenance",
+    title: "Tropical Fruit Blossom Raw Honey Notes",
     metaDescription:
-      "BeeYield, your partner in pollination: how 105+ pollinated mango & citrus acres feed our verified 843.0 kg raw honey ledger in Kibwezi, Kenya.",
+      "Taste Kibwezi raw mango and blossom honey notes: cold-spun <35 C, <18% moisture, KES 1,000/kg, and QR-verified across BeeYield's 843.0 kg pure honey ledger.",
     botanicalSources: [
-      "Mangifera indica (Apple & Ngowe Mango Panicles)",
-      "Citrus sinensis & Pixie Orange Blossoms",
-      "Co-Foraged Acacia, Neem & Forest Multifloral Canopy",
+      "Mangifera indica (Seasonal Mango Blossom Nectar)",
+      "Sweet Orange & Fruit Blossom Aromatic Notes",
+      "Co-Foraged Kibwezi Acacia, Neem & Dryland Multifloral Nectar",
     ],
-    harvestRegion: "Kibwezi & Makueni Pollinated Fruit Corridors, Kenya",
-    colorGradeRange: "Extra Light Amber to Amber (varies by seasonal co-forage mix)",
+    harvestRegion: "Kibwezi & Makueni Raw Honey Harvest Yards, Kenya",
+    colorGradeRange: "Extra Light Amber to Warm Golden Amber (varies by seasonal nectar blend)",
     flavorAndAroma:
-      "Aromatic orchard-corridor nectar notes complementing Kibwezi's dominant Acacia and Forest Multifloral base, adding subtle bright citrus-blossom lift during synchronized August-to-October fruit blooms.",
+      "Fragrant fruit-blossom top notes layered over Kibwezi's smooth Acacia and Forest Multifloral base, delivering bright floral sweetness, clean citrusy lift, and a lingering warm honey finish with zero burnt caramel bitterness.",
     crystallizationProfile:
-      "Follows the seasonal dominant nectar balance of Kibwezi's Acacia and Multifloral harvests while preserving orchard pollen signatures verifiable in field audits.",
-    extractionMethod: "Cold-extracted below 35 C strictly after orchard spray-free bloom windows conclude",
-    moistureStandard: "<18% Export Grade A (16.8% verified average in 2026)",
-    ethicalRule: "50/50 Ethical Harvest Rule plus mandatory 10-day pre-bloom insecticide halt across all partner orchards",
+      "Mirrors the natural fructose-glucose balance of each harvest's dominant Kibwezi Acacia and Multifloral nectars; gentle natural granulation confirms unheated, unfiltered raw honey and softens easily in a warm water bath below 40 C.",
+    extractionMethod: "Cold-extracted below 35 C in food-grade SS304 stainless centrifuges, double-strained (200 um), never pasteurized or ultrafiltered",
+    moistureStandard: "<18% Export Grade A refractometer-verified before sealing (16.8% verified average in 2026)",
+    ethicalRule: "50/50 Ethical Harvest Rule: half of every colony's capped honey stays inside the hive so the bees always eat first",
     standaloneKg: 0,
     standaloneBatches: 0,
     sharedCoforageKg: 0,
@@ -431,47 +437,47 @@ export const FLORAL_HONEY_PSEO_PAGES: FloralHoneyPseoPage[] = [
     totalLedgerKg: LEDGER_TOTAL_KG,
     totalLedgerBatches: LEDGER_TOTAL_BATCHES,
     isOrchardCorridorProfile: true,
-    attributionSummary: `Orchard Forage Corridor Profile (no standalone mango-only kg claimed): Mango and citrus blossoms serve as documented nectar co-forage across all 7 seasons of BeeYield's ${LEDGER_TOTAL_KG.toFixed(1)} kg (${LEDGER_TOTAL_BATCHES} batches) ledger while powering 9 to 18% observed yield lifts across 105+ pollinated acres.`,
+    attributionSummary: `Seasonal Tropical Blossom Tasting & Traceability Profile (no standalone mango-only kg claimed): Seasonal mango and fruit-blossom nectars appear as documented co-forage notes across all 7 harvest seasons of BeeYield's ${LEDGER_TOTAL_KG.toFixed(1)} kg (${LEDGER_TOTAL_BATCHES} verified batches) pure raw honey ledger.`,
     seasonRecords: orchardCorridorRecords,
     originStory:
-      "Across Kibwezi and Makueni County, BeeYield's precision pollination and raw honey programs operate as one connected biological system. Rather than claiming an artificial standalone monofloral 'mango-only' tonnage, our harvest ledger honestly records Mango alongside Acacia, Neem, Maize, and Forest Multifloral across every season from 2020 to 2026 (843.0 kg / 423 verified batches total). When 140+ active Langstroth colonies deploy onto 105+ acres of flowering Apple and Ngowe mangoes and citrus orchards during August to October and February to April, worker bees convert orchard nectar into brood strength while delivering 9 to 18% observed crop yield increases for partner farmers.",
+      "In Kibwezi, Makueni County, raw honey carries the unmistakable signature of the surrounding dryland canopy and seasonal fruit blossoms. Rather than inventing an artificial standalone monofloral 'mango-only' tonnage, BeeYield's transparent harvest ledger documents seasonal mango and sweet fruit-blossom nectars honestly inside every multi-source harvest from 2020 through 2026 (843.0 kg across 423 verified batches). During warm dryland blooms, bees blend fragrant fruit-blossom nectar with indigenous Acacia tortilis, Neem, and riverine woodland flora to produce a clean, bright raw Kenyan honey prized for its floral nose, smooth golden texture, and zero sugar-syrup dilution.",
     purityAndTraceability:
-      "Orchard-corridor honey demands strict pesticide stewardship. Every BeeYield partner mango or citrus farm signs onto our bee-safe bloom protocol: broad-spectrum insecticides cease at least 10 days before hive delivery, daytime spraying during open panicles is prohibited, and hives exit promptly at 90% petal drop before post-bloom sprays resume. HoneyTrace QR codes link retail jars (KES 250 for 250g, KES 500 for 500g, KES 1,000 for 1kg) straight back to the verified Kibwezi apiary ledger.",
+      "Every jar in our Kibwezi ledger is 100% raw, single-region Kenyan honey with zero added syrup, zero heat pasteurization, and zero synthetic chemical residue. Each lot is cold-spun below 35 C to keep natural floral aromatics, raw enzymes, and trace pollen intact, checked below 18% moisture by refractometer to prevent fermentation, and stamped with a unique HoneyTrace batch ID. Scan the jar QR code or enter the code at beeyield.com/traceability to verify its exact Kibwezi apiary stand, harvest season, color grade, and cold-extraction date. Retail jars follow our transparent KES 1,000 per kg standard (KES 250 for 250g, KES 500 for 500g, and KES 1,000 for 1kg).",
     culinaryAndWellnessUses: [
-      "Understand how commercial fruit pollination directly sustains clean, chemical-free Kenyan honey.",
-      "Choose traceable Acacia, Forest Multifloral, or Wildflower batches carrying Kibwezi orchard-corridor pollen.",
-      "Pair bright citrus-accented seasonal harvests with morning fruit bowls, herbal teas, or dressings.",
-      "Explore BeeYield's orchard partnership model for mango and citrus growers across Eastern Kenya.",
+      "Drizzle raw over chilled mango slices, Greek yogurt, warm chapati, or morning porridge to highlight bright floral sweetness.",
+      "Whisk into fresh lime, ginger, or olive-oil salad dressings and light seafood or chicken glazes.",
+      "Stir into steeped hibiscus, chamomile, or lemon-ginger infusions after cooling below 40 C to protect raw enzymes.",
+      "Gift QR-verified 250g, 500g, or 1kg jars with scannable HoneyTrace provenance directly from Kibwezi.",
     ],
     aeoAnswer:
-      "BeeYield does not invent a separate mango-only honey tonnage; instead, mango and citrus orchards across 105+ pollinated acres form a vital co-forage nectar corridor documented across all 7 seasons (843.0 kg, 423 batches) of our Acacia, Forest Multifloral, and Wildflower honey ledger in Kibwezi.",
+      "BeeYield does not invent a fake standalone mango-only honey tonnage; instead, seasonal mango and fruit-blossom nectar notes are transparently documented as co-forage across all 7 seasons (843.0 kg, 423 QR-verified batches) of our cold-extracted (<35 C, <18% moisture) Acacia, Forest Multifloral, and Wildflower honey priced at KES 250 (250g), KES 500 (500g), and KES 1,000 (1kg).",
     relatedFloralSlugs: ["acacia", "forest-multifloral", "wildflower"],
     relatedCropSlugs: ["mangoes", "citrus", "avocados"],
-    relatedBlogSlug: "beeyield-problem-solution-technology-guide-2026",
-    relatedBlogTitle: "BeeYield Explained Simply: Pollination, AI & Traceable Honey",
+    relatedBlogSlug: "honey-traceability-building-trust-from-hive-to-home",
+    relatedBlogTitle: "Honey Traceability: Building Trust From Hive to Home",
     faqs: [
       {
-        question: "Why does BeeYield not list a standalone kilogram figure for Mango & Citrus honey?",
+        question: "Why does BeeYield not claim a standalone kilogram total for monofloral mango honey?",
         answer:
-          "Because African honey bees in Kibwezi co-forage simultaneously across orchard mangoes, citrus, acacia, neem, maize, and wild forest flora. Our ledger transparently reports Mango inside the documented multi-source nectar profile of all 843.0 kg (423 batches) rather than fabricating a monofloral claim.",
+          "Because Kibwezi honey bees naturally gather nectar from seasonal fruit blossoms alongside Acacia, Neem, and wild dryland flora at the same time. To stay 100% honest, our ledger documents mango blossom inside the multi-source floral profile of all 843.0 kg (423 batches) rather than fabricating a monofloral weight claim.",
       },
       {
-        question: "How does BeeYield keep orchard pollination honey free of pesticide residue?",
+        question: "What does Kibwezi tropical blossom raw honey taste like?",
         answer:
-          "Partner mango and citrus orchards halt insecticides at least 10 days prior to hive placement, prohibit daytime bloom sprays, and remove colonies at 90% petal drop before post-bloom protection resumes.",
+          "It offers a clean, delicate floral sweetness with subtle bright fruit-blossom aroma layered over smooth Acacia and woodland amber depth, without the scorched aftertaste common in heat-processed commercial honey.",
       },
       {
-        question: "Which BeeYield honey varieties carry Kibwezi mango and citrus corridor nectar?",
+        question: "How can I verify that my jar of BeeYield honey is 100% pure and unblended?",
         answer:
-          "Every harvest season from 2020 to 2026 in our ledger (Acacia, Forest Multifloral, and Wildflower) lists Mango among its verified Kibwezi nectar co-forage sources.",
+          "Scan the QR code on the tamper-evident lid or enter your batch code (such as BEE-2026-01-0420) at beeyield.com/traceability to inspect the Kibwezi hive stand, harvest window, refractometer moisture (<18%), and <35 C cold-extraction log.",
       },
       {
-        question: "Can mango and citrus growers combine pollination contracts with HoneyTrace branding?",
+        question: "What jar sizes and prices are available for BeeYield raw honey?",
         answer:
-          "Yes. Commercial orchards can partner through BeeYield's branded hive and traceability program to pair verified pollination impact with traceable KES 1,000/kg raw honey.",
+          "Every BeeYield raw honey harvest follows our transparent KES 1,000 per kg retail benchmark: 250g jars at KES 250, 500g jars at KES 500, and 1kg jars at KES 1,000, available directly through the BeeYield Shop.",
       },
     ],
-    updatedAt: "2026-12-21",
+    updatedAt: "2026-12-23",
     indexable: true,
   },
 ];

@@ -366,3 +366,144 @@ describe("Challenger Probe 3 & 4: Structural Integrity & Anti-Thin-Content Simil
     }
   });
 });
+
+describe("Challenger Probe 5: Keyword Cannibalization & Intent Separation", () => {
+  it("prevents Title+H1 intent collision between /pollination-services and /precision-pollination (< 25% Jaccard)", () => {
+    const servicesSrc = readUtf8("src/pages/PollinationServices.tsx");
+    const precisionSrc = readUtf8("src/pages/PrecisionPollination.tsx");
+
+    const servicesTitleMatch = servicesSrc.match(/isServicesPage\s*\?\s*"([^"]+)"/);
+    const precisionTitleMatch = precisionSrc.match(/<SEO[\s\S]*?title="([^"]+)"/);
+    assert.ok(servicesTitleMatch, "Could not extract /pollination-services title");
+    assert.ok(precisionTitleMatch, "Could not extract /precision-pollination title");
+
+    const servicesTitle = servicesTitleMatch[1];
+    const precisionTitle = precisionTitleMatch[1];
+    assert.notEqual(
+      servicesTitle.toLowerCase(),
+      precisionTitle.toLowerCase(),
+      "CRITICAL: /pollination-services and /precision-pollination must never share an identical title tag"
+    );
+
+    const servicesH1Match = servicesSrc.match(/isServicesPage\s*\?\s*\(\s*<h1[^>]*>([\s\S]*?)<\/h1>/);
+    const precisionH1Match = precisionSrc.match(/<motion\.h1[^>]*>([\s\S]*?)<\/motion\.h1>/);
+    assert.ok(servicesH1Match, "Could not extract /pollination-services H1");
+    assert.ok(precisionH1Match, "Could not extract /precision-pollination H1");
+
+    const cleanJsxText = (s) =>
+      s
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const servicesCombo = `${servicesTitle} ${cleanJsxText(servicesH1Match[1])}`;
+    const precisionCombo = `${precisionTitle} ${cleanJsxText(precisionH1Match[1])}`;
+    const sim = jaccard(tokenize(servicesCombo), tokenize(precisionCombo));
+    assert.ok(
+      sim < 0.25,
+      `/pollination-services vs /precision-pollination Title+H1 Jaccard is ${(sim * 100).toFixed(1)}% (must be < 25%): "${servicesCombo}" vs "${precisionCombo}"`
+    );
+  });
+
+  it("keeps /honey/mango-citrus-blossom focused on flavor/traceability with < 15% Title+H1 overlap against /crops/citrus", async () => {
+    const [cropsMod, honeyMod] = await Promise.all([
+      bundleTsModule("src/data/pseo/cropsPseo.ts"),
+      bundleTsModule("src/data/pseo/honeyFloralPseo.ts"),
+    ]);
+
+    const citrusCrop = cropsMod.getCropPseoBySlug("citrus");
+    const tropicalHoney = honeyMod.getFloralHoneyPseoBySlug("mango-citrus-blossom");
+    assert.ok(citrusCrop, "Expected /crops/citrus entry");
+    assert.ok(tropicalHoney, "Expected /honey/mango-citrus-blossom entry");
+
+    const citrusCombo = `${citrusCrop.title} Citrus & Pixie Orange Grove Pollination for Higher Brix`;
+    const honeyCombo = `${tropicalHoney.title} ${tropicalHoney.h1}`;
+    const sim = jaccard(tokenize(citrusCombo), tokenize(honeyCombo));
+    assert.ok(
+      sim < 0.15,
+      `/crops/citrus vs /honey/mango-citrus-blossom Title+H1 Jaccard is ${(sim * 100).toFixed(1)}% (must be < 15%)`
+    );
+
+    const honeyText = extractText(tropicalHoney);
+    assert.equal(
+      /\b(frames per acre|90% petal drop|pollination contract|10-day pre-bloom insecticide|observed crop yield)\b/i.test(honeyText),
+      false,
+      "/honey/mango-citrus-blossom should focus strictly on honey flavor/traceability and avoid agronomic pollination copy"
+    );
+  });
+
+  it("keeps site-wide pairwise Title+H1 Jaccard strictly below 55% across all 80 dynamic pSEO and blog URLs", async () => {
+    const [cropsMod, countiesMod, honeyMod, diseasesMod, blogsMod] = await Promise.all([
+      bundleTsModule("src/data/pseo/cropsPseo.ts"),
+      bundleTsModule("src/data/pseo/countiesPseo.ts"),
+      bundleTsModule("src/data/pseo/honeyFloralPseo.ts"),
+      bundleTsModule("src/data/pseo/diseasesPseo.ts"),
+      bundleTsModule("src/data/blogPosts.ts"),
+    ]);
+
+    const cropGuideSrc = readUtf8("src/pages/pseo/CropPollinationGuide.tsx");
+    const cropH1Map = Object.fromEntries(
+      [...cropGuideSrc.matchAll(/^\s*(\w+):\s*"([^"]+)",?$/gm)].map((m) => [m[1], m[2]])
+    );
+
+    const all = [
+      ...cropsMod.CROP_PSEO_PAGES.map((x) => ({
+        url: `/crops/${x.slug}`,
+        title: x.title,
+        h1: cropH1Map[x.slug] || x.cropName,
+      })),
+      ...countiesMod.COUNTY_PSEO_PAGES.map((x) => ({
+        url: `/pollination/${x.slug}`,
+        title: x.title,
+        h1: `${x.countyName} County: ${x.region} Pollination`,
+      })),
+      ...honeyMod.FLORAL_HONEY_PSEO_PAGES.map((x) => ({
+        url: `/honey/${x.slug}`,
+        title: x.title,
+        h1: x.h1,
+      })),
+      ...diseasesMod.DISEASE_PSEO_PAGES.map((x) => ({
+        url: `/diseases/${x.slug}`,
+        title: x.title,
+        h1: `${x.name}: ${x.category} Signs & IPM`,
+      })),
+      ...blogsMod.BLOG_POSTS.map((x) => ({
+        url: `/blogs/${x.slug}`,
+        title: x.seoTitle || x.title,
+        h1: x.title,
+      })),
+    ];
+
+    const seenTitles = new Map();
+    for (const item of all) {
+      const k = item.title.trim().toLowerCase();
+      assert.equal(seenTitles.has(k), false, `Duplicate title "${item.title}" shared by ${seenTitles.get(k)} and ${item.url}`);
+      seenTitles.set(k, item.url);
+    }
+
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i];
+        const b = all[j];
+        const sim = jaccard(tokenize(`${a.title} ${a.h1}`), tokenize(`${b.title} ${b.h1}`));
+        assert.ok(
+          sim < 0.55,
+          `Site-wide Title+H1 cannibalization ${(sim * 100).toFixed(1)}% (>= 55%): ${a.url} ("${a.title}") <-> ${b.url} ("${b.title}")`
+        );
+      }
+    }
+  });
+
+  it("differentiates Diseases silo H1 and H2 headings dynamically per disease instead of static generic reuse", () => {
+    const diseaseTpl = readUtf8("src/pages/pseo/DiseaseGuide.tsx");
+    const h2Matches = [...diseaseTpl.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => m[1]);
+    assert.ok(h2Matches.length >= 6, "Expected >= 6 H2 headings in DiseaseGuide.tsx");
+    for (const h2 of h2Matches) {
+      assert.ok(
+        h2.includes("disease.name"),
+        `DiseaseGuide.tsx H2 should dynamically include disease.name to prevent silo boilerplate overlap: "${h2.trim()}"`
+      );
+    }
+  });
+});

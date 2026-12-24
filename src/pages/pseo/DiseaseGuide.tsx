@@ -151,7 +151,7 @@ export default function DiseaseGuide() {
         description={disease.metaDescription}
         url={`/diseases/${disease.slug}`}
         image="/images/diseases/hive-inspection-1.png"
-        modifiedTime="2026-12-21"
+        modifiedTime="2026-12-23"
         type="article"
         breadcrumbs={breadcrumbs}
         faqs={disease.faqs}
@@ -187,7 +187,7 @@ export default function DiseaseGuide() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-neutral-900">
-            {disease.name}
+            {disease.name}: {disease.category} Signs &amp; IPM
           </h1>
           <p className="mt-2 text-base sm:text-lg italic text-emerald-800 font-medium">
             {disease.scientificName}
@@ -254,7 +254,7 @@ export default function DiseaseGuide() {
               id="diagnostic-reference"
               className="text-2xl font-bold tracking-tight text-neutral-900"
             >
-              Diagnostic &amp; Field Reference
+              {disease.name}: Field Signs, Detection &amp; Treatment Matrix
             </h2>
           </div>
 
@@ -315,7 +315,7 @@ export default function DiseaseGuide() {
               id="ipm-protocol-heading"
               className="text-2xl font-bold tracking-tight text-neutral-900"
             >
-              Step-by-Step Management &amp; IPM Protocol
+              {disease.name} Step-by-Step IPM Protocol
             </h2>
           </div>
           <p className="text-sm text-neutral-600 mb-6">
@@ -410,7 +410,7 @@ export default function DiseaseGuide() {
             id="east-africa-heading"
             className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900"
           >
-            Apis mellifera scutellata &amp; Makueni Apiary Considerations
+            {disease.name} in Kenya &amp; East African {disease.category} Risk Seasons
           </h2>
           <p className="mt-3 text-sm sm:text-base leading-relaxed text-neutral-700">
             {disease.eastAfricaNotes}
@@ -426,7 +426,7 @@ export default function DiseaseGuide() {
                 id="differential-heading"
                 className="text-2xl font-bold tracking-tight text-neutral-900"
               >
-                Differential Diagnosis
+                Conditions Often Confused With {disease.name}
               </h2>
             </div>
             <Link
@@ -515,7 +515,7 @@ export default function DiseaseGuide() {
       <section className="border-t border-amber-200/60 bg-white py-12 sm:py-16">
         <div className="container mx-auto max-w-4xl px-4 sm:px-6 text-center">
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900">
-            Need Field Help Diagnosing a Hive?
+            Need Field Support for Suspected {disease.name}?
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto">
             Explore our complete honey bee disease hub or talk directly with BeeYield, your partner in pollination, about sensor deployment and colony health support.

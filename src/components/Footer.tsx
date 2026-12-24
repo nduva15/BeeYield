@@ -27,6 +27,10 @@ const Footer = () => {
               <img
                 src={Logo}
                 alt="BeeYield logo: precision pollination and traceable raw honey"
+                width={32}
+                height={32}
+                loading="lazy"
+                decoding="async"
                 className="h-8 w-8 object-contain"
               />
               <span className="text-lg sm:text-xl font-bold text-neutral-900">BeeYield</span>
@@ -46,7 +50,7 @@ const Footer = () => {
                 <FacebookIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
               <a
-                href="https://www.instagram.com/beeyield_?igsi=MWF3azdqNWxoOGswOQ%3D%3D"
+                href="https://www.instagram.com/beeyield_/"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Instagram (@beeyield_)"

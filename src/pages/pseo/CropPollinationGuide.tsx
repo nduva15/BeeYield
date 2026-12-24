@@ -50,18 +50,18 @@ function normalizeCountySlug(countyName: string): string {
 
 function getNaturalCropH1(slug: string, cropName: string): string {
   const labelBySlug: Record<string, string> = {
-    mangoes: "Mango Pollination Guide: Hives & Frames Per Acre",
-    avocados: "Avocado Pollination Guide: Hives & Frames Per Acre",
-    citrus: "Citrus & Orange Pollination Guide: Hives & Frames Per Acre",
-    sunflower: "Sunflower Pollination Guide: Hives & Frames Per Acre",
-    maize: "Maize Intercrop Pollination Guide: Hives & Frames Per Acre",
-    beans: "Bean Pollination Guide: Hives & Frames Per Acre",
-    tomatoes: "Tomato Pollination Guide: Hives & Frames Per Acre",
-    onions: "Onion Seed Pollination Guide: Hives & Frames Per Acre",
-    sisal: "Sisal Apiary & Ecological Forage Guide",
-    vegetables: "Vegetable Pollination Guide: Hives & Frames Per Acre",
+    mangoes: "Apple & Ngowe Mango Panicle Pollination (24 FPA)",
+    avocados: "Hass & Fuerte Avocado Dichogamy & Cross-Pollination",
+    citrus: "Citrus & Pixie Orange Grove Pollination for Higher Brix",
+    sunflower: "Hybrid Oilseed Sunflower Disk-Floret Pollination",
+    maize: "Maize Tassel Pollen & Companion Intercrop Forage",
+    beans: "Export French & Dry Bean Flower-Tripping Pollination",
+    tomatoes: "Greenhouse & High-Tunnel Tomato Buzz Pollination",
+    onions: "Hybrid Onion Seed Umbel Density Pollination (48 FPA)",
+    sisal: "Sisal Estate Ecological Apiary & Dearth Forage",
+    vegetables: "Watermelon, Courgette & Cucurbit Anthesis Pollination",
   };
-  return labelBySlug[slug] ?? `${cropName} Pollination Guide: Hives & Frames Per Acre`;
+  return labelBySlug[slug] ?? `${cropName} Pollination & Frames Per Acre`;
 }
 
 const CropPollinationGuide = () => {

@@ -2,7 +2,7 @@
 
 > **Your partner in pollination.** BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms, we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining 140+ strong managed honey bee colonies, 21 live IoT hive sensors, smartphone Bee Health AI, Ceba AI on WhatsApp, and HoneyTrace QR-verified raw Kenyan honey.
 
-Last Updated: 2026-12-21
+Last Updated: 2026-12-23
 
 Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya
 Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (COO & Co-Founder), Agatha Ndinda (CTO & Co-Founder)
@@ -23,8 +23,8 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 ## Core Services & 4 Programmatic SEO (pSEO) Hub Verticals
 
 - [BeeYield Home](https://www.beeyield.com/): Your partner in pollination overview across precision pollination, connected hives & Ceba AI, HoneyTrace raw honey, and Project Panda Miti.
-- [Pollination Services](https://www.beeyield.com/pollination-services): Commercial grower overview of BeeYield's managed pollination programs, IoT verification, and 9-18% crop yield results.
-- [Precision Pollination & County Guides](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, plus Kenyan county pollination hubs (`/pollination/:county`):
+- [Commercial Orchard Beehive Rental](https://www.beeyield.com/pollination-services): Managed beehive rental contracts in Kenya, 105+ contracted acres, farmer testimonials, 12-hour spray guard, and mid-bloom colony swaps.
+- [Frames-Per-Acre Precision Pollination & County Guides](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, 24/7 Apisense in-hive sensor methodology, plus Kenyan county pollination hubs (`/pollination/:county`):
   - County Guides: [Makueni](https://www.beeyield.com/pollination/makueni) | [Machakos](https://www.beeyield.com/pollination/machakos) | [Kiambu](https://www.beeyield.com/pollination/kiambu) | [Murang'a](https://www.beeyield.com/pollination/muranga) | [Meru](https://www.beeyield.com/pollination/meru) | [Kirinyaga](https://www.beeyield.com/pollination/kirinyaga) | [Nakuru](https://www.beeyield.com/pollination/nakuru) | [Embu](https://www.beeyield.com/pollination/embu) | [Kajiado](https://www.beeyield.com/pollination/kajiado) | [Kilifi](https://www.beeyield.com/pollination/kilifi)
 - [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Exact frames-per-acre and hives-per-acre guides (`/crops/:slug`) for Kenyan commercial growers:
   - Crop Guides: [Mangoes](https://www.beeyield.com/crops/mangoes) | [Avocados](https://www.beeyield.com/crops/avocados) | [Citrus](https://www.beeyield.com/crops/citrus) | [Sunflower](https://www.beeyield.com/crops/sunflower) | [Beans](https://www.beeyield.com/crops/beans) | [Tomatoes](https://www.beeyield.com/crops/tomatoes) | [Onions](https://www.beeyield.com/crops/onions) | [Sisal](https://www.beeyield.com/crops/sisal) | [Maize](https://www.beeyield.com/crops/maize) | [Vegetables](https://www.beeyield.com/crops/vegetables)
@@ -37,7 +37,7 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 ## Honey, Floral Origins & Traceability
 
 - [Traceable Raw Honey & Floral Guides](https://www.beeyield.com/honey): Pure single-origin Kenyan raw honey and floral provenance hubs (`/honey/:floral`) across **843.0 kg** and **423 verified batches**:
-  - Floral Honey Guides: [Acacia](https://www.beeyield.com/honey/acacia) | [Forest Multifloral](https://www.beeyield.com/honey/forest-multifloral) | [Wildflower](https://www.beeyield.com/honey/wildflower) | [Mango & Citrus Blossom](https://www.beeyield.com/honey/mango-citrus-blossom)
+  - Floral Honey Guides: [Acacia](https://www.beeyield.com/honey/acacia) | [Forest Multifloral](https://www.beeyield.com/honey/forest-multifloral) | [Wildflower](https://www.beeyield.com/honey/wildflower) | [Tropical Blossom Honey](https://www.beeyield.com/honey/mango-citrus-blossom)
 - [Verify Any Honey Batch (HoneyTrace)](https://www.beeyield.com/traceability): Scan a QR code or enter a batch code to see origin, floral source, harvest date, moisture (<18%, 16.8% 2026 avg), and cold-extraction (<35 °C) proof. Short QR alias: `/verify`.
 - [Online Shop](https://www.beeyield.com/shop): Order traceable Kenyan raw honey (KES 1,000/kg benchmark: 250g KES 250, 500g KES 500, 1kg KES 1,000) online.
 

@@ -148,24 +148,24 @@ const PrecisionPollination = () => {
   return (
     <BeeYieldPageShell className="bg-background text-foreground overflow-x-clip">
       <SEO
-        title="Precision Pollination Services Kenya"
-        description="Commercial precision pollination services in Kenya: verified frames per acre, 24/7 in-hive sensors, and mid-bloom swaps for 9-18% observed yield lifts."
-        keywords="precision pollination services Kenya, precision pollination benefits, frames per acre model Kenya, commercial pollination services Kenya, hives per acre, in-hive sensors, Apisense VitalSensor, BeeYield"
+        title="Frames-Per-Acre Precision Pollination"
+        description="How BeeYield's frames-per-acre model and 24/7 Apisense in-hive sensors measure colony strength, prevent mid-bloom drops, and verify fruit-set gains in Kenya."
+        keywords="frames per acre precision pollination, precision pollination methodology, in-hive Apisense sensors, active frames per acre model, honeybee telemetry Kenya, BeeYield"
         url="/precision-pollination"
-        modifiedTime="2026-12-21"
+        modifiedTime="2026-12-23"
         image="/images/pollination/gateway-solar-node.png"
         breadcrumbs={[
           { name: "Home", path: "/" },
-          { name: "Pollination Services", path: "/pollination-services" },
-          { name: "Precision Pollination", path: "/precision-pollination" },
+          { name: "Commercial Beehive Rental", path: "/pollination-services" },
+          { name: "Frames-Per-Acre Precision Pollination", path: "/precision-pollination" },
         ]}
         faqs={PAGE_FAQS}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
-          "name": "BeeYield Precision Pollination & Frames-Per-Acre Service",
-          "serviceType": "Precision Pollination & In-Hive Agricultural Monitoring",
-          "description": "Commercial precision pollination deploying verified frames-per-acre models, acoustic and thermal in-hive monitoring, and real-time foraging data while protecting bees.",
+          "name": "BeeYield Frames-Per-Acre Precision Pollination Methodology",
+          "serviceType": "Frames-Per-Acre Pollination & In-Hive Colony Telemetry",
+          "description": "Data-driven frames-per-acre pollination methodology combining graded Langstroth colony strength with 24/7 acoustic, thermal, and weight in-hive telemetry.",
           "provider": {
             "@type": "Organization",
             "name": "BeeYield",
@@ -185,21 +185,21 @@ const PrecisionPollination = () => {
           <Breadcrumbs
             items={[
               { name: "Home", path: "/" },
-              { name: "Pollination Services", path: "/pollination-services" },
-              { name: "Precision Pollination", path: "/precision-pollination" },
+              { name: "Commercial Beehive Rental", path: "/pollination-services" },
+              { name: "Frames-Per-Acre Precision Pollination", path: "/precision-pollination" },
             ]}
             className="mb-4 max-w-4xl mx-auto"
           />
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
             <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield precision pollination logo" width={500} height={500} loading="lazy" decoding="async" className="h-16 sm:h-20 md:h-28 w-auto mb-8 sm:mb-10 drop-shadow-2xl" />
             <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
-              In-Hive Technology
+              Frames-Per-Acre Methodology &amp; In-Hive Telemetry
             </Badge>
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-3xl sm:text-5xl lg:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
-              Precision <span className="text-beeyield-green">Pollination</span>
+              Frames-Per-Acre <span className="text-beeyield-green">Precision Pollination</span>
             </motion.h1>
             <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-base sm:text-lg md:text-xl text-neutral-700 font-normal leading-relaxed mb-8 sm:mb-10 max-w-2xl mx-auto">
-              As your partner in pollination, BeeYield delivers commercial <strong>precision pollination services in Kenya</strong> where you pay for active, healthy bees rather than empty wooden boxes. We grade live frames per acre and monitor every colony 24/7 with in-hive IoT sensors so your flowers are pollinated on time.
+              As your partner in pollination, BeeYield replaces box-counting guesswork with our <strong>frames-per-acre methodology</strong>. Every colony is graded for active brood and foraging bees, then tracked 24/7 with Apisense in-hive IoT sensors, BeeVision, and BeeSound AI.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
               <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>

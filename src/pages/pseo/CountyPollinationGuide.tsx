@@ -123,7 +123,7 @@ export default function CountyPollinationGuide() {
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-900">
-                {county.countyName} County Precision Pollination Guide
+                {county.countyName} County: {county.region} Pollination
               </h1>
 
               <p className="text-base sm:text-lg text-neutral-700 leading-relaxed max-w-3xl">

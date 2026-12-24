@@ -38,19 +38,23 @@ const CartDrawer: React.FC = () => {
         }
     };
 
+    if (!isOpen) return null;
+
     return (
         <>
             {/* Backdrop */}
             <div
-                className={`fixed inset-0 bg-black/70 z-50 select-none touch-manipulation transition-opacity duration-150 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                    }`}
+                className="fixed inset-0 bg-black/70 z-50 select-none touch-manipulation transition-opacity duration-150 opacity-100"
                 onClick={closeCart}
+                aria-hidden="true"
             />
 
             {/* Drawer */}
-            <div
-                className={`fixed right-0 top-0 h-full w-full max-w-md bg-background border-l border-border shadow-2xl z-50 transform transition-transform duration-300 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'
-                    }`}
+            <aside
+                role="dialog"
+                aria-modal="true"
+                aria-label="Shopping cart"
+                className="fixed right-0 top-0 h-full w-full max-w-md bg-background border-l border-border shadow-2xl z-50 animate-in slide-in-from-right duration-200"
             >
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b border-border bg-gradient-to-r from-primary/10 to-accent/10">
@@ -59,7 +63,7 @@ const CartDrawer: React.FC = () => {
                             <ShoppingBag className="h-5 w-5 text-primary" />
                         </div>
                         <div>
-                            <h2 className="font-semibold text-lg">Your Cart</h2>
+                            <p className="font-semibold text-lg">Your Cart</p>
                             <p className="text-sm text-muted-foreground">
                                 {getTotalItems()} {getTotalItems() === 1 ? 'item' : 'items'}
                             </p>
@@ -82,7 +86,7 @@ const CartDrawer: React.FC = () => {
                             <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mb-4">
                                 <ShoppingBag className="h-12 w-12 text-muted-foreground/50" />
                             </div>
-                            <h3 className="font-semibold text-lg mb-2">Your cart is empty</h3>
+                            <p className="font-semibold text-lg mb-2">Your cart is empty</p>
                             <p className="text-muted-foreground mb-6">
                                 Discover our premium honey and sustainable products!
                             </p>
@@ -222,7 +226,7 @@ const CartDrawer: React.FC = () => {
                         </>
                     )}
                 </div>
-            </div >
+            </aside>
         </>
     );
 };
