@@ -329,6 +329,10 @@
   ],
   "crons": [
     {
+      "path": "/api/v1/ceba/dream/nightly-run",
+      "schedule": "0 23 * * *"
+    },
+    {
       "path": "/api/v1/ceba/training/daily-sync",
       "schedule": "0 5 * * *"
     },

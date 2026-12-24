@@ -1,0 +1,141 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ceba-nightly-dreaming
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-nightly-dreaming
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  schedule: "0 2 * * *"
+  timeZone: "Africa/Nairobi"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ceba-nightly-dreaming
+            app.kubernetes.io/part-of: ceba-ai
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dreaming-worker
+              image: registry.beeyield.co.ke/ceba-ai/whatsapp-gateway:v2.0.0
+              imagePullPolicy: IfNotPresent
+              workingDir: /app
+              command: ["python", "-m", "app.workers.dreaming_worker"]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+              envFrom:
+                - secretRef:
+                    name: ceba-ai-secrets
+              env:
+                - name: PYTHONPATH
+                  value: "/app/backend"
+                - name: CEBA_DREAM_MODEL
+                  value: "gemini-2.5-flash"
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: "200m"
+                  memory: "384Mi"
+                limits:
+                  cpu: "1000m"
+                  memory: "1Gi"
+          volumes:
+            - name: tmp
+              emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ceba-morning-apiary-brief
+  namespace: ceba-ai
+  labels:
+    app.kubernetes.io/name: ceba-morning-apiary-brief
+    app.kubernetes.io/part-of: ceba-ai
+spec:
+  schedule: "30 6 * * *"
+  timeZone: "Africa/Nairobi"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ceba-morning-apiary-brief
+            app.kubernetes.io/part-of: ceba-ai
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: brief-sender
+              image: registry.beeyield.co.ke/ceba-ai/whatsapp-gateway:v2.0.0
+              imagePullPolicy: IfNotPresent
+              workingDir: /app
+              command: ["python", "-m", "app.workers.morning_brief_sender"]
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+              envFrom:
+                - secretRef:
+                    name: ceba-ai-secrets
+              env:
+                - name: PYTHONPATH
+                  value: "/app/backend"
+                - name: META_GRAPH_API_VERSION
+                  value: "v27.0"
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "256Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
+          volumes:
+            - name: tmp
+              emptyDir: {}

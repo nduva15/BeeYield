@@ -1834,13 +1834,22 @@ _MCP_RESOURCES = [
 
 @app.get("/api/mcp")
 def mcp_info():
+    try:
+        from api._ceba_mcp_tasks import MCP_TASKS_CAPABILITY, MCP_WORKFORCE_TOOL_DEF
+    except ImportError:
+        from _ceba_mcp_tasks import MCP_TASKS_CAPABILITY, MCP_WORKFORCE_TOOL_DEF  # type: ignore
+    all_tools = [*_MCP_TOOLS, MCP_WORKFORCE_TOOL_DEF]
     return {
         "name": "beeyield-mcp",
-        "version": "1.0.0",
-        "protocolVersion": "2025-06-18",
+        "version": "1.1.0",
+        "protocolVersion": "2026-07-28",
         "serverCard": "https://www.beeyield.com/.well-known/mcp/server-card.json",
-        "capabilities": {"tools": {"listChanged": False}, "resources": {"subscribe": False, "listChanged": False}},
-        "tools": [t["name"] for t in _MCP_TOOLS],
+        "capabilities": {
+            "tools": {"listChanged": False},
+            "resources": {"subscribe": False, "listChanged": False},
+            "extensions": MCP_TASKS_CAPABILITY,
+        },
+        "tools": [t["name"] for t in all_tools],
     }
 
 
@@ -1854,22 +1863,46 @@ async def mcp_rpc(request: Request):
             content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
         )
 
+    try:
+        from api._ceba_mcp_tasks import (
+            MCP_TASKS_CAPABILITY,
+            MCP_WORKFORCE_TOOL_DEF,
+            handle_mcp_delegate_field_task,
+            handle_mcp_tasks_method,
+        )
+    except ImportError:
+        from _ceba_mcp_tasks import (  # type: ignore
+            MCP_TASKS_CAPABILITY,
+            MCP_WORKFORCE_TOOL_DEF,
+            handle_mcp_delegate_field_task,
+            handle_mcp_tasks_method,
+        )
+
     req_id = payload.get("id")
     method = payload.get("method", "")
     params = payload.get("params") or {}
 
     if method == "initialize":
         result = {
-            "protocolVersion": "2025-06-18",
-            "capabilities": {"tools": {"listChanged": False}, "resources": {"subscribe": False, "listChanged": False}},
-            "serverInfo": {"name": "beeyield-mcp", "version": "1.0.0"},
+            "protocolVersion": "2026-07-28",
+            "capabilities": {
+                "tools": {"listChanged": False},
+                "resources": {"subscribe": False, "listChanged": False},
+                "extensions": MCP_TASKS_CAPABILITY,
+            },
+            "serverInfo": {"name": "beeyield-mcp", "version": "1.1.0"},
         }
     elif method == "notifications/initialized":
         return Response(status_code=204)
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": _MCP_TOOLS}
+        result = {"tools": [*_MCP_TOOLS, MCP_WORKFORCE_TOOL_DEF]}
+    elif method in ("tasks/get", "tasks/update", "tasks/result", "tasks/cancel"):
+        task_res, task_err = await handle_mcp_tasks_method(method, params, request)
+        if task_err:
+            return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "error": task_err})
+        result = task_res
     elif method == "resources/list":
         result = {"resources": _MCP_RESOURCES}
     elif method == "resources/read":
@@ -1951,6 +1984,11 @@ async def mcp_rpc(request: Request):
                     "mcp_server_card": "https://www.beeyield.com/.well-known/mcp/server-card.json",
                 },
             }
+        elif tool_name == "ceba_delegate_field_task":
+            task_res, task_err = await handle_mcp_delegate_field_task(request, args)
+            if task_err:
+                return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "error": task_err})
+            return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": task_res})
         else:
             return JSONResponse(
                 content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown tool: {tool_name}"}}
@@ -2819,6 +2857,20 @@ except ImportError:
     from _swarm_governance import register_swarm_governance_routes  # type: ignore
 
 register_swarm_governance_routes(app)
+
+try:
+    from api._ceba_workforce import register_ceba_workforce_routes  # type: ignore
+except ImportError:
+    from _ceba_workforce import register_ceba_workforce_routes  # type: ignore
+
+register_ceba_workforce_routes(app)
+
+try:
+    from api._ceba_dreaming import register_ceba_dreaming_routes  # type: ignore
+except ImportError:
+    from _ceba_dreaming import register_ceba_dreaming_routes  # type: ignore
+
+register_ceba_dreaming_routes(app)
 
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)

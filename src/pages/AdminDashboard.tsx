@@ -44,6 +44,7 @@ import { AccountsTab } from '@/components/admin/tabs/AccountsTab';
 import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { AdminCebaAITab } from '@/components/admin/tabs/AdminCebaAITab';
+import { FieldOpsQueueView } from '@/components/admin/tabs/FieldOpsQueueView';
 import { NewsletterTab } from '@/components/admin/tabs/NewsletterTab';
 import { ContactInquiriesTab } from '@/components/admin/tabs/ContactInquiriesTab';
 import { PollinationRequestsTab } from '@/components/admin/tabs/PollinationRequestsTab';
@@ -300,6 +301,7 @@ const AdminDashboard: React.FC = () => {
             children: [
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
+                { id: 'field-ops', label: 'Field Ops', icon: CheckCircle2 },
                 { id: 'activity', label: 'Activity Log', icon: History },
                 { id: 'tracing', label: 'Tracing History', icon: Search },
             ]
@@ -1527,6 +1529,10 @@ const AdminDashboard: React.FC = () => {
                                 onNavigateTab={setActiveTab}
                             />
                             </>)}
+                        </TabsContent>
+
+                        <TabsContent value="field-ops" className="space-y-6">
+                            {activeTab === 'field-ops' && <FieldOpsQueueView />}
                         </TabsContent>
 
                         <TabsContent value="overview" className="space-y-6">

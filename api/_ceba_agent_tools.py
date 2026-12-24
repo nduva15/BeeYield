@@ -87,6 +87,9 @@ SUPPORTED_AGENT_TOOLS = frozenset(
         "escalate_to_agronomist",
         "analyze_hive_image",
         "analyze_hive_sound",
+        "delegate_field_task",
+        "check_field_task",
+        "cancel_field_task",
     }
 )
 
@@ -3001,6 +3004,174 @@ async def execute_agent_tool(
             target_id=str(escalation_record.get("id")) if escalation_record else hive_id_val,
         )
         return res
+
+    # 14. delegate_field_task (Dream-style human workforce brief with hard KES spend cap & PII isolation)
+    if tool == "delegate_field_task":
+        try:
+            try:
+                from api._ceba_workforce import VALID_TASK_TYPES, create_workforce_task, project_safe_task
+                from api._ceba_workforce_bridge import notify_ops_new_brief
+            except ImportError:
+                from _ceba_workforce import VALID_TASK_TYPES, create_workforce_task, project_safe_task  # type: ignore
+                from _ceba_workforce_bridge import notify_ops_new_brief  # type: ignore
+            task_type = str(args.get("task_type") or "field_visit").strip().lower()
+            if task_type not in VALID_TASK_TYPES:
+                task_type = "field_visit"
+            objective = str(args.get("objective") or "").strip()
+            if len(objective) < 5:
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="objective must be at least 5 characters",
+                    reply="Please describe what you want our BeeYield coordinator to handle.",
+                )
+            spend_limit_kes = max(0, int(args.get("spend_limit_kes") or 0))
+            row = await create_workforce_task(
+                owner_farmer_id=uid,
+                task_type=task_type,
+                brief_json={
+                    "objective": objective,
+                    "target_contact_name": str(args.get("target_contact_name") or "BeeYield Field Contact").strip(),
+                    "target_phone_or_location": str(args.get("target_phone_or_location") or "Assigned Apiary").strip(),
+                    "hive_id": args.get("hive_id"),
+                    "facts_known": args.get("facts_known") or [],
+                    "must_not_agree_to": args.get("must_not_agree_to") or [],
+                },
+                spend_limit_kes=spend_limit_kes,
+                ttl_hours=int(args.get("ttl_hours") or 24),
+            )
+            await notify_ops_new_brief(row)
+            safe = project_safe_task(row)
+            short_id = safe["task_id"][-6:]
+            reply = (
+                f"✅ Ombi *{short_id}* limetumwa kwa afisa wa BeeYield (kiwango cha juu: KES {spend_limit_kes:,}). "
+                "Afisa anaona maelezo ya kazi hii pekee—si ujumbe wako binafsi. Tutakujulisha hapa WhatsApp."
+                if is_sw
+                else (
+                    f"✅ Sent scoped brief *{short_id}* to a BeeYield coordinator (spend cap: KES {spend_limit_kes:,}). "
+                    "They only see this brief—never your private chat history. We'll update you right here on WhatsApp."
+                )
+            )
+            await _record_action_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                result_json={"task_id": safe["task_id"], "status": safe["status"], "spend_limit_kes": spend_limit_kes},
+                status="executed",
+                target_table="workforce_tasks",
+                target_id=safe["task_id"],
+            )
+            return {
+                "ok": True,
+                "tool_name": tool,
+                "status": "executed",
+                "result": safe,
+                "reply": reply,
+                "sensors_connected": False,
+            }
+        except Exception as exc:
+            return await _reject_and_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                error=str(exc),
+                reply="Could not dispatch field coordinator brief right now.",
+            )
+
+    # 15. check_field_task
+    if tool == "check_field_task":
+        try:
+            from api._ceba_workforce import get_workforce_task_for_owner, list_ops_workforce_tasks_raw, project_safe_task
+        except ImportError:
+            from _ceba_workforce import get_workforce_task_for_owner, list_ops_workforce_tasks_raw, project_safe_task  # type: ignore
+        tid = str(args.get("task_id") or "").strip()
+        if tid:
+            row = await get_workforce_task_for_owner(tid, uid)
+            if not row:
+                return await _reject_and_log(
+                    user_id=uid,
+                    channel=channel,
+                    tool_name=tool,
+                    arguments_json=args,
+                    error="Task not found",
+                    reply="Could not find that field brief on your account.",
+                )
+            safe = project_safe_task(row)
+            reply = (
+                f"Kazi *{safe['task_id'][-6:]}* ipo katika hali ya *{safe['status']}*."
+                if is_sw
+                else f"Field brief *{safe['task_id'][-6:]}* is currently *{safe['status']}*."
+            )
+            return {
+                "ok": True,
+                "tool_name": tool,
+                "status": "executed",
+                "result": safe,
+                "reply": reply,
+                "sensors_connected": False,
+            }
+        rows = await list_ops_workforce_tasks_raw(owner_farmer_id=uid, limit=10)
+        safe_list = [project_safe_task(r) for r in rows]
+        reply = (
+            f"Una kazi {len(safe_list)} za afisa wa BeeYield kwenye kumbukumbu yako."
+            if is_sw
+            else f"You have {len(safe_list)} BeeYield field coordinator brief(s) on record."
+        )
+        return {
+            "ok": True,
+            "tool_name": tool,
+            "status": "executed",
+            "result": {"tasks": safe_list},
+            "reply": reply,
+            "sensors_connected": False,
+        }
+
+    # 16. cancel_field_task
+    if tool == "cancel_field_task":
+        try:
+            from api._ceba_workforce import cancel_workforce_task, project_safe_task
+        except ImportError:
+            from _ceba_workforce import cancel_workforce_task, project_safe_task  # type: ignore
+        tid = str(args.get("task_id") or "").strip()
+        reason = str(args.get("reason") or "Cancelled by farmer").strip()
+        row = await cancel_workforce_task(task_id=tid, owner_farmer_id=uid, reason=reason)
+        if not row:
+            return await _reject_and_log(
+                user_id=uid,
+                channel=channel,
+                tool_name=tool,
+                arguments_json=args,
+                error="Task not found or already terminal",
+                reply="That field brief could not be cancelled (already completed or not found).",
+            )
+        safe = project_safe_task(row)
+        reply = (
+            f"✅ Ombi *{safe['task_id'][-6:]}* limefutwa."
+            if is_sw
+            else f"✅ Field brief *{safe['task_id'][-6:]}* has been cancelled."
+        )
+        await _record_action_log(
+            user_id=uid,
+            channel=channel,
+            tool_name=tool,
+            arguments_json=args,
+            result_json={"task_id": safe["task_id"], "status": "cancelled"},
+            status="executed",
+            target_table="workforce_tasks",
+            target_id=safe["task_id"],
+        )
+        return {
+            "ok": True,
+            "tool_name": tool,
+            "status": "executed",
+            "result": safe,
+            "reply": reply,
+            "sensors_connected": False,
+        }
 
     return await _reject_and_log(
         user_id=uid,

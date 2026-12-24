@@ -5278,6 +5278,36 @@ async def process_inbound_whatsapp_message(
         send_res = await send_whatsapp_text(phone, invalid_msg)
         return {"ok": True, "linked": False, "action": "invalid_connect_token", "reply": invalid_msg, "delivery": send_res}
 
+    # 0. Low-bandwidth Ops WhatsApp Coordinator Fallback (OPS_CLAIM / ASK / DONE for allowlisted field officers)
+    try:
+        try:
+            from api._ceba_workforce_bridge import handle_ops_whatsapp_command
+        except ImportError:
+            from _ceba_workforce_bridge import handle_ops_whatsapp_command  # type: ignore
+        ops_res = await handle_ops_whatsapp_command(
+            phone_e164=phone,
+            text=effective_text,
+            interactive_id=interactive_id,
+        )
+    except Exception as ops_exc:
+        logger.warning("Ops WhatsApp command dispatch failed: %s", ops_exc)
+        ops_res = None
+    if ops_res and ops_res.get("handled"):
+        ops_reply = str(ops_res.get("reply") or "Ops command processed.")
+        send_res = await send_whatsapp_text(phone, ops_reply)
+        return {
+            "ok": bool(ops_res.get("ok")),
+            "linked": False,
+            "action": ops_res.get("action") or "ops_whatsapp_command",
+            "authorized": bool(ops_res.get("authorized")),
+            "category": "workforce_ops",
+            "ceba_provider": "ceba_workforce",
+            "reply": ops_reply,
+            "delivery": send_res,
+            "metadata": {"ops_result": ops_res},
+            "sensors_connected": False,
+        }
+
     settings = await _get_settings_by_phone(phone)
 
     # Auto-match existing BeeYield farmer profiles by phone number
@@ -5521,8 +5551,35 @@ async def process_inbound_whatsapp_message(
     media_escalation_id: Optional[str] = None
     ctx: Optional[Dict[str, Any]] = None
 
+    # 0-pre. Active mid-task coordinator question (routes plain-text/voice replies straight back to the waiting officer)
+    _wf_text_res: Optional[Dict[str, Any]] = None
+    if (
+        (not media)
+        and (not clean_interactive_id)
+        and cleaned
+        and upper
+        not in ("STOP", "UNSUBSCRIBE", "OPT OUT", "ACHA", "START", "RESUME", "OPT IN", "ANZA", "HELP", "MSAADA", "STATUS", "HALI", "BRIEF")
+    ):
+        try:
+            try:
+                from api._ceba_workforce_bridge import handle_farmer_active_question_text_reply
+            except ImportError:
+                from _ceba_workforce_bridge import handle_farmer_active_question_text_reply  # type: ignore
+            _wf_text_res = await handle_farmer_active_question_text_reply(
+                farmer_id=user_id,
+                text=cleaned,
+                lang=lang,
+            )
+        except Exception as wf_txt_exc:
+            logger.warning("Active workforce text reply routing failed: %s", wf_txt_exc)
+
+    if _wf_text_res and _wf_text_res.get("handled"):
+        reply_text = str(_wf_text_res.get("reply") or "Got it — sent back to your BeeYield coordinator.")
+        outbound_cat = "workforce_ops"
+        ceba_provider = "ceba_workforce"
+        outbound_meta["workforce_reply"] = _wf_text_res
     # 0. Inbound Photo / Voice Note / Audio Scan (Dashboard-parity BeeVision / BeeSound + Fusion)
-    if media:
+    elif media:
         ctx = await _load_user_whatsapp_context(user_id)
         hives_list = ctx.get("hives") or []
         primary_hive = hives_list[0] if hives_list else {}
@@ -5591,6 +5648,27 @@ async def process_inbound_whatsapp_message(
         outbound_meta["location"] = location
         outbound_meta["weather"] = wx
     # 0c. Interactive Callback IDs (meta button_reply / list_reply / template quick_reply)
+    elif clean_interactive_id and clean_interactive_id.startswith("task_ans:"):
+        raw_iid = str(interactive_id or clean_interactive_id).strip()
+        outbound_meta["interactive_id"] = clean_interactive_id
+        outbound_meta["interactive_title"] = cleaned
+        try:
+            try:
+                from api._ceba_workforce_bridge import handle_farmer_task_button_reply
+            except ImportError:
+                from _ceba_workforce_bridge import handle_farmer_task_button_reply  # type: ignore
+            wf_res = await handle_farmer_task_button_reply(
+                farmer_id=user_id,
+                raw_interactive_id=raw_iid,
+                lang=lang,
+            )
+        except Exception as wf_exc:
+            logger.warning("Farmer TASK_ANS callback failed: %s", wf_exc)
+            wf_res = None
+        reply_text = str((wf_res or {}).get("reply") or "Thank you! Your reply was sent to our BeeYield coordinator.")
+        outbound_cat = "workforce_ops"
+        ceba_provider = "ceba_workforce"
+        outbound_meta["workforce_reply"] = wf_res
     elif clean_interactive_id and clean_interactive_id.startswith(
         ("triage_swarm_ok:", "triage_abscond_ok:", "triage_false_alarm:")
     ):

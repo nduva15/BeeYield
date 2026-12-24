@@ -855,6 +855,7 @@ class InboundWorker:
         audio_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         interactive_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         document_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
+        agent_orchestrator: Optional[Any] = None,
         max_overlay_dim: Optional[int] = None,
         send_unverified_prompt: bool = False,
     ) -> None:
@@ -889,6 +890,7 @@ class InboundWorker:
         self.audio_handler = audio_handler
         self.interactive_handler = interactive_handler
         self.document_handler = document_handler
+        self.agent_orchestrator = agent_orchestrator
         self.max_overlay_dim: Optional[int] = max_overlay_dim
         self.send_unverified_prompt = bool(send_unverified_prompt)
 
@@ -994,6 +996,64 @@ class InboundWorker:
             return int(env_dim)
         return default
 
+    @staticmethod
+    def _extract_button_token(event: Dict[str, Any]) -> Optional[str]:
+        interactive = event.get("interactive")
+        if isinstance(interactive, dict) and interactive.get("id"):
+            return str(interactive["id"]).strip()
+        button = event.get("button")
+        if isinstance(button, dict) and button.get("payload"):
+            return str(button["payload"]).strip()
+        return None
+
+    async def _try_fast_path_button(
+        self,
+        *,
+        event: Dict[str, Any],
+        session: Dict[str, Any],
+        wa_id: str,
+        lang: str,
+        now: datetime,
+    ) -> Optional[Dict[str, Any]]:
+        """Fast-path WhatsApp APPROVE:/CANCEL: button taps directly into CebaAgentOrchestrator."""
+        if self.agent_orchestrator is None:
+            return None
+        token = self._extract_button_token(event)
+        if not token or ":" not in token:
+            return None
+        parts = token.split(":", 1)
+        action = parts[0].strip().upper()
+        approval_id = parts[1].strip()
+        if action not in ("APPROVE", "CANCEL") or not approval_id:
+            return None
+
+        farmer_ctx = dict(session)
+        farmer_ctx.setdefault("wa_id", wa_id)
+        farmer_ctx.setdefault("preferred_lang", lang)
+
+        reply = await self.agent_orchestrator.resolve_approval_button(
+            farmer_ctx, action, approval_id, now_utc=now
+        )
+        if getattr(reply, "suggested_buttons", None):
+            wa_buttons = [
+                {"id": str(btn_id), "title": str(btn_title)[:MAX_BUTTON_TITLE_CHARS]}
+                for btn_id, btn_title in reply.suggested_buttons[:3]
+            ]
+            await self.client.send_interactive_buttons(
+                to_wa_id=wa_id,
+                body_text=reply.text,
+                buttons=wa_buttons,
+            )
+        else:
+            await self.client.send_text(to_wa_id=wa_id, body=reply.text)
+
+        return {
+            "action": action,
+            "approval_id": approval_id,
+            "reply_text": reply.text,
+            "buttons": list(getattr(reply, "suggested_buttons", ()) or ()),
+        }
+
     async def process_event(
         self,
         event: Dict[str, Any],
@@ -1071,6 +1131,25 @@ class InboundWorker:
                 lang=lang,
                 now=now,
             )
+
+        if msg_type in ("interactive", "button"):
+            fast_path_result = await self._try_fast_path_button(
+                event=event,
+                session=session,
+                wa_id=wa_id,
+                lang=lang,
+                now=now,
+            )
+            if fast_path_result is not None:
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "approval_resolved",
+                    "message_type": msg_type,
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "approval_result": fast_path_result,
+                }
 
         if msg_type in ("text", "audio", "interactive", "button", "document"):
             handler_map = {
