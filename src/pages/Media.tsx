@@ -395,7 +395,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
     image: "/images/pollination/mango-pollination-fruitlet-set.jpg",
     badge: "Primary Commercial Crop",
     summary:
-      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by Apisense in-hive health data.",
+      "Mango pollination has specific challenges, as panicles carry thousands of tiny flowers with short receptive bloom windows. With BeeYield's In-Hive Precision Pollination solution and In-Land Pollination Platform (PLIP), growers have insight into the strength of every colony delivered for pollination, combined with real-time monitoring of colony activity throughout the bloom period.",
     metrics: [
       { label: "Observed Yield Lift", value: "9 to 18%" },
       { label: "Active Region", value: "Makueni" },
