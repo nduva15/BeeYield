@@ -10,7 +10,7 @@ from app.api.api_v1.endpoints import (
     settings, payments, labels, bluetooth, measurements,
     requests, image_analysis, acoustic, routing, forage, ai, integrations, usb_hub, reference_library,
     yield_forecast, sensors, ceba_ai, dashboard_command, whatsapp_ceba_ai, shop_ceba,
-    kitchen_webhook,
+    kitchen_webhook, field_ops,
 )
 
 
@@ -22,6 +22,7 @@ api_router.include_router(ceba_ai.router, prefix="/ceba", tags=["CEBA AI Multi-T
 api_router.include_router(shop_ceba.router, prefix="/shop/ceba", tags=["Shop CEBA AI"])
 api_router.include_router(whatsapp_ceba_ai.router, tags=["WhatsApp CEBA AI"])
 api_router.include_router(kitchen_webhook.router, tags=["CEBA Kitchen Webhooks"])
+api_router.include_router(field_ops.router, tags=["CEBA Field Ops"])
 api_router.include_router(dashboard_command.router, prefix="/dashboard", tags=["BeeYield Dashboard Command Center"])
 
 # Labels endpoint

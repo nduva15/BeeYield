@@ -856,6 +856,7 @@ class InboundWorker:
         interactive_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         document_handler: Optional[Callable[[Dict[str, Any], Dict[str, Any]], Any]] = None,
         agent_orchestrator: Optional[Any] = None,
+        ops_bot: Optional[Any] = None,
         max_overlay_dim: Optional[int] = None,
         send_unverified_prompt: bool = False,
     ) -> None:
@@ -891,6 +892,7 @@ class InboundWorker:
         self.interactive_handler = interactive_handler
         self.document_handler = document_handler
         self.agent_orchestrator = agent_orchestrator
+        self.ops_bot = ops_bot
         self.max_overlay_dim: Optional[int] = max_overlay_dim
         self.send_unverified_prompt = bool(send_unverified_prompt)
 
@@ -1090,6 +1092,22 @@ class InboundWorker:
                 "verdict_result": verdict_result,
             }
 
+        # Allowlisted BeeYield Field Officer WhatsApp Coordinator commands & buttons
+        # (`OPS_CLAIM:...`, `OPS QUEUE`, `OPS ASK`, `OPS DONE`, `OPS FAIL`).
+        if self.ops_bot is not None and wa_id and hasattr(self.ops_bot, "try_handle_officer_event"):
+            ops_result = await self.ops_bot.try_handle_officer_event(
+                sender_wa_id=wa_id, event=event
+            )
+            if ops_result is not None:
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "ops_command_processed",
+                    "message_type": msg_type,
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "ops_result": ops_result,
+                }
+
         # MULTI-TENANT SECURITY: ALWAYS resolve verified identity strictly from `wa_id`.
         # Never read or trust `event["farmer_id"]` or `event["user_id"]`.
         session = await self.repo.get_session_by_wa_id(wa_id) if wa_id else None
@@ -1149,6 +1167,30 @@ class InboundWorker:
                     "wa_id": wa_id,
                     "farmer_id": farmer_id,
                     "approval_result": fast_path_result,
+                }
+
+        # Route verified farmer replies (`TASK_REPLY:...` buttons or plain text to active
+        # mid-task questions in `ceba_active_workforce_questions`) straight to the coordinator.
+        if (
+            self.ops_bot is not None
+            and msg_type in ("text", "interactive", "button")
+            and hasattr(self.ops_bot, "try_handle_farmer_reply")
+        ):
+            farmer_reply_res = await self.ops_bot.try_handle_farmer_reply(
+                farmer_id=farmer_id,
+                farmer_wa_id=wa_id,
+                lang=lang,
+                event=event,
+            )
+            if farmer_reply_res is not None:
+                await self._update_wamid_status(wamid, "processed", now_utc=now)
+                return {
+                    "status": "workforce_farmer_reply_routed",
+                    "message_type": msg_type,
+                    "wamid": wamid,
+                    "wa_id": wa_id,
+                    "farmer_id": farmer_id,
+                    "reply_result": farmer_reply_res,
                 }
 
         if msg_type in ("text", "audio", "interactive", "button", "document"):

@@ -22,6 +22,52 @@ VALID_TASK_TYPES = frozenset(
 VALID_TASK_STATUSES = frozenset(
     {"working", "input_required", "completed", "failed", "cancelled"}
 )
+VALID_FAIL_REASONS = frozenset(
+    {"no_answer", "out_of_stock", "over_budget", "weather_blocked", "other"}
+)
+_SPEND_APPROVAL_TOKENS = frozenset(
+    {"approve", "approved", "yes", "ndio", "thibitisha", "ok", "sawa", "confirm"}
+)
+
+
+def compute_effective_spend_cap(row: Dict[str, Any]) -> int:
+    base_cap = max(0, int(row.get("spend_limit_kes") or 0))
+    responses = row.get("input_responses_json") or {}
+    override = 0
+    if isinstance(responses, dict):
+        try:
+            override = max(0, int(responses.get("approved_spend_override_kes") or 0))
+        except (TypeError, ValueError):
+            override = 0
+    return max(base_cap, override)
+
+
+def serialize_ops_task(row: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Privacy-scoped OpsTask projection matching `FieldOpsQueueView.tsx`.
+    Strictly strips `owner_farmer_id` and any private farmer metadata.
+    """
+    brief_raw = row.get("brief_json") if isinstance(row.get("brief_json"), dict) else {}
+    return {
+        "task_id": str(row.get("task_id") or ""),
+        "task_type": str(row.get("task_type") or "phone_call"),
+        "status": str(row.get("status") or "working"),
+        "spend_limit_kes": max(0, int(row.get("spend_limit_kes") or 0)),
+        "assigned_officer_id": row.get("assigned_officer_id"),
+        "brief": {
+            "objective": str(brief_raw.get("objective") or ""),
+            "target_contact_name": str(brief_raw.get("target_contact_name") or ""),
+            "target_phone_or_location": str(brief_raw.get("target_phone_or_location") or ""),
+            "hive_id": brief_raw.get("hive_id"),
+            "facts_known": list(brief_raw.get("facts_known") or []),
+            "must_not_agree_to": list(brief_raw.get("must_not_agree_to") or []),
+        },
+        "input_requests": list(row.get("input_requests_json") or []),
+        "input_responses": dict(row.get("input_responses_json") or {}),
+        "result": dict(row["result_json"]) if isinstance(row.get("result_json"), dict) else None,
+        "expires_at_utc": str(row.get("expires_at_utc") or ""),
+        "updated_at": str(row.get("updated_at") or ""),
+    }
 
 
 TaskType = Literal["phone_call", "field_visit", "supplier_quote", "spray_verify"]
@@ -80,10 +126,255 @@ class OpsNotifierProtocol(Protocol):
 
 
 class InMemoryWorkforceStore:
-    """Deterministic in-memory task store for local development & unit tests."""
+    """Deterministic in-memory task, officer allowlist & active question store."""
 
     def __init__(self) -> None:
         self._tasks: Dict[str, Dict[str, Any]] = {}
+        self._officers: Dict[str, Dict[str, Any]] = {}
+        self._active_questions: Dict[str, Dict[str, Any]] = {}
+
+    def register_officer(
+        self,
+        *,
+        officer_id: str,
+        display_name: str,
+        user_id: Optional[str] = None,
+        wa_id: Optional[str] = None,
+        region: str = "Kibwezi / Makueni",
+        active: bool = True,
+    ) -> Dict[str, Any]:
+        row = {
+            "officer_id": str(officer_id),
+            "user_id": str(user_id) if user_id else str(officer_id),
+            "wa_id": str(wa_id).strip().lstrip("+") if wa_id else None,
+            "display_name": display_name,
+            "region": region,
+            "active": bool(active),
+        }
+        self._officers[row["officer_id"]] = row
+        return dict(row)
+
+    async def get_officer_by_user_id(self, user_id: str) -> Optional[Dict[str, Any]]:
+        uid = str(user_id or "").strip()
+        if not uid:
+            return None
+        for row in self._officers.values():
+            if row.get("active") is True and (row.get("user_id") == uid or row.get("officer_id") == uid):
+                return dict(row)
+        return None
+
+    async def get_officer_by_wa_id(self, wa_id: str) -> Optional[Dict[str, Any]]:
+        clean = str(wa_id or "").strip().lstrip("+")
+        if not clean:
+            return None
+        for row in self._officers.values():
+            if row.get("active") is True and row.get("wa_id") == clean:
+                return dict(row)
+        return None
+
+    async def get_officer_by_id(self, officer_id: str) -> Optional[Dict[str, Any]]:
+        row = self._officers.get(str(officer_id or "").strip())
+        if row and row.get("active") is True:
+            return dict(row)
+        return None
+
+    async def get_task_internal(self, task_id: str) -> Optional[Dict[str, Any]]:
+        row = self._tasks.get(str(task_id or "").strip())
+        return dict(row) if row else None
+
+    async def list_tasks(
+        self, *, status: Optional[str] = None, limit: int = 50
+    ) -> List[Dict[str, Any]]:
+        rows = list(self._tasks.values())
+        if status and status != "all":
+            rows = [r for r in rows if r.get("status") == status]
+        rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        return [dict(r) for r in rows[: max(1, min(int(limit), 200))]]
+
+    async def claim_workforce_task_atomic(
+        self, *, task_id: str, officer_id: str, now_utc: Optional[datetime] = None
+    ) -> Optional[Dict[str, Any]]:
+        row = self._tasks.get(task_id)
+        if not row:
+            return None
+        if row["status"] != "working" or row.get("assigned_officer_id") is not None:
+            return None
+        now = now_utc or _utc_now()
+        exp_raw = row.get("expires_at_utc")
+        if isinstance(exp_raw, str) and exp_raw:
+            exp_dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+            if exp_dt <= now:
+                return None
+        row["assigned_officer_id"] = str(officer_id)
+        row["updated_at"] = now.isoformat()
+        return dict(row)
+
+    async def ask_farmer_question(
+        self,
+        *,
+        task_id: str,
+        officer_id: str,
+        question_en: str,
+        question_sw: Optional[str] = None,
+        quick_options: Optional[List[str]] = None,
+        requested_spend_override_kes: Optional[int] = None,
+    ) -> Optional[tuple[Dict[str, Any], Dict[str, Any]]]:
+        row = self._tasks.get(task_id)
+        if not row or row["status"] != "working":
+            return None
+        if row.get("assigned_officer_id") != str(officer_id):
+            return None
+        now = _utc_now()
+        req_id = f"q_{secrets.token_hex(4)}"
+        opts = [str(o).strip()[:20] for o in (quick_options or []) if str(o).strip()][:3]
+        override = (
+            max(0, int(requested_spend_override_kes))
+            if requested_spend_override_kes is not None
+            else None
+        )
+        req_item: Dict[str, Any] = {
+            "request_id": req_id,
+            "question_en": str(question_en).strip(),
+            "question_sw": str(question_sw).strip() if question_sw else None,
+            "quick_options": opts,
+            "requested_spend_override_kes": override,
+            "asked_at_utc": now.isoformat(),
+        }
+        reqs = list(row.get("input_requests_json") or [])
+        reqs.append(req_item)
+        row["input_requests_json"] = reqs
+        row["status"] = "input_required"
+        row["updated_at"] = now.isoformat()
+
+        self._active_questions[str(row["owner_farmer_id"])] = {
+            "owner_farmer_id": str(row["owner_farmer_id"]),
+            "task_id": task_id,
+            "request_id": req_id,
+            "requested_spend_override_kes": override,
+            "updated_at": now.isoformat(),
+        }
+        return dict(row), req_item
+
+    async def get_active_question_for_farmer(
+        self, owner_farmer_id: str
+    ) -> Optional[Dict[str, Any]]:
+        q = self._active_questions.get(str(owner_farmer_id or "").strip())
+        return dict(q) if q else None
+
+    async def clear_active_question_for_farmer(self, owner_farmer_id: str) -> None:
+        self._active_questions.pop(str(owner_farmer_id or "").strip(), None)
+
+    async def record_farmer_reply(
+        self,
+        *,
+        owner_farmer_id: str,
+        reply_text: str,
+        task_id: Optional[str] = None,
+        request_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        farmer_key = str(owner_farmer_id or "").strip()
+        active = self._active_questions.get(farmer_key)
+        resolved_task_id = task_id or (active["task_id"] if active else None)
+        resolved_req_id = request_id or (active["request_id"] if active else None)
+        if not resolved_task_id or not resolved_req_id:
+            return None
+
+        row = self._tasks.get(resolved_task_id)
+        if not row or row["owner_farmer_id"] != farmer_key or row["status"] != "input_required":
+            return None
+
+        clean_reply = str(reply_text or "").strip()[:500]
+        merged = dict(row.get("input_responses_json") or {})
+        merged[resolved_req_id] = clean_reply
+
+        # Unlock requested spend override only if farmer explicitly approved it
+        requested_override = None
+        if active and active.get("request_id") == resolved_req_id:
+            requested_override = active.get("requested_spend_override_kes")
+        if requested_override is None:
+            for item in row.get("input_requests_json") or []:
+                if isinstance(item, dict) and item.get("request_id") == resolved_req_id:
+                    requested_override = item.get("requested_spend_override_kes")
+                    break
+        if requested_override is not None:
+            first_tok = clean_reply.lower().split()[0] if clean_reply.split() else ""
+            if clean_reply.lower() in _SPEND_APPROVAL_TOKENS or first_tok in _SPEND_APPROVAL_TOKENS:
+                prev_override = int(merged.get("approved_spend_override_kes") or 0)
+                merged["approved_spend_override_kes"] = max(prev_override, int(requested_override))
+
+        row["input_responses_json"] = merged
+        row["status"] = "working"
+        row["updated_at"] = _utc_now().isoformat()
+        self._active_questions.pop(farmer_key, None)
+        return dict(row)
+
+    async def complete_workforce_task_checked(
+        self,
+        *,
+        task_id: str,
+        officer_id: str,
+        outcome_summary: str,
+        supplier_or_contact: Optional[str] = None,
+        total_kes: int = 0,
+        scheduled_eta_iso: Optional[str] = None,
+        recommended_followup_days: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        row = self._tasks.get(task_id)
+        if not row or row["status"] != "working":
+            return None
+        if row.get("assigned_officer_id") != str(officer_id):
+            raise PermissionError("Task is not assigned to this coordinator")
+
+        safe_kes = max(0, int(total_kes))
+        effective_cap = compute_effective_spend_cap(row)
+        if safe_kes > effective_cap:
+            raise ValueError(
+                f"Total KES {safe_kes:,} exceeds approved spend cap (KES {effective_cap:,}). "
+                "Request a WhatsApp budget override from the farmer first."
+            )
+
+        from app.services.mcp_client import sanitize_task_output
+
+        result = sanitize_task_output(
+            {
+                "outcome_summary": str(outcome_summary).strip(),
+                "supplier_or_contact": str(supplier_or_contact).strip() if supplier_or_contact else None,
+                "total_kes": safe_kes,
+                "scheduled_eta_iso": scheduled_eta_iso,
+                "recommended_followup_days": recommended_followup_days,
+            }
+        )
+        row["status"] = "completed"
+        row["result_json"] = result
+        row["updated_at"] = _utc_now().isoformat()
+        self._active_questions.pop(str(row["owner_farmer_id"]), None)
+        return dict(row)
+
+    async def fail_workforce_task(
+        self,
+        *,
+        task_id: str,
+        officer_id: str,
+        reason_code: str,
+        notes: str,
+    ) -> Optional[Dict[str, Any]]:
+        if reason_code not in VALID_FAIL_REASONS:
+            raise ValueError(f"Unsupported failure reason_code: {reason_code}")
+        row = self._tasks.get(task_id)
+        if not row or row["status"] not in ("working", "input_required"):
+            return None
+        if row.get("assigned_officer_id") != str(officer_id):
+            raise PermissionError("Task is not assigned to this coordinator")
+
+        from app.services.mcp_client import sanitize_task_output
+
+        row["status"] = "failed"
+        row["result_json"] = sanitize_task_output(
+            {"reason_code": reason_code, "notes": str(notes).strip()}
+        )
+        row["updated_at"] = _utc_now().isoformat()
+        self._active_questions.pop(str(row["owner_farmer_id"]), None)
+        return dict(row)
 
     async def create_workforce_task(
         self,
