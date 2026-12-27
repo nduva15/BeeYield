@@ -26,6 +26,7 @@ async function bundleTs(rel) {
 }
 
 const REQUIRED_INVITED_BOTS = [
+  "GPTBot",
   "OAI-SearchBot",
   "ChatGPT-User",
   "PerplexityBot",
@@ -38,12 +39,12 @@ const REQUIRED_INVITED_BOTS = [
 ];
 
 describe("Explicit AI Crawler Invitation (Content-Signal) & API Contract", () => {
-  it("public/robots.txt declares Content-Signal: search=yes,ai-input=yes, allowlists all 9 AI bots, and blocks only Bytespider + private routes", () => {
+  it("public/robots.txt declares Content-Signal (search=yes, ai-input=yes), allowlists all 10 AI bots, and blocks only Bytespider + private routes", () => {
     const robots = readUtf8("public/robots.txt");
     assert.match(
       robots,
-      /^Content-Signal:\s*search=yes,ai-input=yes\s*$/m,
-      "robots.txt missing Content-Signal: search=yes,ai-input=yes"
+      /^Content-Signal:\s*search=yes,\s*ai-input=yes(?:,\s*ai-train=yes)?\s*$/m,
+      "robots.txt missing Content-Signal directive inviting search and ai-input"
     );
 
     for (const bot of REQUIRED_INVITED_BOTS) {
@@ -71,20 +72,20 @@ describe("Explicit AI Crawler Invitation (Content-Signal) & API Contract", () =>
     }
   });
 
-  it("vercel.json emits Content-Signal: search=yes,ai-input=yes on /, /index.md, /llms.txt, and /llms-full.txt", () => {
+  it("vercel.json emits Content-Signal on /, markdown mirrors, /llms.txt, and /llms-full.txt", () => {
     const cfg = JSON.parse(readUtf8("vercel.json"));
     const bySource = new Map((cfg.headers || []).map((h) => [h.source, h.headers || []]));
-    for (const src of ["/", "/index.md", "/llms.txt", "/llms-full.txt"]) {
+    for (const src of ["/", "/(.*)\\.md", "/llms.txt", "/llms-full.txt"]) {
       const hdrs = bySource.get(src) || [];
       const cs = hdrs.find((h) => h.key.toLowerCase() === "content-signal");
       assert.ok(cs, `vercel.json missing Content-Signal header for ${src}`);
-      assert.equal(cs.value, "search=yes,ai-input=yes");
+      assert.match(cs.value, /^search=yes,\s*ai-input=yes(?:,\s*ai-train=yes)?$/);
     }
   });
 
-  it("packages/api-contracts/src/admin-ai-traffic.ts accurately classifies all 9 invited bots, Bytespider, AI referrers, and private routes", async () => {
+  it("packages/api-contracts/src/admin-ai-traffic.ts accurately classifies all 10 invited bots, Bytespider, AI referrers, and private routes", async () => {
     const mod = await bundleTs("packages/api-contracts/src/admin-ai-traffic.ts");
-    assert.equal(mod.CONTENT_SIGNAL_POLICY, "search=yes,ai-input=yes");
+    assert.equal(mod.CONTENT_SIGNAL_POLICY, "search=yes, ai-input=yes, ai-train=yes");
     assert.deepEqual([...mod.INVITED_AI_CRAWLER_TOKENS], REQUIRED_INVITED_BOTS);
     assert.deepEqual([...mod.BLOCKED_AI_CRAWLER_TOKENS], ["Bytespider"]);
 

@@ -55,9 +55,11 @@ User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
 User-agent: ClaudeBot
 User-agent: Claude-SearchBot
+User-agent: anthropic-ai
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: PerplexityBot
+User-agent: DuckDuckBot
 User-agent: DuckAssistBot
 User-agent: MistralAI-User
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
@@ -106,5 +108,6 @@ Disallow: /
 Sitemap: https://www.beeyield.com/sitemap.xml
 # AI Knowledge Directory: https://www.beeyield.com/llms.txt
 # Complete Knowledge Dossier: https://www.beeyield.com/llms-full.txt
+# Structured Data Index: https://www.beeyield.com/data/beeyield-index.json
 # Markdown Homepage: https://www.beeyield.com/index.md
 # MCP Server Card: https://www.beeyield.com/.well-known/mcp/server-card.json

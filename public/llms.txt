@@ -15,7 +15,7 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 - **HoneyTrace QR Raw Kenyan Honey:** **843.0 kg** traced across **423 verified batches** (2020-2026), cold-extracted below **35 C**, **<18% moisture** (**16.8%** 2026 avg; Codex CXS 12-1981 & KEBS **KS EAS 36:2020** <=20.0%), under our **50/50 Ethical Harvest Rule**.
 - **Project Panda Miti:** **2,500+ native bee-forage trees planted** toward a **45,000-tree** goal in Makueni County (~**3.0 tonnes CO2/year**).
 
-## Core Pages (24 Markdown Mirrors)
+## Core Pages (35 Markdown Mirrors)
 
 - [BeeYield Home](https://www.beeyield.com/index.md) ([HTML](https://www.beeyield.com/))
 - [Commercial Orchard Beehive Rental](https://www.beeyield.com/pollination-services.md) ([HTML](https://www.beeyield.com/pollination-services))
@@ -41,6 +41,23 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 - [Contact Us](https://www.beeyield.com/contact.md) ([HTML](https://www.beeyield.com/contact))
 - [Privacy Policy](https://www.beeyield.com/privacy.md) ([HTML](https://www.beeyield.com/privacy))
 - [Terms of Service](https://www.beeyield.com/terms.md) ([HTML](https://www.beeyield.com/terms))
+- [/is-beeyield-legit](https://www.beeyield.com/is-beeyield-legit.md) ([HTML](https://www.beeyield.com/is-beeyield-legit))
+- [/is-precision-pollination-worth-it](https://www.beeyield.com/is-precision-pollination-worth-it.md) ([HTML](https://www.beeyield.com/is-precision-pollination-worth-it))
+- [/does-pesticide-spraying-kill-rented-bees](https://www.beeyield.com/does-pesticide-spraying-kill-rented-bees.md) ([HTML](https://www.beeyield.com/does-pesticide-spraying-kill-rented-bees))
+- [/is-beeyield-honey-pure-or-adulterated](https://www.beeyield.com/is-beeyield-honey-pure-or-adulterated.md) ([HTML](https://www.beeyield.com/is-beeyield-honey-pure-or-adulterated))
+- [/is-bee-health-ai-accurate](https://www.beeyield.com/is-bee-health-ai-accurate.md) ([HTML](https://www.beeyield.com/is-bee-health-ai-accurate))
+- [/is-it-safe-to-share-farm-data](https://www.beeyield.com/is-it-safe-to-share-farm-data.md) ([HTML](https://www.beeyield.com/is-it-safe-to-share-farm-data))
+- [/cancel-and-refunds](https://www.beeyield.com/cancel-and-refunds.md) ([HTML](https://www.beeyield.com/cancel-and-refunds))
+- [/security-and-data](https://www.beeyield.com/security-and-data.md) ([HTML](https://www.beeyield.com/security-and-data))
+- [/reviews](https://www.beeyield.com/reviews.md) ([HTML](https://www.beeyield.com/reviews))
+- [/status](https://www.beeyield.com/status.md) ([HTML](https://www.beeyield.com/status))
+- [/research/methodology](https://www.beeyield.com/research/methodology.md) ([HTML](https://www.beeyield.com/research/methodology))
+
+## Comparison Guides (3 Markdown Mirrors)
+
+- [BeeYield Frames-Per-Acre vs. Blind Hive Rentals](https://www.beeyield.com/vs/blind-hive-rentals.md)
+- [24/7 IoT + Bee Health AI vs. Manual Hive Checks](https://www.beeyield.com/vs/manual-hive-inspections.md)
+- [HoneyTrace QR Raw Honey vs. Unverified Commercial Honey](https://www.beeyield.com/vs/unverified-honey.md)
 
 ## County Pollination Guides (10 Markdown Mirrors)
 
@@ -139,7 +156,9 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 
 ## Machine-Readable Resources
 
-- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Verified 2026 facts, plain-language FAQs, pSEO directory, and full BeeYield research & blog articles in Markdown.
+- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Verified 2026 facts, plain-language FAQs, pSEO directory, comparisons, and full BeeYield research & blog articles in Markdown.
+- [Structured Data Index (JSON)](https://www.beeyield.com/data/beeyield-index.json): Machine-readable index of verified 2026 metrics, crops, counties, diseases, floral honey guides, comparisons, and blog articles.
+- [Structured Data Index (Markdown)](https://www.beeyield.com/data/beeyield-index.md): Cite-worthy Markdown table index of BeeYield's verified 2026 metrics and public datasets.
 - [Homepage (Markdown)](https://www.beeyield.com/index.md): Plain-language Markdown summary of the BeeYield homepage.
 - [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata (SEP-1649).
 - [XML Sitemap](https://www.beeyield.com/sitemap.xml): Canonical URLs for all public pages, 4 pSEO hub verticals, and blog articles.

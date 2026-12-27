@@ -22,7 +22,11 @@
  *                            generated .md mirror, grouped cleanly.
  *  4. public/.../*.md      - Clean, zero-HTML-noise Markdown mirror files for
  *                            every canonical static page, blog post, crop,
- *                            disease, county, and floral honey pSEO page.
+ *                            disease, county, floral honey pSEO page, and
+ *                            high-intent comparison page (/vs/*.md).
+ *  5. public/data/beeyield-index.{json,md}
+ *                          - Cite-worthy structured data index built directly
+ *                            from live repo datasets and verified 2026 metrics.
  *
  * Run via: node scripts/generate-geo-seo.mjs
  */
@@ -94,6 +98,27 @@ const STATIC_ROUTES = [
   { path: "/contact", changefreq: "monthly", priority: "0.6", files: ["src/pages/Contact.tsx"] },
   { path: "/privacy", changefreq: "yearly", priority: "0.3", files: ["src/pages/Privacy.tsx"] },
   { path: "/terms", changefreq: "yearly", priority: "0.3", files: ["src/pages/Terms.tsx"] },
+  { path: "/is-beeyield-legit", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-precision-pollination-worth-it", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/does-pesticide-spraying-kill-rented-bees", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-beeyield-honey-pure-or-adulterated", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-bee-health-ai-accurate", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-it-safe-to-share-farm-data", changefreq: "monthly", priority: "0.7", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/cancel-and-refunds", changefreq: "monthly", priority: "0.6", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/security-and-data", changefreq: "monthly", priority: "0.7", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/reviews", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/status", changefreq: "weekly", priority: "0.6", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/research/methodology", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/do-bees-increase-mango-yield", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/how-many-hives-per-acre-do-i-need", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/are-rented-bees-dangerous-to-workers", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/how-much-does-precision-pollination-cost", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/how-to-tell-if-honey-is-pure-in-kenya", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-raw-honey-safe-for-babies", changefreq: "monthly", priority: "0.7", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/does-beekeeping-work-in-dry-areas", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/is-beeyield-ceba-ai-free", changefreq: "monthly", priority: "0.7", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/how-does-apisense-sensor-work", changefreq: "monthly", priority: "0.8", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
+  { path: "/does-beeyield-ship-honey-outside-nairobi", changefreq: "monthly", priority: "0.7", files: ["src/data/pseo/trustPages.ts", "src/pages/TrustPage.tsx"] },
 ];
 
 const STATIC_LABELS = {
@@ -1247,6 +1272,9 @@ function buildLlmsTxt({ posts, crops, diseases, counties, florals }) {
   const blogLines = posts.map(
     (p) => `- [${stripHtmlNoise(p.title)}](${SITE_ORIGIN}/blogs/${p.slug}.md) (${p.date})`
   );
+  const comparisonLines = COMPARISON_PAGES.map(
+    (c) => `- [${c.shortTitle}](${routeToMdUrl(c.routePath)})`
+  );
 
   return [
     "# BeeYield",
@@ -1270,6 +1298,10 @@ function buildLlmsTxt({ posts, crops, diseases, counties, florals }) {
     "",
     ...corePageLines,
     "",
+    `## Comparison Guides (${comparisonLines.length} Markdown Mirrors)`,
+    "",
+    ...comparisonLines,
+    "",
     `## County Pollination Guides (${countyLines.length} Markdown Mirrors)`,
     "",
     ...countyLines,
@@ -1292,7 +1324,9 @@ function buildLlmsTxt({ posts, crops, diseases, counties, florals }) {
     "",
     "## Machine-Readable Resources",
     "",
-    `- [Complete Knowledge Dossier (llms-full.txt)](${SITE_ORIGIN}/llms-full.txt): Verified 2026 facts, plain-language FAQs, pSEO directory, and full BeeYield research & blog articles in Markdown.`,
+    `- [Complete Knowledge Dossier (llms-full.txt)](${SITE_ORIGIN}/llms-full.txt): Verified 2026 facts, plain-language FAQs, pSEO directory, comparisons, and full BeeYield research & blog articles in Markdown.`,
+    `- [Structured Data Index (JSON)](${SITE_ORIGIN}/data/beeyield-index.json): Machine-readable index of verified 2026 metrics, crops, counties, diseases, floral honey guides, comparisons, and blog articles.`,
+    `- [Structured Data Index (Markdown)](${SITE_ORIGIN}/data/beeyield-index.md): Cite-worthy Markdown table index of BeeYield's verified 2026 metrics and public datasets.`,
     `- [Homepage (Markdown)](${SITE_ORIGIN}/index.md): Plain-language Markdown summary of the BeeYield homepage.`,
     `- [MCP Server Card](${SITE_ORIGIN}/.well-known/mcp/server-card.json): Model Context Protocol server metadata (SEP-1649).`,
     `- [XML Sitemap](${SITE_ORIGIN}/sitemap.xml): Canonical URLs for all public pages, 4 pSEO hub verticals, and blog articles.`,
@@ -1317,6 +1351,8 @@ function buildLlmsFullTxt({ posts, crops, diseases, counties, florals }) {
     "",
     `- Canonical Website: ${SITE_ORIGIN}/`,
     `- Short Directory: ${SITE_ORIGIN}/llms.txt`,
+    `- Structured Data Index (JSON): ${SITE_ORIGIN}/data/beeyield-index.json`,
+    `- Structured Data Index (Markdown): ${SITE_ORIGIN}/data/beeyield-index.md`,
     `- Markdown Homepage: ${SITE_ORIGIN}/index.md`,
     `- Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
     `- Contact: info@beeyield.com | +254 742 004 187 | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya`,
@@ -1359,6 +1395,16 @@ function buildLlmsFullTxt({ posts, crops, diseases, counties, florals }) {
     "### What crops does BeeYield pollinate in Kenya?",
     "BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, oranges, citrus, sunflowers, beans, and vegetables (plus maize-legume/vegetable intercrop forage) in Makueni County and across Kenya, observing 9 to 18% yield improvements.",
     "",
+    "---",
+    "",
+    `## Comparison Guides (${COMPARISON_PAGES.length} Mirrors)`,
+    "",
+    ...COMPARISON_PAGES.flatMap((comp) => [
+      `### ${comp.title}`,
+      `- Markdown: ${routeToMdUrl(comp.routePath)}`,
+      `- Summary: ${comp.summary}`,
+      "",
+    ]),
     "---",
     "",
     `## Programmatic SEO (pSEO) Vertical 1: Crop Pollination Guides (${crops.length} Crops)`,
@@ -1453,6 +1499,406 @@ function buildLlmsFullTxt({ posts, crops, diseases, counties, florals }) {
   return lines.join("\n");
 }
 
+const COMPARISON_PAGES = [
+  {
+    slug: "blind-hive-rentals",
+    routePath: "/vs/blind-hive-rentals",
+    title: "BeeYield Frames-Per-Acre Model vs. Traditional Box-Count Hive Rentals",
+    shortTitle: "BeeYield Frames-Per-Acre vs. Blind Hive Rentals",
+    summary:
+      "Side-by-side comparison of BeeYield's graded frames-per-acre (FPA) precision pollination backed by 21 live IoT units versus traditional unverified box-count hive rentals.",
+    buildBody: () => [
+      "> **Quick Answer:** Traditional hive rentals charge growers per wooden box with no verified proof of colony strength or active foraging during bloom. BeeYield replaces blind box counts with a **frames-per-acre (FPA)** pollination model backed by **140+ active managed Langstroth hives** (184 Kibwezi stands), **21 live IoT units** in Makueni County, and clear bloom-to-harvest reporting.",
+      "",
+      "## Side-by-Side Comparison",
+      "",
+      "| Dimension | BeeYield Frames-Per-Acre Model | Traditional Box-Count Hive Rentals |",
+      "|---|---|---|",
+      "| **Pricing & Grading Unit** | Active **frames of bees and brood per acre (FPA)** graded prior to delivery | Flat fee per hive box regardless of internal colony strength |",
+      "| **Foraging Force Proof** | Strong 16-frame Langstroth colony delivers **~30% more foraging force** than two weak 8-frame hives (*Farrar, 1937; Delaplane & Mayer, 2000*) | No standardized frame-strength grading or brood verification |",
+      "| **Colony Health Telemetry** | **21 live IoT units** in Makueni (**20 Apisense VitalSensors** + **1 BeeYield PLIP** station with **2 Intelligent Hives** load-cell weight scales) | No continuous in-hive telemetry between manual visits |",
+      "| **Verified Managed Scale** | **140+ active managed Langstroth hives** (184 Kibwezi stands) protecting **2.4M+ honey bees** across **105+ pollinated acres** | Varies by supplier; rarely backed by a published field ledger |",
+      "| **Observed Yield Impact** | **9-18% crop yield lift** across partner-farm observational records (mangoes, avocado, citrus, oranges, sunflower, beans, vegetables) | Unmeasured; no standardized bloom-to-harvest reporting |",
+      "| **Pesticide & Colony Protection** | **12-hour spray guard alerts** and mid-bloom colony swaps when needed | Minimal or ad hoc spray coordination |",
+      "| **Colony Loss Risk Context** | Active monitoring designed to reduce exposure to Kenya's **27.2%** seasonal colony loss rate (*icipe*, 2023/24; **21.3%** across 9 SSA countries, *PLOS ONE*, 2022/23) | Losses often go unnoticed until after bloom ends |",
+      "",
+      "## Why Strong Colonies Matter More Than Box Count",
+      "",
+      "Pollination success depends on how many adult bees leave the hive to forage during a crop's bloom window. A strong 16-frame Langstroth colony allocates a larger share of its population to foraging than two weak 8-frame colonies combined, delivering roughly **30% more foraging force** (*Farrar, 1937; Delaplane & Mayer, 2000*). Grading brood and worker frames before placement ensures farmers pay for working pollinators, not empty boxes.",
+      "",
+      "## Typical Crop Stocking Benchmarks",
+      "",
+      "- **Mango (Apple & Ngowe):** 2-4 hives/acre (target **24 FPA**)",
+      "- **Avocado:** 2-4 hives/acre",
+      "- **Citrus & Oranges:** 2-3 hives/acre",
+      "- **Sunflower:** 1.5-3 hives/acre",
+      "",
+      formatFaqSection([
+        {
+          question: "Why should growers measure frames per acre instead of hives per acre?",
+          answer: "Box count alone hides colony weakness, queenlessness, or empty supers. Counting active frames of bees and brood per acre directly measures the foraging force available during bloom.",
+        },
+        {
+          question: "What proof do growers get during a BeeYield pollination contract?",
+          answer: "BeeYield monitors brood temperature (optimal 34-36 C), hive humidity, acoustic foraging signatures, colony weight, and field microclimate via 21 live IoT units deployed in Makueni County since June 2026.",
+        },
+        {
+          question: "How do I request a frames-per-acre plan for my farm?",
+          answer: "Submit your crop type, acreage, county location, and expected bloom window at https://www.beeyield.com/pollination-request or message BeeYield on WhatsApp at https://wa.me/254742004187.",
+        },
+      ]),
+      "## Related Guides",
+      "",
+      `- [Frames-Per-Acre Precision Pollination](${SITE_ORIGIN}/precision-pollination.md)`,
+      `- [Commercial Orchard Beehive Rental](${SITE_ORIGIN}/pollination-services.md)`,
+      `- [Crops We Pollinate](${SITE_ORIGIN}/crops-we-pollinate.md)`,
+      `- [Structured Data Index (Markdown)](${SITE_ORIGIN}/data/beeyield-index.md)`,
+      "",
+    ],
+  },
+  {
+    slug: "manual-hive-inspections",
+    routePath: "/vs/manual-hive-inspections",
+    title: "24/7 Apisense IoT + Bee Health AI vs. Manual Periodic Hive Checks",
+    shortTitle: "24/7 IoT + Bee Health AI vs. Manual Hive Checks",
+    summary:
+      "Side-by-side comparison of BeeYield's 21 live Makueni IoT units, BeeVision v3.0 / FrameSense v2, BeeSound v5.0, and Ceba AI versus periodic manual apiary inspections alone.",
+    buildBody: () => [
+      "> **Quick Answer:** Periodic manual hive checks remain essential for confirmatory beekeeping care, but gaps between visits leave colonies vulnerable to unseen heat stress, *Varroa* mites, queen loss, swarming, and absconding. BeeYield pairs **21 live IoT units in Makueni County** with smartphone **Bee Health AI** and **Ceba AI** as **Tier 1 screening aids** that complement—and never replace—**Tier 2 COLOSS BEEBOOK** confirmatory physical inspections.",
+      "",
+      "## Side-by-Side Comparison",
+      "",
+      "| Dimension | 24/7 Apisense IoT + Bee Health AI (BeeYield) | Manual Periodic Hive Checks Alone |",
+      "|---|---|---|",
+      "| **Monitoring Cadence** | Continuous 24/7 telemetry from **21 live IoT units** deployed in Makueni since June 2026 | Snapshot checks only during scheduled apiary visits |",
+      "| **Hardware Stack** | **20 Apisense VitalSensors** (Global Field Partner, Poland) + **1 BeeYield PLIP** cellular station paired with **2 Intelligent Hives** (Poland) load-cell weight scales | Visual inspection tools only; no continuous weight, temp, or acoustic logs |",
+      "| **Signals Tracked** | Brood temperature (optimal **34-36 C**), hive humidity, acoustic frequency signatures, colony weight, and field microclimate | Point-in-time visual observation |",
+      "| **Smartphone Screening AI** | **BeeVision v3.0 / BeeHealthAI** + **FrameSense v2** (3-pass, **4.9 mm** *A. m. scutellata*) and **BeeSound Edge Acoustics v5.0** (browser runtime v3.0) | Relies strictly on individual inspector experience |",
+      "| **Field Copilot & Languages** | **Ceba AI** (English, Kiswahili & Finnish on Web Dashboard; English & Kiswahili on WhatsApp) | Paper notes or ad hoc messaging without structured checklists |",
+      "| **Colony Loss Context** | Early anomaly triage targeting Kenya's **27.2%** seasonal colony loss rate (*icipe*, 2023/24; **21.3%** across 9 SSA countries, *PLOS ONE*, 2022/23) | Stress, queenlessness, or absconding often discovered after colony decline |",
+      "| **Diagnostic Role** | **Tier 1 screening aids** that prioritize when and where to inspect | **Tier 2 COLOSS BEEBOOK** confirmatory physical diagnostics (e.g., 300-bee alcohol/soap washes) |",
+      "",
+      "## Clinical, Validation & Attribution Disclosure",
+      "",
+      "- **Tier 1 vs. Tier 2 IPM:** BeeVision, FrameSense, and BeeSound are **Tier 1 screening aids** that complement, and never replace, **Tier 2 COLOSS BEEBOOK** confirmatory physical diagnostics (such as 300-bee mite washes).",
+      "- **Validation Scope:** Published Apisense VitalSensor benchmarks (up to **95% recognition / 85% spread prediction**) represent laboratory validation alongside ongoing **2026 Makueni field trials**.",
+      "- **Clear Attribution:** Apisense (Poland) owns VitalSensor hardware and Biological Intelligence software; Intelligent Hives (Poland) supplies load-cell scale hardware. BeeYield owns and operates **PLIP software/cloud**, **Ceba AI**, **BeeYield Dashboard**, **BeeVision v3.0 / FrameSense v2**, **BeeSound v5.0**, and **HoneyTrace QR**.",
+      "",
+      formatFaqSection([
+        {
+          question: "Does IoT and Bee Health AI replace physical hive inspections?",
+          answer: "No. BeeYield treats IoT telemetry, BeeVision, FrameSense, and BeeSound as Tier 1 screening aids that tell beekeepers which hives need attention first. Confirmatory diagnosis always relies on Tier 2 COLOSS BEEBOOK physical inspections.",
+        },
+        {
+          question: "Which IoT devices are actively running in BeeYield's Makueni hives?",
+          answer: "Since June 2026, BeeYield operates 21 live IoT units in Makueni County: 20 Apisense VitalSensors plus 1 BeeYield PLIP cellular field station paired with 2 Intelligent Hives under-hive load-cell weight scales.",
+        },
+        {
+          question: "What languages does Ceba AI support?",
+          answer: "Ceba AI supports English, Kiswahili, and Finnish on the BeeYield Web Dashboard, and English and Kiswahili on WhatsApp at https://www.beeyield.com/whatsapp.",
+        },
+      ]),
+      "## Related Guides",
+      "",
+      `- [Technology & AI Stack](${SITE_ORIGIN}/technology.md)`,
+      `- [In-Land Pollination Platform (PLIP)](${SITE_ORIGIN}/in-land-pollination.md)`,
+      `- [Ceba AI on WhatsApp](${SITE_ORIGIN}/whatsapp.md)`,
+      `- [Bee Diseases & Pests Hub](${SITE_ORIGIN}/diseases.md)`,
+      "",
+    ],
+  },
+  {
+    slug: "unverified-honey",
+    routePath: "/vs/unverified-honey",
+    title: "HoneyTrace QR Cold-Extracted Raw Honey vs. Unverified Commercial Honey",
+    shortTitle: "HoneyTrace QR Raw Honey vs. Unverified Commercial Honey",
+    summary:
+      "Side-by-side comparison of BeeYield's HoneyTrace QR-verified, cold-extracted raw Kenyan honey (843.0 kg across 423 batches) versus unverified commercial honey.",
+    buildBody: () => [
+      "> **Quick Answer:** Adulterated or unverified honey erodes consumer trust and depresses farm-gate prices for honest beekeepers. Every BeeYield jar carries a **HoneyTrace QR code** linking back to a verified ledger of **843.0 kg across 423 batches (2020-2026)**, cold-extracted below **35 C**, tested to **<18% moisture** (**16.8%** 2026 avg), and harvested under our **50/50 Ethical Harvest Rule**.",
+      "",
+      "## Side-by-Side Comparison",
+      "",
+      "| Dimension | BeeYield HoneyTrace QR Raw Honey | Unverified Commercial Honey |",
+      "|---|---|---|",
+      "| **Batch Traceability** | Per-jar **HoneyTrace QR** code verified at https://www.beeyield.com/traceability (**423 verified batches**, **843.0 kg**, 2020-2026) | No batch-level QR origin lookup or verifiable apiary ledger |",
+      "| **Extraction Temperature** | Cold-extracted **<35 C** to preserve natural enzymes and floral aroma | Often undocumented; heating or over-filtering practices vary widely |",
+      "| **Moisture Standard** | Internal Export Grade A **<18%** (**16.8%** 2026 avg; Codex CXS 12-1981 & KEBS **KS EAS 36:2020** <=20.0%) | Moisture readings rarely disclosed to buyers on the label |",
+      "| **Chemical & IPM Policy** | **100% synthetic-miticide-free (organic IPM only)** | Treatment history typically undisclosed |",
+      "| **Bee Welfare / Harvest Rule** | **50/50 Ethical Harvest Rule** (*\"the bees always eat first\"*) | Harvest-reserve practices rarely disclosed |",
+      "| **Transparent Pricing** | Published retail benchmark: **KES 1,000/kg** (250g KES 250, 500g KES 500, 1kg KES 1,000) | Opaque supply-chain markups between farmer and buyer |",
+      "",
+      "## What You See When You Scan a HoneyTrace QR Code",
+      "",
+      "- **Apiary Origin:** Kibwezi Farm, Kibwezi, Makueni County, Kenya",
+      "- **Floral Source:** Verified seasonal floral profiles (e.g., acacia, dryland multifloral, mango/citrus-adjacent nectar)",
+      "- **Harvest Date & Batch Code:** Linked directly to the 2020-2026 harvest ledger (**843.0 kg / 423 batches**)",
+      "- **Quality Record:** Cold-extraction (**<35 C**) and moisture reading (**<18%** internal target; **16.8%** 2026 average)",
+      "",
+      formatFaqSection([
+        {
+          question: "How do I verify a jar of BeeYield honey?",
+          answer: "Scan the QR code on the jar label or enter its batch code at https://www.beeyield.com/traceability to view its Kibwezi apiary origin, floral source, harvest date, moisture reading, and cold-extraction record.",
+        },
+        {
+          question: "What honey quality standards does BeeYield follow?",
+          answer: "BeeYield follows an internal Export Grade A target of <18% moisture (averaging 16.8% in 2026), compliant with Codex CXS 12-1981 and KEBS KS EAS 36:2020 (<=20.0%), with cold extraction below 35 C.",
+        },
+        {
+          question: "What is the 50/50 Ethical Harvest Rule?",
+          answer: "BeeYield leaves sufficient honey reserves inside the hive so the bees always eat first, protecting colony resilience through dry seasons and dearth periods.",
+        },
+      ]),
+      "## Related Guides",
+      "",
+      `- [Traceable Raw Honey Hub](${SITE_ORIGIN}/honey.md)`,
+      `- [HoneyTrace QR Verification](${SITE_ORIGIN}/traceability.md)`,
+      `- [Online Honey Shop](${SITE_ORIGIN}/shop.md)`,
+      `- [Structured Data Index (Markdown)](${SITE_ORIGIN}/data/beeyield-index.md)`,
+      "",
+    ],
+  },
+];
+
+function buildComparisonMirror(comp, lastmod) {
+  return [mdHeader(comp.title, comp.routePath, lastmod), ...comp.buildBody(), mdFooter()].join("\n");
+}
+
+function buildStructuredDataIndex(content, mirrorCounts) {
+  const { posts, crops, diseases, counties, florals } = content;
+  const totalMirrors =
+    mirrorCounts.static +
+    mirrorCounts.crops +
+    mirrorCounts.counties +
+    mirrorCounts.florals +
+    mirrorCounts.diseases +
+    mirrorCounts.blogs +
+    mirrorCounts.comparisons;
+
+  const indexData = {
+    schemaVersion: "1.0.0",
+    updatedAt: DEFAULT_LASTMOD,
+    organization: {
+      name: "BeeYield",
+      tagline: "Your partner in pollination",
+      founded: "2020-12",
+      headquarters: "Kibwezi Farm, Kibwezi, Makueni County, Kenya",
+      website: `${SITE_ORIGIN}/`,
+      contact: {
+        email: "info@beeyield.com",
+        phone: "+254742004187",
+        whatsapp: "https://wa.me/254742004187",
+      },
+      leadership: [
+        { name: "Timothy Nduva", role: "Chief AI Officer, CEO & Co-Founder" },
+        { name: "Carole Mumbe", role: "COO & Co-Founder" },
+        { name: "Agatha Ndinda", role: "CTO & Co-Founder" },
+      ],
+    },
+    verifiedMetrics2026: {
+      managedHives: "140+ active managed Langstroth hives (184 total Kibwezi stands)",
+      beesProtected: "2.4M+ honey bees",
+      pollinatedAcres: "105+ acres",
+      observedYieldLift: "9-18% (partner-farm observational records)",
+      liveIotUnits: {
+        total: 21,
+        apisenseVitalSensors: 20,
+        beeyieldPlipStations: 1,
+        intelligentHivesScales: 2,
+        deployedSince: "2026-06",
+        region: "Makueni County, Kenya",
+      },
+      honeyLedger: {
+        period: "2020-2026",
+        totalKg: 843.0,
+        verifiedBatches: 423,
+        extractionTempMaxC: 35,
+        moistureTargetMaxPercent: 18,
+        moistureAvg2026Percent: 16.8,
+        standards: ["Codex CXS 12-1981", "KEBS KS EAS 36:2020 (<=20.0%)"],
+        ethicalRule: "50/50 Ethical Harvest Rule",
+        chemicalPolicy: "100% synthetic-miticide-free (organic IPM only)",
+        retailBenchmarkKesPerKg: 1000,
+      },
+      habitatRestoration: {
+        program: "Project Panda Miti",
+        treesPlanted: "2,500+",
+        treeGoal: 45000,
+        estimatedCo2TonnesPerYear: 3.0,
+      },
+      referenceColonyLossRates: {
+        kenyaSeasonalPercent: 27.2,
+        kenyaSource: "icipe (2023/24)",
+        ssaNineCountriesPercent: 21.3,
+        ssaSource: "PLOS ONE (2022/23)",
+      },
+    },
+    resources: {
+      llmsTxt: `${SITE_ORIGIN}/llms.txt`,
+      llmsFullTxt: `${SITE_ORIGIN}/llms-full.txt`,
+      sitemapXml: `${SITE_ORIGIN}/sitemap.xml`,
+      indexJson: `${SITE_ORIGIN}/data/beeyield-index.json`,
+      indexMd: `${SITE_ORIGIN}/data/beeyield-index.md`,
+      mcpServerCard: `${SITE_ORIGIN}/.well-known/mcp/server-card.json`,
+      openApiSpec: `${SITE_ORIGIN}/api/openapi.json`,
+    },
+    counts: {
+      static: mirrorCounts.static,
+      crops: mirrorCounts.crops,
+      counties: mirrorCounts.counties,
+      florals: mirrorCounts.florals,
+      diseases: mirrorCounts.diseases,
+      blogs: mirrorCounts.blogs,
+      comparisons: mirrorCounts.comparisons,
+      totalMarkdownMirrors: totalMirrors,
+    },
+    comparisons: COMPARISON_PAGES.map((c) => ({
+      slug: c.slug,
+      title: c.title,
+      shortTitle: c.shortTitle,
+      summary: c.summary,
+      markdownUrl: routeToMdUrl(c.routePath),
+    })),
+    datasets: {
+      crops: crops.map((c) => ({
+        slug: c.slug,
+        cropName: c.cropName,
+        optimalHivesPerAcre: c.optimalHivesPerAcre,
+        targetFPA: c.targetFPA,
+        beeDependence: c.beeDependence,
+        dependencyPercent: c.dependencyPercent,
+        bloomWindowKenya: c.bloomWindowKenya,
+        kenyaCounties: c.kenyaCounties || [],
+        url: `${SITE_ORIGIN}/crops/${c.slug}`,
+        markdownUrl: `${SITE_ORIGIN}/crops/${c.slug}.md`,
+      })),
+      counties: counties.map((c) => ({
+        slug: c.slug,
+        countyName: c.countyName,
+        region: c.region,
+        elevationRangeM: c.elevationRangeM,
+        distanceFromKibweziKm: c.distanceFromKibweziKm,
+        peakBloomMonths: c.peakBloomMonths,
+        primaryCrops: c.primaryCrops || [],
+        url: `${SITE_ORIGIN}/pollination/${c.slug}`,
+        markdownUrl: `${SITE_ORIGIN}/pollination/${c.slug}.md`,
+      })),
+      florals: florals.map((f) => ({
+        slug: f.slug,
+        floralName: f.floralName,
+        harvestRegion: f.harvestRegion,
+        colorGradeRange: f.colorGradeRange,
+        botanicalSources: f.botanicalSources || [],
+        moistureStandard: f.moistureStandard,
+        extractionMethod: f.extractionMethod,
+        ethicalRule: f.ethicalRule,
+        url: `${SITE_ORIGIN}/honey/${f.slug}`,
+        markdownUrl: `${SITE_ORIGIN}/honey/${f.slug}.md`,
+      })),
+      diseases: diseases.map((d) => ({
+        slug: d.slug,
+        name: d.name,
+        scientificName: d.scientificName,
+        category: d.category,
+        riskLevel: d.riskLevel,
+        url: `${SITE_ORIGIN}/diseases/${d.slug}`,
+        markdownUrl: `${SITE_ORIGIN}/diseases/${d.slug}.md`,
+      })),
+      blogs: posts.map((p) => ({
+        slug: p.slug,
+        title: stripHtmlNoise(p.title),
+        date: normalizeDate(p.date),
+        category: stripHtmlNoise(p.category || "Research"),
+        author: stripHtmlNoise(p.author?.name || "Timothy Nduva"),
+        tags: Array.isArray(p.tags) ? p.tags.map((t) => stripHtmlNoise(t)) : [],
+        url: `${SITE_ORIGIN}/blogs/${p.slug}`,
+        markdownUrl: `${SITE_ORIGIN}/blogs/${p.slug}.md`,
+      })),
+    },
+  };
+
+  const mdLines = [
+    mdHeader("BeeYield Structured Data Index (2026)", "/data/beeyield-index", DEFAULT_LASTMOD),
+    "> **Your partner in pollination.** Cite-worthy machine-readable index of BeeYield's verified 2026 operational metrics, crop & county pollination datasets, floral honey origins, bee disease guides, comparison guides, and research articles.",
+    "",
+    `- **JSON Version:** ${SITE_ORIGIN}/data/beeyield-index.json`,
+    `- **Schema Version:** ${indexData.schemaVersion}`,
+    `- **Total Markdown Mirrors:** ${totalMirrors} (${mirrorCounts.static} static + ${mirrorCounts.comparisons} comparisons + ${mirrorCounts.crops} crops + ${mirrorCounts.counties} counties + ${mirrorCounts.florals} florals + ${mirrorCounts.diseases} diseases + ${mirrorCounts.blogs} blogs)`,
+    "",
+    "## Verified 2026 Operational Metrics",
+    "",
+    "| Metric | Verified Value | Notes / Standard |",
+    "|---|---|---|",
+    "| **Managed Hives** | 140+ active Langstroth hives (184 Kibwezi stands) | 2.4M+ honey bees protected |",
+    "| **Pollinated Footprint** | 105+ acres | Mangoes (Apple & Ngowe), avocado, citrus, oranges, sunflower, beans, vegetables |",
+    "| **Observed Yield Lift** | 9-18% | Partner-farm observational records |",
+    "| **Live IoT Fleet** | 21 live IoT units (deployed June 2026) | 20 Apisense VitalSensors + 1 BeeYield PLIP station w/ 2 Intelligent Hives scales |",
+    "| **Raw Honey Ledger** | 843.0 kg across 423 verified batches (2020-2026) | HoneyTrace QR-verifiable |",
+    "| **Honey Purity & Moisture** | <35 C cold-extracted, <18% target (16.8% 2026 avg) | Codex CXS 12-1981 & KEBS KS EAS 36:2020 (<=20.0%); 50/50 Ethical Harvest Rule |",
+    "| **Retail Benchmark** | KES 1,000/kg | 250g KES 250, 500g KES 500, 1kg KES 1,000 |",
+    "| **Habitat Restoration** | 2,500+ native bee-forage trees planted | Toward 45,000-tree goal (~3.0 tonnes CO2/year), Project Panda Miti |",
+    "| **Reference Colony Loss Rates** | 27.2% Kenya seasonal / 21.3% SSA (9 countries) | *icipe* (2023/24) / *PLOS ONE* (2022/23) |",
+    "",
+    `## Comparison Guides (${COMPARISON_PAGES.length})`,
+    "",
+    ...COMPARISON_PAGES.map(
+      (c) => `- [${c.shortTitle}](${routeToMdUrl(c.routePath)}) — ${c.summary}`
+    ),
+    "",
+    `## Crop Pollination Dataset (${crops.length} Crops)`,
+    "",
+    "| Crop | Optimal Hives / Acre | Target FPA | Bee Dependence | Mirror |",
+    "|---|---|---|---|---|",
+    ...crops.map(
+      (c) =>
+        `| ${sanitizeMdCell(c.cropName)} | ${sanitizeMdCell(c.optimalHivesPerAcre)} | ${sanitizeMdCell(String(c.targetFPA))} | ${sanitizeMdCell(c.beeDependence)} (${sanitizeMdCell(String(c.dependencyPercent))}%) | [Markdown](${SITE_ORIGIN}/crops/${c.slug}.md) |`
+    ),
+    "",
+    `## County Pollination Dataset (${counties.length} Counties)`,
+    "",
+    "| County | Region | Elevation | Kibwezi HQ Distance | Mirror |",
+    "|---|---|---|---|---|",
+    ...counties.map(
+      (c) =>
+        `| ${sanitizeMdCell(c.countyName)} | ${sanitizeMdCell(c.region)} | ${sanitizeMdCell(c.elevationRangeM)} | ${sanitizeMdCell(c.distanceFromKibweziKm)} | [Markdown](${SITE_ORIGIN}/pollination/${c.slug}.md) |`
+    ),
+    "",
+    `## Floral Honey Dataset (${florals.length} Origins)`,
+    "",
+    "| Floral Origin | Harvest Region | Color Grade | Mirror |",
+    "|---|---|---|---|",
+    ...florals.map(
+      (f) =>
+        `| ${sanitizeMdCell(f.floralName)} | ${sanitizeMdCell(f.harvestRegion)} | ${sanitizeMdCell(f.colorGradeRange)} | [Markdown](${SITE_ORIGIN}/honey/${f.slug}.md) |`
+    ),
+    "",
+    `## Bee Diseases & Pests Dataset (${diseases.length} Guides)`,
+    "",
+    "| Condition | Scientific Name | Category | Risk Level | Mirror |",
+    "|---|---|---|---|---|",
+    ...diseases.map(
+      (d) =>
+        `| ${sanitizeMdCell(d.name)} | *${sanitizeMdCell(d.scientificName)}* | ${sanitizeMdCell(d.category)} | ${sanitizeMdCell(d.riskLevel)} | [Markdown](${SITE_ORIGIN}/diseases/${d.slug}.md) |`
+    ),
+    "",
+    `## Research Blog Articles (${posts.length} Articles)`,
+    "",
+    "| Date | Title | Category | Mirror |",
+    "|---|---|---|---|",
+    ...posts.map(
+      (p) =>
+        `| ${normalizeDate(p.date)} | ${sanitizeMdCell(p.title)} | ${sanitizeMdCell(p.category || "Research")} | [Markdown](${SITE_ORIGIN}/blogs/${p.slug}.md) |`
+    ),
+    "",
+    mdFooter(),
+  ];
+
+  return {
+    json: `${JSON.stringify(indexData, null, 2)}\n`,
+    markdown: mdLines.join("\n"),
+  };
+}
+
 async function writeMirror(relPath, content) {
   const fullPath = path.join(ROOT, "public", relPath);
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
@@ -1461,7 +1907,7 @@ async function writeMirror(relPath, content) {
 
 async function generateAllMirrors(content) {
   const { posts, crops, diseases, counties, florals } = content;
-  const counts = { static: 0, crops: 0, counties: 0, florals: 0, diseases: 0, blogs: 0 };
+  const counts = { static: 0, crops: 0, counties: 0, florals: 0, diseases: 0, blogs: 0, comparisons: 0 };
 
   for (const route of STATIC_ROUTES) {
     const fallback = STATIC_LASTMOD[route.path] ?? DEFAULT_LASTMOD;
@@ -1469,6 +1915,12 @@ async function generateAllMirrors(content) {
     const md = buildStaticMirror(route.path, lastmod, content);
     await writeMirror(routeToMdRelPath(route.path), md);
     counts.static++;
+  }
+
+  for (const comp of COMPARISON_PAGES) {
+    const md = buildComparisonMirror(comp, DEFAULT_LASTMOD);
+    await writeMirror(routeToMdRelPath(comp.routePath), md);
+    counts.comparisons++;
   }
 
   const cropsLastMod = getGitLastMod(
@@ -1527,6 +1979,7 @@ async function main() {
   const llmsFullTxt = buildLlmsFullTxt(content);
   const llmsTxt = buildLlmsTxt(content);
   const mirrorCounts = await generateAllMirrors(content);
+  const dataIndex = buildStructuredDataIndex(content, mirrorCounts);
 
   const sitemapPath = path.join(ROOT, "public", "sitemap.xml");
   const llmsFullPath = path.join(ROOT, "public", "llms-full.txt");
@@ -1535,9 +1988,12 @@ async function main() {
   await fs.writeFile(sitemapPath, sitemapXml, "utf8");
   await fs.writeFile(llmsFullPath, llmsFullTxt, "utf8");
   await fs.writeFile(llmsTxtPath, llmsTxt, "utf8");
+  await writeMirror("data/beeyield-index.json", dataIndex.json);
+  await writeMirror("data/beeyield-index.md", dataIndex.markdown);
 
   const totalMirrors =
     mirrorCounts.static +
+    mirrorCounts.comparisons +
     mirrorCounts.crops +
     mirrorCounts.counties +
     mirrorCounts.florals +
@@ -1545,10 +2001,13 @@ async function main() {
     mirrorCounts.blogs;
 
   console.log(
-    `[generate-geo-seo] Wrote public/sitemap.xml, public/llms.txt (${Buffer.byteLength(llmsTxt, "utf8")} bytes), ` +
+    `[generate-geo-seo] Wrote public/sitemap.xml (${Buffer.byteLength(sitemapXml, "utf8")} bytes), ` +
+      `public/llms.txt (${Buffer.byteLength(llmsTxt, "utf8")} bytes), ` +
       `public/llms-full.txt (${Buffer.byteLength(llmsFullTxt, "utf8")} bytes), ` +
+      `public/data/beeyield-index.json (${Buffer.byteLength(dataIndex.json, "utf8")} bytes), ` +
+      `public/data/beeyield-index.md (${Buffer.byteLength(dataIndex.markdown, "utf8")} bytes), ` +
       `and ${totalMirrors} Markdown mirrors (` +
-      `${mirrorCounts.static} static + ${mirrorCounts.crops} crops + ` +
+      `${mirrorCounts.static} static + ${mirrorCounts.comparisons} comparisons + ${mirrorCounts.crops} crops + ` +
       `${mirrorCounts.counties} counties + ${mirrorCounts.florals} florals + ` +
       `${mirrorCounts.diseases} diseases + ${mirrorCounts.blogs} blogs).`
   );

@@ -77,7 +77,11 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|whatsapp|technology|tools|privacy|terms)",
+      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|whatsapp|technology|tools|privacy|terms|is-beeyield-legit|is-precision-pollination-worth-it|does-pesticide-spraying-kill-rented-bees|is-beeyield-honey-pure-or-adulterated|is-bee-health-ai-accurate|is-it-safe-to-share-farm-data|cancel-and-refunds|security-and-data|reviews|status|do-bees-increase-mango-yield|how-many-hives-per-acre-do-i-need|are-rented-bees-dangerous-to-workers|how-much-does-precision-pollination-cost|how-to-tell-if-honey-is-pure-in-kenya|is-raw-honey-safe-for-babies|does-beekeeping-work-in-dry-areas|is-beeyield-ceba-ai-free|how-does-apisense-sensor-work|does-beeyield-ship-honey-outside-nairobi)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/research/methodology",
       "destination": "/index.html"
     },
     {
@@ -167,7 +171,7 @@
         },
         {
           "key": "Content-Signal",
-          "value": "search=yes,ai-input=yes"
+          "value": "search=yes, ai-input=yes, ai-train=yes"
         }
       ]
     },

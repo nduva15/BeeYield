@@ -7,7 +7,7 @@
  * `/api/v1/admin/ai-traffic/supervisor-report`, and `AdminAiTrafficTab.tsx`.
  */
 
-export const CONTENT_SIGNAL_POLICY = "search=yes,ai-input=yes" as const;
+export const CONTENT_SIGNAL_POLICY = "search=yes, ai-input=yes, ai-train=yes" as const;
 
 export type AiCrawlerPolicyStatus = "allowed" | "blocked";
 export type AiCrawlerCategory = "ai_search" | "ai_user_fetch" | "ai_grounding" | "search_engine" | "blocked_scraper";
@@ -25,6 +25,16 @@ export interface AiCrawlerDefinition {
 }
 
 export const AI_CRAWLER_REGISTRY: readonly AiCrawlerDefinition[] = [
+  {
+    id: "gptbot",
+    userAgentToken: "GPTBot",
+    displayName: "GPTBot",
+    vendor: "OpenAI",
+    category: "ai_grounding",
+    policy: "allowed",
+    contentSignal: CONTENT_SIGNAL_POLICY,
+    purpose: "OpenAI web crawler grounding ChatGPT and GPT models in BeeYield public pages.",
+  },
   {
     id: "oai-searchbot",
     userAgentToken: "OAI-SearchBot",

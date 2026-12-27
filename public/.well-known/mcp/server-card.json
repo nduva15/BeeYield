@@ -117,6 +117,36 @@
       "name": "BeeYield Homepage (Markdown)",
       "description": "Clean Markdown summary of BeeYield precision pollination, Ceba AI, and traceable honey.",
       "mimeType": "text/markdown"
+    },
+    {
+      "uri": "https://www.beeyield.com/data/beeyield-index.json",
+      "name": "BeeYield Structured Data Index (JSON)",
+      "description": "Machine-readable JSON index of verified 2026 operational metrics, crops, counties, diseases, floral honeys, and blog guides.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://www.beeyield.com/data/beeyield-index.md",
+      "name": "BeeYield Structured Data Index (Markdown)",
+      "description": "Human- and LLM-readable Markdown summary of BeeYield's verified datasets and page directory.",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "https://www.beeyield.com/vs/blind-hive-rentals.md",
+      "name": "BeeYield Frames-Per-Acre vs. Traditional Hive Rentals",
+      "description": "Comparison Markdown mirror covering active brood frames per acre vs. unverified box-count hive rentals.",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "https://www.beeyield.com/vs/manual-hive-inspections.md",
+      "name": "BeeYield Apisense IoT + Bee Health AI vs. Manual Inspections",
+      "description": "Comparison Markdown mirror covering 24/7 IoT hive monitoring and AI diagnostics vs. periodic manual checks.",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "https://www.beeyield.com/vs/unverified-honey.md",
+      "name": "BeeYield HoneyTrace QR Raw Honey vs. Unverified Commercial Honey",
+      "description": "Comparison Markdown mirror covering QR-traceable cold-extracted Kenyan honey vs. unverified blended honey.",
+      "mimeType": "text/markdown"
     }
   ],
   "authentication": {

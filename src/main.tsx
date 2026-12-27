@@ -156,6 +156,7 @@ const FloralHoneyGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/F
 const PollinationRequest = lazy(() => retryLazyImport(() => import('@/pages/PollinationRequest')))
 const Diseases = lazy(() => retryLazyImport(() => import('@/pages/Diseases')))
 const DiseaseGuide = lazy(() => retryLazyImport(() => import('@/pages/pseo/DiseaseGuide')))
+const TrustPage = lazy(() => retryLazyImport(() => import('@/pages/TrustPage')))
 const Media = lazy(() => retryLazyImport(() => import('@/pages/Media')))
 const BeeYieldDashboard = lazy(() => retryLazyImport(() => import('@/pages/BeeYieldDashboard')))
 const BeeCalculatorSuite = lazy(() => retryLazyImport(() => import('@/pages/BeeCalculatorSuite')))
@@ -343,6 +344,28 @@ root.render(
                                                         <Route path="/pollination-request" element={<PollinationRequest />} />
                                                         <Route path="/diseases" element={<Diseases />} />
                                                         <Route path="/diseases/:slug" element={<DiseaseGuide />} />
+                                                        {/* Objection-Crushing Trust Pages */}
+                                                        <Route path="/is-beeyield-legit" element={<TrustPage route="/is-beeyield-legit" />} />
+                                                        <Route path="/is-precision-pollination-worth-it" element={<TrustPage route="/is-precision-pollination-worth-it" />} />
+                                                        <Route path="/does-pesticide-spraying-kill-rented-bees" element={<TrustPage route="/does-pesticide-spraying-kill-rented-bees" />} />
+                                                        <Route path="/is-beeyield-honey-pure-or-adulterated" element={<TrustPage route="/is-beeyield-honey-pure-or-adulterated" />} />
+                                                        <Route path="/is-bee-health-ai-accurate" element={<TrustPage route="/is-bee-health-ai-accurate" />} />
+                                                        <Route path="/is-it-safe-to-share-farm-data" element={<TrustPage route="/is-it-safe-to-share-farm-data" />} />
+                                                        <Route path="/cancel-and-refunds" element={<TrustPage route="/cancel-and-refunds" />} />
+                                                        <Route path="/security-and-data" element={<TrustPage route="/security-and-data" />} />
+                                                        <Route path="/reviews" element={<TrustPage route="/reviews" />} />
+                                                        <Route path="/status" element={<TrustPage route="/status" />} />
+                                                        <Route path="/research/methodology" element={<TrustPage route="/research/methodology" />} />
+                                                        <Route path="/do-bees-increase-mango-yield" element={<TrustPage route="/do-bees-increase-mango-yield" />} />
+                                                        <Route path="/how-many-hives-per-acre-do-i-need" element={<TrustPage route="/how-many-hives-per-acre-do-i-need" />} />
+                                                        <Route path="/are-rented-bees-dangerous-to-workers" element={<TrustPage route="/are-rented-bees-dangerous-to-workers" />} />
+                                                        <Route path="/how-much-does-precision-pollination-cost" element={<TrustPage route="/how-much-does-precision-pollination-cost" />} />
+                                                        <Route path="/how-to-tell-if-honey-is-pure-in-kenya" element={<TrustPage route="/how-to-tell-if-honey-is-pure-in-kenya" />} />
+                                                        <Route path="/is-raw-honey-safe-for-babies" element={<TrustPage route="/is-raw-honey-safe-for-babies" />} />
+                                                        <Route path="/does-beekeeping-work-in-dry-areas" element={<TrustPage route="/does-beekeeping-work-in-dry-areas" />} />
+                                                        <Route path="/is-beeyield-ceba-ai-free" element={<TrustPage route="/is-beeyield-ceba-ai-free" />} />
+                                                        <Route path="/how-does-apisense-sensor-work" element={<TrustPage route="/how-does-apisense-sensor-work" />} />
+                                                        <Route path="/does-beeyield-ship-honey-outside-nairobi" element={<TrustPage route="/does-beeyield-ship-honey-outside-nairobi" />} />
                                                         <Route path="/media" element={<Media />} />
                                                         <Route path="/whatsapp" element={<WhatsAppOnboarding />} />
                                                         <Route path="/shared-run/:id" element={<SharedRun />} />

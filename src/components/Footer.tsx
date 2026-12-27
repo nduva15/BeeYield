@@ -147,7 +147,13 @@ const Footer = () => {
 
         <div className="mt-8 border-t border-neutral-200 pt-5 sm:pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4 text-xs sm:text-sm text-neutral-600">
           <p>&copy; {new Date().getFullYear()} BeeYield. All rights reserved.</p>
-          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-6">
+          <nav aria-label="Legal and trust" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
+            <Link to="/is-beeyield-legit" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Is BeeYield Legit?</Link>
+            <Link to="/reviews" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Reviews &amp; Proof</Link>
+            <Link to="/research/methodology" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Methodology</Link>
+            <Link to="/security-and-data" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Security</Link>
+            <Link to="/cancel-and-refunds" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Cancellations</Link>
+            <Link to="/status" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Status</Link>
             <Link to="/privacy" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Privacy Policy</Link>
             <Link to="/terms" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Terms of Service</Link>
           </nav>

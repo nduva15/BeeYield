@@ -996,7 +996,7 @@ export const TRUST_PAGES: TrustPageEntry[] = [
     ],
     faqs: [
       {
-        question: "Why are there no Trustpilot star widgets on this page?",
+        question: "Why are there no third-party star widgets on this page?",
         answer:
           "BeeYield does not fabricate third-party review scores or synthetic customer quotes. Public trust rests on verifiable batch logs, named leadership, live IoT hardware, and honest operational limits.",
       },
@@ -1238,6 +1238,1084 @@ export const TRUST_PAGES: TrustPageEntry[] = [
         question: "Where do BeeYield's Tier 2 diagnostic standards come from?",
         answer:
           "Confirmatory physical methods such as the 300-bee alcohol/soap wash follow COLOSS BEEBOOK international honey bee research standards.",
+      },
+    ],
+  },
+  {
+    route: "/do-bees-increase-mango-yield",
+    title: "Do Bees Increase Mango Yields? Kenya Field Data",
+    metaDescription:
+      "See how honey bee pollination supports Apple and Ngowe mango panicles across 43 tracked Makueni acres, morning anthesis, and why 9–18% lift is not guaranteed.",
+    h1: "Do Bees Increase Mango Yields?",
+    eyebrow: "Mango Pollination Evidence",
+    category: "Pollination ROI & Safety",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "Yes, honey bees commonly improve mango fruit set when orchards have weak wild pollinator activity. Across 43 tracked acres of Apple and Ngowe mangoes in Kibarani and Kiunduani, Makueni County, BeeYield partner orchards observed 9–18% yield lifts—though final tonnage always depends on weather, irrigation, soil fertility, and pesticide timing.",
+    keyFacts: [
+      { label: "Tracked Mango Area", value: "43 acres (Makueni County)" },
+      { label: "Primary Varieties", value: "Apple & Ngowe mangoes" },
+      { label: "Florets per Panicle", value: ">2,000 florets" },
+      { label: "Observed Lift Range", value: "9–18% (non-guaranteed)" },
+    ],
+    sections: [
+      {
+        heading: "Why Mango Panicles Rely on Insect Visitation",
+        paragraphs: [
+          "A single mango panicle carries more than 2,000 individual florets, combining male and hermaphrodite flowers that open primarily during morning anthesis. Wind alone moves very little sticky mango pollen between florets, so insect pollinators—especially honey bees, flies, and solitary bees—drive effective pollen transfer and ovule fertilization.",
+          "In commercial blocks of Apple and Ngowe mangoes where surrounding bushland has been cleared or sprayed frequently, wild pollinator density often falls short during the brief peak-bloom window, leading to lower fruit retention and early fruit drop.",
+        ],
+      },
+      {
+        heading: "Kibarani & Kiunduani Makueni Observations",
+        paragraphs: [
+          "Within BeeYield's 105+ pollinated acres in Makueni County, 43 acres represent tracked mango orchards—primarily Apple and Ngowe varieties located in Kibarani and Kiunduani. Placing strong, bloom-timed Langstroth colonies at 10–20% active bloom supports heavier morning panicle visitation.",
+          "Partner farms recorded 9–18% observed yield lifts across bloom-period comparisons, along with more uniform fruit sizing. BeeYield reports these as real-world field observations rather than randomized controlled trials.",
+        ],
+        bullets: [
+          "Target density: 1 to 2 strong hives/acre standard, or 2 to 4 hives/acre in dense commercial orchards (target 24 active frames per acre).",
+          "Peak transfer window: morning anthesis when receptive stigmas and fresh pollen overlap.",
+          "Spray protection: colonies require night-only or blossom-safe agrochemical scheduling to remain active.",
+        ],
+      },
+      {
+        heading: "When Bees Alone Will Not Lift Mango Harvests",
+        paragraphs: [
+          "Pollination cannot compensate for severe moisture stress, nutrient deficiency, anthracnose, powdery mildew, fruit-fly pressure, or unannounced daytime insecticide sprays. Growers achieve the strongest return when managed hives reinforce sound irrigation, pruning, and pollinator-safe integrated pest management.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Mango Pollination Dynamics: Managed Support vs. Unmanaged Bloom",
+      headers: ["Factor", "Managed Bloom-Timed Hives", "Relying on Wild Pollinators Only"],
+      rows: [
+        {
+          label: "Morning Anthesis Coverage",
+          cells: ["High-density honey bee visits across >2,000 florets/panicle", "Variable and weather-dependent"],
+        },
+        {
+          label: "Colony Grading",
+          cells: ["Active frames verified pre-bloom (target 24 FPA)", "Unmeasured ambient insect population"],
+        },
+        {
+          label: "Field Context (Makueni)",
+          cells: ["43 tracked acres in Kibarani & Kiunduani (Apple & Ngowe)", "No structured baseline tracking"],
+        },
+        {
+          label: "Yield Outcome",
+          cells: ["9–18% observed lift (weather & farm-care dependent)", "Vulnerable to early fruit drop in deficit blocks"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Walk your Apple or Ngowe mango blocks between 7:00 AM and 10:00 AM during bloom to count active pollinators on open panicles.",
+      "Review BeeYield's methodological caveats and observational evidence framing at /research/methodology.",
+      "Confirm whether neighboring plots apply insecticides during flowering before booking colonies.",
+      "Request a bloom-timing and frames-per-acre assessment at /pollination-request.",
+    ],
+    authoritativeLinks: [
+      { label: "FAO — Global Action on Pollination Services", url: "https://www.fao.org/pollination/en/" },
+      { label: "icipe — African Insect Science for Food & Health", url: "https://www.icipe.org/" },
+      { label: "BeeYield Research Methodology", url: "https://www.beeyield.com/research/methodology" },
+    ],
+    relatedRoutes: [
+      { label: "How Many Hives Per Acre?", path: "/how-many-hives-per-acre-do-i-need" },
+      { label: "Is Precision Pollination Worth It?", path: "/is-precision-pollination-worth-it" },
+      { label: "Precision Pollination Cost Drivers", path: "/how-much-does-precision-pollination-cost" },
+      { label: "Pesticide Spray Safety", path: "/does-pesticide-spraying-kill-rented-bees" },
+    ],
+    faqs: [
+      {
+        question: "Do mangoes need honey bees to set fruit?",
+        answer:
+          "Mangoes show high insect-pollination dependence (50–90%) because sticky pollen rarely moves well by wind across >2,000 florets per panicle. Honey bees and other floral visitors significantly support fruit set.",
+      },
+      {
+        question: "Which mango varieties did BeeYield track in Makueni County?",
+        answer:
+          "BeeYield tracked 43 acres of mango orchards in Kibarani and Kiunduani, Makueni County, primarily growing Apple and Ngowe varieties.",
+      },
+      {
+        question: "Is a 9–18% mango yield increase guaranteed?",
+        answer:
+          "No. The 9–18% range reflects partner-farm bloom-period observations and varies with rainfall, soil nutrition, irrigation, disease pressure, and spray practices.",
+      },
+      {
+        question: "When should hives enter a mango orchard?",
+        answer:
+          "Hives are typically staged at 10–20% active bloom so worker bees orient directly to opening mango panicles during morning anthesis.",
+      },
+    ],
+  },
+  {
+    route: "/how-many-hives-per-acre-do-i-need",
+    title: "How Many Beehives Per Acre Do I Need?",
+    metaDescription:
+      "Match beehive density to crop type in Kenya—mango, avocado, citrus, sunflower, and maize intercrops—and learn why frames per acre beats box counting.",
+    h1: "How Many Beehives Per Acre Do I Need?",
+    eyebrow: "Stocking Density Guide",
+    category: "Pollination ROI & Safety",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "Hive count per acre depends on crop dependence, canopy density, and colony strength measured in active frames—not empty boxes. In BeeYield field planning, commercial mangoes use 2–4 hives/acre (1–2 standard), avocados and vegetables use 2–4, citrus and oranges use 2–3, sunflower uses 1.5–3, and maize intercrops use 1–2.",
+    keyFacts: [
+      { label: "Commercial Mangoes", value: "2–4 hives/acre (24 FPA)" },
+      { label: "Avocado / Vegetables", value: "2–4 hives/acre (20–32 FPA)" },
+      { label: "Citrus / Oranges", value: "2–3 hives/acre (20–22 FPA)" },
+      { label: "Sunflower / Maize Intercrop", value: "1.5–3 / 1–2 hives/acre" },
+    ],
+    sections: [
+      {
+        heading: "Why Frames Per Acre Beats Counting Boxes",
+        paragraphs: [
+          "Two wooden Langstroth boxes can hold dramatically different foraging workforces. A weak box with only 3 occupied frames delivers less than half the pollination power of a vigorous colony covering 8 or more active frames of bees and brood.",
+          "BeeYield grades colonies by active frames per acre (FPA) before deployment so growers pay for actual foraging strength rather than box counts alone.",
+        ],
+      },
+      {
+        heading: "Crop-Specific Stocking Ranges",
+        paragraphs: [
+          "Different floral structures attract bees at different rates. Highly dependent or competing-bloom crops require denser frame coverage than self-pollinated or wind-pollinated intercrops.",
+        ],
+        bullets: [
+          "Mangoes (50–90% dependence): 1 to 2 hives/acre standard, or 2 to 4 hives/acre for dense commercial orchards (target 24 FPA).",
+          "Avocados (65–90% dependence): 2 to 4 hives/acre to cover dichogamous Type A/B daily openings (target 32 FPA).",
+          "Citrus & Oranges (cultivar-dependent): 2 to 3 hives/acre on responsive cultivars (target 20–22 FPA).",
+          "Sunflower (65–100% dependence): 1.5 to 3 hives/acre for disk-floret seed fill and oil yield (target 16 FPA).",
+          "Maize intercrops (0% maize dependence): 1 to 2 companion hives/acre to harvest tassel pollen while pollinating intercropped beans or vegetables (target 8 FPA).",
+        ],
+      },
+      {
+        heading: "Adjusting for Field Layout & Competing Flora",
+        paragraphs: [
+          "Windbreaks, steep slopes, scattered flowering weeds, and surrounding Acacia or Sisal forage all change how far workers travel. Splitting hives into shaded peripheral clusters around 10–20% active bloom generally distributes foraging pressure more evenly than stacking every box at a single corner.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "BeeYield Reference Hive Density & Target Frames Per Acre (FPA)",
+      headers: ["Crop", "Bee Dependence", "Hives / Acre", "Target FPA"],
+      rows: [
+        {
+          label: "Mangoes",
+          cells: ["High (50–90%)", "1–2 (2–4 dense commercial)", "24"],
+        },
+        {
+          label: "Avocados",
+          cells: ["High (65–90%)", "2–4", "32"],
+        },
+        {
+          label: "Citrus / Oranges",
+          cells: ["Moderate–High (cultivar)", "2–3", "20–22"],
+        },
+        {
+          label: "Sunflower",
+          cells: ["High (65–100%)", "1.5–3", "16"],
+        },
+        {
+          label: "Maize (Intercrop)",
+          cells: ["0% (wind; forage companion)", "1–2 companion", "8"],
+        },
+        {
+          label: "Onion Seed",
+          cells: ["100% (seed production)", "4–6", "48"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Identify your exact crop cultivar and whether it is responsive to cross-pollination (especially for citrus and tomatoes).",
+      "Request active frame-strength verification instead of comparing quotes solely by box count.",
+      "Map shaded placement stands along orchard edges away from foot paths and irrigation gates.",
+      "Submit acreage and expected bloom dates at /pollination-request for a tailored FPA plan.",
+    ],
+    authoritativeLinks: [
+      { label: "FAO — Pollination Services & Crop Dependence", url: "https://www.fao.org/pollination/en/" },
+      { label: "COLOSS — Honey Bee Colony Assessment Standards", url: "https://coloss.org/" },
+      { label: "BeeYield Pollination Request", url: "https://www.beeyield.com/pollination-request" },
+    ],
+    relatedRoutes: [
+      { label: "Do Bees Increase Mango Yields?", path: "/do-bees-increase-mango-yield" },
+      { label: "Precision Pollination Cost Drivers", path: "/how-much-does-precision-pollination-cost" },
+      { label: "Are Rented Bees Dangerous?", path: "/are-rented-bees-dangerous-to-workers" },
+      { label: "Research Methodology", path: "/research/methodology" },
+    ],
+    faqs: [
+      {
+        question: "Why does BeeYield measure frames per acre instead of just hives per acre?",
+        answer:
+          "Because colony population varies widely between boxes, counting active frames of bees and brood reflects true foraging capacity better than counting wooden hives.",
+      },
+      {
+        question: "How many hives per acre do maize fields need?",
+        answer:
+          "Maize itself is wind-pollinated (0% bee dependency). Placing 1 to 2 companion hives per acre supports honey bees collecting tassel pollen while pollinating intercropped beans or vegetables.",
+      },
+      {
+        question: "Are 2 to 4 hives per acre always required for mangoes?",
+        answer:
+          "Standard mango plots often use 1 to 2 strong hives per acre, while dense commercial blocks or areas with weak wild pollinator populations step up to 2 to 4 hives per acre.",
+      },
+      {
+        question: "Do greenhouse tomatoes use standard honey bee hives?",
+        answer:
+          "Tomatoes require buzz pollination to release pollen from tubular anthers; in Kenya, BeeYield supports native solitary/carpenter bee habitat and mechanical or microclimate workflows instead of restricted imported bumblebees.",
+      },
+    ],
+  },
+  {
+    route: "/are-rented-bees-dangerous-to-workers",
+    title: "Are Rented Bees Dangerous to Farm Workers?",
+    metaDescription:
+      "Learn how BeeYield safely deploys East African honey bees (Apis mellifera scutellata) using setback zones, dusk/dawn handling, signage, and calm timing.",
+    h1: "Are Rented Bees Dangerous to Workers?",
+    eyebrow: "Orchard & Worker Safety",
+    category: "Pollination ROI & Safety",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "East African honey bees (Apis mellifera scutellata) are naturally more defensive than temperate European bees, so careless placement creates real sting risks. Managed deployments remain safe for farm crews when hives sit in marked setback zones away from walkways, are moved strictly at dusk or dawn, and stay undisturbed during midday heat.",
+    keyFacts: [
+      { label: "Local Subspecies", value: "Apis mellifera scutellata" },
+      { label: "Movement Window", value: "Dusk / dawn only" },
+      { label: "Field Controls", value: "Setback placement & signage" },
+      { label: "Worker Safety", value: "Briefings + no midday disturbance" },
+    ],
+    sections: [
+      {
+        heading: "Respecting Apis mellifera scutellata Behavior",
+        paragraphs: [
+          "Kenya's native honey bee, Apis mellifera scutellata, is an exceptional tropical forager well suited to semi-arid heat and heavy orchard blooms. It also defends its brood nest faster than milder European subspecies if exposed to engine vibration, loud slashing, shadows across the entrance, or midday heat stress.",
+          "Treating African honey bees with professional respect—rather than placing boxes beside footpaths or livestock pens—keeps both farm workers and colonies calm.",
+        ],
+      },
+      {
+        heading: "Placement Setbacks, Flight Paths & Signage",
+        paragraphs: [
+          "Before offloading any hive, BeeYield's Kibwezi field team walks the boundary with the farm manager to select shaded, low-traffic edges oriented away from harvest tracks, boreholes, homes, and animal troughs.",
+        ],
+        bullets: [
+          "Setback buffers: keep hive entrances pointed toward the crop canopy or bush barrier, never into open worker footpaths.",
+          "Clear warning signage: mark active stand perimeters so casual visitors and spray contractors recognize live hives.",
+          "Livestock separation: secure perimeter spacing away from tethered cattle, goats, or poultry yards.",
+        ],
+      },
+      {
+        heading: "Dusk/Dawn Handling & Calm Inspection Timing",
+        paragraphs: [
+          "Transport, loading, and offloading happen exclusively at dusk or before sunrise when foraging bees are inside the box and ambient temperatures are cool. Routine field checks avoid stormy evenings, heavy winds, and peak midday sun—and heavy brush-clearing or tractor mowing near stands is scheduled outside active flight peaks.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Safe Commercial Deployment vs. High-Risk Hive Placement",
+      headers: ["Safety Control", "BeeYield Managed Protocol", "Avoid This Mistake"],
+      rows: [
+        {
+          label: "Placement Zone",
+          cells: ["Shaded setback edge angled toward crop canopy", "Directly beside footpaths, gates, or homes"],
+        },
+        {
+          label: "Delivery & Removal",
+          cells: ["Dusk or pre-dawn with strapped, screened entrances", "Midday transport in bright heat"],
+        },
+        {
+          label: "Site Identification",
+          cells: ["Visible stand signage & crew orientation briefing", "Unmarked boxes hidden in tall grass"],
+        },
+        {
+          label: "Nearby Farm Work",
+          cells: ["Avoid loud mowing/spraying near stands during peak flight", "Running brush-cutters beside hive entrances"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Walk proposed setback edges with BeeYield before bloom so crew footpaths and livestock routes stay clear.",
+      "Brief farm workers on hive stand locations and confirm whether any team member has a known severe bee-venom allergy.",
+      "Schedule tractor slashing, weeding, and agrochemical spraying outside peak daytime foraging hours.",
+      "Call +254 742 004 187 immediately if a stand is knocked over or shows unusual defensive behavior.",
+    ],
+    authoritativeLinks: [
+      { label: "FAO — Beekeeping Safety & Good Apiary Practice", url: "https://www.fao.org/pollination/en/" },
+      { label: "icipe — East African Honey Bee Research", url: "https://www.icipe.org/" },
+      { label: "BeeYield Pesticide Spray Safety", url: "https://www.beeyield.com/does-pesticide-spraying-kill-rented-bees" },
+    ],
+    relatedRoutes: [
+      { label: "Pesticide Spray Safety", path: "/does-pesticide-spraying-kill-rented-bees" },
+      { label: "How Many Hives Per Acre?", path: "/how-many-hives-per-acre-do-i-need" },
+      { label: "Cancellations & Refunds", path: "/cancel-and-refunds" },
+      { label: "How Does Apisense Work?", path: "/how-does-apisense-sensor-work" },
+    ],
+    faqs: [
+      {
+        question: "Are Kenyan honey bees more defensive than European bees?",
+        answer:
+          "Yes. Apis mellifera scutellata defends its nest more rapidly when disturbed by heat, noise, vibration, or shadows, which is why setback placement and dusk/dawn handling are essential.",
+      },
+      {
+        question: "Can farm workers continue routine tasks while hives are in the orchard?",
+        answer:
+          "Yes, provided workers stay outside marked stand buffers, avoid mowing directly beside entrances during midday, and follow the pre-deployment briefing.",
+      },
+      {
+        question: "When does BeeYield deliver and collect rented hives?",
+        answer:
+          "All colony transport and placement occur at dusk or dawn when bees are calm and clustered inside their hives.",
+      },
+      {
+        question: "What should we do if someone on the crew has a severe bee allergy?",
+        answer:
+          "Inform the farm manager and BeeYield before deployment, assign that worker to blocks far from stand buffers, and keep appropriate emergency medical plans ready.",
+      },
+    ],
+  },
+  {
+    route: "/how-much-does-precision-pollination-cost",
+    title: "How Much Does Precision Pollination Cost?",
+    metaDescription:
+      "Understand the real cost drivers behind BeeYield precision pollination in Kenya—crop, acreage, bloom duration, distance from Kibwezi HQ, and monitoring tier.",
+    h1: "How Much Does Precision Pollination Cost?",
+    eyebrow: "Transparent Quote Factors",
+    category: "Pollination ROI & Safety",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "BeeYield does not publish a single flat per-hive rate because agricultural pollination costs depend directly on five variables: crop type, total acreage and frame density, bloom duration, transport distance from Kibwezi HQ, and whether optional IoT monitoring is included. Request a written custom quote directly at /pollination-request.",
+    keyFacts: [
+      { label: "Pricing Model", value: "Custom written quote" },
+      { label: "Core Unit", value: "Active frames per acre (FPA)" },
+      { label: "Dispatch Base", value: "Kibwezi, Makueni County" },
+      { label: "Quote Intake", value: "/pollination-request" },
+    ],
+    sections: [
+      {
+        heading: "Why Flat Online Hive Prices Are Misleading",
+        paragraphs: [
+          "A two-acre mango orchard five kilometers from Kibwezi requires vastly different logistics than a remote high-density onion-seed block requiring double the active frames per acre. Quoting a single generic number online hides colony strength differences and transport realities.",
+          "BeeYield scopes every engagement around actual farm parameters so growers see what drives the final written quote before committing.",
+        ],
+      },
+      {
+        heading: "The Five Core Cost Drivers",
+        paragraphs: [
+          "When preparing a pollination estimate, BeeYield evaluates five transparent operational factors:",
+        ],
+        bullets: [
+          "Crop type & floral demand: high-dependence crops (such as avocado, dense commercial mango, or onion seed) require higher target FPA than standard intercrops.",
+          "Acreage & frame density: total active frames needed across the block determines colony count and pre-bloom grading labor.",
+          "Bloom duration: short single-flush blooms require fewer standing weeks than staggered multi-flush flowering windows.",
+          "Transport distance from Kibwezi HQ: dusk/dawn night-haul distance, road access, and site-staging complexity directly affect logistics.",
+          "Monitoring tier: standard field checkups versus live IoT telemetry (Apisense VitalSensor or PLIP scale tracking where available).",
+        ],
+      },
+      {
+        heading: "How to Get an Accurate Written Estimate",
+        paragraphs: [
+          "Share your county, crop variety, acreage, expected bloom start date, and recent spray schedule via /pollination-request, info@beeyield.com, or +254 742 004 187. Our Kibwezi team replies with an itemized recommendation covering target frames per acre, staging dates, and safety requirements.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Key Variables That Shape Your Precision Pollination Quote",
+      headers: ["Cost Driver", "Lower Resource Demand", "Higher Resource Demand"],
+      rows: [
+        {
+          label: "Crop & Target FPA",
+          cells: ["Companion maize/beans (8–12 FPA)", "Commercial mango/avocado/onion seed (24–48 FPA)"],
+        },
+        {
+          label: "Acreage & Stands",
+          cells: ["Compact smallholder block, single stand", "Large orchard requiring distributed stand clusters"],
+        },
+        {
+          label: "Bloom Duration",
+          cells: ["Single brief flowering flush", "Extended or staggered multi-week bloom"],
+        },
+        {
+          label: "Distance from Kibwezi",
+          cells: ["Local Makueni corridor haul", "Cross-county dusk/dawn transport & escort"],
+        },
+        {
+          label: "Monitoring Tier",
+          cells: ["Scheduled physical field checkups", "Live IoT sensor telemetry overlay"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Check your crop's reference hives/acre and target FPA at /how-many-hives-per-acre-do-i-need.",
+      "Note your block's distance from Kibwezi HQ and expected 10–20% bloom date.",
+      "Submit your details at /pollination-request to receive a written custom quote.",
+      "Confirm rescheduling and spray-notice responsibilities in writing before hive dispatch.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield Pollination Request Form", url: "https://www.beeyield.com/pollination-request" },
+      { label: "BeeYield Contact Page", url: "https://www.beeyield.com/contact" },
+      { label: "FAO — Economics of Pollination Services", url: "https://www.fao.org/pollination/en/" },
+    ],
+    relatedRoutes: [
+      { label: "Is Precision Pollination Worth It?", path: "/is-precision-pollination-worth-it" },
+      { label: "How Many Hives Per Acre?", path: "/how-many-hives-per-acre-do-i-need" },
+      { label: "Do Bees Increase Mango Yields?", path: "/do-bees-increase-mango-yield" },
+      { label: "Cancellations & Refunds", path: "/cancel-and-refunds" },
+    ],
+    faqs: [
+      {
+        question: "Why doesn't BeeYield list fixed KES or USD prices on this page?",
+        answer:
+          "Final pollination costs depend on crop type, acreage, target frames per acre, bloom duration, haul distance from Kibwezi HQ, and optional IoT monitoring—so BeeYield provides custom written quotes rather than misleading flat rates.",
+      },
+      {
+        question: "How do I request a pollination quote from BeeYield?",
+        answer:
+          "Submit your crop, acreage, location, and expected bloom date at /pollination-request, or contact info@beeyield.com or +254 742 004 187.",
+      },
+      {
+        question: "Does BeeYield charge per box or per active colony strength?",
+        answer:
+          "BeeYield plans and recommends deployments around active frames per acre (FPA) so growers receive verified foraging strength rather than empty boxes.",
+      },
+      {
+        question: "Does distance from Kibwezi affect the quote?",
+        answer:
+          "Yes. Because live colonies move exclusively at dusk or dawn, road access and distance from BeeYield's Kibwezi HQ directly affect transport logistics.",
+      },
+    ],
+  },
+  {
+    route: "/how-to-tell-if-honey-is-pure-in-kenya",
+    title: "How to Tell If Honey Is Pure in Kenya",
+    metaDescription:
+      "Learn how to verify pure raw honey in Kenya using HoneyTrace QR (/verify), <35 °C cold extraction, <18% moisture checks—and why water/match home tests fail.",
+    h1: "How to Tell If Honey Is Pure in Kenya",
+    eyebrow: "Consumer Purity Guide",
+    category: "Honey Purity & Traceability",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "Popular kitchen tricks—like dropping honey in water, lighting a match, or rubbing a thumb—cannot reliably detect modern rice, corn, or sugar syrup adulteration. In Kenya, reliable verification relies on batch traceability (such as BeeYield's HoneyTrace QR at /verify), documented cold extraction under 35 °C, refractometer moisture under 18%, and accredited laboratory testing when needed.",
+    keyFacts: [
+      { label: "Traceability Check", value: "HoneyTrace QR (/verify)" },
+      { label: "Extraction Temp", value: "Cold-extracted (<35 °C)" },
+      { label: "Moisture Standard", value: "<18% (16.8% 2026 avg)" },
+      { label: "Home Tests", value: "Unreliable for syrup dilution" },
+    ],
+    sections: [
+      {
+        heading: "Why Water, Match & Thumb Tests Fail",
+        paragraphs: [
+          "Social media clips often claim pure honey sinks intact in water, lights a matchstick, or never spreads on a thumb. In reality, those tricks measure viscosity and water content—not botanical origin or syrup dilution.",
+          "Concentrated inverted sugar, rice syrup, or corn syrup can easily be boiled thick enough to pass a water-drop or match test while containing zero real nectar from bees.",
+        ],
+      },
+      {
+        heading: "What Real Quality Verification Looks Like",
+        paragraphs: [
+          "Reliable honey verification starts with transparent origin and measurable handling standards rather than viral kitchen hacks:",
+        ],
+        bullets: [
+          "Batch traceability: every BeeYield jar links via HoneyTrace QR (/verify) to Kibwezi apiary harvest date, floral source, and batch notes across 423 logged batches (843.0 kg, 2020–2026).",
+          "Low-heat cold extraction (<35 °C): preserves natural pollen, enzymes, and subtle East African floral aroma without pasteurization.",
+          "Refractometer moisture control (<18%): prevents fermentation without boiling; BeeYield's 2026 Kibwezi Acacia harvests averaged 16.8% moisture.",
+          "Natural crystallization: raw honey can crystallize over time depending on floral source and temperature—crystallization is normal and never proves fake honey.",
+        ],
+      },
+      {
+        heading: "Accredited Standards & Lab Checks",
+        paragraphs: [
+          "For commercial bulk buyers, exporters, or food-safety disputes, formal verification uses laboratory sugar-profile, HMF, diastase, and isotope tests aligned with Kenya Bureau of Standards (KEBS) honey specifications and international Codex Alimentarius standards.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Kitchen Myth Tests vs. Reliable Honey Purity Checks",
+      headers: ["Test Method", "What It Actually Measures", "Detects Syrup Dilution?"],
+      rows: [
+        {
+          label: "Water Drop Test",
+          cells: ["Density / viscosity only", "No (thick syrup sinks too)"],
+        },
+        {
+          label: "Matchstick / Flame Test",
+          cells: ["Low water content only", "No (dry sugar syrup burns too)"],
+        },
+        {
+          label: "Thumb / Paper Towel Test",
+          cells: ["Surface moisture & thickness", "No (reliable only for watery fakes)"],
+        },
+        {
+          label: "Refractometer Moisture (<18%)",
+          cells: ["Exact water % & ripeness (BeeYield 2026 avg: 16.8%)", "Checks ripeness; pair with origin"],
+        },
+        {
+          label: "HoneyTrace QR + Batch Log",
+          cells: ["Apiary origin, harvest date & cold-extraction record", "Builds chain-of-custody accountability"],
+        },
+        {
+          label: "Accredited Lab (C3/C4, HMF)",
+          cells: ["Sugar profile, heat damage & botanical markers", "Yes (definitive legal standard)"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Scan the HoneyTrace QR code or enter your jar's batch ID at /verify before assuming purity.",
+      "Inspect the batch harvest date, Kibwezi apiary source, and moisture note (<18% limit; 16.8% 2026 avg).",
+      "Ignore viral water, match, and flame tricks—and remember natural crystallization is a normal sign of raw honey.",
+      "For wholesale or export QA, request laboratory sugar-profile testing aligned with Codex Alimentarius standards.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/verify" },
+      { label: "FAO/WHO Codex Standard for Honey (CXS 12-1981)", url: "https://www.fao.org/fao-who-codexalimentarius/" },
+      { label: "BeeYield Honey Purity Disclosure", url: "https://www.beeyield.com/is-beeyield-honey-pure-or-adulterated" },
+    ],
+    relatedRoutes: [
+      { label: "Is BeeYield Honey Pure?", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "Is Raw Honey Safe for Babies?", path: "/is-raw-honey-safe-for-babies" },
+      { label: "Does BeeYield Deliver Across Kenya?", path: "/does-beeyield-ship-honey-outside-nairobi" },
+      { label: "BeeYield Traceability", path: "/traceability" },
+    ],
+    faqs: [
+      {
+        question: "Does the water test prove honey is pure in Kenya?",
+        answer:
+          "No. Thick inverted sugar or rice syrup sinks cleanly in water just like pure honey, so water, matchstick, and thumb tests cannot reliably detect adulteration.",
+      },
+      {
+        question: "Does crystallized honey mean it is fake or mixed with sugar?",
+        answer:
+          "No. Crystallization is a natural physical process in raw, unheated honey influenced by floral nectar sugars and cooler storage temperatures.",
+      },
+      {
+        question: "What moisture level does BeeYield target for raw honey?",
+        answer:
+          "BeeYield verifies honey below 18% moisture via refractometer; 2026 Kibwezi Acacia harvests averaged 16.8% moisture.",
+      },
+      {
+        question: "How can I check a BeeYield jar before opening it?",
+        answer:
+          "Scan the HoneyTrace QR code on the label or visit /verify to inspect its Kibwezi origin, harvest date, and batch details.",
+      },
+    ],
+  },
+  {
+    route: "/is-raw-honey-safe-for-babies",
+    title: "Is Raw Honey Safe for Babies Under 12 Months?",
+    metaDescription:
+      "Food-safety warning: never give raw, cooked, or processed honey of any kind to babies under 12 months due to infant botulism (Clostridium botulinum).",
+    h1: "Is Raw Honey Safe for Babies?",
+    eyebrow: "Infant Food Safety",
+    category: "Honey Purity & Traceability",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "No. Babies under 12 months old must never eat honey of any kind—whether raw, unheated, pasteurized, filtered, or baked into foods. Honey can carry dormant Clostridium botulinum spores that cause infant botulism, a rare but serious illness in developing infant digestive systems. Wait until after a child's first birthday.",
+    keyFacts: [
+      { label: "Under 12 Months", value: "NEVER give any honey" },
+      { label: "Primary Risk", value: "Infant botulism spores" },
+      { label: "Cooking / Heating", value: "Does NOT remove risk" },
+      { label: "Safe Starting Age", value: "After 12 months (1 year)" },
+    ],
+    sections: [
+      {
+        heading: "Why Infant Botulism Happens",
+        paragraphs: [
+          "Natural honey—regardless of purity, organic origin, or brand—can occasionally contain dormant spores of the bacterium Clostridium botulinum. Healthy older children and adults have mature gut flora that prevent these spores from growing.",
+          "An infant's immature digestive tract under 12 months cannot reliably suppress those spores. Once ingested, spores can germinate in the gut and release botulinum neurotoxin, leading to infant botulism.",
+        ],
+      },
+      {
+        heading: "Why Pasteurized or Cooked Honey Is Still Unsafe",
+        paragraphs: [
+          "Parents sometimes assume boiling honey, buying supermarket pasteurized honey, or baking honey into porridge and biscuits makes it safe for babies. It does not. Clostridium botulinum spores survive standard pasteurization and normal home cooking temperatures.",
+        ],
+        bullets: [
+          "Avoid raw, cold-extracted, and organic honey completely before 12 months.",
+          "Avoid pasteurized or commercial honey-flavored syrups, pacifiers, cereals, and baked goods before 12 months.",
+          "Even trace amounts on a spoon or nipple pose an avoidable risk.",
+        ],
+      },
+      {
+        heading: "When Honey Becomes Safe & What to Watch For",
+        paragraphs: [
+          "After a child turns 12 months old, mature gut bacteria generally protect against C. botulinum spores, and pure raw honey can be introduced safely as part of a balanced diet (still moderating added sugars for dental health).",
+          "If an infant under 12 months accidentally consumes honey and develops signs such as persistent constipation, weak cry, poor feeding, drooping eyelids, or sudden limpness (\"floppy baby\"), seek urgent pediatric medical attention immediately.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Honey Safety Guidance by Age & Product Type",
+      headers: ["Product / Preparation", "Under 12 Months", "Over 12 Months"],
+      rows: [
+        {
+          label: "Raw Cold-Extracted Honey",
+          cells: ["NOT SAFE (botulism spore risk)", "Generally safe in moderation"],
+        },
+        {
+          label: "Pasteurized / Heated Honey",
+          cells: ["NOT SAFE (spores resist heat)", "Generally safe in moderation"],
+        },
+        {
+          label: "Baked Goods Containing Honey",
+          cells: ["NOT SAFE (normal baking fails)", "Generally safe in moderation"],
+        },
+        {
+          label: "Honey-Sweetened Cough Remedies",
+          cells: ["NOT SAFE (ask a pediatrician)", "Commonly used after age 1"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Check labels on baby cereals, biscuits, and home remedies to ensure zero honey before age 1.",
+      "Review official pediatric guidance from the CDC, WHO, or your local Ministry of Health clinic.",
+      "Wait until after the child's first birthday before introducing any raw or processed honey.",
+      "Seek immediate medical care if an infant under 12 months shows weakness, poor sucking, or constipation after accidental exposure.",
+    ],
+    authoritativeLinks: [
+      { label: "CDC — Botulism Prevention & Infants", url: "https://www.cdc.gov/botulism/prevention/index.html" },
+      { label: "WHO — Infant and Young Child Feeding", url: "https://www.who.int/health-topics/infant-and-young-child-feeding" },
+      { label: "FDA — Infant Botulism & Honey Safety", url: "https://www.fda.gov/food/people-risk-foodborne-illness/infant-botulism" },
+    ],
+    relatedRoutes: [
+      { label: "How to Tell If Honey Is Pure", path: "/how-to-tell-if-honey-is-pure-in-kenya" },
+      { label: "Is BeeYield Honey Pure?", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "Does BeeYield Deliver Across Kenya?", path: "/does-beeyield-ship-honey-outside-nairobi" },
+      { label: "BeeYield Traceability", path: "/traceability" },
+    ],
+    faqs: [
+      {
+        question: "Can I give pure raw BeeYield honey to a 6-month-old baby?",
+        answer:
+          "No. Even the purest raw honey can naturally carry Clostridium botulinum spores that cause infant botulism. Never give honey to any baby under 12 months old.",
+      },
+      {
+        question: "Does boiling or cooking honey make it safe for infants?",
+        answer:
+          "No. Clostridium botulinum spores are heat-resistant and survive normal boiling, pasteurization, and home baking temperatures.",
+      },
+      {
+        question: "When is it safe for a child to start eating honey?",
+        answer:
+          "Wait until after the child's first birthday (12 months of age), when the digestive system has matured enough to prevent spore germination.",
+      },
+      {
+        question: "Does infant botulism risk mean the honey is dirty or adulterated?",
+        answer:
+          "No. The spores occur naturally in soil and agricultural environments worldwide and are completely harmless to older children and adults.",
+      },
+    ],
+  },
+  {
+    route: "/does-beekeeping-work-in-dry-areas",
+    title: "Does Beekeeping Work in Dry Areas of Kenya?",
+    metaDescription:
+      "See how BeeYield thrives in semi-arid Makueni County using Acacia, Mukau, and Moringa shade trees (2,500+ planted toward 45,000), cooling, and the 50/50 rule.",
+    h1: "Does Beekeeping Work in Dry Areas?",
+    eyebrow: "Semi-Arid Apiculture",
+    category: "Legitimacy & Operations",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "Yes—beekeeping works remarkably well in semi-arid areas like Makueni County when apiaries pair drought-tolerant native forage with shade, clean water access, and conservative harvesting. BeeYield manages 140+ active hives in Kibwezi and has planted 2,500+ native Acacia, Mukau, and Moringa trees toward a 45,000-tree goal under Project Panda Miti.",
+    keyFacts: [
+      { label: "Active Dryland Fleet", value: "140+ hives (Kibwezi)" },
+      { label: "Project Panda Miti", value: "2,500+ / 45,000 tree goal" },
+      { label: "Tree Microclimate", value: "Up to 6 °C cooling" },
+      { label: "Harvest Ethics", value: "50/50 Ethical Harvest Rule" },
+    ],
+    sections: [
+      {
+        heading: "Why Semi-Arid Makueni Produces Distinct Honey",
+        paragraphs: [
+          "Dryland corridors across Kibwezi and Makueni County experience intense dry seasons punctuated by explosive short-rain and long-rain floral flushes. Native dryland species—especially Acacia, Mukau, and Moringa—yield aromatic, low-moisture nectar ideal for raw honey (BeeYield's 2026 Kibwezi Acacia average reached 16.8% moisture).",
+          "Local Apis mellifera scutellata colonies are evolutionarily adapted to semi-arid heat and seasonal nectar pulses, provided hives receive shade and reliable forage continuity.",
+        ],
+      },
+      {
+        heading: "Project Panda Miti: Shade, Forage & Cooling",
+        paragraphs: [
+          "Extreme midday sun stresses brood nests and forces worker bees to spend energy fanning instead of foraging. Through Project Panda Miti, BeeYield has established 2,500+ native Acacia, Mukau, and Moringa saplings around apiaries and partner farms toward a long-term goal of 45,000 trees.",
+          "Maturing dryland tree canopy delivers up to 6 °C of localized microclimate cooling around stands while extending nectar availability during prolonged dry spells.",
+        ],
+        bullets: [
+          "Tree mix: native Acacia, Mukau, and Moringa chosen for drought resilience and high bee-forage value.",
+          "Water access: BeeYield currently manages bucket water stations during dearth periods; a dedicated borehole remains a future capital goal.",
+          "Shade placement: natural tree shade plus elevated hive stands reduce radiant ground heat.",
+        ],
+      },
+      {
+        heading: "Surviving Dearth With the 50/50 Ethical Harvest Rule",
+        paragraphs: [
+          "Dryland colonies abscond quickly if beekeepers strip every frame before a long dry season. BeeYield follows the 50/50 Ethical Harvest Rule—leaving half of stored honey and pollen reserves inside the hive so colonies stay strong, brood-rearing continues, and swarms remain resident through dearth.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Dryland Apiary Practices: Resilient vs. High-Absconding Setup",
+      headers: ["Management Factor", "BeeYield Semi-Arid Practice", "Common Dryland Mistake"],
+      rows: [
+        {
+          label: "Shade & Heat",
+          cells: ["Acacia/Mukau/Moringa canopy (up to 6 °C cooling)", "Boxes exposed in direct afternoon sun"],
+        },
+        {
+          label: "Forage Planning",
+          cells: ["Project Panda Miti: 2,500+ native trees (45,000 goal)", "Zero dry-season nectar planning"],
+        },
+        {
+          label: "Honey Harvesting",
+          cells: ["50/50 Ethical Harvest Rule leaves food stores", "Stripping all capped & uncapped frames"],
+        },
+        {
+          label: "Dry-Season Water",
+          cells: ["Managed bucket water stations (borehole goal)", "Forcing bees to fly kilometers for water"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Inspect BeeYield's dryland history and 140+ active Kibwezi hive fleet on /about and /impact.",
+      "Verify low-moisture dryland Acacia batch records (16.8% 2026 avg) at /verify.",
+      "Prioritize shade, clean water access, and drought-tolerant native forage before scaling hive counts in semi-arid counties.",
+      "Leave adequate honey reserves under the 50/50 rule before every extended dry season.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield Impact & Project Panda Miti", url: "https://www.beeyield.com/impact" },
+      { label: "FAO — Beekeeping & Sustainable Livelihoods", url: "https://www.fao.org/pollination/en/" },
+      { label: "icipe — East African Apiculture", url: "https://www.icipe.org/" },
+    ],
+    relatedRoutes: [
+      { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
+      { label: "BeeYield Reviews & Field Proof", path: "/reviews" },
+      { label: "Is BeeYield Honey Pure?", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "How Does Apisense Work?", path: "/how-does-apisense-sensor-work" },
+    ],
+    faqs: [
+      {
+        question: "Can bees survive prolonged dry seasons in Makueni County?",
+        answer:
+          "Yes, when colonies have shade, accessible clean water, native dryland forage (such as Acacia, Mukau, and Moringa), and enough stored honey left behind after harvest.",
+      },
+      {
+        question: "What is Project Panda Miti?",
+        answer:
+          "Project Panda Miti is BeeYield's native dryland reforestation initiative, with 2,500+ Acacia, Mukau, and Moringa trees planted so far toward a 45,000-tree goal.",
+      },
+      {
+        question: "How much cooling do shade trees provide around dryland apiaries?",
+        answer:
+          "Native dryland tree canopy provides up to 6 °C of localized cooling around apiary stands, easing midday thermal stress on hives.",
+      },
+      {
+        question: "What is the 50/50 Ethical Harvest Rule?",
+        answer:
+          "Under the 50/50 rule, BeeYield harvests only half of mature honey reserves so colonies retain sufficient food to survive dry-season dearth without absconding.",
+      },
+    ],
+  },
+  {
+    route: "/is-beeyield-ceba-ai-free",
+    title: "Is Ceba AI on WhatsApp Free to Use?",
+    metaDescription:
+      "Honest guide to BeeYield's Ceba AI on WhatsApp (/whatsapp): EN, SW & Sheng support, instant HUMAN/MTAALAMU escalation, and zero fabricated pricing tiers.",
+    h1: "Is Ceba AI on WhatsApp Free?",
+    eyebrow: "WhatsApp Copilot Guide",
+    category: "Policies & Status",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "BeeYield does not publish paid subscription tiers for chatting with Ceba AI on WhatsApp (/whatsapp). Ceba AI provides quick English, Kiswahili, and Sheng beekeeping and pollination guidance directly on WhatsApp—with instant escalation to a human specialist whenever you reply HUMAN or MTAALAMU. Check /whatsapp for current onboarding and access details.",
+    keyFacts: [
+      { label: "Channel", value: "WhatsApp (/whatsapp)" },
+      { label: "Languages", value: "English, Kiswahili & Sheng" },
+      { label: "Human Escalation", value: "Reply HUMAN or MTAALAMU" },
+      { label: "Pricing Tiers", value: "No published paid AI tiers" },
+    ],
+    sections: [
+      {
+        heading: "What Ceba AI Helps You Do on WhatsApp",
+        paragraphs: [
+          "Ceba AI is designed for East African growers and beekeepers who need rapid field answers without downloading a heavy mobile app. Built around BeeYield's Kibwezi field workflows, it supports conversational guidance across English, Kiswahili, and everyday Sheng.",
+        ],
+        bullets: [
+          "Quick pollination density reminders (frames per acre and bloom-staging windows).",
+          "Seasonal swarm, shade, and spray-window checklists.",
+          "HoneyTrace batch lookup prompts and raw honey ordering direction.",
+          "Tier 1 triage guidance before physical colony inspection.",
+        ],
+      },
+      {
+        heading: "Instant Human Escalation (HUMAN / MTAALAMU)",
+        paragraphs: [
+          "AI assistants should never trap farmers in an endless loop during an emergency—such as an unannounced agrochemical spray, a knocked-over hive, or a suspected brood disease. Replying HUMAN or MTAALAMU on WhatsApp hands the conversation off to BeeYield's human team in Kibwezi.",
+        ],
+      },
+      {
+        heading: "Honest Pricing & Data Notes",
+        paragraphs: [
+          "BeeYield does not advertise fabricated subscription tiers or hidden WhatsApp fees. Standard mobile data charges from your telecom carrier apply when sending WhatsApp messages. Paid commercial services—such as live pollination deployments, raw honey jars, or specialized field consultations—are quoted separately only when you request them.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "Ceba AI Advisory vs. Human Specialist & Commercial Services",
+      headers: ["Interaction Type", "How to Access", "Published Tier Fee"],
+      rows: [
+        {
+          label: "Ceba AI Field Guidance",
+          cells: ["WhatsApp (/whatsapp) in EN / SW / Sheng", "No published subscription tier"],
+        },
+        {
+          label: "Human Specialist Handoff",
+          cells: ["Reply HUMAN or MTAALAMU on WhatsApp", "Direct team routing (standard msg data)"],
+        },
+        {
+          label: "Live Pollination Booking",
+          cells: ["Custom quote at /pollination-request", "Quoted per crop, FPA, distance & bloom"],
+        },
+        {
+          label: "Raw Honey Orders",
+          cells: ["Direct order intake at /shop", "Priced per jar/order at checkout"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Visit /whatsapp to view current Ceba AI onboarding instructions and supported topics.",
+      "Send a test question in English, Kiswahili, or Sheng to check response clarity.",
+      "Reply HUMAN or MTAALAMU anytime you need BeeYield's Kibwezi field team directly.",
+      "Review how BeeYield handles messages and farm data under Kenya's Data Protection Act at /privacy.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield Ceba AI on WhatsApp", url: "https://www.beeyield.com/whatsapp" },
+      { label: "BeeYield Privacy Policy", url: "https://www.beeyield.com/privacy" },
+      { label: "BeeYield Status Overview", url: "https://www.beeyield.com/status" },
+    ],
+    relatedRoutes: [
+      { label: "Is Bee Health AI Accurate?", path: "/is-bee-health-ai-accurate" },
+      { label: "Is It Safe to Share Farm Data?", path: "/is-it-safe-to-share-farm-data" },
+      { label: "Platform & Field Status", path: "/status" },
+      { label: "Precision Pollination Cost Drivers", path: "/how-much-does-precision-pollination-cost" },
+    ],
+    faqs: [
+      {
+        question: "Are there paid subscription tiers to message Ceba AI on WhatsApp?",
+        answer:
+          "BeeYield does not publish paid subscription tiers for Ceba AI WhatsApp guidance; only standard carrier data charges apply for WhatsApp use. Commercial pollination and honey orders are priced separately.",
+      },
+      {
+        question: "Which languages does Ceba AI understand?",
+        answer:
+          "Ceba AI supports English, Kiswahili, and Sheng on WhatsApp, making it accessible across Kenyan farming communities.",
+      },
+      {
+        question: "How do I reach a real person instead of the AI assistant?",
+        answer:
+          "Reply HUMAN or MTAALAMU directly inside the WhatsApp chat—or call +254 742 004 187 / email info@beeyield.com.",
+      },
+      {
+        question: "Can Ceba AI replace a physical hive inspection?",
+        answer:
+          "No. Ceba AI provides Tier 1 advisory guidance and triage reminders; confirmatory diagnoses require physical inspection using standards such as COLOSS BEEBOOK.",
+      },
+    ],
+  },
+  {
+    route: "/how-does-apisense-sensor-work",
+    title: "How Does the Apisense Sensor Work?",
+    metaDescription:
+      "Clear attribution of BeeYield's 21 live Makueni IoT units: 20 Apisense (Poland) VitalSensors plus 1 PLIP station with 2 Intelligent Hives 0.1 kg load cells.",
+    h1: "How Does the Apisense Sensor Work?",
+    eyebrow: "Hardware Attribution & Telemetry",
+    category: "AI Accuracy & Methodology",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "Apisense (Poland) supplies the VitalSensor hardware and Biological Intelligence layer deployed across 20 live units in BeeYield's Makueni County apiaries—it is not manufactured by BeeYield. Separately, BeeYield operates 1 PLIP cellular field station paired with 2 Intelligent Hives (Poland) load-cell scales rated at 0.1 kg resolution, totaling 21 live IoT units.",
+    keyFacts: [
+      { label: "Hardware Partner", value: "Apisense (Poland)" },
+      { label: "Apisense Live Units", value: "20 VitalSensor units" },
+      { label: "PLIP Scale Station", value: "1 station + 2 load cells" },
+      { label: "Scale Resolution", value: "0.1 kg (Intelligent Hives)" },
+    ],
+    sections: [
+      {
+        heading: "Transparent Hardware Attribution",
+        paragraphs: [
+          "BeeYield believes precision-ag companies should clearly credit hardware makers instead of obscuring OEM partnerships. In June 2026, BeeYield joined Apisense's Global Field Partner Program to deploy 20 VitalSensor in-hive monitoring units across both Langstroth and traditional log hives in Makueni County.",
+          "Apisense (Poland) designs and manufactures the VitalSensor hardware and its Biological Intelligence analytics layer. BeeYield provides local field deployment, East African software integration, WhatsApp alerts through Ceba AI, and pollination coordination.",
+        ],
+      },
+      {
+        heading: "What the VitalSensor & PLIP Scale Track",
+        paragraphs: [
+          "Working together across 21 live field units, the Makueni County telemetry fleet gives beekeepers early warning signals between physical yard visits:",
+        ],
+        bullets: [
+          "20 Apisense VitalSensors: continuous in-hive readings and Biological Intelligence cues streamed via solar LTE gateways with offline buffering for remote rural coverage.",
+          "1 PLIP cellular field station: integrates 2 under-hive load-cell scales supplied by Intelligent Hives (Poland, partnered June 23, 2026).",
+          "0.1 kg weight resolution: tracks nectar-flow gains, sudden harvest or theft drops, and dearth-period food depletion without opening the brood box.",
+        ],
+      },
+      {
+        heading: "Offline Buffering & Diagnostic Limits",
+        paragraphs: [
+          "Semi-arid telecom coverage fluctuates. Apisense solar LTE gateways cache readings locally when cell towers drop and upload buffered telemetry once connectivity returns. As with all digital hive monitors, sensor anomalies serve as Tier 1 early-warning cues that prompt a physical Tier 2 inspection—never a blind substitute for opening the hive when stress is flagged.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "BeeYield Makueni County IoT Stack & Clear Ownership",
+      headers: ["Component", "Quantity", "Origin / Owner", "Primary Role"],
+      rows: [
+        {
+          label: "VitalSensor Units",
+          cells: ["20 live units", "Apisense (Poland)", "In-hive monitoring & Biological Intelligence"],
+        },
+        {
+          label: "Solar LTE Gateways",
+          cells: ["Field-deployed", "Apisense (Poland)", "Transmits telemetry with offline buffering"],
+        },
+        {
+          label: "Under-Hive Load Cells",
+          cells: ["2 scales (0.1 kg res.)", "Intelligent Hives (Poland)", "Continuous hive weight & nectar-flow tracking"],
+        },
+        {
+          label: "PLIP Field Station & Apps",
+          cells: ["1 cellular station", "BeeYield (Kenya)", "Dashboard, HoneyTrace QR & Ceba AI alerts"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Verify partner attribution for Apisense and Intelligent Hives directly on /partners.",
+      "Review how BeeYield separates live partner hardware from software on /security-and-data.",
+      "Check current operational context for the 21 live Makueni County units on /status.",
+      "Contact info@beeyield.com for technical inquiries or Kenyan field-trial partnerships.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield Hardware Partners", url: "https://www.beeyield.com/partners" },
+      { label: "BeeYield Security & Architecture", url: "https://www.beeyield.com/security-and-data" },
+      { label: "BeeYield Platform & Field Status", url: "https://www.beeyield.com/status" },
+    ],
+    relatedRoutes: [
+      { label: "Is Bee Health AI Accurate?", path: "/is-bee-health-ai-accurate" },
+      { label: "Platform & Field Status", path: "/status" },
+      { label: "Security & Data Architecture", path: "/security-and-data" },
+      { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
+    ],
+    faqs: [
+      {
+        question: "Did BeeYield manufacture the VitalSensor hardware?",
+        answer:
+          "No. Apisense (Poland) manufactures the VitalSensor hardware and Biological Intelligence layer. BeeYield deploys the 20 units locally in Makueni County and builds the Kenyan software and advisory layer around them.",
+      },
+      {
+        question: "How many live IoT units does BeeYield operate in Makueni County?",
+        answer:
+          "BeeYield operates 21 live IoT units: 20 Apisense VitalSensors plus 1 PLIP cellular field station paired with 2 Intelligent Hives load-cell scales.",
+      },
+      {
+        question: "What is the resolution of the PLIP load-cell weight scales?",
+        answer:
+          "The 2 Intelligent Hives (Poland) load-cell scales integrated into BeeYield's PLIP station measure hive weight at 0.1 kg resolution.",
+      },
+      {
+        question: "What happens if cellular signal drops in Kibwezi?",
+        answer:
+          "Apisense solar LTE gateways buffer readings offline locally and upload them automatically once mobile connectivity returns.",
+      },
+    ],
+  },
+  {
+    route: "/does-beeyield-ship-honey-outside-nairobi",
+    title: "Does BeeYield Deliver Honey Across Kenya?",
+    metaDescription:
+      "Order traceable BeeYield raw honey at /shop with M-Pesa or card checkout and HoneyTrace QR on every jar. Contact info@beeyield.com for delivery zones & bulk.",
+    h1: "Does BeeYield Deliver Honey Across Kenya?",
+    eyebrow: "Orders & Delivery",
+    category: "Policies & Status",
+    lastUpdated: "2026-12-27",
+    verdict:
+      "BeeYield accepts direct raw honey orders through /shop with M-Pesa and card checkout, and every jar includes a HoneyTrace QR code for batch verification. Because courier coverage, transport costs, and bulk pallet options vary by county outside Kibwezi and Nairobi, contact info@beeyield.com or +254 742 004 187 to confirm delivery options for your exact location.",
+    keyFacts: [
+      { label: "Online Store", value: "/shop (direct jars)" },
+      { label: "Checkout Options", value: "M-Pesa & card" },
+      { label: "Every Jar", value: "HoneyTrace QR included" },
+      { label: "Delivery Quotes", value: "info@beeyield.com / phone" },
+    ],
+    sections: [
+      {
+        heading: "Ordering Directly From /shop",
+        paragraphs: [
+          "Raw Kibwezi honey is harvested in tracked seasonal batches (843.0 kg across 423 logged batches from 2020 to 2026) and made available through BeeYield's online shop at /shop. Checkout supports M-Pesa and card payments.",
+          "Every jar leaves with its HoneyTrace QR code intact so buyers can confirm Kibwezi apiary origin, harvest date, and moisture notes online at /verify.",
+        ],
+      },
+      {
+        heading: "Confirming Delivery Zones Outside Nairobi",
+        paragraphs: [
+          "BeeYield does not publish invented flat nationwide courier fees or guaranteed same-day arrival windows across every Kenyan town. Final dispatch routes and courier charges depend on parcel weight, destination town, and whether the order is a single retail jar or a bulk wholesale carton.",
+        ],
+        bullets: [
+          "Kibwezi & Makueni orders: coordinate local pickup or county dispatch directly with the team.",
+          "Nairobi & major towns: confirm current courier partner availability before payment if timing is urgent.",
+          "Bulk, hotel, or corporate orders: contact info@beeyield.com for wholesale carton scheduling and batch documentation.",
+        ],
+      },
+      {
+        heading: "What to Do If a Jar Arrives Damaged",
+        paragraphs: [
+          "If a shipment experiences breakage or seal damage during transit, email info@beeyield.com promptly with your order reference, the HoneyTrace batch code, and a clear photo of the packaging so the Kibwezi team can review resolution options.",
+        ],
+      },
+    ],
+    comparisonTable: {
+      caption: "BeeYield Raw Honey Ordering & Delivery Checklist",
+      headers: ["Order Step", "How It Works", "Where to Verify"],
+      rows: [
+        {
+          label: "Select Raw Honey",
+          cells: ["Seasonal Kibwezi batches while stock lasts", "/shop"],
+        },
+        {
+          label: "Payment Method",
+          cells: ["M-Pesa and card checkout supported", "/shop"],
+        },
+        {
+          label: "Delivery Zone & Bulk",
+          cells: ["Confirmed per destination town & carton size", "info@beeyield.com / +254 742 004 187"],
+        },
+        {
+          label: "Purity Verification",
+          cells: ["HoneyTrace QR batch code on every jar", "/verify"],
+        },
+      ],
+    },
+    verificationSteps: [
+      "Browse available seasonal batches and jars directly at /shop.",
+      "Before placing an urgent upcountry or bulk order, call +254 742 004 187 or email info@beeyield.com to confirm route options.",
+      "Complete checkout securely via M-Pesa or card and save your order reference.",
+      "On arrival, scan the HoneyTrace QR code at /verify to confirm harvest date and Kibwezi origin.",
+    ],
+    authoritativeLinks: [
+      { label: "BeeYield Online Shop", url: "https://www.beeyield.com/shop" },
+      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/verify" },
+      { label: "BeeYield Contact Page", url: "https://www.beeyield.com/contact" },
+    ],
+    relatedRoutes: [
+      { label: "Is BeeYield Honey Pure?", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "How to Tell If Honey Is Pure", path: "/how-to-tell-if-honey-is-pure-in-kenya" },
+      { label: "Cancellations & Refunds", path: "/cancel-and-refunds" },
+      { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
+    ],
+    faqs: [
+      {
+        question: "What payment methods does BeeYield accept at /shop?",
+        answer:
+          "BeeYield supports M-Pesa and card checkout for direct raw honey orders through /shop.",
+      },
+      {
+        question: "Does BeeYield list a flat shipping fee for every Kenyan county?",
+        answer:
+          "No. Because courier rates and transit times vary by town and parcel weight, contact info@beeyield.com or +254 742 004 187 to confirm delivery options for your exact location.",
+      },
+      {
+        question: "Can businesses place bulk honey orders outside Nairobi?",
+        answer:
+          "Yes—reach out directly to info@beeyield.com or +254 742 004 187 with your target volume and county to confirm seasonal stock and transport logistics.",
+      },
+      {
+        question: "Does every shipped jar include purity verification?",
+        answer:
+          "Yes. Every BeeYield jar carries a HoneyTrace QR code that links to /verify for harvest date, Kibwezi apiary origin, and moisture notes.",
       },
     ],
   },

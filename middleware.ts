@@ -31,8 +31,68 @@ export const config = {
     '/partners',
     '/media',
     '/whatsapp',
+    '/vs/:path*',
   ],
 };
+
+const EXCLUDED_NEGOTIATION_PREFIXES = [
+  '/api/',
+  '/assets/',
+  '/images/',
+  '/_next/',
+  '/.well-known/',
+];
+
+const FILE_EXTENSION_RE = /\.[a-z0-9]{1,8}$/i;
+
+function prefersMarkdown(acceptHeader: string): boolean {
+  if (!acceptHeader) return false;
+  let mdQuality = -1;
+  let htmlQuality = -1;
+
+  for (const part of acceptHeader.split(',')) {
+    const [rawType, ...params] = part.trim().toLowerCase().split(';');
+    const mediaType = rawType.trim();
+    if (mediaType !== 'text/markdown' && mediaType !== 'text/html') continue;
+
+    let q = 1;
+    for (const param of params) {
+      const [key, val] = param.trim().split('=');
+      if (key === 'q' && val !== undefined) {
+        const parsed = Number.parseFloat(val);
+        if (Number.isFinite(parsed)) {
+          q = Math.max(0, Math.min(1, parsed));
+        } else {
+          q = 0;
+        }
+      }
+    }
+
+    if (mediaType === 'text/markdown' && q > mdQuality) mdQuality = q;
+    if (mediaType === 'text/html' && q > htmlQuality) htmlQuality = q;
+  }
+
+  return mdQuality > 0 && mdQuality >= htmlQuality;
+}
+
+function resolveMarkdownTwinPath(pathname: string): string | null {
+  const clean =
+    pathname.length > 1 && pathname.endsWith('/')
+      ? pathname.slice(0, -1)
+      : pathname || '/';
+
+  if (clean === '/') return '/index.md';
+  if (isPrivateDisallowedPath(clean)) return null;
+
+  const lower = clean.toLowerCase();
+  if (EXCLUDED_NEGOTIATION_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return null;
+  }
+  const lastSegment = clean.slice(clean.lastIndexOf('/') + 1);
+  if (FILE_EXTENSION_RE.test(lastSegment)) return null;
+
+  return `${clean}.md`;
+}
 
 const LINK_HEADER =
   '<https://www.beeyield.com/llms.txt>; rel="describedby"; type="text/plain", ' +
@@ -114,25 +174,32 @@ export default async function middleware(
     );
   }
 
-  // Preserve RFC-friendly Accept: text/markdown negotiation on homepage
-  if (pathname === '/') {
-    const accept = (request.headers.get('accept') || '').toLowerCase();
-    if (accept.includes('text/markdown')) {
-      const mdUrl = new URL('/index.md', request.url);
-      const upstream = await fetch(mdUrl);
-      if (upstream.ok) {
-        const body = await upstream.text();
-        return new Response(body, {
-          status: 200,
-          headers: {
+  // RFC-friendly Accept: text/markdown content negotiation for AI crawlers/agents
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const accept = request.headers.get('accept') || '';
+    if (prefersMarkdown(accept)) {
+      const mdTwinPath = resolveMarkdownTwinPath(pathname);
+      if (mdTwinPath) {
+        const mdUrl = new URL(mdTwinPath, request.url);
+        const upstream = await fetch(mdUrl, {
+          method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+        });
+        const upstreamType = (upstream.headers.get('content-type') || '').toLowerCase();
+        if (upstream.ok && !upstreamType.includes('text/html')) {
+          const headers = {
             'Content-Type': 'text/markdown; charset=utf-8',
             'Vary': 'Accept',
             'Link': LINK_HEADER,
             'Content-Signal': CONTENT_SIGNAL_POLICY,
             'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
             'X-Content-Type-Options': 'nosniff',
-          },
-        });
+          };
+          if (request.method === 'HEAD') {
+            return new Response(null, { status: 200, headers });
+          }
+          const body = await upstream.text();
+          return new Response(body, { status: 200, headers });
+        }
       }
     }
   }

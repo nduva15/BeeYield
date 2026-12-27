@@ -26,9 +26,17 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger("beeyield.ai_traffic")
 
-CONTENT_SIGNAL_POLICY = "search=yes,ai-input=yes"
+CONTENT_SIGNAL_POLICY = "search=yes, ai-input=yes, ai-train=yes"
 
 AI_CRAWLER_REGISTRY: Tuple[Dict[str, str], ...] = (
+    {
+        "id": "gptbot",
+        "token": "GPTBot",
+        "display_name": "GPTBot",
+        "vendor": "OpenAI",
+        "category": "ai_grounding",
+        "policy": "allowed",
+    },
     {
         "id": "oai-searchbot",
         "token": "OAI-SearchBot",
@@ -245,7 +253,10 @@ def audit_robots_txt(robots_path: Optional[Path] = None) -> Dict[str, Any]:
     ]
     missing = [tok for tok in invited_tokens if tok not in present]
     content_signal_present = bool(
-        re.search(r"(?im)^Content-Signal:\s*search=yes\s*,\s*ai-input=yes\s*$", text)
+        re.search(
+            r"(?im)^Content-Signal:\s*search=yes\s*,\s*ai-input=yes(?:\s*,\s*ai-train=(?:yes|no))?\s*$",
+            text,
+        )
     )
     bytespider_blocked = bool(
         re.search(r"(?ims)^User-agent:\s*Bytespider\s*\r?\nDisallow:\s*/\s*$", text)

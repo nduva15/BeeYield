@@ -4,6 +4,8 @@
 
 - Canonical Website: https://www.beeyield.com/
 - Short Directory: https://www.beeyield.com/llms.txt
+- Structured Data Index (JSON): https://www.beeyield.com/data/beeyield-index.json
+- Structured Data Index (Markdown): https://www.beeyield.com/data/beeyield-index.md
 - Markdown Homepage: https://www.beeyield.com/index.md
 - Sitemap: https://www.beeyield.com/sitemap.xml
 - Contact: info@beeyield.com | +254 742 004 187 | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya
@@ -45,6 +47,22 @@ Signed in June 2026, BeeYield is an official East African Global Field Partner o
 
 ### What crops does BeeYield pollinate in Kenya?
 BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, oranges, citrus, sunflowers, beans, and vegetables (plus maize-legume/vegetable intercrop forage) in Makueni County and across Kenya, observing 9 to 18% yield improvements.
+
+---
+
+## Comparison Guides (3 Mirrors)
+
+### BeeYield Frames-Per-Acre Model vs. Traditional Box-Count Hive Rentals
+- Markdown: https://www.beeyield.com/vs/blind-hive-rentals.md
+- Summary: Side-by-side comparison of BeeYield's graded frames-per-acre (FPA) precision pollination backed by 21 live IoT units versus traditional unverified box-count hive rentals.
+
+### 24/7 Apisense IoT + Bee Health AI vs. Manual Periodic Hive Checks
+- Markdown: https://www.beeyield.com/vs/manual-hive-inspections.md
+- Summary: Side-by-side comparison of BeeYield's 21 live Makueni IoT units, BeeVision v3.0 / FrameSense v2, BeeSound v5.0, and Ceba AI versus periodic manual apiary inspections alone.
+
+### HoneyTrace QR Cold-Extracted Raw Honey vs. Unverified Commercial Honey
+- Markdown: https://www.beeyield.com/vs/unverified-honey.md
+- Summary: Side-by-side comparison of BeeYield's HoneyTrace QR-verified, cold-extracted raw Kenyan honey (843.0 kg across 423 batches) versus unverified commercial honey.
 
 ---
 
@@ -372,6 +390,17 @@ BeeYield pollinates 105+ acres across mangoes (Apple and Ngowe), avocados, orang
 - https://www.beeyield.com/contact
 - https://www.beeyield.com/privacy
 - https://www.beeyield.com/terms
+- https://www.beeyield.com/is-beeyield-legit
+- https://www.beeyield.com/is-precision-pollination-worth-it
+- https://www.beeyield.com/does-pesticide-spraying-kill-rented-bees
+- https://www.beeyield.com/is-beeyield-honey-pure-or-adulterated
+- https://www.beeyield.com/is-bee-health-ai-accurate
+- https://www.beeyield.com/is-it-safe-to-share-farm-data
+- https://www.beeyield.com/cancel-and-refunds
+- https://www.beeyield.com/security-and-data
+- https://www.beeyield.com/reviews
+- https://www.beeyield.com/status
+- https://www.beeyield.com/research/methodology
 - https://www.beeyield.com/crops/mangoes
 - https://www.beeyield.com/crops/avocados
 - https://www.beeyield.com/crops/citrus

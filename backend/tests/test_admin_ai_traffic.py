@@ -28,7 +28,7 @@ def test_robots_txt_audit_passes_content_signal_allowlist_and_bytespider_block()
     assert audit["bytespider_blocked"] is True
     assert audit["private_routes_protected"] is True
     assert audit["invited_crawlers_missing"] == []
-    assert len(audit["invited_crawlers_present"]) == 9
+    assert len(audit["invited_crawlers_present"]) == 10
 
 
 def test_ai_traffic_collect_summary_and_supervisor_report_api() -> None:
@@ -121,7 +121,7 @@ def test_ai_traffic_collect_summary_and_supervisor_report_api() -> None:
     assert sum_resp.status_code == 200
     summary = sum_resp.json()
     assert summary["content_signal_policy"] == CONTENT_SIGNAL_POLICY
-    assert summary["invited_bot_count"] == 9
+    assert summary["invited_bot_count"] == 10
     assert summary["blocked_bot_count"] == 1
     assert summary["totals"]["crawler_hits"] == 2
     assert summary["totals"]["ai_referrals"] == 1
@@ -134,9 +134,9 @@ def test_ai_traffic_collect_summary_and_supervisor_report_api() -> None:
     report = sup_resp.json()
     assert report["robots_compliance"]["content_signal_present"] is True
     assert report["robots_compliance"]["bytespider_blocked"] is True
-    assert report["totals"]["external_invited"] == 9
+    assert report["totals"]["external_invited"] == 10
     assert report["totals"]["external_blocked"] == 1
     assert report["totals"]["internal_operational"] >= 9
-    assert len(report["external_ai_agents"]) == 10
+    assert len(report["external_ai_agents"]) == 11
     assert len(report["internal_platform_agents"]) >= 6
     assert len(report["automation_workers"]) >= 3

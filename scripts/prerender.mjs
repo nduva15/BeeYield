@@ -28,6 +28,14 @@ const STATIC_ROUTES = [
     '/pollination-services', '/precision-pollination', '/partners',
     '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
     '/contact', '/traceability', '/verify', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
+    '/is-beeyield-legit', '/is-precision-pollination-worth-it', '/does-pesticide-spraying-kill-rented-bees',
+    '/is-beeyield-honey-pure-or-adulterated', '/is-bee-health-ai-accurate', '/is-it-safe-to-share-farm-data',
+    '/cancel-and-refunds', '/security-and-data', '/reviews', '/status', '/research/methodology',
+    '/do-bees-increase-mango-yield', '/how-many-hives-per-acre-do-i-need',
+    '/are-rented-bees-dangerous-to-workers', '/how-much-does-precision-pollination-cost',
+    '/how-to-tell-if-honey-is-pure-in-kenya', '/is-raw-honey-safe-for-babies',
+    '/does-beekeeping-work-in-dry-areas', '/is-beeyield-ceba-ai-free',
+    '/how-does-apisense-sensor-work', '/does-beeyield-ship-honey-outside-nairobi',
 ];
 
 const moduleCache = new Map();

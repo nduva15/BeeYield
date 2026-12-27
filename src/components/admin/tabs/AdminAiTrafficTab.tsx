@@ -200,7 +200,7 @@ export const AdminAiTrafficTab: React.FC = () => {
             Content-Signal: {compliance.content_signal_present ? "PASS" : "MISSING"}
           </span>
           <span className="text-emerald-800 font-medium">
-            Invited AI Bots: {compliance.invited_crawlers_present.length}/9
+            Invited AI Bots: {compliance.invited_crawlers_present.length}/{AI_CRAWLER_REGISTRY.filter((b) => b.policy === "allowed").length}
           </span>
           <span className="text-emerald-800 font-medium">
             Bytespider Block: {compliance.bytespider_blocked ? "ENFORCED" : "MISSING"}
