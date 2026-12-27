@@ -15,7 +15,7 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 - **HoneyTrace QR Raw Kenyan Honey:** **843.0 kg** traced across **423 verified batches** (2020-2026), cold-extracted below **35 C**, **<18% moisture** (**16.8%** 2026 avg; Codex CXS 12-1981 & KEBS **KS EAS 36:2020** <=20.0%), under our **50/50 Ethical Harvest Rule**.
 - **Project Panda Miti:** **2,500+ native bee-forage trees planted** toward a **45,000-tree** goal in Makueni County (~**3.0 tonnes CO2/year**).
 
-## Core Pages (35 Markdown Mirrors)
+## Core Pages (45 Markdown Mirrors)
 
 - [BeeYield Home](https://www.beeyield.com/index.md) ([HTML](https://www.beeyield.com/))
 - [Commercial Orchard Beehive Rental](https://www.beeyield.com/pollination-services.md) ([HTML](https://www.beeyield.com/pollination-services))
@@ -52,6 +52,16 @@ Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (CO
 - [/reviews](https://www.beeyield.com/reviews.md) ([HTML](https://www.beeyield.com/reviews))
 - [/status](https://www.beeyield.com/status.md) ([HTML](https://www.beeyield.com/status))
 - [/research/methodology](https://www.beeyield.com/research/methodology.md) ([HTML](https://www.beeyield.com/research/methodology))
+- [/do-bees-increase-mango-yield](https://www.beeyield.com/do-bees-increase-mango-yield.md) ([HTML](https://www.beeyield.com/do-bees-increase-mango-yield))
+- [/how-many-hives-per-acre-do-i-need](https://www.beeyield.com/how-many-hives-per-acre-do-i-need.md) ([HTML](https://www.beeyield.com/how-many-hives-per-acre-do-i-need))
+- [/are-rented-bees-dangerous-to-workers](https://www.beeyield.com/are-rented-bees-dangerous-to-workers.md) ([HTML](https://www.beeyield.com/are-rented-bees-dangerous-to-workers))
+- [/how-much-does-precision-pollination-cost](https://www.beeyield.com/how-much-does-precision-pollination-cost.md) ([HTML](https://www.beeyield.com/how-much-does-precision-pollination-cost))
+- [/how-to-tell-if-honey-is-pure-in-kenya](https://www.beeyield.com/how-to-tell-if-honey-is-pure-in-kenya.md) ([HTML](https://www.beeyield.com/how-to-tell-if-honey-is-pure-in-kenya))
+- [/is-raw-honey-safe-for-babies](https://www.beeyield.com/is-raw-honey-safe-for-babies.md) ([HTML](https://www.beeyield.com/is-raw-honey-safe-for-babies))
+- [/does-beekeeping-work-in-dry-areas](https://www.beeyield.com/does-beekeeping-work-in-dry-areas.md) ([HTML](https://www.beeyield.com/does-beekeeping-work-in-dry-areas))
+- [/is-beeyield-ceba-ai-free](https://www.beeyield.com/is-beeyield-ceba-ai-free.md) ([HTML](https://www.beeyield.com/is-beeyield-ceba-ai-free))
+- [/how-does-apisense-sensor-work](https://www.beeyield.com/how-does-apisense-sensor-work.md) ([HTML](https://www.beeyield.com/how-does-apisense-sensor-work))
+- [/does-beeyield-ship-honey-outside-nairobi](https://www.beeyield.com/does-beeyield-ship-honey-outside-nairobi.md) ([HTML](https://www.beeyield.com/does-beeyield-ship-honey-outside-nairobi))
 
 ## Comparison Guides (3 Markdown Mirrors)
 
