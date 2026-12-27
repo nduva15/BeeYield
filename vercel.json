@@ -164,23 +164,35 @@
         {
           "key": "Vary",
           "value": "Accept"
+        },
+        {
+          "key": "Content-Signal",
+          "value": "search=yes,ai-input=yes"
         }
       ]
     },
     {
-      "source": "/index.md",
+      "source": "/(.*)\\.md",
       "headers": [
         {
           "key": "Content-Type",
           "value": "text/markdown; charset=utf-8"
         },
         {
-          "key": "Vary",
-          "value": "Accept"
+          "key": "Content-Signal",
+          "value": "search=yes, ai-input=yes, ai-train=yes"
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept"
         }
       ]
     },
@@ -190,6 +202,10 @@
         {
           "key": "Content-Type",
           "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Content-Signal",
+          "value": "search=yes, ai-input=yes, ai-train=yes"
         },
         {
           "key": "Access-Control-Allow-Origin",
@@ -209,6 +225,10 @@
           "value": "text/plain; charset=utf-8"
         },
         {
+          "key": "Content-Signal",
+          "value": "search=yes, ai-input=yes, ai-train=yes"
+        },
+        {
           "key": "Access-Control-Allow-Origin",
           "value": "*"
         },
@@ -219,7 +239,20 @@
       ]
     },
     {
-      "source": "/(robots\\.txt|sitemap\\.xml)",
+      "source": "/robots.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/sitemap.xml",
       "headers": [
         {
           "key": "Cache-Control",
@@ -281,8 +314,12 @@
       ]
     },
     {
-      "source": "/((?!assets/|images/|learn-pdfs/|partners/.*\\.|logo\\.png|og-image\\.png|favicon\\.ico|favicon\\.svg|favicon-.*\\.png|apple-touch-icon\\.png|site\\.webmanifest|index\\.md|llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|\\.well-known/).*)",
+      "source": "/((?!assets/|images/|learn-pdfs/|partners/.*\\.|logo\\.png|og-image\\.png|favicon\\.ico|favicon\\.svg|favicon-.*\\.png|apple-touch-icon\\.png|site\\.webmanifest|.*\\.md|llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|\\.well-known/).*)",
       "headers": [
+        {
+          "key": "Content-Signal",
+          "value": "search=yes, ai-input=yes, ai-train=yes"
+        },
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
@@ -314,7 +351,7 @@
       ]
     },
     {
-      "source": "/(app\\.html|auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login|checkout|receipt|integrations|oauth|verify-email|shared-run|shared)(/.*)?",
+      "source": "/(app\\.html|admin|ceba|api|whatsapp/webhook|auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login|checkout|receipt|integrations|oauth|verify-email|shared-run|shared)(/.*)?",
       "headers": [
         {
           "key": "Cache-Control",
@@ -323,6 +360,10 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "Content-Signal",
+          "value": "search=no, ai-input=no, ai-train=no"
         }
       ]
     }

@@ -1,6 +1,19 @@
+# BeeYield AI & Search Crawler Policy (Option A — Growth & Citation)
+# Explicit Content-Signal invitation: public pages, pSEO guides, blogs, Markdown mirrors,
+# and llms.txt are open for search indexing, real-time AI grounding/citation, and AI training.
+# Private, authenticated, admin, checkout, and API routes remain strictly disallowed.
+# Note: Disallow directives precede Allow: / so both RFC 9309 longest-match parsers and
+# legacy first-match parsers block private routes consistently.
+
 User-agent: *
-Content-Signal: search=yes, ai-input=yes, ai-train=no
-Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Disallow: /admin
+Disallow: /admin/
+Disallow: /ceba
+Disallow: /ceba/
+Disallow: /api/
+Disallow: /whatsapp/webhook
+Disallow: /app.html
 Disallow: /beeyield-dashboard
 Disallow: /beeyield
 Disallow: /beeyield-ai
@@ -14,11 +27,14 @@ Disallow: /shop-dashboard
 Disallow: /account-settings
 Disallow: /update-password
 Disallow: /auth
+Disallow: /auth/
 Disallow: /auth/callback
 Disallow: /auth/verify-email
 Disallow: /verify-email
+Disallow: /oauth/
 Disallow: /oauth/consent
 Disallow: /.lovable/
+Disallow: /integrations/
 Disallow: /integrations/callback
 Disallow: /shared-run/
 Disallow: /shared/
@@ -27,17 +43,31 @@ Disallow: /signup
 Disallow: /beeyield-login
 Disallow: /checkout
 Disallow: /receipt/
+Allow: /
 
-# Explicitly welcome search & AI answer engines to public pages, blogs, and llms.txt
-# (Private/auth routes are disallowed per RFC 9309 so named groups do not override User-agent: *)
+# Explicitly invited Search & AI Crawlers (RFC 9309 compliant:
+# private/auth/admin/API routes are repeated so named groups never widen access beyond *)
 User-agent: Googlebot
 User-agent: Bingbot
+User-agent: Applebot
+User-agent: GPTBot
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
-User-agent: PerplexityBot
+User-agent: ClaudeBot
 User-agent: Claude-SearchBot
-User-agent: Applebot
-Allow: /
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Disallow: /admin
+Disallow: /admin/
+Disallow: /ceba
+Disallow: /ceba/
+Disallow: /api/
+Disallow: /whatsapp/webhook
+Disallow: /app.html
 Disallow: /beeyield-dashboard
 Disallow: /beeyield
 Disallow: /beeyield-ai
@@ -51,11 +81,14 @@ Disallow: /shop-dashboard
 Disallow: /account-settings
 Disallow: /update-password
 Disallow: /auth
+Disallow: /auth/
 Disallow: /auth/callback
 Disallow: /auth/verify-email
 Disallow: /verify-email
+Disallow: /oauth/
 Disallow: /oauth/consent
 Disallow: /.lovable/
+Disallow: /integrations/
 Disallow: /integrations/callback
 Disallow: /shared-run/
 Disallow: /shared/
@@ -64,7 +97,14 @@ Disallow: /signup
 Disallow: /beeyield-login
 Disallow: /checkout
 Disallow: /receipt/
+Allow: /
+
+# Explicitly blocked high-volume non-attribution scraper
+User-agent: Bytespider
+Disallow: /
 
 Sitemap: https://www.beeyield.com/sitemap.xml
 # AI Knowledge Directory: https://www.beeyield.com/llms.txt
 # Complete Knowledge Dossier: https://www.beeyield.com/llms-full.txt
+# Markdown Homepage: https://www.beeyield.com/index.md
+# MCP Server Card: https://www.beeyield.com/.well-known/mcp/server-card.json

@@ -2,60 +2,140 @@
 
 > **Your partner in pollination.** BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms, we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining 140+ strong managed honey bee colonies, 21 live IoT hive sensors, smartphone Bee Health AI, Ceba AI on WhatsApp, and HoneyTrace QR-verified raw Kenyan honey.
 
-Last Updated: 2026-12-23
+Last Updated: 2026-12-21
 
 Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | WhatsApp: https://wa.me/254742004187 | Kibwezi Farm, Kibwezi, Makueni County, Kenya
 Leadership: Timothy Nduva (Chief AI Officer, CEO & Co-Founder), Carole Mumbe (COO & Co-Founder), Agatha Ndinda (CTO & Co-Founder)
 
-## The Problem We Solve (In Plain Language)
+## Verified 2026 Facts
 
-1. **Growers pay for boxes, not active bees:** Farmers usually rent hive boxes without knowing if the colonies inside are strong, healthy, or flying during crop bloom.
-2. **Colonies die before farmers notice:** Kenyan beekeepers lose **27.2%** of colonies in a single active season (icipe, 2023/24; **21.3%** across 9 Sub-Saharan African countries, PLOS ONE 2022/23) to *Varroa* mites, pests, drought/dearth, heat stress, absconding, and queen loss.
-3. **Honey buyers cannot trust the label:** Pure honey is widely diluted with sugar syrup, leaving honest farmers underpaid and consumers unsure where their jar came from.
+- **Growers pay for boxes, not active bees:** Kenyan beekeepers lose **27.2%** of colonies in a single active season (icipe, 2023/24; **21.3%** across 9 Sub-Saharan African countries, PLOS ONE 2022/23) to *Varroa* mites, pests, drought/dearth, heat stress, absconding, and queen loss.
+- **Frames-Per-Acre Precision Pollination:** **140+ active managed Langstroth hives** (184 total Kibwezi stands, protecting **2.4M+ honey bees**), observing **9-18% higher crop yields** across **105+ pollinated acres**.
+- **24/7 In-Hive IoT + Bee Health AI:** **21 live IoT units in Makueni** (20 Apisense VitalSensors + 1 BeeYield PLIP station paired with 2 Intelligent Hives load-cell scales), **BeeVision v3.0 / FrameSense v2**, **BeeSound Edge Acoustics v5.0**, and **Ceba AI** (Web: EN, SW, FI; WhatsApp: EN, SW). Tier 1 screening aids complement Tier 2 **COLOSS BEEBOOK** confirmatory physical diagnostics.
+- **HoneyTrace QR Raw Kenyan Honey:** **843.0 kg** traced across **423 verified batches** (2020-2026), cold-extracted below **35 C**, **<18% moisture** (**16.8%** 2026 avg; Codex CXS 12-1981 & KEBS **KS EAS 36:2020** <=20.0%), under our **50/50 Ethical Harvest Rule**.
+- **Project Panda Miti:** **2,500+ native bee-forage trees planted** toward a **45,000-tree** goal in Makueni County (~**3.0 tonnes CO2/year**).
 
-## How BeeYield Solves It
+## Core Pages (24 Markdown Mirrors)
 
-- **Frames-Per-Acre Precision Pollination:** As your partner in pollination, BeeYield places strong, verified Langstroth colonies (**140+ active managed hives**, 184 total Kibwezi stands, protecting **2.4M+ honey bees**) matched to crop, acreage, and bloom window (a strong 16-frame colony delivers ~30% more foraging force than two weak 8-frame hives), observing **9-18% higher crop yields** (partner-farm observational records) across **105+ pollinated acres** (mangoes Apple & Ngowe, avocado, citrus, oranges, sunflower, beans, maize, and vegetables).
-- **24/7 In-Hive IoT + Bee Health AI:** We monitor colonies with **21 live IoT units in Makueni** deployed since June 2026 (**20 Apisense VitalSensors** under the June 2026 Global Field Partner agreement + **1 BeeYield PLIP** cellular station paired with **2 Intelligent Hives** load-cell weight scales), **BeeVision / BeeHealthAI v2.0** + **FrameSense 4.9 mm** brood scoring calibrated for *Apis mellifera scutellata*, **BeeSound Edge Acoustics v4.1**, and **Ceba AI** (English, Kiswahili & Finnish on web; English & Kiswahili on WhatsApp). AI tools serve as Tier 1 screening aids complementing Tier 2 COLOSS BEEBOOK physical diagnostics (such as 300-bee mite washes).
-- **HoneyTrace QR Raw Kenyan Honey:** Every jar is cold-extracted below **35 °C**, **100% synthetic-miticide-free (organic IPM only)**, tested to **<18% moisture** (**16.8%** 2026 avg; compliant with Codex CXS 12-1981 & KEBS **KS EAS 36:2020** ≤20.0%), under our **50/50 Ethical Harvest Rule** (*"the bees always eat first"*), with **843.0 kg** traced across **423 verified batches** (2020-2026) at [https://www.beeyield.com/traceability](https://www.beeyield.com/traceability) (short QR alias `/verify`).
-- **Project Panda Miti:** **2,500+ native bee-forage trees planted** toward a **45,000-tree** goal in Makueni County, sequestering approximately **3.0 tonnes CO2/year**.
+- [BeeYield Home](https://www.beeyield.com/index.md) ([HTML](https://www.beeyield.com/))
+- [Commercial Orchard Beehive Rental](https://www.beeyield.com/pollination-services.md) ([HTML](https://www.beeyield.com/pollination-services))
+- [Frames-Per-Acre Precision Pollination](https://www.beeyield.com/precision-pollination.md) ([HTML](https://www.beeyield.com/precision-pollination))
+- [In-Land Pollination Platform (PLIP)](https://www.beeyield.com/in-land-pollination.md) ([HTML](https://www.beeyield.com/in-land-pollination))
+- [Partners & Solutions](https://www.beeyield.com/partners.md) ([HTML](https://www.beeyield.com/partners))
+- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate.md) ([HTML](https://www.beeyield.com/crops-we-pollinate))
+- [Request Pollination](https://www.beeyield.com/pollination-request.md) ([HTML](https://www.beeyield.com/pollination-request))
+- [Traceable Raw Honey](https://www.beeyield.com/honey.md) ([HTML](https://www.beeyield.com/honey))
+- [Online Honey Shop](https://www.beeyield.com/shop.md) ([HTML](https://www.beeyield.com/shop))
+- [HoneyTrace QR Verification](https://www.beeyield.com/traceability.md) ([HTML](https://www.beeyield.com/traceability))
+- [Field Agronomy & Pollination Blog](https://www.beeyield.com/blogs.md) ([HTML](https://www.beeyield.com/blogs))
+- [Technology & AI Stack](https://www.beeyield.com/technology.md) ([HTML](https://www.beeyield.com/technology))
+- [Ceba AI on WhatsApp](https://www.beeyield.com/whatsapp.md) ([HTML](https://www.beeyield.com/whatsapp))
+- [Bee Diseases & Pests](https://www.beeyield.com/diseases.md) ([HTML](https://www.beeyield.com/diseases))
+- [Media & Field Dispatches](https://www.beeyield.com/media.md) ([HTML](https://www.beeyield.com/media))
+- [About BeeYield & Our Story](https://www.beeyield.com/about.md) ([HTML](https://www.beeyield.com/about))
+- [Team & Leadership](https://www.beeyield.com/team.md) ([HTML](https://www.beeyield.com/team))
+- [Impact Report (2020-2026)](https://www.beeyield.com/impact.md) ([HTML](https://www.beeyield.com/impact))
+- [ESG & UN SDGs](https://www.beeyield.com/esg.md) ([HTML](https://www.beeyield.com/esg))
+- [Project Panda Miti](https://www.beeyield.com/panda-miti.md) ([HTML](https://www.beeyield.com/panda-miti))
+- [Careers](https://www.beeyield.com/careers.md) ([HTML](https://www.beeyield.com/careers))
+- [Contact Us](https://www.beeyield.com/contact.md) ([HTML](https://www.beeyield.com/contact))
+- [Privacy Policy](https://www.beeyield.com/privacy.md) ([HTML](https://www.beeyield.com/privacy))
+- [Terms of Service](https://www.beeyield.com/terms.md) ([HTML](https://www.beeyield.com/terms))
 
-## Core Services & 4 Programmatic SEO (pSEO) Hub Verticals
+## County Pollination Guides (10 Markdown Mirrors)
 
-- [BeeYield Home](https://www.beeyield.com/): Your partner in pollination overview across precision pollination, connected hives & Ceba AI, HoneyTrace raw honey, and Project Panda Miti.
-- [Commercial Orchard Beehive Rental](https://www.beeyield.com/pollination-services): Managed beehive rental contracts in Kenya, 105+ contracted acres, farmer testimonials, 12-hour spray guard, and mid-bloom colony swaps.
-- [Frames-Per-Acre Precision Pollination & County Guides](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, 24/7 Apisense in-hive sensor methodology, plus Kenyan county pollination hubs (`/pollination/:county`):
-  - County Guides: [Makueni](https://www.beeyield.com/pollination/makueni) | [Machakos](https://www.beeyield.com/pollination/machakos) | [Kiambu](https://www.beeyield.com/pollination/kiambu) | [Murang'a](https://www.beeyield.com/pollination/muranga) | [Meru](https://www.beeyield.com/pollination/meru) | [Kirinyaga](https://www.beeyield.com/pollination/kirinyaga) | [Nakuru](https://www.beeyield.com/pollination/nakuru) | [Embu](https://www.beeyield.com/pollination/embu) | [Kajiado](https://www.beeyield.com/pollination/kajiado) | [Kilifi](https://www.beeyield.com/pollination/kilifi)
-- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Exact frames-per-acre and hives-per-acre guides (`/crops/:slug`) for Kenyan commercial growers:
-  - Crop Guides: [Mangoes](https://www.beeyield.com/crops/mangoes) | [Avocados](https://www.beeyield.com/crops/avocados) | [Citrus](https://www.beeyield.com/crops/citrus) | [Sunflower](https://www.beeyield.com/crops/sunflower) | [Beans](https://www.beeyield.com/crops/beans) | [Tomatoes](https://www.beeyield.com/crops/tomatoes) | [Onions](https://www.beeyield.com/crops/onions) | [Sisal](https://www.beeyield.com/crops/sisal) | [Maize](https://www.beeyield.com/crops/maize) | [Vegetables](https://www.beeyield.com/crops/vegetables)
-- [Technology & AI Stack](https://www.beeyield.com/technology): Apisense VitalSensors, Pollination & Land Intelligence Platform (PLIP) with Intelligent Hives load-cell scales, BeeVision / BeeHealthAI v2.0 & FrameSense 4.9 mm Image AI, BeeSound Edge Acoustics v4.1, Ceba AI, and HoneyTrace QR.
-- [Ceba AI on WhatsApp](https://www.beeyield.com/whatsapp): Apiary copilot in English & Kiswahili with voice-to-log checklists, spray guard alerts, and comb/audio screening.
-- [In-Land Pollination Platform (PLIP)](https://www.beeyield.com/in-land-pollination): Field-level colony placement, flight coverage maps, and weather-adjusted bloom tracking.
-- [Partners & Solutions](https://www.beeyield.com/partners): How BeeYield works with Apisense (Poland), Intelligent Hives (Poland), and Kenyan farmers.
-- [Request Pollination](https://www.beeyield.com/pollination-request): Book hives and request a tailored frames-per-acre pollination plan for your farm.
+- [Makueni County](https://www.beeyield.com/pollination/makueni.md) ([HTML](https://www.beeyield.com/pollination/makueni))
+- [Machakos County](https://www.beeyield.com/pollination/machakos.md) ([HTML](https://www.beeyield.com/pollination/machakos))
+- [Kiambu County](https://www.beeyield.com/pollination/kiambu.md) ([HTML](https://www.beeyield.com/pollination/kiambu))
+- [Murang'a County](https://www.beeyield.com/pollination/muranga.md) ([HTML](https://www.beeyield.com/pollination/muranga))
+- [Meru County](https://www.beeyield.com/pollination/meru.md) ([HTML](https://www.beeyield.com/pollination/meru))
+- [Kirinyaga County](https://www.beeyield.com/pollination/kirinyaga.md) ([HTML](https://www.beeyield.com/pollination/kirinyaga))
+- [Nakuru County](https://www.beeyield.com/pollination/nakuru.md) ([HTML](https://www.beeyield.com/pollination/nakuru))
+- [Embu County](https://www.beeyield.com/pollination/embu.md) ([HTML](https://www.beeyield.com/pollination/embu))
+- [Kajiado County](https://www.beeyield.com/pollination/kajiado.md) ([HTML](https://www.beeyield.com/pollination/kajiado))
+- [Kilifi County](https://www.beeyield.com/pollination/kilifi.md) ([HTML](https://www.beeyield.com/pollination/kilifi))
 
-## Honey, Floral Origins & Traceability
+## Crop Guides (10 Markdown Mirrors)
 
-- [Traceable Raw Honey & Floral Guides](https://www.beeyield.com/honey): Pure single-origin Kenyan raw honey and floral provenance hubs (`/honey/:floral`) across **843.0 kg** and **423 verified batches**:
-  - Floral Honey Guides: [Acacia](https://www.beeyield.com/honey/acacia) | [Forest Multifloral](https://www.beeyield.com/honey/forest-multifloral) | [Wildflower](https://www.beeyield.com/honey/wildflower) | [Tropical Blossom Honey](https://www.beeyield.com/honey/mango-citrus-blossom)
-- [Verify Any Honey Batch (HoneyTrace)](https://www.beeyield.com/traceability): Scan a QR code or enter a batch code to see origin, floral source, harvest date, moisture (<18%, 16.8% 2026 avg), and cold-extraction (<35 °C) proof. Short QR alias: `/verify`.
-- [Online Shop](https://www.beeyield.com/shop): Order traceable Kenyan raw honey (KES 1,000/kg benchmark: 250g KES 250, 500g KES 500, 1kg KES 1,000) online.
+- [Mangoes](https://www.beeyield.com/crops/mangoes.md) ([HTML](https://www.beeyield.com/crops/mangoes))
+- [Avocados](https://www.beeyield.com/crops/avocados.md) ([HTML](https://www.beeyield.com/crops/avocados))
+- [Citrus & Oranges](https://www.beeyield.com/crops/citrus.md) ([HTML](https://www.beeyield.com/crops/citrus))
+- [Sunflower](https://www.beeyield.com/crops/sunflower.md) ([HTML](https://www.beeyield.com/crops/sunflower))
+- [Maize](https://www.beeyield.com/crops/maize.md) ([HTML](https://www.beeyield.com/crops/maize))
+- [Beans](https://www.beeyield.com/crops/beans.md) ([HTML](https://www.beeyield.com/crops/beans))
+- [Tomatoes](https://www.beeyield.com/crops/tomatoes.md) ([HTML](https://www.beeyield.com/crops/tomatoes))
+- [Onions](https://www.beeyield.com/crops/onions.md) ([HTML](https://www.beeyield.com/crops/onions))
+- [Sisal](https://www.beeyield.com/crops/sisal.md) ([HTML](https://www.beeyield.com/crops/sisal))
+- [Vegetables](https://www.beeyield.com/crops/vegetables.md) ([HTML](https://www.beeyield.com/crops/vegetables))
 
-## Bee Health, Research & Field Guides
+## Disease Guides (15 Markdown Mirrors)
 
-- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Plain-English identification, COLOSS BEEBOOK testing thresholds, and organic IPM management across 15 East African disease and pest diagnostic guides (`/diseases/:slug`).
-  - Diagnostic Guides (15): [Varroa Destructor](https://www.beeyield.com/diseases/varroa-destructor) | [American Foulbrood](https://www.beeyield.com/diseases/american-foulbrood) | [European Foulbrood](https://www.beeyield.com/diseases/european-foulbrood) | [Chalkbrood](https://www.beeyield.com/diseases/chalkbrood) | [Stonebrood](https://www.beeyield.com/diseases/stonebrood) | [Nosema Ceranae](https://www.beeyield.com/diseases/nosema-ceranae) | [Small Hive Beetle](https://www.beeyield.com/diseases/small-hive-beetle) | [Wax Moth](https://www.beeyield.com/diseases/wax-moth) | [Deformed Wing Virus](https://www.beeyield.com/diseases/deformed-wing-virus) | [Sacbrood Virus](https://www.beeyield.com/diseases/sacbrood-virus) | [African Honey Badger](https://www.beeyield.com/diseases/african-honey-badger) | [Tracheal Mite](https://www.beeyield.com/diseases/tracheal-mite) | [Chronic Bee Paralysis](https://www.beeyield.com/diseases/chronic-bee-paralysis) | [Acute Colony Starvation](https://www.beeyield.com/diseases/starvation-acute) | [Neonicotinoid Toxicity](https://www.beeyield.com/diseases/neonicotinoid-toxicity)
-- [Field Agronomy & Pollination Blog](https://www.beeyield.com/blogs): Research-backed articles on precision pollination, African honey production, hive temperature, bee health AI, and honey traceability.
-- [Media & Field Dispatches](https://www.beeyield.com/media): Kibwezi and Makueni field photography, videos, and press coverage.
+- [Varroa Destructor](https://www.beeyield.com/diseases/varroa-destructor.md) ([HTML](https://www.beeyield.com/diseases/varroa-destructor))
+- [American Foulbrood (AFB)](https://www.beeyield.com/diseases/american-foulbrood.md) ([HTML](https://www.beeyield.com/diseases/american-foulbrood))
+- [European Foulbrood (EFB)](https://www.beeyield.com/diseases/european-foulbrood.md) ([HTML](https://www.beeyield.com/diseases/european-foulbrood))
+- [Chalkbrood](https://www.beeyield.com/diseases/chalkbrood.md) ([HTML](https://www.beeyield.com/diseases/chalkbrood))
+- [Stonebrood](https://www.beeyield.com/diseases/stonebrood.md) ([HTML](https://www.beeyield.com/diseases/stonebrood))
+- [Nosema ceranae](https://www.beeyield.com/diseases/nosema-ceranae.md) ([HTML](https://www.beeyield.com/diseases/nosema-ceranae))
+- [Small Hive Beetle (SHB)](https://www.beeyield.com/diseases/small-hive-beetle.md) ([HTML](https://www.beeyield.com/diseases/small-hive-beetle))
+- [Greater Wax Moth](https://www.beeyield.com/diseases/wax-moth.md) ([HTML](https://www.beeyield.com/diseases/wax-moth))
+- [Deformed Wing Virus (DWV)](https://www.beeyield.com/diseases/deformed-wing-virus.md) ([HTML](https://www.beeyield.com/diseases/deformed-wing-virus))
+- [Sacbrood Virus (SBV)](https://www.beeyield.com/diseases/sacbrood-virus.md) ([HTML](https://www.beeyield.com/diseases/sacbrood-virus))
+- [African Honey Badger](https://www.beeyield.com/diseases/african-honey-badger.md) ([HTML](https://www.beeyield.com/diseases/african-honey-badger))
+- [Tracheal Mite (Acarapis woodi)](https://www.beeyield.com/diseases/tracheal-mite.md) ([HTML](https://www.beeyield.com/diseases/tracheal-mite))
+- [Chronic Bee Paralysis Virus (CBPV)](https://www.beeyield.com/diseases/chronic-bee-paralysis.md) ([HTML](https://www.beeyield.com/diseases/chronic-bee-paralysis))
+- [Acute Colony Starvation](https://www.beeyield.com/diseases/starvation-acute.md) ([HTML](https://www.beeyield.com/diseases/starvation-acute))
+- [Neonicotinoid Toxicity (Subclinical)](https://www.beeyield.com/diseases/neonicotinoid-toxicity.md) ([HTML](https://www.beeyield.com/diseases/neonicotinoid-toxicity))
 
-## Company, Impact & Conservation
+## Floral Honey Guides (4 Markdown Mirrors)
 
-- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 140+ active hives and 21 live IoT units.
-- [Team](https://www.beeyield.com/team): Meet co-founders Timothy Nduva (Chief AI Officer & CEO), Carole Mumbe (COO), Agatha Ndinda (CTO), and our apiculture and engineering team.
-- [Impact Report (2020-2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests (843.0 kg / 423 batches), 105+ pollinated acres, colony survival, and farmer livelihoods.
-- [ESG & UN SDGs](https://www.beeyield.com/esg): Environmental, social, and governance practices across 8 UN Sustainable Development Goals.
-- [Project Panda Miti](https://www.beeyield.com/panda-miti): Planting 45,000 indigenous and drought-adapted dryland bee-forage trees (2,500+ planted, ~3.0 tonnes CO2/year) in Makueni County.
-- [Careers](https://www.beeyield.com/careers) | [Contact Us](https://www.beeyield.com/contact) | [Privacy](https://www.beeyield.com/privacy) | [Terms](https://www.beeyield.com/terms)
+- [Kenyan Acacia Honey](https://www.beeyield.com/honey/acacia.md) ([HTML](https://www.beeyield.com/honey/acacia))
+- [Kenyan Forest Multifloral Honey](https://www.beeyield.com/honey/forest-multifloral.md) ([HTML](https://www.beeyield.com/honey/forest-multifloral))
+- [Kenyan Wildflower Honey](https://www.beeyield.com/honey/wildflower.md) ([HTML](https://www.beeyield.com/honey/wildflower))
+- [Kibwezi Tropical Blossom Honey](https://www.beeyield.com/honey/mango-citrus-blossom.md) ([HTML](https://www.beeyield.com/honey/mango-citrus-blossom))
+
+## Research Blog Articles (41 Markdown Mirrors)
+
+- [What Is Precision Pollination and Why Does It Matter in 2026?](https://www.beeyield.com/blogs/what-is-precision-pollination-why-it-matters-2026.md) (2026-12-22)
+- [How Precision Pollination Boosts Farm Yields](https://www.beeyield.com/blogs/how-precision-pollination-boosts-farm-yields.md) (2026-12-21)
+- [Precision Pollination Services in Kenya: Verified Colonies vs. Blind Hive Rentals](https://www.beeyield.com/blogs/precision-pollination-services-kenya-verified-colonies-guide.md) (2026-12-20)
+- [Kenya Crop Pollination Calendar: Timing Hives for Mango, Avocado, Macadamia & Sunflower](https://www.beeyield.com/blogs/kenya-crop-pollination-calendar-mango-avocado-macadamia-sunflower.md) (2026-12-19)
+- [The Science Behind Traceable Honey: How QR Batch Verification Proves Raw Purity](https://www.beeyield.com/blogs/the-science-behind-traceable-honey.md) (2026-12-21)
+- [Traceable Honey Benefits: Why Verified Origin Protects Your Health, Bees & Farmers](https://www.beeyield.com/blogs/traceable-honey-benefits-health-pollinators-farmers.md) (2026-12-20)
+- [How to Spot Fake vs. Pure Traceable Honey: Lab Standards, Moisture Tests & QR Proof](https://www.beeyield.com/blogs/how-to-spot-fake-vs-pure-traceable-honey.md) (2026-12-19)
+- [Top IoT Applications in Modern Beekeeping: Sensors, Weight Scales & Acoustics](https://www.beeyield.com/blogs/top-iot-applications-in-modern-beekeeping.md) (2026-12-21)
+- [How Smart Hive Telemetry Prevents Swarming, Robbing & Absconding in Tropical Apiaries](https://www.beeyield.com/blogs/smart-hive-telemetry-preventing-swarming-robbing-absconding-east-africa.md) (2026-12-20)
+- [Building an Off-Grid IoT Apiary: Solar LTE Gateways, Offline Buffering & Multi-Sensor Fusion](https://www.beeyield.com/blogs/off-grid-iot-apiary-architecture-solar-lte-multi-sensor-fusion.md) (2026-12-19)
+- [Understanding Bee Diseases and Prevention: Field Guide to Organic IPM & Early Detection](https://www.beeyield.com/blogs/understanding-bee-diseases-and-prevention.md) (2026-12-21)
+- [Bee Disease Monitoring AI: How Computer Vision, Bioacoustics & VOC Sensors Catch Stress Early](https://www.beeyield.com/blogs/bee-disease-monitoring-ai-computer-vision-bioacoustics-voc-sensors.md) (2026-12-20)
+- [From Frame Photo to Field Action: How Multimodal AI & WhatsApp Copilots Cut Colony Losses](https://www.beeyield.com/blogs/multimodal-ai-whatsapp-copilots-reducing-kenya-colony-losses.md) (2026-12-19)
+- [Why Kenyan Honey is the Best Choice: Dryland Acacia Nectar, Biodiversity & Verified Purity](https://www.beeyield.com/blogs/why-kenyan-honey-is-the-best-choice.md) (2026-12-21)
+- [Kenyan Honey Traceability Standards: Meeting KEBS KS EAS 36:2020 & Codex Rules with QR Ledgers](https://www.beeyield.com/blogs/kenyan-honey-traceability-standards-kebs-codex-qr-ledgers.md) (2026-12-20)
+- [From Kibwezi Hive to Global Table: Inside BeeYield's 50/50 Ethical Harvest & HoneyTrace QR System](https://www.beeyield.com/blogs/from-kibwezi-hive-to-global-table-honeytrace-qr-ethical-harvest.md) (2026-12-19)
+- [Farm Yield Improvement Strategies for Kenyan Growers: Why Precision Pollination Is the Missing Input](https://www.beeyield.com/blogs/farm-yield-improvement-strategies-kenya-precision-pollination.md) (2026-12-21)
+- [Pairing Drip Irrigation, Bloom Phenology & Precision Pollination to Maximize Orchard Fruit Set](https://www.beeyield.com/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination.md) (2026-12-20)
+- [Climate-Smart Farm Yield Strategies: Native Forage Trees, Microclimate Cooling & Pollinator Corridors](https://www.beeyield.com/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling.md) (2026-12-19)
+- [BeeYield Explained Simply: Precision Pollination, Bee Health AI & Traceable Honey](https://www.beeyield.com/blogs/beeyield-problem-solution-technology-guide-2026.md) (2026-12-14)
+- [Pollinator Sensors & NDVI for Fruit Crop Yields](https://www.beeyield.com/blogs/connecting-pollinator-activity-to-fruit-crop-performance-ndvi-ai.md) (2026-12-08)
+- [Precision Pollination Improves Fruit Crop Yields](https://www.beeyield.com/blogs/precision-pollination-improves-fruit-crops-bioacoustics-yield-quality.md) (2026-12-08)
+- [From Drip Irrigation to Precision Pollination: Yield ROI](https://www.beeyield.com/blogs/from-drip-irrigation-to-precision-pollination-future-of-crop-yields.md) (2026-12-08)
+- [Precision Pollination Technology: 6 Facts for 2026](https://www.beeyield.com/blogs/precision-pollination-technology-6-facts-changing-agriculture-2026.md) (2026-12-08)
+- [How Precision Pollination Increases Crop Yields](https://www.beeyield.com/blogs/how-precision-pollination-increases-crop-yields-data-driven-agriculture.md) (2026-12-08)
+- [Africa’s 90% Honey Paradox: How Precision Apiculture, Forage Corridors, and Traceable Value Chains Close the Gap](https://www.beeyield.com/blogs/africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains.md) (2026-12-07)
+- [BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026](https://www.beeyield.com/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field.md) (2026-06-12)
+- [What Is BeeYield?](https://www.beeyield.com/blogs/what-is-beeyield.md) (2026-11-30)
+- [What Hive Temperature Tells You About a Honey Bee Colony](https://www.beeyield.com/blogs/what-hive-temperature-tells-you-about-a-honey-bee-colony.md) (2026-11-30)
+- [Honey Traceability: Building Trust from Hive to Home](https://www.beeyield.com/blogs/honey-traceability-building-trust-from-hive-to-home.md) (2026-10-07)
+- [From Flowers to Fruit: Maximizing Berry Yields with BeeYield™](https://www.beeyield.com/blogs/from-flowers-to-fruit-maximizing-berry-yields-with-beeyield.md) (2026-09-17)
+- [The Importance of Pollination in Kenyan Agriculture: Why Precision Protection Matters](https://www.beeyield.com/blogs/importance-of-pollination-in-kenyan-agriculture.md) (2026-09-15)
+- [Enhancing Yield Quality and Quantity: Bridging the 44-Million-Ton Global Fruit Deficit](https://www.beeyield.com/blogs/enhancing-yield-quality-and-quantity.md) (2026-08-18)
+- [Why 10-Frame Hives Mean Better Pollination for Your Crops](https://www.beeyield.com/blogs/why-10-frame-hives-mean-better-pollination.md) (2026-08-04)
+- [Varroa Treatment Timeline: When Beekeepers Treat, What Delays Cost, and How Apisense IoT Detects Infestations Early](https://www.beeyield.com/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost.md) (2026-08-21)
+- [Varroa Treatment Guide: Methods, Timing, and Integrated Pest Management (IPM)](https://www.beeyield.com/blogs/varroa-treatment-guide-methods-timing-and-best-practices.md) (2026-08-14)
+- [The Future of African Agricultural Production Depends on Pollination Infrastructure](https://www.beeyield.com/blogs/future-of-african-production-depends-on-pollination-infrastructure.md) (2026-07-29)
+- [Best Practices Before, During, and After Bloom: Lessons from Mango & Citrus Orchards](https://www.beeyield.com/blogs/best-practices-before-during-and-after-bloom.md) (2026-06-12)
+- [Hive Quality Over Quantity is the Future of Pollination: Lessons from Mango Orchards](https://www.beeyield.com/blogs/hive-quality-over-quantity-future-of-pollination-lessons-from-mango-orchards.md) (2026-05-19)
+- [How Bees Help Mango Trees Produce Fruit: The Science of Blossom Anthesis](https://www.beeyield.com/blogs/how-bees-help-mango-trees-produce-fruit.md) (2026-07-23)
+- [Mango Tree Pollination Guide: From Blooms to Pollinated Flowers](https://www.beeyield.com/blogs/mango-tree-pollination-blooms-to-fruit.md) (2026-06-30)
 
 ## Machine-Readable Resources
 

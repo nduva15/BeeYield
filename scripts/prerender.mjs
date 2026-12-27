@@ -369,7 +369,7 @@ async function main() {
                 );
                 // Clean runtime-only bloat before capturing the static SEO snapshot.
                 // Safe because React mounts with createRoot() (full replace) rather than hydrateRoot().
-                const { rawHtml, seoReady, h1Count, canonicalHref } = await page.evaluate(() => {
+                const { rawHtml, seoReady, h1Count, canonicalHref } = await page.evaluate((currentRoute) => {
                     // 1. Remove runtime-injected library <style> blocks (e.g. Sonner's ~15KB toast CSS),
                     //    splash styles, and boot inline style (already in external index.css).
                     document.querySelectorAll('style').forEach((st) => {
@@ -446,13 +446,34 @@ async function main() {
                         sprite.innerHTML = `<defs>${defs.join('')}</defs>`;
                         document.body.prepend(sprite);
                     }
+                    // 5. Ensure <link rel="alternate" type="text/markdown"> points to this route's exact .md twin.
+                    const canonicalValue = document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
+                    let mdPath = currentRoute;
+                    try {
+                        if (canonicalValue.startsWith('https://www.beeyield.com')) {
+                            mdPath = new URL(canonicalValue).pathname;
+                        }
+                    } catch {
+                        // keep currentRoute fallback
+                    }
+                    const trimmedMdPath = mdPath === '/' ? '' : mdPath.replace(/\/+$/, '');
+                    const mdHref = `https://www.beeyield.com${trimmedMdPath ? `${trimmedMdPath}.md` : '/index.md'}`;
+                    let mdLink = document.head.querySelector('link[rel="alternate"][type="text/markdown"]');
+                    if (!mdLink) {
+                        mdLink = document.createElement('link');
+                        mdLink.setAttribute('rel', 'alternate');
+                        mdLink.setAttribute('type', 'text/markdown');
+                        document.head.appendChild(mdLink);
+                    }
+                    mdLink.setAttribute('href', mdHref);
+
                     return {
                         rawHtml: '<!DOCTYPE html>' + document.documentElement.outerHTML,
                         seoReady: document.documentElement.getAttribute('data-seo-ready'),
                         h1Count: document.querySelectorAll('h1').length,
-                        canonicalHref: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+                        canonicalHref: canonicalValue,
                     };
-                });
+                }, route);
 
                 if (seoReady !== '1' || h1Count < 1 || !canonicalHref.startsWith('https://www.beeyield.com')) {
                     throw new Error(
