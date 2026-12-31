@@ -815,10 +815,13 @@ async def _handle_guest_whatsapp_turn(
         )
         chunks = format_for_whatsapp(raw_reply)
         formatted = "\n\n".join(chunks) if chunks else raw_reply
+        claim_url = f"https://www.beeyield.com/beeyield-login?mode=register&phone={quote(phone, safe='')}&source=wa_guest"
+        if merged_guest.get("county_or_location"):
+            claim_url += f"&county={quote(str(merged_guest['county_or_location']), safe='')}"
         sync_tip = (
-            "\n\n_Tip: Sign in or sign up at beeyield.com/beeyield-login to link your hives & daily 7am briefings in your BeeYield Dashboard_"
+            f"\n\n_Save your hives & 7:00 AM EAT daily briefings free: {claim_url}_"
             if lang != "sw"
-            else "\n\n_Kidokezo: Ingia au jisajili kupitia beeyield.com/beeyield-login kuunganisha mizinga yako na ripoti za saa 1 asubuhi kwenye BeeYield Dashboard_"
+            else f"\n\n_Hifadhi mizinga yako na ripoti za saa 1 asubuhi bure: {claim_url}_"
         )
         reply_text = f"{formatted}{sync_tip}"
         await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
@@ -6442,11 +6445,14 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             )
 
         client_ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "anon").split(",")[0].strip()
-        if not check_rate_limit(f"wa_pub_start:{client_ip}:{phone}", max_requests=5, window_seconds=900):
-            return JSONResponse(status_code=429, content={"error": "Too many requests. Please wait a few minutes."}, headers=cors)
+        if not check_rate_limit(f"wa_pub_start_ip:{client_ip}", max_requests=3, window_seconds=3600):
+            return JSONResponse(status_code=429, content={"error": "Too many requests from this connection. Please try again in an hour."}, headers=cors)
+        if not check_rate_limit(f"wa_pub_start_phone:{phone}", max_requests=2, window_seconds=86400):
+            return JSONResponse(status_code=429, content={"error": "We already sent a WhatsApp starter to this number today. Open WhatsApp or tap the direct chat button."}, headers=cors)
 
         name = str(body.get("name") or "").strip()[:60] or None
         county = str(body.get("county") or body.get("location") or "").strip()[:80] or None
+        sandbox_summary = str(body.get("sandbox_summary") or "").strip()[:400] or None
         lang = str(body.get("language") or "auto").strip().lower()
         if lang not in _VALID_LANGUAGES:
             lang = "auto"
@@ -6464,6 +6470,9 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             },
         )
         welcome_text = _build_poke_guest_welcome(lang=resolved_lang, name=name, county=county)
+        if sandbox_summary:
+            prefix = "Your BeeYield Web Sandbox Result:" if resolved_lang != "sw" else "Matokeo ya Jaribio lako la BeeYield:"
+            welcome_text = f"{welcome_text}\n\n*{prefix}*\n{sandbox_summary}"
         delivery = await send_whatsapp_text(phone, welcome_text)
         info = _get_bot_whatsapp_info(prefilled_text="Hi CEBA, connect my apiary")
         return JSONResponse(
@@ -7381,7 +7390,37 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
             ctx = await _load_user_whatsapp_context(uid)
             lang = _resolve_lang(str(row.get("preferred_language") or "auto"), "")
             briefing = _build_user_daily_briefing_text(ctx, language=lang, category="daily_briefing")
-            delivery = await send_whatsapp_text(str(phone), briefing)
+
+            window_info = (
+                _media_pipe.is_within_whatsapp_24h_window(row.get("last_inbound_at"), now_utc)
+                if _media_pipe is not None and hasattr(_media_pipe, "is_within_whatsapp_24h_window")
+                else {"open": False}
+            )
+            window_open = bool(window_info.get("open"))
+            used_template = False
+
+            if window_open:
+                delivery = await send_whatsapp_text(str(phone), briefing)
+            else:
+                hives_list = ctx.get("hives") if isinstance(ctx.get("hives"), list) else []
+                alerts_list = ctx.get("anomalies") if isinstance(ctx.get("anomalies"), list) else []
+                wx_map = ctx.get("weatherByApiary") if isinstance(ctx.get("weatherByApiary"), dict) else {}
+                first_wx = next((v for v in wx_map.values() if isinstance(v, dict)), {})
+                wx_summary = (
+                    f"{first_wx.get('outsideTemp')}°C, {str(first_wx.get('flightViability') or 'good')} flight"
+                    if first_wx.get("outsideTemp") is not None
+                    else ("Check local forage window" if lang != "sw" else "Kagua hali ya hewa ya nyuki")
+                )
+                delivery = await send_whatsapp_template(
+                    str(phone),
+                    "daily_apiary_brief",
+                    language_code="sw" if lang == "sw" else "en",
+                    body_params=[today_str, str(len(hives_list)), str(len(alerts_list)), wx_summary],
+                )
+                used_template = True
+                if isinstance(delivery.get("body_preview"), str) and delivery["body_preview"].strip():
+                    briefing = delivery["body_preview"]
+
             await _upsert_user_settings(uid, {"last_outbound_at": now_utc.isoformat()})
             await _insert_whatsapp_message(
                 user_id=uid,
@@ -7392,7 +7431,12 @@ def register_whatsapp_ceba_routes(app: FastAPI) -> None:
                 provider=str(delivery.get("provider") or "dry_run"),
                 status=str(delivery.get("status") or "dry_run"),
                 provider_message_id=delivery.get("provider_message_id"),
-                metadata={"cron_briefing_date": today_str},
+                metadata={
+                    "cron_briefing_date": today_str,
+                    "used_template": used_template,
+                    "template_name": "daily_apiary_brief" if used_template else None,
+                    "window_24h_open": window_open,
+                },
             )
             if len(_MEM_SEEN_PROVIDER_MSG_IDS) >= _MEM_MAX_SEEN_IDS:
                 _MEM_SEEN_PROVIDER_MSG_IDS.clear()

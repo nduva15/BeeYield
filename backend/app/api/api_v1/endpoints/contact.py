@@ -162,13 +162,20 @@ async def request_pollination(
 
     db_data = request_in.model_dump(exclude_unset=True)
     db_data.setdefault('status', 'pending')
-    
+    if not db_data.get('preferred_start_date'):
+        db_data['preferred_start_date'] = db_data.get('bloom_window') or 'Flexible'
+    if not db_data.get('quote_reference'):
+        import os as _os
+        from datetime import datetime as _dt, timezone as _tz
+        db_data['quote_reference'] = f"BY-Q-{_dt.now(_tz.utc).year}-{_os.urandom(2).hex().upper()}"
+    ref_id = db_data['quote_reference']
+
     success = False
     try:
         result = await db_insert("pollination_requests", db_data, token=_public_form_db_token(token))
         if result.get("success"):
             success = True
-            print(f"[SUCCESS] Pollination request saved: {request_in.email}")
+            print(f"[SUCCESS] Pollination request saved: {request_in.email or request_in.phone} ({ref_id})")
     except Exception as e:
         print(f"[WARNING] DB Connection Failed (Pollination): {e}")
 
@@ -178,16 +185,37 @@ async def request_pollination(
             raise HTTPException(status_code=500, detail="Failed to save pollination request.")
 
     try:
+        team_body = (
+            f"Ref: {ref_id}\n"
+            f"Contact: {request_in.full_name} ({request_in.phone} | {request_in.email or 'no email'})\n"
+            f"Farm: {request_in.farm_name or 'N/A'} | Location: {request_in.farm_location}\n"
+            f"Crop: {request_in.crop_type} | Acres: {request_in.acres}\n"
+            f"Hives: {request_in.hives_requested or 'TBD'} | Target FPA: {request_in.target_fpa or 'TBD'}\n"
+            f"Bloom/Start: {db_data.get('preferred_start_date')} | Tier: {request_in.monitoring_tier or 'standard'}\n"
+            f"Pool Neighbours: {request_in.pool_neighbours}\n"
+            f"Notes: {request_in.additional_info or 'None'}"
+        )
         background_tasks.add_task(
             email.send_email,
-            "pollination@beeyield.com",
-            "New Pollination Request",
-            f"Farm: {request_in.farm_name}, Acres: {request_in.acres}, Crop: {request_in.crop_type}\nContact: {request_in.full_name} ({request_in.email})"
+            "info@beeyield.com",
+            f"New Pollination Request ({ref_id})",
+            team_body,
         )
+        if request_in.email:
+            background_tasks.add_task(
+                email.send_email,
+                str(request_in.email),
+                f"Your BeeYield Orchard Bloom Plan ({ref_id})",
+                f"Hi {request_in.full_name},\n\nWe received your pollination plan ({ref_id}) for {request_in.acres} acres of {request_in.crop_type} in {request_in.farm_location}. Our Kibwezi agronomy team will follow up within 24 hours.\n\nFast-track on WhatsApp: https://wa.me/254742004187\n\n— BeeYield Kibwezi Team",
+            )
     except Exception:
         pass
         
-    return {"status": "success", "message": "Thank you for your interest in our pollination services! We've received your request and will contact you shortly to discuss your needs."}
+    return {
+        "status": "success",
+        "reference_id": ref_id,
+        "message": "Thank you for your interest in our pollination services! We've received your request and will contact you shortly to discuss your needs.",
+    }
 
 @router.post("/message", response_model=dict)
 async def submit_contact_message(

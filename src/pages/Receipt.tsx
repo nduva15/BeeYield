@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,16 +13,18 @@ import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 const Receipt = () => {
     const { orderId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useAuth();
     const [order, setOrder] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [qrDataUrl, setQrDataUrl] = useState<string>('');
+    const guestToken = new URLSearchParams(location.search).get('token') || undefined;
 
     useEffect(() => {
         const fetchOrder = async () => {
             if (!orderId) return;
             try {
-                const data = await getOrder(orderId);
+                const data = await getOrder(orderId, guestToken);
                 if (data) {
                     setOrder(data);
                 } else {
@@ -37,15 +39,22 @@ const Receipt = () => {
         };
 
         fetchOrder();
-    }, [orderId]);
+    }, [orderId, guestToken]);
+
+    const assignedBatchCode =
+        order?.ref_batch_code
+        || order?.shipping_address?.ref_batch_code
+        || order?.items?.find((it: any) => it?.batch_code || it?.product?.batch_code)?.batch_code
+        || order?.items?.find((it: any) => it?.product?.batch_code)?.product?.batch_code
+        || 'BEE-2026-01-0420';
 
     useEffect(() => {
         if (!order) return;
-        const traceUrl = `${window.location.origin}/traceability`;
+        const traceUrl = `${window.location.origin}/traceability?code=${encodeURIComponent(assignedBatchCode)}`;
         QRCode.toDataURL(traceUrl, { width: 128, margin: 1 })
             .then((url) => setQrDataUrl(url))
             .catch(() => setQrDataUrl(''));
-    }, [order]);
+    }, [order, assignedBatchCode]);
 
     if (loading) {
         return (
@@ -90,12 +99,10 @@ const Receipt = () => {
             return sum + (Number.isFinite(lineTotal) ? lineTotal : 0);
         }, 0)
         : 0;
-    const subtotal = itemsSubtotal > 0 ? itemsSubtotal : Math.round(totalPaid / 1.16);
-    const discount = Number(order.discount_kes ?? order.discount ?? 0);
-    const shipping = Number(order.shipping_kes ?? order.delivery_cost ?? 0);
-    const vat = itemsSubtotal > 0
-        ? Math.max(0, Math.round(totalPaid - (subtotal - discount + shipping)))
-        : Math.max(0, totalPaid - subtotal);
+    const subtotal = itemsSubtotal > 0 ? itemsSubtotal : totalPaid;
+    const discount = Number(order.discount_kes ?? order.discount ?? order.shipping_address?.discount_kes ?? 0);
+    const shipping = Number(order.shipping_kes ?? order.delivery_cost ?? order.shipping_address?.shipping_kes ?? 0);
+    const includedVat = Math.round(totalPaid - (totalPaid / 1.16));
 
     return (
         <BeeYieldPageShell className="min-h-screen bg-[#F1F5F9] py-12 px-4 print:bg-[#FFF9F0] print:py-0 print:px-0 p-0 m-0">
@@ -253,29 +260,47 @@ const Receipt = () => {
                                     <span>Shipping</span>
                                     <span className="font-bold">{shipping > 0 ? formatCurrency(shipping) : 'Free'}</span>
                                 </div>
-                                <div className="flex justify-between items-center text-slate-600 font-medium">
+                                <div className="flex justify-between items-center text-slate-500 text-sm font-medium">
                                     <div className="flex items-center gap-1.5">
-                                        Tax / VAT <span className="text-xs bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">16%</span>
+                                        Includes 16% VAT
                                     </div>
-                                    <span className="font-bold">{formatCurrency(vat)}</span>
+                                    <span className="font-semibold">{formatCurrency(includedVat)}</span>
                                 </div>
                                 <div className="pt-6 border-t font-bold text-[#1A1A1A]">
                                     <div className="flex justify-between items-center text-2xl tracking-tighter">
                                         <span>Total Paid</span>
                                         <span className="text-primary">{formatCurrency(totalPaid)}</span>
                                     </div>
-                                    <p className="text-right text-xs text-slate-400 mt-2">Inclusive of all taxes</p>
+                                    <p className="text-right text-xs text-slate-400 mt-2">VAT-inclusive retail pricing</p>
                                 </div>
                             </div>
                         </div>
 
+                        {/* Guest Post-Purchase Account Claim & Reorder Strip */}
+                        {!user && (
+                            <div className="mt-10 rounded-2xl bg-emerald-50 border border-emerald-200 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
+                                <div>
+                                    <p className="text-sm font-bold text-emerald-950">Save your order history &amp; unlock 10% off your next jar</p>
+                                    <p className="text-xs text-emerald-800 mt-0.5">Create a free shop profile in one tap or reorder this verified Kibwezi harvest anytime with code <strong className="font-mono">BEE10</strong>.</p>
+                                </div>
+                                <div className="flex flex-wrap gap-2 shrink-0">
+                                    <Button asChild size="sm" className="rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold">
+                                        <Link to="/signup">Claim Account</Link>
+                                    </Button>
+                                    <Button asChild size="sm" variant="outline" className="rounded-full border-emerald-300 bg-white text-emerald-950 font-semibold">
+                                        <Link to={`/checkout?coupon=BEE10&ref_batch=${encodeURIComponent(assignedBatchCode)}`}>Reorder Honey</Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Traceability Seal */}
-                        <div className="mt-16 bg-[#1e293b] rounded-2xl p-8 text-white relative overflow-hidden group">
+                        <div className="mt-12 bg-[#1e293b] rounded-2xl p-8 text-white relative overflow-hidden group">
                             <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:scale-150 transition-transform duration-1000" />
 
                             <div className="flex flex-col md:flex-row items-center gap-8 relative z-10">
                                 <Link
-                                    to="/traceability"
+                                    to={`/traceability?code=${encodeURIComponent(assignedBatchCode)}`}
                                     aria-label="Open Hive-to-Jar Traceability"
                                     className="w-24 h-24 bg-[#F4D03F]/15 rounded-2xl flex items-center justify-center backdrop-blur-md border border-[#F4D03F]/40 hover:scale-105 transition-transform shrink-0"
                                 >
@@ -292,13 +317,13 @@ const Receipt = () => {
                                         Honey History Verification <ShieldCheck className="w-5 h-5 text-[#F4D03F]" />
                                     </h3>
                                     <p className="text-slate-300 text-sm leading-relaxed max-w-xl">
-                                        This order is linked to our Hive-to-Jar verification registry. Scan the QR code or use Transaction ID <span className="font-mono font-bold text-white">#{order.order_number}</span> to trace your batch from our Kibwezi apiaries.
+                                        This order is linked to HoneyTrace Batch <span className="font-mono font-bold text-[#F4D03F]">{assignedBatchCode}</span> (Order <span className="font-mono font-bold text-white">#{order.order_number}</span>). Scan the QR code to verify harvest origin, &lt;35 °C cold extraction, and moisture records.
                                     </p>
                                     <Link
-                                        to="/traceability"
+                                        to={`/traceability?code=${encodeURIComponent(assignedBatchCode)}`}
                                         className="text-[#F4D03F] font-bold inline-block mt-2 text-sm hover:underline"
                                     >
-                                        View Verified Journey →
+                                        Verify Batch {assignedBatchCode} →
                                     </Link>
                                 </div>
                             </div>

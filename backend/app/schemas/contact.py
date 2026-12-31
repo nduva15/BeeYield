@@ -28,14 +28,21 @@ class ContactSubmissionCreate(BaseModel):
 
 class PollinationRequestCreate(BaseModel):
     full_name: str
-    email: EmailStr
+    email: Optional[EmailStr] = None
     phone: str
-    farm_name: str
+    farm_name: Optional[str] = None
     farm_location: str
     crop_type: str
     acres: float
-    preferred_start_date: str # Date string
+    preferred_start_date: Optional[str] = None
     additional_info: Optional[str] = None
+    quote_reference: Optional[str] = None
+    county: Optional[str] = None
+    target_fpa: Optional[int] = None
+    hives_requested: Optional[str] = None
+    monitoring_tier: Optional[str] = "standard"
+    pool_neighbours: Optional[bool] = False
+    bloom_window: Optional[str] = None
 
 class NewsletterSubscriptionCreate(BaseModel):
     email: EmailStr

@@ -431,7 +431,7 @@ root.render(
                                                         <Route path="/auth/callback" element={<AuthCallback />} />
                                                         <Route path="/auth/verify-email" element={<VerifyEmail />} />
                                                         <Route path="/verify-email" element={<VerifyEmail />} />
-                                                        <Route path="/receipt/:orderId" element={<ProtectedRoute><Receipt /></ProtectedRoute>} />
+                                                        <Route path="/receipt/:orderId" element={<Receipt />} />
                                                         <Route path="/privacy" element={<Privacy />} />
                                                         <Route path="/terms" element={<Terms />} />
                                                         <Route path="*" element={<NotFound />} />

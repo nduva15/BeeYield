@@ -11,6 +11,7 @@ import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
 import { clearQueryCache } from '@/components/QueryClientProvider';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
+import { trackSignUp } from '@/lib/analytics';
 
 /**
  * Auth Callback Page
@@ -58,6 +59,11 @@ const AuthCallback = () => {
         } = ctx;
 
         if (user) {
+            if (isNewAccount) {
+                trackSignUp('google', storedBackend === 'beeyield' ? 'beeyield_dashboard' : storedBackend, {
+                    from_sandbox: typeof window !== 'undefined' && Boolean(window.sessionStorage?.getItem('beeyield_pending_sandbox_result')),
+                });
+            }
             if (isNewAccount && user.email) {
                 void notifySignupEmails({
                     email: user.email,
@@ -131,7 +137,7 @@ const AuthCallback = () => {
 
             if (
                 storedBackend === 'beeyield'
-                && (callbackState.intent === 'signup' || acceptedGoogleConsent)
+                && (callbackState.intent === 'signup' || acceptedGoogleConsent || isNewAccount)
                 && session?.access_token
             ) {
                 try {
@@ -386,11 +392,19 @@ const AuthCallback = () => {
                         if (storedBackend === 'beeyield' && callbackState.intent === 'login' && !isSoleAdminEmail(user.email)) {
                             const { data: profileAccessRow, error: profileAccessError } = await (activeClient as any)
                                 .from('profiles')
-                                .select('beeyield_access')
+                                .select('beeyield_access, role')
                                 .eq('id', user.id)
                                 .maybeSingle();
 
-                            if (profileAccessError || profileAccessRow?.beeyield_access !== true) {
+                            // Only block an EXISTING shop-only profile that lacks beeyield_access.
+                            // Brand-new Google users (profileAccessRow === null) auto-provision below!
+                            const isExistingShopOnlyAccount =
+                                !profileAccessError
+                                && Boolean(profileAccessRow)
+                                && profileAccessRow.beeyield_access !== true
+                                && user.user_metadata?.shop_active === true;
+
+                            if (isExistingShopOnlyAccount) {
                                 await activeClient.auth.signOut({ scope: 'local' }).catch(() => {});
                                 clearAuthRedirectState();
                                 toast.error('Shop account detected', {

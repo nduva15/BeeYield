@@ -87,7 +87,78 @@ const PAGE_FAQS: SEOFaqItem[] = [
   },
 ];
 
+import { useCart } from "@/contexts/CartContext";
+import { trackAddToCart, trackCtaClick } from "@/lib/analytics";
+import { toast } from "sonner";
+
+const QUICK_HONEY_PACKS = [
+  {
+    id: "kibwezi-raw-250g",
+    variantId: "250g",
+    name: "Kibwezi Raw Acacia Honey",
+    size: "250g",
+    price: 250,
+    badge: "Taster Jar",
+    note: "Cold-extracted <35 °C · VAT inclusive",
+  },
+  {
+    id: "kibwezi-raw-500g",
+    variantId: "500g",
+    name: "Kibwezi Raw Acacia Honey",
+    size: "500g",
+    price: 500,
+    badge: "Most Popular",
+    note: "QR-verified batch · VAT inclusive",
+  },
+  {
+    id: "kibwezi-raw-1kg",
+    variantId: "1kg",
+    name: "Kibwezi Raw Acacia Honey",
+    size: "1kg",
+    price: 1000,
+    badge: "Family Value",
+    note: "KES 1,000/kg · VAT inclusive",
+  },
+  {
+    id: "kibwezi-family-3kg",
+    variantId: "1kg",
+    name: "Family Reserve (3 × 1kg)",
+    size: "3 × 1kg",
+    price: 2750,
+    quantity: 1,
+    badge: "Save KES 250 · Free Delivery",
+    note: "Free nationwide delivery · VAT inclusive",
+  },
+];
+
 const HoneyLanding = () => {
+  const { addToCart, openCart } = useCart();
+
+  const handleQuickAddPack = (pack: (typeof QUICK_HONEY_PACKS)[number]) => {
+    addToCart({
+      productId: pack.id,
+      variantId: pack.variantId,
+      name: pack.name,
+      description: pack.note,
+      size: pack.size,
+      price: pack.price,
+      quantity: 1,
+      image: "/images/honey-jar-500g.jpg",
+      badge: pack.badge,
+      category: "honey",
+    });
+    trackAddToCart({
+      item_id: pack.id,
+      item_name: pack.name,
+      item_category: "honey",
+      item_variant: pack.size,
+      price: pack.price,
+      quantity: 1,
+    }, "KES");
+    trackCtaClick(`quick_add_${pack.size}`, "/checkout", "honey_landing_shelf");
+    toast.success(`Added ${pack.name} (${pack.size}) to cart`);
+    openCart();
+  };
   return (
     <BeeYieldPageShell className="bg-[#FFF9F0] text-neutral-900 selection:bg-beeyield-gold/30 overflow-x-clip p-0 md:p-0 -m-4 md:-m-6">
       <SEO
@@ -214,6 +285,57 @@ const HoneyLanding = () => {
                 </div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* Direct-to-Cart Verified Raw Honey Shelf (Placed BEFORE B2B Partner Section for Consumer Buyers) */}
+      <section className="py-10 sm:py-12 bg-white border-b border-amber-200/70">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                Direct From Kibwezi · Guest M-Pesa Express Checkout
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                Order Verified Raw Honey (VAT-Inclusive Pricing)
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-600 mt-1">
+                No account required · Free pickup in Nairobi, Mombasa &amp; Kisumu · Free delivery on orders KES 2,500+
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm" className="border-amber-300 shrink-0">
+              <Link to="/shop" onClick={() => trackCtaClick("view_full_shop", "/shop", "honey_landing_shelf")}>
+                View Full Shop <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {QUICK_HONEY_PACKS.map((pack) => (
+              <div
+                key={pack.id}
+                className="rounded-2xl border border-amber-200/80 bg-[#FAF9F5] p-5 flex flex-col justify-between gap-4 hover:border-beeyield-green/60 transition-colors"
+              >
+                <div className="space-y-2">
+                  <Badge className="bg-amber-100 text-amber-900 border border-amber-300/70 text-[11px] font-bold">
+                    {pack.badge}
+                  </Badge>
+                  <h3 className="font-bold text-base text-neutral-900">{pack.name}</h3>
+                  <p className="text-xs text-neutral-600">{pack.size} · {pack.note}</p>
+                  <p className="text-2xl font-extrabold text-beeyield-green">
+                    KES {pack.price.toLocaleString()}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => handleQuickAddPack(pack)}
+                  className="w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  Add to Cart
+                </Button>
+              </div>
+            ))}
           </div>
         </div>
       </section>

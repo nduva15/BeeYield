@@ -259,6 +259,24 @@ def contact_submission_payload(data):
     )
 
 
+def optional_email(data: Dict[str, Any], key: str = "email") -> Optional[str]:
+    raw = optional_string(data, key)
+    if not raw:
+        return None
+    if not EMAIL_RE.match(raw):
+        raise FormError(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            f"{key} must be a valid email address.",
+        )
+    return raw.lower()
+
+
+def _generate_quote_reference() -> str:
+    now = datetime.now(timezone.utc)
+    rand_hex = os.urandom(2).hex().upper()
+    return f"BY-Q-{now.year}-{rand_hex}"
+
+
 def pollination_payload(data):
     acres = number_or_none(data, "acres")
     if acres is None or acres <= 0:
@@ -266,20 +284,96 @@ def pollination_payload(data):
             HTTPStatus.UNPROCESSABLE_ENTITY,
             "acres must be a positive number.",
         )
+    quote_ref = optional_string(data, "quote_reference") or _generate_quote_reference()
+    bloom_window = optional_string(data, "bloom_window")
+    preferred_start = optional_string(data, "preferred_start_date") or bloom_window or "Flexible"
+    farm_location = optional_string(data, "farm_location") or optional_string(data, "county")
+    if not farm_location:
+        raise FormError(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            "farm_location is required.",
+        )
+
+    monitoring_tier = (optional_string(data, "monitoring_tier") or "standard").lower()
+    if monitoring_tier not in ("standard", "iot_verified", "iot"):
+        monitoring_tier = "standard"
+
+    pool_raw = data.get("pool_neighbours")
+    pool_neighbours = bool(pool_raw) if isinstance(pool_raw, bool) else str(pool_raw or "").strip().lower() in ("1", "true", "yes")
+
     return compact(
         {
             "full_name": require_string(data, "full_name"),
-            "email": require_email(data),
+            "email": optional_email(data, "email"),
             "phone": require_string(data, "phone"),
-            "farm_name": require_string(data, "farm_name"),
-            "farm_location": require_string(data, "farm_location"),
+            "farm_name": optional_string(data, "farm_name"),
+            "farm_location": farm_location,
             "crop_type": require_string(data, "crop_type"),
             "acres": acres,
-            "preferred_start_date": require_string(data, "preferred_start_date"),
+            "preferred_start_date": preferred_start,
             "additional_info": optional_string(data, "additional_info"),
+            "quote_reference": quote_ref,
+            "county": optional_string(data, "county"),
+            "target_fpa": int_or_none(data, "target_fpa"),
+            "hives_requested": optional_string(data, "hives_requested"),
+            "monitoring_tier": monitoring_tier,
+            "pool_neighbours": pool_neighbours,
+            "bloom_window": bloom_window,
             "status": "pending",
         }
     )
+
+
+_POLLINATION_EXTENDED_COLUMNS = (
+    "quote_reference",
+    "county",
+    "target_fpa",
+    "hives_requested",
+    "monitoring_tier",
+    "pool_neighbours",
+    "bloom_window",
+)
+
+
+def _build_pollination_grower_confirmation_html(payload: Dict[str, Any]) -> str:
+    ref_id = payload.get("quote_reference") or "BY-Q"
+    name = payload.get("full_name") or "Grower"
+    crop = payload.get("crop_type") or "your orchard"
+    acres = payload.get("acres") or ""
+    loc = payload.get("farm_location") or payload.get("county") or "Kenya"
+    hives = payload.get("hives_requested") or "Custom FPA grading"
+    fpa = payload.get("target_fpa")
+    start_date = payload.get("preferred_start_date") or payload.get("bloom_window") or "Flexible"
+    fpa_row = f"<li><strong>Target FPA:</strong> {fpa} frames/acre</li>" if fpa else ""
+    return f"""
+    <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #171717; max-width: 600px; margin: 0 auto; line-height: 1.6;">
+      <div style="border-top: 4px solid #1B9157; padding: 24px 0 12px;">
+        <h2 style="margin: 0 0 6px; color: #1B9157; font-size: 21px;">Your BeeYield Orchard Bloom Plan ({ref_id})</h2>
+        <p style="margin: 0; color: #525252; font-size: 13px;">Kibwezi Precision Pollination &bull; Custom Written Quote Request</p>
+      </div>
+      <p>Hi {name},</p>
+      <p>Thank you for requesting a precision pollination plan with BeeYield. Our Kibwezi agronomy team has received your orchard details and will follow up within 24 hours with your tailored written quote.</p>
+      <div style="background: #FAF9F5; border: 1px solid #E5E2DA; border-radius: 12px; padding: 16px 20px; margin: 18px 0;">
+        <p style="margin: 0 0 8px; font-weight: 700; color: #171717;">Plan Summary &mdash; Ref: {ref_id}</p>
+        <ul style="margin: 0; padding-left: 18px; color: #404040; font-size: 14px;">
+          <li><strong>Crop &amp; Scale:</strong> {crop} ({acres} acres)</li>
+          <li><strong>Location:</strong> {loc}</li>
+          <li><strong>Recommended Colonies:</strong> {hives}</li>
+          {fpa_row}
+          <li><strong>Bloom Window / Start:</strong> {start_date}</li>
+        </ul>
+      </div>
+      <p style="font-size: 14px; color: #404040;">
+        <strong>Pre-Delivery Spray Safety:</strong> Pause broad-spectrum insecticides 7&ndash;10 days before hive arrival and stage colonies at 10&ndash;20% open bloom. Every active deployment includes 12h &amp; 2h WhatsApp spray-guard alerts.
+      </p>
+      <p style="margin-top: 20px;">
+        <a href="https://wa.me/254742004187" style="display: inline-block; background: #25D366; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px; font-size: 14px;">Fast-Track on WhatsApp (+254 742 004 187)</a>
+      </p>
+      <p style="margin-top: 24px; font-size: 12px; color: #737373;">
+        BeeYield &bull; Kibwezi, Makueni County, Kenya &bull; +254 742 004 187 &bull; info@beeyield.com
+      </p>
+    </div>
+    """
 
 
 def impact_report_payload(data: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str], Optional[str], bool]:
@@ -630,33 +724,97 @@ async def _handle_fastapi_form(
     try:
         data = await _parse_json_request(request)
         payload = build_payload(data)
-        rows = await asyncio.to_thread(
-            supabase_write,
-            table,
-            payload,
-            on_conflict,
-            ignore_duplicates,
-        )
+        try:
+            rows = await asyncio.to_thread(
+                supabase_write,
+                table,
+                payload,
+                on_conflict,
+                ignore_duplicates,
+            )
+        except FormError as write_err:
+            # Backward-compatible retry if pollination_requests extended columns are not yet migrated
+            if table == "pollination_requests" and any(k in payload for k in _POLLINATION_EXTENDED_COLUMNS):
+                meta_bits = [
+                    f"{k}={payload[k]}"
+                    for k in _POLLINATION_EXTENDED_COLUMNS
+                    if payload.get(k) not in (None, "", False)
+                ]
+                fallback_payload = {k: v for k, v in payload.items() if k not in _POLLINATION_EXTENDED_COLUMNS}
+                if not fallback_payload.get("email"):
+                    phone_digits = "".join(ch for ch in str(fallback_payload.get("phone") or "") if ch.isdigit()) or "grower"
+                    fallback_payload["email"] = f"phone-{phone_digits}@lead.beeyield.com"
+                if not fallback_payload.get("farm_name"):
+                    fallback_payload["farm_name"] = f"{fallback_payload.get('full_name', 'Grower')} Farm"
+                existing_info = fallback_payload.get("additional_info") or ""
+                if meta_bits:
+                    meta_line = "[Plan Meta] " + " | ".join(meta_bits)
+                    fallback_payload["additional_info"] = f"{existing_info}\n{meta_line}".strip()
+                rows = await asyncio.to_thread(
+                    supabase_write,
+                    table,
+                    fallback_payload,
+                    on_conflict,
+                    ignore_duplicates,
+                )
+            else:
+                raise write_err
+
         message = success_message
         if on_conflict and isinstance(rows, list) and not rows:
             message = "You're already subscribed! Check your inbox for our latest updates."
 
         if notify_subject:
+            summary_keys = (
+                "quote_reference",
+                "name",
+                "full_name",
+                "email",
+                "phone",
+                "inquiry_type",
+                "topic",
+                "subject",
+                "farm_name",
+                "farm_location",
+                "county",
+                "crop_type",
+                "acres",
+                "target_fpa",
+                "hives_requested",
+                "preferred_start_date",
+                "bloom_window",
+                "monitoring_tier",
+                "pool_neighbours",
+                "additional_info",
+                "message",
+            )
             summary = [
                 f"<strong>{k}:</strong> {v}"
                 for k, v in payload.items()
-                if k in ("name", "full_name", "email", "phone", "inquiry_type", "topic", "subject", "farm_name", "crop_type", "acres", "message")
-                and v is not None
+                if k in summary_keys and v is not None and v != ""
             ]
             await asyncio.to_thread(_notify_team_via_resend, notify_subject, summary)
 
+        if table == "pollination_requests" and payload.get("email"):
+            ref_id = payload.get("quote_reference") or "BY-Q"
+            await asyncio.to_thread(
+                _send_resend_email,
+                str(payload["email"]),
+                f"Your BeeYield Orchard Bloom Plan ({ref_id})",
+                _build_pollination_grower_confirmation_html(payload),
+            )
+
+        resp_body: Dict[str, Any] = {
+            "status": "success",
+            "message": message,
+            "saved_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if payload.get("quote_reference"):
+            resp_body["reference_id"] = payload["quote_reference"]
+
         return JSONResponse(
             status_code=int(HTTPStatus.OK),
-            content={
-                "status": "success",
-                "message": message,
-                "saved_at": datetime.now(timezone.utc).isoformat(),
-            },
+            content=resp_body,
             headers=cors,
         )
     except FormError as error:

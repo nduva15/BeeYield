@@ -34,6 +34,7 @@ export interface MpesaPaymentModalProps {
   orderNumber: string;
   amount: number;
   phone: string;
+  guestToken?: string;
   checkoutRequestId?: string;
   idempotencyKey?: string;
   onPaymentSuccess: (result: MpesaPaymentStatusResponse) => void;
@@ -46,6 +47,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
   orderNumber,
   amount,
   phone: initialPhone,
+  guestToken,
   checkoutRequestId: initialCheckoutRequestId,
   idempotencyKey,
   onPaymentSuccess,
@@ -141,7 +143,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
 
     pollIntervalRef.current = setInterval(async () => {
       try {
-        const res = await checkMpesaPaymentStatus(queryKey);
+        const res = await checkMpesaPaymentStatus(queryKey, { phone, guestToken });
         if (res && res.paid) {
           handlePaymentCompleted(res);
         }
@@ -157,7 +159,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
     setErrorMessage(null);
     try {
       const queryKey = checkoutRequestId || idempotencyKey || orderId;
-      const res = await checkMpesaPaymentStatus(queryKey);
+      const res = await checkMpesaPaymentStatus(queryKey, { phone, guestToken });
       if (res && res.paid) {
         handlePaymentCompleted(res);
         return;
@@ -188,7 +190,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
     setIsManualConfirming(true);
     setErrorMessage(null);
     try {
-      const res = await confirmMpesaPayment(orderId, rawCode, checkoutRequestId);
+      const res = await confirmMpesaPayment(orderId, rawCode, checkoutRequestId, { phone, guestToken });
       if (res && res.paid) {
         handlePaymentCompleted(res);
       } else {
@@ -207,7 +209,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
     setIsResending(true);
     setErrorMessage(null);
     try {
-      const res = await initiateMpesaStkPush(orderId, phone, amount);
+      const res = await initiateMpesaStkPush(orderId, phone, amount, guestToken);
       if (res && (res.CheckoutRequestID || res.success)) {
         if (res.CheckoutRequestID) {
           setCheckoutRequestId(res.CheckoutRequestID);

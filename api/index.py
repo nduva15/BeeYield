@@ -2139,7 +2139,11 @@ async def vercel_create_checkout_session(request: Request):
         "express delivery",
         "service fee",
         "vat",
+        "vat (16%)",
         "tax",
+        "beekeeper tip",
+        "panda miti tree donation",
+        "tree planting",
     })
     sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
     sb_srv = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()

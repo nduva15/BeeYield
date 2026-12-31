@@ -2026,6 +2026,21 @@ async def handle_beegpt_request(request: Request) -> Response:
         v_email = str(user_data.get("email") or "").strip().lower()
         is_verified_founder = (uid in _FOUNDER_USER_IDS) or (v_email in _FOUNDER_VERIFIED_EMAILS)
         is_verified_admin = _is_admin_user_payload(user_data)
+    else:
+        # PRD #3 Security Guardrail: stricter rate limit for unauthenticated guest sandbox (10 req / 10 min)
+        # and block server-side multimodal image/audio inference without authentication.
+        if not check_rate_limit(f"beegpt_guest:{client_ip}", max_requests=10, window_seconds=600):
+            return JSONResponse(
+                status_code=429,
+                content={"error": "Free sandbox limit reached for now. Sign in or continue on WhatsApp for unlimited Ceba AI."},
+                headers=cors,
+            )
+        if raw_img or raw_aud:
+            return JSONResponse(
+                status_code=401,
+                content={"error": "Sign in or send media via WhatsApp for cloud vision/audio analysis. Use the browser optical/acoustic sandbox offline free."},
+                headers=cors,
+            )
 
     raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context")
     has_private_telemetry = False

@@ -98,6 +98,8 @@ export interface CheckoutOrder {
     items: CheckoutOrderItem[];
     total_kes: number;
     coupon_code?: string;
+    ref_batch_code?: string;
+    whatsapp_opt_in?: boolean;
     notes?: string;
     idempotency_key?: string;
 }
@@ -107,6 +109,7 @@ export interface CheckoutResponse {
     order_number: string;
     status: string;
     message: string;
+    guest_token?: string;
     payment_info?: any;
     checkout_request_id?: string;
     mpesa_phone?: string;
@@ -808,6 +811,7 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
     let generatedNum = `BY-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     let paymentInfo: any = null;
     let batches: string[] | undefined = undefined;
+    let guestToken: string | undefined = undefined;
     let persistedViaApi = false;
     let apiError: any = null;
 
@@ -822,6 +826,15 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
             generatedNum = toString(response.order_number || generatedNum);
             paymentInfo = response.payment_info;
             batches = Array.isArray(response.batches) ? response.batches : undefined;
+            guestToken = typeof response.guest_token === "string" && response.guest_token.trim()
+                ? response.guest_token.trim()
+                : undefined;
+            if (guestToken && typeof window !== "undefined") {
+                try {
+                    window.sessionStorage?.setItem(`beeyield_guest_order_token_${generatedId}`, guestToken);
+                    window.sessionStorage?.setItem(`beeyield_guest_order_token_${generatedNum}`, guestToken);
+                } catch {}
+            }
             persistedViaApi = true;
         }
     } catch (err: any) {
@@ -974,6 +987,7 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
         order_number: generatedNum,
         status: "success",
         message: `Order #${generatedNum} placed successfully.`,
+        guest_token: guestToken,
         payment_info: paymentInfo,
         checkout_request_id: checkoutReqId,
         mpesa_phone: phoneUsed,
@@ -981,9 +995,20 @@ export const initializeCheckout = async (orderData: CheckoutOrder, _accessToken?
     };
 };
 
-export const checkMpesaPaymentStatus = async (idOrKey: string): Promise<MpesaPaymentStatusResponse> => {
+export const checkMpesaPaymentStatus = async (
+    idOrKey: string,
+    opts?: { phone?: string; guestToken?: string }
+): Promise<MpesaPaymentStatusResponse> => {
     try {
-        const res = await apiGet<MpesaPaymentStatusResponse>(`/shop/checkout/status/${encodeURIComponent(idOrKey)}`);
+        const params: Record<string, string> = {};
+        if (opts?.phone) params.phone = opts.phone;
+        const headers: Record<string, string> = {};
+        if (opts?.guestToken) headers["X-Guest-Order-Token"] = opts.guestToken;
+        const res = await apiGet<MpesaPaymentStatusResponse>(
+            `/shop/checkout/status/${encodeURIComponent(idOrKey)}`,
+            Object.keys(params).length > 0 ? params : undefined,
+            Object.keys(headers).length > 0 ? { headers } : undefined
+        );
         if (res) return res;
     } catch (e) {
         console.warn("API checkMpesaPaymentStatus failed, checking Supabase order record:", e);
@@ -1011,13 +1036,22 @@ export const checkMpesaPaymentStatus = async (idOrKey: string): Promise<MpesaPay
     return { status: 'pending', paid: false };
 };
 
-export const initiateMpesaStkPush = async (orderId: string, phone: string, amount?: number): Promise<any> => {
+export const initiateMpesaStkPush = async (
+    orderId: string,
+    phone: string,
+    amount?: number,
+    guestToken?: string
+): Promise<any> => {
     try {
-        const res = await apiPost<any>("/shop/checkout/mpesa-push", {
-            order_id: orderId,
-            phone,
-            amount,
-        });
+        const res = await apiPost<any>(
+            "/shop/checkout/mpesa-push",
+            {
+                order_id: orderId,
+                phone,
+                amount,
+            },
+            guestToken ? { headers: { "X-Guest-Order-Token": guestToken } } : undefined
+        );
         if (res?.status === "error" || res?.error) {
             throw new Error(res.message || res.error || "Failed to initiate M-Pesa STK push.");
         }
@@ -1033,7 +1067,8 @@ export const initiateMpesaStkPush = async (orderId: string, phone: string, amoun
 export const confirmMpesaPayment = async (
     orderId: string,
     mpesaCode?: string,
-    checkoutRequestId?: string
+    checkoutRequestId?: string,
+    opts?: { phone?: string; guestToken?: string }
 ): Promise<MpesaPaymentStatusResponse> => {
     const rawCode = (mpesaCode || "").trim().toUpperCase();
     if (!rawCode || rawCode.length < 8) {
@@ -1043,11 +1078,16 @@ export const confirmMpesaPayment = async (
 
     let result: any;
     try {
-        result = await apiPost<any>("/shop/checkout/confirm-mpesa", {
-            order_id: orderId,
-            mpesa_code: code,
-            checkout_request_id: checkoutRequestId,
-        });
+        result = await apiPost<any>(
+            "/shop/checkout/confirm-mpesa",
+            {
+                order_id: orderId,
+                mpesa_code: code,
+                checkout_request_id: checkoutRequestId,
+                phone: opts?.phone,
+            },
+            opts?.guestToken ? { headers: { "X-Guest-Order-Token": opts.guestToken } } : undefined
+        );
     } catch (err: any) {
         throw new Error(
             err?.message || "Unable to verify M-Pesa payment with Safaricom. Please check your transaction code or try again shortly.",
@@ -1836,9 +1876,18 @@ export const getOrderTracking = async (orderId: string): Promise<TrackingInfo> =
     throw new Error("Tracking information is not yet available for this order.");
 };
 
-export const getOrder = async (orderId: string): Promise<Order> => {
+export const getOrder = async (orderId: string, guestToken?: string): Promise<Order> => {
+    const resolvedGuestToken =
+        guestToken ||
+        (typeof window !== "undefined"
+            ? window.sessionStorage?.getItem(`beeyield_guest_order_token_${orderId}`) || undefined
+            : undefined);
     try {
-        const data = await apiGet<any>(`/shop/orders/${orderId}`);
+        const data = await apiGet<any>(
+            `/shop/orders/${encodeURIComponent(orderId)}`,
+            resolvedGuestToken ? { token: resolvedGuestToken } : undefined,
+            resolvedGuestToken ? { headers: { "X-Guest-Order-Token": resolvedGuestToken } } : undefined
+        );
         return normalizeOrder(data);
     } catch (error) {
         console.error("Error fetching order via API, falling back to Supabase:", error);

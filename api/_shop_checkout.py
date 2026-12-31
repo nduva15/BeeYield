@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime, timezone
+import hashlib
+import hmac
 import logging
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 import uuid
@@ -89,6 +92,136 @@ def _normalize_ke_phone(phone_value: Any) -> str:
     if not digits.startswith("254"):
         return "254" + digits
     return digits
+
+
+_GUEST_ORDER_TOKEN_TTL_SECONDS = 7 * 24 * 3600
+
+
+def _guest_token_secret() -> bytes:
+    secret = (
+        os.environ.get("GUEST_ORDER_TOKEN_SECRET")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or os.environ.get("JWT_SECRET")
+        or "beeyield-guest-order-dev-secret"
+    ).strip()
+    return secret.encode("utf-8")
+
+
+def _issue_guest_order_token(order_id: str, phone: Any) -> str:
+    exp = int(time.time()) + _GUEST_ORDER_TOKEN_TTL_SECONDS
+    tail = _phone_tail(phone)
+    payload = f"{order_id}|{tail}|{exp}"
+    sig = hmac.new(_guest_token_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    raw = f"{payload}|{sig}".encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _extract_guest_token(request: Request) -> str:
+    return (
+        request.headers.get("x-guest-order-token")
+        or request.headers.get("X-Guest-Order-Token")
+        or request.query_params.get("token")
+        or ""
+    ).strip()
+
+
+def _verify_guest_order_token(token: str, order_id: str, order_phone: Any = None) -> bool:
+    if not token or not order_id:
+        return False
+    try:
+        padded = token + "=" * ((4 - len(token) % 4) % 4)
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        parts = decoded.split("|")
+        if len(parts) != 4:
+            return False
+        tok_oid, tok_tail, tok_exp_str, tok_sig = parts
+        if tok_oid != str(order_id):
+            return False
+        if int(tok_exp_str) < int(time.time()):
+            return False
+        expected_payload = f"{tok_oid}|{tok_tail}|{tok_exp_str}"
+        expected_sig = hmac.new(_guest_token_secret(), expected_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(tok_sig, expected_sig):
+            return False
+        order_tail = _phone_tail(order_phone)
+        if order_tail and tok_tail and not hmac.compare_digest(tok_tail, order_tail):
+            return False
+        return True
+    except Exception:
+        return False
+
+
+def _compute_shipping_kes(delivery_method: str, subtotal: float, city: str = "") -> float:
+    if delivery_method != "delivery" or subtotal >= 2500.0:
+        return 0.0
+    city_low = (city or "").strip().lower()
+    if "nairobi" in city_low:
+        return 250.0
+    return 350.0
+
+
+def _verify_mpesa_callback_origin(request: Request) -> Optional[JSONResponse]:
+    cors = strict_cors_headers(request)
+    is_prod = (os.environ.get("VERCEL_ENV") or os.environ.get("ENV") or "").strip().lower() in ("production", "prod")
+    expected_secret = (os.environ.get("MPESA_WEBHOOK_SECRET") or os.environ.get("MPESA_CALLBACK_TOKEN") or "").strip()
+    raw_allowlist = (os.environ.get("MPESA_SAFARICOM_IP_ALLOWLIST") or "").strip()
+    allowlist = {ip.strip() for ip in raw_allowlist.split(",") if ip.strip()}
+
+    if not expected_secret and not allowlist:
+        if is_prod and (os.environ.get("MPESA_ALLOW_UNSIGNED_CALLBACK") or "").strip().lower() != "true":
+            return JSONResponse(status_code=403, content={"detail": "mpesa_callback_security_not_configured"}, headers=cors)
+        return None
+
+    if expected_secret:
+        auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+        bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+        supplied = (
+            request.headers.get("x-mpesa-webhook-secret")
+            or request.headers.get("x-webhook-secret")
+            or bearer
+            or request.query_params.get("token")
+            or ""
+        ).strip()
+        if not supplied or not hmac.compare_digest(supplied, expected_secret):
+            return JSONResponse(status_code=403, content={"detail": "invalid_mpesa_webhook_secret"}, headers=cors)
+
+    if allowlist:
+        source_ip = _get_client_ip(request)
+        if source_ip not in allowlist:
+            return JSONResponse(status_code=403, content={"detail": "source_ip_not_allowed"}, headers=cors)
+
+    return None
+
+
+async def _decrement_order_stock_once(order_id: str) -> None:
+    """Decrement product_variants.stock_quantity for an order's items once."""
+    oi_code, oi_rows = await _shop_rest_request(
+        f"order_items?order_id=eq.{quote(order_id, safe='')}&select=variant_id,quantity",
+        method="GET",
+    )
+    if oi_code >= 400 or not isinstance(oi_rows, list):
+        return
+    for item in oi_rows:
+        if not isinstance(item, dict):
+            continue
+        vid = str(item.get("variant_id") or "").strip()
+        qty = int(item.get("quantity") or 0)
+        if not _is_uuid(vid) or qty <= 0:
+            continue
+        v_code, v_rows = await _shop_rest_request(
+            f"product_variants?id=eq.{quote(vid, safe='')}&select=stock_quantity&limit=1",
+            method="GET",
+        )
+        if v_code < 400 and isinstance(v_rows, list) and v_rows and isinstance(v_rows[0], dict):
+            cur = v_rows[0].get("stock_quantity")
+            if cur is not None:
+                next_qty = max(0, int(cur) - qty)
+                await _shop_rest_request(
+                    f"product_variants?id=eq.{quote(vid, safe='')}",
+                    method="PATCH",
+                    body={"stock_quantity": next_qty},
+                    prefer="return=minimal",
+                )
 
 
 def _shop_rest_headers(
@@ -443,6 +576,10 @@ async def _authorize_order_access(
             or (shipping_addr.get("mpesa_phone") if isinstance(shipping_addr, dict) else None)
             or (shipping_addr.get("phone") if isinstance(shipping_addr, dict) else None)
         )
+        guest_token = _extract_guest_token(request)
+        if guest_token and _verify_guest_order_token(guest_token, str(order.get("id") or ""), order_phone):
+            return verified_user, None
+
         req_tail = _phone_tail(phone)
         order_tail = _phone_tail(order_phone)
         if not order_tail or not req_tail or req_tail != order_tail:
@@ -532,8 +669,12 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
     @app.options("/api/v1/shop/checkout/mpesa-push/")
     @app.options("/api/v1/shop/checkout/confirm-mpesa")
     @app.options("/api/v1/shop/checkout/confirm-mpesa/")
+    @app.options("/api/v1/shop/checkout/callback/mpesa")
+    @app.options("/api/v1/shop/checkout/callback/mpesa/")
     @app.options("/api/v1/shop/checkout/status/{idempotency_key}")
     @app.options("/api/v1/shop/checkout/status/{idempotency_key}/")
+    @app.options("/api/v1/shop/orders/{order_id}")
+    @app.options("/api/v1/shop/orders/{order_id}/")
     @app.options("/api/v1/shop/orders/{order_id}/cancel")
     @app.options("/api/v1/shop/orders/{order_id}/cancel/")
     async def shop_checkout_options(request: Request) -> Response:
@@ -544,7 +685,7 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
     async def shop_checkout_init(request: Request) -> JSONResponse:
         cors = strict_cors_headers(request)
         ip = _get_client_ip(request)
-        if not check_rate_limit(f"shop_checkout_init:{ip}", max_requests=25, window_seconds=900):
+        if not check_rate_limit(f"shop_checkout_init:{ip}", max_requests=10, window_seconds=900):
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many checkout requests. Please wait a moment."},
@@ -573,17 +714,21 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         idempotency_key = str(body.get("idempotency_key") or "").strip() or None
         if idempotency_key:
             ex_code, ex_rows = await _shop_rest_request(
-                f"orders?idempotency_key=eq.{quote(idempotency_key, safe='')}&select=id,order_number,total_kes,payment_status,status&limit=1",
+                f"orders?idempotency_key=eq.{quote(idempotency_key, safe='')}&select=id,order_number,total_kes,payment_status,status,shipping_address,user_id&limit=1",
                 method="GET",
                 user_token=token,
             )
             if ex_code < 400 and isinstance(ex_rows, list) and ex_rows and isinstance(ex_rows[0], dict):
                 existing = ex_rows[0]
+                ex_addr = existing.get("shipping_address") if isinstance(existing.get("shipping_address"), dict) else {}
+                ex_phone = ex_addr.get("mpesa_phone") or ex_addr.get("phone") or body.get("mpesa_phone")
+                ex_guest_tok = _issue_guest_order_token(str(existing["id"]), ex_phone) if not existing.get("user_id") else None
                 return JSONResponse(
                     content={
                         "status": "success",
                         "order_id": existing["id"],
                         "order_number": existing.get("order_number"),
+                        "guest_token": ex_guest_tok,
                         "message": "Found existing order for this key (Idempotent recovery).",
                         "payment_info": {},
                     },
@@ -616,7 +761,9 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         delivery_method = str(body.get("delivery_method") or "delivery").strip().lower()
         if delivery_method not in ("delivery", "pickup"):
             delivery_method = "delivery"
-        shipping = 350.0 if delivery_method == "delivery" and subtotal < 5000 else 0.0
+        raw_shipping_pre = body.get("shipping_address")
+        ship_city_pre = str((raw_shipping_pre or {}).get("city") or (raw_shipping_pre or {}).get("county") or "") if isinstance(raw_shipping_pre, dict) else ""
+        shipping = _compute_shipping_kes(delivery_method, subtotal, ship_city_pre)
         min_total = round(max(0.0, subtotal + shipping - discount), 2)
 
         raw_client_total = body.get("total_kes")
@@ -631,7 +778,8 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
                     content={"detail": f"Price mismatch. Minimum required {min_total}, got {client_total}."},
                     headers=cors,
                 )
-            max_allowed = round(min_total * 1.35 + 500.0, 2)
+            # VAT-inclusive honest pricing: allow exact server total or optional tree donation/tip up to +KES 500
+            max_allowed = round(min_total + 500.0, 2)
             final_total = round(max(min_total, min(client_total, max_allowed)), 2)
         else:
             final_total = min_total
@@ -643,6 +791,28 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         raw_shipping = body.get("shipping_address")
         shipping_address = dict(raw_shipping) if isinstance(raw_shipping, dict) else {}
         shipping_address["delivery_method"] = delivery_method
+        shipping_address["shipping_kes"] = shipping
+        shipping_address["discount_kes"] = discount
+        if coupon_code:
+            shipping_address["coupon_code"] = coupon_code
+        ref_batch_code = str(body.get("ref_batch_code") or "").strip()[:64] or None
+        whatsapp_opt_in = bool(body.get("whatsapp_opt_in"))
+        if ref_batch_code:
+            shipping_address["ref_batch_code"] = ref_batch_code
+        if whatsapp_opt_in:
+            shipping_address["whatsapp_opt_in"] = True
+
+        mpesa_phone_raw = (
+            body.get("mpesa_phone")
+            or shipping_address.get("mpesa_phone")
+            or shipping_address.get("phone")
+            or ""
+        )
+        guest_phone_hash = (
+            hashlib.sha256(_phone_tail(mpesa_phone_raw).encode("utf-8")).hexdigest()[:32]
+            if (not user_id and _phone_tail(mpesa_phone_raw))
+            else None
+        )
 
         order_number = f"BY-{datetime.now(timezone.utc).strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
         order_payload: Dict[str, Any] = {
@@ -656,14 +826,30 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
             "notes": str(body.get("notes") or "").strip() or None,
             "idempotency_key": idempotency_key,
         }
+        extended_order_cols: Dict[str, Any] = {}
+        if ref_batch_code:
+            extended_order_cols["ref_batch_code"] = ref_batch_code
+        if guest_phone_hash:
+            extended_order_cols["guest_phone_hash"] = guest_phone_hash
+        if whatsapp_opt_in:
+            extended_order_cols["whatsapp_opt_in"] = True
 
         ins_code, ins_data = await _shop_rest_request(
             "orders",
             method="POST",
-            body=order_payload,
+            body={**order_payload, **extended_order_cols},
             user_token=token,
             prefer="return=representation",
         )
+        if ins_code >= 400 and extended_order_cols:
+            # Backward-compatible retry if optional PRD #4 columns are not yet migrated
+            ins_code, ins_data = await _shop_rest_request(
+                "orders",
+                method="POST",
+                body=order_payload,
+                user_token=token,
+                prefer="return=representation",
+            )
         if ins_code >= 400 or not isinstance(ins_data, list) or not ins_data:
             logger.error("[ShopCheckout] Order insert failed (%s): %s", ins_code, str(ins_data)[:300])
             return JSONResponse(
@@ -675,6 +861,7 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         order_row = ins_data[0]
         order_id = str(order_row.get("id") or "")
         order_number = str(order_row.get("order_number") or order_number)
+        guest_token = _issue_guest_order_token(order_id, mpesa_phone_raw) if not user_id else None
 
         order_items_payload = [
             {
@@ -766,6 +953,10 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
                 "status": "success",
                 "order_id": order_id,
                 "order_number": order_number,
+                "total_kes": final_total,
+                "shipping_kes": shipping,
+                "discount_kes": discount,
+                "guest_token": guest_token,
                 "message": "Order placed successfully.",
                 "payment_info": payment_info,
                 "checkout_request_id": checkout_request_id,
@@ -807,6 +998,13 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         phone = str(body.get("phone") or "").strip()
         if not order_id_in or not phone:
             return JSONResponse(status_code=400, content={"detail": "order_id and phone are required."}, headers=cors)
+
+        if not check_rate_limit(f"shop_mpesa_push:{order_id_in}:{_phone_tail(phone)}", max_requests=3, window_seconds=300):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": {"error": "rate_limited", "message": "Too many STK push attempts. Please wait a few minutes or check your M-Pesa SMS."}},
+                headers=cors,
+            )
 
         order = await _find_order_by_ref(order_id_in)
         if not order:
@@ -1078,6 +1276,137 @@ def register_shop_checkout_routes(app: FastAPI) -> None:
         if not verified_user and not _phone_tail(phone):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
         return JSONResponse(content={"status": "pending", "paid": False}, headers=cors)
+
+    @app.post("/api/v1/shop/checkout/callback/mpesa")
+    @app.post("/api/v1/shop/checkout/callback/mpesa/")
+    async def shop_mpesa_callback(request: Request) -> JSONResponse:
+        """Vercel-native Safaricom Daraja STK Push callback handler."""
+        cors = strict_cors_headers(request)
+        origin_err = _verify_mpesa_callback_origin(request)
+        if origin_err is not None:
+            return origin_err
+
+        try:
+            payload = await request.json()
+        except Exception:
+            return JSONResponse(status_code=400, content={"ResultCode": 1, "ResultDesc": "Invalid JSON"}, headers=cors)
+        if not isinstance(payload, dict):
+            return JSONResponse(status_code=400, content={"ResultCode": 1, "ResultDesc": "Invalid payload"}, headers=cors)
+
+        stk = (payload.get("Body") or {}).get("stkCallback") or {}
+        checkout_id = str(stk.get("CheckoutRequestID") or "").strip()
+        res_code = stk.get("ResultCode")
+        if not checkout_id:
+            return JSONResponse(status_code=400, content={"ResultCode": 1, "ResultDesc": "Missing CheckoutRequestID"}, headers=cors)
+
+        mpesa_code: Optional[str] = None
+        cb_amount: Optional[float] = None
+        items = (stk.get("CallbackMetadata") or {}).get("Item") or []
+        if isinstance(items, list):
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                if it.get("Name") == "MpesaReceiptNumber" and it.get("Value"):
+                    mpesa_code = str(it.get("Value")).strip().upper()
+                elif it.get("Name") == "Amount" and it.get("Value") is not None:
+                    try:
+                        cb_amount = float(it["Value"])
+                    except (TypeError, ValueError):
+                        pass
+
+        is_success = str(res_code) == "0"
+        ledger_patch: Dict[str, Any] = {"payment_status": "completed" if is_success else "failed"}
+        if mpesa_code:
+            ledger_patch["trans_id"] = mpesa_code
+        await _shop_rest_request(
+            f"billing_ledger?checkout_request_id=eq.{quote(checkout_id, safe='')}",
+            method="PATCH",
+            body=ledger_patch,
+            prefer="return=minimal",
+        )
+
+        l_code, l_rows = await _shop_rest_request(
+            f"billing_ledger?checkout_request_id=eq.{quote(checkout_id, safe='')}&limit=1",
+            method="GET",
+        )
+        order_id: Optional[str] = None
+        if l_code < 400 and isinstance(l_rows, list) and l_rows and isinstance(l_rows[0], dict):
+            meta = l_rows[0].get("metadata") if isinstance(l_rows[0].get("metadata"), dict) else {}
+            order_id = str(meta.get("order_id") or l_rows[0].get("routing_target_id") or "").strip() or None
+
+        if order_id and is_success:
+            order = await _find_order_by_ref(order_id)
+            if order:
+                expected_kes = float(order.get("total_kes") or 0.0)
+                if cb_amount is not None and expected_kes > 0 and cb_amount < (expected_kes - 1.0):
+                    logger.warning("[ShopCheckout] Callback amount mismatch for %s: got %s expected %s", order_id, cb_amount, expected_kes)
+                    return JSONResponse(status_code=200, content={"ResultCode": 0, "ResultDesc": "Amount mismatch logged"}, headers=cors)
+
+                already_decremented = bool(order.get("stock_decremented")) or str(order.get("payment_status") or "").lower() == "paid"
+                order_patch: Dict[str, Any] = {
+                    "payment_status": "paid",
+                    "status": "processing" if str(order.get("status") or "pending").lower() in ("", "pending", "processing") else order.get("status"),
+                }
+                if mpesa_code:
+                    order_patch["mpesa_code"] = mpesa_code
+                # Atomic conditional flip if stock_decremented column exists; fallback gracefully
+                patch_code, _ = await _shop_rest_request(
+                    f"orders?id=eq.{quote(str(order['id']), safe='')}",
+                    method="PATCH",
+                    body={**order_patch, "stock_decremented": True},
+                    prefer="return=minimal",
+                )
+                if patch_code >= 400:
+                    await _shop_rest_request(
+                        f"orders?id=eq.{quote(str(order['id']), safe='')}",
+                        method="PATCH",
+                        body=order_patch,
+                        prefer="return=minimal",
+                    )
+                if not already_decremented:
+                    await _decrement_order_stock_once(str(order["id"]))
+
+        return JSONResponse(
+            status_code=200,
+            content={"ResultCode": 0, "ResultDesc": "Accepted", "order_id": order_id, "paid": is_success},
+            headers=cors,
+        )
+
+    @app.get("/api/v1/shop/orders/{order_id}")
+    @app.get("/api/v1/shop/orders/{order_id}/")
+    async def shop_get_order(request: Request, order_id: str) -> JSONResponse:
+        """Fetch an order for authenticated owner OR valid guest X-Guest-Order-Token."""
+        cors = strict_cors_headers(request)
+        order = await _find_order_by_ref(order_id)
+        if not order:
+            return JSONResponse(status_code=404, content={"detail": "Order not found"}, headers=cors)
+
+        order_uid = str(order.get("user_id") or "").strip()
+        if order_uid:
+            _, auth_err = await _authorize_order_access(order, request, require_phone_for_guest=False)
+            if auth_err is not None:
+                return auth_err
+        else:
+            guest_token = _extract_guest_token(request)
+            shipping_addr = order.get("shipping_address") if isinstance(order.get("shipping_address"), dict) else {}
+            order_phone = order.get("mpesa_phone") or shipping_addr.get("mpesa_phone") or shipping_addr.get("phone")
+            if not _verify_guest_order_token(guest_token, str(order.get("id") or ""), order_phone):
+                return JSONResponse(status_code=401, content={"detail": "Valid guest order token required"}, headers=cors)
+
+        real_id = str(order.get("id") or order_id)
+        oi_code, oi_rows = await _shop_rest_request(
+            f"order_items?order_id=eq.{quote(real_id, safe='')}&select=*,product:products(*),variant:product_variants(*)",
+            method="GET",
+        )
+        tr_code, tr_rows = await _shop_rest_request(
+            f"order_tracking?order_id=eq.{quote(real_id, safe='')}&limit=1",
+            method="GET",
+        )
+        enriched = dict(order)
+        enriched["items"] = oi_rows if (oi_code < 400 and isinstance(oi_rows, list)) else []
+        if tr_code < 400 and isinstance(tr_rows, list) and tr_rows:
+            enriched["tracking"] = tr_rows[0]
+        return JSONResponse(content=enriched, headers=cors)
 
     @app.post("/api/v1/shop/orders/{order_id}/cancel")
     @app.post("/api/v1/shop/orders/{order_id}/cancel/")

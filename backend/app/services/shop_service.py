@@ -116,9 +116,14 @@ async def create_order(order_in: Any, user_id: Optional[str] = None, token: Opti
             }
         discount = float(coupon_result.get("discount_amount", 0.0))
 
-    # 3c. Shipping & Final Total Calculation
+    # 3c. Shipping & Final Total Calculation (VAT-inclusive; Free pickup & Free delivery >= KES 2,500)
     delivery_method = getattr(order_in, "delivery_method", "delivery")
-    shipping = 350.0 if delivery_method == "delivery" and subtotal < 5000 else 0.0
+    ship_addr = order_in.shipping_address if isinstance(order_in.shipping_address, dict) else {}
+    ship_city = str(ship_addr.get("city") or ship_addr.get("county") or "").lower()
+    if delivery_method == "delivery" and subtotal < 2500:
+        shipping = 250.0 if "nairobi" in ship_city else 350.0
+    else:
+        shipping = 0.0
     final_total = round(max(0.0, subtotal + shipping - discount), 2)
 
     if final_total > float(order_in.total_kes) + 1.0:

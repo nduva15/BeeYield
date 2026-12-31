@@ -383,7 +383,7 @@
     },
     {
       "path": "/api/v1/whatsapp/cron/daily-briefings",
-      "schedule": "0 6 * * *"
+      "schedule": "0 * * * *"
     },
     {
       "path": "/api/v1/messaging/cron/proactive",
