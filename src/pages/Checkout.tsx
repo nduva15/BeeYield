@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/contexts/CartContext';
 import { useWishlist, WishlistItem } from '@/contexts/WishlistContext';
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,20 +25,27 @@ import { adminService } from '@/services/adminService';
 import {
     ShoppingCart, Truck, Tag, Minus, Plus, X, ArrowRight,
     CheckCircle2, CreditCard, Smartphone, Shield, Loader2, ChevronRight,
-    Store, Package, Heart, ShieldCheck, FileText, User
+    Store, Package, Heart, ShieldCheck, FileText, User, Leaf, MessageCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAnalytics } from '@/hooks/useAnalytics';
+import {
+    trackAddPaymentInfo,
+    trackAddShippingInfo,
+    trackBeginCheckout,
+} from '@/lib/analytics';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import SEO from '@/components/SEO';
 
-type CheckoutStep = 'cart' | 'payment-info' | 'delivery' | 'payment' | 'shipment' | 'receipt';
+type CheckoutStep = 'cart' | 'delivery' | 'payment' | 'shipment' | 'receipt';
 type DeliveryMethod = 'delivery' | 'pickup';
+const FREE_DELIVERY_THRESHOLD = 2500;
 
 
 
 const Checkout = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { user, loading: authLoading, session } = useAuth();
     const {
         items,
@@ -50,12 +58,12 @@ const Checkout = () => {
     } = useCart();
     const { trackEvent, trackPurchase } = useAnalytics();
 
-    // Auth modal state
+    // Auth modal state (optional — never blocks guest checkout!)
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
 
-    // Checkout state
-    const [currentStep, setCurrentStep] = useState<CheckoutStep>('cart');
+    // Checkout state — starts directly at 'delivery' when items are already in cart for faster mobile completion
+    const [currentStep, setCurrentStep] = useState<CheckoutStep>(() => (items.length > 0 ? 'delivery' : 'cart'));
     const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('delivery');
     const [pickupCity, setPickupCity] = useState<'nairobi' | 'mombasa' | 'kisumu'>('nairobi');
     const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'card'>('mpesa');
@@ -63,6 +71,13 @@ const Checkout = () => {
     const [completedOrder, setCompletedOrder] = useState(false);
     const [orderNumber, setOrderNumber] = useState('');
     const [orderId, setOrderId] = useState('');
+    const [guestOrderToken, setGuestOrderToken] = useState<string>('');
+    const [refBatchCode, setRefBatchCode] = useState<string>('');
+    const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(true);
+    const [plantTreeDonation, setPlantTreeDonation] = useState<boolean>(false);
+    const [stripePreparedOrderId, setStripePreparedOrderId] = useState<string>('');
+    const [stripePreparedOrderNum, setStripePreparedOrderNum] = useState<string>('');
+    const [preparingStripeOrder, setPreparingStripeOrder] = useState<boolean>(false);
     const [orderTraceabilityBatches, setOrderTraceabilityBatches] = useState<string[]>([]);
     const [orderedItems, setOrderedItems] = useState<any[]>([]);
     const [orderedTotals, setOrderedTotals] = useState({
@@ -75,15 +90,13 @@ const Checkout = () => {
         total: 0,
     });
     const checkoutIdRef = useRef<string | null>(null);
+    const beginCheckoutTrackedRef = useRef(false);
+    const couponFromUrlAppliedRef = useRef(false);
 
     // Coupon state
     const [couponCode, setCouponCode] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number; discountAmount?: number } | null>(null);
     const [couponLoading, setCouponLoading] = useState(false);
-
-    // Tip state
-    const [selectedTip, setSelectedTip] = useState<number | null>(null);
-    const [customTipPercent, setCustomTipPercent] = useState('');
 
     // Payment details
     const [paymentDetails, setPaymentDetails] = useState({
@@ -101,6 +114,7 @@ const Checkout = () => {
         orderNumber: string;
         amount: number;
         phone: string;
+        guestToken?: string;
         checkoutRequestId?: string;
         idempotencyKey?: string;
     } | null>(null);
@@ -146,12 +160,25 @@ const Checkout = () => {
             .then((data) => {
                 if (cancelled) return;
                 if (data?.payment_status === 'paid' || data?.status === 'complete') {
-                    setOrderNumber(data.order_number || `BY-${sessionId.slice(-8).toUpperCase()}`);
-                    if (data.order_id) setOrderId(data.order_id);
-                    if (data.amount_total) {
-                        const major = Math.round(data.amount_total / 100);
+                    const resolvedOrderNum = data.order_number || `BY-${sessionId.slice(-8).toUpperCase()}`;
+                    const major = data.amount_total ? Math.round(data.amount_total / 100) : 0;
+                    setOrderNumber(resolvedOrderNum);
+                    if (data.order_id) {
+                        setOrderId(data.order_id);
+                        try {
+                            const savedTok = window.sessionStorage?.getItem(`beeyield_guest_order_token_${data.order_id}`);
+                            if (savedTok) setGuestOrderToken(savedTok);
+                        } catch {}
+                    }
+                    if (major > 0) {
                         setOrderedTotals((prev) => ({ ...prev, total: major }));
                     }
+                    trackPurchase({
+                        transactionId: resolvedOrderNum,
+                        value: major,
+                        currency: 'KES',
+                        paymentMethod: 'card',
+                    });
                     setPaymentMethod('card');
                     setCompletedOrder(true);
                     checkoutIdRef.current = null;
@@ -166,7 +193,51 @@ const Checkout = () => {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [trackPurchase]);
+
+    // Emit begin_checkout once on entering Checkout with items & auto-apply ?coupon= / ?ref_batch=
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const batchParam = (params.get('ref_batch') || params.get('batch') || '').trim();
+        if (batchParam) {
+            setRefBatchCode(batchParam);
+        }
+        const couponParam = (params.get('coupon') || '').trim().toUpperCase();
+        const currentSub = getTotalPrice();
+        if (!beginCheckoutTrackedRef.current && items.length > 0) {
+            beginCheckoutTrackedRef.current = true;
+            trackBeginCheckout({
+                value: currentSub,
+                itemsCount: getTotalItems(),
+                source: batchParam ? 'honeytrace_qr_reorder' : 'checkout_page',
+                coupon: couponParam || undefined,
+                items: items.map((item) => ({
+                    item_id: String(item.productId),
+                    item_name: item.name,
+                    item_category: item.category,
+                    item_variant: item.size,
+                    price: item.price,
+                    quantity: item.quantity,
+                })),
+            });
+        }
+        if (couponParam && currentSub > 0 && !couponFromUrlAppliedRef.current) {
+            couponFromUrlAppliedRef.current = true;
+            setCouponCode(couponParam);
+            validateCoupon(couponParam, currentSub)
+                .then((res) => {
+                    if (res.valid) {
+                        setAppliedCoupon({
+                            code: res.code,
+                            discount: res.discount_percent,
+                            discountAmount: res.discount_amount,
+                        });
+                        toast.success(res.message || `Verified loyalty code ${res.code} applied!`);
+                    }
+                })
+                .catch(() => undefined);
+        }
+    }, [location.search, items, getTotalItems, getTotalPrice]);
 
     // Prefill shipping and payment from user profile
     useEffect(() => {
@@ -202,7 +273,7 @@ const Checkout = () => {
         }
     }, [user]);
 
-    // Pricing calculations
+    // Honest VAT-inclusive retail pricing calculations (zero hidden 2.5% service fee or +16% checkout surprise)
     const subtotal = getTotalPrice();
     const couponDiscount = appliedCoupon
         ? Math.min(
@@ -212,22 +283,21 @@ const Checkout = () => {
                 : Math.round((subtotal * appliedCoupon.discount) / 100)
         )
         : 0;
-    const deliveryCost = deliveryMethod === 'delivery' ? (subtotal >= 5000 ? 0 : 350) : 0;
-    const parsedCustomTip = customTipPercent.trim() === '' ? 0 : Number(customTipPercent);
-    const validCustomTipPercent = Number.isFinite(parsedCustomTip) && parsedCustomTip >= 0 && parsedCustomTip <= 100
-        ? parsedCustomTip
-        : 0;
-    const tipAmount = selectedTip !== null
-        ? selectedTip
-        : validCustomTipPercent > 0
-            ? Math.round((subtotal * validCustomTipPercent) / 100)
+    const isNairobiDelivery = /nairobi/i.test(`${shippingDetails.city} ${shippingDetails.county}`);
+    const deliveryCost =
+        deliveryMethod === 'delivery'
+            ? subtotal >= FREE_DELIVERY_THRESHOLD
+                ? 0
+                : isNairobiDelivery
+                    ? 250
+                    : 350
             : 0;
-    const serviceFee = Math.round(subtotal * 0.025); // 2.5% service fee
-    const taxAmount = Math.round(subtotal * 0.16); // 16% VAT
-    const totalPayable = Math.max(
-        0,
-        subtotal - couponDiscount + deliveryCost + serviceFee + taxAmount + tipAmount
-    );
+    const tipAmount = plantTreeDonation ? 100 : 0;
+    const serviceFee = 0;
+    const taxAmount = 0;
+    const totalPayable = Math.max(0, subtotal - couponDiscount + deliveryCost + tipAmount);
+    const includedVat = Math.round(totalPayable - totalPayable / 1.16);
+    const remainingForFreeDelivery = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
 
     const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
 
@@ -264,51 +334,120 @@ const Checkout = () => {
     };
 
     const handleProceedToCheckout = () => {
-        if (!user) {
-            setShowAuthModal(true);
-            toast.info('Please sign in or create an account to continue checkout');
-            return;
-        }
-        setCurrentStep('payment-info');
+        setCurrentStep('delivery');
     };
 
     const handleBackStep = () => {
-        if (currentStep === 'payment-info') setCurrentStep('cart');
-        else if (currentStep === 'delivery') setCurrentStep('payment-info');
+        if (currentStep === 'delivery') setCurrentStep('cart');
         else if (currentStep === 'payment') setCurrentStep('delivery');
-    };
-
-    const handlePaymentInfoNext = () => {
-        if (paymentMethod === 'mpesa') {
-            const phoneVal = paymentDetails.mpesaNumber || shippingDetails.phone;
-            if (!phoneVal) {
-                toast.error('Please enter your M-Pesa phone number');
-                return;
-            }
-            if (!paymentDetails.mpesaNumber && shippingDetails.phone) {
-                setPaymentDetails({ ...paymentDetails, mpesaNumber: shippingDetails.phone });
-            }
-        }
-        if (paymentMethod === 'card' && !stripeCardReady && !useEmbeddedStripeCheckout) {
-            toast.error('Card payments are currently unavailable. Please select M-Pesa to continue.');
-            return;
-        }
-        setCurrentStep('delivery');
     };
 
     const handleDeliveryNext = () => {
         if (!shippingDetails.fullName.trim() || !shippingDetails.phone.trim()) {
-            toast.error('Please fill in your full name and phone number');
+            toast.error('Please enter your name and Kenyan phone / M-Pesa number');
             return;
         }
         if (deliveryMethod === 'delivery' && !shippingDetails.address.trim()) {
-            toast.error('Please fill in your delivery street address');
+            toast.error('Please enter your delivery street / estate address (or select Free Hub Pickup)');
             return;
         }
-        if (paymentMethod === 'mpesa' && !paymentDetails.mpesaNumber && shippingDetails.phone) {
-            setPaymentDetails({ ...paymentDetails, mpesaNumber: shippingDetails.phone });
+        if (!paymentDetails.mpesaNumber && shippingDetails.phone) {
+            setPaymentDetails((prev) => ({ ...prev, mpesaNumber: shippingDetails.phone }));
         }
+        trackAddShippingInfo({
+            value: totalPayable,
+            shippingTier: deliveryMethod === 'pickup' ? `pickup_${pickupCity}` : deliveryCost === 0 ? 'free_delivery' : isNairobiDelivery ? 'nairobi_delivery' : 'nationwide_delivery',
+            coupon: appliedCoupon?.code,
+            items: items.map((item) => ({
+                item_id: String(item.productId),
+                item_name: item.name,
+                item_category: item.category,
+                item_variant: item.size,
+                price: item.price,
+                quantity: item.quantity,
+            })),
+        });
         setCurrentStep('payment');
+    };
+
+    const handlePrepareStripeOrder = async () => {
+        if (stripePreparedOrderId) return;
+        setPreparingStripeOrder(true);
+        try {
+            if (!checkoutIdRef.current) {
+                checkoutIdRef.current = crypto.randomUUID();
+            }
+            const pickupLabel = pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1);
+            const resolvedCity = deliveryMethod === 'pickup' ? pickupLabel : (shippingDetails.city || 'Nairobi');
+            const resolvedAddress = deliveryMethod === 'pickup'
+                ? (shippingDetails.address.trim() || `${pickupLabel} BeeYield Pickup Hub`)
+                : shippingDetails.address;
+
+            const orderData: CheckoutOrder = {
+                shipping_address: {
+                    first_name: shippingDetails.fullName.split(' ')[0] || 'Guest',
+                    last_name: shippingDetails.fullName.split(' ').slice(1).join(' ') || '',
+                    email: shippingDetails.email || user?.email || '',
+                    phone: shippingDetails.phone,
+                    address: resolvedAddress,
+                    city: resolvedCity,
+                    county: shippingDetails.county || resolvedCity,
+                    postal_code: shippingDetails.postalCode,
+                },
+                delivery_method: deliveryMethod,
+                payment_method: 'card',
+                mpesa_phone: shippingDetails.phone,
+                coupon_code: appliedCoupon?.code,
+                ref_batch_code: refBatchCode || undefined,
+                whatsapp_opt_in: whatsappOptIn,
+                items: items.map((item) => ({
+                    product_id: item.productId.toString(),
+                    variant_id: item.variantId,
+                    quantity: item.quantity,
+                    unit_price: item.price,
+                    product_name: item.name,
+                    variant_size: item.size,
+                    product_image: item.image,
+                })),
+                total_kes: totalPayable,
+                notes: shippingDetails.notes,
+                idempotency_key: checkoutIdRef.current,
+            };
+
+            const res = await initializeCheckout(orderData, session?.access_token);
+            setStripePreparedOrderId(res.order_id);
+            setStripePreparedOrderNum(res.order_number);
+            setOrderId(res.order_id);
+            setOrderNumber(res.order_number);
+            if (res.guest_token) setGuestOrderToken(res.guest_token);
+            setOrderedItems([...items]);
+            setOrderedTotals({
+                subtotal,
+                discount: couponDiscount,
+                delivery: deliveryCost,
+                serviceFee: 0,
+                tax: includedVat,
+                tip: tipAmount,
+                total: totalPayable,
+            });
+            trackAddPaymentInfo({
+                value: totalPayable,
+                paymentType: 'card',
+                coupon: appliedCoupon?.code,
+                items: items.map((item) => ({
+                    item_id: String(item.productId),
+                    item_name: item.name,
+                    item_category: item.category,
+                    item_variant: item.size,
+                    price: item.price,
+                    quantity: item.quantity,
+                })),
+            });
+        } catch (err: any) {
+            toast.error(err?.message || 'Unable to prepare secure card session. You can pay instantly with M-Pesa.');
+        } finally {
+            setPreparingStripeOrder(false);
+        }
     };
 
     const handleAuthSuccess = () => {
@@ -322,7 +461,6 @@ const Checkout = () => {
         checkoutIdRef.current = null;
         const orderNum = mpesaModalData?.orderNumber || orderNumber;
 
-        // Log payment for admin dashboard
         adminService.logPayment({
             order_number: orderNum,
             payment_method: 'mpesa',
@@ -331,7 +469,6 @@ const Checkout = () => {
             customer_email: shippingDetails.email
         }).catch(() => { });
 
-        // Log activity
         adminService.logActivity({
             activity_type: 'payment',
             action: 'created',
@@ -346,6 +483,8 @@ const Checkout = () => {
             value: totalPayable,
             currency: 'KES',
             paymentMethod: 'mpesa',
+            coupon: appliedCoupon?.code,
+            shipping: deliveryCost,
             items: items.map((item) => ({
                 item_id: String(item.productId),
                 item_name: item.name,
@@ -357,17 +496,13 @@ const Checkout = () => {
         });
         trackEvent('order_completed', { order_number: orderNum, items_count: items.length });
 
-        setCurrentStep('shipment');
+        // Fix dead-code bug: clear cart immediately upon verified payment!
+        clearCart();
+        setCurrentStep('receipt');
         toast.success(`M-Pesa payment confirmed! Reference: ${result.mpesa_code || 'PROCESSED'}`);
     };
 
     const handlePlaceOrder = async (embeddedStripeAlreadyConfirmed = false) => {
-        if (!user) {
-            setShowAuthModal(true);
-            toast.error('Please sign in to complete your order');
-            return;
-        }
-
         const mpesaPhoneToUse = paymentDetails.mpesaNumber || shippingDetails.phone;
         if (paymentMethod === 'mpesa' && !mpesaPhoneToUse) {
             toast.error('Please provide an M-Pesa phone number to receive the prompt.');
@@ -379,6 +514,32 @@ const Checkout = () => {
             return;
         }
 
+        // If Stripe Embedded Checkout already confirmed against a pre-created order, settle UI immediately!
+        if (embeddedStripeAlreadyConfirmed && stripePreparedOrderId) {
+            const finalNum = stripePreparedOrderNum || orderNumber;
+            trackPurchase({
+                transactionId: finalNum,
+                value: totalPayable,
+                currency: 'KES',
+                paymentMethod: 'card',
+                coupon: appliedCoupon?.code,
+                shipping: deliveryCost,
+                items: items.map((item) => ({
+                    item_id: String(item.productId),
+                    item_name: item.name,
+                    item_category: item.category,
+                    item_variant: item.size,
+                    price: item.price,
+                    quantity: item.quantity,
+                })),
+            });
+            setCompletedOrder(true);
+            checkoutIdRef.current = null;
+            clearCart();
+            setCurrentStep('receipt');
+            return;
+        }
+
         setIsProcessing(true);
         try {
             if (!checkoutIdRef.current) {
@@ -386,20 +547,20 @@ const Checkout = () => {
             }
 
             const pickupLabel = pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1);
-            const resolvedCity = deliveryMethod === 'pickup' ? pickupLabel : shippingDetails.city;
+            const resolvedCity = deliveryMethod === 'pickup' ? pickupLabel : (shippingDetails.city || 'Nairobi');
             const resolvedAddress = deliveryMethod === 'pickup'
                 ? (shippingDetails.address.trim() || `${pickupLabel} BeeYield Pickup Hub`)
                 : shippingDetails.address;
 
             const orderData: CheckoutOrder = {
                 shipping_address: {
-                    first_name: shippingDetails.fullName.split(' ')[0] || '',
+                    first_name: shippingDetails.fullName.split(' ')[0] || 'Guest',
                     last_name: shippingDetails.fullName.split(' ').slice(1).join(' ') || '',
-                    email: shippingDetails.email || user.email || '',
+                    email: shippingDetails.email || user?.email || '',
                     phone: shippingDetails.phone,
                     address: resolvedAddress,
                     city: resolvedCity,
-                    county: shippingDetails.county,
+                    county: shippingDetails.county || resolvedCity,
                     postal_code: shippingDetails.postalCode,
                 },
                 delivery_method: deliveryMethod,
@@ -407,6 +568,8 @@ const Checkout = () => {
                 mpesa_phone: mpesaPhoneToUse,
                 payment_method_id: paymentMethod === 'card' ? (stripePaymentMethodId || undefined) : undefined,
                 coupon_code: appliedCoupon?.code,
+                ref_batch_code: refBatchCode || undefined,
+                whatsapp_opt_in: whatsappOptIn,
                 items: items.map(item => ({
                     product_id: item.productId.toString(),
                     variant_id: item.variantId,
@@ -421,6 +584,20 @@ const Checkout = () => {
                 idempotency_key: checkoutIdRef.current,
             };
 
+            trackAddPaymentInfo({
+                value: totalPayable,
+                paymentType: paymentMethod,
+                coupon: appliedCoupon?.code,
+                items: items.map((item) => ({
+                    item_id: String(item.productId),
+                    item_name: item.name,
+                    item_category: item.category,
+                    item_variant: item.size,
+                    price: item.price,
+                    quantity: item.quantity,
+                })),
+            });
+
             const response = await initializeCheckout(orderData, session?.access_token);
 
             const createdOrderId = response.order_id;
@@ -428,6 +605,9 @@ const Checkout = () => {
 
             setOrderNumber(orderNum);
             setOrderId(createdOrderId);
+            if (response.guest_token) {
+                setGuestOrderToken(response.guest_token);
+            }
 
             // Capture current cart state & full financial breakdown for receipt
             setOrderedItems([...items]);
@@ -435,8 +615,8 @@ const Checkout = () => {
                 subtotal,
                 discount: couponDiscount,
                 delivery: deliveryCost,
-                serviceFee,
-                tax: taxAmount,
+                serviceFee: 0,
+                tax: includedVat,
                 tip: tipAmount,
                 total: totalPayable,
             });
@@ -444,8 +624,10 @@ const Checkout = () => {
             // Assign traceability batches
             if (response.batches && response.batches.length > 0) {
                 setOrderTraceabilityBatches(response.batches);
+            } else if (refBatchCode) {
+                setOrderTraceabilityBatches([refBatchCode]);
             } else if (items.some(item => item.category === 'honey')) {
-                setOrderTraceabilityBatches(['KIB-ACACIAL-26']);
+                setOrderTraceabilityBatches(['BEE-2026-01-0420']);
             }
 
             // M-Pesa Prompt Trigger — keep currentStep at 'payment' while modal is open
@@ -456,6 +638,7 @@ const Checkout = () => {
                     orderNumber: orderNum,
                     amount: totalPayable,
                     phone: mpesaPhoneToUse,
+                    guestToken: response.guest_token,
                     checkoutRequestId: checkoutReqId,
                     idempotencyKey: orderData.idempotency_key,
                 });
@@ -494,6 +677,8 @@ const Checkout = () => {
                 value: totalPayable,
                 currency: 'KES',
                 paymentMethod,
+                coupon: appliedCoupon?.code,
+                shipping: deliveryCost,
                 items: items.map((item) => ({
                     item_id: String(item.productId),
                     item_name: item.name,
@@ -507,7 +692,8 @@ const Checkout = () => {
 
             setCompletedOrder(true);
             checkoutIdRef.current = null;
-            setCurrentStep('shipment');
+            clearCart();
+            setCurrentStep('receipt');
             toast.success('Payment successful!');
         } catch (error: any) {
             console.error('Checkout error:', error);
@@ -774,7 +960,8 @@ const Checkout = () => {
                                 <Button
                                     onClick={() => {
                                         const id = orderId || orderNumber;
-                                        navigate(`/receipt/${id}`);
+                                        const tokenSuffix = guestOrderToken ? `?token=${encodeURIComponent(guestOrderToken)}` : '';
+                                        navigate(`/receipt/${id}${tokenSuffix}`);
                                     }}
                                     variant="outline"
                                     size="lg"
@@ -783,6 +970,16 @@ const Checkout = () => {
                                     <FileText className="w-4 h-4" />
                                     View &amp; Print Receipt
                                 </Button>
+                                {!user && (
+                                    <Button
+                                        onClick={() => { setAuthTab('register'); setShowAuthModal(true); }}
+                                        variant="outline"
+                                        size="lg"
+                                        className="border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                                    >
+                                        Save Order &amp; Get 10% Next Jar
+                                    </Button>
+                                )}
                                 <Button
                                     onClick={() => navigate('/shop')}
                                     size="lg"
@@ -829,21 +1026,20 @@ const Checkout = () => {
                 </div>
             </div>
 
-            {/* Progress Steps */}
+            {/* Streamlined 3-Step Express Progress Bar */}
             <div className="border-b border-border bg-card no-print">
-                <div className="container max-w-6xl mx-auto px-4 py-6">
+                <div className="container max-w-6xl mx-auto px-4 py-5">
                     <div className="flex items-center justify-center gap-4 md:gap-8">
                         {[
                             { id: 'cart', label: 'Cart', icon: ShoppingCart },
-                            { id: 'payment-info', label: 'Payment Info', icon: CreditCard },
-                            { id: 'delivery', label: 'Delivery', icon: Truck },
-                            { id: 'payment', label: 'Payment', icon: Smartphone },
-                            { id: 'shipment', label: 'Shipment', icon: Package },
+                            { id: 'delivery', label: 'Contact & Delivery', icon: Truck },
+                            { id: 'payment', label: 'Pay (M-Pesa / Card)', icon: Smartphone },
                             { id: 'receipt', label: 'Receipt', icon: CheckCircle2 },
                         ].map((step, idx) => {
-                            const stepList: CheckoutStep[] = ['cart', 'payment-info', 'delivery', 'payment', 'shipment', 'receipt'];
-                            const isActive = step.id === currentStep;
-                            const isPast = stepList.indexOf(currentStep) > idx;
+                            const stepList: CheckoutStep[] = ['cart', 'delivery', 'payment', 'receipt'];
+                            const normalizedStep: CheckoutStep = currentStep === 'shipment' ? 'receipt' : currentStep;
+                            const isActive = step.id === normalizedStep;
+                            const isPast = stepList.indexOf(normalizedStep) > idx;
                             return (
                                 <div key={step.id} className="flex items-center gap-2 md:gap-4">
                                     <div className={`flex items-center gap-2 ${isActive ? 'text-primary' : isPast ? 'text-[#1B9157]' : 'text-muted-foreground'}`}>
@@ -852,7 +1048,7 @@ const Checkout = () => {
                                         </div>
                                         <span className="font-semibold hidden sm:inline">{step.label}</span>
                                     </div>
-                                    {idx < 5 && (
+                                    {idx < 3 && (
                                         <div className={`w-6 md:w-10 h-0.5 ${isPast ? 'bg-green-600' : 'bg-muted'}`} />
                                     )}
                                 </div>
@@ -864,13 +1060,29 @@ const Checkout = () => {
 
             {/* Main Content */}
             <div className="container max-w-6xl mx-auto px-4 py-8">
+                {/* Non-Blocking Guest Express Checkout Banner */}
+                {!user && currentStep !== 'receipt' && (
+                    <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-sm text-emerald-950">
+                            <strong>Express Guest Checkout active</strong> — no account or email verification needed. Pay with M-Pesa or Card in 30 seconds.
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setAuthTab('login'); setShowAuthModal(true); }}
+                            className="border-emerald-300 bg-white text-emerald-900 font-semibold shrink-0"
+                        >
+                            Have an account? Sign in
+                        </Button>
+                    </div>
+                )}
+
                 <h1 className="text-3xl md:text-4xl font-bold mb-8">
                     {currentStep === 'cart' && 'My Cart'}
-                    {currentStep === 'payment-info' && 'Payment Information'}
-                    {currentStep === 'delivery' && 'Delivery Details'}
-                    {currentStep === 'payment' && 'Confirm & Pay'}
-                    {currentStep === 'shipment' && 'Your Shipment'}
-                    {currentStep === 'receipt' && 'Order Receipt'}
+                    {currentStep === 'delivery' && 'Express Contact & Delivery'}
+                    {currentStep === 'payment' && 'Pay via M-Pesa or Card'}
+                    {(currentStep === 'shipment' || currentStep === 'receipt') && 'Order Receipt'}
                 </h1>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -1244,7 +1456,7 @@ const Checkout = () => {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="checkout-email">Email</Label>
+                                            <Label htmlFor="checkout-email">Email (Optional — for receipt copy)</Label>
                                             <Input
                                                 id="checkout-email"
                                                 name="email"
@@ -1252,20 +1464,35 @@ const Checkout = () => {
                                                 autoComplete="email"
                                                 value={shippingDetails.email}
                                                 onChange={e => setShippingDetails({ ...shippingDetails, email: e.target.value })}
-                                                placeholder="john@example.com"
+                                                placeholder="amina@example.com"
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="checkout-phone">Phone Number</Label>
+                                            <Label htmlFor="checkout-phone">Kenyan Phone / M-Pesa Number *</Label>
                                             <Input
                                                 id="checkout-phone"
                                                 name="phone"
                                                 type="tel"
                                                 autoComplete="tel"
                                                 value={shippingDetails.phone}
-                                                onChange={e => setShippingDetails({ ...shippingDetails, phone: e.target.value })}
-                                                placeholder="+254 700 000 000"
+                                                onChange={e => {
+                                                    const val = e.target.value;
+                                                    setShippingDetails({ ...shippingDetails, phone: val });
+                                                    setPaymentDetails((prev) => ({ ...prev, mpesaNumber: val }));
+                                                }}
+                                                placeholder="07XX XXX XXX"
                                             />
+                                        </div>
+                                        <div className="md:col-span-2 flex items-center gap-2.5 rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-2.5">
+                                            <Checkbox
+                                                id="checkout-wa-optin"
+                                                checked={whatsappOptIn}
+                                                onCheckedChange={(v) => setWhatsappOptIn(Boolean(v))}
+                                            />
+                                            <Label htmlFor="checkout-wa-optin" className="text-xs sm:text-sm text-emerald-950 cursor-pointer flex items-center gap-1.5">
+                                                <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                                                Send my dispatch tracking &amp; next Kibwezi harvest alert on WhatsApp
+                                            </Label>
                                         </div>
                                         {deliveryMethod === 'delivery' ? (
                                             <>
@@ -1323,15 +1550,15 @@ const Checkout = () => {
 
                                     <div className="flex gap-3 pt-4">
                                         <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
-                                            Back
+                                            Back to Cart
                                         </Button>
                                         <Button
                                             type="button"
                                             size="lg"
                                             onClick={handleDeliveryNext}
-                                            className="flex-1"
+                                            className="flex-1 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
                                         >
-                                            Review Order
+                                            Continue to Payment ({formatPrice(totalPayable)})
                                             <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </div>
@@ -1340,98 +1567,140 @@ const Checkout = () => {
                         )}
 
                         {currentStep === 'payment' && (
-                            <Card className="border border-border rounded-2xl p-8 text-center space-y-6">
-                                <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto ${paymentMethod === 'mpesa' ? 'bg-[#1B9157]/15 text-[#1B9157]' : 'bg-primary/10 text-primary'}`}>
-                                    <Smartphone className="w-10 h-10" />
-                                </div>
-                                <div>
+                            <Card className="border border-border rounded-2xl p-6 sm:p-8 space-y-6">
+                                <div className="text-center space-y-2">
+                                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${paymentMethod === 'mpesa' ? 'bg-[#1B9157]/15 text-[#1B9157]' : 'bg-primary/10 text-primary'}`}>
+                                        {paymentMethod === 'mpesa' ? <Smartphone className="w-8 h-8" /> : <CreditCard className="w-8 h-8" />}
+                                    </div>
                                     <h2 className="text-2xl font-bold">
-                                        {paymentMethod === 'mpesa' ? 'M-Pesa STK Push Confirmation' : 'Final Order Review'}
+                                        Choose Payment Method — {formatPrice(totalPayable)}
                                     </h2>
-                                    <p className="text-muted-foreground mt-2 max-w-md mx-auto">
-                                        {paymentMethod === 'mpesa' ? (
-                                            <>
-                                                A prompt will be sent directly to your phone{' '}
-                                                <span className="font-extrabold text-foreground">
-                                                    ({paymentDetails.mpesaNumber || shippingDetails.phone || 'your phone'})
-                                                </span>{' '}
-                                                to authorize payment of{' '}
-                                                <span className="font-bold text-foreground">{formatPrice(totalPayable)}</span>.
-                                            </>
-                                        ) : (
-                                            <>
-                                                Everything is ready! Click below to complete your payment of
-                                                <span className="font-bold text-foreground"> {formatPrice(totalPayable)}</span>
-                                            </>
-                                        )}
+                                    <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                                        VAT-inclusive total · No hidden checkout fees · Instant confirmation.
                                     </p>
                                 </div>
+
+                                {/* Inline Payment Method Selector (M-Pesa Default + Card) */}
+                                <RadioGroup
+                                    value={paymentMethod}
+                                    onValueChange={(v) => setPaymentMethod(v as 'mpesa' | 'card')}
+                                    className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left"
+                                >
+                                    <label
+                                        htmlFor="pay-opt-mpesa"
+                                        className={`p-4 rounded-2xl border-2 cursor-pointer flex items-center justify-between gap-3 transition-all ${paymentMethod === 'mpesa' ? 'border-beeyield-green bg-emerald-50/50' : 'border-border'}`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <Smartphone className="w-6 h-6 text-[#1B9157] shrink-0" />
+                                            <div>
+                                                <p className="font-bold text-sm">M-Pesa Express</p>
+                                                <p className="text-xs text-muted-foreground">Instant STK PIN prompt</p>
+                                            </div>
+                                        </div>
+                                        <RadioGroupItem value="mpesa" id="pay-opt-mpesa" />
+                                    </label>
+                                    <label
+                                        htmlFor="pay-opt-card"
+                                        className={`p-4 rounded-2xl border-2 cursor-pointer flex items-center justify-between gap-3 transition-all ${paymentMethod === 'card' ? 'border-beeyield-green bg-emerald-50/50' : 'border-border'}`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
+                                            <div>
+                                                <p className="font-bold text-sm">Visa / Mastercard</p>
+                                                <p className="text-xs text-muted-foreground">Stripe encrypted card</p>
+                                            </div>
+                                        </div>
+                                        <RadioGroupItem value="card" id="pay-opt-card" />
+                                    </label>
+                                </RadioGroup>
+
+                                {paymentMethod === 'mpesa' && (
+                                    <div className="rounded-xl bg-muted/30 p-4 text-left space-y-2">
+                                        <Label htmlFor="checkout-mpesa-confirm" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                            M-Pesa Phone Number (STK Push Destination)
+                                        </Label>
+                                        <Input
+                                            id="checkout-mpesa-confirm"
+                                            type="tel"
+                                            autoComplete="tel"
+                                            value={paymentDetails.mpesaNumber || shippingDetails.phone}
+                                            onChange={(e) => setPaymentDetails({ ...paymentDetails, mpesaNumber: e.target.value })}
+                                            placeholder="07XX XXX XXX"
+                                            className="bg-white"
+                                        />
+                                    </div>
+                                )}
+
                                 <div className="bg-muted/30 p-4 rounded-xl text-left">
-                                    <p className="text-sm font-bold text-muted-foreground mb-2">Order Summary</p>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Delivery &amp; Order Recap</p>
                                     <div className="space-y-1">
                                         <p className="text-sm flex justify-between"><span>Items:</span> <span>{getTotalItems()}</span></p>
-                                        <p className="text-sm flex justify-between">
-                                            <span>Payment Method:</span>
-                                            <span className="font-bold text-foreground">
-                                                {paymentMethod === 'mpesa' ? `M-PESA (${paymentDetails.mpesaNumber || shippingDetails.phone})` : 'CARD'}
-                                            </span>
-                                        </p>
                                         <p className="text-sm flex justify-between">
                                             <span>{deliveryMethod === 'pickup' ? 'Pickup Hub:' : 'Delivery:'}</span>
                                             <span>
                                                 {deliveryMethod === 'pickup'
-                                                    ? `${pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1)} Hub`
+                                                    ? `${pickupCity.charAt(0).toUpperCase() + pickupCity.slice(1)} Hub (Free)`
                                                     : [shippingDetails.city, shippingDetails.address].filter(Boolean).join(', ')}
                                             </span>
                                         </p>
+                                        <p className="text-sm flex justify-between font-bold">
+                                            <span>Total (VAT Inclusive):</span>
+                                            <span className="text-beeyield-green">{formatPrice(totalPayable)}</span>
+                                        </p>
                                     </div>
                                 </div>
-                                {!user ? (
-                                    <div className="p-6 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-4">
-                                        <p className="text-sm font-medium text-amber-900">
-                                            Please sign in to your BeeYield Shop account before initiating payment.
-                                        </p>
-                                        <div className="flex gap-3 justify-center">
-                                            <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
-                                                Back
-                                            </Button>
-                                            <Button type="button" size="lg" onClick={() => setShowAuthModal(true)} className="bg-beeyield-green hover:bg-emerald-700 text-white">
-                                                Sign in to Pay
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : paymentMethod === 'card' && !stripePaymentMethodId && useEmbeddedStripeCheckout ? (
-                                    <div className="space-y-6">
-                                        <div className="p-5 bg-white rounded-2xl border border-border shadow-xs">
-                                            <StripeEmbeddedCheckoutForm
-                                                items={couponDiscount > 0 ? [] : [
-                                                    ...items.map((item) => ({
-                                                        name: item.name,
-                                                        unit_amount: Math.max(50, Math.round(item.price * 100)),
-                                                        quantity: item.quantity,
-                                                    })),
-                                                    ...(deliveryCost > 0 ? [{ name: 'Delivery', unit_amount: Math.round(deliveryCost * 100), quantity: 1 }] : []),
-                                                    ...(serviceFee > 0 ? [{ name: 'Service Fee', unit_amount: Math.round(serviceFee * 100), quantity: 1 }] : []),
-                                                    ...(taxAmount > 0 ? [{ name: 'VAT (16%)', unit_amount: Math.round(taxAmount * 100), quantity: 1 }] : []),
-                                                    ...(tipAmount > 0 ? [{ name: 'Beekeeper Tip', unit_amount: Math.round(tipAmount * 100), quantity: 1 }] : []),
-                                                ]}
-                                                totalAmountMajor={totalPayable}
-                                                currency="kes"
-                                                customerEmail={shippingDetails.email || user?.email || undefined}
-                                                orderId={orderId || undefined}
-                                                orderNumber={orderNumber || undefined}
-                                                onSuccess={() => {
-                                                    toast.success('Card payment completed!');
-                                                    void handlePlaceOrder(true);
-                                                }}
-                                                onUnavailable={() => setEmbeddedStripeUnavailable(true)}
-                                            />
-                                        </div>
-                                        <div className="flex justify-start">
-                                            <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
-                                                Back
-                                            </Button>
-                                        </div>
+
+                                {paymentMethod === 'card' && !stripePaymentMethodId && useEmbeddedStripeCheckout ? (
+                                    <div className="space-y-4">
+                                        {!stripePreparedOrderId ? (
+                                            <div className="flex gap-3">
+                                                <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
+                                                    Back
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="lg"
+                                                    disabled={preparingStripeOrder}
+                                                    onClick={() => void handlePrepareStripeOrder()}
+                                                    className="flex-1 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
+                                                >
+                                                    {preparingStripeOrder ? (
+                                                        <>
+                                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                                            Loading Secure Card Form...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <CreditCard className="w-4 h-4" />
+                                                            Continue to Card Payment ({formatPrice(totalPayable)})
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="p-4 sm:p-5 bg-white rounded-2xl border border-border shadow-xs">
+                                                    <StripeEmbeddedCheckoutForm
+                                                        items={[]}
+                                                        totalAmountMajor={totalPayable}
+                                                        currency="kes"
+                                                        customerEmail={shippingDetails.email || user?.email || undefined}
+                                                        orderId={stripePreparedOrderId}
+                                                        orderNumber={stripePreparedOrderNum || undefined}
+                                                        onSuccess={() => {
+                                                            toast.success('Card payment completed!');
+                                                            void handlePlaceOrder(true);
+                                                        }}
+                                                        onUnavailable={() => setEmbeddedStripeUnavailable(true)}
+                                                    />
+                                                </div>
+                                                <div className="flex justify-start">
+                                                    <Button type="button" variant="outline" size="lg" onClick={handleBackStep}>
+                                                        Back
+                                                    </Button>
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 ) : (
                                     <div className="flex gap-3">
@@ -1443,10 +1712,7 @@ const Checkout = () => {
                                             size="lg"
                                             onClick={() => void handlePlaceOrder(false)}
                                             disabled={isProcessing}
-                                            className={`flex-1 ${paymentMethod === 'mpesa'
-                                                    ? 'bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20'
-                                                    : 'bg-gradient-to-r from-beeyield-green to-emerald-700 text-white shadow-lg'
-                                                }`}
+                                            className="flex-1 bg-[#1B9157] hover:bg-[#157847] text-white font-bold shadow-lg shadow-emerald-600/20"
                                         >
                                             {isProcessing ? (
                                                 <>
@@ -1456,59 +1722,13 @@ const Checkout = () => {
                                             ) : (
                                                 <>
                                                     <Smartphone className="w-4 h-4" />
-                                                    {paymentMethod === 'mpesa' ? 'Send M-Pesa Prompt' : 'Pay Now'} {formatPrice(totalPayable)}
+                                                    {paymentMethod === 'mpesa' ? `Pay ${formatPrice(totalPayable)} via M-Pesa STK Push` : `Pay ${formatPrice(totalPayable)}`}
                                                     <ArrowRight className="w-4 h-4" />
                                                 </>
                                             )}
                                         </Button>
                                     </div>
                                 )}
-                            </Card>
-                        )}
-
-                        {currentStep === 'shipment' && (
-                            <Card className="border border-border rounded-2xl p-8 space-y-8">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-2xl font-bold">Shipment Status</h2>
-                                        <p className="text-muted-foreground">Order ID: {orderNumber}</p>
-                                    </div>
-                                    <div className="w-16 h-16 rounded-full bg-[#1B9157]/15 flex items-center justify-center">
-                                        <Package className="w-8 h-8 text-[#1B9157]" />
-                                    </div>
-                                </div>
-
-                                <div className="relative pl-8 space-y-12">
-                                    <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-muted"></div>
-
-                                    <div className="relative">
-                                        <div className="absolute -left-[29px] w-6 h-6 rounded-full bg-green-600 border-4 border-background"></div>
-                                        <p className="font-bold">Payment Confirmed</p>
-                                        <p className="text-sm text-muted-foreground">Successfully paid via {paymentMethod.toUpperCase()}</p>
-                                    </div>
-
-                                    <div className="relative">
-                                        <div className="absolute -left-[29px] w-6 h-6 rounded-full bg-primary border-4 border-background"></div>
-                                        <p className="font-bold text-primary">Preparing Shipment</p>
-                                        <p className="text-sm text-muted-foreground">Our team is packing your items with care</p>
-                                    </div>
-
-                                    <div className="relative opacity-50">
-                                        <div className="absolute -left-[29px] w-6 h-6 rounded-full bg-muted border-4 border-background"></div>
-                                        <p className="font-bold">Out for Delivery</p>
-                                        <p className="text-sm text-muted-foreground">Coming to {shippingDetails.city}</p>
-                                    </div>
-                                </div>
-
-                                <Button
-                                    type="button"
-                                    size="lg"
-                                    onClick={() => { clearCart(); setCurrentStep('receipt'); }}
-                                    className="w-full"
-                                >
-                                    Get Receipt Instantly
-                                    <ChevronRight className="w-4 h-4" />
-                                </Button>
                             </Card>
                         )}
 
@@ -1616,74 +1836,50 @@ const Checkout = () => {
 
                                 <Separator />
 
-                                {/* Tip Section */}
-                                <div className="space-y-3">
-                                    <Label className="text-sm font-semibold">Tip</Label>
-                                    <div className="flex gap-2">
-                                        {[200, 400, 700].map(amount => (
-                                            <button
-                                                key={amount}
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedTip((prev) => (prev === amount ? null : amount));
-                                                    setCustomTipPercent('');
-                                                }}
-                                                className={`flex-1 min-h-[36px] py-2 rounded-lg border text-sm font-medium transition-colors ${selectedTip === amount ? 'bg-beeyield-green text-white border-beeyield-green' : 'border-border hover:border-beeyield-green'}`}
-                                            >
-                                                {formatPrice(amount)}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Input
-                                            type="number"
-                                            min={0}
-                                            max={100}
-                                            placeholder="%"
-                                            value={customTipPercent}
-                                            onChange={e => {
-                                                const raw = e.target.value;
-                                                if (raw === '') {
-                                                    setCustomTipPercent('');
-                                                    setSelectedTip(null);
-                                                    return;
-                                                }
-                                                const parsed = Number(raw);
-                                                if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
-                                                    toast.error('Tip percentage must be between 0 and 100');
-                                                    return;
-                                                }
-                                                setCustomTipPercent(raw);
-                                                setSelectedTip(null);
-                                            }}
-                                            className="w-16 text-center"
-                                        />
-                                        <Input
-                                            placeholder="KES"
-                                            value={tipAmount > 0 ? tipAmount.toString() : ''}
-                                            readOnly
-                                            className="flex-1"
-                                        />
-                                        <span className="text-sm text-muted-foreground">Total: {formatPrice(tipAmount)}</span>
-                                    </div>
+                                {/* Optional Project Panda Miti Tree Support (Replaces high-anchor KES 200/400/700 tip wall) */}
+                                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 flex items-start gap-2.5">
+                                    <Checkbox
+                                        id="checkout-panda-miti"
+                                        checked={plantTreeDonation}
+                                        onCheckedChange={(v) => setPlantTreeDonation(Boolean(v))}
+                                        className="mt-0.5"
+                                    />
+                                    <Label htmlFor="checkout-panda-miti" className="text-xs text-emerald-950 cursor-pointer leading-relaxed">
+                                        <span className="font-bold flex items-center gap-1">
+                                            <Leaf className="w-3.5 h-3.5 text-beeyield-green" />
+                                            Plant 1 Native Acacia Tree (+KES 100)
+                                        </span>
+                                        <span className="text-emerald-800/80 block">Optional support for Project Panda Miti in Kibwezi</span>
+                                    </Label>
                                 </div>
 
                                 <Separator />
 
-                                {/* Fees Breakdown */}
+                                {/* Honest VAT-Inclusive Breakdown */}
                                 <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Service Fee</span>
-                                        <span>{formatPrice(serviceFee)}</span>
+                                    {remainingForFreeDelivery > 0 && deliveryMethod === 'delivery' && (
+                                        <p className="text-xs text-emerald-800 bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200/70">
+                                            Add <strong>{formatPrice(remainingForFreeDelivery)}</strong> more for <strong>FREE delivery</strong> (or switch to Free Hub Pickup).
+                                        </p>
+                                    )}
+                                    <div className="flex justify-between text-muted-foreground">
+                                        <span>Includes 16% VAT</span>
+                                        <span>{formatPrice(includedVat)}</span>
                                     </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Tax (VAT 16%)</span>
-                                        <span>{formatPrice(taxAmount)}</span>
+                                    <div className="flex justify-between text-muted-foreground">
+                                        <span>Service Fee</span>
+                                        <span className="text-emerald-700 font-semibold">KES 0</span>
                                     </div>
                                     {appliedCoupon && (
-                                        <div className="flex justify-between text-[#1B9157]">
-                                            <span>Coupon Discount</span>
+                                        <div className="flex justify-between text-[#1B9157] font-semibold">
+                                            <span>Coupon ({appliedCoupon.code})</span>
                                             <span>-{formatPrice(couponDiscount)}</span>
+                                        </div>
+                                    )}
+                                    {plantTreeDonation && (
+                                        <div className="flex justify-between text-emerald-800">
+                                            <span>Panda Miti Tree</span>
+                                            <span>+KES 100</span>
                                         </div>
                                     )}
                                 </div>
@@ -1692,7 +1888,10 @@ const Checkout = () => {
 
                                 {/* Total */}
                                 <div className="flex justify-between items-center pt-2">
-                                    <span className="text-lg font-bold">Total Payable</span>
+                                    <div>
+                                        <span className="text-lg font-bold block">Total Payable</span>
+                                        <span className="text-[11px] text-muted-foreground">VAT-inclusive · Zero hidden fees</span>
+                                    </div>
                                     <span className="text-2xl font-bold text-primary">{formatPrice(totalPayable)}</span>
                                 </div>
 
@@ -1702,9 +1901,10 @@ const Checkout = () => {
                                         type="button"
                                         size="lg"
                                         onClick={handleProceedToCheckout}
-                                        className="w-full shadow-lg shadow-beeyield-green/25"
+                                        className="w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold shadow-lg shadow-beeyield-green/25"
                                     >
-                                        Proceed to Payment
+                                        Express Guest Checkout
+                                        <ArrowRight className="w-4 h-4" />
                                     </Button>
                                 )}
 
@@ -1766,6 +1966,7 @@ const Checkout = () => {
                     orderNumber={mpesaModalData.orderNumber}
                     amount={mpesaModalData.amount}
                     phone={mpesaModalData.phone}
+                    guestToken={mpesaModalData.guestToken}
                     checkoutRequestId={mpesaModalData.checkoutRequestId}
                     idempotencyKey={mpesaModalData.idempotencyKey}
                     onPaymentSuccess={handleMpesaSuccess}

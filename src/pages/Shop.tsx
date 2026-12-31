@@ -1,7 +1,12 @@
 import { useState, useTransition, useCallback, useMemo, useRef, useEffect, memo } from "react";
 import { deferAfterPaint } from "@/lib/yieldToMain";
 import { Link, useNavigate } from "react-router-dom";
-import { trackAddToCart, trackBeginCheckout } from "@/lib/analytics";
+import {
+  trackAddToCart,
+  trackBeginCheckout,
+  trackViewItem,
+  trackViewItemList,
+} from "@/lib/analytics";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/contexts/CartContext";
@@ -561,6 +566,27 @@ const Shop = () => {
   const totalItems = getTotalItems();
   const totalPrice = getTotalPrice();
 
+  const viewListTrackedRef = useRef(false);
+  useEffect(() => {
+    if (viewListTrackedRef.current || !liveProducts || liveProducts.length === 0) return;
+    viewListTrackedRef.current = true;
+    trackViewItemList({
+      listId: "shop_catalog",
+      listName: "BeeYield Official Store",
+      items: liveProducts.slice(0, 12).map((p) => {
+        const firstVar = p.variants?.[0];
+        return {
+          item_id: String(p.id),
+          item_name: p.name,
+          item_category: p.category,
+          item_variant: firstVar?.size,
+          price: firstVar?.price_kes || 0,
+          quantity: 1,
+        };
+      }),
+    });
+  }, [liveProducts]);
+
   const handleOpenProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
     setModalQuantity(1);
@@ -568,7 +594,17 @@ const Shop = () => {
     setVerifiedCatalogOnly(false);
     setVerifyError(null);
     setVerifyingProduct(false);
-  }, []);
+    const activeSize = selectedSizes[product.id] || product.variants?.[0]?.size || "";
+    const activeVar = product.variants?.find((v) => v.size === activeSize) || product.variants?.[0];
+    trackViewItem({
+      item_id: String(product.id),
+      item_name: product.name,
+      item_category: product.category,
+      item_variant: activeVar?.size,
+      price: activeVar?.price_kes || 0,
+      quantity: 1,
+    }, "KES");
+  }, [selectedSizes]);
 
   const handleCloseProduct = useCallback(() => {
     setSelectedProduct(null);
@@ -857,6 +893,16 @@ const Shop = () => {
       />
       {/* Shop */}
       <section className="container mx-auto px-4 py-10">
+        {/* Transparent VAT-Inclusive & Guest M-Pesa Promise Bar */}
+        <div className="mb-6 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-emerald-950">
+          <span className="font-bold flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-beeyield-green shrink-0" />
+            VAT-Inclusive Retail Pricing · Guest M-Pesa Checkout (No Account Needed)
+          </span>
+          <span className="text-emerald-800 font-medium">
+            Free Hub Pickup (Nairobi, Mombasa, Kisumu) · Free Delivery on Orders KES 2,500+
+          </span>
+        </div>
         <Breadcrumbs
           items={SHOP_BREADCRUMBS}
           className="mb-4"

@@ -21,7 +21,13 @@ import { cn } from "@/lib/utils";
 import LOGO from '@/assets/Logo.png';
 import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/services/traceabilityService";
 import { adminService } from "@/services/adminService";
-import { trackTraceabilityVerify } from "@/lib/analytics";
+import { useCart } from "@/contexts/CartContext";
+import {
+  trackAddToCart,
+  trackBeginCheckout,
+  trackQrReorderClick,
+  trackTraceabilityVerify,
+} from "@/lib/analytics";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
@@ -89,6 +95,7 @@ const Traceability = () => {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   const handleTrace = useCallback(async (
     rawCodeInput: string,
@@ -770,14 +777,60 @@ const Traceability = () => {
                     </p>
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md rounded-full"
-                >
-                  <FileText className="h-4 w-4" />
-                  Open HoneyTrace Report
-                </Button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const hiveCode = traceData.hive?.hive_code || "KIB-001";
+                      addToCart({
+                        productId: "qr-reorder-1kg",
+                        variantId: "1kg",
+                        name: "Kibwezi Raw Acacia Honey (1kg Reserve)",
+                        description: `Reordered from verified batch ${traceData.batch_code}`,
+                        size: "1kg",
+                        price: 1000,
+                        quantity: 1,
+                        image: "/images/honey-jar-500g.jpg",
+                        badge: "QR Verified",
+                        category: "honey",
+                      });
+                      trackQrReorderClick({
+                        batchCode: traceData.batch_code,
+                        hiveCode,
+                        selectedSize: "1kg",
+                        coupon: "BEE10",
+                        priceKes: 1000,
+                      });
+                      trackAddToCart({
+                        item_id: "qr-reorder-1kg",
+                        item_name: "Kibwezi Raw Acacia Honey (1kg Reserve)",
+                        item_category: "honey",
+                        item_variant: "1kg",
+                        price: 1000,
+                        quantity: 1,
+                      }, "KES");
+                      trackBeginCheckout({
+                        value: 1000,
+                        itemsCount: 1,
+                        source: "honeytrace_banner",
+                        coupon: "BEE10",
+                      });
+                      navigate(`/checkout?coupon=BEE10&ref_batch=${encodeURIComponent(traceData.batch_code)}`);
+                    }}
+                    className="bg-amber-400 hover:bg-amber-300 text-[#123524] font-extrabold shadow-md rounded-full"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    Reorder 1kg (10% Off · BEE10)
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setIsModalOpen(true)}
+                    className="bg-[#B87314] hover:bg-[#9A5F0F] text-white font-bold shadow-md rounded-full"
+                  >
+                    <FileText className="h-4 w-4" />
+                    Open HoneyTrace Report
+                  </Button>
+                </div>
               </div>
             )}
 
