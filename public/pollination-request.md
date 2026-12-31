@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/pollination-request
 > Markdown: https://www.beeyield.com/pollination-request.md
-> Updated: 2026-12-22
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Book graded Langstroth colonies and request a tailored frames-per-acre pollination plan for your Kenyan farm.
 

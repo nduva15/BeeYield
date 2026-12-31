@@ -216,6 +216,78 @@ def test_pollination_request_valid_invalid_and_missing(mock_supabase: List[Dict[
     assert resp_missing.status_code == 422
 
 
+def test_pollination_request_phone_only_and_estimator_metadata(
+    monkeypatch: pytest.MonkeyPatch, mock_supabase: List[Dict[str, Any]]
+) -> None:
+    emailed_calls: List[Dict[str, Any]] = []
+
+    def _fake_notify(subject: str, summary_lines: List[str]) -> bool:
+        emailed_calls.append({"type": "team", "subject": subject, "lines": summary_lines})
+        return True
+
+    def _fake_send(to_email: str, subject: str, html: str, attachments=None) -> bool:
+        emailed_calls.append({"type": "grower", "to": to_email, "subject": subject, "html": html})
+        return True
+
+    monkeypatch.setattr(forms_mod, "_notify_team_via_resend", _fake_notify)
+    monkeypatch.setattr(forms_mod, "_send_resend_email", _fake_send)
+
+    # Phone-only Kenyan grower (no email, no farm_name, flexible bloom window)
+    resp = client.post(
+        "/api/v1/contact/pollination",
+        json={
+            "full_name": "Clement Mutuku",
+            "phone": "+254 712 345 678",
+            "farm_location": "Kibarani, Makueni County",
+            "county": "Makueni",
+            "crop_type": "mango",
+            "acres": 25,
+            "bloom_window": "Within 2-3 Weeks (Urgent)",
+            "target_fpa": 24,
+            "hives_requested": "50-100 strong graded hives",
+            "monitoring_tier": "iot_verified",
+            "pool_neighbours": False,
+            "additional_info": "Apple & Ngowe blocks",
+        },
+        headers={"Origin": ALLOWED_ORIGIN},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "success"
+    assert body.get("reference_id", "").startswith("BY-Q-")
+
+    saved = mock_supabase[0]["payload"]
+    assert saved["phone"] == "+254 712 345 678"
+    assert "email" not in saved
+    assert saved["target_fpa"] == 24
+    assert saved["monitoring_tier"] == "iot_verified"
+    assert saved["hives_requested"] == "50-100 strong graded hives"
+
+    # Team alert MUST include farm_location, preferred_start_date, additional_info (previously dropped!)
+    team_msg = next(c for c in emailed_calls if c["type"] == "team")
+    joined = "\n".join(team_msg["lines"])
+    assert "Kibarani, Makueni County" in joined
+    assert "Within 2-3 Weeks (Urgent)" in joined
+    assert "Apple & Ngowe blocks" in joined
+    assert not any(c["type"] == "grower" for c in emailed_calls)
+
+    # When grower provides email, confirmation email fires too
+    resp_with_email = client.post(
+        "/api/v1/contact/pollination",
+        json={
+            "full_name": "Grace Mutua",
+            "email": "grace@makuenifarms.ke",
+            "phone": "+254 722 000 111",
+            "farm_location": "Kibwezi, Makueni",
+            "crop_type": "avocado",
+            "acres": 15,
+            "bloom_window": "Next 1-2 Months",
+        },
+    )
+    assert resp_with_email.status_code == 200
+    assert any(c["type"] == "grower" and c["to"] == "grace@makuenifarms.ke" for c in emailed_calls)
+
+
 # ---------------------------------------------------------------------------
 # 4. POST /api/v1/contact/newsletter
 # ---------------------------------------------------------------------------

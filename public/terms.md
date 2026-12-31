@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/terms
 > Markdown: https://www.beeyield.com/terms.md
-> Updated: 2026-12-19
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Overview of the terms governing use of BeeYield web services, pollination requests, HoneyTrace verification, and shop orders.
 

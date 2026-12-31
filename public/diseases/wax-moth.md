@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/wax-moth
 > Markdown: https://www.beeyield.com/diseases/wax-moth.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Greater Wax Moth (Galleria mellonella) lays eggs in dark wax comb, where larvae chew silken tunnels, scatter dark frass, and cause bald brood in weak colonies. Stop damage by removing infested frames, freezing comb, applying Bacillus thuringiensis (BT) in storage, and maintaining strong populous colonies.
 

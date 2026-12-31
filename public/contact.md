@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/contact
 > Markdown: https://www.beeyield.com/contact.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Reach our Kibwezi headquarters for commercial pollination contracts, HoneyTrace verification, partnerships, or media inquiries.
 

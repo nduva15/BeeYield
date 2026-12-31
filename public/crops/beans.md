@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/beans
 > Markdown: https://www.beeyield.com/crops/beans.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Bean fields in Kenya need 1 to 2 strong beehives per acre, targeting 12 Frames Per Acre (FPA) to stimulate flower tripping and complete fertilization. Whether growing French beans for export or dry common beans for seed, managed honey bees increase pod count per plant, uniform pod fill, and seed viability.
 

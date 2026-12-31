@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/avocados
 > Markdown: https://www.beeyield.com/crops/avocados.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Avocado orchards need 2 to 4 strong beehives per acre, delivering 32 target Frames Per Acre (FPA) to match rapid daily Type A and Type B flower openings. Adequate bee density prevents seedless 'cukes,' maximizes cross-pollination between Hass and Fuerte rows, and secures export-standard fruit sizing.
 

@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/honey
 > Markdown: https://www.beeyield.com/honey.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Pure, single-origin and multifloral Kenyan raw honey verified via HoneyTrace QR codes.
 

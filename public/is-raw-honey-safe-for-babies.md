@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/is-raw-honey-safe-for-babies
 > Markdown: https://www.beeyield.com/is-raw-honey-safe-for-babies.md
-> Updated: 2026-12-27
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Verified summary mirror for BeeYield.
 

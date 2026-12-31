@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/deformed-wing-virus
 > Markdown: https://www.beeyield.com/diseases/deformed-wing-virus.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Deformed Wing Virus (DWV-A/B) is a honey bee virus primarily vectored by Varroa destructor mites, causing emerging bees to have shriveled wings, truncated abdomens, and shortened lifespans. There is no direct antiviral cure; save the colony by running an alcohol wash, applying aggressive Varroa control, and re-testing mite counts.
 

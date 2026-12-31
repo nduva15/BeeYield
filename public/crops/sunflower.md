@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/sunflower
 > Markdown: https://www.beeyield.com/crops/sunflower.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Sunflower fields require 1.5 to 3 strong beehives per acre, targeting 16 Frames Per Acre (FPA) to achieve complete cross-row pollination across disk florets. Because commercial hybrid oilseed sunflowers are nearly 100% bee-dependent, well-timed colonies placed at 10 to 20% head opening can double oil yield per acre.
 

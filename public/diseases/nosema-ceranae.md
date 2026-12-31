@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/nosema-ceranae
 > Markdown: https://www.beeyield.com/diseases/nosema-ceranae.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Nosema ceranae is a microsporidian fungal pathogen that damages the adult bee midgut and suppresses immunity, causing quiet dwindling without obvious dysentery. Confirm via PCR or quantitative microscopy, keep colonies strong with diverse pollen and probiotics, and minimize pesticide and transport stress.
 

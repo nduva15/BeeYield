@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/chronic-bee-paralysis
 > Markdown: https://www.beeyield.com/diseases/chronic-bee-paralysis.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Chronic Bee Paralysis Virus (CBPV) spreads via direct contact and crowding, turning workers shiny, hairless, black, and unable to fly while trembling at the hive entrance. Relieve overcrowding immediately by adding honey supers, clearing dead bees from bottom boards, and re-queening affected colonies.
 

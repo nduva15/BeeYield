@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/how-many-hives-per-acre-do-i-need
 > Markdown: https://www.beeyield.com/how-many-hives-per-acre-do-i-need.md
-> Updated: 2026-12-27
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Verified summary mirror for BeeYield.
 

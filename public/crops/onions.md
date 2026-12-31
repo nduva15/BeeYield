@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/onions
 > Markdown: https://www.beeyield.com/crops/onions.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Hybrid onion seed crops require 4 to 6 strong beehives per acre, targeting 48 Frames Per Acre (FPA) to overcome the low attractiveness of onion umbels. Because onion seed set is 100% insect-dependent, high-density colony placement timed to 15 to 20% umbel opening is the primary driver of commercial seed yield.
 

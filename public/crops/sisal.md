@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/sisal
 > Markdown: https://www.beeyield.com/crops/sisal.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Sisal plantations do not require intensive crop pollination but support ecological hive placement at around 4 Frames Per Acre (FPA) equivalent. Towering sisal poles produce abundant nectar and pollen during dry dearth periods, making them strategic reserve zones for year-round colony strength and sustainable estate biodiversity.
 

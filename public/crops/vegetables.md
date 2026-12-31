@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/vegetables
 > Markdown: https://www.beeyield.com/crops/vegetables.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Fruiting and cucurbit vegetables (such as watermelon, courgette, cucumber, pumpkin, and peppers) need 2 to 4 strong beehives per acre, targeting 20 Frames Per Acre (FPA). Because misshapen or aborted fruit often signals poor pollen transfer, multi-point hive placement secures uniform size, higher pack-out weight, and reliable seed set.
 

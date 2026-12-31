@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/tracheal-mite
 > Markdown: https://www.beeyield.com/diseases/tracheal-mite.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Tracheal Mites (Acarapis woodi) invade the breathing tubes of young honey bees (<4 days old), causing disorientation, shivering, and unhooked K-wings. Confirm via thoracic spiracle dissection and treat with menthol, grease patties, or formic acid rotated with resistant hygienic queen stock.
 

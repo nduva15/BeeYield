@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/maize
 > Markdown: https://www.beeyield.com/crops/maize.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** While maize is primarily wind-pollinated, maize intercropped with beans, pumpkins, or vegetables benefits from 1 to 2 strong beehives per acre (8 target FPA). Supplemental pollen scavenging supports kernel filling under humid morning conditions and drives major yield gains across flowering companion crops.
 

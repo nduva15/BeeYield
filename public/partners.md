@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/partners
 > Markdown: https://www.beeyield.com/partners.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** BeeYield collaborates with hardware, research, and agricultural partners to bring sensor-verified pollination and pure Kenyan honey to East Africa.
 

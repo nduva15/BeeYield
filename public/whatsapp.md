@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/whatsapp
 > Markdown: https://www.beeyield.com/whatsapp.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Plain-language apiary copilot available in **English and Kiswahili** on WhatsApp (plus Finnish on the Web Dashboard).
 

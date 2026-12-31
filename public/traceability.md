@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/traceability
 > Markdown: https://www.beeyield.com/traceability.md
-> Updated: 2026-12-22
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Scan the QR code on any BeeYield honey jar or enter its batch code to verify Kibwezi apiary origin, floral source, harvest date, moisture content, and cold-extraction record.
 

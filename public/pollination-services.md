@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/pollination-services
 > Markdown: https://www.beeyield.com/pollination-services.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Managed Langstroth beehive rental contracts across Kenya backed by live IoT telemetry and our frames-per-acre model.
 

@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/chalkbrood
 > Markdown: https://www.beeyield.com/diseases/chalkbrood.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Chalkbrood is a fungal brood disease caused by Ascosphaera apis that turns larvae into hard, white or grey chalk-like mummies often found on the bottom board and hive entrance. Resolve it by scraping debris, improving hive ventilation, tilting hives forward for drainage, and removing heavily infected frames.
 

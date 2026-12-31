@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases
 > Markdown: https://www.beeyield.com/diseases.md
-> Updated: 2026-12-22
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Plain-English identification, COLOSS BEEBOOK testing thresholds, and organic IPM management across East African apiaries.
 

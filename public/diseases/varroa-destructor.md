@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/varroa-destructor
 > Markdown: https://www.beeyield.com/diseases/varroa-destructor.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Varroa destructor is a parasitic mite that feeds on honey bee fat bodies and vectors lethal viruses such as DWV. Confirm infestation with a 300-bee alcohol wash (>3% triggers action) and treat using integrated organic acids, thymol, or amitraz rotated with VSH genetics and drone culling.
 

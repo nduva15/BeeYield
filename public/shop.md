@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/shop
 > Markdown: https://www.beeyield.com/shop.md
-> Updated: 2026-12-22
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Order pure, HoneyTrace QR-verified raw Kenyan honey directly from Kibwezi, Makueni County.
 

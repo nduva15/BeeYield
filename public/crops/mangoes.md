@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/mangoes
 > Markdown: https://www.beeyield.com/crops/mangoes.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Mango orchards in Kenya need 2 to 4 strong honey bee hives per acre, targeting 24 Frames Per Acre (FPA) to support over 90% bee-dependent panicles. Deliver colonies at 10 to 15% open panicles so foragers lock onto Apple, Ngowe, and Kent blossoms before competing weeds attract them away.
 

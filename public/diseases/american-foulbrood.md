@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/american-foulbrood
 > Markdown: https://www.beeyield.com/diseases/american-foulbrood.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** American Foulbrood (AFB) is a fatal, spore-forming bacterial disease of honey bee brood caused by Paenibacillus larvae. Diagnosis relies on sunken perforated cappings, decayed-fish odor, and a positive Rope Test; confirmed hives must be reported to an apiary inspector and destroyed by incineration to halt spore spread.
 

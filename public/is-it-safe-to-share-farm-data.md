@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/is-it-safe-to-share-farm-data
 > Markdown: https://www.beeyield.com/is-it-safe-to-share-farm-data.md
-> Updated: 2026-12-27
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Verified summary mirror for BeeYield.
 

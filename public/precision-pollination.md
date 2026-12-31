@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/precision-pollination
 > Markdown: https://www.beeyield.com/precision-pollination.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** BeeYield replaces blind hive-box rentals with a **frames-per-acre (FPA)** model verified by live IoT hive sensors.
 

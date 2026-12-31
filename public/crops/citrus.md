@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/citrus
 > Markdown: https://www.beeyield.com/crops/citrus.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Commercial citrus and orange groves need 2 to 3.5 strong beehives per acre, targeting 22 Frames Per Acre (FPA) to saturate blossom rows during peak flowering. Strong honey bee foraging improves cross-pollination, boosts fruit diameter, balances rind consistency, and increases juice sweetness (Brix) across local and export markets.
 

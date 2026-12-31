@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/neonicotinoid-toxicity
 > Markdown: https://www.beeyield.com/diseases/neonicotinoid-toxicity.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Subclinical neonicotinoid exposure (such as imidacloprid or thiamethoxam) impairs honey bee navigation, memory, and immunity so foragers fail to return home without leaving dead piles at the entrance. Protect hives by enforcing 10-day pre-bloom insecticide stops, flushing contaminated pollen, and relocating affected yards.
 

@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/
 > Markdown: https://www.beeyield.com/index.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 > **In one sentence:** BeeYield is **your partner in pollination**, helping Kenyan and East African farmers raise crop yields by 9-18% with sensor-verified bee colonies, keeping honey bees healthy with 21 live IoT units and Bee Health AI, and proving every jar of raw Kenyan honey is 100% pure via HoneyTrace QR verification.
 

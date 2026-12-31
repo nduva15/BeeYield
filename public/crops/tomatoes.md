@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops/tomatoes
 > Markdown: https://www.beeyield.com/crops/tomatoes.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Tomatoes rely on specialized buzz pollination rather than standard honey bee nectar foraging, targeting roughly 12 Frames Per Acre (FPA) equivalent colony vigor under controlled greenhouse or open-field management. Proper vibrating pollination releases trapped pollen from tubular anthers, directly boosting fruit set, seed count, and marketable weight per square meter.
 

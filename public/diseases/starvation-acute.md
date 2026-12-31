@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/starvation-acute
 > Markdown: https://www.beeyield.com/diseases/starvation-acute.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Acute starvation kills honey bee colonies when nectar reserves run out during prolonged rains or dryland dearth, leaving dead workers head-first inside empty cells. Check hive weight weekly via scale or hefting, feed 2:1 syrup or fondant immediately, and always leave a 50% honey reserve.
 

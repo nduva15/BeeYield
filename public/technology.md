@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/technology
 > Markdown: https://www.beeyield.com/technology.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Connecting 21 live IoT hive units, smartphone Bee Health AI, Ceba AI, and HoneyTrace QR across Makueni County, Kenya.
 

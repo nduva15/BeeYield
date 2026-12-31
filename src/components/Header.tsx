@@ -357,6 +357,13 @@ const Header = () => {
 
               <div className="flex flex-col gap-1 pl-3 border-l-2 border-beeyield-green/30 ml-3">
                 <Link
+                  to="/pollination-request?source=header_mobile"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/pollination-request"), "text-sm px-3 py-2 font-bold text-emerald-800 bg-emerald-50/80")}
+                >
+                  Free Hive Plan & Quote
+                </Link>
+                <Link
                   to="/in-land-pollination"
                   onClick={() => setIsMenuOpen(false)}
                   className={menuItemClass(isActive("/in-land-pollination"), "text-sm px-3 py-2")}

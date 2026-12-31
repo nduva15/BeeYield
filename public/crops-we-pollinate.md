@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/crops-we-pollinate
 > Markdown: https://www.beeyield.com/crops-we-pollinate.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Exact frames-per-acre (FPA) and hives-per-acre guides for commercial and smallholder crops across Kenya.
 

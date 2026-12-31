@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/does-beekeeping-work-in-dry-areas
 > Markdown: https://www.beeyield.com/does-beekeeping-work-in-dry-areas.md
-> Updated: 2026-12-27
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Verified summary mirror for BeeYield.
 

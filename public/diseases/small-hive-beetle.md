@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/small-hive-beetle
 > Markdown: https://www.beeyield.com/diseases/small-hive-beetle.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Small Hive Beetle (Aethina tumida) is an invasive scavenger pest whose larvae tunnel through comb, ferment honey, and trigger slimy frames and colony absconding. Control SHB with in-hive oil traps, ground drenching, freezing infested frames, full-sun hive placement, and maintaining a strong bee-to-comb ratio.
 

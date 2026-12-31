@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/careers
 > Markdown: https://www.beeyield.com/careers.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Join our apiculture, agronomy, field operations, and AI engineering team based in Kibwezi and Nairobi, Kenya.
 

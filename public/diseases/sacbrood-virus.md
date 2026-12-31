@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/sacbrood-virus
 > Markdown: https://www.beeyield.com/diseases/sacbrood-virus.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Sacbrood Virus (SBV) is a low-risk viral disease of honey bee larvae that causes failed pupation inside a pointed, fluid-filled upright sac. Most colonies self-resolve; speed recovery by removing heavily infected frames, stimulating brood care with syrup, cycling old wax, and favoring hygienic queens.
 

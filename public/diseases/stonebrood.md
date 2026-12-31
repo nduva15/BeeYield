@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/stonebrood
 > Markdown: https://www.beeyield.com/diseases/stonebrood.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** Stonebrood is a rare but high-risk fungal disease caused by Aspergillus flavus that kills both larvae and adults, leaving rock-hard greenish-yellow mummies. Always wear a mask during inspection due to human lung irritation risk, incinerate severely infected frames, improve drainage, and relocate hives into full sun.
 

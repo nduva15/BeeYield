@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/european-foulbrood
 > Markdown: https://www.beeyield.com/diseases/european-foulbrood.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** European Foulbrood (EFB) is a bacterial brood disease caused by Melissococcus plutonius that kills uncapped larvae, leaving them twisted in a yellow-brown C-shape with a sour, yeasty smell. Manage EFB by boosting colony nutrition, executing a shook swarm or brood break, and re-queening with hygienic stock.
 

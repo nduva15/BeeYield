@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/impact
 > Markdown: https://www.beeyield.com/impact.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Verified operational metrics across honey harvests, crop pollination, colony monitoring, and habitat restoration.
 

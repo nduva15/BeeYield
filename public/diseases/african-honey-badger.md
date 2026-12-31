@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/diseases/african-honey-badger
 > Markdown: https://www.beeyield.com/diseases/african-honey-badger.md
-> Updated: 2026-12-24
+> Updated: 2026-12-31
 
 **Quick Answer:** The African honey badger (Mellivora capensis) smashes unsecured ground-level beehives at night to eat brood and honey, causing total colony absconding. Prevent attacks without poison by raising hives above 1 meter on metal-collared stands, locking lids with steel cables, and using acacia-canopy suspension.
 

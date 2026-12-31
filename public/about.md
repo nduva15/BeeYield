@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/about
 > Markdown: https://www.beeyield.com/about.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Carole Mumbe, and Agatha Ndinda.
 

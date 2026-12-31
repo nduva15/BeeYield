@@ -43,6 +43,8 @@ import {
 } from '@/services/whatsappService';
 import { recordWhatsAppTurnInLocalHistory } from '@/lib/ceba-chat-history';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import { PublicCebaBeeSoundSandbox } from '@/components/beeyield/PublicCebaBeeSoundSandbox';
+import { trackLead, trackWhatsAppClick } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 
 type FloatingQuickButton = {
@@ -536,8 +538,15 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
   } | null>(null);
   const [messages, setMessages] = useState<FloatingMessage[]>([]);
 
-  // BeeYield Dashboard auth mode inside widget (uses BeeYieldLoginForm / BeeYieldRegisterForm)
+  // BeeYield Dashboard auth mode & guest try-free tab inside widget
+  const [guestDrawerTab, setGuestDrawerTab] = useState<'try' | 'signin'>('try');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot-password'>('login');
+
+  // Avoid double-FAB overlap on <1024px organic pages where MobileOrganicStickyBar is mounted
+  const isOrganicStickyMobileRoute =
+    /^\/(blogs\/.+|crops\/.+|pollination\/.+|diseases\/.+|honey\/.+|do-bees-|how-many-|how-much-|how-to-|is-beeyield-|is-precision-|can-bees-|what-is-|why-do-|where-does-|are-beeyield-)/i.test(
+      location.pathname,
+    );
 
   // Linked BeeYield Dashboard Account <-> WhatsApp Phone state
   const [accountLink, setAccountLink] = useState<WhatsAppAccountSyncResponse | null>(null);
@@ -1027,16 +1036,15 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       Private
                     </span>
                   ) : (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
-                      <Lock className="h-2.5 w-2.5" />
-                      Sign In
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
+                      Free Try
                     </span>
                   )}
                 </div>
                 <p className="truncate text-[11px] text-emerald-100/85">
                   {isAuthenticated
                     ? `${beeyieldUser?.email || userDisplayName}`
-                    : 'Sign in to access your individual apiary data'}
+                    : 'Try Ceba AI & 10s BeeSound free — or sign in'}
                 </p>
               </div>
             </div>
@@ -1084,34 +1092,38 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
             </div>
           </div>
 
-          {/* STRICT PER-USER BEEYIELD DASHBOARD SIGN-IN & SIGN-UP GATE */}
+          {/* UNAUTHENTICATED VALUE-FIRST DRAWER: Default 'Try Ceba AI Free / Quick Help' + Secondary 'Sign In' */}
           {!isAuthenticated ? (
-            <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#F7F5F0] p-4">
-              {/* Public Quick Actions — accessible without signing in */}
-              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/90 p-3 shadow-xs space-y-2">
-                <p className="text-[11px] font-semibold text-emerald-950 leading-snug">
-                  New to BeeYield or want to speak with us right away?
-                </p>
-                <div className="grid grid-cols-1 gap-1.5">
-                  <Link
-                    to="/whatsapp"
-                    onClick={() => scheduleSetOpen(false)}
-                    className="flex items-center justify-between rounded-xl bg-white border border-emerald-700/20 px-3 py-2 text-xs font-bold text-[#075E54] shadow-2xs hover:bg-emerald-50 transition-colors"
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#F7F5F0] p-3.5">
+              {/* Top 2-Tab Switcher */}
+              {!needsBeeYieldActivation && (
+                <div className="grid grid-cols-2 rounded-xl bg-white border border-emerald-900/10 p-1 text-xs font-bold shadow-2xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setGuestDrawerTab('try')}
+                    className={cn(
+                      'rounded-lg py-1.5 transition-colors cursor-pointer touch-manipulation',
+                      guestDrawerTab === 'try'
+                        ? 'bg-beeyield-green text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
                   >
-                    <span>Explore Ceba AI on WhatsApp →</span>
-                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#25D366]" />
-                  </Link>
-                  <a
-                    href="https://wa.me/254742004187"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#1EBE5B] transition-colors"
+                    Try Ceba AI Free
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGuestDrawerTab('signin')}
+                    className={cn(
+                      'rounded-lg py-1.5 transition-colors cursor-pointer touch-manipulation',
+                      guestDrawerTab === 'signin'
+                        ? 'bg-[#075E54] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
                   >
-                    <span>Chat with BeeYield Team</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                  </a>
+                    Apiary Sign In
+                  </button>
                 </div>
-              </div>
+              )}
 
               {needsBeeYieldActivation ? (
                 <div className="my-auto rounded-2xl border border-amber-300/80 bg-white p-5 shadow-sm space-y-4">
@@ -1148,6 +1160,41 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       Sign in with a different BeeYield account
                     </button>
                   </div>
+                </div>
+              ) : guestDrawerTab === 'try' ? (
+                <div className="space-y-3">
+                  {/* 3-Path Quick Intent Router */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <Link
+                      to="/pollination-request"
+                      onClick={() => scheduleSetOpen(false)}
+                      className="rounded-xl bg-white border border-emerald-200 px-2 py-2 text-center text-[11px] font-bold text-emerald-950 hover:bg-emerald-50 transition-colors"
+                    >
+                      Hive Quote
+                    </Link>
+                    <Link
+                      to="/shop"
+                      onClick={() => scheduleSetOpen(false)}
+                      className="rounded-xl bg-white border border-amber-200 px-2 py-2 text-center text-[11px] font-bold text-amber-950 hover:bg-amber-50 transition-colors"
+                    >
+                      Raw Honey
+                    </Link>
+                    <a
+                      href="https://wa.me/254742004187?text=Hello%20BeeYield%20Team%2C%20I%20would%20like%20assistance%20with%20pollination%2C%20bee%20health%2C%20or%20raw%20honey."
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        trackWhatsAppClick('floating_widget_direct');
+                        trackLead({ source: 'floating_widget_whatsapp', currency: 'KES', value: 1 });
+                      }}
+                      className="rounded-xl bg-[#25D366] hover:bg-[#1EBE5B] px-2 py-2 text-center text-[11px] font-bold text-white transition-colors"
+                    >
+                      Team Chat
+                    </a>
+                  </div>
+
+                  {/* Zero-Auth Live Ceba AI + 10s BeeSound + Optical Gate Sandbox */}
+                  <PublicCebaBeeSoundSandbox surface="floating_widget" defaultTab="chat" compact />
                 </div>
               ) : (
                 <div className="rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm space-y-3.5">
@@ -1437,12 +1484,15 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
         </div>
       )}
 
-      {/* Floating WhatsApp Trigger Pill */}
+      {/* Floating WhatsApp Trigger Pill (hidden on <1024px organic pages where MobileOrganicStickyBar handles bottom bar) */}
       <button
         type="button"
         onClick={() => scheduleSetOpen((prev) => !prev)}
         aria-label={open ? 'Close Ceba AI WhatsApp' : 'Open Ceba AI WhatsApp'}
-        className="group relative flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition-colors hover:bg-[#1EBE5B] active:scale-[0.98] cursor-pointer touch-manipulation select-none"
+        className={cn(
+          'group relative items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition-colors hover:bg-[#1EBE5B] active:scale-[0.98] cursor-pointer touch-manipulation select-none',
+          isOrganicStickyMobileRoute && !open ? 'hidden lg:flex' : 'flex',
+        )}
       >
         {open ? (
           <X className="h-5 w-5 pointer-events-none" />

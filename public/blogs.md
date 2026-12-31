@@ -2,7 +2,7 @@
 
 > Canonical: https://www.beeyield.com/blogs
 > Markdown: https://www.beeyield.com/blogs.md
-> Updated: 2026-12-21
+> Updated: 2026-12-31
 
 > **Your partner in pollination.** Research-backed articles on precision pollination, African honey production, hive temperature, bee health AI, and honey traceability.
 
