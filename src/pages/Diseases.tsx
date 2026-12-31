@@ -46,6 +46,8 @@ import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 
 import { submitContactForm } from "@/services/contactService";
+import { trackLead } from "@/lib/analytics";
+import { PublicCebaBeeSoundSandbox } from "@/components/beeyield/PublicCebaBeeSoundSandbox";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -331,6 +333,14 @@ const Diseases = () => {
                 message: formData.message
             });
 
+            trackLead({
+                source: "diseases_page",
+                inquiryType: "diseases",
+                label: "colony_health_inquiry",
+                currency: "KES",
+                value: 1,
+            });
+
             toast({
                 title: "✅ Inquiry Sent!",
                 description: response?.message || "We've received your message and will get back to you soon.",
@@ -603,9 +613,9 @@ const Diseases = () => {
                             <Button
                                 size="lg"
                                 className="h-12 w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green text-white font-bold rounded-xl hover:bg-beeyield-green-dark transition-all shadow-md shadow-beeyield-green/20"
-                                onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
+                                onClick={() => document.getElementById('hive-ai-triage')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Explore Science <ArrowRight className="ml-2 h-4 w-4" />
+                                Try 10s Sound &amp; Comb Check Free <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
@@ -627,6 +637,11 @@ const Diseases = () => {
                                 Join 2026 Research
                             </Button>
                         </motion.div>
+
+                        {/* Zero-Auth Interactive BeeSound & Optical Comb Triage Sandbox */}
+                        <div id="hive-ai-triage" className="max-w-3xl mx-auto text-left scroll-mt-24 mb-10">
+                            <PublicCebaBeeSoundSandbox surface="diseases_page" defaultTab="beesound" />
+                        </div>
 
                         {/* Partnership Telemetry Strip */}
                         <motion.div
