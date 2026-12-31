@@ -32,7 +32,7 @@ Real Kenyan honey stands among the finest in the world only when two things alig
 
 Honey mirrors the flora within a colony's two- to three-kilometer flight radius. Across BeeYield's 140+ active managed Langstroth hives (184 total Kibwezi stands protecting 2.4M+ honey bees across Kibarani, Kiunduani, Mbuinzau, and Kavita), colonies harvest layered seasonal nectars:
 
-- **Wild Acacia (*Acacia mellifera*, *Acacia tortilis*, *Acacia senegal*):** The signature of [raw Acacia honey in Kenya](/honey/acacia-honey). High natural fructose-to-glucose ratios create pale-to-amber clarity, delicate floral notes, and naturally slow crystallization.
+- **Wild Acacia (*Acacia mellifera*, *Acacia tortilis*, *Acacia senegal*):** The signature of [raw Acacia honey in Kenya](/honey/acacia). High natural fructose-to-glucose ratios create pale-to-amber clarity, delicate floral notes, and naturally slow crystallization.
 - **Baobab (*Adansonia digitata*) and Moringa (*Moringa oleifera*):** Deep-rooted savannah trees that tap dry-season subsoil moisture, enriching polyfloral harvests with minerals and polyphenol complexity.
 - **Pollinated dryland orchard corridors:** Across 105+ acres of partner farms in BeeYield's [crop pollination program](/crops-we-pollinate), bees visit flowering Apple and Ngowe mangoes, citrus, avocados, sunflowers, and maize-legume intercrops—supporting 9 to 18% observed crop yield lifts while adding subtle blossom undertones.
 

@@ -305,7 +305,7 @@ const PollinationServices = () => {
                                     body: "Frames-per-acre colony grading (16-frame vs 2×8-frame ~30% more foraging force) across mango, avocado, citrus, sunflower, beans, and vegetables.",
                                     cta: "Book Pollination",
                                     to: "/pollination-request",
-                                    secondary: { label: "Explore Crops", to: "/crops-we-pollinate" },
+                                    secondary: { label: "Crops We Pollinate", to: "/crops-we-pollinate" },
                                 },
                                 {
                                     icon: MessageCircle,
@@ -315,7 +315,7 @@ const PollinationServices = () => {
                                     body: "20 Apisense VitalSensors + 1 PLIP cellular station, BeeVision v3.0, BeeSound acoustics, and Ceba AI inside WhatsApp (EN/SW) & web (EN/SW/FI).",
                                     cta: "Try Ceba WhatsApp",
                                     to: "/whatsapp",
-                                    secondary: { label: "Tech Stack", to: "/technology" },
+                                    secondary: { label: "IoT & Bee Health AI", to: "/technology" },
                                 },
                                 {
                                     icon: QrCode,
@@ -333,9 +333,9 @@ const PollinationServices = () => {
                                     title: "Project Panda Miti",
                                     stat: "2,500+ / 45,000 Trees",
                                     body: "Native dryland bee-forage trees cooling Kibwezi apiaries by up to 6 °C, rebuilding year-round nectar corridors, and removing ~3.0 tCO2/yr.",
-                                    cta: "Explore Panda Miti",
+                                    cta: "Project Panda Miti Trees",
                                     to: "/panda-miti",
-                                    secondary: { label: "Impact & ESG", to: "/impact" },
+                                    secondary: { label: "2020–2026 Impact Report", to: "/impact" },
                                 },
                             ].map((pillar) => (
                                 <div
@@ -759,10 +759,10 @@ const PollinationServices = () => {
                             </span>
                             <div className="flex items-center gap-4 text-xs font-bold">
                                 <Link to="/precision-pollination" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
-                                    Explore In-Hive <ArrowRight className="w-3.5 h-3.5" />
+                                    In-Hive Precision Pollination <ArrowRight className="w-3.5 h-3.5" />
                                 </Link>
                                 <Link to="/in-land-pollination" className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1">
-                                    Explore In-Land <ArrowRight className="w-3.5 h-3.5" />
+                                    In-Land Pollination Platform <ArrowRight className="w-3.5 h-3.5" />
                                 </Link>
                             </div>
                         </div>
@@ -814,9 +814,9 @@ const PollinationServices = () => {
                                 </p>
                                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-bold">
                                     <Link to="/diseases" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
-                                        See Bee Health &amp; Disease Tech <ArrowRight className="w-3.5 h-3.5" />
+                                        Bee Health &amp; Disease AI <ArrowRight className="w-3.5 h-3.5" />
                                     </Link>
-                                    <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1">Read Partnership Announcement <ArrowRight className="w-3.5 h-3.5" /></Link>
+                                    <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1">BeeYield × Apisense 20-Device Launch <ArrowRight className="w-3.5 h-3.5" /></Link>
                                 </div>
                             </div>
 

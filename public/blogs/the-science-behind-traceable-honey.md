@@ -75,7 +75,7 @@ According to **COLOSS** and **International Honey Commission (IHC)** standards, 
 3. **1H-NMR profiling:** Maps the full molecular spectrum to flag C3 rice and beet syrups alongside regional origin markers.
 4. **Physicochemical assays:** Refractometry, HMF, diastase, and Codex sugar limits (>=65% apparent reducing sugars, <=5% apparent sucrose).
 
-Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia-honey) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
+Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
 
 ## Inside BeeYield's HoneyTrace QR Ledger: Linking 843.0 kg Across 423 Batches to Kibwezi Apiaries
 

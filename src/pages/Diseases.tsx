@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { DISEASE_PSEO_PAGES } from "@/data/pseo/diseasesPseo";
 import { MapContainer, TileLayer, Circle, Marker, Popup, Tooltip, Polyline } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
@@ -1347,12 +1348,64 @@ const Diseases = () => {
                                         </p>
                                     </div>
                                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green">
-                                        Read article
+                                        {article.tag}
                                         <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                                     </span>
                                 </Link>
                             ))}
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* BEE DISEASE & PEST DIAGNOSTIC FIELD GUIDES (15 PSEO PROFILES) */}
+            <section id="disease-field-guides" aria-labelledby="disease-field-guides-heading" className="py-16 sm:py-20 bg-[#F9F7F2] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                        <div className="max-w-2xl space-y-2.5">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider rounded-full">
+                                COLOSS BEEBOOK &amp; East African IPM · {DISEASE_PSEO_PAGES.length} Guides
+                            </Badge>
+                            <h2 id="disease-field-guides-heading" className="text-2xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                                Bee Disease &amp; Pest <span className="text-beeyield-green">Diagnostic Field Guides</span>
+                            </h2>
+                            <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                                Inspect signs, Tier 1 AI/sensor signatures, Tier 2 COLOSS physical confirmation tests, and synthetic-miticide-free organic IPM protocols for every major honey bee threat in Kenya.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {DISEASE_PSEO_PAGES.map((entry) => (
+                            <Link
+                                key={entry.slug}
+                                to={`/diseases/${entry.slug}`}
+                                className="group rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-xs hover:border-beeyield-green hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                            >
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-beeyield-green bg-beeyield-green/10 px-2.5 py-0.5 rounded-full">
+                                            {entry.category}
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                            {entry.riskLevel} Risk
+                                        </span>
+                                    </div>
+                                    <h3 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug">
+                                        {entry.name}
+                                    </h3>
+                                    <p className="text-xs italic text-neutral-500">
+                                        {entry.scientificName}
+                                    </p>
+                                    <p className="text-xs text-neutral-600 leading-relaxed line-clamp-2">
+                                        {entry.signs}
+                                    </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green pt-1">
+                                    {entry.name} IPM Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                                </span>
+                            </Link>
+                        ))}
                     </div>
                 </div>
             </section>

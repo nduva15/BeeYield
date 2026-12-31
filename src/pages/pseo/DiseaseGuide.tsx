@@ -433,7 +433,7 @@ export default function DiseaseGuide() {
               to="/diseases"
               className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
             >
-              Browse full guide
+              All Bee Diseases &amp; IPM Guides
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

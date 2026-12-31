@@ -284,7 +284,7 @@ const PollinationSolutions = () => {
                     </Button>
                     <Button size="lg" asChild variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-xl font-bold border-neutral-300 bg-white text-neutral-900">
                       <Link to="/diseases">
-                        Explore Colony Health <ArrowRight className="ml-2 h-4 w-4" />
+                        Bee Diseases &amp; Colony Health <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
                   </div>
@@ -393,7 +393,7 @@ const PollinationSolutions = () => {
                     </Button>
                     <Button size="lg" asChild variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-xl font-bold border-neutral-300 bg-white text-neutral-900">
                       <Link to="/in-land-pollination">
-                        See Field Hardware <ArrowRight className="ml-2 h-4 w-4" />
+                        In-Land PLIP Field Hardware <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
                   </div>
@@ -455,7 +455,7 @@ const PollinationSolutions = () => {
                   <div className="flex flex-col sm:flex-row gap-3 pt-2">
                     <Button size="lg" asChild className="h-12 w-full sm:w-auto sm:min-w-[200px] bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold rounded-xl">
                       <Link to="/media">
-                        Meet Our Farmers <ArrowRight className="ml-2 h-4 w-4" />
+                        Makueni Grower Field Dispatches <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
                     <Button
@@ -849,7 +849,7 @@ const PollinationSolutions = () => {
                 With over 75% of leading food crops relying on insect pollination, protecting African bees directly supports agricultural stability, commercial yields, and rural economic survival.
               </p>
               <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[240px] gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs" asChild>
-                <Link to="/about">Read Our Story on Protecting African Bees <ArrowRight className="h-4 w-4" /></Link>
+                <Link to="/about">BeeYield Story &amp; Pollinator Mission <ArrowRight className="h-4 w-4" /></Link>
               </Button>
             </div>
           </div>
@@ -911,7 +911,7 @@ const PollinationSolutions = () => {
                 <h3 className="text-2xl sm:text-3xl font-bold mb-4 text-foreground">Sisal &amp; Honey Production</h3>
                 <p className="text-muted-foreground leading-relaxed mb-6">BeeYield is pioneering dual-benefit pollination models in sisal plantations, creating additional income streams for local beekeepers and farmers.</p>
                 <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] gap-2 bg-white border-neutral-300" asChild>
-                  <Link to="/impact">Learn About Our Impact <ArrowRight className="h-4 w-4" /></Link>
+                  <Link to="/impact">2020–2026 Pollinator Impact Report <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
               </div>
               <figure className="rounded-2xl overflow-hidden shadow-md border border-neutral-200 bg-white">

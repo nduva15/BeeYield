@@ -389,41 +389,38 @@ const WhatsAppOnboarding: React.FC = () => {
                     </Button>
 
                     <Button
+                      type="button"
                       size="lg"
                       variant="outline"
+                      onClick={() => navigate(whatsappReturnTo)}
                       className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 font-semibold"
-                      asChild
                     >
-                      <Link to={whatsappReturnTo}>
-                        <Bot className="w-4 h-4 text-beeyield-green" />
-                        <span>Open WhatsApp Hub</span>
-                      </Link>
+                      <Bot className="w-4 h-4 text-beeyield-green" />
+                      <span>Open WhatsApp Hub</span>
                     </Button>
                   </>
                 ) : (
                   <>
                     <Button
+                      type="button"
                       size="lg"
+                      onClick={() => navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`)}
                       className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold shadow-md"
-                      asChild
                     >
-                      <Link to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}>
-                        <LogIn className="w-4 h-4" />
-                        <span>Sign In to BeeYield</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
+                      <LogIn className="w-4 h-4" />
+                      <span>Sign In to BeeYield</span>
+                      <ArrowRight className="w-4 h-4" />
                     </Button>
 
                     <Button
+                      type="button"
                       size="lg"
                       variant="outline"
+                      onClick={() => navigate(`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`)}
                       className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 font-semibold"
-                      asChild
                     >
-                      <Link to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}>
-                        <UserPlus className="w-4 h-4 text-beeyield-green" />
-                        <span>Sign Up for BeeYield</span>
-                      </Link>
+                      <UserPlus className="w-4 h-4 text-beeyield-green" />
+                      <span>Sign Up for BeeYield</span>
                     </Button>
                   </>
                 )}
@@ -593,25 +590,23 @@ const WhatsAppOnboarding: React.FC = () => {
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 pt-1">
                   <Button
+                    type="button"
                     size="lg"
+                    onClick={() => navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`)}
                     className="h-12 w-full sm:w-auto sm:flex-1 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
-                    asChild
                   >
-                    <Link to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}>
-                      <LogIn className="w-4 h-4" />
-                      <span>Open Sign In</span>
-                    </Link>
+                    <LogIn className="w-4 h-4" />
+                    <span>Open Sign In</span>
                   </Button>
                   <Button
+                    type="button"
                     size="lg"
                     variant="outline"
+                    onClick={() => navigate(`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`)}
                     className="h-12 w-full sm:w-auto sm:flex-1 border-stone-300 bg-white hover:bg-stone-50 text-stone-900 font-bold"
-                    asChild
                   >
-                    <Link to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}>
-                      <UserPlus className="w-4 h-4" />
-                      <span>Open Sign Up</span>
-                    </Link>
+                    <UserPlus className="w-4 h-4" />
+                    <span>Open Sign Up</span>
                   </Button>
                 </div>
               </div>
@@ -781,13 +776,22 @@ const WhatsAppOnboarding: React.FC = () => {
                   </p>
                 </div>
 
-                <Link
-                  to="/beeyield-dashboard?tab=whatsapp"
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline"
-                >
-                  <span>Try all 5 Pillars in Dashboard</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/beeyield-dashboard?tab=whatsapp')}
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline cursor-pointer"
+                  >
+                    <span>Try all 5 Pillars in Dashboard</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <Link
+                    to="/technology"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 hover:text-beeyield-green hover:underline"
+                  >
+                    <span>BeeYield IoT &amp; Bee Health AI Stack</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
@@ -836,40 +840,50 @@ const WhatsAppOnboarding: React.FC = () => {
             </div>
             {isBeeYieldAuthenticated ? (
               <Button
+                type="button"
                 size="lg"
+                onClick={() => navigate(whatsappReturnTo)}
                 className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold shrink-0"
-                asChild
               >
-                <Link to={whatsappReturnTo}>
-                  <span>Open WhatsApp Hub</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+                <span>Open WhatsApp Hub</span>
+                <ArrowRight className="w-4 h-4" />
               </Button>
             ) : (
               <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
                 <Button
+                  type="button"
                   size="lg"
+                  onClick={() => navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`)}
                   className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
-                  asChild
                 >
-                  <Link to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}>
-                    <LogIn className="w-4 h-4" />
-                    <span>Sign In to BeeYield</span>
-                  </Link>
+                  <LogIn className="w-4 h-4" />
+                  <span>Sign In to BeeYield</span>
                 </Button>
                 <Button
+                  type="button"
                   size="lg"
                   variant="outline"
+                  onClick={() => navigate(`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`)}
                   className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900 font-bold"
-                  asChild
                 >
-                  <Link to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}>
-                    <UserPlus className="w-4 h-4" />
-                    <span>Create Account</span>
-                  </Link>
+                  <UserPlus className="w-4 h-4" />
+                  <span>Create Account</span>
                 </Button>
               </div>
             )}
+          </div>
+
+          {/* Contextual Public Resources Strip */}
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm font-semibold text-neutral-700 pt-2">
+            <Link to="/diseases" className="rounded-full border border-neutral-200 bg-white px-4 py-2 hover:border-beeyield-green hover:text-beeyield-green transition-colors">
+              Bee Diseases &amp; Organic IPM Guides →
+            </Link>
+            <Link to="/precision-pollination" className="rounded-full border border-neutral-200 bg-white px-4 py-2 hover:border-beeyield-green hover:text-beeyield-green transition-colors">
+              Frames-Per-Acre Precision Pollination →
+            </Link>
+            <Link to="/blogs/multimodal-ai-whatsapp-copilots-reducing-kenya-colony-losses" className="rounded-full border border-neutral-200 bg-white px-4 py-2 hover:border-beeyield-green hover:text-beeyield-green transition-colors">
+              AI &amp; WhatsApp Copilots Cutting Kenya Colony Losses →
+            </Link>
           </div>
         </div>
       </section>

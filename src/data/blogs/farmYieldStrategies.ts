@@ -90,7 +90,7 @@ Before flower induction, pull composite cores at 0–20 cm and 20–40 cm depths
 
 Moisture stress during bud differentiation or early fruit set triggers abscission hormones that erase months of orchard work. Basin or furrow flooding loses scarce borehole water to deep percolation and evaporation, while overhead sprinklers wet open blossoms, dilute nectar, and ignite fungal blight such as powdery mildew and anthracnose.
 
-The [FAO Climate-Smart Drip Irrigation Catalogue (2024)](https://openknowledge.fao.org/server/api/core/bitstreams/3b089d91-bf20-4e51-8d59-789b6abf0ec0/content) confirms drip irrigation achieves **90% to 95% water-use efficiency** and cuts water use by **30% to 50%** versus conventional surface flooding. Delivering targeted pulses directly into feeder roots keeps canopies dry, maintains blossom turgor through dryland afternoons, and supports precise fertigation during post-set cell expansion. Adding 5–10 cm of organic mulch beneath drip emitters further slows evaporation when Makueni afternoon temperatures climb above 34 °C.
+The [FAO Climate-Smart Drip Irrigation Catalogue (2024)](https://openknowledge.fao.org/server/api/core/bitstreams/3b089d91-bf20-4e51-8d59-789b6abf0ec0/content) confirms drip irrigation achieves **90% to 95% water-use efficiency** and cuts water use by **30% to 50%** versus conventional surface flooding. Delivering targeted pulses directly into feeder roots keeps canopies dry, maintains blossom turgor through dryland afternoons, and supports precise fertigation during post-set cell expansion—see our deep dive on [pairing drip irrigation with bloom phenology and precision pollination](/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination). Adding 5–10 cm of organic mulch beneath drip emitters further slows evaporation when Makueni afternoon temperatures climb above 34 °C.
 
 ## Pillar 3: Canopy Architecture, Light Interception & Strategic Pruning
 
@@ -231,7 +231,7 @@ Instead of counting unverified wooden boxes, frames-per-acre pollination grades 
     ],
     content: `Ask any orchard manager in Makueni or Murang'a to name their most stressful month and nearly every answer points to petal fall. Trees burst into heavy cream-and-pink panicles, only for 90% of young fruitlets to blacken and drop before reaching marble size. While irrigation hardware guides treat water delivery in isolation, fruit set is a synchronized biological relay linking **root-zone moisture**, **floral phenology**, **morning bee flight**, and **post-set retention**.
 
-High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow. When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mango), [avocado](/crops/avocado), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
+High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow—building on our [five-pillar farm yield improvement playbook for Kenyan orchards](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination). When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mangoes), [avocado](/crops/avocados), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
 
 ## Root-Zone Drip Irrigation & Soil Moisture Timing at Flower Induction
 
@@ -392,7 +392,7 @@ Monoculture exotic windbreaks block wind without feeding pollinators. Staggered 
 
 | Tree Species | Dryland Adaptation | Pollinator Forage Role | Microclimate & Farm Benefit |
 | :--- | :--- | :--- | :--- |
-| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia-honey) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
+| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
 | **Mukau (*Melia volkensii*)** | Endemic East African dryland hardwood; fast drought recovery | Seasonal blossoms and tall structural shelter for flight lanes | Strong wind-buffering canopy; deep roots limit surface drip competition |
 | **Moringa (*Moringa oleifera*)** | Fast-establishing, heat-tolerant dryland tree | Near-continuous sequential blooms bridging dry-season dearth | Lower-stratum windbreak layer; nutrient-rich leaves for mulch |
 

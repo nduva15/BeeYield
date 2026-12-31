@@ -56,7 +56,7 @@ Arrival grading confirms day-one strength; continuous telemetry proves colonies 
 ### Pre-Delivery AI Triage & Physical Confirmation
 
 Before dispatching units from our 140+ active managed Langstroth hives in Kibwezi and Makueni County, technicians perform rapid **Tier 1 non-invasive screening**:
-- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-mite) or brood anomalies.
+- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-destructor) or brood anomalies.
 - **BeeSound Edge Acoustics v5.0** runs a 10-second audio capture that filters orchard wind and voices to flag queenless roaring, pre-swarm piping, or colony stress.
 
 > **Mandatory Clinical & IPM Standard:** BeeVision v3.0, FrameSense v2, and BeeSound v5.0 are strictly **Tier 1 non-invasive screening aids** directing beekeepers to inspect high-priority hives first. They complement and never replace **Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**—including 300-bee alcohol/soap washes for *Varroa* treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, and refractometry for honey moisture.

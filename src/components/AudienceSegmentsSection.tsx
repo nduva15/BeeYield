@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ interface AudienceSegment {
   height: number;
   caption: string;
   cta: { label: string; to: string };
-  secondaryCta?: { label: string; to: string };
+  secondaryCta?: { label: string; to: string; isAppPortal?: boolean };
   accent: string; // tailwind classes for icon chip
 }
 
@@ -40,7 +40,7 @@ const SEGMENTS: AudienceSegment[] = [
     height: 1024,
     caption: "Field-deployed beehive with solar telemetry antenna",
     cta: { label: "Ceba AI on WhatsApp", to: "/whatsapp" },
-    secondaryCta: { label: "Beekeeper Dashboard", to: "/beeyield-dashboard" },
+    secondaryCta: { label: "Beekeeper Dashboard", to: "/beeyield-dashboard", isAppPortal: true },
     accent: "bg-amber-500/15 text-amber-700 border border-amber-200/70",
   },
   {
@@ -55,7 +55,7 @@ const SEGMENTS: AudienceSegment[] = [
     width: 1024,
     height: 461,
     caption: "Makueni mango orchard during peak flowering",
-    cta: { label: "Talk about your crop", to: "/pollination-request" },
+    cta: { label: "Request Farm Pollination Plan", to: "/pollination-request" },
     accent: "bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20",
   },
   {
@@ -70,7 +70,7 @@ const SEGMENTS: AudienceSegment[] = [
     width: 1024,
     height: 1024,
     caption: "Cold-extracted 50/50 raw honey with HoneyTrace QR",
-    cta: { label: "Shop raw honey", to: "/shop" },
+    cta: { label: "Shop Traceable Raw Honey", to: "/shop" },
     secondaryCta: { label: "Verify a jar (HoneyTrace)", to: "/traceability" },
     accent: "bg-orange-500/15 text-orange-700 border border-orange-200/70",
   },
@@ -86,7 +86,7 @@ const SEGMENTS: AudienceSegment[] = [
     width: 461,
     height: 1024,
     caption: "Solar LTE gateway relaying apiary sensor readings",
-    cta: { label: "Let's talk", to: "/contact" },
+    cta: { label: "Partner & Investor Inquiries", to: "/contact" },
     accent: "bg-neutral-100 text-neutral-900 border border-neutral-200",
   },
 ];
@@ -95,7 +95,10 @@ interface AudienceSegmentsSectionProps {
   className?: string;
 }
 
-export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = ({ className = "" }) => (
+export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = ({ className = "" }) => {
+  const navigate = useNavigate();
+
+  return (
   <section
     id="tech-for-everyone"
     aria-labelledby="tech-for-everyone-heading"
@@ -167,13 +170,24 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
                   </Link>
                 </Button>
                 {seg.secondaryCta && (
-                  <Link
-                    to={seg.secondaryCta.to}
-                    className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-beeyield-green py-1.5 transition-colors"
-                  >
-                    <span>{seg.secondaryCta.label}</span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                  </Link>
+                  seg.secondaryCta.isAppPortal ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate(seg.secondaryCta!.to)}
+                      className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-beeyield-green py-1.5 transition-colors cursor-pointer"
+                    >
+                      <span>{seg.secondaryCta.label}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  ) : (
+                    <Link
+                      to={seg.secondaryCta.to}
+                      className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-beeyield-green py-1.5 transition-colors"
+                    >
+                      <span>{seg.secondaryCta.label}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    </Link>
+                  )
                 )}
               </div>
             </div>
@@ -182,6 +196,7 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 export default AudienceSegmentsSection;

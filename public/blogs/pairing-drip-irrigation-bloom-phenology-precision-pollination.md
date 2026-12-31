@@ -24,7 +24,7 @@
 
 Ask any orchard manager in Makueni or Murang'a to name their most stressful month and nearly every answer points to petal fall. Trees burst into heavy cream-and-pink panicles, only for 90% of young fruitlets to blacken and drop before reaching marble size. While irrigation hardware guides treat water delivery in isolation, fruit set is a synchronized biological relay linking **root-zone moisture**, **floral phenology**, **morning bee flight**, and **post-set retention**.
 
-High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow. When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mango), [avocado](/crops/avocado), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
+High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow—building on our [five-pillar farm yield improvement playbook for Kenyan orchards](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination). When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mangoes), [avocado](/crops/avocados), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
 
 ## Root-Zone Drip Irrigation & Soil Moisture Timing at Flower Induction
 

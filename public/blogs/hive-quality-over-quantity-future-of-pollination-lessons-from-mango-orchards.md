@@ -117,7 +117,7 @@ For mango growers in Kenya and fruit producers worldwide, ensuring hive quality 
 
 Ready to replace guesswork with verified colony strength? Contact the BeeYield team today to discover how our precision pollination services and Apisense IoT monitoring can optimize your mango harvest this season.
 
-[**Get in Touch with BeeYield**](/contact)
+[**Contact BeeYield Pollination Team**](/contact)
 
 ## Related Links
 

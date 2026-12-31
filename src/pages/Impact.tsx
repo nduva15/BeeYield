@@ -459,7 +459,7 @@ const Impact = () => {
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-3">
               <Button size="lg" asChild className="w-full sm:w-auto sm:min-w-[200px] shadow-md gap-2">
-                <Link to="/contact">Contact Us <ArrowRight className="h-4 w-4" /></Link>
+                <Link to="/contact">Partner With BeeYield Team <ArrowRight className="h-4 w-4" /></Link>
               </Button>
               <Button size="lg" variant="outline" onClick={() => setReportModalOpen(true)} className="w-full sm:w-auto sm:min-w-[200px] gap-2 bg-white border-neutral-300 text-neutral-900">
                 <Mail className="h-4 w-4" /> Email 2020 to 2026 Report

@@ -448,7 +448,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                 className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/contact?topic=honey-partner">
-                  <span>Explore your brand’s opportunity</span>
+                  <span>Honey Brand Partnership Inquiry</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </Link>
               </Button>
@@ -506,7 +506,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     className="mt-2 w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
                   >
                     <Link to="/traceability">
-                      <span>Follow the programme</span>
+                      <span>HoneyTrace QR Batch Programme</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </Link>
                   </Button>
@@ -767,7 +767,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
-                    <span>Explore</span>
+                    <span>View programme</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </span>
                 </Link>
@@ -806,7 +806,7 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                 variant="outline"
                 className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
               >
-                <Link to="/media#how-we-do-it">See all solutions</Link>
+                <Link to="/media#how-we-do-it">Pollination &amp; Honey Solutions</Link>
               </Button>
             </div>
           </div>

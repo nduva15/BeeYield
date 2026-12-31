@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" fill="none" role="img" aria-label="BeeYield — Your Partner in Pollination (Light Mode)">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1200" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCFBF7" />
+      <stop offset="55%" stop-color="#F7F5EC" />
+      <stop offset="100%" stop-color="#EEF6F0" />
+    </linearGradient>
+    <radialGradient id="glow-green-l" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(240 50) rotate(25) scale(520 260)">
+      <stop offset="0%" stop-color="#1B9157" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#1B9157" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-gold-l" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1030 295) rotate(-15) scale(420 220)">
+      <stop offset="0%" stop-color="#F4D03F" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#F4D03F" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="hex-light" width="48" height="55.4" patternUnits="userSpaceOnUse">
+      <path d="M24 0 L48 13.85 L48 41.55 L24 55.4 L0 41.55 L0 13.85 Z" fill="none" stroke="#1B9157" stroke-opacity="0.08" stroke-width="1" />
+    </pattern>
+    <linearGradient id="accent-line-l" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B9157" />
+      <stop offset="50%" stop-color="#E5B91C" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="1" y="1" width="1198" height="358" rx="22" fill="url(#bg-light)" stroke="#D8DFD4" stroke-width="1.5" />
+  <rect x="2" y="2" width="1196" height="356" rx="21" fill="url(#hex-light)" />
+  <rect x="2" y="2" width="1196" height="356" rx="21" fill="url(#glow-green-l)" />
+  <rect x="2" y="2" width="1196" height="356" rx="21" fill="url(#glow-gold-l)" />
+
+  <!-- Top Accent Hairline -->
+  <rect x="24" y="1" width="1152" height="3" rx="1.5" fill="url(#accent-line-l)" />
+
+  <!-- Left Column: Brand Mark + Eyebrow -->
+  <g transform="translate(56, 46)">
+    <circle cx="24" cy="24" r="22" fill="#F4D03F" />
+    <circle cx="24" cy="24" r="12.8" fill="#1B9157" />
+
+    <text x="60" y="22" fill="#111827" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="-0.5">BeeYield</text>
+    <text x="60" y="42" fill="#157A47" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.2">YOUR PARTNER IN POLLINATION · KIBWEZI, KENYA</text>
+  </g>
+
+  <!-- Main Headline -->
+  <g transform="translate(56, 146)">
+    <text x="0" y="0" fill="#111827" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="-1">Precision Pollination,</text>
+    <text x="0" y="48" fill="#1B9157" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="-1">Bee Health AI &amp; Traceable Honey</text>
+  </g>
+
+  <!-- Subheadline -->
+  <g transform="translate(56, 224)">
+    <text x="0" y="0" fill="#374151" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Sensor-verified frames-per-acre hive rentals, 21 live IoT units in Makueni,</text>
+    <text x="0" y="24" fill="#374151" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="400">Ceba AI on WhatsApp (EN/SW), and QR-traceable raw Kenyan honey.</text>
+  </g>
+
+  <!-- Bottom Pill Strip -->
+  <g transform="translate(56, 282)">
+    <rect x="0" y="0" width="186" height="32" rx="16" fill="#E6F5EC" stroke="#1B9157" stroke-opacity="0.35" stroke-width="1" />
+    <circle cx="16" cy="16" r="4" fill="#1B9157" />
+    <text x="28" y="20.5" fill="#14532D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">Frames-Per-Acre Model</text>
+
+    <rect x="198" y="0" width="182" height="32" rx="16" fill="#FEF7D6" stroke="#D9A31E" stroke-opacity="0.45" stroke-width="1" />
+    <circle cx="214" cy="16" r="4" fill="#B45309" />
+    <text x="226" y="20.5" fill="#78350F" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">BeeVision &amp; BeeSound</text>
+
+    <rect x="392" y="0" width="188" height="32" rx="16" fill="#E6F7F5" stroke="#0D9488" stroke-opacity="0.35" stroke-width="1" />
+    <circle cx="408" cy="16" r="4" fill="#0D9488" />
+    <text x="420" y="20.5" fill="#115E59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">HoneyTrace QR Ledger</text>
+  </g>
+
+  <!-- Right Column: Live Verified Field Telemetry Card -->
+  <g transform="translate(768, 44)">
+    <rect x="0" y="0" width="376" height="272" rx="18" fill="#FFFFFF" stroke="#D8E2D7" stroke-width="1.25" />
+
+    <!-- Card Header -->
+    <circle cx="24" cy="26" r="5" fill="#1B9157" />
+    <text x="38" y="30" fill="#157A47" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">VERIFIED FIELD LEDGER · 2020–2026</text>
+    <line x1="20" y1="46" x2="356" y2="46" stroke="#E5EAE3" stroke-width="1" />
+
+    <!-- 2x2 Metric Grid -->
+    <rect x="20" y="60" width="160" height="84" rx="12" fill="#F8FAF8" stroke="#E2EBE3" stroke-width="1" />
+    <text x="34" y="84" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700">OBSERVED YIELD LIFT</text>
+    <text x="34" y="114" fill="#1B9157" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800">9–18%</text>
+    <text x="34" y="132" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">105+ pollinated acres</text>
+
+    <rect x="196" y="60" width="160" height="84" rx="12" fill="#FCFBF4" stroke="#EFE6BE" stroke-width="1" />
+    <text x="210" y="84" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700">LIVE IOT FLEET</text>
+    <text x="210" y="114" fill="#B45309" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800">21 Units</text>
+    <text x="210" y="132" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">20 Apisense + 1 PLIP</text>
+
+    <rect x="20" y="156" width="160" height="84" rx="12" fill="#F8FAF8" stroke="#E2EBE3" stroke-width="1" />
+    <text x="34" y="180" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700">MANAGED COLONIES</text>
+    <text x="34" y="210" fill="#111827" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800">140+</text>
+    <text x="34" y="228" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">2.4M+ honey bees</text>
+
+    <rect x="196" y="156" width="160" height="84" rx="12" fill="#F4FAFA" stroke="#D1ECEA" stroke-width="1" />
+    <text x="210" y="180" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700">TRACEABLE HONEY</text>
+    <text x="210" y="210" fill="#0D9488" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800">423 Lots</text>
+    <text x="210" y="228" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">843.0 kg · 16.8% H₂O</text>
+
+    <!-- Bottom Domain Bar -->
+    <text x="20" y="259" fill="#64748B" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">www.beeyield.com</text>
+    <text x="356" y="259" text-anchor="end" fill="#1B9157" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="700">Makueni, KE ● LIVE</text>
+  </g>
+</svg>

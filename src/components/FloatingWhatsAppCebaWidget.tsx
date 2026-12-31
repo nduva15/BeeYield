@@ -1,6 +1,6 @@
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { deferAfterPaint, deferInputTask, yieldToNextPaint } from '@/lib/yieldToMain';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Camera,
   CheckCheck,
@@ -480,6 +480,7 @@ const FloatingComposerBar = React.memo(function FloatingComposerBar({
 
 export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { beeyieldUser, beeyieldSession, beeyieldAccess, beeyieldAccessLoading, signOut } = useAuth();
   const userId = beeyieldUser?.id ?? null;
   const hasVerifiedBeeYieldUser = Boolean(
@@ -1128,14 +1129,17 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                     </div>
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Link
-                      to="/beeyield-dashboard?tab=whatsapp"
-                      onClick={() => setOpen(false)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-beeyield-green px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-beeyield-green/90"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        navigate('/beeyield-dashboard?tab=whatsapp');
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-beeyield-green px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-beeyield-green/90 cursor-pointer"
                     >
                       Activate BeeYield Workspace
                       <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleSignOut()}
@@ -1223,20 +1227,26 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                   )}
 
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px]">
-                    <Link
-                      to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
-                      onClick={() => setOpen(false)}
-                      className="font-semibold text-[#075E54] hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`);
+                      }}
+                      className="font-semibold text-[#075E54] hover:underline cursor-pointer"
                     >
                       Open BeeYield Sign In Page →
-                    </Link>
-                    <Link
-                      to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
-                      onClick={() => setOpen(false)}
-                      className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        navigate(`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`);
+                      }}
+                      className="font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
                     >
                       Full Sign Up
-                    </Link>
+                    </button>
                   </div>
                 </div>
               )}
@@ -1258,14 +1268,17 @@ export const FloatingWhatsAppCebaWidget: React.FC = React.memo(() => {
                       <span className="truncate">Scoped to {userDisplayName}&apos;s Account</span>
                     )}
                   </span>
-                  <Link
-                    to="/beeyield-dashboard"
-                    onClick={() => setOpen(false)}
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#075E54] hover:bg-emerald-200"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      navigate('/beeyield-dashboard');
+                    }}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#075E54] hover:bg-emerald-200 cursor-pointer"
                   >
                     Dashboard
                     <ExternalLink className="h-2.5 w-2.5" />
-                  </Link>
+                  </button>
                 </div>
 
                 {/* For email-signup accounts without a linked phone yet: 1-tap WhatsApp linking */}

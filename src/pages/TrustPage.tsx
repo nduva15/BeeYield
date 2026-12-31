@@ -238,31 +238,34 @@ const TrustPage = ({ route }: TrustPageProps) => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-amber-100">
-                  {entry.comparisonTable.rows.map((row, rIdx) => (
-                    <tr
-                      key={rIdx}
-                      className="even:bg-[#F9F7F2]/50 hover:bg-amber-50/40 transition-colors"
-                    >
-                      {row.map((cell, cIdx) =>
-                        cIdx === 0 ? (
-                          <th
-                            key={cIdx}
-                            scope="row"
-                            className="px-4 py-3.5 font-semibold text-neutral-900 align-top"
-                          >
-                            {cell}
-                          </th>
-                        ) : (
-                          <td
-                            key={cIdx}
-                            className="px-4 py-3.5 text-neutral-700 align-top leading-relaxed"
-                          >
-                            {cell}
-                          </td>
-                        )
-                      )}
-                    </tr>
-                  ))}
+                  {entry.comparisonTable.rows.map((row, rIdx) => {
+                    const rowCells = Array.isArray(row) ? row : [row.label, ...row.cells];
+                    return (
+                      <tr
+                        key={rIdx}
+                        className="even:bg-[#F9F7F2]/50 hover:bg-amber-50/40 transition-colors"
+                      >
+                        {rowCells.map((cell, cIdx) =>
+                          cIdx === 0 ? (
+                            <th
+                              key={cIdx}
+                              scope="row"
+                              className="px-4 py-3.5 font-semibold text-neutral-900 align-top"
+                            >
+                              {cell}
+                            </th>
+                          ) : (
+                            <td
+                              key={cIdx}
+                              className="px-4 py-3.5 text-neutral-700 align-top leading-relaxed"
+                            >
+                              {cell}
+                            </td>
+                          )
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -412,7 +415,7 @@ const TrustPage = ({ route }: TrustPageProps) => {
               >
                 <Link to="/contact">
                   <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Contact Us
+                  Contact Kibwezi Agronomy Team
                 </Link>
               </Button>
             </div>

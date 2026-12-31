@@ -70,12 +70,12 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 Scaling precision pollination is not without hurdles: hardware cost, rural connectivity, data overload, and keeping bees genuinely healthy remain real challenges for small and mid-sized farms.
 
 That is why **BeeYield** is built **offline-first, solar-ready, and mobile-accessible**:
-- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
+- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Technology Platform](/technology).
 - Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](/in-land-pollination) and [Precision Pollination](/precision-pollination).
 
 > *Precision pollination is where technology meets nature, ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
 
-Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our team on [Contact Us](https://www.beeyield.com/contact).
+Explore our field deployments in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 
 ## Related Links
 

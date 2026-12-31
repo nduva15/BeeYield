@@ -187,7 +187,7 @@ Recent 2025–2026 research shows that combining hive weight-to-temperature corr
 No. Autonomous airflow drones and buzz-robots work well in enclosed greenhouses for tomatoes and strawberries, but open-field tree crops like mango, avocado, macadamia, and citrus still rely on managed honey bees and wild pollinators. Precision pollination upgrades biological colonies with IoT, AI, and habitat restoration rather than trying to replace bees.
 
 ### How do I verify BeeYield's pollination and honey standards?
-You can request a frames-per-acre assessment at [beeyield.com/pollination-request](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [beeyield.com/verify](/verify) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.`,
+You can request a frames-per-acre assessment at [Request a Precision Pollination Plan](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [HoneyTrace QR Verification](/traceability) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.`,
   },
   {
     id: "how-precision-pollination-boosts-farm-yields",
@@ -285,7 +285,7 @@ BeeYield grades every unit before dispatch against **frames of bees and brood pe
 
 ### Deployment at 10–20% Crop Bloom
 
-Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy.
+Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy. For step-by-step water and flowering synchronization, see our field playbook on [pairing drip irrigation with bloom phenology and precision pollination](/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination).
 
 ### Sensor-Verified Pollination Telemetry
 
@@ -314,10 +314,10 @@ The **IPBES and FAO assessment** (Potts et al., 2016) documented that **75% of g
 
 Across **105+ pollinated acres** in Kibwezi and Makueni County spanning Apple and Ngowe mangoes, citrus, sunflowers, avocados, macadamia, beans, vegetables, and maize-legume intercrops, BeeYield partner farms record a **9% to 18% observed yield lift** (varying by cultivar, weather, and wild pollinators).
 
-Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate) deliver durable farm value:
+Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate)—integrated inside our [five-pillar farm yield improvement strategies for Kenyan growers](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination)—deliver durable farm value:
 
 1. **Uniformity & Sizing:** Complete ovule fertilization reduces lopsided culls and raises Grade-A packout ratios while tightening harvest windows.
-2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
+2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti) and [native forage trees for orchard microclimate cooling](/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
 3. **Traceable Raw Honey Co-Benefits:** Organic IPM (zero synthetic miticides) and our **50/50 ethical harvest rule** (bees eat first for dry-season survival) yielded **843.0 kg across 423 verified batches** (2020–2026), cold-extracted below 35 °C with moisture below 18% (2026 average 16.8%, beating Codex CXS 12-1981 and KEBS KS EAS 36:2020 limits of 20.0%), verifiable via [HoneyTrace QR](/traceability).
 
 ## 04. Future of Precision Pollination
@@ -456,7 +456,7 @@ Arrival grading confirms day-one strength; continuous telemetry proves colonies 
 ### Pre-Delivery AI Triage & Physical Confirmation
 
 Before dispatching units from our 140+ active managed Langstroth hives in Kibwezi and Makueni County, technicians perform rapid **Tier 1 non-invasive screening**:
-- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-mite) or brood anomalies.
+- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-destructor) or brood anomalies.
 - **BeeSound Edge Acoustics v5.0** runs a 10-second audio capture that filters orchard wind and voices to flag queenless roaring, pre-swarm piping, or colony stress.
 
 > **Mandatory Clinical & IPM Standard:** BeeVision v3.0, FrameSense v2, and BeeSound v5.0 are strictly **Tier 1 non-invasive screening aids** directing beekeepers to inspect high-priority hives first. They complement and never replace **Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**—including 300-bee alcohol/soap washes for *Varroa* treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, and refractometry for honey moisture.
@@ -592,9 +592,9 @@ This field matrix combines Kenyan bimodal phenology with USDA/UC ANR stocking gu
 
 | Crop & Cultivars | Primary Kenyan Zones | Typical Bloom Months | Target Stocking (Hives & Frames / Acre) | BeeYield 10–20% Trigger & Field Note |
 | :--- | :--- | :--- | :--- | :--- |
-| **[Mango](/crops/mango)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
-| **[Avocado](/crops/avocado)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
-| **[Macadamia](/crops/macadamia)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
+| **[Mango](/crops/mangoes)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
+| **[Avocado](/crops/avocados)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
+| **[Macadamia](/crops-we-pollinate)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
 | **[Sunflower](/crops/sunflower)** (Oilseed hybrids) | Makueni, Machakos, Nakuru, Meru | May–June (Long); Nov–Dec (Short) | 1–1.5 strong hives (10–18 frames/acre) | Enter at 10–20% head opening; steady midday flight drives complete center-head seed fill. |
 | **Citrus / Oranges** (Valencia, Pixie) | Makueni, Kibwezi, Machakos | April–May & Oct–Nov flushes | 1–1.5 strong hives (10–16 frames/acre) | High nectar flow; pair with load-cell scales to prevent honey-bound brood nests. |
 

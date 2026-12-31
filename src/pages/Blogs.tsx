@@ -157,15 +157,6 @@ export default function BlogsPage() {
     };
   }, []);
 
-  // Update hash when post selected
-  const handleSelectPost = (slug: string) => {
-    setSelectedSlug(slug);
-    if (typeof window !== "undefined") {
-      window.history.pushState(null, "", `#${slug}`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
   const handleBackToList = () => {
     setSelectedSlug(null);
     if (typeof window !== "undefined") {
@@ -215,7 +206,7 @@ export default function BlogsPage() {
   }, [searchQuery, selectedTag]);
 
   const copyShareLink = (post: BlogPost) => {
-    const url = `${window.location.origin}/blogs#${post.slug}`;
+    const url = `${window.location.origin}/blogs/${post.slug}`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url);
       toast.success("Article link copied to clipboard!");
@@ -290,9 +281,9 @@ export default function BlogsPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
               {BLOG_POSTS.map((p, idx) => (
-                <button
+                <Link
                   key={p.id}
-                  onClick={() => handleSelectPost(p.slug)}
+                  to={`/blogs/${p.slug}`}
                   className={`text-left p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1 text-xs ${
                     p.slug === activePost.slug
                       ? "bg-emerald-50 border-emerald-400 text-emerald-800 font-bold shadow-sm"
@@ -301,7 +292,7 @@ export default function BlogsPage() {
                 >
                   <span className="text-xs opacity-70">Article #{idx + 1}</span>
                   <span className="line-clamp-2 leading-tight font-medium text-[11px]">{p.title}</span>
-                </button>
+                </Link>
               ))}
             </div>
           </div>
@@ -427,7 +418,7 @@ export default function BlogsPage() {
               </p>
             </div>
             <Button size="lg" className="w-full sm:w-auto sm:min-w-[180px] bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold shadow-sm" asChild>
-              <Link to="/technology">Explore AI Tools</Link>
+              <Link to="/technology">BeeYield IoT &amp; AI Stack</Link>
             </Button>
           </section>
 
@@ -471,9 +462,9 @@ export default function BlogsPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {BLOG_POSTS.filter((p) => p.slug !== activePost.slug).map((post) => (
-                <div
+                <Link
                   key={post.id}
-                  onClick={() => handleSelectPost(post.slug)}
+                  to={`/blogs/${post.slug}`}
                   className="group cursor-pointer p-3.5 rounded-2xl border border-neutral-200 bg-white hover:border-emerald-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-3">
@@ -504,9 +495,9 @@ export default function BlogsPage() {
                     </div>
                   </div>
                   <span className="text-xs font-bold text-beeyield-green flex items-center gap-1">
-                    Read Dispatch <ArrowRight className="w-3 h-3" />
+                    Full Dispatch <ArrowRight className="w-3 h-3" />
                   </span>
-                </div>
+                </Link>
               ))}
             </div>
           </section>
@@ -570,8 +561,11 @@ export default function BlogsPage() {
 
           {/* FEATURED POST HERO SPOTLIGHT */}
           {filteredPosts.length > 0 && (
+            <Link
+              to={`/blogs/${filteredPosts[0].slug}`}
+              className="block rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green"
+            >
             <Card
-              onClick={() => handleSelectPost(filteredPosts[0].slug)}
               className="overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card/60 backdrop-blur-sm cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-300 group rounded-3xl"
             >
               <div className="grid md:grid-cols-12 gap-4 sm:gap-6 items-center p-4 sm:p-8">
@@ -637,12 +631,13 @@ export default function BlogsPage() {
                     </div>
 
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
-                      Read Article <ArrowRight className="w-3.5 h-3.5" />
+                      Full Dispatch <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
                 </div>
               </div>
             </Card>
+            </Link>
           )}
 
           {/* ALL POSTS GRID */}
@@ -656,10 +651,13 @@ export default function BlogsPage() {
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredPosts.map((post) => (
-                <Card
+                <Link
                   key={post.id}
-                  onClick={() => handleSelectPost(post.slug)}
-                  className="overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card hover:shadow-xl transition-all duration-300 group cursor-pointer rounded-2xl flex flex-col justify-between"
+                  to={`/blogs/${post.slug}`}
+                  className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-beeyield-green"
+                >
+                <Card
+                  className="h-full overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card hover:shadow-xl transition-all duration-300 group cursor-pointer rounded-2xl flex flex-col justify-between"
                 >
                   <div>
                     <figure className="bg-[#FAFAF8] border-b border-neutral-200">
@@ -717,10 +715,11 @@ export default function BlogsPage() {
                       <span className="text-xs font-semibold text-foreground">{post.author.name}</span>
                     </div>
                     <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                      Read <ArrowRight className="w-3 h-3" />
+                      Full Guide <ArrowRight className="w-3 h-3" />
                     </span>
                   </div>
                 </Card>
+                </Link>
               ))}
             </div>
           </div>
@@ -764,7 +763,7 @@ export default function BlogsPage() {
                 className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900"
                 asChild
               >
-                <Link to="/about">Read Our Story (Dec 2020 to 2026)</Link>
+                <Link to="/about">About BeeYield (Dec 2020–2026)</Link>
               </Button>
             </div>
           </section>

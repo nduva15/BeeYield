@@ -378,7 +378,7 @@ const PrecisionPollination = () => {
             </div>
             <span className="text-sm font-semibold text-neutral-700">Official Apisense Global Field Partner · 20 in-hive sensors live in Kenyan apiaries</span>
             <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-sm font-bold text-beeyield-green hover:underline inline-flex items-center gap-1">
-              Read the announcement <ArrowRight className="h-3.5 w-3.5" />
+              BeeYield × Apisense 20-Device Launch <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           <div>
@@ -624,8 +624,18 @@ const PrecisionPollination = () => {
               </Link>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
+                {
+                  to: "/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination",
+                  title: "Pairing Drip Irrigation, Bloom Phenology & Precision Pollination",
+                  tag: "Water & Bloom Sync",
+                },
+                {
+                  to: "/blogs/farm-yield-improvement-strategies-kenya-precision-pollination",
+                  title: "Farm Yield Improvement Strategies for Kenyan Growers",
+                  tag: "Five-Pillar Agronomy",
+                },
                 {
                   to: "/blogs/how-precision-pollination-boosts-farm-yields",
                   title: "How Precision Pollination Boosts Farm Yields",
@@ -640,6 +650,11 @@ const PrecisionPollination = () => {
                   to: "/blogs/kenya-crop-pollination-calendar-mango-avocado-macadamia-sunflower",
                   title: "Kenya Crop Pollination Calendar: Mango, Avocado, Macadamia & Sunflower",
                   tag: "Bloom Planning",
+                },
+                {
+                  to: "/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling",
+                  title: "Climate-Smart Forage Trees, Microclimate Cooling & Pollinator Corridors",
+                  tag: "Climate Resilience",
                 },
               ].map((article) => (
                 <Link
@@ -656,7 +671,7 @@ const PrecisionPollination = () => {
                     </h4>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green">
-                    Read Field Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    {article.tag} Guide <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </Link>
               ))}
@@ -744,7 +759,7 @@ const PrecisionPollination = () => {
             />
             <p className="text-center text-sm text-neutral-600 mt-8">
               Or email <a href="mailto:info@beeyield.com" className="text-beeyield-green font-semibold hover:underline">info@beeyield.com</a> ·{" "}
-              <Link to="/blogs" className="text-beeyield-green font-semibold hover:underline">Field guides &amp; articles</Link>
+              <Link to="/blogs" className="text-beeyield-green font-semibold hover:underline">BeeYield Field Agronomy Journal</Link>
             </p>
           </div>
         </div>

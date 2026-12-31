@@ -42,9 +42,9 @@ This field matrix combines Kenyan bimodal phenology with USDA/UC ANR stocking gu
 
 | Crop & Cultivars | Primary Kenyan Zones | Typical Bloom Months | Target Stocking (Hives & Frames / Acre) | BeeYield 10–20% Trigger & Field Note |
 | :--- | :--- | :--- | :--- | :--- |
-| **[Mango](/crops/mango)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
-| **[Avocado](/crops/avocado)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
-| **[Macadamia](/crops/macadamia)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
+| **[Mango](/crops/mangoes)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
+| **[Avocado](/crops/avocados)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
+| **[Macadamia](/crops-we-pollinate)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
 | **[Sunflower](/crops/sunflower)** (Oilseed hybrids) | Makueni, Machakos, Nakuru, Meru | May–June (Long); Nov–Dec (Short) | 1–1.5 strong hives (10–18 frames/acre) | Enter at 10–20% head opening; steady midday flight drives complete center-head seed fill. |
 | **Citrus / Oranges** (Valencia, Pixie) | Makueni, Kibwezi, Machakos | April–May & Oct–Nov flushes | 1–1.5 strong hives (10–16 frames/acre) | High nectar flow; pair with load-cell scales to prevent honey-bound brood nests. |
 

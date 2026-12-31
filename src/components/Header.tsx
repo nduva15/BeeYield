@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, ChevronDown, ShoppingBag } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getProducts } from "@/services/shopService";
@@ -53,6 +53,7 @@ const Header = () => {
   const pollinationRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { shopUser, beeyieldUser, cebaUser } = useAuth();
   const isShopOnlyUser = Boolean(shopUser && !beeyieldUser && !cebaUser);
@@ -224,23 +225,25 @@ const Header = () => {
         <div className="flex items-center space-x-1.5 sm:space-x-2.5">
 
           {isShopOnlyUser ? (
-            <Link
-              to="/shop-dashboard"
-              className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 hover:bg-beeyield-green/20 text-beeyield-green-dark border border-beeyield-green/25 px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all active:scale-95"
+            <button
+              type="button"
+              onClick={() => navigate("/shop-dashboard")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 hover:bg-beeyield-green/20 text-beeyield-green-dark border border-beeyield-green/25 px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all active:scale-95 cursor-pointer"
               title="My Shop Account"
             >
               <ShoppingBag className="h-4 w-4 text-beeyield-green" />
               <span className="hidden sm:inline">My Shop</span>
-            </Link>
+            </button>
           ) : (
-            <Link
-              to="/beeyield-dashboard"
-              className="inline-flex items-center justify-center rounded-full bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
+            <button
+              type="button"
+              onClick={() => navigate("/beeyield-dashboard")}
+              className="inline-flex items-center justify-center rounded-full bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
               title="BeeYield Dashboard"
               aria-label="Login to BeeYield Dashboard"
             >
               Login
-            </Link>
+            </button>
           )}
 
           {/* Navigation Directory Dropdown (Desktop / Laptop) */}
@@ -403,23 +406,29 @@ const Header = () => {
             <div className="flex flex-col space-y-1 py-4 border-b border-neutral-200">
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Portal</span>
               {isShopOnlyUser ? (
-                <Link
-                  to="/shop-dashboard"
-                  onClick={() => setIsMenuOpen(false)}
-                  className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm ${isActive("/shop-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    navigate("/shop-dashboard");
+                  }}
+                  className={`text-sm font-bold rounded-xl px-3 py-3 transition-all bg-beeyield-green/10 hover:bg-beeyield-green/15 text-beeyield-green-dark border border-beeyield-green/25 flex items-center justify-between shadow-sm cursor-pointer ${isActive("/shop-dashboard") ? "ring-2 ring-beeyield-green" : ""}`}
                 >
                   My Shop
                   <ShoppingBag className="h-4 w-4 text-beeyield-green" />
-                </Link>
+                </button>
               ) : (
-                <Link
-                  to="/beeyield-dashboard"
-                  onClick={() => setIsMenuOpen(false)}
-                  className={`text-sm font-bold rounded-xl px-3.5 py-3 transition-all bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 flex items-center justify-center shadow-sm ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-gold-dark" : ""}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    navigate("/beeyield-dashboard");
+                  }}
+                  className={`text-sm font-bold rounded-xl px-3.5 py-3 transition-all bg-beeyield-gold hover:bg-beeyield-gold-dark text-neutral-950 border border-beeyield-gold-dark/50 flex items-center justify-center shadow-sm cursor-pointer ${isActive("/beeyield-dashboard") ? "ring-2 ring-beeyield-gold-dark" : ""}`}
                   title="BeeYield Dashboard"
                 >
                   Login
-                </Link>
+                </button>
               )}
             </div>
 

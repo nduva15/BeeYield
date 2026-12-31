@@ -804,7 +804,7 @@ const Contact = () => {
                       onCheckedChange={(checked) => setTermsAccepted(checked as boolean)}
                     />
                     <Label htmlFor="terms" className="text-sm font-medium leading-none text-neutral-600 cursor-pointer">
-                      I agree with the <a href="/terms" className="text-beeyield-green hover:underline">Terms and Conditions</a> and <a href="/privacy" className="text-beeyield-green hover:underline">Privacy Policy</a>
+                      I agree with the <Link to="/terms" className="text-beeyield-green hover:underline">Terms and Conditions</Link> and <Link to="/privacy" className="text-beeyield-green hover:underline">Privacy Policy</Link>
                     </Label>
                   </div>
 
@@ -882,6 +882,58 @@ const Contact = () => {
             <p className="text-sm text-muted-foreground">Kibwezi Farm, Kibwezi, Makueni County, Kenya</p>
           </div>
         </div>
+
+        {/* Helpful Agronomy Guides & Planning Links */}
+        <section aria-labelledby="contact-resources-heading" className="mt-14 max-w-5xl mx-auto">
+          <div className="rounded-3xl border border-neutral-200/80 bg-[#FAFAF8] p-6 sm:p-8 shadow-xs">
+            <div className="mb-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                Prepare for Your Consultation
+              </p>
+              <h2 id="contact-resources-heading" className="text-xl sm:text-2xl font-bold text-neutral-900 mt-1">
+                Field Agronomy &amp; Pollination Planning Guides
+              </h2>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Link
+                to="/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination"
+                className="group rounded-2xl border border-neutral-200 bg-white p-4 hover:border-beeyield-green hover:shadow-xs transition-all flex flex-col justify-between gap-2"
+              >
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Bloom Phenology</span>
+                <span className="text-sm font-bold text-neutral-900 group-hover:text-beeyield-green leading-snug">
+                  Pairing Drip Irrigation &amp; Bloom Phenology
+                </span>
+              </Link>
+              <Link
+                to="/blogs/farm-yield-improvement-strategies-kenya-precision-pollination"
+                className="group rounded-2xl border border-neutral-200 bg-white p-4 hover:border-beeyield-green hover:shadow-xs transition-all flex flex-col justify-between gap-2"
+              >
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Orchard Yield Guide</span>
+                <span className="text-sm font-bold text-neutral-900 group-hover:text-beeyield-green leading-snug">
+                  Kenya Farm Yield Improvement Strategies
+                </span>
+              </Link>
+              <Link
+                to="/pollination-request"
+                className="group rounded-2xl border border-neutral-200 bg-white p-4 hover:border-beeyield-green hover:shadow-xs transition-all flex flex-col justify-between gap-2"
+              >
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Orchard Booking</span>
+                <span className="text-sm font-bold text-neutral-900 group-hover:text-beeyield-green leading-snug">
+                  Request a Precision Pollination Plan
+                </span>
+              </Link>
+              <Link
+                to="/precision-pollination"
+                className="group rounded-2xl border border-neutral-200 bg-white p-4 hover:border-beeyield-green hover:shadow-xs transition-all flex flex-col justify-between gap-2"
+              >
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Methodology</span>
+                <span className="text-sm font-bold text-neutral-900 group-hover:text-beeyield-green leading-snug">
+                  Frames-Per-Acre Pollination Model
+                </span>
+              </Link>
+            </div>
+          </div>
+        </section>
 
       </div>
       <PageFaqSection faqs={PAGE_FAQS} />

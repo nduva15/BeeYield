@@ -466,7 +466,7 @@ export default function CountyPollinationGuide() {
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:underline"
             >
               <Compass className="h-4 w-4" aria-hidden="true" />
-              Browse all crop guides
+              All Kenyan Crop Pollination Guides
             </Link>
           </div>
 

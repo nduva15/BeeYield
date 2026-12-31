@@ -38,7 +38,7 @@ BeeYield built **BeeVision v3.0** (our BeeHealthAI stack with **FrameSense v2**)
 2. **Pass 2 — Brood Coverage & Capping Integrity:** Maps capped worker brood, open larvae, pollen, and honey stores—scoring active brood frames for [Precision Pollination](/precision-pollination) dispatch—while flagging sunken, perforated, or chalky abnormal cells.
 3. **Pass 3 — Phoretic Mite & Wing Screening:** Scans adult thoraces and wing margins at high resolution to flag candidate *Varroa* mites and Deformed Wing Virus symptoms.
 
-Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-mite) wash verification.
+Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-destructor) wash verification.
 
 ## Bioacoustic Spectral Analysis: How 10-Second BeeSound v5.0 Screening Flags Queen Loss & Stress
 

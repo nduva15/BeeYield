@@ -139,7 +139,7 @@ Harvesting clean honey is only half the battle. Value is won or lost between the
 
 Closing Africa’s 90% honey gap won’t come from importing European playbooks wholesale. It will come from **African-adapted precision apiculture**: affordable local hive carpentry, farmer field schools that bring rural youth and women into commercial beekeeping, cooperative collection centers, and mobile-first tools that put a master agronomist in every beekeeper’s pocket.
 
-Inside the [BeeYield Dashboard](/beeyield-dashboard), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
+Inside the [BeeYield Technology & Dashboard Platform](/technology), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
 
 ---
 

@@ -141,7 +141,7 @@ Together with our technology partners and local farming cooperatives, we are bui
 
 Are you a commercial grower seeking to increase Class I fruit packout, maximize harvest tonnage, or deploy Apisense IoT sensors in your orchards or covered tunnels?
 
-[**Get in touch with the BeeYield team today**](/contact) to schedule a consultation with our lead agronomists and discover how precision pollination can transform your harvest this season.
+[**Schedule a Precision Pollination Consultation**](/contact) to meet with our lead agronomists and discover how precision pollination can transform your harvest this season.
 
 ## Related Links
 

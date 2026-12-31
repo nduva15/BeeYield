@@ -104,13 +104,13 @@ const DEPLOYMENT_STEPS = [
 ];
 
 const CROP_GUIDE_TABLE = [
-  { crop: "Mango (Apple & Ngowe)", slug: "mangoes", rate: "1–2 strong hives / acre", entry: "10–15% open panicles", benefit: "Higher hermaphrodite flower visitation and 9–18% observed yield lift on Makueni orchards." },
-  { crop: "Avocado (Hass & Fuerte)", slug: "avocados", rate: "2–4 strong hives / acre", entry: "Early Type A/B overlap", benefit: "Bridges male-female dichogamous bloom windows for stronger export-grade fruit set." },
-  { crop: "Macadamia", slug: "macadamia", rate: "2–3 strong hives / acre", entry: "10% raceme opening", benefit: "Boosts nut retention across concentrated highland flowering windows." },
-  { crop: "Citrus & Oranges", slug: "citrus", rate: "2–3 strong hives / acre", entry: "Early blossom flush", benefit: "Supports even fruit sizing, higher juice Brix, and reduced early fruitlet drop." },
-  { crop: "Sunflower", slug: "sunflower", rate: "1.5–3 strong hives / acre", entry: "10–20% head opening", benefit: "Improves center-head seed fill and oil content across commercial blocks." },
-  { crop: "Watermelon", slug: "watermelon", rate: "1.5–3 strong hives / acre", entry: "First female flowers", benefit: "Delivers repeated morning pollen visits needed for symmetric, sweet melons." },
-  { crop: "Beans & Field Crops", slug: "beans", rate: "1–2 strong hives / acre", entry: "5–10% initial bloom", benefit: "Strengthens pod fill and synchronizes harvest maturity on smallholder and estate plots." },
+  { crop: "Mango (Apple & Ngowe)", to: "/crops/mangoes", rate: "1–2 strong hives / acre", entry: "10–15% open panicles", benefit: "Higher hermaphrodite flower visitation and 9–18% observed yield lift on Makueni orchards." },
+  { crop: "Avocado (Hass & Fuerte)", to: "/crops/avocados", rate: "2–4 strong hives / acre", entry: "Early Type A/B overlap", benefit: "Bridges male-female dichogamous bloom windows for stronger export-grade fruit set." },
+  { crop: "Macadamia", to: "/crops-we-pollinate", rate: "2–3 strong hives / acre", entry: "10% raceme opening", benefit: "Boosts nut retention across concentrated highland flowering windows." },
+  { crop: "Citrus & Oranges", to: "/crops/citrus", rate: "2–3 strong hives / acre", entry: "Early blossom flush", benefit: "Supports even fruit sizing, higher juice Brix, and reduced early fruitlet drop." },
+  { crop: "Sunflower", to: "/crops/sunflower", rate: "1.5–3 strong hives / acre", entry: "10–20% head opening", benefit: "Improves center-head seed fill and oil content across commercial blocks." },
+  { crop: "Watermelon", to: "/crops-we-pollinate", rate: "1.5–3 strong hives / acre", entry: "First female flowers", benefit: "Delivers repeated morning pollen visits needed for symmetric, sweet melons." },
+  { crop: "Beans & Field Crops", to: "/crops/beans", rate: "1–2 strong hives / acre", entry: "5–10% initial bloom", benefit: "Strengthens pod fill and synchronizes harvest maturity on smallholder and estate plots." },
 ];
 
 const ORCHARD_CHECKLIST = [
@@ -611,7 +611,7 @@ const PollinationRequest = () => {
                 to="/crops-we-pollinate"
                 className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline shrink-0"
               >
-                <span>Explore all crop guides</span>
+                <span>Kenyan Crop Pollination Guides</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -628,9 +628,9 @@ const PollinationRequest = () => {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {CROP_GUIDE_TABLE.map((row) => (
-                    <tr key={row.slug} className="hover:bg-[#FAFAF8] transition-colors">
+                    <tr key={row.crop} className="hover:bg-[#FAFAF8] transition-colors">
                       <td className="py-3.5 pr-4 font-bold text-neutral-900 whitespace-nowrap">
-                        <Link to={`/crops/${row.slug}`} className="text-beeyield-green hover:underline">
+                        <Link to={row.to} className="text-beeyield-green hover:underline">
                           {row.crop}
                         </Link>
                       </td>
@@ -698,7 +698,15 @@ const PollinationRequest = () => {
                 </div>
               </div>
 
-              <div className="pt-4 mt-4 border-t border-neutral-200/80 flex flex-wrap items-center gap-4 text-xs font-bold text-beeyield-green">
+              <div className="pt-4 mt-4 border-t border-neutral-200/80 flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs font-bold text-beeyield-green">
+                <Link to="/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination" className="inline-flex items-center gap-1 hover:underline">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Pairing Drip Irrigation &amp; Bloom Phenology</span>
+                </Link>
+                <Link to="/blogs/farm-yield-improvement-strategies-kenya-precision-pollination" className="inline-flex items-center gap-1 hover:underline">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Kenya Farm Yield Improvement Strategies</span>
+                </Link>
                 <Link to="/blogs/how-precision-pollination-boosts-farm-yields" className="inline-flex items-center gap-1 hover:underline">
                   <BookOpen className="h-3.5 w-3.5" />
                   <span>How Precision Pollination Boosts Farm Yields</span>

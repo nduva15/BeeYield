@@ -893,26 +893,24 @@ const Shop = () => {
             </Button>
 
             <Button
+              type="button"
               size="default"
+              onClick={() => navigate("/checkout")}
               className="h-11 w-full sm:w-auto shadow-md shadow-beeyield-green/20"
-              asChild
             >
-              <Link to="/checkout">
-                <CreditCard className="h-4 w-4" />
-                <span>{totalItems > 0 ? `Checkout (${totalItems})` : "Checkout"}</span>
-              </Link>
+              <CreditCard className="h-4 w-4" />
+              <span>{totalItems > 0 ? `Checkout (${totalItems})` : "Checkout"}</span>
             </Button>
 
             <Button
+              type="button"
               variant="outline"
               size="default"
+              onClick={() => navigate("/my-account")}
               className="h-11 w-full sm:w-auto border-border/50 bg-card hover:bg-muted/50 text-foreground"
-              asChild
             >
-              <Link to="/my-account">
-                <User className="h-4 w-4 text-primary" />
-                <span>My Account</span>
-              </Link>
+              <User className="h-4 w-4 text-primary" />
+              <span>My Account</span>
             </Button>
           </div>
         </div>
@@ -1577,14 +1575,13 @@ const Shop = () => {
                 <span>View Cart</span>
               </Button>
               <Button
+                type="button"
                 size="lg"
+                onClick={() => navigate("/checkout")}
                 className="w-full sm:w-auto sm:min-w-[140px] bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md"
-                asChild
               >
-                <Link to="/checkout">
-                  <span>Checkout</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                <span>Checkout</span>
+                <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

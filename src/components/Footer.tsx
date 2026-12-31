@@ -20,9 +20,9 @@ const Footer = () => {
   return (
     <footer className="border-t border-neutral-200 bg-[#FAFAF8] overflow-x-clip">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 lg:py-12">
-        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-12">
           {/* Logo & Tagline */}
-          <div className="space-y-3 sm:space-y-4 text-center sm:text-left">
+          <div className="space-y-3 sm:space-y-4 text-center sm:text-left lg:col-span-3">
             <div className="flex items-center space-x-2 justify-center sm:justify-start">
               <img
                 src={Logo}
@@ -82,45 +82,127 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Quick Links */}
-          <nav aria-label="Footer solutions" className="text-center sm:text-left">
-            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Solutions</h3>
+          {/* Pollination & Honey */}
+          <nav aria-label="Footer pollination and honey" className="text-center sm:text-left lg:col-span-2">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Pollination &amp; Honey</h3>
             <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1 sm:gap-y-2 text-sm max-w-xs mx-auto sm:mx-0">
               <li>
+                <Link to="/pollination-services" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Commercial Beehive Rental
+                </Link>
+              </li>
+              <li>
+                <Link to="/precision-pollination" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Precision Pollination
+                </Link>
+              </li>
+              <li>
+                <Link to="/crops-we-pollinate" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Crops We Pollinate
+                </Link>
+              </li>
+              <li>
+                <Link to="/in-land-pollination" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  In-Land Platform (PLIP)
+                </Link>
+              </li>
+              <li>
+                <Link to="/pollination-request" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Request Pollination Plan
+                </Link>
+              </li>
+              <li>
                 <Link to="/honey" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Honey
-                </Link>
-              </li>
-              <li>
-                <Link to="/technology" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Technology
-                </Link>
-              </li>
-              <li>
-                <Link to="/traceability" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Traceability
+                  Traceable Raw Honey
                 </Link>
               </li>
               <li>
                 <Link to="/shop" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Shop
+                  Online Honey Shop
+                </Link>
+              </li>
+              <li>
+                <Link to="/traceability" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  HoneyTrace QR Verification
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          {/* Company & Research */}
+          <nav aria-label="Footer company and resources" className="text-center sm:text-left lg:col-span-3">
+            <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Company &amp; Research</h3>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-1 sm:gap-y-2 text-sm max-w-sm mx-auto sm:mx-0">
+              <li>
+                <Link to="/technology" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  IoT &amp; Bee Health AI
+                </Link>
+              </li>
+              <li>
+                <Link to="/diseases" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Bee Diseases &amp; IPM
+                </Link>
+              </li>
+              <li>
+                <Link to="/whatsapp" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Ceba AI on WhatsApp
+                </Link>
+              </li>
+              <li>
+                <Link to="/blogs" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Field Agronomy Blog
                 </Link>
               </li>
               <li>
                 <Link to="/about" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  About Us
+                  About BeeYield
+                </Link>
+              </li>
+              <li>
+                <Link to="/team" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Leadership Team
+                </Link>
+              </li>
+              <li>
+                <Link to="/impact" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Impact Report
+                </Link>
+              </li>
+              <li>
+                <Link to="/esg" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  ESG &amp; UN SDGs
+                </Link>
+              </li>
+              <li>
+                <Link to="/panda-miti" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Project Panda Miti
+                </Link>
+              </li>
+              <li>
+                <Link to="/partners" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Partners &amp; Solutions
+                </Link>
+              </li>
+              <li>
+                <Link to="/media" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  Field Dispatches
+                </Link>
+              </li>
+              <li>
+                <Link to="/careers" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
+                  BeeYield Careers
                 </Link>
               </li>
               <li>
                 <Link to="/contact" className="inline-flex items-center justify-center sm:justify-start min-h-[40px] sm:min-h-0 text-neutral-600 hover:text-beeyield-green transition-colors">
-                  Contact
+                  Contact BeeYield
                 </Link>
               </li>
             </ul>
           </nav>
 
           {/* Contact & Location */}
-          <div className="text-center sm:text-left min-w-0">
+          <div className="text-center sm:text-left min-w-0 lg:col-span-2">
             <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Contact &amp; Location</h3>
             <ul className="flex flex-col items-center sm:items-start gap-2 sm:gap-3 text-sm">
               <li className="flex items-center justify-center sm:justify-start gap-2 text-neutral-600 min-w-0">
@@ -139,7 +221,7 @@ const Footer = () => {
           </div>
 
           {/* Stay Connected / Newsletter */}
-          <div className="text-center sm:text-left min-w-0">
+          <div className="text-center sm:text-left min-w-0 lg:col-span-2">
             <h3 className="mb-3 sm:mb-4 text-xs sm:text-sm font-semibold text-neutral-900 uppercase tracking-wider">Stay Updated</h3>
             <Newsletter />
           </div>
@@ -150,10 +232,10 @@ const Footer = () => {
           <nav aria-label="Legal and trust" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
             <Link to="/is-beeyield-legit" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Is BeeYield Legit?</Link>
             <Link to="/reviews" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Reviews &amp; Proof</Link>
-            <Link to="/research/methodology" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Methodology</Link>
-            <Link to="/security-and-data" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Security</Link>
-            <Link to="/cancel-and-refunds" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Cancellations</Link>
-            <Link to="/status" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Status</Link>
+            <Link to="/research/methodology" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Research Methodology</Link>
+            <Link to="/security-and-data" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Security &amp; Data</Link>
+            <Link to="/cancel-and-refunds" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Cancellations &amp; Refunds</Link>
+            <Link to="/status" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Platform Status</Link>
             <Link to="/privacy" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Privacy Policy</Link>
             <Link to="/terms" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-beeyield-green transition-colors">Terms of Service</Link>
           </nav>

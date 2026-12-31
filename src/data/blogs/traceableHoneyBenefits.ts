@@ -126,7 +126,7 @@ According to **COLOSS** and **International Honey Commission (IHC)** standards, 
 3. **1H-NMR profiling:** Maps the full molecular spectrum to flag C3 rice and beet syrups alongside regional origin markers.
 4. **Physicochemical assays:** Refractometry, HMF, diastase, and Codex sugar limits (>=65% apparent reducing sugars, <=5% apparent sucrose).
 
-Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia-honey) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
+Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
 
 ## Inside BeeYield's HoneyTrace QR Ledger: Linking 843.0 kg Across 423 Batches to Kibwezi Apiaries
 
@@ -413,7 +413,7 @@ Raw honey is a supersaturated solution of roughly 70–80% natural sugars—main
 
 Crystallization speed depends on each bloom's **glucose-to-fructose ratio**:
 
-- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia-honey) remain golden and fluid far longer.
+- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia) remain golden and fluid far longer.
 - **Higher-glucose varieties** like sunflower, dryland wildflower, and orchard honeys set quickly into a fine, creamy spread.
 
 Ultra-filtered commercial honeys—heated above 65°C and stripped of every pollen seed crystal—or syrup-extended jars stay unnaturally runny indefinitely. To soften crystallized raw honey without harming enzymes, place the sealed jar in warm water kept strictly **below 35°C**.

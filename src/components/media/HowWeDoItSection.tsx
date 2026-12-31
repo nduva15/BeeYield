@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
@@ -248,6 +248,7 @@ const FOUR_AMBITIONS = [
 ];
 
 export const HowWeDoItSection: React.FC = () => {
+  const navigate = useNavigate();
   const [activeFieldTab, setActiveFieldTab] = useState<FieldActivityTab>("farms");
 
   return (
@@ -284,7 +285,7 @@ export const HowWeDoItSection: React.FC = () => {
                 className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/pollination-request">
-                  <span>Discuss sourcing</span>
+                  <span>Discuss Pollination Sourcing</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>
@@ -630,19 +631,18 @@ export const HowWeDoItSection: React.FC = () => {
                   className="w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
                 >
                   <Link to="/pollination-request">
-                    <span>Request a guided demo</span>
+                    <span>Request Pollination Platform Demo</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
                 <Button
-                  asChild
+                  type="button"
                   size="lg"
                   variant="outline"
+                  onClick={() => navigate("/beeyield-dashboard")}
                   className="w-full border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
                 >
-                  <Link to="/beeyield-dashboard">
-                    <span>Explore BeeYield Cloud Dashboard</span>
-                  </Link>
+                  <span>Open BeeYield Cloud Dashboard</span>
                 </Button>
               </div>
             </div>
@@ -690,7 +690,7 @@ export const HowWeDoItSection: React.FC = () => {
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-sm font-bold text-beeyield-green pt-1">
-                    <span>Explore</span>
+                    <span>View programme</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </span>
                 </Link>
@@ -721,7 +721,7 @@ export const HowWeDoItSection: React.FC = () => {
                 className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold"
               >
                 <Link to="/pollination-request">
-                  <span>Start a programme</span>
+                  <span>Start a Pollination Programme</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </Button>

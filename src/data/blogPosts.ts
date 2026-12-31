@@ -239,7 +239,7 @@ Connecting pollinator telemetry to fruit-set outcomes turns pollination from a b
 Whether you manage export orchards, berry blocks, or smallholder fruit cooperatives, **BeeYield** delivers the field hardware, bioacoustic intelligence, and live analytics required to turn pollinator activity into predictable harvest performance.
 
 - Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land-pollination).
-- Inspect live colony telemetry and foraging analytics inside the [BeeYield Dashboard](/beeyield-dashboard).
+- Inspect live colony telemetry and foraging analytics inside our [BeeYield Technology & Dashboard Platform](/technology).
 - See real field deployments in the [BeeYield Media Gallery](/media) or [Contact Our Agronomy Team](/contact) to schedule a bloom-season rollout.`,
   },
   {
@@ -349,7 +349,7 @@ BeeYield protects colony health through a dedicated **Bee Diseases & Colony Heal
 | **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5 to 35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
 | **PLIP Smart Scale ([In-Land](/in-land-pollination))** | **0.1 kg** hive weight curves, microclimate, GPS & 3 kHz acoustics | Maps bloom surges, detects swarm loss, and flags under-pollinated rows |
 | **Diseases & Edge Sound ([Diseases](/diseases))** | **25-disease** library, 7 acoustic risk targets & distress hum | Keeps colonies healthy and prevents silent mid-bloom colony collapse |
-| **Ceba AI & Fruit-Set Logs ([Dashboard](/beeyield-dashboard))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
+| **Ceba AI & Fruit-Set Logs ([Technology Platform](/technology))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
 
 ![Healthy honeybee brood clustering around an active Apisense IoT device](/images/story/apisense-bees-cluster-1.png)
 
@@ -369,8 +369,8 @@ By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pa
 ## Deploy BeeYield Across Your Fruit Orchards
 
 - Explore our [In-Hive Precision Pollination](/precision-pollination) and [PLIP In-Land Pollination](/in-land-pollination) systems.
-- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** inside the [BeeYield Dashboard](/beeyield-dashboard).
-- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [Contact Us](/contact).
+- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** via our [BeeYield Technology & AI Stack](/technology).
+- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 `,
   },
   {
@@ -478,12 +478,12 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 Scaling precision pollination is not without hurdles: hardware cost, rural connectivity, data overload, and keeping bees genuinely healthy remain real challenges for small and mid-sized farms.
 
 That is why **BeeYield** is built **offline-first, solar-ready, and mobile-accessible**:
-- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
+- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Technology Platform](/technology).
 - Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](/in-land-pollination) and [Precision Pollination](/precision-pollination).
 
 > *Precision pollination is where technology meets nature, ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
 
-Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our team on [Contact Us](https://www.beeyield.com/contact).
+Explore our field deployments in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 `,
   },
   {
@@ -606,7 +606,7 @@ No. It equips beekeepers and growers with continuous visibility so colonies stay
 Pollinator-dependent orchards and seed crops, including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
 
 **4. How does BeeYield help farmers get started?**  
-Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [Contact Us](/contact).
+Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [BeeYield Agronomy Contact](/contact).
 `,
   },
   {
@@ -720,7 +720,7 @@ Ready to turn pollination from guesswork into measurable performance?
 
 - Explore our [Precision Pollination Platform](/precision-pollination) and [In-Land Pollination Services](/in-land-pollination).
 - Browse live field deployments in our [BeeYield Media Gallery](https://www.beeyield.com/media).
-- Launch your private apiary workspace in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard) or reach our agronomy team at [Contact Us](https://www.beeyield.com/contact).
+- Explore our private apiary telemetry workflow on the [BeeYield Technology Platform](/technology) or reach our team via [BeeYield Agronomy Contact](/contact).
 `,
   },
   {
@@ -894,7 +894,7 @@ Harvesting clean honey is only half the battle. Value is won or lost between the
 
 Closing Africa’s 90% honey gap won’t come from importing European playbooks wholesale. It will come from **African-adapted precision apiculture**: affordable local hive carpentry, farmer field schools that bring rural youth and women into commercial beekeeping, cooperative collection centers, and mobile-first tools that put a master agronomist in every beekeeper’s pocket.
 
-Inside the [BeeYield Dashboard](/beeyield-dashboard), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
+Inside the [BeeYield Technology & Dashboard Platform](/technology), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
 
 ---
 
@@ -2027,7 +2027,7 @@ Together with our technology partners and local farming cooperatives, we are bui
 
 Are you a commercial grower seeking to increase Class I fruit packout, maximize harvest tonnage, or deploy Apisense IoT sensors in your orchards or covered tunnels? 
 
-[**Get in touch with the BeeYield team today**](/contact) to schedule a consultation with our lead agronomists and discover how precision pollination can transform your harvest this season.
+[**Schedule a Precision Pollination Consultation**](/contact) to meet with our lead agronomists and discover how precision pollination can transform your harvest this season.
     `,
   },
   {
@@ -2925,7 +2925,7 @@ For mango growers in Kenya and fruit producers worldwide, ensuring hive quality 
 
 Ready to replace guesswork with verified colony strength? Contact the BeeYield team today to discover how our precision pollination services and Apisense IoT monitoring can optimize your mango harvest this season.
 
-[**Get in Touch with BeeYield**](/contact)
+[**Contact BeeYield Pollination Team**](/contact)
     `,
   },
   {

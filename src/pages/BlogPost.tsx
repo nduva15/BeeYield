@@ -318,13 +318,13 @@ const BlogPost = () => {
                                 
                                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
                                     <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold shadow-sm" asChild>
-                                        <Link to="/contact">Contact Our Team</Link>
+                                        <Link to="/contact">Schedule Pollination Consultation</Link>
                                     </Button>
                                     <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900" asChild>
-                                        <Link to="/pollination-request">Request Pollination</Link>
+                                        <Link to="/pollination-request">Request Pollination Plan</Link>
                                     </Button>
                                     <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[180px] border-neutral-300 bg-white hover:bg-neutral-50 text-beeyield-green" asChild>
-                                        <Link to="/careers">Join Our Team</Link>
+                                        <Link to="/careers">BeeYield Agronomy Careers</Link>
                                     </Button>
                                 </div>
                             </div>

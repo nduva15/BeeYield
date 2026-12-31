@@ -44,7 +44,7 @@ Monoculture exotic windbreaks block wind without feeding pollinators. Staggered 
 
 | Tree Species | Dryland Adaptation | Pollinator Forage Role | Microclimate & Farm Benefit |
 | :--- | :--- | :--- | :--- |
-| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia-honey) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
+| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
 | **Mukau (*Melia volkensii*)** | Endemic East African dryland hardwood; fast drought recovery | Seasonal blossoms and tall structural shelter for flight lanes | Strong wind-buffering canopy; deep roots limit surface drip competition |
 | **Moringa (*Moringa oleifera*)** | Fast-establishing, heat-tolerant dryland tree | Near-continuous sequential blooms bridging dry-season dearth | Lower-stratum windbreak layer; nutrient-rich leaves for mulch |
 

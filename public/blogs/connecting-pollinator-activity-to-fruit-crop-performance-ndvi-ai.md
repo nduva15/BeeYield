@@ -74,7 +74,7 @@ Connecting pollinator telemetry to fruit-set outcomes turns pollination from a b
 Whether you manage export orchards, berry blocks, or smallholder fruit cooperatives, **BeeYield** delivers the field hardware, bioacoustic intelligence, and live analytics required to turn pollinator activity into predictable harvest performance.
 
 - Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land-pollination).
-- Inspect live colony telemetry and foraging analytics inside the [BeeYield Dashboard](/beeyield-dashboard).
+- Inspect live colony telemetry and foraging analytics inside our [BeeYield Technology & Dashboard Platform](/technology).
 - See real field deployments in the [BeeYield Media Gallery](/media) or [Contact Our Agronomy Team](/contact) to schedule a bloom-season rollout.
 
 ## Related Links

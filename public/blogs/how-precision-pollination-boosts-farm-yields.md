@@ -46,7 +46,7 @@ BeeYield grades every unit before dispatch against **frames of bees and brood pe
 
 ### Deployment at 10–20% Crop Bloom
 
-Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy.
+Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy. For step-by-step water and flowering synchronization, see our field playbook on [pairing drip irrigation with bloom phenology and precision pollination](/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination).
 
 ### Sensor-Verified Pollination Telemetry
 
@@ -75,10 +75,10 @@ The **IPBES and FAO assessment** (Potts et al., 2016) documented that **75% of g
 
 Across **105+ pollinated acres** in Kibwezi and Makueni County spanning Apple and Ngowe mangoes, citrus, sunflowers, avocados, macadamia, beans, vegetables, and maize-legume intercrops, BeeYield partner farms record a **9% to 18% observed yield lift** (varying by cultivar, weather, and wild pollinators).
 
-Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate) deliver durable farm value:
+Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate)—integrated inside our [five-pillar farm yield improvement strategies for Kenyan growers](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination)—deliver durable farm value:
 
 1. **Uniformity & Sizing:** Complete ovule fertilization reduces lopsided culls and raises Grade-A packout ratios while tightening harvest windows.
-2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
+2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti) and [native forage trees for orchard microclimate cooling](/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
 3. **Traceable Raw Honey Co-Benefits:** Organic IPM (zero synthetic miticides) and our **50/50 ethical harvest rule** (bees eat first for dry-season survival) yielded **843.0 kg across 423 verified batches** (2020–2026), cold-extracted below 35 °C with moisture below 18% (2026 average 16.8%, beating Codex CXS 12-1981 and KEBS KS EAS 36:2020 limits of 20.0%), verifiable via [HoneyTrace QR](/traceability).
 
 ## 04. Future of Precision Pollination

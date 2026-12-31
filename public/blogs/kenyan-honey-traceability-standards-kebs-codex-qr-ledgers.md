@@ -73,7 +73,7 @@ BeeYield backs every Export Grade A batch with live apiary telemetry and discipl
 
 ## Auditing Any Lot Before Purchase via HoneyTrace QR Ledgers (423 Verified Batches)
 
-Specialty buyers vetting [raw Acacia honey](/honey/acacia-honey) or our [single-origin raw honey range](/honey) can inspect real production data before placing an order. Opening [HoneyTrace QR](/traceability) and checking a live lot such as **BEE-2026-01-0420** across our **423 verified batches (843.0 kg, 2020–2026)** returns:
+Specialty buyers vetting [raw Acacia honey](/honey/acacia) or our [single-origin raw honey range](/honey) can inspect real production data before placing an order. Opening [HoneyTrace QR](/traceability) and checking a live lot such as **BEE-2026-01-0420** across our **423 verified batches (843.0 kg, 2020–2026)** returns:
 
 1. **Single-Origin Apiary Location:** Exact Kibwezi / Makueni County apiary cluster (Kibarani, Kiunduani, Mbuinzau, Kavita) and Langstroth hive group.
 2. **Seasonal Botanical Profile:** Documented nectar corridors (Acacia, Baobab, Moringa, Wildflower, Dryland Orchard).

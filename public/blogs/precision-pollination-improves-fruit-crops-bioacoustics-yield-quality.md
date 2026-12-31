@@ -71,7 +71,7 @@ BeeYield protects colony health through a dedicated **Bee Diseases & Colony Heal
 | **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5 to 35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
 | **PLIP Smart Scale ([In-Land](/in-land-pollination))** | **0.1 kg** hive weight curves, microclimate, GPS & 3 kHz acoustics | Maps bloom surges, detects swarm loss, and flags under-pollinated rows |
 | **Diseases & Edge Sound ([Diseases](/diseases))** | **25-disease** library, 7 acoustic risk targets & distress hum | Keeps colonies healthy and prevents silent mid-bloom colony collapse |
-| **Ceba AI & Fruit-Set Logs ([Dashboard](/beeyield-dashboard))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
+| **Ceba AI & Fruit-Set Logs ([Technology Platform](/technology))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
 
 ---
 
@@ -89,8 +89,8 @@ By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pa
 ## Deploy BeeYield Across Your Fruit Orchards
 
 - Explore our [In-Hive Precision Pollination](/precision-pollination) and [PLIP In-Land Pollination](/in-land-pollination) systems.
-- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** inside the [BeeYield Dashboard](/beeyield-dashboard).
-- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [Contact Us](/contact).
+- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** via our [BeeYield Technology & AI Stack](/technology).
+- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 
 ## Related Links
 

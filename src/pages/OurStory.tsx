@@ -711,10 +711,10 @@ const OurStory = () => {
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center relative z-10">
                 <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] shadow-md shadow-beeyield-green/20" asChild>
-                  <Link to="/contact">Get In Touch</Link>
+                  <Link to="/contact">Contact BeeYield Leadership</Link>
                 </Button>
                 <Button variant="outline" size="lg" className="w-full sm:w-auto sm:min-w-[200px] border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50" asChild>
-                  <Link to="/careers">Join Our Team</Link>
+                  <Link to="/careers">Explore BeeYield Careers</Link>
                 </Button>
               </div>
             </CardContent>

@@ -441,7 +441,7 @@ const Careers = () => {
               View Openings
             </Button>
             <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[200px] bg-white border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green" asChild>
-              <Link to="/about">Read Our Story</Link>
+              <Link to="/about">About BeeYield (Dec 2020–2026)</Link>
             </Button>
           </div>
         </div>
@@ -567,7 +567,7 @@ const Careers = () => {
           </p>
           <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] gap-2 font-bold" asChild>
             <Link to="/blogs">
-              Check out The Buzz Blog <ArrowRight className="h-4 w-4" />
+              BeeYield Field Agronomy Journal <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
         </div>

@@ -90,7 +90,7 @@ Across **105+ pollinated acres** of mangoes, avocados, citrus, sunflowers, and v
 
 Sensors catch biological drift early and tell a beekeeper which of 140 hives deserves a dawn visit—preventing disruptive openings on healthy colonies. They never replace skilled hands-on confirmation.
 
-> **Mandatory Clinical & IPM Disclosure:** BeeVision v3.0, FrameSense v2, BeeSound v5.0, and Apisense/PLIP VOC and telemetry alerts are **Tier 1 non-invasive screening aids** that prioritize which hive to inspect first. They complement—and never replace—**Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**, including the 300-bee alcohol/soap wash for [Varroa mite](/diseases/varroa-mite) treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, or refractometer checks for honey moisture.
+> **Mandatory Clinical & IPM Disclosure:** BeeVision v3.0, FrameSense v2, BeeSound v5.0, and Apisense/PLIP VOC and telemetry alerts are **Tier 1 non-invasive screening aids** that prioritize which hive to inspect first. They complement—and never replace—**Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**, including the 300-bee alcohol/soap wash for [Varroa mite](/diseases/varroa-destructor) treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, or refractometer checks for honey moisture.
 
 Every flagged hive follows our synthetic-miticide-free [Bee Diseases & Organic IPM Hub](/diseases): physical ant guards, comb rotation, and off-super organic oxalic or thymol treatments strictly when Tier-2 counts cross threshold.
 

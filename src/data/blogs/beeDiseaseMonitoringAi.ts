@@ -100,7 +100,7 @@ Below is the field reference guiding BeeYield's [Bee Health & Diseases](/disease
 | **Wax Moth** (*Galleria* / *Achroia*) | Silken webbing tunnels across empty comb, black frass, chewed wood | **T1:** Comb anomaly scan. **T2:** Check outer frames & stored supers | Maintain strong colonies covering all frames; remove unused supers; freeze or solar-render empty wax |
 | **Dorylus Ants & Honey Badgers** | Nighttime stand trails, roaring panic, sudden absconding, smashed lids | **T1:** VitalSensor motion & night audio. **T2:** Dawn perimeter check | Galvanized ant shields, greased stand cups, cleared grass under stands, ratchet straps on steel stands |
 
-See our [Varroa Mite Field Guide](/diseases/varroa-mite) for detailed tropical wash thresholds.
+See our [Varroa Mite Field Guide](/diseases/varroa-destructor) for detailed tropical wash thresholds.
 
 ## Biosecurity, Comb Renewal & Temperature-Safe Organic Treatments in Tropical Climates
 
@@ -127,7 +127,7 @@ BeeYield protects that purity across **423 verified honey batches (843.0 kg harv
 - **Zero Synthetic Miticides:** 100% organic IPM meets **KEBS KS EAS 36:2020** and **Codex Alimentarius CXS 12-1981** residue-free rules.
 - **Cold Extraction & Export Grade A Moisture:** Honey is cold-extracted below 35°C (matching 34–36°C brood temperature) with a 2026 average of **16.8% moisture**, beating the 20.0% KEBS/Codex ceiling.
 - **50/50 Ethical Harvest Rule:** At least 50% of honey stays in the hive so bees survive dry seasons without starvation stress.
-- **HoneyTrace QR Verification:** Every jar of [raw Kenyan honey](/honey)—including dryland [Acacia Honey](/honey/acacia-honey)—carries a scannable batch code (e.g., BEE-2026-01-0420) verifiable at [HoneyTrace QR Traceability](/traceability).
+- **HoneyTrace QR Verification:** Every jar of [raw Kenyan honey](/honey)—including dryland [Acacia Honey](/honey/acacia)—carries a scannable batch code (e.g., BEE-2026-01-0420) verifiable at [HoneyTrace QR Traceability](/traceability).
 
 ## Frequently Asked Questions
 
@@ -239,7 +239,7 @@ BeeYield built **BeeVision v3.0** (our BeeHealthAI stack with **FrameSense v2**)
 2. **Pass 2 — Brood Coverage & Capping Integrity:** Maps capped worker brood, open larvae, pollen, and honey stores—scoring active brood frames for [Precision Pollination](/precision-pollination) dispatch—while flagging sunken, perforated, or chalky abnormal cells.
 3. **Pass 3 — Phoretic Mite & Wing Screening:** Scans adult thoraces and wing margins at high resolution to flag candidate *Varroa* mites and Deformed Wing Virus symptoms.
 
-Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-mite) wash verification.
+Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-destructor) wash verification.
 
 ## Bioacoustic Spectral Analysis: How 10-Second BeeSound v5.0 Screening Flags Queen Loss & Stress
 

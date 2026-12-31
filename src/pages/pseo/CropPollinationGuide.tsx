@@ -496,7 +496,7 @@ const CropPollinationGuide = () => {
               to="/crops-we-pollinate"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:underline"
             >
-              View all crops we pollinate
+              All Kenyan Crop Pollination Guides
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -544,7 +544,7 @@ const CropPollinationGuide = () => {
               </div>
               <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[180px] border-emerald-300 text-emerald-900 hover:bg-emerald-50 shrink-0" asChild>
                 <Link to={`/blogs/${relatedBlog.slug}`}>
-                  Read Article
+                  Read Field Journal Guide
                   <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
@@ -588,7 +588,7 @@ const CropPollinationGuide = () => {
               className="w-full sm:w-auto sm:min-w-[200px] border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50"
               asChild
             >
-              <Link to="/precision-pollination">Learn About Precision Pollination</Link>
+              <Link to="/precision-pollination">Frames-Per-Acre Precision Pollination</Link>
             </Button>
           </div>
         </div>

@@ -54,7 +54,7 @@ const Terms = () => {
                             <h2>6. Governing Law &amp; Contact</h2>
                             <p>
                                 These Terms are governed by the laws of Kenya. For questions regarding these Terms, please{' '}
-                                <Link to="/contact">contact us</Link> or email{' '}
+                                <Link to="/contact">contact the BeeYield team</Link> or email{' '}
                                 <a href="mailto:info@beeyield.com">info@beeyield.com</a>.
                             </p>
                         </div>

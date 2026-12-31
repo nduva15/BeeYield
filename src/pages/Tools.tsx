@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Activity,
   ArrowDown,
@@ -157,6 +158,7 @@ const EXPERTISE_PILLARS = [
 ];
 
 const Tools = () => {
+  const navigate = useNavigate();
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const currentStep = WORKFLOW_STEPS[activeStepIdx];
 
@@ -184,7 +186,7 @@ const Tools = () => {
             price: "0",
             priceCurrency: "KES",
             availability: "https://schema.org/InStock",
-            url: "https://www.beeyield.com/beeyield-dashboard",
+            url: "https://www.beeyield.com/technology",
           },
           provider: {
             "@type": "Organization",
@@ -227,7 +229,7 @@ const Tools = () => {
                   asChild
                 >
                   <Link to="/pollination-request">
-                    Request a quote
+                    Request Pollination Quote
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -238,7 +240,7 @@ const Tools = () => {
                   asChild
                 >
                   <a href="#loop">
-                    See how it works
+                    How BeeYield Telemetry Works
                     <ArrowDown className="h-4 w-4" />
                   </a>
                 </Button>
@@ -667,7 +669,7 @@ const Tools = () => {
                   asChild
                 >
                   <Link to="/partners">
-                    Explore partner programmes
+                    Apisense &amp; Grower Partnerships
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -916,12 +918,13 @@ const Tools = () => {
                 </div>
               </div>
               <div className="px-6 pb-6">
-                <Link
-                  to="/beeyield-dashboard"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark"
+                <button
+                  type="button"
+                  onClick={() => navigate("/beeyield-dashboard")}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark cursor-pointer"
                 >
                   Open Diagnostic Ledger <ArrowRight className="h-4 w-4" />
-                </Link>
+                </button>
               </div>
             </div>
 
@@ -961,7 +964,7 @@ const Tools = () => {
                   to="/diseases"
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark"
                 >
-                  Explore Colony Health <ArrowRight className="h-4 w-4" />
+                  Bee Diseases &amp; Colony Health <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
@@ -1003,12 +1006,13 @@ const Tools = () => {
                   <MessageCircle className="h-4 w-4" />
                   Use Ceba AI on WhatsApp <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  to="/beeyield-dashboard"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-700 hover:text-beeyield-green"
+                <button
+                  type="button"
+                  onClick={() => navigate("/beeyield-dashboard")}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-700 hover:text-beeyield-green cursor-pointer"
                 >
                   Launch Web Copilot <ArrowRight className="h-4 w-4" />
-                </Link>
+                </button>
               </div>
             </div>
 
@@ -1043,12 +1047,13 @@ const Tools = () => {
                 </div>
               </div>
               <div className="px-6 pb-6">
-                <Link
-                  to="/beeyield-dashboard"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark"
+                <button
+                  type="button"
+                  onClick={() => navigate("/beeyield-dashboard")}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark cursor-pointer"
                 >
                   Try Sound Analysis <ArrowRight className="h-4 w-4" />
-                </Link>
+                </button>
               </div>
             </div>
           </div>
@@ -1087,7 +1092,7 @@ const Tools = () => {
                 to="/precision-pollination"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-4"
               >
-                Explore In-Hive IoT <ArrowRight className="h-3.5 w-3.5" />
+                In-Hive Precision Pollination <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -1122,7 +1127,7 @@ const Tools = () => {
                 to="/in-land-pollination"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-4"
               >
-                Explore PLIP Platform <ArrowRight className="h-3.5 w-3.5" />
+                In-Land Pollination Platform <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -1153,7 +1158,7 @@ const Tools = () => {
                 to="/traceability"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-4"
               >
-                Verify a Batch <ArrowRight className="h-3.5 w-3.5" />
+                Verify HoneyTrace QR Batch <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -1184,7 +1189,7 @@ const Tools = () => {
                 to="/crops-we-pollinate"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-4"
               >
-                Explore Crop Guides <ArrowRight className="h-3.5 w-3.5" />
+                Kenyan Crop Pollination Guides <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
@@ -1247,20 +1252,19 @@ const Tools = () => {
                 asChild
               >
                 <Link to="/contact">
-                  Request a tech demo
+                  Schedule BeeYield Tech Demo
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </Button>
               <Button
+                type="button"
                 size="lg"
                 variant="outline"
+                onClick={() => navigate("/beeyield-dashboard")}
                 className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
-                asChild
               >
-                <Link to="/beeyield-dashboard">
-                  <Wind className="h-4 w-4" />
-                  Live Dashboard
-                </Link>
+                <Wind className="h-4 w-4" />
+                Live Dashboard
               </Button>
             </div>
           </div>

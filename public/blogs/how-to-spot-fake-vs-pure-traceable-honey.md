@@ -66,7 +66,7 @@ Raw honey is a supersaturated solution of roughly 70–80% natural sugars—main
 
 Crystallization speed depends on each bloom's **glucose-to-fructose ratio**:
 
-- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia-honey) remain golden and fluid far longer.
+- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia) remain golden and fluid far longer.
 - **Higher-glucose varieties** like sunflower, dryland wildflower, and orchard honeys set quickly into a fine, creamy spread.
 
 Ultra-filtered commercial honeys—heated above 65°C and stripped of every pollen seed crystal—or syrup-extended jars stay unnaturally runny indefinitely. To soften crystallized raw honey without harming enzymes, place the sealed jar in warm water kept strictly **below 35°C**.

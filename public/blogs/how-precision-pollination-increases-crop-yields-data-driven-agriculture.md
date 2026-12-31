@@ -78,7 +78,7 @@ Ready to turn pollination from guesswork into measurable performance?
 
 - Explore our [Precision Pollination Platform](/precision-pollination) and [In-Land Pollination Services](/in-land-pollination).
 - Browse live field deployments in our [BeeYield Media Gallery](https://www.beeyield.com/media).
-- Launch your private apiary workspace in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard) or reach our agronomy team at [Contact Us](https://www.beeyield.com/contact).
+- Explore our private apiary telemetry workflow on the [BeeYield Technology Platform](/technology) or reach our team via [BeeYield Agronomy Contact](/contact).
 
 ## Related Links
 

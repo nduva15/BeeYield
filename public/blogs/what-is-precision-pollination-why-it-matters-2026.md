@@ -134,7 +134,7 @@ Recent 2025–2026 research shows that combining hive weight-to-temperature corr
 No. Autonomous airflow drones and buzz-robots work well in enclosed greenhouses for tomatoes and strawberries, but open-field tree crops like mango, avocado, macadamia, and citrus still rely on managed honey bees and wild pollinators. Precision pollination upgrades biological colonies with IoT, AI, and habitat restoration rather than trying to replace bees.
 
 ### How do I verify BeeYield's pollination and honey standards?
-You can request a frames-per-acre assessment at [beeyield.com/pollination-request](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [beeyield.com/verify](/verify) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.
+You can request a frames-per-acre assessment at [Request a Precision Pollination Plan](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [HoneyTrace QR Verification](/traceability) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.
 
 ## Related Links
 

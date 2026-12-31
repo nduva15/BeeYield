@@ -85,7 +85,7 @@ No. It equips beekeepers and growers with continuous visibility so colonies stay
 Pollinator-dependent orchards and seed crops, including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
 
 **4. How does BeeYield help farmers get started?**
-Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [Contact Us](/contact).
+Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [BeeYield Agronomy Contact](/contact).
 
 ## Related Links
 

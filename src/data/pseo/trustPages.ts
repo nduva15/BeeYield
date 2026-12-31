@@ -127,7 +127,8 @@ export const TRUST_PAGES: TrustPageEntry[] = [
       { label: "BeeYield Reviews & Field Proof", path: "/reviews" },
       { label: "Platform & Field Status", path: "/status" },
       { label: "Research Methodology", path: "/research/methodology" },
-      { label: "Verify a Honey Batch", path: "/verify" },
+      { label: "Does Beekeeping Work in Dry Areas?", path: "/does-beekeeping-work-in-dry-areas" },
+      { label: "Verify a Honey Batch", path: "/traceability" },
     ],
     faqs: [
       {
@@ -765,6 +766,8 @@ export const TRUST_PAGES: TrustPageEntry[] = [
       { label: "Pesticide Spray Safety", path: "/does-pesticide-spraying-kill-rented-bees" },
       { label: "Is It Safe to Share Farm Data?", path: "/is-it-safe-to-share-farm-data" },
       { label: "BeeYield Honey Purity", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "Precision Pollination Cost Drivers", path: "/how-much-does-precision-pollination-cost" },
+      { label: "Does BeeYield Deliver Across Kenya?", path: "/does-beeyield-ship-honey-outside-nairobi" },
       { label: "Platform & Field Status", path: "/status" },
     ],
     faqs: [
@@ -880,6 +883,8 @@ export const TRUST_PAGES: TrustPageEntry[] = [
       { label: "Is It Safe to Share Farm Data?", path: "/is-it-safe-to-share-farm-data" },
       { label: "Platform & Field Status", path: "/status" },
       { label: "Is Bee Health AI Accurate?", path: "/is-bee-health-ai-accurate" },
+      { label: "Are Rented Bees Dangerous to Workers?", path: "/are-rented-bees-dangerous-to-workers" },
+      { label: "Is Raw Honey Safe for Babies?", path: "/is-raw-honey-safe-for-babies" },
       { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
     ],
     faqs: [
@@ -991,6 +996,8 @@ export const TRUST_PAGES: TrustPageEntry[] = [
     relatedRoutes: [
       { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
       { label: "Is Precision Pollination Worth It?", path: "/is-precision-pollination-worth-it" },
+      { label: "Do Bees Increase Mango Yields?", path: "/do-bees-increase-mango-yield" },
+      { label: "How Many Hives Per Acre?", path: "/how-many-hives-per-acre-do-i-need" },
       { label: "Platform & Field Status", path: "/status" },
       { label: "Research Methodology", path: "/research/methodology" },
     ],
@@ -1094,13 +1101,14 @@ export const TRUST_PAGES: TrustPageEntry[] = [
       "Report any outage, delayed reply, or broken QR scan to info@beeyield.com or +254 742 004 187.",
     ],
     authoritativeLinks: [
-      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/verify" },
+      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/traceability" },
       { label: "BeeYield WhatsApp Copilot", url: "https://www.beeyield.com/whatsapp" },
       { label: "BeeYield Contact Support", url: "https://www.beeyield.com/contact" },
     ],
     relatedRoutes: [
       { label: "Security & Data Architecture", path: "/security-and-data" },
       { label: "Is BeeYield Legit?", path: "/is-beeyield-legit" },
+      { label: "Is BeeYield Ceba AI Free?", path: "/is-beeyield-ceba-ai-free" },
       { label: "Cancellations & Refunds", path: "/cancel-and-refunds" },
       { label: "Is Bee Health AI Accurate?", path: "/is-bee-health-ai-accurate" },
     ],
@@ -1214,8 +1222,10 @@ export const TRUST_PAGES: TrustPageEntry[] = [
     ],
     relatedRoutes: [
       { label: "Is Bee Health AI Accurate?", path: "/is-bee-health-ai-accurate" },
+      { label: "How Does Apisense Sensor Work?", path: "/how-does-apisense-sensor-work" },
       { label: "Is Precision Pollination Worth It?", path: "/is-precision-pollination-worth-it" },
       { label: "BeeYield Honey Purity", path: "/is-beeyield-honey-pure-or-adulterated" },
+      { label: "How to Tell If Honey Is Pure in Kenya", path: "/how-to-tell-if-honey-is-pure-in-kenya" },
       { label: "BeeYield Reviews & Field Proof", path: "/reviews" },
     ],
     faqs: [
@@ -1759,7 +1769,7 @@ export const TRUST_PAGES: TrustPageEntry[] = [
       "For wholesale or export QA, request laboratory sugar-profile testing aligned with Codex Alimentarius standards.",
     ],
     authoritativeLinks: [
-      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/verify" },
+      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/traceability" },
       { label: "FAO/WHO Codex Standard for Honey (CXS 12-1981)", url: "https://www.fao.org/fao-who-codexalimentarius/" },
       { label: "BeeYield Honey Purity Disclosure", url: "https://www.beeyield.com/is-beeyield-honey-pure-or-adulterated" },
     ],
@@ -2287,7 +2297,7 @@ export const TRUST_PAGES: TrustPageEntry[] = [
     ],
     authoritativeLinks: [
       { label: "BeeYield Online Shop", url: "https://www.beeyield.com/shop" },
-      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/verify" },
+      { label: "BeeYield HoneyTrace Lookup", url: "https://www.beeyield.com/traceability" },
       { label: "BeeYield Contact Page", url: "https://www.beeyield.com/contact" },
     ],
     relatedRoutes: [

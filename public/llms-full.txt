@@ -577,7 +577,7 @@ Recent 2025–2026 research shows that combining hive weight-to-temperature corr
 No. Autonomous airflow drones and buzz-robots work well in enclosed greenhouses for tomatoes and strawberries, but open-field tree crops like mango, avocado, macadamia, and citrus still rely on managed honey bees and wild pollinators. Precision pollination upgrades biological colonies with IoT, AI, and habitat restoration rather than trying to replace bees.
 
 ### How do I verify BeeYield's pollination and honey standards?
-You can request a frames-per-acre assessment at [beeyield.com/pollination-request](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [beeyield.com/verify](/verify) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.
+You can request a frames-per-acre assessment at [Request a Precision Pollination Plan](/pollination-request), review our [Bee Diseases & AI Monitoring](/diseases) protocols, or scan any jar batch code at [HoneyTrace QR Verification](/traceability) to inspect its Kibwezi hive origin, moisture check, and SHA-256 verification record.
 
 ---
 
@@ -615,7 +615,7 @@ BeeYield grades every unit before dispatch against **frames of bees and brood pe
 
 ### Deployment at 10–20% Crop Bloom
 
-Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy.
+Placing hives too early allows scout bees to lock onto competing wildflowers or weeds—a major problem in avocados, where UC ANR extension trials show honey bees exhibit low natural preference for avocado blossoms. Arriving past 30% bloom forfeits the earliest, largest-sizing flowers. BeeYield positions graded hives at **10% to 20% open bloom** beside windbreaks and clean orchard water troughs so naive foragers immediately work the target canopy. For step-by-step water and flowering synchronization, see our field playbook on [pairing drip irrigation with bloom phenology and precision pollination](/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination).
 
 ### Sensor-Verified Pollination Telemetry
 
@@ -644,10 +644,10 @@ The **IPBES and FAO assessment** (Potts et al., 2016) documented that **75% of g
 
 Across **105+ pollinated acres** in Kibwezi and Makueni County spanning Apple and Ngowe mangoes, citrus, sunflowers, avocados, macadamia, beans, vegetables, and maize-legume intercrops, BeeYield partner farms record a **9% to 18% observed yield lift** (varying by cultivar, weather, and wild pollinators).
 
-Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate) deliver durable farm value:
+Beyond gross weight, structured [crop pollination programs](/crops-we-pollinate)—integrated inside our [five-pillar farm yield improvement strategies for Kenyan growers](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination)—deliver durable farm value:
 
 1. **Uniformity & Sizing:** Complete ovule fertilization reduces lopsided culls and raises Grade-A packout ratios while tightening harvest windows.
-2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
+2. **Microclimate Cooling:** Through [Project Panda Miti](/panda-miti) and [native forage trees for orchard microclimate cooling](/blogs/climate-smart-farm-yield-strategies-forage-trees-microclimate-cooling), BeeYield has planted **2,500+ native Acacia, Mukau, and Moringa forage trees** toward a 45,000-tree goal in Makueni, cooling microclimates by up to **6 °C** and sequestering an estimated **3.0 tonnes CO2/year** (early sapling estimate).
 3. **Traceable Raw Honey Co-Benefits:** Organic IPM (zero synthetic miticides) and our **50/50 ethical harvest rule** (bees eat first for dry-season survival) yielded **843.0 kg across 423 verified batches** (2020–2026), cold-extracted below 35 °C with moisture below 18% (2026 average 16.8%, beating Codex CXS 12-1981 and KEBS KS EAS 36:2020 limits of 20.0%), verifiable via [HoneyTrace QR](/traceability).
 
 ## 04. Future of Precision Pollination
@@ -725,7 +725,7 @@ Arrival grading confirms day-one strength; continuous telemetry proves colonies 
 ### Pre-Delivery AI Triage & Physical Confirmation
 
 Before dispatching units from our 140+ active managed Langstroth hives in Kibwezi and Makueni County, technicians perform rapid **Tier 1 non-invasive screening**:
-- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-mite) or brood anomalies.
+- **BeeVision v3.0 / FrameSense v2** uses a 3-pass smartphone computer-vision pipeline calibrated to **4.9 mm *Apis mellifera scutellata* cells** to measure capped brood and screen for [Varroa destructor mites](/diseases/varroa-destructor) or brood anomalies.
 - **BeeSound Edge Acoustics v5.0** runs a 10-second audio capture that filters orchard wind and voices to flag queenless roaring, pre-swarm piping, or colony stress.
 
 > **Mandatory Clinical & IPM Standard:** BeeVision v3.0, FrameSense v2, and BeeSound v5.0 are strictly **Tier 1 non-invasive screening aids** directing beekeepers to inspect high-priority hives first. They complement and never replace **Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**—including 300-bee alcohol/soap washes for *Varroa* treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, and refractometry for honey moisture.
@@ -800,9 +800,9 @@ This field matrix combines Kenyan bimodal phenology with USDA/UC ANR stocking gu
 
 | Crop & Cultivars | Primary Kenyan Zones | Typical Bloom Months | Target Stocking (Hives & Frames / Acre) | BeeYield 10–20% Trigger & Field Note |
 | :--- | :--- | :--- | :--- | :--- |
-| **[Mango](/crops/mango)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
-| **[Avocado](/crops/avocado)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
-| **[Macadamia](/crops/macadamia)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
+| **[Mango](/crops/mangoes)** (Apple, Ngowe) | Makueni, Machakos, Kilifi | July–Sept (main); Jan–Feb (coastal) | 1–2 strong hives (12–24 frames/acre) | Place at 10–20% panicle bloom; pair with icipe IPPM fruit-fly traps to avoid daytime sprays. |
+| **[Avocado](/crops/avocados)** (Hass A, Fuerte B) | Murang'a, Kiambu, Meru, Laikipia | Aug–Nov (main); Feb–April (bimodal) | 2+ strong hives (16–32 frames/acre) | Never place early—bees favor weeds over avocado; position along Type A/B pollinizer rows. |
+| **[Macadamia](/crops-we-pollinate)** (Murang'a 20, KMB 3) | Murang'a, Kiambu, Embu, Meru | Feb–May (main); Aug–Oct (minor) | 1.5–2 strong hives (14–28 frames/acre) | Protandrous racemes need compatible cross-pollination rows; cluster hives every 150–200 m. |
 | **[Sunflower](/crops/sunflower)** (Oilseed hybrids) | Makueni, Machakos, Nakuru, Meru | May–June (Long); Nov–Dec (Short) | 1–1.5 strong hives (10–18 frames/acre) | Enter at 10–20% head opening; steady midday flight drives complete center-head seed fill. |
 | **Citrus / Oranges** (Valencia, Pixie) | Makueni, Kibwezi, Machakos | April–May & Oct–Nov flushes | 1–1.5 strong hives (10–16 frames/acre) | High nectar flow; pair with load-cell scales to prevent honey-bound brood nests. |
 
@@ -915,7 +915,7 @@ According to **COLOSS** and **International Honey Commission (IHC)** standards, 
 3. **1H-NMR profiling:** Maps the full molecular spectrum to flag C3 rice and beet syrups alongside regional origin markers.
 4. **Physicochemical assays:** Refractometry, HMF, diastase, and Codex sugar limits (>=65% apparent reducing sugars, <=5% apparent sucrose).
 
-Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia-honey) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
+Preserving raw pollen ensures seasonal Kibwezi harvests—from slow-crystallizing [Acacia honey](/honey/acacia) to darker Wildflower, Baobab, Moringa, and Dryland Orchard batches—reflect the exact dryland flora bees worked.
 
 ## Inside BeeYield's HoneyTrace QR Ledger: Linking 843.0 kg Across 423 Batches to Kibwezi Apiaries
 
@@ -1082,7 +1082,7 @@ Raw honey is a supersaturated solution of roughly 70–80% natural sugars—main
 
 Crystallization speed depends on each bloom's **glucose-to-fructose ratio**:
 
-- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia-honey) remain golden and fluid far longer.
+- **High-fructose varieties** like Kibwezi [Acacia honey](/honey/acacia) remain golden and fluid far longer.
 - **Higher-glucose varieties** like sunflower, dryland wildflower, and orchard honeys set quickly into a fine, creamy spread.
 
 Ultra-filtered commercial honeys—heated above 65°C and stripped of every pollen seed crystal—or syrup-extended jars stay unnaturally runny indefinitely. To soften crystallized raw honey without harming enzymes, place the sealed jar in warm water kept strictly **below 35°C**.
@@ -1194,7 +1194,7 @@ Across **105+ pollinated acres** of mangoes, avocados, citrus, sunflowers, and v
 
 Sensors catch biological drift early and tell a beekeeper which of 140 hives deserves a dawn visit—preventing disruptive openings on healthy colonies. They never replace skilled hands-on confirmation.
 
-> **Mandatory Clinical & IPM Disclosure:** BeeVision v3.0, FrameSense v2, BeeSound v5.0, and Apisense/PLIP VOC and telemetry alerts are **Tier 1 non-invasive screening aids** that prioritize which hive to inspect first. They complement—and never replace—**Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**, including the 300-bee alcohol/soap wash for [Varroa mite](/diseases/varroa-mite) treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, or refractometer checks for honey moisture.
+> **Mandatory Clinical & IPM Disclosure:** BeeVision v3.0, FrameSense v2, BeeSound v5.0, and Apisense/PLIP VOC and telemetry alerts are **Tier 1 non-invasive screening aids** that prioritize which hive to inspect first. They complement—and never replace—**Tier 2 COLOSS BEEBOOK confirmatory physical diagnostics**, including the 300-bee alcohol/soap wash for [Varroa mite](/diseases/varroa-destructor) treatment thresholds, matchstick ropiness or microscopy for AFB/EFB, or refractometer checks for honey moisture.
 
 Every flagged hive follows our synthetic-miticide-free [Bee Diseases & Organic IPM Hub](/diseases): physical ant guards, comb rotation, and off-super organic oxalic or thymol treatments strictly when Tier-2 counts cross threshold.
 
@@ -1448,7 +1448,7 @@ Below is the field reference guiding BeeYield's [Bee Health & Diseases](/disease
 | **Wax Moth** (*Galleria* / *Achroia*) | Silken webbing tunnels across empty comb, black frass, chewed wood | **T1:** Comb anomaly scan. **T2:** Check outer frames & stored supers | Maintain strong colonies covering all frames; remove unused supers; freeze or solar-render empty wax |
 | **Dorylus Ants & Honey Badgers** | Nighttime stand trails, roaring panic, sudden absconding, smashed lids | **T1:** VitalSensor motion & night audio. **T2:** Dawn perimeter check | Galvanized ant shields, greased stand cups, cleared grass under stands, ratchet straps on steel stands |
 
-See our [Varroa Mite Field Guide](/diseases/varroa-mite) for detailed tropical wash thresholds.
+See our [Varroa Mite Field Guide](/diseases/varroa-destructor) for detailed tropical wash thresholds.
 
 ## Biosecurity, Comb Renewal & Temperature-Safe Organic Treatments in Tropical Climates
 
@@ -1475,7 +1475,7 @@ BeeYield protects that purity across **423 verified honey batches (843.0 kg harv
 - **Zero Synthetic Miticides:** 100% organic IPM meets **KEBS KS EAS 36:2020** and **Codex Alimentarius CXS 12-1981** residue-free rules.
 - **Cold Extraction & Export Grade A Moisture:** Honey is cold-extracted below 35°C (matching 34–36°C brood temperature) with a 2026 average of **16.8% moisture**, beating the 20.0% KEBS/Codex ceiling.
 - **50/50 Ethical Harvest Rule:** At least 50% of honey stays in the hive so bees survive dry seasons without starvation stress.
-- **HoneyTrace QR Verification:** Every jar of [raw Kenyan honey](/honey)—including dryland [Acacia Honey](/honey/acacia-honey)—carries a scannable batch code (e.g., BEE-2026-01-0420) verifiable at [HoneyTrace QR Traceability](/traceability).
+- **HoneyTrace QR Verification:** Every jar of [raw Kenyan honey](/honey)—including dryland [Acacia Honey](/honey/acacia)—carries a scannable batch code (e.g., BEE-2026-01-0420) verifiable at [HoneyTrace QR Traceability](/traceability).
 
 ## Frequently Asked Questions
 
@@ -1527,7 +1527,7 @@ BeeYield built **BeeVision v3.0** (our BeeHealthAI stack with **FrameSense v2**)
 2. **Pass 2 — Brood Coverage & Capping Integrity:** Maps capped worker brood, open larvae, pollen, and honey stores—scoring active brood frames for [Precision Pollination](/precision-pollination) dispatch—while flagging sunken, perforated, or chalky abnormal cells.
 3. **Pass 3 — Phoretic Mite & Wing Screening:** Scans adult thoraces and wing margins at high resolution to flag candidate *Varroa* mites and Deformed Wing Virus symptoms.
 
-Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-mite) wash verification.
+Because reproducing *Varroa* mites hide beneath wax cappings, frame photos capture only phoretic mites and visual brood anomalies—making computer vision ideal for rapid triage before physical [Varroa Mite](/diseases/varroa-destructor) wash verification.
 
 ## Bioacoustic Spectral Analysis: How 10-Second BeeSound v5.0 Screening Flags Queen Loss & Stress
 
@@ -1696,7 +1696,7 @@ Real Kenyan honey stands among the finest in the world only when two things alig
 
 Honey mirrors the flora within a colony's two- to three-kilometer flight radius. Across BeeYield's 140+ active managed Langstroth hives (184 total Kibwezi stands protecting 2.4M+ honey bees across Kibarani, Kiunduani, Mbuinzau, and Kavita), colonies harvest layered seasonal nectars:
 
-- **Wild Acacia (*Acacia mellifera*, *Acacia tortilis*, *Acacia senegal*):** The signature of [raw Acacia honey in Kenya](/honey/acacia-honey). High natural fructose-to-glucose ratios create pale-to-amber clarity, delicate floral notes, and naturally slow crystallization.
+- **Wild Acacia (*Acacia mellifera*, *Acacia tortilis*, *Acacia senegal*):** The signature of [raw Acacia honey in Kenya](/honey/acacia). High natural fructose-to-glucose ratios create pale-to-amber clarity, delicate floral notes, and naturally slow crystallization.
 - **Baobab (*Adansonia digitata*) and Moringa (*Moringa oleifera*):** Deep-rooted savannah trees that tap dry-season subsoil moisture, enriching polyfloral harvests with minerals and polyphenol complexity.
 - **Pollinated dryland orchard corridors:** Across 105+ acres of partner farms in BeeYield's [crop pollination program](/crops-we-pollinate), bees visit flowering Apple and Ngowe mangoes, citrus, avocados, sunflowers, and maize-legume intercrops—supporting 9 to 18% observed crop yield lifts while adding subtle blossom undertones.
 
@@ -1822,7 +1822,7 @@ BeeYield backs every Export Grade A batch with live apiary telemetry and discipl
 
 ## Auditing Any Lot Before Purchase via HoneyTrace QR Ledgers (423 Verified Batches)
 
-Specialty buyers vetting [raw Acacia honey](/honey/acacia-honey) or our [single-origin raw honey range](/honey) can inspect real production data before placing an order. Opening [HoneyTrace QR](/traceability) and checking a live lot such as **BEE-2026-01-0420** across our **423 verified batches (843.0 kg, 2020–2026)** returns:
+Specialty buyers vetting [raw Acacia honey](/honey/acacia) or our [single-origin raw honey range](/honey) can inspect real production data before placing an order. Opening [HoneyTrace QR](/traceability) and checking a live lot such as **BEE-2026-01-0420** across our **423 verified batches (843.0 kg, 2020–2026)** returns:
 
 1. **Single-Origin Apiary Location:** Exact Kibwezi / Makueni County apiary cluster (Kibarani, Kiunduani, Mbuinzau, Kavita) and Langstroth hive group.
 2. **Seasonal Botanical Profile:** Documented nectar corridors (Acacia, Baobab, Moringa, Wildflower, Dryland Orchard).
@@ -1958,7 +1958,7 @@ Before flower induction, pull composite cores at 0–20 cm and 20–40 cm depths
 
 Moisture stress during bud differentiation or early fruit set triggers abscission hormones that erase months of orchard work. Basin or furrow flooding loses scarce borehole water to deep percolation and evaporation, while overhead sprinklers wet open blossoms, dilute nectar, and ignite fungal blight such as powdery mildew and anthracnose.
 
-The [FAO Climate-Smart Drip Irrigation Catalogue (2024)](https://openknowledge.fao.org/server/api/core/bitstreams/3b089d91-bf20-4e51-8d59-789b6abf0ec0/content) confirms drip irrigation achieves **90% to 95% water-use efficiency** and cuts water use by **30% to 50%** versus conventional surface flooding. Delivering targeted pulses directly into feeder roots keeps canopies dry, maintains blossom turgor through dryland afternoons, and supports precise fertigation during post-set cell expansion. Adding 5–10 cm of organic mulch beneath drip emitters further slows evaporation when Makueni afternoon temperatures climb above 34 °C.
+The [FAO Climate-Smart Drip Irrigation Catalogue (2024)](https://openknowledge.fao.org/server/api/core/bitstreams/3b089d91-bf20-4e51-8d59-789b6abf0ec0/content) confirms drip irrigation achieves **90% to 95% water-use efficiency** and cuts water use by **30% to 50%** versus conventional surface flooding. Delivering targeted pulses directly into feeder roots keeps canopies dry, maintains blossom turgor through dryland afternoons, and supports precise fertigation during post-set cell expansion—see our deep dive on [pairing drip irrigation with bloom phenology and precision pollination](/blogs/pairing-drip-irrigation-bloom-phenology-precision-pollination). Adding 5–10 cm of organic mulch beneath drip emitters further slows evaporation when Makueni afternoon temperatures climb above 34 °C.
 
 ## Pillar 3: Canopy Architecture, Light Interception & Strategic Pruning
 
@@ -2038,7 +2038,7 @@ Instead of counting unverified wooden boxes, frames-per-acre pollination grades 
 
 Ask any orchard manager in Makueni or Murang'a to name their most stressful month and nearly every answer points to petal fall. Trees burst into heavy cream-and-pink panicles, only for 90% of young fruitlets to blacken and drop before reaching marble size. While irrigation hardware guides treat water delivery in isolation, fruit set is a synchronized biological relay linking **root-zone moisture**, **floral phenology**, **morning bee flight**, and **post-set retention**.
 
-High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow. When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mango), [avocado](/crops/avocado), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
+High-performing **farm yield improvement strategies** pair drip irrigation and precision pollination into one workflow—building on our [five-pillar farm yield improvement playbook for Kenyan orchards](/blogs/farm-yield-improvement-strategies-kenya-precision-pollination). When water scheduling, aerial NDVI canopy tracking, and managed hive placement follow the exact phenological clock of [mango](/crops/mangoes), [avocado](/crops/avocados), citrus, and vegetable intercrops, orchards retain far more uniform Grade-A fruit.
 
 ## Root-Zone Drip Irrigation & Soil Moisture Timing at Flower Induction
 
@@ -2138,7 +2138,7 @@ Monoculture exotic windbreaks block wind without feeding pollinators. Staggered 
 
 | Tree Species | Dryland Adaptation | Pollinator Forage Role | Microclimate & Farm Benefit |
 | :--- | :--- | :--- | :--- |
-| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia-honey) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
+| **Indigenous *Acacia* spp.** | Deep taproots; thrives in low-rainfall semi-arid soils | Rich dry-season nectar & pollen powering raw [Acacia Honey](/honey/acacia) | Dappled shade cooling; nitrogen fixation supporting adjacent soils |
 | **Mukau (*Melia volkensii*)** | Endemic East African dryland hardwood; fast drought recovery | Seasonal blossoms and tall structural shelter for flight lanes | Strong wind-buffering canopy; deep roots limit surface drip competition |
 | **Moringa (*Moringa oleifera*)** | Fast-establishing, heat-tolerant dryland tree | Near-continuous sequential blooms bridging dry-season dearth | Lower-stratum windbreak layer; nutrient-rich leaves for mulch |
 
@@ -2326,7 +2326,7 @@ Connecting pollinator telemetry to fruit-set outcomes turns pollination from a b
 Whether you manage export orchards, berry blocks, or smallholder fruit cooperatives, **BeeYield** delivers the field hardware, bioacoustic intelligence, and live analytics required to turn pollinator activity into predictable harvest performance.
 
 - Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land-pollination).
-- Inspect live colony telemetry and foraging analytics inside the [BeeYield Dashboard](/beeyield-dashboard).
+- Inspect live colony telemetry and foraging analytics inside our [BeeYield Technology & Dashboard Platform](/technology).
 - See real field deployments in the [BeeYield Media Gallery](/media) or [Contact Our Agronomy Team](/contact) to schedule a bloom-season rollout.
 
 ---
@@ -2390,7 +2390,7 @@ BeeYield protects colony health through a dedicated **Bee Diseases & Colony Heal
 | **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5 to 35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
 | **PLIP Smart Scale ([In-Land](/in-land-pollination))** | **0.1 kg** hive weight curves, microclimate, GPS & 3 kHz acoustics | Maps bloom surges, detects swarm loss, and flags under-pollinated rows |
 | **Diseases & Edge Sound ([Diseases](/diseases))** | **25-disease** library, 7 acoustic risk targets & distress hum | Keeps colonies healthy and prevents silent mid-bloom colony collapse |
-| **Ceba AI & Fruit-Set Logs ([Dashboard](/beeyield-dashboard))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
+| **Ceba AI & Fruit-Set Logs ([Technology Platform](/technology))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
 
 ---
 
@@ -2408,8 +2408,8 @@ By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pa
 ## Deploy BeeYield Across Your Fruit Orchards
 
 - Explore our [In-Hive Precision Pollination](/precision-pollination) and [PLIP In-Land Pollination](/in-land-pollination) systems.
-- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** inside the [BeeYield Dashboard](/beeyield-dashboard).
-- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [Contact Us](/contact).
+- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** via our [BeeYield Technology & AI Stack](/technology).
+- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 
 ---
 
@@ -2471,12 +2471,12 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 Scaling precision pollination is not without hurdles: hardware cost, rural connectivity, data overload, and keeping bees genuinely healthy remain real challenges for small and mid-sized farms.
 
 That is why **BeeYield** is built **offline-first, solar-ready, and mobile-accessible**:
-- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
+- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Technology Platform](/technology).
 - Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](/in-land-pollination) and [Precision Pollination](/precision-pollination).
 
 > *Precision pollination is where technology meets nature, ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
 
-Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our team on [Contact Us](https://www.beeyield.com/contact).
+Explore our field deployments in the [BeeYield Media Gallery](/media) or connect with our team via [BeeYield Agronomy Contact](/contact).
 
 ---
 
@@ -2553,7 +2553,7 @@ No. It equips beekeepers and growers with continuous visibility so colonies stay
 Pollinator-dependent orchards and seed crops, including mangoes, avocados, macadamia, coffee, citrus, apples, almonds, berries, sunflowers, and hybrid vegetable seeds.
 
 **4. How does BeeYield help farmers get started?**
-Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [Contact Us](/contact).
+Through our [Precision Pollination Platform](/precision-pollination), [In-Land Pollination Services](/in-land-pollination), and private BeeYield Dashboard with live CEBA AI weather, wind, and hive briefings. Explore our field gallery on the [BeeYield Media page](/media) or reach our team via [BeeYield Agronomy Contact](/contact).
 
 ---
 
@@ -2623,7 +2623,7 @@ Ready to turn pollination from guesswork into measurable performance?
 
 - Explore our [Precision Pollination Platform](/precision-pollination) and [In-Land Pollination Services](/in-land-pollination).
 - Browse live field deployments in our [BeeYield Media Gallery](https://www.beeyield.com/media).
-- Launch your private apiary workspace in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard) or reach our agronomy team at [Contact Us](https://www.beeyield.com/contact).
+- Explore our private apiary telemetry workflow on the [BeeYield Technology Platform](/technology) or reach our team via [BeeYield Agronomy Contact](/contact).
 
 ---
 
@@ -2754,7 +2754,7 @@ Harvesting clean honey is only half the battle. Value is won or lost between the
 
 Closing Africa’s 90% honey gap won’t come from importing European playbooks wholesale. It will come from **African-adapted precision apiculture**: affordable local hive carpentry, farmer field schools that bring rural youth and women into commercial beekeeping, cooperative collection centers, and mobile-first tools that put a master agronomist in every beekeeper’s pocket.
 
-Inside the [BeeYield Dashboard](/beeyield-dashboard), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
+Inside the [BeeYield Technology & Dashboard Platform](/technology), farmers already combine digital hive logs, on-device acoustic screening, live microclimate weather, and **Ceba AI** advisory to manage colonies across both Langstroth and traditional setups. When ancient ecological abundance meets modern digital stewardship, beekeeping becomes one of Africa’s cleanest engines for rural prosperity, biodiversity, and food security.
 
 ---
 
@@ -3507,7 +3507,7 @@ Together with our technology partners and local farming cooperatives, we are bui
 
 Are you a commercial grower seeking to increase Class I fruit packout, maximize harvest tonnage, or deploy Apisense IoT sensors in your orchards or covered tunnels?
 
-[**Get in touch with the BeeYield team today**](/contact) to schedule a consultation with our lead agronomists and discover how precision pollination can transform your harvest this season.
+[**Schedule a Precision Pollination Consultation**](/contact) to meet with our lead agronomists and discover how precision pollination can transform your harvest this season.
 
 ---
 
@@ -4118,7 +4118,7 @@ For mango growers in Kenya and fruit producers worldwide, ensuring hive quality 
 
 Ready to replace guesswork with verified colony strength? Contact the BeeYield team today to discover how our precision pollination services and Apisense IoT monitoring can optimize your mango harvest this season.
 
-[**Get in Touch with BeeYield**](/contact)
+[**Contact BeeYield Pollination Team**](/contact)
 
 ---
 

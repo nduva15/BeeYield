@@ -595,6 +595,7 @@ const CropsWePollinate = () => {
                                 decoding="async"
                                 className="w-full h-full object-cover"
                               />
+                              <span className="sr-only">{crop.cropName} Makueni field photo {imgIdx + 1}</span>
                             </Link>
                           );
                         })}
@@ -612,7 +613,7 @@ const CropsWePollinate = () => {
                           to={`/crops/${CROP_NAME_TO_GUIDE_SLUG[crop.cropName]}`}
                           className="inline-flex items-center gap-1 text-[#1B9157] hover:text-[#157746] text-xs font-bold transition-colors"
                         >
-                          Read Crop Guide <ArrowRight className="w-3.5 h-3.5" />
+                          {crop.cropName} Pollination Guide <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                       )}
                       <Link
@@ -623,7 +624,7 @@ const CropsWePollinate = () => {
                         }
                         className="inline-flex items-center gap-1 text-amber-800 hover:text-amber-900 text-xs font-bold transition-colors"
                       >
-                        Book Plan
+                        Book {crop.cropName} Hives
                       </Link>
                     </div>
                   </div>
