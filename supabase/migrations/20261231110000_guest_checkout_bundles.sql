@@ -29,3 +29,5 @@ BEGIN
     ON CONFLICT (code) DO NOTHING;
   END IF;
 END $$;
+
+NOTIFY pgrst, 'reload schema';
