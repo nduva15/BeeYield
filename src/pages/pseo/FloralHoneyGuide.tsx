@@ -29,9 +29,15 @@ import {
   type FloralHoneyPseoPage,
 } from "@/data/pseo/honeyFloralPseo";
 import NotFound from "@/pages/NotFound";
+import { useCart } from "@/contexts/CartContext";
+import { TopicConversionRail } from "@/components/conversion/TopicConversionRail";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { trackAddToCart, trackCtaClick } from "@/lib/analytics";
+import { toast } from "sonner";
 
 export default function FloralHoneyGuide() {
   const { floral: floralParam } = useParams<{ floral: string }>();
+  const { addToCart, openCart } = useCart();
   const floral = getFloralHoneyPseoBySlug(floralParam);
 
   const breadcrumbs = useMemo(() => {
@@ -373,6 +379,9 @@ export default function FloralHoneyGuide() {
                     <th scope="col" className="py-3 px-4 font-bold">
                       Verification
                     </th>
+                    <th scope="col" className="py-3 px-4 font-bold text-right">
+                      Direct Order
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-amber-100 text-neutral-700">
@@ -388,11 +397,60 @@ export default function FloralHoneyGuide() {
                       <td className="py-3.5 px-4 text-xs sm:text-sm">
                         HoneyTrace QR + Batch ID
                       </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            const variantKey = pack.grams >= 1000 ? "1kg" : `${pack.grams}g`;
+                            addToCart({
+                              productId: `floral-${floral.slug}-${variantKey}`,
+                              variantId: variantKey,
+                              name: `${floral.floralName} (${pack.weightLabel})`,
+                              description: "Cold-extracted <35 °C · HoneyTrace QR verified · VAT inclusive",
+                              size: variantKey,
+                              price: pack.priceKes,
+                              quantity: 1,
+                              image: "/images/honey-jar-500g.jpg",
+                              badge: "QR Verified",
+                              category: "honey",
+                            });
+                            trackAddToCart(
+                              {
+                                item_id: `floral-${floral.slug}-${variantKey}`,
+                                item_name: `${floral.floralName} (${pack.weightLabel})`,
+                                item_category: "honey",
+                                item_variant: variantKey,
+                                price: pack.priceKes,
+                                quantity: 1,
+                              },
+                              "KES"
+                            );
+                            trackCtaClick(`floral_add_cart_${variantKey}`, "/checkout", `floral_guide_${floral.slug}`);
+                            toast.success(`Added ${floral.floralName} (${pack.weightLabel}) to cart`);
+                            openCart();
+                          }}
+                          className="h-8 rounded-lg bg-beeyield-green hover:bg-beeyield-green-dark text-white text-xs font-bold"
+                        >
+                          Add to Cart
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {/* Inline HoneyTrace Verifier + Express Pack Conversion Rail */}
+            <TopicConversionRail
+              context={{
+                routeType: "floral_honey",
+                slug: floral.slug,
+                title: floral.floralName,
+              }}
+              placement="verdict_strip"
+              variant="full"
+            />
 
             <div className="rounded-xl border border-amber-200/70 bg-[#FFF9F0] p-5 space-y-3">
               <h3 className="font-bold text-neutral-900 text-lg">
@@ -593,6 +651,13 @@ export default function FloralHoneyGuide() {
           </div>
         </div>
       </section>
+      <MobileOrganicStickyBar
+        context={{
+          routeType: "floral_honey",
+          slug: floral.slug,
+          title: floral.floralName,
+        }}
+      />
     </BeeYieldPageShell>
   );
 }

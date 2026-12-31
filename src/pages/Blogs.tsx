@@ -131,6 +131,7 @@ export default function BlogsPage() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string>("All");
+  const [visibleCount, setVisibleCount] = useState<number>(9);
 
   // Read initial slug from URL hash or query param if present, and listen to popstate/hashchange
   useEffect(() => {
@@ -295,6 +296,20 @@ export default function BlogsPage() {
                 </Link>
               ))}
             </div>
+
+            {filteredPosts.length > visibleCount && (
+              <div className="pt-4 text-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setVisibleCount((prev) => prev + 9)}
+                  className="rounded-full border-beeyield-green text-beeyield-green hover:bg-beeyield-green/10 font-bold px-8"
+                >
+                  Load 9 More Articles ({filteredPosts.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Article Header */}
@@ -646,11 +661,11 @@ export default function BlogsPage() {
               <h3 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-emerald-500 shrink-0" /> All Agronomy Articles ({filteredPosts.length})
               </h3>
-              <span className="text-xs text-muted-foreground">Showing verified field notes</span>
+              <span className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, filteredPosts.length)} of {filteredPosts.length} verified field notes</span>
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredPosts.map((post) => (
+              {filteredPosts.slice(0, visibleCount).map((post) => (
                 <Link
                   key={post.id}
                   to={`/blogs/${post.slug}`}
@@ -722,6 +737,20 @@ export default function BlogsPage() {
                 </Link>
               ))}
             </div>
+
+            {filteredPosts.length > visibleCount && (
+              <div className="pt-4 text-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setVisibleCount((prev) => prev + 9)}
+                  className="rounded-full border-beeyield-green text-beeyield-green hover:bg-beeyield-green/10 font-bold px-8"
+                >
+                  Load 9 More Articles ({filteredPosts.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Real Apiary & Field Research Gallery */}
@@ -769,21 +798,6 @@ export default function BlogsPage() {
           </section>
 
           <PageFaqSection faqs={PAGE_FAQS} />
-
-          {/* Global Partners Strip */}
-          <footer className="mt-12 pt-6 border-t border-border/40 text-center space-y-2">
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-neutral-600">
-              <span className="text-amber-700 font-semibold uppercase tracking-wider text-[11px]">Global Partners:</span>
-              <span className="font-medium text-neutral-900">Farmers</span>
-              <span>•</span>
-              <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="text-neutral-900 hover:text-beeyield-green transition-colors">Apisense</a>
-              <span>•</span>
-              <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer" className="text-neutral-900 hover:text-beeyield-green transition-colors">Intelligent Hives</a>
-            </div>
-            <p className="text-xs text-neutral-600">
-              © {new Date().getFullYear()} BeeYield. Precision pollination and apiculture intelligence.
-            </p>
-          </footer>
         </div>
       )}
     </div>

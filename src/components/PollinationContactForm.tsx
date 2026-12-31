@@ -1,11 +1,13 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { submitContactForm } from "@/services/contactService";
-import { Loader2, Send } from "lucide-react";
+import { trackLead, trackWhatsAppClick } from "@/lib/analytics";
+import { ArrowRight, Loader2, MessageCircle, Send } from "lucide-react";
 import {
     FORM_CARD_CLASS,
     FORM_INPUT_CLASS,
@@ -24,7 +26,7 @@ interface PollinationContactFormProps {
 export const PollinationContactForm = ({ type, title, description }: PollinationContactFormProps) => {
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
-    const formId = type === "in_land" ? "in-land-form" : "in-hive-form";
+    const formCardId = type === "in_land" ? "in-land-form-card" : "in-hive-form-card";
     const [formData, setFormData] = useState({
         firstName: "",
         lastName: "",
@@ -58,6 +60,14 @@ export const PollinationContactForm = ({ type, title, description }: Pollination
                 message: (formData.hive_code ? `[Hive Code: ${formData.hive_code}]\n` : '') + formData.message,
             });
 
+            trackLead({
+                source: type === "in_land" ? "pollination_in_land" : "pollination_in_hive",
+                inquiryType: type,
+                label: formData.company || "pollination_tech_inquiry",
+                currency: "KES",
+                value: 1,
+            });
+
             toast({
                 title: "✅ Request Sent!",
                 description: response?.message || "We've received your interest and will be in touch shortly.",
@@ -86,19 +96,48 @@ export const PollinationContactForm = ({ type, title, description }: Pollination
     };
 
     return (
-        <div id={formId} className={`${FORM_CARD_CLASS} p-8 sm:p-10 scroll-mt-24`}>
+        <div id={formCardId} className={`${FORM_CARD_CLASS} p-8 sm:p-10 scroll-mt-24`}>
             {submitted ? (
                 <FormSuccessState
                     title="Request Sent!"
-                    description="Thank you for your interest in BeeYield precision pollination technology. Our team will reach out shortly."
+                    description="Thank you for your interest in BeeYield precision pollination technology. Our Kibwezi team will reach out within 24 hours."
                     actionLabel="Send Another Request"
                     onReset={() => setSubmitted(false)}
-                />
+                >
+                    <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                        <Button
+                            asChild
+                            size="sm"
+                            className="rounded-xl bg-[#25D366] hover:bg-[#1FB858] text-white font-bold"
+                        >
+                            <a
+                                href="https://wa.me/254742004187?text=Hi%20BeeYield%20Agronomy%2C%20I%20just%20submitted%20an%20inquiry%20for%20precision%20pollination."
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => trackWhatsAppClick(`post_submit_${type}`)}
+                            >
+                                <MessageCircle className="w-4 h-4" />
+                                Fast-Track on WhatsApp
+                            </a>
+                        </Button>
+                        <Button asChild size="sm" variant="outline" className="rounded-xl">
+                            <Link to="/pollination-request">
+                                Full Orchard FPA Estimator <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                        </Button>
+                    </div>
+                </FormSuccessState>
             ) : (
                 <>
-                    <div className="text-center mb-6">
-                        <h3 className="text-2xl font-bold text-neutral-900 mb-1.5">{title || "Join the Program"}</h3>
+                    <div className="text-center mb-6 space-y-1.5">
+                        <h3 className="text-2xl font-bold text-neutral-900">{title || "Join the Program"}</h3>
                         <p className="text-sm text-neutral-600">{description || "Fill in your details below and our team will reach out to you."}</p>
+                        <Link
+                            to="/pollination-request"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green hover:underline pt-1"
+                        >
+                            Need an instant Frames-Per-Acre hive count? Open Full Orchard Quote Calculator <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
                     </div>
 
                     <form

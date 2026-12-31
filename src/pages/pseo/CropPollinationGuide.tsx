@@ -15,6 +15,9 @@ import {
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { PollinationFpaPlannerCard } from "@/components/conversion/PollinationFpaPlannerCard";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { trackCtaClick } from "@/lib/analytics";
 import SEO from "@/components/SEO";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -222,7 +225,10 @@ const CropPollinationGuide = () => {
                   className="w-full sm:w-auto sm:min-w-[200px] bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm"
                   asChild
                 >
-                  <Link to={`/pollination-request?crop=${crop.slug}`}>
+                  <Link
+                    to={`/pollination-request?crop=${crop.slug}`}
+                    onClick={() => trackCtaClick(`crop_hero_book_${crop.slug}`, `/pollination-request?crop=${crop.slug}`, "hero")}
+                  >
                     Book {crop.cropName} Pollination
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -283,6 +289,13 @@ const CropPollinationGuide = () => {
               {crop.aeoAnswer}
             </p>
           </div>
+
+          {/* Interactive In-Page FPA & Bloom Planner (Pre-Selected to This Crop) */}
+          <PollinationFpaPlannerCard
+            defaultCropSlug={crop.slug}
+            placement={`crop_guide_${crop.slug}`}
+            variant="full"
+          />
 
           <div className="overflow-x-auto rounded-xl border border-amber-200/70 bg-white shadow-xs">
             <table className="w-full text-left border-collapse text-sm">
@@ -593,6 +606,14 @@ const CropPollinationGuide = () => {
           </div>
         </div>
       </section>
+      <MobileOrganicStickyBar
+        context={{
+          routeType: "crop",
+          slug: crop.slug,
+          title: crop.cropName,
+          defaultCropSlug: crop.slug,
+        }}
+      />
     </BeeYieldPageShell>
   );
 };

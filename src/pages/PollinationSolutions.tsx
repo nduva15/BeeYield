@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { submitContactForm } from "@/services/contactService";
+import { trackLead } from "@/lib/analytics";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -113,6 +114,14 @@ const PollinationSolutions = () => {
         },
       });
       setPartnerSubmitted(true);
+      trackLead({
+        source: "partners_form",
+        inquiryType,
+        label: partnerForm.partnerType,
+        county: partnerForm.country.trim() || "Kenya",
+        currency: "KES",
+        value: 1,
+      });
       toast({
         title: "Partnership request received",
         description: "Thank you. Our partnerships team will follow up shortly.",

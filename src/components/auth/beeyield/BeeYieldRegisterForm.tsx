@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { Loader2, Mail, Lock as LockIcon, Phone, User, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, Lock as LockIcon, Phone, User, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey, validateNistPassword } from '@/services/backendAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
@@ -35,9 +35,13 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
-    const [whatsappPhone, setWhatsappPhone] = useState('');
+    const [whatsappPhone, setWhatsappPhone] = useState(() => {
+        if (typeof window === 'undefined') return '';
+        return new URLSearchParams(window.location.search).get('phone') || '';
+    });
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
@@ -252,23 +256,31 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
 
             <div className={compact ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-2 gap-4"}>
                 <div className={compact ? "space-y-1" : "space-y-2"}>
-                    <Label htmlFor={`${prefix}-password`} className="text-xs font-bold text-gray-500 ml-1 uppercase tracking-wider">Password</Label>
+                    <Label htmlFor={`${prefix}-password`} className="text-xs font-bold text-gray-500 ml-1 uppercase tracking-wider">Password (12+ chars)</Label>
                     <div className="relative">
                         <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                         <Input
                             id={`${prefix}-password`}
                             name="new-password"
-                            type="password"
+                            type={showPassword ? "text" : "password"}
                             autoComplete="new-password"
-                            placeholder="••••••••"
+                            placeholder="e.g. asali makueni 2026"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             className={compact
-                                ? "pl-9 h-10 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl text-xs font-medium"
-                                : "pl-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
+                                ? "pl-9 pr-9 h-10 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl text-xs font-medium"
+                                : "pl-10 pr-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
                             }
                             required
                         />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+                        >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                     </div>
                 </div>
                 <div className={compact ? "space-y-1" : "space-y-2"}>
@@ -278,9 +290,9 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
                         <Input
                             id={`${prefix}-confirm`}
                             name="confirm-password"
-                            type="password"
+                            type={showPassword ? "text" : "password"}
                             autoComplete="new-password"
-                            placeholder="••••••••"
+                            placeholder="Repeat phrase"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             className={compact
@@ -292,6 +304,11 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
                     </div>
                 </div>
             </div>
+            <p className={`text-[11px] ml-1 ${password.length >= 12 ? "text-emerald-700 font-semibold" : "text-gray-500"}`}>
+                {password.length >= 12
+                    ? `✓ Strong passphrase (${password.length} characters)`
+                    : `Tip: Use a 3-word phrase (${password.length}/12 characters minimum, e.g. "asali makueni 2026")`}
+            </p>
 
             <Button
                 type="submit"

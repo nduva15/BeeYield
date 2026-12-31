@@ -817,22 +817,56 @@ export const PollinationRequestsTab: React.FC<PollinationRequestsTabProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/50 p-3 space-y-1">
+                  <div className="rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/50 p-3 space-y-1.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                      Phone
+                      Phone &amp; WhatsApp
                     </p>
                     {activeDialogRecord.phone ? (
-                      <a
-                        href={`tel:${activeDialogRecord.phone}`}
-                        className="text-xs sm:text-sm font-mono font-medium text-stone-800 dark:text-stone-200 hover:underline flex items-center gap-1.5"
-                      >
-                        <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                        <span>{activeDialogRecord.phone}</span>
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={`tel:${activeDialogRecord.phone}`}
+                          className="text-xs sm:text-sm font-mono font-medium text-stone-800 dark:text-stone-200 hover:underline flex items-center gap-1.5"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                          <span>{activeDialogRecord.phone}</span>
+                        </a>
+                        <a
+                          href={`https://wa.me/${String(activeDialogRecord.phone).replace(/[^0-9]/g, "").replace(/^0/, "254")}?text=${encodeURIComponent(
+                            `Hello ${activeDialogRecord.full_name || "Grower"}, this is BeeYield Kibwezi Agronomy following up on your pollination plan${(activeDialogRecord as any).quote_reference ? ` (${(activeDialogRecord as any).quote_reference})` : ""} for ${formatAcres(getAcres(activeDialogRecord))} acres of ${getCropType(activeDialogRecord)}.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#25D366] hover:bg-[#1FB858] text-white text-[11px] font-bold px-2.5 py-0.5"
+                        >
+                          WhatsApp Reply
+                        </a>
+                      </div>
                     ) : (
                       <span className="text-xs text-stone-400">Not provided</span>
                     )}
                   </div>
+
+                  {((activeDialogRecord as any).quote_reference || (activeDialogRecord as any).target_fpa || (activeDialogRecord as any).monitoring_tier) && (
+                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3 space-y-1 sm:col-span-2 text-xs text-emerald-950">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                        Estimator Specification
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
+                        {(activeDialogRecord as any).quote_reference && (
+                          <span>Ref: <strong className="font-mono">{(activeDialogRecord as any).quote_reference}</strong></span>
+                        )}
+                        {(activeDialogRecord as any).target_fpa && (
+                          <span>Target FPA: <strong>{(activeDialogRecord as any).target_fpa}</strong></span>
+                        )}
+                        {(activeDialogRecord as any).monitoring_tier && (
+                          <span>Tier: <strong>{(activeDialogRecord as any).monitoring_tier}</strong></span>
+                        )}
+                        {(activeDialogRecord as any).pool_neighbours && (
+                          <span className="text-amber-800 font-bold">Open to Neighbour Convoy Pool</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/50 p-3 space-y-1 sm:col-span-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">

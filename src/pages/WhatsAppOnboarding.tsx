@@ -29,6 +29,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageFaqSection } from '@/components/PageFaqSection';
 import { Button } from '@/components/ui/button';
 import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
+import { PublicCebaBeeSoundSandbox } from '@/components/beeyield/PublicCebaBeeSoundSandbox';
 import { renderMessagingFormattedText } from '@/components/beeyield/messaging/messagingUtils';
 import BeeYieldLoginForm from '@/components/auth/beeyield/BeeYieldLoginForm';
 import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterForm';
@@ -437,8 +438,11 @@ const WhatsAppOnboarding: React.FC = () => {
               </div>
             </div>
 
-            {/* Right WhatsApp Light-Mode Preview (Live Dashboard Data when signed in, non-fabricated workflow overview when signed out) */}
+            {/* Right Column: Live Dashboard Thread (Signed In) OR Zero-Auth Interactive Sandbox (Signed Out) */}
             <div className="lg:col-span-6">
+              {!isBeeYieldAuthenticated ? (
+                <PublicCebaBeeSoundSandbox surface="whatsapp_page" defaultTab="chat" />
+              ) : (
               <div className="max-w-md mx-auto rounded-[2rem] border border-emerald-200 bg-white shadow-xl overflow-hidden">
                 {/* WhatsApp Top Bar */}
                 <div className="px-4 py-3 bg-emerald-50 flex items-center justify-between border-b border-emerald-200/80">
@@ -554,38 +558,39 @@ const WhatsAppOnboarding: React.FC = () => {
                   </div>
                 </div>
               </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Acquisition / BeeYield Dashboard Auth + Phone Onboarding */}
+      {/* Main Acquisition: Zero-Auth WhatsApp Phone Start First, Optional Dashboard Auth Below */}
       <section id="get-ceba-whatsapp" className="py-14 sm:py-16">
-        <div className="container mx-auto max-w-5xl px-4 sm:px-6 space-y-12">
-          {isBeeYieldAuthenticated ? (
-            <WhatsAppPhoneConnectCard
-              isAuthenticated={true}
-              initialPhone={String(
-                beeyieldUser?.user_metadata?.whatsapp_phone ||
-                  beeyieldUser?.user_metadata?.phone ||
-                  '',
-              )}
-            />
-          ) : (
+        <div className="container mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
+          <WhatsAppPhoneConnectCard
+            isAuthenticated={isBeeYieldAuthenticated}
+            initialPhone={String(
+              beeyieldUser?.user_metadata?.whatsapp_phone ||
+                beeyieldUser?.user_metadata?.phone ||
+                '',
+            )}
+          />
+
+          {!isBeeYieldAuthenticated && (
             <div className="rounded-3xl border border-emerald-200/80 bg-white p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 space-y-4">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                  <Lock className="w-3.5 h-3.5 text-[#075E54]" />
-                  <span>BeeYield Dashboard Account Required</span>
+                  <Sparkles className="w-3.5 h-3.5 text-[#075E54]" />
+                  <span>Optional: Sync Private Hives &amp; 7:00 AM Briefings</span>
                 </div>
                 <h2 className="text-2xl font-bold tracking-tight text-stone-900">
-                  Sign in or sign up with BeeYield Dashboard for Ceba AI WhatsApp
+                  Already have a BeeYield Dashboard or want full hive sync?
                 </h2>
                 <p className="text-sm text-stone-600 leading-relaxed">
-                  Ceba AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so your apiaries, hives, hourly datapoints, and proactive alerts remain privately synced to you.
+                  Sign in or create a free <strong>BeeYield Dashboard</strong> account to link your apiaries, hourly datapoints, and automated 7:00 AM EAT morning briefings.
                 </p>
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F3] p-4 space-y-2 text-sm text-stone-700">
-                  <p className="font-bold text-stone-900">After signing in you can access:</p>
+                  <p className="font-bold text-stone-900">Included with a free Dashboard account:</p>
                   <ul className="space-y-1.5 text-stone-600">
                     <li>• Personal 1-tap <code className="font-mono font-bold text-emerald-800">CONNECT</code> link &amp; QR code</li>
                     <li>• WhatsApp phone number OTP verification &amp; 7 AM daily briefings</li>

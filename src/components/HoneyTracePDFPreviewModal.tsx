@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { pdf } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   Box,
   Check,
@@ -25,11 +27,18 @@ import {
   Scale,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Table2,
   Truck,
   X,
 } from "lucide-react";
+import { useCart } from "@/contexts/CartContext";
+import {
+  trackAddToCart,
+  trackBeginCheckout,
+  trackQrReorderClick,
+} from "@/lib/analytics";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -125,6 +134,12 @@ const isKibweziTrace = (traceData: TraceResponse | null): boolean => {
   );
 };
 
+const REORDER_PACKS = [
+  { id: "qr-reorder-500g", variantId: "500g", size: "500g", label: "500g Jar", price: 500, note: "VAT inclusive" },
+  { id: "qr-reorder-1kg", variantId: "1kg", size: "1kg", label: "1kg Reserve", price: 1000, note: "Best value" },
+  { id: "qr-reorder-3kg", variantId: "1kg", size: "3 × 1kg", label: "Family 3×1kg", price: 2750, note: "Free delivery" },
+] as const;
+
 const HoneyTracePDFPreviewModal = ({
   open,
   onOpenChange,
@@ -135,6 +150,9 @@ const HoneyTracePDFPreviewModal = ({
   qrExpectation = null,
   onSelectBatch,
 }: HoneyTracePDFPreviewModalProps) => {
+  const navigate = useNavigate();
+  const { addToCart } = useCart();
+  const [selectedReorderIdx, setSelectedReorderIdx] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<VerifyModalTab>("report");
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -1377,6 +1395,98 @@ const HoneyTracePDFPreviewModal = ({
                       </div>
                     </div>
                   )}
+                </section>
+
+                {/* 7.5 HONEYTRACE QR-TO-REORDER FLYWHEEL CARD (PRD #4) */}
+                <section className="rounded-2xl border-2 border-emerald-700/30 bg-gradient-to-br from-[#123524] via-[#174630] to-[#123524] p-5 sm:p-6 text-[#FAF7F0] shadow-lg space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Verified Jar Loyalty • Code BEE10 Auto-Applied (10% Off)
+                      </p>
+                      <h3 className="text-lg sm:text-xl font-bold text-white mt-0.5">
+                        Love This Harvest? Reorder Hive {hiveCode}
+                      </h3>
+                      <p className="text-xs text-emerald-100/85 mt-1">
+                        Cold-extracted &lt;35 °C · &lt;18% moisture · Express Guest M-Pesa Checkout (no login required).
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {REORDER_PACKS.map((pack, idx) => (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => setSelectedReorderIdx(idx)}
+                        className={cn(
+                          "rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer",
+                          selectedReorderIdx === idx
+                            ? "border-amber-300 bg-white/15 text-white ring-2 ring-amber-300/40"
+                            : "border-white/20 bg-white/5 text-emerald-100 hover:bg-white/10"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm">{pack.label}</span>
+                          <span className="font-extrabold text-amber-300 text-sm">
+                            KES {pack.price.toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-emerald-100/75 mt-0.5">{pack.note}</p>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={() => {
+                        const pack = REORDER_PACKS[selectedReorderIdx] || REORDER_PACKS[1];
+                        addToCart({
+                          productId: pack.id,
+                          variantId: pack.variantId,
+                          name: `Kibwezi Raw Acacia Honey (${pack.label})`,
+                          description: `Reordered from verified batch ${traceData.batch_code} (Hive ${hiveCode})`,
+                          size: pack.size,
+                          price: pack.price,
+                          quantity: 1,
+                          image: "/images/honey-jar-500g.jpg",
+                          badge: "QR Verified",
+                          category: "honey",
+                        });
+                        trackQrReorderClick({
+                          batchCode: traceData.batch_code,
+                          hiveCode,
+                          selectedSize: pack.size,
+                          coupon: "BEE10",
+                          priceKes: pack.price,
+                        });
+                        trackAddToCart({
+                          item_id: pack.id,
+                          item_name: `Kibwezi Raw Acacia Honey (${pack.label})`,
+                          item_category: "honey",
+                          item_variant: pack.size,
+                          price: pack.price,
+                          quantity: 1,
+                        }, "KES");
+                        trackBeginCheckout({
+                          value: pack.price,
+                          itemsCount: 1,
+                          source: "honeytrace_qr_modal",
+                          coupon: "BEE10",
+                        });
+                        onOpenChange(false);
+                        navigate(
+                          `/checkout?coupon=BEE10&ref_batch=${encodeURIComponent(traceData.batch_code)}`
+                        );
+                      }}
+                      className="flex-1 rounded-full bg-amber-500 hover:bg-amber-400 text-[#123524] font-extrabold shadow-md"
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      Express Reorder with M-Pesa ({REORDER_PACKS[selectedReorderIdx].label} · 10% Off)
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </section>
 
                 {/* 8. BOTTOM ACTION FOOTER */}

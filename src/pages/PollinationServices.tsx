@@ -15,6 +15,8 @@ import { QuickLink as Link } from "@/components/QuickLink";
 import SEO from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
+import { GuidedPollinationEstimator } from "@/components/pollination/GuidedPollinationEstimator";
+import { trackCtaClick } from "@/lib/analytics";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
 import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
@@ -223,12 +225,20 @@ const PollinationServices = () => {
 
                             <div className="flex flex-col sm:flex-row gap-3 mb-10 sm:mb-12 w-full sm:w-auto">
                                 <Button size="lg" className="h-12 w-full sm:w-auto sm:min-w-[200px] shadow-lg shadow-beeyield-green/25" asChild>
-                                    <Link to="/pollination-request">
+                                    <Link
+                                        to="/pollination-request"
+                                        onClick={() => trackCtaClick("hero_book_pollination", "/pollination-request", isServicesPage ? "services_hero" : "homepage_hero")}
+                                    >
                                         {isServicesPage ? "Request Orchard Hive Quote" : "Book Precision Pollination"}
                                     </Link>
                                 </Button>
                                 <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50" asChild>
-                                    <Link to="/precision-pollination">See Frames-Per-Acre Model</Link>
+                                    <Link
+                                        to="/precision-pollination"
+                                        onClick={() => trackCtaClick("hero_fpa_model", "/precision-pollination", isServicesPage ? "services_hero" : "homepage_hero")}
+                                    >
+                                        See Frames-Per-Acre Model
+                                    </Link>
                                 </Button>
                             </div>
 
@@ -258,7 +268,7 @@ const PollinationServices = () => {
                                 <div className="relative aspect-video lg:aspect-square bg-neutral-100">
                                     <YouTubeEmbed
                                         title="BeeYield Hero Video"
-                                        loading="eager"
+                                        loading="lazy"
                                         wrapperClassName="h-full w-full rounded-none border-0 bg-neutral-100 shadow-none"
                                         iframeClassName="opacity-100"
                                     />
@@ -853,60 +863,25 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 5. HOW WE DRIVE VALUE ── */}
-            {/* New Stats Section */}
-            <section className="py-16 sm:py-24 lg:py-32 bg-[#FFF9F0]">
-                <div className="container mx-auto px-4 sm:px-6">
-                    <div className="max-w-4xl mb-10 sm:mb-16">
-                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-neutral-900 mb-6 leading-tight tracking-tighter">
-                            BeeYield is Africa's Leading <br />
-                            Provider of Pollination Services
+            {/* ── 5. INTERACTIVE COMPACT FPA & BLOOM ESTIMATOR (ZERO-PII CONVERSION HUB) ── */}
+            <section id="instant-fpa-estimator" className="py-14 sm:py-20 bg-[#FFF9F0] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-4xl space-y-6">
+                    <div className="text-center max-w-2xl mx-auto space-y-2">
+                        <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-none px-3.5 py-1 text-xs font-bold uppercase tracking-wider rounded-full">
+                            Instant Frames-Per-Acre Calculator
+                        </Badge>
+                        <h2 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+                            Calculate Strong Hives for Your Kenyan Orchard
                         </h2>
-                        <p className="text-base sm:text-xl text-neutral-600 font-medium max-w-2xl leading-relaxed">
-                            We drive value by tracking and monitoring bee activity in crops to deliver
-                            quality data for quantifiable pollination results.
+                        <p className="text-sm sm:text-base text-neutral-600">
+                            Pick your crop, acres, and county to get an instant FPA plan—no login or email required.
                         </p>
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* Acres Card */}
-                        <div className="bg-[#FAEFC8] rounded-2xl p-6 sm:p-10 min-h-[16rem] sm:min-h-[20rem] flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Acres</h3>
-                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">105<sup className="text-3xl sm:text-4xl">+</sup></p>
-                            </div>
-                            <p className="text-neutral-800 text-sm sm:text-base font-medium leading-relaxed relative z-10">
-                                105 and counting acres pollinated by BeeYield Precision Pollination solutions across East Africa.
-                            </p>
-                        </div>
-
-                        {/* Hives Card */}
-                        <div className="bg-[#FAEFC8] rounded-2xl p-6 sm:p-10 min-h-[16rem] sm:min-h-[20rem] flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Hives</h3>
-                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">140+</p>
-                            </div>
-                            <p className="text-neutral-800 text-sm sm:text-base font-medium leading-relaxed relative z-10">
-                                BeeYield manages a growing network of intelligent hives in the region.
-                            </p>
-                        </div>
-
-                        {/* Data Points Card */}
-                        <div className="bg-[#FAEFC8] rounded-2xl p-6 sm:p-10 min-h-[16rem] sm:min-h-[20rem] flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Data Points</h3>
-                                <p className="text-4xl sm:text-5xl lg:text-6xl font-bold text-neutral-900 leading-tight tabular-nums">
-                                    {Math.max(202000, liveDaily.combinedDailyDataPoints).toLocaleString()}
-                                    <sup className="text-2xl sm:text-3xl font-bold">+</sup>
-                                </p>
-                                <p className="text-sm sm:text-base font-semibold text-neutral-800 mt-2">
-                                    daily data points from 140+ hives
-                                </p>
-                            </div>
-                            <p className="text-neutral-800 text-sm sm:text-base font-medium leading-relaxed relative z-10">
-                                202,000+ daily data points from 140+ hives tracked across BeeYield apiaries.
-                            </p>
-                        </div>
+                    <div className="rounded-3xl border border-neutral-200/80 bg-white p-5 sm:p-8 shadow-sm">
+                        <GuidedPollinationEstimator
+                            mode="compact"
+                            entrySource={isServicesPage ? "pollination_services_embed" : "homepage_embed"}
+                        />
                     </div>
                 </div>
             </section>
@@ -1198,7 +1173,12 @@ const PollinationServices = () => {
                             </Link>
                         </Button>
                         <Button size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:min-w-[230px] border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50" asChild>
-                            <Link to="/contact">Request Pollination Assessment</Link>
+                            <Link
+                                to="/pollination-request#estimator"
+                                onClick={() => trackCtaClick("post_testimonial_assessment", "/pollination-request#estimator", "farmer_testimonials")}
+                            >
+                                Request Pollination Assessment
+                            </Link>
                         </Button>
                     </div>
                 </div>

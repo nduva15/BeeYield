@@ -26,6 +26,8 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOBreadcrumb, type SEOFaqItem } from "@/components/SEO";
 import { PageFaqSection } from "@/components/PageFaqSection";
 import { ComparisonTable } from "@/components/seo/ComparisonTable";
+import { PublicCebaBeeSoundSandbox } from "@/components/beeyield/PublicCebaBeeSoundSandbox";
+import { trackCtaClick } from "@/lib/analytics";
 
 const BREADCRUMBS: SEOBreadcrumb[] = [
   { name: "Home", path: "/" },
@@ -1008,10 +1010,13 @@ const Tools = () => {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => navigate("/beeyield-dashboard")}
+                  onClick={() => {
+                    trackCtaClick("tools_try_web_copilot_sandbox", "#live-ai-sandbox", "tools_card");
+                    document.getElementById("live-ai-sandbox")?.scrollIntoView({ behavior: "smooth" });
+                  }}
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-700 hover:text-beeyield-green cursor-pointer"
                 >
-                  Launch Web Copilot <ArrowRight className="h-4 w-4" />
+                  Try Web Copilot Free <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -1049,13 +1054,21 @@ const Tools = () => {
               <div className="px-6 pb-6">
                 <button
                   type="button"
-                  onClick={() => navigate("/beeyield-dashboard")}
+                  onClick={() => {
+                    trackCtaClick("tools_try_beesound_sandbox", "#live-ai-sandbox", "tools_card");
+                    document.getElementById("live-ai-sandbox")?.scrollIntoView({ behavior: "smooth" });
+                  }}
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark cursor-pointer"
                 >
-                  Try Sound Analysis <ArrowRight className="h-4 w-4" />
+                  Try 10s Sound Analysis Free <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Zero-Auth Interactive Sandbox Section (BeeSound v3.0 + Optical Gate + Ceba AI) */}
+          <div id="live-ai-sandbox" className="scroll-mt-24 pt-4">
+            <PublicCebaBeeSoundSandbox surface="technology_page" defaultTab="beesound" />
           </div>
 
           {/* ── Connected Hardware, Provenance & Agronomy (4-Card Strip) ── */}

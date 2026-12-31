@@ -14,6 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { toast } from "sonner";
 import { trackCtaClick } from "@/lib/analytics";
+import { TopicConversionRail } from "@/components/conversion/TopicConversionRail";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { resolveOrganicFunnel } from "@/lib/organicFunnelResolver";
 
 const BLOG_POST_IMAGE_DIMS: Record<string, [number, number]> = {
     "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -262,39 +265,18 @@ const BlogPost = () => {
                             </div>
                         )}
 
-                        {/* Above-the-Fold Organic Reader Next-Step Strip */}
-                        <div className="mb-8 rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="min-w-0">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-beeyield-green">
-                                    Put This Guide Into Practice
-                                </p>
-                                <p className="text-xs sm:text-sm text-neutral-700 mt-0.5">
-                                    Jump straight to BeeYield&apos;s live field tools, crop stocking plans, or batch verification.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <Link
-                                    to="/pollination-request"
-                                    onClick={() => trackCtaClick("blog_top_pollination_plan", "/pollination-request", "blog_post_top")}
-                                    className="inline-flex items-center rounded-full bg-beeyield-green px-3.5 py-2 text-xs font-bold text-white hover:bg-beeyield-green-dark transition-colors"
-                                >
-                                    Book Pollination Plan →
-                                </Link>
-                                <Link
-                                    to="/whatsapp"
-                                    onClick={() => trackCtaClick("blog_top_ceba_whatsapp", "/whatsapp", "blog_post_top")}
-                                    className="inline-flex items-center rounded-full border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
-                                >
-                                    Try Ceba AI WhatsApp
-                                </Link>
-                                <Link
-                                    to="/crops-we-pollinate"
-                                    onClick={() => trackCtaClick("blog_top_crop_guides", "/crops-we-pollinate", "blog_post_top")}
-                                    className="inline-flex items-center rounded-full border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
-                                >
-                                    Crop Hives/Acre Guides
-                                </Link>
-                            </div>
+                        {/* Topic-Matched Mobile/Inline Conversion Tool (Replaces generic pollination strip) */}
+                        <div className="mb-8 lg:hidden">
+                            <TopicConversionRail
+                                context={{
+                                    routeType: "blog",
+                                    slug: post.slug,
+                                    category: post.category,
+                                    title: post.title,
+                                }}
+                                placement="inline_mobile"
+                                variant="compact"
+                            />
                         </div>
                         <div className="prose prose-base sm:prose-lg prose-slate max-w-none 
               prose-headings:font-bold prose-headings:tracking-tight prose-a:text-primary 
@@ -338,33 +320,39 @@ const BlogPost = () => {
                             </ReactMarkdown>
                         </div>
 
-                        {/* Light Editorial CTA Section */}
-                        <div className="mt-12 sm:mt-16 bg-[#F9F7F2] text-neutral-900 rounded-3xl p-6 sm:p-8 md:p-10 relative overflow-hidden shadow-sm border border-neutral-200">
-                            <div className="relative z-10 space-y-5">
-                                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-beeyield-green text-xs font-bold uppercase tracking-wide border border-neutral-200 shadow-sm">
-                                    <span className="w-2 h-2 rounded-full bg-beeyield-green" />
-                                    Sustainable Pollination in Kenya
+                        {/* Topic-Matched Bottom Conversion Section (Replaces hardcoded Pollination/Careers box) */}
+                        {(() => {
+                            const funnel = resolveOrganicFunnel({
+                                routeType: "blog",
+                                slug: post.slug,
+                                category: post.category,
+                                title: post.title,
+                            });
+                            return (
+                                <div className="mt-12 sm:mt-16 bg-[#F9F7F2] text-neutral-900 rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-sm border border-neutral-200 space-y-5">
+                                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-beeyield-green text-xs font-bold uppercase tracking-wide border border-neutral-200 shadow-sm">
+                                        <span className="w-2 h-2 rounded-full bg-beeyield-green" />
+                                        {funnel.badgeLabel}
+                                    </div>
+                                    <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-neutral-900">
+                                        {funnel.headline}
+                                    </h2>
+                                    <p className="text-neutral-700 max-w-2xl text-sm sm:text-base leading-relaxed">
+                                        {funnel.subcopy}
+                                    </p>
+                                    <TopicConversionRail
+                                        context={{
+                                            routeType: "blog",
+                                            slug: post.slug,
+                                            category: post.category,
+                                            title: post.title,
+                                        }}
+                                        placement="bottom_cta"
+                                        variant="full"
+                                    />
                                 </div>
-                                <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight text-neutral-900">
-                                    Ready to Plan Your <span className="text-beeyield-green">Pollination Season?</span>
-                                </h2>
-                                <p className="text-neutral-700 max-w-2xl text-sm sm:text-base md:text-lg leading-relaxed">
-                                    Pollination is too important to leave to chance. See how BeeYield's IoT hive monitoring helps growers protect colonies, improve fruit set, and build reliable operations across Makueni County.
-                                </p>
-                                
-                                <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                                    <Button size="lg" className="w-full sm:w-auto sm:min-w-[200px] bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold shadow-sm" asChild>
-                                        <Link to="/contact">Schedule Pollination Consultation</Link>
-                                    </Button>
-                                    <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[200px] border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900" asChild>
-                                        <Link to="/pollination-request">Request Pollination Plan</Link>
-                                    </Button>
-                                    <Button size="lg" variant="outline" className="w-full sm:w-auto sm:min-w-[180px] border-neutral-300 bg-white hover:bg-neutral-50 text-beeyield-green" asChild>
-                                        <Link to="/careers">BeeYield Agronomy Careers</Link>
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
+                            );
+                        })()}
 
                         {/* Tags */}
                         {post.tags && post.tags.length > 0 && (
@@ -420,8 +408,21 @@ const BlogPost = () => {
                         )}
                     </div>
 
-                    {/* Sidebar */}
-                    <div className="lg:col-span-4 space-y-8">
+                    {/* Sticky Topic-Matched Conversion Sidebar */}
+                    <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 self-start">
+                        <div className="hidden lg:block">
+                            <TopicConversionRail
+                                context={{
+                                    routeType: "blog",
+                                    slug: post.slug,
+                                    category: post.category,
+                                    title: post.title,
+                                }}
+                                placement="sticky_rail_desktop"
+                                variant="compact"
+                            />
+                        </div>
+
                         {/* Author Check */}
                         <div className="bg-muted/30 rounded-2xl p-6 border shadow-sm">
                             <h3 className="font-bold text-lg mb-4">About the Author</h3>
@@ -483,6 +484,14 @@ const BlogPost = () => {
                 </div>
             </div>
             </article>
+            <MobileOrganicStickyBar
+                context={{
+                    routeType: "blog",
+                    slug: post.slug,
+                    category: post.category,
+                    title: post.title,
+                }}
+            />
         </BeeYieldPageShell>
     );
 };

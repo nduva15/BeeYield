@@ -22,6 +22,7 @@ export interface FormSuccessStateProps {
   actionLabel?: string;
   onReset: () => void;
   className?: string;
+  children?: React.ReactNode;
 }
 
 export const FormSuccessState: React.FC<FormSuccessStateProps> = ({
@@ -30,6 +31,7 @@ export const FormSuccessState: React.FC<FormSuccessStateProps> = ({
   actionLabel = "Submit Another",
   onReset,
   className = "",
+  children,
 }) => {
   return (
     <div
@@ -46,6 +48,7 @@ export const FormSuccessState: React.FC<FormSuccessStateProps> = ({
           {description}
         </p>
       </div>
+      {children}
       <div className="pt-2">
         <Button
           type="button"

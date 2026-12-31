@@ -20,13 +20,20 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
+  confirmWhatsAppVerification,
   createWhatsAppConnectLink,
   getWhatsAppPublicInfo,
   getWhatsAppVCardUrl,
   requestWhatsAppVerification,
+  startWhatsAppOnPhone,
   type WhatsAppConnectLinkResponse,
   type WhatsAppPublicInfo,
 } from '@/services/whatsappService';
+import {
+  trackWhatsAppClick,
+  trackWhatsAppLinked,
+  trackWhatsAppPublicStart,
+} from '@/lib/analytics';
 
 export interface WhatsAppPhoneConnectCardProps {
   isAuthenticated?: boolean;
@@ -48,9 +55,64 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [phoneInput, setPhoneInput] = useState(initialPhone || '');
+  const [guestCounty, setGuestCounty] = useState('');
+  const [guestLang, setGuestLang] = useState<'en' | 'sw'>('en');
+  const [guestStartResult, setGuestStartResult] = useState<{ phone: string; waMeUrl: string } | null>(null);
   const [sendingStart, setSendingStart] = useState(false);
   const [authOtpPreview, setAuthOtpPreview] = useState<string | null>(null);
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [otpCodeInput, setOtpCodeInput] = useState('');
+  const [confirmingOtp, setConfirmingOtp] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
   const whatsappReturnToQuery = encodeURIComponent('/beeyield-dashboard?tab=whatsapp');
+
+  const handleGuestPublicStart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = phoneInput.trim();
+    if (!cleanPhone) {
+      toast.error('Enter your WhatsApp number (e.g. 0712 345 678)');
+      return;
+    }
+    setSendingStart(true);
+    try {
+      const res = await startWhatsAppOnPhone({
+        phone: cleanPhone,
+        county: guestCounty.trim() || undefined,
+        language: guestLang,
+      });
+      setGuestStartResult({ phone: res.phone_e164, waMeUrl: res.wa_me_url });
+      trackWhatsAppPublicStart({
+        surface: 'whatsapp_connect_card',
+        language: guestLang,
+        countryPrefix: res.phone_e164.slice(0, 4),
+        deliveryStatus: res.delivery?.status || 'sent',
+      });
+      toast.success(`WhatsApp starter triggered for ${res.phone_e164}!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not trigger WhatsApp starter. Tap Open WhatsApp directly.');
+    } finally {
+      setSendingStart(false);
+    }
+  };
+
+  const handleConfirmOtp = async () => {
+    const cleanCode = otpCodeInput.trim();
+    if (cleanCode.length < 6) {
+      toast.error('Enter the 6-digit verification code sent to your WhatsApp.');
+      return;
+    }
+    setConfirmingOtp(true);
+    try {
+      await confirmWhatsAppVerification(cleanCode);
+      setOtpVerified(true);
+      trackWhatsAppLinked({ method: 'otp', surface: 'whatsapp_connect_card' });
+      toast.success('WhatsApp number verified & linked to your BeeYield Dashboard!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Verification code invalid or expired.');
+    } finally {
+      setConfirmingOtp(false);
+    }
+  };
 
   useEffect(() => {
     if (initialPhone && !phoneInput) {
@@ -305,39 +367,105 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
           </div>
         </div>
 
-        {/* Right: Verify Linked WhatsApp Phone (or BeeYield Dashboard Sign In / Sign Up Gate) */}
+        {/* Right: Zero-Auth Poke-Style WhatsApp Start (Guest) OR Inline 6-Digit OTP Verification (Authenticated) */}
         {!isAuthenticated ? (
-          <div className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>2. Sign In or Sign Up with BeeYield Dashboard</span>
-              </h4>
+          <form
+            onSubmit={handleGuestPublicStart}
+            className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                  <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>2. Start Free on Your Phone Now (No App or Login)</span>
+                </h4>
+                <div className="inline-flex rounded-lg border border-border p-0.5 text-[10px] font-bold">
+                  {(['en', 'sw'] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setGuestLang(code)}
+                      className={cn(
+                        'px-2 py-0.5 rounded-md cursor-pointer',
+                        guestLang === code ? 'bg-beeyield-green text-white' : 'text-muted-foreground'
+                      )}
+                    >
+                      {code === 'en' ? 'EN' : 'SW'}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account. Sign in or sign up to generate your personal 1-tap <code className="font-mono font-semibold">CONNECT</code> code, verify your WhatsApp number, and receive daily apiary briefings.
+                Enter your Kenyan WhatsApp number to message Ceba AI immediately, drop a GPS pin, or send a comb photo/10s buzz.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
-                className="h-10 px-4 rounded-xl bg-beeyield-green hover:bg-beeyield-green/90 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Sign In to BeeYield</span>
-              </Link>
-              <Link
-                to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
-                className="h-10 px-4 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Sign Up for BeeYield</span>
-              </Link>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="tel"
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                placeholder="0712 345 678 or +254..."
+                className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+              <input
+                type="text"
+                value={guestCounty}
+                onChange={(e) => setGuestCounty(e.target.value)}
+                placeholder="County (optional, e.g. Makueni)"
+                className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
             </div>
-          </div>
+
+            {guestStartResult ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2 text-xs text-emerald-950">
+                <p className="font-bold">Starter ready for {guestStartResult.phone}!</p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={guestStartResult.waMeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => trackWhatsAppClick('connect_card_guest_open_wa')}
+                    className="h-9 px-3.5 rounded-xl bg-[#25D366] hover:bg-[#1FB858] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Open WhatsApp Chat</span>
+                  </a>
+                  <Link
+                    to={`/beeyield-login?mode=register&phone=${encodeURIComponent(guestStartResult.phone)}&returnTo=${whatsappReturnToQuery}`}
+                    className="h-9 px-3.5 rounded-xl border border-emerald-300 bg-white text-emerald-900 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Claim Free Dashboard</span>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="submit"
+                  disabled={sendingStart || !phoneInput.trim()}
+                  className="h-10 px-4 rounded-xl bg-[#25D366] hover:bg-[#1FB858] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {sendingStart ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>Message Me on WhatsApp</span>
+                </button>
+                <Link
+                  to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                  className="text-xs font-bold text-beeyield-green hover:underline inline-flex items-center gap-1"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Already have a Dashboard? Sign In</span>
+                </Link>
+              </div>
+            )}
+          </form>
         ) : (
           <form
-            onSubmit={handleRequestCode}
+            onSubmit={async (e) => {
+              await handleRequestCode(e);
+              setOtpRequested(true);
+            }}
             className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-3.5"
           >
             <div className="space-y-1">
@@ -346,7 +474,7 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
                 <span>2. Verify Your WhatsApp Number</span>
               </h4>
               <p className="text-xs text-muted-foreground">
-                Enter your WhatsApp number to receive a 6-digit verification code on your phone.
+                Enter your WhatsApp number to receive a 6-digit verification code and confirm it right here.
               </p>
             </div>
 
@@ -382,6 +510,40 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
             {authOtpPreview && (
               <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-xs text-amber-900 dark:text-amber-200">
                 Sandbox/Dry-Run verification code: <strong className="font-mono">{authOtpPreview}</strong>
+              </div>
+            )}
+
+            {/* Inline 6-Digit OTP Confirmation Input (Fixed missing UI!) */}
+            {otpVerified ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                <Check className="w-4 h-4 text-beeyield-green" />
+                <span>WhatsApp number verified &amp; synced for 7:00 AM EAT briefings!</span>
+              </div>
+            ) : (otpRequested || Boolean(authOtpPreview)) && (
+              <div className="pt-2 border-t border-border space-y-2">
+                <label className="text-[11px] font-bold text-foreground block">
+                  Enter 6-Digit WhatsApp Code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={otpCodeInput}
+                    onChange={(e) => setOtpCodeInput(e.target.value)}
+                    placeholder="6-digit code"
+                    className="flex-1 h-9 px-3 rounded-xl border border-border bg-background text-sm font-mono tracking-widest"
+                  />
+                  <button
+                    type="button"
+                    disabled={confirmingOtp || otpCodeInput.trim().length < 6}
+                    onClick={() => void handleConfirmOtp()}
+                    className="h-9 px-4 rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    {confirmingOtp ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    <span>Verify Code</span>
+                  </button>
+                </div>
               </div>
             )}
           </form>

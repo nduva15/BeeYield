@@ -267,7 +267,7 @@ const Contact = () => {
         state: "",
         country: "",
         farmName: "",
-        cropType: "Maize",
+        cropType: "Mango",
         acres: "",
         apiaryName: "",
         hiveCount: "",

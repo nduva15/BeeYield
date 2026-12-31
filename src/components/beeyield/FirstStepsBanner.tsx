@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSettings } from '@/contexts/SettingsContext';
-import { Sparkles, BarChart3, MapPin, Cpu, LifeBuoy, Settings, X } from 'lucide-react';
+import { Sparkles, MapPin, Mic, Camera, MessageCircle, Cpu, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 interface FirstStepsBannerProps {
@@ -20,12 +20,12 @@ const FirstStepsBanner: React.FC<FirstStepsBannerProps> = ({ onTabChange }) => {
     };
 
     const quickLinks = [
-        { label: 'Apiaries & Weather', tab: 'places', icon: MapPin },
-        { label: 'IoT & Health', tab: 'hive-health', icon: Cpu },
-        { label: 'Pollination Data', tab: 'pollination-analytics', icon: BarChart3 },
-        { label: 'Ceba AI', tab: 'assistant', icon: Sparkles },
-        { label: 'Support', tab: 'support', icon: LifeBuoy },
-        { label: 'Settings', tab: 'settings', icon: Settings },
+        { label: 'Connect WhatsApp (7AM Briefs)', tab: 'whatsapp', icon: MessageCircle },
+        { label: 'Run 10s BeeSound Check', tab: 'sound', icon: Mic },
+        { label: 'Scan Brood Frame (BeeVision)', tab: 'beevision-lab', icon: Camera },
+        { label: 'Add Apiary & Weather', tab: 'places', icon: MapPin },
+        { label: 'Pair IoT Sensor', tab: 'hive-health', icon: Cpu },
+        { label: 'Ask Ceba AI', tab: 'assistant', icon: Sparkles },
     ];
 
     return (

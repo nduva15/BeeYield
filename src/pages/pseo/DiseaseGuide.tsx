@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Cpu,
   MapPin,
+  MessageCircle,
   Microscope,
   Radio,
   ShieldCheck,
@@ -27,6 +28,10 @@ import {
   type DiseaseCategory,
   type DiseasePseoEntry,
 } from "@/data/pseo/diseasesPseo";
+import VarroaWashInterpreter from "@/components/calculators/VarroaWashInterpreter";
+import { TopicConversionRail } from "@/components/conversion/TopicConversionRail";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { trackWhatsAppClick } from "@/lib/analytics";
 
 const RISK_STYLES: Record<
   DiseasePseoEntry["riskLevel"],
@@ -210,6 +215,26 @@ export default function DiseaseGuide() {
             <Button
               size="lg"
               asChild
+              className="w-full sm:w-auto sm:min-w-[220px] bg-[#25D366] hover:bg-[#1FB858] text-white font-bold shadow-sm"
+            >
+              <a
+                href={`https://wa.me/254742004187?text=${encodeURIComponent(`Hi BeeYield Ceba AI, I suspect ${disease.name} in my hive and want to send a comb photo or 10-second hive audio for Tier 1 screening.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackWhatsAppClick(`disease_hero_${disease.slug}`, {
+                    funnel_track: "colony_health",
+                    disease_slug: disease.slug,
+                  })
+                }
+              >
+                <MessageCircle className="h-4 w-4 mr-2" />
+                Screen Comb Photo via WhatsApp
+              </a>
+            </Button>
+            <Button
+              size="lg"
+              asChild
               variant="outline"
               className="w-full sm:w-auto sm:min-w-[200px] border-amber-300 bg-white hover:bg-amber-50 text-neutral-900"
             >
@@ -302,6 +327,32 @@ export default function DiseaseGuide() {
             </div>
           </div>
         </section>
+
+        {/* Public Zero-Login Varroa Wash Interpreter (Unlocked on Varroa & DWV Guides!) */}
+        {(disease.slug === "varroa-destructor" || disease.slug === "deformed-wing-virus") && (
+          <section aria-label="Interactive COLOSS Varroa Wash Calculator" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-900 px-3 py-1 text-xs font-bold uppercase tracking-wider">
+                Free Tier 2 COLOSS Tool · No Login Required
+              </span>
+              <span className="text-xs text-neutral-600">
+                East African thresholds: 3.0% year-round · 2.0% pre-flow
+              </span>
+            </div>
+            <VarroaWashInterpreter />
+          </section>
+        )}
+
+        {/* Tier 1 AI Screening → Tier 2 COLOSS Triage Conversion Card */}
+        <TopicConversionRail
+          context={{
+            routeType: "disease",
+            slug: disease.slug,
+            title: disease.name,
+          }}
+          placement="verdict_strip"
+          variant="full"
+        />
 
         {/* Step-by-step IPM Protocol */}
         <section
@@ -539,6 +590,13 @@ export default function DiseaseGuide() {
           </div>
         </div>
       </section>
+      <MobileOrganicStickyBar
+        context={{
+          routeType: "disease",
+          slug: disease.slug,
+          title: disease.name,
+        }}
+      />
     </BeeYieldPageShell>
   );
 }

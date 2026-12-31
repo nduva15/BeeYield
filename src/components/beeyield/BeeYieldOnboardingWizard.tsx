@@ -48,6 +48,7 @@ import {
   saveBeeYieldOnboardingProfile,
   setBeeYieldPendingOnboarding,
 } from '@/lib/beeyieldOnboarding';
+import { trackOnboardingEvent } from '@/lib/analytics';
 
 interface BeeYieldOnboardingWizardProps {
   step: BeeYieldOnboardingStep;
@@ -204,13 +205,13 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   );
   const [savingRole, setSavingRole] = useState(false);
 
-  // Step 3: Apiary Form
+  // Step 3: Apiary Form (Fixed HTML5 min=0.25 bug by defaulting size_acres to 5)
   const [apiaryForm, setApiaryForm] = useState({
     name: '',
     location_name: profileForm.region ? `${profileForm.region}, ${profileForm.country}` : '',
     latitude: undefined as number | undefined,
     longitude: undefined as number | undefined,
-    size_acres: 0,
+    size_acres: 5,
     type: 'Stationary Farm Yard',
     forage_type: '',
     notes: '',
@@ -238,17 +239,17 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const [harvestForm, setHarvestForm] = useState({
     batch_code: `BATCH-${new Date().getFullYear()}-${userBatchTag}-01`,
     harvest_date: new Date().toISOString().split('T')[0],
-    quantity_kg: 0,
+    quantity_kg: 10,
     leave_half_for_bees: true,
-    moisture_pct: 0,
+    moisture_pct: 16.8,
     honey_type: '',
     extraction_method: 'Cold Extraction (<35°C)',
     notes: '',
   });
   const [savingHarvest, setSavingHarvest] = useState(false);
 
-  // Step 6: IoT Device Form
-  const [deviceMode, setDeviceMode] = useState<'pair' | 'none'>('pair');
+  // Step 6: IoT Device Form (Default to 'none' so non-sensor mobile beekeepers aren't blocked)
+  const [deviceMode, setDeviceMode] = useState<'pair' | 'none'>('none');
   const [deviceForm, setDeviceForm] = useState({
     device_code: '',
     device_name: 'ApiSense In-Hive IoT Device',
@@ -440,19 +441,11 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     }
   };
 
-  // Step 2 Submit: User Occupation & Referral Source
+  // Step 2 Submit: User Occupation (Referral is optional — never blocks activation!)
   const handleSaveRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!occupation) {
       toast.error('Please choose your occupation');
-      return;
-    }
-    if (!heardFrom) {
-      toast.error('Please let us know where you heard about BeeYield');
-      return;
-    }
-    if (heardFrom === 'Other' && !heardFromOther.trim()) {
-      toast.error('Please specify where you heard about BeeYield');
       return;
     }
 
@@ -468,18 +461,45 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
           details: profileForm.details.trim(),
           occupation,
           userRoleType: occupation,
-          heardFrom,
+          heardFrom: heardFrom || 'Not specified',
           heardFromOther: heardFromOther.trim(),
         },
-        false
+        true
       );
-      toast.success('Occupation saved! Next, set up your first apiary.');
-      persistStep('apiary');
+      trackOnboardingEvent('completed', {
+        stepsCompleted: 2,
+        occupation,
+        hasWhatsapp: Boolean(profileForm.phone.trim()),
+      });
+      clearBeeYieldPendingOnboarding();
+      if (userId) {
+        try {
+          localStorage.setItem(`beeyield_onboarding_dismissed_${userId}`, 'true');
+        } catch {}
+      }
+      toast.success('Quickstart complete! Entering your BeeYield Dashboard.');
+      await onComplete();
     } catch (err: any) {
       toast.error(err?.message || 'Could not save your preferences');
     } finally {
       setSavingRole(false);
     }
+  };
+
+  const handleSkipSetup = async () => {
+    trackOnboardingEvent('skipped', {
+      stepsCompleted: ONBOARDING_STEP_ORDER.indexOf(currentStep),
+      occupation,
+      hasWhatsapp: Boolean(profileForm.phone.trim()),
+    });
+    clearBeeYieldPendingOnboarding();
+    if (userId) {
+      try {
+        localStorage.setItem(`beeyield_onboarding_dismissed_${userId}`, 'true');
+      } catch {}
+    }
+    toast.info('Skipped setup — you can add apiaries, hives & sensors anytime inside the Dashboard.');
+    await onComplete();
   };
 
   // GPS Auto-Detect for Step 3
@@ -525,11 +545,13 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
     setSavingApiary(true);
     try {
+      const parsedLat = typeof apiaryForm.latitude === 'number' && Number.isFinite(apiaryForm.latitude) ? apiaryForm.latitude : undefined;
+      const parsedLon = typeof apiaryForm.longitude === 'number' && Number.isFinite(apiaryForm.longitude) ? apiaryForm.longitude : undefined;
       const { data, error } = await beeyieldService.createApiary({
         name: apiaryForm.name.trim(),
         location_name: apiaryForm.location_name.trim() || `${profileForm.region}, ${profileForm.country}`,
-        latitude: Number(apiaryForm.latitude),
-        longitude: Number(apiaryForm.longitude),
+        ...(parsedLat !== undefined ? { latitude: parsedLat } : {}),
+        ...(parsedLon !== undefined ? { longitude: parsedLon } : {}),
         size_acres: Number(apiaryForm.size_acres) || 5,
         type: apiaryForm.type,
         forage_type: apiaryForm.forage_type,
@@ -791,12 +813,19 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
       {/* Header & 6-Step Progress Bar */}
       <div className="text-center space-y-3 mb-8">
-        <div className="flex items-center justify-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <img src={Logo} alt="BeeYield" className="h-9 w-auto" />
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-beeyield-green/10 text-beeyield-green text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
-            New Account Setup • Step {currentIdx + 1} of {STEPS_META.length}
+            Quickstart Setup • Step {Math.min(2, currentIdx + 1)} of 2
           </span>
+          <button
+            type="button"
+            onClick={() => void handleSkipSetup()}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-neutral-300 bg-white hover:border-beeyield-green text-xs font-bold text-neutral-700 hover:text-beeyield-green cursor-pointer"
+          >
+            Skip for now → Explore Dashboard
+          </button>
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight">

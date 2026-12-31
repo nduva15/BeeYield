@@ -86,8 +86,13 @@ const VerifyEmail: React.FC = () => {
                     }
                     setVerifiedEmail(data.user?.email || '');
                     setStatus('verified');
+                    toast.success('Email verified! Opening your dashboard...');
+                    if (data.session) {
+                        const targetDash = initialBackend === 'beeyield' ? '/beeyield-dashboard' : '/shop-dashboard';
+                        navigate(targetDash, { replace: true });
+                        return;
+                    }
                     setMessage('Your email address has been verified. You can now sign in to your account.');
-                    toast.success('Email verified successfully!');
                     return;
                 }
 
@@ -107,8 +112,13 @@ const VerifyEmail: React.FC = () => {
                     }
                     setVerifiedEmail(data.user?.email || '');
                     setStatus('verified');
+                    toast.success('Email verified! Opening your dashboard...');
+                    if (data.session) {
+                        const targetDash = initialBackend === 'beeyield' ? '/beeyield-dashboard' : '/shop-dashboard';
+                        navigate(targetDash, { replace: true });
+                        return;
+                    }
                     setMessage('Your email address has been verified. You can now sign in to your account.');
-                    toast.success('Email verified successfully!');
                     return;
                 }
 
@@ -147,7 +157,7 @@ const VerifyEmail: React.FC = () => {
         }
     };
 
-    const loginPath = `${getLoginPathForBackend(backend)}?verified=1`;
+    const loginPath = `${getLoginPathForBackend(backend)}?verified=1${verifiedEmail ? `&email=${encodeURIComponent(verifiedEmail)}` : ''}`;
 
     return (
         <BeeYieldPageShell className="bg-[#FDFCF9] min-h-screen flex flex-col justify-between p-6">

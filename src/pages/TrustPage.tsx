@@ -12,6 +12,10 @@ import {
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { TopicConversionRail } from "@/components/conversion/TopicConversionRail";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { resolveOrganicFunnel } from "@/lib/organicFunnelResolver";
+import { trackCtaClick } from "@/lib/analytics";
 import SEO from "@/components/SEO";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -150,6 +154,20 @@ const TrustPage = ({ route }: TrustPageProps) => {
                 {entry.verdict}
               </p>
             </blockquote>
+
+            {/* Verdict-Anchored Topic-Matched Next Step (Captures High-Intent Searchers Before Off-Site Links) */}
+            <div className="pt-3">
+              <TopicConversionRail
+                context={{
+                  routeType: "trust",
+                  slug: entry.slug,
+                  category: entry.category,
+                  title: entry.h1,
+                }}
+                placement="verdict_strip"
+                variant="full"
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -384,44 +402,79 @@ const TrustPage = ({ route }: TrustPageProps) => {
       {/* FAQ Section (1:1 parity with FAQPage JSON-LD) */}
       <PageFaqSection faqs={entry.faqs} />
 
-      {/* Bottom CTA Bar */}
-      <section className="py-12 sm:py-16 bg-[#1B9157] text-white">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Ready to verify BeeYield on your farm or apiary?
-              </h2>
-              <p className="text-sm sm:text-base text-emerald-50/90 leading-relaxed">
-                Request a sensor-verified pollination deployment plan or speak directly with our Kibwezi operations team for documentation and pricing details.
-              </p>
+      {/* Topic-Matched Bottom CTA Bar */}
+      {(() => {
+        const funnel = resolveOrganicFunnel({
+          routeType: "trust",
+          slug: entry.slug,
+          category: entry.category,
+          title: entry.h1,
+        });
+        return (
+          <section className="py-12 sm:py-16 bg-[#1B9157] text-white">
+            <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                <div className="space-y-2 max-w-2xl">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    {funnel.badgeLabel}
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                    {funnel.headline}
+                  </h2>
+                  <p className="text-sm sm:text-base text-emerald-50/90 leading-relaxed">
+                    {funnel.subcopy}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto shrink-0">
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold shadow-sm"
+                    asChild
+                  >
+                    <Link
+                      to={funnel.primaryCtaHref}
+                      onClick={() =>
+                        trackCtaClick(`trust_bottom_${funnel.track}`, funnel.primaryCtaHref, "bottom_cta", {
+                          funnel_track: funnel.track,
+                        })
+                      }
+                    >
+                      {funnel.primaryCtaLabel}
+                      <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full sm:w-auto border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                    asChild
+                  >
+                    <Link
+                      to="/contact"
+                      onClick={() =>
+                        trackCtaClick("trust_bottom_contact", "/contact", "bottom_cta", {
+                          funnel_track: funnel.track,
+                        })
+                      }
+                    >
+                      <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+                      Contact Kibwezi Team
+                    </Link>
+                  </Button>
+                </div>
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto shrink-0">
-              <Button
-                size="lg"
-                className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-neutral-950 font-semibold shadow-sm"
-                asChild
-              >
-                <Link to="/pollination-request">
-                  Request Pollination
-                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full sm:w-auto border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                asChild
-              >
-                <Link to="/contact">
-                  <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Contact Kibwezi Agronomy Team
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+          </section>
+        );
+      })()}
+      <MobileOrganicStickyBar
+        context={{
+          routeType: "trust",
+          slug: entry.slug,
+          category: entry.category,
+          title: entry.h1,
+        }}
+      />
     </BeeYieldPageShell>
   );
 };

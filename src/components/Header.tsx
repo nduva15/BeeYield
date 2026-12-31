@@ -178,6 +178,7 @@ const Header = () => {
               >
                 <div className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur-xl border border-beeyield-green/20 p-1 shadow-[0_12px_30px_rgba(23,33,13,0.12)] animate-in fade-in slide-in-from-top-1 duration-150">
                   {[
+                    { label: "Free Hive Plan", to: "/pollination-request" },
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
                     { label: "Technology", to: "/technology" },
@@ -223,6 +224,13 @@ const Header = () => {
 
         {/* Right side - Portal & Menu (all devices) */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5">
+
+          <Link
+            to="/pollination-request"
+            className="hidden sm:inline-flex items-center justify-center rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white px-3.5 py-1.5 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 whitespace-nowrap"
+          >
+            Free Hive Plan
+          </Link>
 
           {isShopOnlyUser ? (
             <button

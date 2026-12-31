@@ -29,14 +29,21 @@ export interface ContactSubmission {
 
 export interface PollinationRequest {
     full_name: string;
-    email: string;
+    email?: string;
     phone: string;
-    farm_name: string;
+    farm_name?: string;
     farm_location: string;
     crop_type: string;
     acres: number;
     preferred_start_date: string;
     additional_info?: string;
+    quote_reference?: string;
+    county?: string;
+    target_fpa?: number;
+    hives_requested?: string;
+    monitoring_tier?: string;
+    pool_neighbours?: boolean;
+    bloom_window?: string;
 }
 
 export interface NewsletterSubscription {
@@ -92,6 +99,8 @@ export interface ContactMessageRow {
 type ContactServiceResponse = {
     status: string;
     message: string;
+    reference_id?: string;
+    queued_offline?: boolean;
 };
 
 type FallbackError = Error & {
@@ -242,14 +251,14 @@ function queueFallbackRow(
     console.warn(`[ContactService] Queued "${table}" submission locally. ${OFFLINE_SUCCESS_MESSAGE}`);
 }
 
-async function insertFallbackRow(table: string, payload: Record<string, unknown>) {
+async function insertFallbackRow(table: string, payload: Record<string, unknown>): Promise<boolean> {
     const client = getSupabase();
     if (!client) {
         const url = import.meta.env.VITE_SUPABASE_URL ? "present" : "missing";
         const key = import.meta.env.VITE_SUPABASE_ANON_KEY ? "present" : "missing";
         console.warn(`[ContactService] Supabase fallback unavailable. Config: URL ${url}, Key ${key}. Queueing "${table}" submission locally.`);
         queueFallbackRow(table, "insert", payload);
-        return;
+        return true;
     }
 
     let error: any;
@@ -260,7 +269,6 @@ async function insertFallbackRow(table: string, payload: Record<string, unknown>
     }
 
     if (error) {
-        // Log the specific error for debugging
         console.error(`[ContactService] Supabase fallback INSERT into "${table}" failed:`, error.message, `(code: ${error.code})`);
 
         if (isSupabasePermissionError(error)) {
@@ -268,7 +276,9 @@ async function insertFallbackRow(table: string, payload: Record<string, unknown>
         }
 
         queueFallbackRow(table, "insert", payload);
+        return true;
     }
+    return false;
 }
 
 async function upsertFallbackRow(table: string, payload: Record<string, unknown>, onConflict: string) {
@@ -331,14 +341,18 @@ export const submitPollinationRequest = async (data: PollinationRequest) => {
     } catch (apiError) {
         if (shouldUseSupabaseFallback(apiError)) {
             console.info("[ContactService] Backend API unavailable, using Supabase fallback for pollination request.");
-            await insertFallbackRow("pollination_requests", {
+            const queuedOffline = await insertFallbackRow("pollination_requests", {
                 ...data,
                 status: "pending",
             });
 
             return {
                 status: "success",
-                message: "Thank you for your interest in our pollination services! We've received your request and will contact you shortly to discuss your needs.",
+                reference_id: data.quote_reference,
+                queued_offline: queuedOffline,
+                message: queuedOffline
+                    ? "Saved offline on your device and queued to sync automatically. Tap WhatsApp for an immediate reply."
+                    : "Thank you for your interest in our pollination services! We've received your request and will contact you shortly to discuss your needs.",
             };
         }
 

@@ -18,6 +18,9 @@ import {
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageFaqSection } from "@/components/PageFaqSection";
+import { PollinationFpaPlannerCard } from "@/components/conversion/PollinationFpaPlannerCard";
+import { MobileOrganicStickyBar } from "@/components/conversion/MobileOrganicStickyBar";
+import { trackCtaClick } from "@/lib/analytics";
 import SEO from "@/components/SEO";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -147,7 +150,10 @@ export default function CountyPollinationGuide() {
                   className="w-full sm:w-auto sm:min-w-[220px] bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm"
                   asChild
                 >
-                  <Link to={`/pollination-request?county=${county.slug}`}>
+                  <Link
+                    to={`/pollination-request?county=${county.slug}`}
+                    onClick={() => trackCtaClick(`county_hero_book_${county.slug}`, `/pollination-request?county=${county.slug}`, "hero")}
+                  >
                     Book {county.countyName} Hives
                     <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -235,6 +241,14 @@ export default function CountyPollinationGuide() {
               {county.aeoAnswer}
             </p>
           </div>
+
+          {/* Interactive In-Page County FPA & Bloom Planner */}
+          <PollinationFpaPlannerCard
+            defaultCropSlug={county.primaryCrops[0]}
+            defaultCountySlug={county.slug}
+            placement={`county_guide_${county.slug}`}
+            variant="full"
+          />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {BEEYIELD_PROOF_METRICS.map((metric) => (
@@ -564,6 +578,15 @@ export default function CountyPollinationGuide() {
           </div>
         </div>
       </section>
+      <MobileOrganicStickyBar
+        context={{
+          routeType: "county",
+          slug: county.slug,
+          title: county.countyName,
+          defaultCropSlug: county.primaryCrops[0],
+          defaultCountySlug: county.slug,
+        }}
+      />
     </BeeYieldPageShell>
   );
 }
