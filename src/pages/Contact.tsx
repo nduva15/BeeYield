@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { submitContactForm, submitContactMessage, ContactSubmission } from "@/services/contactService";
+import { trackLead, trackWhatsAppClick } from "@/lib/analytics";
 import {
   Mail, Phone, MapPin, MessageCircle,
   Sprout, Bug, MessageSquare, Stethoscope, Send, Loader2
@@ -165,6 +166,12 @@ const Contact = () => {
         message: quickForm.message,
       });
 
+      trackLead({
+        source: "contact_quick_message",
+        label: quickForm.subject || "Quick Message",
+        inquiryType: "quick",
+      });
+
       toast({
         title: "✅ Message Sent!",
         description: response?.message || "We'll get back to you shortly.",
@@ -225,6 +232,14 @@ const Contact = () => {
       };
 
       const response = await submitContactForm(submissionData);
+
+      trackLead({
+        source: "contact_form",
+        label: formData.topic || activeTab,
+        inquiryType: activeTab,
+        cropType: activeTab === "grower" ? formData.cropType : undefined,
+        acres: activeTab === "grower" && Number(formData.acres) > 0 ? Number(formData.acres) : undefined,
+      });
 
       // Log activity
       adminService.logActivity({
@@ -865,6 +880,7 @@ const Contact = () => {
                 href="https://wa.me/254742004187"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackWhatsAppClick("contact_page_direct")}
                 className="text-sm font-semibold text-[#128C7E] hover:underline"
               >
                 Chat With BeeYield Team

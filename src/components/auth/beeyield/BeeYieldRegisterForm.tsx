@@ -8,6 +8,7 @@ import { Loader2, Mail, Lock as LockIcon, Phone, User, UserPlus } from "lucide-r
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey, validateNistPassword } from '@/services/backendAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
+import { trackSignUp } from '@/lib/analytics';
 import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface BeeYieldRegisterFormProps {
@@ -81,6 +82,7 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
             );
 
             if (result.success) {
+                trackSignUp('email', 'beeyield_dashboard');
                 localStorage.setItem(getBackendStorageKey('beeyield', 'newUser'), 'true');
                 setBeeYieldPendingOnboarding({ step: 'profile', email: result.email || email });
                 if (result.requiresEmailVerification) {

@@ -41,6 +41,7 @@ import {
   testCebaMessaging,
 } from '@/services/cebaMessagingService';
 import { cn } from '@/lib/utils';
+import { trackWhatsAppClick } from '@/lib/analytics';
 
 type WorkflowPreviewCard = {
   id: string;
@@ -404,7 +405,10 @@ const WhatsAppOnboarding: React.FC = () => {
                     <Button
                       type="button"
                       size="lg"
-                      onClick={() => navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`)}
+                      onClick={() => {
+                        trackWhatsAppClick('whatsapp_onboarding_signin');
+                        navigate(`/beeyield-login?returnTo=${whatsappReturnToQuery}`);
+                      }}
                       className="h-12 w-full sm:w-auto sm:min-w-[200px] rounded-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold shadow-md"
                     >
                       <LogIn className="w-4 h-4" />

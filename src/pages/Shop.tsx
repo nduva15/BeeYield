@@ -1,6 +1,7 @@
 import { useState, useTransition, useCallback, useMemo, useRef, useEffect, memo } from "react";
 import { deferAfterPaint } from "@/lib/yieldToMain";
 import { Link, useNavigate } from "react-router-dom";
+import { trackAddToCart, trackBeginCheckout } from "@/lib/analytics";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/contexts/CartContext";
@@ -660,12 +661,28 @@ const Shop = () => {
       image: image
     });
 
+    trackAddToCart({
+      item_id: String(product.id),
+      item_name: product.name,
+      item_category: product.category,
+      item_variant: selectedSize,
+      price: variant.price_kes,
+      quantity,
+    }, "KES");
+
     return true;
   }, [addToCart]);
 
   const handleBuyNow = useCallback((product: Product, chosenSize: string, quantity = 1) => {
     const added = handleAddToCart(product, chosenSize, quantity);
     if (added) {
+      const selectedSize = chosenSize || (product.variants && product.variants.length > 0 ? product.variants[0].size : "");
+      const variant = product.variants?.find((v) => v.size === selectedSize) || product.variants?.[0];
+      trackBeginCheckout({
+        value: (variant?.price_kes || 0) * quantity,
+        itemsCount: quantity,
+        source: "shop_buy_now",
+      });
       handleCloseProduct();
       navigate("/checkout");
     }
@@ -895,7 +912,10 @@ const Shop = () => {
             <Button
               type="button"
               size="default"
-              onClick={() => navigate("/checkout")}
+              onClick={() => {
+                trackBeginCheckout({ value: totalPrice, itemsCount: totalItems, source: "shop_header" });
+                navigate("/checkout");
+              }}
               className="h-11 w-full sm:w-auto shadow-md shadow-beeyield-green/20"
             >
               <CreditCard className="h-4 w-4" />
@@ -1577,7 +1597,10 @@ const Shop = () => {
               <Button
                 type="button"
                 size="lg"
-                onClick={() => navigate("/checkout")}
+                onClick={() => {
+                  trackBeginCheckout({ value: totalPrice, itemsCount: totalItems, source: "shop_sticky_bar" });
+                  navigate("/checkout");
+                }}
                 className="w-full sm:w-auto sm:min-w-[140px] bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-md"
               >
                 <span>Checkout</span>

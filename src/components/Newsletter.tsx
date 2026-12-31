@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { submitNewsletterSubscription } from "@/services/contactService";
+import { trackLead } from "@/lib/analytics";
 import { Loader2, Mail, CheckCircle2, Sparkles } from "lucide-react";
 
 interface NewsletterProps {
@@ -31,6 +32,7 @@ export const Newsletter = ({ className = "", source = "footer" }: NewsletterProp
         setStatus("loading");
         try {
             await submitNewsletterSubscription({ email, source });
+            trackLead({ source: `newsletter_${source}`, label: "BeeYield Weekly" });
             setStatus("success");
             toast({
                 title: "Subscribed Successfully!",

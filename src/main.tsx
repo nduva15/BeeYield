@@ -49,6 +49,7 @@ import ScrollToTop from './components/ScrollToTop'
 import { BeeYieldQueryProvider } from './components/QueryClientProvider'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAnalytics } from '@/hooks/useAnalytics'
+import { trackScrollDepth } from '@/lib/analytics'
 import { useEffect } from 'react'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
@@ -267,12 +268,42 @@ const AnalyticsTracker = () => {
             }
         };
 
-        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-            const idleId = window.requestIdleCallback(report, { timeout: 2000 });
-            return () => window.cancelIdleCallback(idleId);
-        }
-        const timerId = window.setTimeout(report, 0);
-        return () => window.clearTimeout(timerId);
+        // Fire promptly after route paint so short organic visits are never dropped
+        // waiting on a 2s requestIdleCallback deadline.
+        let rafId = 0;
+        const timerId = window.setTimeout(() => {
+            if (typeof window.requestAnimationFrame === 'function') {
+                rafId = window.requestAnimationFrame(report);
+            } else {
+                report();
+            }
+        }, 100);
+
+        // Multi-threshold passive scroll-depth telemetry (25 / 50 / 75 / 90%) per route
+        const milestones: Array<25 | 50 | 75 | 90> = [25, 50, 75, 90];
+        const fired = new Set<number>();
+        const pathKey = location.pathname;
+        const onScroll = () => {
+            const docEl = document.documentElement;
+            const scrollable = docEl.scrollHeight - window.innerHeight;
+            if (scrollable <= 120) return;
+            const pct = Math.min(100, Math.round(((window.scrollY || docEl.scrollTop || 0) / scrollable) * 100));
+            for (const m of milestones) {
+                if (pct >= m && !fired.has(m)) {
+                    fired.add(m);
+                    trackScrollDepth(m, pathKey);
+                }
+            }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        return () => {
+            window.clearTimeout(timerId);
+            if (rafId && typeof window.cancelAnimationFrame === 'function') {
+                window.cancelAnimationFrame(rafId);
+            }
+            window.removeEventListener('scroll', onScroll);
+        };
     }, [location, trackPageView]);
 
     return null;

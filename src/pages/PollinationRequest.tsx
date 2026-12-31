@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowRight, BookOpen, Calculator, Calendar, CheckCircle2, ClipboardCheck, Cpu, Loader2, MapPin, MessageCircle, Phone, Send, ShieldCheck, Sprout, TrendingUp, Truck } from "lucide-react";
 
 import { submitPollinationRequest, PollinationRequest as IPollinationRequest } from "@/services/contactService";
+import { trackLead, trackWhatsAppClick } from "@/lib/analytics";
 import { COUNTY_PSEO_PAGES, getCountyPseoBySlug } from "@/data/pseo/countiesPseo";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -211,6 +212,14 @@ const PollinationRequest = () => {
       };
 
       await submitPollinationRequest(requestData);
+
+      trackLead({
+        source: "pollination_request_form",
+        label: formData.cropType,
+        cropType: formData.cropType,
+        acres: parsedAcres,
+        value: Math.max(1, Math.round(parsedAcres)),
+      });
 
       toast({
         title: "Request Submitted!",
@@ -540,6 +549,18 @@ const PollinationRequest = () => {
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          trackWhatsAppClick("pollination_request_fast_quote", {
+                            crop_type: formData.cropType || undefined,
+                            acres: parsedEstimateAcres > 0 ? parsedEstimateAcres : undefined,
+                          });
+                          trackLead({
+                            source: "pollination_whatsapp_quote",
+                            label: formData.cropType || "general_pollination",
+                            cropType: formData.cropType || undefined,
+                            acres: parsedEstimateAcres > 0 ? parsedEstimateAcres : undefined,
+                          });
+                        }}
                       >
                         <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
                         WhatsApp Fast Quote

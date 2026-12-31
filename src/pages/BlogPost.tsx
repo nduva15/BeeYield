@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { toast } from "sonner";
+import { trackCtaClick } from "@/lib/analytics";
 
 const BLOG_POST_IMAGE_DIMS: Record<string, [number, number]> = {
     "/images/apiary/beeyield-apiary-01.jpg": [771, 1024],
@@ -250,7 +251,7 @@ const BlogPost = () => {
                         {post.excerpt && (
                             <div
                                 data-aeo-summary="true"
-                                className="mb-8 rounded-2xl border border-beeyield-green/25 bg-beeyield-green/5 p-5 sm:p-6"
+                                className="mb-6 rounded-2xl border border-beeyield-green/25 bg-beeyield-green/5 p-5 sm:p-6"
                             >
                                 <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
                                     Quick Answer: Key Takeaway
@@ -260,6 +261,41 @@ const BlogPost = () => {
                                 </p>
                             </div>
                         )}
+
+                        {/* Above-the-Fold Organic Reader Next-Step Strip */}
+                        <div className="mb-8 rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-beeyield-green">
+                                    Put This Guide Into Practice
+                                </p>
+                                <p className="text-xs sm:text-sm text-neutral-700 mt-0.5">
+                                    Jump straight to BeeYield&apos;s live field tools, crop stocking plans, or batch verification.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Link
+                                    to="/pollination-request"
+                                    onClick={() => trackCtaClick("blog_top_pollination_plan", "/pollination-request", "blog_post_top")}
+                                    className="inline-flex items-center rounded-full bg-beeyield-green px-3.5 py-2 text-xs font-bold text-white hover:bg-beeyield-green-dark transition-colors"
+                                >
+                                    Book Pollination Plan →
+                                </Link>
+                                <Link
+                                    to="/whatsapp"
+                                    onClick={() => trackCtaClick("blog_top_ceba_whatsapp", "/whatsapp", "blog_post_top")}
+                                    className="inline-flex items-center rounded-full border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
+                                >
+                                    Try Ceba AI WhatsApp
+                                </Link>
+                                <Link
+                                    to="/crops-we-pollinate"
+                                    onClick={() => trackCtaClick("blog_top_crop_guides", "/crops-we-pollinate", "blog_post_top")}
+                                    className="inline-flex items-center rounded-full border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
+                                >
+                                    Crop Hives/Acre Guides
+                                </Link>
+                            </div>
+                        </div>
                         <div className="prose prose-base sm:prose-lg prose-slate max-w-none 
               prose-headings:font-bold prose-headings:tracking-tight prose-a:text-primary 
               prose-img:rounded-xl prose-img:shadow-md prose-img:border prose-img:border-neutral-200

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import LOGO from '@/assets/Logo.png';
 import { getPublicTraceabilityBatches, traceBatch, TraceResponse } from "@/services/traceabilityService";
 import { adminService } from "@/services/adminService";
+import { trackTraceabilityVerify } from "@/lib/analytics";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import SEO, { type SEOFaqItem } from "@/components/SEO";
@@ -129,6 +130,12 @@ const Traceability = () => {
       setVerifying(false);
       setDashboardLoading(false);
       setIsModalOpen(true);
+
+      trackTraceabilityVerify({
+        batchCode: enrichedTrace.batch_code,
+        verified: Boolean(integrityResult.verified || enrichedTrace.blockchain_verified),
+        source: qrExpectation ? "qr_scan" : "manual_lookup",
+      });
 
       adminService.logTrace({
         batch_code: enrichedTrace.batch_code,

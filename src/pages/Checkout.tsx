@@ -48,7 +48,7 @@ const Checkout = () => {
         getTotalPrice,
         clearCart,
     } = useCart();
-    const { trackEvent, trackConversion } = useAnalytics();
+    const { trackEvent, trackPurchase } = useAnalytics();
 
     // Auth modal state
     const [showAuthModal, setShowAuthModal] = useState(false);
@@ -341,7 +341,20 @@ const Checkout = () => {
             metadata: { total: totalPayable, items_count: items.length, mpesa_ref: result.mpesa_code }
         }).catch(() => { });
 
-        trackConversion('purchase', totalPayable, 'KES');
+        trackPurchase({
+            transactionId: orderNum,
+            value: totalPayable,
+            currency: 'KES',
+            paymentMethod: 'mpesa',
+            items: items.map((item) => ({
+                item_id: String(item.productId),
+                item_name: item.name,
+                item_category: item.category,
+                item_variant: item.size,
+                price: item.price,
+                quantity: item.quantity,
+            })),
+        });
         trackEvent('order_completed', { order_number: orderNum, items_count: items.length });
 
         setCurrentStep('shipment');
@@ -476,7 +489,20 @@ const Checkout = () => {
                 metadata: { total: totalPayable, items_count: items.length }
             }).catch(() => { });
 
-            trackConversion('purchase', totalPayable, 'KES');
+            trackPurchase({
+                transactionId: orderNum,
+                value: totalPayable,
+                currency: 'KES',
+                paymentMethod,
+                items: items.map((item) => ({
+                    item_id: String(item.productId),
+                    item_name: item.name,
+                    item_category: item.category,
+                    item_variant: item.size,
+                    price: item.price,
+                    quantity: item.quantity,
+                })),
+            });
             trackEvent('order_completed', { order_number: orderNum, items_count: items.length });
 
             setCompletedOrder(true);
